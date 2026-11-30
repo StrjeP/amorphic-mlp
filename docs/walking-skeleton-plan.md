@@ -440,6 +440,7 @@ Found while checking the move: none of the four projects depends on a demo proje
 - **The sum is a capability.** `pkg:amorphic/sum@1.0`, bound local, so every step of a plan is an addressed `invoke`; the composer computes nothing itself.
 - **Routing once per plan.** The canary's choice of champion is made once when a plan starts, so every step of one report goes the same way and the report has one topology.
 - **A shadow result for the outcome.** Where a step has a shadow, the composer also finishes the plan on the shadow's answers and records the result (never returned), so stage 1 can say what the account would have been valued at.
+- **Evidence is counted per pair of instances** (decided while building, kept by Stephen, 30 November 2026). A comparison is keyed by the two instances compared, not by topology, so a quote and a report on the same instances count together and a report can't hold back the gate. Each comparison names its latest topology. This changes slice 3's keying.
 
 ## For discussion
 
