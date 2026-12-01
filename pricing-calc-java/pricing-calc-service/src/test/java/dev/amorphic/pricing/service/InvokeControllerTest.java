@@ -52,9 +52,9 @@ class InvokeControllerTest {
         Envelope reply = invoke(request);
         assertThat(reply.purpose()).isEqualTo(Envelope.REPLY);
         assertThat(reply.causedBy()).containsExactly(request.id());
-        assertThat(reply.payload().schema()).isEqualTo(InvokeController.REPLY);
-        assertThat(reply.payload().body().path("amount").asText()).isEqualTo(c.expected());
-        assertThat(reply.payload().body().path("currency").asText()).isEqualTo(c.to());
+        assertThat(reply.primary().schema()).isEqualTo(InvokeController.REPLY);
+        assertThat(reply.primary().body().path("amount").asText()).isEqualTo(c.expected());
+        assertThat(reply.primary().body().path("currency").asText()).isEqualTo(c.to());
     }
 
     @Test
@@ -64,7 +64,7 @@ class InvokeControllerTest {
     }
 
     @Test
-    void aPayloadUnderAnotherSchemaIsAFailureReply() throws Exception {
+    void aPrimaryAspectUnderAnotherSchemaIsAFailureReply() throws Exception {
         Envelope other = Envelope.request(new Aspect(dev.amorphic.addressing.Address.parse("pkg:schema/greeting-request@1.0"),
                 Envelope.body()), "r-1");
         assertThat(invoke(other).errorReason()).hasValueSatisfying(r -> assertThat(r).contains("this service answers"));
@@ -86,5 +86,22 @@ class InvokeControllerTest {
 
         String meta = mvc.perform(get("/meta")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(InstanceRef.read(new com.fasterxml.jackson.databind.ObjectMapper().readTree(meta))).isEqualTo(me);
+    }
+
+    @Test
+    void describesAConversionForTheLog() {
+        Envelope request = convert("10.00", "GBP", "USD");
+        Envelope reply = Envelope.reply(request, new Aspect(InvokeController.REPLY,
+                Envelope.body().put("amount", "12.50").put("currency", "USD")));
+        assertThat(InvokeController.describe(request, reply))
+                .isEqualTo("envelope " + request.id() + ": convert 10.00 GBP->USD = 12.50 USD");
+    }
+
+    @Test
+    void describesARefusalForTheLog() {
+        Envelope request = convert("1.00", "USD", "JPY");
+        Envelope reply = Envelope.error(request, "unsupported currency pair USD->JPY");
+        assertThat(InvokeController.describe(request, reply))
+                .isEqualTo("envelope " + request.id() + ": convert 1.00 USD->JPY, refused: unsupported currency pair USD->JPY");
     }
 }

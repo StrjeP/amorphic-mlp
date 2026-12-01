@@ -114,9 +114,9 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
     }
 
     /**
-     * How an adapter maps an envelope onto a plain API: the method and path, which payload fields become query
-     * parameters ({@code query}: payload field to parameter), which response fields become the reply payload
-     * ({@code reply}: response field to payload field), and the reply payload's schema.
+     * How an adapter maps an envelope onto a plain API: the method and path, which fields of the primary aspect
+     * become query parameters ({@code query}: field to parameter), which response fields become the reply's primary
+     * aspect ({@code reply}: response field to field), and that aspect's schema.
      */
     public record Adapter(String method, String path, Map<String, String> query, Map<String, String> reply,
             Address schema) {}

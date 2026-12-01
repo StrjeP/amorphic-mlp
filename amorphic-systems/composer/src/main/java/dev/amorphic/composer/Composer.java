@@ -78,7 +78,7 @@ public final class Composer {
     }
 
     /**
-     * Runs {@code outcome} for {@code request}, whose payload is the outcome's input.
+     * Runs {@code outcome} for {@code request}, whose primary aspect is the outcome's input.
      *
      * @throws CompositionException if no plan can be made, or a step can't reach what it is routed to
      */
@@ -91,7 +91,7 @@ public final class Composer {
         }
 
         Map<String, JsonNode> outputs = new LinkedHashMap<>();
-        Scope scope = new Scope(request.payload().body(), outputs, null);
+        Scope scope = new Scope(request.primary().body(), outputs, null);
         List<Run.StepRun> ran = new ArrayList<>();
         for (Recipe.Step step : recipe.steps()) {
             StepResult r = runStep(step, routes.get(step.name()), scope, request.id(), true);
@@ -107,7 +107,7 @@ public final class Composer {
         }
 
         Run.StepRun last = ran.get(ran.size() - 1);
-        Envelope reply = Envelope.reply(request, new Aspect(last.calls().get(0).reply().envelope().payload().schema(),
+        Envelope reply = Envelope.reply(request, new Aspect(last.calls().get(0).reply().envelope().primary().schema(),
                 last.output()));
         List<CompletableFuture<Run.Compared>> pending = ran.stream().flatMap(s -> s.calls().stream())
                 .map(Run.Call::compared).filter(Objects::nonNull).toList();
@@ -177,9 +177,9 @@ public final class Composer {
 
     private Run.Call call(Recipe.Step step, int item, Router.Route route, Scope scope, String causedBy,
             boolean compare) {
-        ObjectNode payload = Envelope.body();
-        step.with().forEach((field, expression) -> payload.set(field, eval(step, scope, expression)));
-        Envelope request = Envelope.request(new Aspect(step.schema(), payload), causedBy);
+        ObjectNode primary = Envelope.body();
+        step.with().forEach((field, expression) -> primary.set(field, eval(step, scope, expression)));
+        Envelope request = Envelope.request(new Aspect(step.schema(), primary), causedBy);
         Router.Leg served = route.served();
         Reply reply;
         try {
@@ -215,7 +215,7 @@ public final class Composer {
     }
 
     private static JsonNode body(Reply reply) {
-        return reply.envelope().payload().body();
+        return reply.envelope().primary().body();
     }
 
     private static JsonNode eval(Recipe.Step step, Scope scope, String expression) {
@@ -229,7 +229,7 @@ public final class Composer {
     /** Every comparison is in: work out the shadow result, then record the topology and the calls. */
     private Run.Completed complete(Run run, Map<String, Router.Route> routes) {
         Map<String, JsonNode> shadow = new LinkedHashMap<>();
-        Scope scope = new Scope(run.request().payload().body(), shadow, null);
+        Scope scope = new Scope(run.request().primary().body(), shadow, null);
         List<Run.Call> shadowCalls = new ArrayList<>();
         boolean active = false;
         String error = null;

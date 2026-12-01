@@ -24,4 +24,14 @@ class AccessLogTest {
         request.setRemotePort(41234);
         assertEquals("172.18.0.5:41234 - \"POST /invoke HTTP/1.1\" 200 0ms", AccessLog.line(request, 200, 0));
     }
+
+    @Test
+    void endsWithWhatTheCallWasAbout() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/invoke");
+        request.setRemoteAddr("172.18.0.5");
+        request.setRemotePort(41234);
+        AccessLog.note(request, "envelope e-1: convert 10 GBP->USD = 12.50 USD");
+        assertEquals("172.18.0.5:41234 - \"POST /invoke HTTP/1.1\" 200 4ms envelope e-1: convert 10 GBP->USD = 12.50 USD",
+                AccessLog.line(request, 200, 4));
+    }
 }

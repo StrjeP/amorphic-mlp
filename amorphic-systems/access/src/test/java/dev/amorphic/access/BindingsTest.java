@@ -22,7 +22,7 @@ class BindingsTest {
 
     /** What every greeter does, whichever way it is reached. */
     static Envelope greeter(Envelope request) {
-        String name = request.payload().body().path("name").asText();
+        String name = request.primary().body().path("name").asText();
         if (name.isEmpty()) {
             return Envelope.error(request, "no name given");
         }
@@ -32,7 +32,7 @@ class BindingsTest {
     @Test
     void localHandsTheEnvelopeToAHandlerInProcess() {
         Reply reply = new LocalBinding(BindingsTest::greeter).invoke(GREETER, greet("Ada"));
-        assertThat(reply.envelope().payload().body().path("text").asText()).isEqualTo("Hello, Ada");
+        assertThat(reply.envelope().primary().body().path("text").asText()).isEqualTo("Hello, Ada");
         assertThat(reply.timing().total()).isPositive();
         assertThat(reply.timing().serviceTime()).isEmpty();
     }
@@ -48,7 +48,7 @@ class BindingsTest {
             assertThat(service.last.path()).isEqualTo("/invoke");
             assertThat(EnvelopeJson.read(service.last.body())).isEqualTo(request);
             assertThat(reply.envelope().causedBy()).containsExactly(request.id());
-            assertThat(reply.envelope().payload().body().path("text").asText()).isEqualTo("Hello, Ada");
+            assertThat(reply.envelope().primary().body().path("text").asText()).isEqualTo("Hello, Ada");
         }
     }
 
@@ -74,7 +74,7 @@ class BindingsTest {
             Map.of("message", "text"), GREETING_REPLY);
 
     @Test
-    void anAdapterMapsThePayloadOntoAPlainApiAndBack() throws Exception {
+    void anAdapterMapsThePrimaryAspectOntoAPlainApiAndBack() throws Exception {
         try (Stub service = new Stub(seen -> new Stub.Answer(200, "{\"message\":\"Hello, Ada Lovelace\",\"server\":\"x\"}"))) {
             Envelope request = greet("Ada Lovelace");
             Reply reply = new AdapterBinding(service.url, GREET_GET).invoke(GREETER, request);
@@ -85,8 +85,8 @@ class BindingsTest {
             Envelope r = reply.envelope();
             assertThat(r.purpose()).isEqualTo(Envelope.REPLY);
             assertThat(r.causedBy()).containsExactly(request.id());
-            assertThat(r.payload().schema()).isEqualTo(GREETING_REPLY);
-            assertThat(EnvelopeJson.tree(r).path("aspects").path("payload").path("body").toString())
+            assertThat(r.primary().schema()).isEqualTo(GREETING_REPLY);
+            assertThat(EnvelopeJson.tree(r).path("aspects").path("primary").path("body").toString())
                     .isEqualTo("{\"text\":\"Hello, Ada Lovelace\"}");
         }
     }
@@ -132,7 +132,7 @@ class BindingsTest {
         }
         assertThatThrownBy(() -> new AdapterBinding("http://127.0.0.1:1", GREET_GET)
                 .invoke(GREETER, Envelope.request(new Aspect(GREETING_REQUEST, Envelope.body()))))
-                .isInstanceOf(AccessException.class).hasMessageContaining("the payload has no 'name'");
+                .isInstanceOf(AccessException.class).hasMessageContaining("the primary aspect has no 'name'");
     }
 
     @Test

@@ -16,8 +16,10 @@ import java.util.UUID;
  * the top level.
  *
  * <p>The purpose is the address of the envelope's own specification, which says which aspects must be present.
- * There are two in pass 1, {@link #REQUEST} and {@link #REPLY}; both need a {@value #PAYLOAD} and a
- * {@value #CAUSATION} aspect. Any other aspects are kept and can be ignored.
+ * There are two in pass 1, {@link #REQUEST} and {@link #REPLY}; both need a {@value #PRIMARY_ASPECT} and a
+ * {@value #CAUSATION} aspect. The primary aspect carries what the envelope is for: in a request, what is asked;
+ * in a reply, the result or the error. The others say more about it (why it happened, and later who sent it, and so
+ * on). Any other aspects are kept and can be ignored.
  */
 public record Envelope(String id, Address purpose, Map<String, Aspect> aspects) {
 
@@ -26,7 +28,7 @@ public record Envelope(String id, Address purpose, Map<String, Aspect> aspects) 
     public static final Address CAUSATION_SCHEMA = Address.parse("pkg:schema/causation@1.0");
     public static final Address ERROR_SCHEMA = Address.parse("pkg:schema/error@1.0");
 
-    public static final String PAYLOAD = "payload";
+    public static final String PRIMARY_ASPECT = "primary";
     public static final String CAUSATION = "causation";
 
     private static final Address ANY_ERROR = Address.of("schema", "error").at("*");
@@ -40,7 +42,7 @@ public record Envelope(String id, Address purpose, Map<String, Aspect> aspects) 
         }
         aspects = Collections.unmodifiableMap(new LinkedHashMap<>(aspects == null ? Map.of() : aspects));
         if (purpose.equals(REQUEST) || purpose.equals(REPLY)) {
-            for (String required : List.of(PAYLOAD, CAUSATION)) {
+            for (String required : List.of(PRIMARY_ASPECT, CAUSATION)) {
                 if (!aspects.containsKey(required)) {
                     throw new EnvelopeException("envelope " + id + " is a " + purpose + ", which needs a '"
                             + required + "' aspect; it has " + (aspects.isEmpty() ? "none" : aspects.keySet()));
@@ -49,14 +51,14 @@ public record Envelope(String id, Address purpose, Map<String, Aspect> aspects) 
         }
     }
 
-    /** A request carrying {@code payload}, caused by {@code causedBy} (for example the id of an incoming request). */
-    public static Envelope request(Aspect payload, String... causedBy) {
-        return new Envelope(newId(), REQUEST, standard(payload, List.of(causedBy)));
+    /** A request whose primary aspect is {@code primary}, caused by {@code causedBy} (for example the id of an incoming request). */
+    public static Envelope request(Aspect primary, String... causedBy) {
+        return new Envelope(newId(), REQUEST, standard(primary, List.of(causedBy)));
     }
 
     /** The reply to {@code request}: its causation names the request. */
-    public static Envelope reply(Envelope request, Aspect payload) {
-        return new Envelope(newId(), REPLY, standard(payload, List.of(request.id())));
+    public static Envelope reply(Envelope request, Aspect primary) {
+        return new Envelope(newId(), REPLY, standard(primary, List.of(request.id())));
     }
 
     /** A reply saying the request could not be done, and why. */
@@ -64,7 +66,7 @@ public record Envelope(String id, Address purpose, Map<String, Aspect> aspects) 
         return reply(request, errorAspect(reason));
     }
 
-    /** An error payload under the framework's own error schema. */
+    /** A primary aspect saying something failed, under the framework's own error schema. */
     public static Aspect errorAspect(String reason) {
         ObjectNode body = JsonNodeFactory.instance.objectNode().put("error", reason == null ? "unknown error" : reason);
         return new Aspect(ERROR_SCHEMA, body);
@@ -78,9 +80,9 @@ public record Envelope(String id, Address purpose, Map<String, Aspect> aspects) 
         return Optional.ofNullable(aspects.get(name));
     }
 
-    /** The payload aspect. Every request and reply has one. */
-    public Aspect payload() {
-        return aspect(PAYLOAD).orElseThrow(() -> new EnvelopeException("envelope " + id + " has no payload"));
+    /** The primary aspect: what the envelope is for (what is asked, or the result or error). Every request and reply has one. */
+    public Aspect primary() {
+        return aspect(PRIMARY_ASPECT).orElseThrow(() -> new EnvelopeException("envelope " + id + " has no primary aspect"));
     }
 
     /** The ids this envelope follows from, from its causation aspect; empty if it has none. */
@@ -90,19 +92,19 @@ public record Envelope(String id, Address purpose, Map<String, Aspect> aspects) 
         return List.copyOf(ids);
     }
 
-    /** True if the payload is an error, under any version of the error schema. */
+    /** True if the primary aspect is an error, under any version of the error schema. */
     public boolean isError() {
-        return aspect(PAYLOAD).map(a -> ANY_ERROR.matches(a.schema())).orElse(false);
+        return aspect(PRIMARY_ASPECT).map(a -> ANY_ERROR.matches(a.schema())).orElse(false);
     }
 
-    /** The reason, if the payload is an error. */
+    /** The reason, if the primary aspect is an error. */
     public Optional<String> errorReason() {
-        return isError() ? Optional.of(payload().body().path("error").asText()) : Optional.empty();
+        return isError() ? Optional.of(primary().body().path("error").asText()) : Optional.empty();
     }
 
-    private static Map<String, Aspect> standard(Aspect payload, List<String> causedBy) {
+    private static Map<String, Aspect> standard(Aspect primary, List<String> causedBy) {
         Map<String, Aspect> aspects = new LinkedHashMap<>();
-        aspects.put(PAYLOAD, payload);
+        aspects.put(PRIMARY_ASPECT, primary);
         aspects.put(CAUSATION, causation(causedBy));
         return aspects;
     }
@@ -121,7 +123,7 @@ public record Envelope(String id, Address purpose, Map<String, Aspect> aspects) 
         return new Envelope(id, purpose, more);
     }
 
-    /** Convenience for building a payload body. */
+    /** Convenience for building an aspect's body. */
     public static ObjectNode body() {
         return JsonNodeFactory.instance.objectNode();
     }

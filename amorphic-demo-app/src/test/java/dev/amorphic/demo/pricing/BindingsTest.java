@@ -26,7 +26,7 @@ class BindingsTest {
         assertThat(e).isInstanceOf(LocalBinding.class);
         var reply = e.invoke(a, PricingEnvelopes.request("r1", new BigDecimal("100.00"), "GBP", "USD"));
         assertThat(PricingEnvelopes.amount(reply)).isEqualByComparingTo("125.00");
-        assertThat(reply.envelope().payload().schema()).isEqualTo(PricingEnvelopes.REPLY);
+        assertThat(reply.envelope().primary().schema()).isEqualTo(PricingEnvelopes.REPLY);
     }
 
     @Test

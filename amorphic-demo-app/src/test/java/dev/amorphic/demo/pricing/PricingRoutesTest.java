@@ -45,7 +45,7 @@ class PricingRoutesTest {
     /** An in-process binding that converts at 1.25 with the given rounding, answering envelopes. */
     static Invoker rounding(RoundingMode mode) {
         return new LocalBinding(request -> {
-            var body = request.payload().body();
+            var body = request.primary().body();
             BigDecimal amount = new BigDecimal(body.path("amount").asText());
             return PricingEnvelopes.reply(request, amount.multiply(new BigDecimal("1.25")).setScale(2, mode),
                     body.path("to").asText());

@@ -7,8 +7,8 @@ import dev.amorphic.envelope.Envelope;
 import java.math.BigDecimal;
 
 /**
- * Pricing-calc's payloads, by schema address (listed in catalogue.yaml): a convert request, and its reply. Failures
- * use the framework's error schema.
+ * What pricing-calc's envelopes carry as their primary aspect, by schema address (listed in catalogue.yaml): a
+ * convert request, and its reply. Failures use the framework's error schema.
  */
 public final class PricingEnvelopes {
 
@@ -34,9 +34,9 @@ public final class PricingEnvelopes {
         if (e.isError()) {
             throw new PricingRejectedException(e.errorReason().orElse("rejected"));
         }
-        if (!REPLY.equals(e.payload().schema())) {
-            throw new IllegalStateException("expected a " + REPLY + " reply, got " + e.payload().schema());
+        if (!REPLY.equals(e.primary().schema())) {
+            throw new IllegalStateException("expected a " + REPLY + " reply, got " + e.primary().schema());
         }
-        return new BigDecimal(e.payload().body().path("amount").asText());
+        return new BigDecimal(e.primary().body().path("amount").asText());
     }
 }

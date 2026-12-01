@@ -705,6 +705,6 @@ A comparison matches only when the two values are identical strings, so `12.5` a
 | `governor-rules.yaml` | The governor's rule table, tried in order. Edited by hand; read on every proposal. |
 | `golden/vectors.json` | Shared contract test cases (rates, inputs, expected HALF_EVEN results). |
 | `traffic/edge-inputs.txt` | Half-penny inputs where HALF_UP and HALF_EVEN disagree. |
-| `schemas/` | The schemas the envelopes' payloads follow, listed in the catalogue. |
+| `schemas/` | The schemas the envelopes' primary aspects follow, listed in the catalogue. |
 | `scripts/traffic.sh`, `scripts/gate.sh`, `scripts/tour.sh` | The load generator, the evidence gate and the narrated tour. |
 | `.run/` | The active stage, its rendered address table, the tooling entries `./demo` adds to every table (`tooling.yaml`), and the topology log (`records/topology.jsonl`). Gitignored; `./demo down` removes it. |
