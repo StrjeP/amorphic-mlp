@@ -69,6 +69,16 @@ public final class RemoteCatalogue implements CatalogueSource {
         }
     }
 
+    private static String why(IOException e) {
+        if (e instanceof java.net.ConnectException) {
+            return "connection refused or host not found";
+        }
+        if (e instanceof java.net.http.HttpTimeoutException) {
+            return "no answer within " + TIMEOUT.toSeconds() + "s";
+        }
+        return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+    }
+
     private String send(HttpRequest.Builder request) {
         try {
             HttpResponse<String> r = http.send(request.timeout(TIMEOUT).build(), HttpResponse.BodyHandlers.ofString());
@@ -77,8 +87,7 @@ public final class RemoteCatalogue implements CatalogueSource {
             }
             return r.body();
         } catch (IOException e) {
-            throw new CatalogueUnavailableException("the catalogue at " + url + " can't be reached: "
-                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()), e);
+            throw new CatalogueUnavailableException("the catalogue at " + url + " can't be reached: " + why(e), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new CatalogueUnavailableException("interrupted reaching the catalogue at " + url, e);
