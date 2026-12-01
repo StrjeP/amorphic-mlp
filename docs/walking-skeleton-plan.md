@@ -98,7 +98,7 @@ Slice 3 depends on this. A topology record must name exactly what ran, which is 
 | 2 Envelope and uniform access | Done, 23 November 2026. `:envelope` and `:access` built to spec 02; every pricing-calc call goes through `invoke`; Java speaks the envelope, Python is reached through an adapter that records its timings |
 | 3 Topology | Done, 24 November 2026. `:topology` built to spec 03; every call records the topology it ran on, addressed by a hash of its content; instances are declared in `instances.yaml`; services report themselves on `/meta`, and a table that routes to the wrong instance is refused |
 | 4 Composer | Done, 24 November 2026. `:composer` built to spec 04; `/quote` and the new account report (`/accounts/{account}/value`) ask for outcomes, and the composer runs each recipe from the catalogue with one route per step and one topology per plan; at stage 1 the shadow shows Java 2.0 valuing the sample account at 2216.23 instead of 2216.22 |
-| 5 Catalogue as a service | Brief drafted, 1 December 2026, with spec 05 (draft) |
+| 5 Catalogue as a service | Brief settled, 1 December 2026, with spec 05; building |
 | 6 Settle and tidy | Not started |
 
 ## Slice 0 brief
@@ -392,7 +392,7 @@ A handover for doing slice 4 in Claude Code. Read the slice 4 decisions under "D
 
 ## Slice 5 brief
 
-A handover for doing slice 5 in Claude Code. Read the slice 5 decisions under "Decided" first. **Draft, 1 December 2026**, with spec 05 (draft).
+A handover for doing slice 5 in Claude Code. Read the slice 5 decisions under "Decided" first. **Settled, 1 December 2026**, with spec 05.
 
 **Goal:** the catalogue becomes a part like the inventory and governor. It has its own address and an entry in the address table, `local` (in-process, the default) or `remote` (its own service), and only a human moves it. Readers keep a copy and are told when it changes, so moving it changes nothing they do. All three tooling parts fold in and out the same way: `./demo tooling remote` moves all three.
 
@@ -400,7 +400,7 @@ A handover for doing slice 5 in Claude Code. Read the slice 5 decisions under "D
 
 ### Step 0: spec
 
-1. **Drafted, 1 December 2026.** Spec "05 - Catalogue" in The Knowledge (`realising/specs/`), from this brief and the catalogue notes, to be settled with Stephen. It builds on spec 01 (addresses), spec 02 (bindings), spec 03 (instances) and spec 04 (recipes).
+1. **Done, 1 December 2026.** Spec "05 - Catalogue" in The Knowledge (`realising/specs/`), from this brief and the catalogue notes, settled with Stephen. It builds on spec 01 (addresses), spec 02 (bindings), spec 03 (instances) and spec 04 (recipes).
 
 ### The catalogue as a part
 
