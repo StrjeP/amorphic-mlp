@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pkg:envelope/reply@1.0",
-  "title": "A reply envelope: a header plus a payload (a result or an error) and a causation aspect naming the request, and any others",
+  "title": "A reply envelope: a header plus a primary aspect (a result or an error) and a causation aspect naming the request, and any others",
   "type": "object",
   "required": ["id", "purpose", "aspects"],
   "additionalProperties": false,
@@ -10,7 +10,7 @@
     "purpose": { "const": "pkg:envelope/reply@1.0" },
     "aspects": {
       "type": "object",
-      "required": ["payload", "causation"],
+      "required": ["primary", "causation"],
       "additionalProperties": { "$ref": "#/$defs/aspect" }
     }
   },

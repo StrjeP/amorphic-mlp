@@ -18,8 +18,8 @@ import java.util.StringJoiner;
 import java.util.TreeMap;
 
 /**
- * The adapter binding: reaches a service that doesn't speak the envelope (spec 02, section 7). It maps the payload
- * onto the service's API and the service's response back into a reply, so the service joins unchanged.
+ * The adapter binding: reaches a service that doesn't speak the envelope (spec 02, section 7). It maps the primary
+ * aspect onto the service's API and the service's response back into a reply, so the service joins unchanged.
  *
  * <p>A 4xx response becomes an error reply, using the response's {@code error} field as the reason if it has one.
  * Anything else that isn't a 2xx is an {@link AccessException}. The adapter times the service call, so its own
@@ -40,7 +40,7 @@ public final class AdapterBinding implements Invoker {
     @Override
     public Reply invoke(Address address, Envelope request) {
         long start = System.nanoTime();
-        URI uri = URI.create(base + spec.path() + query(request.payload().body()));
+        URI uri = URI.create(base + spec.path() + query(request.primary().body()));
 
         long serviceStart = System.nanoTime();
         HttpResponse<String> response = Http.send(HttpRequest.newBuilder().GET(), uri);
@@ -50,13 +50,13 @@ public final class AdapterBinding implements Invoker {
         return new Reply(reply, new Timing(Duration.ofNanos(System.nanoTime() - start), service));
     }
 
-    private String query(JsonNode payload) {
+    private String query(JsonNode primary) {
         StringJoiner q = new StringJoiner("&", "?", "").setEmptyValue("");
         // Sorted, so the same request always makes the same URL.
         new TreeMap<>(spec.query()).forEach((field, param) -> {
-            JsonNode value = payload.get(field);
+            JsonNode value = primary.get(field);
             if (value == null || value.isNull()) {
-                throw new AccessException("the payload has no '" + field + "', which the adapter sends as '" + param + "'");
+                throw new AccessException("the primary aspect has no '" + field + "', which the adapter sends as '" + param + "'");
             }
             q.add(encode(param) + "=" + encode(value.asText()));
         });
@@ -76,15 +76,15 @@ public final class AdapterBinding implements Invoker {
         if (body == null || !body.isObject()) {
             throw new AccessException(uri + " did not answer with a JSON object: " + response.body());
         }
-        ObjectNode payload = JSON.createObjectNode();
+        ObjectNode primary = JSON.createObjectNode();
         for (Map.Entry<String, String> e : spec.reply().entrySet()) {
             JsonNode value = body.get(e.getKey());
             if (value == null) {
                 throw new AccessException(uri + " answered without '" + e.getKey() + "': " + response.body());
             }
-            payload.set(e.getValue(), value);
+            primary.set(e.getValue(), value);
         }
-        return Envelope.reply(request, new Aspect(spec.replySchema(), payload));
+        return Envelope.reply(request, new Aspect(spec.replySchema(), primary));
     }
 
     private static JsonNode parse(String text) {

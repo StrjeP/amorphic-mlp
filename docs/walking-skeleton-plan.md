@@ -42,7 +42,7 @@ Some of the framework already exists in the MLP.
 |---|---|---|
 | Addressing (Consistent Addressing, spec 01) | PURL-style strings with `lang=`, compared as text | An `Address` type built to spec 01: kind, name, version or range, qualifiers; narrowing and broadening; best match by a stated strategy |
 | Catalogue and inventory (Catalogue) | A hand-edited file, plus an inventory that probes `/health` | Two aspects of one addressed asset, with a resolver for each kind. The catalogue gets its own address and binding, as the inventory and governor already have |
-| Envelope (Envelope) | None: plain `/convert?amount=` JSON | Primary purpose, a payload aspect and the required causation-links aspect. Nothing more |
+| Envelope (Envelope) | None: plain `/convert?amount=` JSON | Primary purpose, a primary aspect and the required causation-links aspect. Nothing more |
 | Uniform access (Uniform Access) | `local` and `remote` bindings, for pricing-calc only | One `invoke(address, envelope) → envelope` for every binding. An adapter binding wraps a plain REST service, so the Python incumbent is unchanged |
 | Composition (Directory / Composer / Concierge) | `QuoteController` calls `PricingCalc` directly | `/quote` and a new account report each state an outcome, and a composer resolves its plan: one step for a quote; load positions, convert each, sum for the report |
 | Topology (Topologies) | Evidence lines record what served and what shadowed | A fixed record for each call: addresses, versions, bindings and table generation. The envelope's causation aspect links to it |
@@ -208,21 +208,21 @@ A handover for doing slice 2 in Claude Code. Read the slice 2 decisions under "D
 
 2. **`:envelope`** (`amorphic-systems/envelope`, package `dev.amorphic.envelope`). Depends on `:addressing` and Jackson only.
    - `Envelope`: a header, an `id` and a `purpose` (the `Address` of the envelope's own specification), plus `aspects`, keyed by name. Each `Aspect` has a `schema` (an `Address`) and a `body` (a JSON tree). Nothing else at the top level.
-   - Two purposes, as constants: `pkg:envelope/request@1.0` and `pkg:envelope/reply@1.0`. Each must contain a `payload` and a `causation` aspect (`causedBy`: a list of ids); building or reading one without them is an error. Extra aspects are kept and ignored.
-   - A reply's causation holds the request envelope's id. A failure is a reply whose payload is an error (`{"error": "..."}`) under its own schema.
+   - Two purposes, as constants: `pkg:envelope/request@1.0` and `pkg:envelope/reply@1.0`. Each must contain a `primary` and a `causation` aspect (`causedBy`: a list of ids); building or reading one without them is an error. Extra aspects are kept and ignored.
+   - A reply's causation holds the request envelope's id. A failure is a reply whose primary aspect is an error (`{"error": "..."}`) under its own schema.
    - Reads and writes the JSON form, with addresses as canonical text, parsed at the edges. Example, from spec 02:
 
      ```json
      {"id": "e-7f3a", "purpose": "pkg:envelope/request@1.0",
       "aspects": {
-        "payload":   {"schema": "pkg:schema/greeting-request@1.0", "body": {"name": "Ada"}},
+        "primary":   {"schema": "pkg:schema/greeting-request@1.0", "body": {"name": "Ada"}},
         "causation": {"schema": "pkg:schema/causation@1.0", "body": {"causedBy": ["r-0042"]}}}}
      ```
 3. **`:access`** (`amorphic-systems/access`, package `dev.amorphic.access`). Depends on `:addressing` and `:envelope`.
    - `Invoker`: `Reply invoke(Address address, Envelope request)`. `Reply` holds the reply envelope and its `Timing` (total time; for the adapter, also the time spent in the service, so adapter time = total minus service). Timings stay with the binding and go to evidence; they are not an aspect (spec 02).
    - **`LocalBinding`**: calls a `Handler` (envelope in, envelope out) in the same process.
    - **`RemoteBinding`**: `POST {url}/invoke` with the envelope as JSON; the reply is an envelope.
-   - **`AdapterBinding`**: wraps a plain REST service. Its `AdapterSpec` says the method and path, which payload fields become query parameters, and which response fields become the reply payload. Error responses become error replies. It times the service call.
+   - **`AdapterBinding`**: wraps a plain REST service. Its `AdapterSpec` says the method and path, which fields of the primary aspect become query parameters, and which response fields become the reply's primary aspect. Error responses become error replies. It times the service call.
    - Framework tests use neutral examples (`greeter`), with a tiny in-test HTTP server for the remote and adapter bindings.
 4. **Schemas in the catalogue.** The catalogue format gains a `schemas:` section: each entry is an address and a file path relative to the catalogue. `Catalogue.schema(Address)` resolves one with the `Resolver`. A schema file is JSON Schema. The framework's own schemas (the two purposes and `causation@1.0`) ship as resources in `:envelope`, and the catalogue resolves them too. Each capability version says how it is reached: `access: envelope` or `access: adapter`, with the adapter's spec.
 
@@ -249,7 +249,7 @@ A handover for doing slice 2 in Claude Code. Read the slice 2 decisions under "D
 
 - A telemetry aspect: timings travel beside the envelope, not in it.
 - Topology records. `causation` holds the request id only; slice 3 links it to a topology record.
-- Validating payloads against their schemas at run time. Schemas are named and resolved; validating comes later.
+- Validating primary aspects against their schemas at run time. Schemas are named and resolved; validating comes later.
 - A schema registry (Apicurio): to revisit, not a must-have.
 - Python speaking the envelope natively, and the "rewrite to native" story.
 - New Java versions or tags, and any change to addresses, stage files, the tour or the guide's output.
@@ -420,7 +420,7 @@ Found while checking the move: none of the four projects depends on a demo proje
 - **Envelope.** JSON, with addresses as canonical text.
 - **Schemas.** Addressed assets, kept as files listed in the catalogue for now. A registry such as Apicurio can be a store behind the same addresses later; it isn't a must-have.
 - **On the wire.** The Java service speaks the envelope natively; the Python service is reached through an adapter and is unchanged (discussion item 1). The adapter path records timings.
-- **Envelope shape (spec 02).** A header (id, purpose) plus named aspects, each with its own schema, as in the notes. The purpose is the envelope's own specification; the payload's schema names the operation, and the address passed to `invoke` names the capability.
+- **Envelope shape (spec 02).** A header (id, purpose) plus named aspects, each with its own schema, as in the notes. The purpose is the envelope's own specification; the primary aspect's schema names the operation, and the address passed to `invoke` names the capability.
 - **Timings.** Kept by the binding and handed to evidence. A telemetry aspect is for later.
 - **Java images.** Built from the core at the tag and the service shell from the current tree. The version names the core's behaviour (the rounding); the shell is how it is reached. A later version of the story will revisit this (see "Future stories").
 
@@ -441,6 +441,7 @@ Found while checking the move: none of the four projects depends on a demo proje
 - **Routing once per plan.** The canary's choice of champion is made once when a plan starts, so every step of one report goes the same way and the report has one topology.
 - **A shadow result for the outcome.** Where a step has a shadow, the composer also finishes the plan on the shadow's answers and records the result (never returned), so stage 1 can say what the account would have been valued at.
 - **Evidence is counted per pair of instances** (decided while building, kept by Stephen, 30 November 2026). A comparison is keyed by the two instances compared, not by topology, so a quote and a report on the same instances count together and a report can't hold back the gate. Each comparison names its latest topology. This changes slice 3's keying.
+- **The primary aspect, not a payload** (Stephen, 1 December 2026). The aspect that carries what an envelope is for (what is asked, or the result or error) is the primary aspect, named `primary` on the wire (`Envelope.PRIMARY_ASPECT`, `primary()`). "Payload" suggested one typed body with everything else as wrapping, which is the shape spec 02 moves away from: every aspect is a peer, and one of them is primary. This changes slice 2's wire form; spec 02 says the same.
 
 ## For discussion
 

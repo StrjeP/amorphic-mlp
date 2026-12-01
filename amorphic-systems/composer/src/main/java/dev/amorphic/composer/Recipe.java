@@ -22,8 +22,8 @@ public record Recipe(Address address, Address input, String description, List<St
     public static final String KIND = "outcome";
 
     /**
-     * One step: a capability address (any rung, resolved when the plan is made), the schema of the payload it is
-     * sent, and how that payload is built ({@code with}: payload field to expression, see {@link Scope}).
+     * One step: a capability address (any rung, resolved when the plan is made), the schema of the primary aspect it is
+     * sent, and how that primary aspect is built ({@code with}: its field to expression, see {@link Scope}).
      *
      * <p>With {@code each}, the step runs once for each item of a list, and its output is the list of results in
      * the same order. With {@code passThrough} as well, items meeting its condition are already done: they go on

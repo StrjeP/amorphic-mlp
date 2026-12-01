@@ -63,7 +63,7 @@ class ComposerTest {
         return new LocalBinding(r -> {
             seen.add(r);
             shouts.incrementAndGet();
-            String text = r.payload().body().path("text").asText();
+            String text = r.primary().body().path("text").asText();
             if (text.equals("fail")) {
                 return Envelope.error(r, "can't shout that");
             }
@@ -74,7 +74,7 @@ class ComposerTest {
     final Invoker join = new LocalBinding(r -> {
         seen.add(r);
         List<String> parts = new ArrayList<>();
-        r.payload().body().path("parts").forEach(p -> parts.add(p.path("text").asText()));
+        r.primary().body().path("parts").forEach(p -> parts.add(p.path("text").asText()));
         return reply(r, Envelope.body().put("text", String.join(" ", parts)));
     });
 

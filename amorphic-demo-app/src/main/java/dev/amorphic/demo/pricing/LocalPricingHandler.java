@@ -19,7 +19,7 @@ class LocalPricingHandler implements Handler {
 
     @Override
     public Envelope handle(Envelope request) {
-        var body = request.payload().body();
+        var body = request.primary().body();
         String amount = body.path("amount").asText();
         String to = body.path("to").asText();
         try {

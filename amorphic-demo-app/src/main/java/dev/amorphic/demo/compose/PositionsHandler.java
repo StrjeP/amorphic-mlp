@@ -28,7 +28,7 @@ final class PositionsHandler implements Handler {
 
     @Override
     public Envelope handle(Envelope request) {
-        String account = request.payload().body().path("account").asText();
+        String account = request.primary().body().path("account").asText();
         JsonNode found;
         try {
             found = YAML.readTree(Files.readString(accounts)).path("accounts").path(account);

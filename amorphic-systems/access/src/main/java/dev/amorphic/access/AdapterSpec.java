@@ -9,9 +9,9 @@ import java.util.Objects;
  *
  * @param method the HTTP method; pass 1 supports GET
  * @param path the path on the service, e.g. {@code /greet}
- * @param query each payload field to send, and the query parameter it becomes
- * @param reply each response field to keep, and the payload field it becomes
- * @param replySchema the schema of the reply payload built from those fields
+ * @param query each field of the primary aspect to send, and the query parameter it becomes
+ * @param reply each response field to keep, and the field of the reply's primary aspect it becomes
+ * @param replySchema the schema of the reply's primary aspect, built from those fields
  */
 public record AdapterSpec(String method, String path, Map<String, String> query, Map<String, String> reply,
         Address replySchema) {

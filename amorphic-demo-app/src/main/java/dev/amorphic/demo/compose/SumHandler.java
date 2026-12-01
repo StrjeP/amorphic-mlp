@@ -14,7 +14,7 @@ final class SumHandler implements Handler {
 
     @Override
     public Envelope handle(Envelope request) {
-        JsonNode body = request.payload().body();
+        JsonNode body = request.primary().body();
         String currency = body.path("currency").asText();
         BigDecimal total = BigDecimal.ZERO;
         for (JsonNode a : body.path("amounts")) {

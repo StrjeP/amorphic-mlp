@@ -83,7 +83,7 @@ public class Outcomes {
 
     private EvidenceRecorder.Call pricingCall(String requestId, long generation, Run.StepRun s, Run.Call c,
             String topology) {
-        JsonNode in = c.request().payload().body();
+        JsonNode in = c.request().primary().body();
         var served = s.route().served();
         var other = s.route().compared();
         Run.Compared compared = c.compared() == null ? null : c.compared().join();
@@ -105,7 +105,7 @@ public class Outcomes {
     }
 
     private static BigDecimal amount(Reply reply) {
-        return new BigDecimal(reply.envelope().payload().body().path("amount").asText());
+        return new BigDecimal(reply.envelope().primary().body().path("amount").asText());
     }
 
     private static String identity(InstanceRef i) {

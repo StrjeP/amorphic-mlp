@@ -24,7 +24,7 @@ public record Run(Envelope request, Recipe recipe, long generation, Envelope rep
 
     /** The outcome's result: the last step's output. */
     public JsonNode result() {
-        return reply.payload().body();
+        return reply.primary().body();
     }
 
     public StepRun step(String name) {

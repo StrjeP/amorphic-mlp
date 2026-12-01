@@ -15,14 +15,14 @@
 # outcomes lists what a caller can ask for (spec 04), each with its recipe: the steps that reach it.
 #   steps      in order; the last step's output is the result
 #   capability what the step asks for, at any rung; the routing chooses what serves it, once per plan
-#   schema     the schema of the payload the step is sent
-#   with       how that payload is built: field -> expression. An expression is a dotted path starting
+#   schema     the schema of the primary aspect the step is sent
+#   with       how that primary aspect is built: field -> expression. An expression is a dotted path starting
 #              with input (the outcome's input), item (the current item, in a fan-out) or an earlier
 #              step's name (its output)
 #   each       run the step once for each item of this list; its output is the list of results
 #   pass-through  items where `when` equals `equals` are already done: they go on unchanged, no call
 #
-# schemas, at the end, lists the schemas the envelopes' payloads follow, each by address and file.
+# schemas, at the end, lists the schemas the envelopes' primary aspects follow, each by address and file.
 # The framework's own schemas (envelope, causation, error, instance) are built in and need no entry.
 #
 # accept-undeclared says whether an instance may answer without being declared in instances.yaml

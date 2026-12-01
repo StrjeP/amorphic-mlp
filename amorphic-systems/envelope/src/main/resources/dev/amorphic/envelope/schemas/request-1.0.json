@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pkg:envelope/request@1.0",
-  "title": "A request envelope: a header plus a payload and a causation aspect, and any others",
+  "title": "A request envelope: a header plus a primary aspect and a causation aspect, and any others",
   "type": "object",
   "required": ["id", "purpose", "aspects"],
   "additionalProperties": false,
@@ -10,7 +10,7 @@
     "purpose": { "const": "pkg:envelope/request@1.0" },
     "aspects": {
       "type": "object",
-      "required": ["payload", "causation"],
+      "required": ["primary", "causation"],
       "additionalProperties": { "$ref": "#/$defs/aspect" }
     }
   },
