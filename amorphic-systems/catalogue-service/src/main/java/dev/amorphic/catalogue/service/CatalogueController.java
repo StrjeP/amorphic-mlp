@@ -1,0 +1,84 @@
+package dev.amorphic.catalogue.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.amorphic.catalogue.CatalogueJson;
+import dev.amorphic.catalogue.FileCatalogue;
+import dev.amorphic.catalogue.Renewal;
+import dev.amorphic.envelope.InstanceRef;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The catalogue over HTTP (spec 05): a read, subscriptions (leases, renewed by subscribing again), health and who
+ * this instance is.
+ */
+@RestController
+class CatalogueController {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private final FileCatalogue catalogue;
+    private final String identity;
+
+    CatalogueController(FileCatalogue catalogue, @Value("${amorphic.instance:}") String identity) {
+        this.catalogue = catalogue;
+        this.identity = identity;
+    }
+
+    @GetMapping(path = "/catalogue", produces = MediaType.APPLICATION_JSON_VALUE)
+    String read() {
+        return CatalogueJson.copy(catalogue.read()).toString();
+    }
+
+    @PostMapping(path = "/subscriptions", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> subscribe(@RequestBody String body) throws Exception {
+        JsonNode n = JSON.readTree(body);
+        HttpSubscriber subscriber;
+        try {
+            subscriber = new HttpSubscriber(n.path("subscriber").asText());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(JSON.createObjectNode().put("error", e.getMessage()).toString());
+        }
+        return ResponseEntity.ok(CatalogueJson.renewal(catalogue.address(), catalogue.subscribe(subscriber)).toString());
+    }
+
+    @DeleteMapping("/subscriptions")
+    ResponseEntity<Void> unsubscribe(@RequestParam String subscriber) {
+        catalogue.unsubscribe(new HttpSubscriber(subscriber));
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Up, with the version served and the problem being reported (a refused edit), if any. */
+    @GetMapping(path = "/health", produces = MediaType.APPLICATION_JSON_VALUE)
+    Map<String, Object> health() {
+        Renewal h = catalogue.health();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("status", "ok");
+        m.put("version", h.version());
+        m.put("subscribers", catalogue.subscribers().size());
+        if (h.problem() != null) {
+            m.put("problem", h.problem());
+        }
+        return m;
+    }
+
+    /** {@code GET /meta}: who this instance is (spec 03, section 6), from the identity it was declared with. */
+    @GetMapping(path = "/meta", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> meta() {
+        if (identity == null || identity.isBlank()) {
+            return ResponseEntity.status(503).body(
+                    "{\"error\":\"no identity was declared for this instance (AMORPHIC_INSTANCE is not set)\"}");
+        }
+        return ResponseEntity.ok(new InstanceRef(identity, catalogue.address(), null).json().toString());
+    }
+}

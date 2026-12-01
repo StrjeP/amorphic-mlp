@@ -1,7 +1,7 @@
 # One compose file for every stage. ./demo decides which services run,
 # which Java version is used and whether the app is built with fold-in.
-# The inventory and governor services run only when the address table binds them remote
-# (./demo tooling remote); otherwise both run in-process in the app.
+# The catalogue, inventory and governor services run only when the address table binds them remote
+# (./demo tooling remote); otherwise all three run in-process in the app.
 name: amorphic
 
 services:
@@ -15,9 +15,11 @@ services:
     ports: ["8080:8080"]
     environment:
       AMORPHIC_ADDRESSES: /config/addresses.yaml
-      # The catalogue (read on every observation) and the governor's rules (read on every proposal),
-      # so hand edits apply straight away.
+      # The catalogue's store, for the in-process catalogue (checked every second, edits are announced),
+      # and the governor's rules (read on every proposal), so hand edits apply straight away.
       AMORPHIC_CATALOGUE: /env/catalogue.yaml
+      # Where the catalogue service posts change events when the catalogue runs remote (spec 05).
+      AMORPHIC_CATALOGUE_EVENTS: http://app:8080/admin/catalogue-changed
       AMORPHIC_GOVERNOR_RULES: /env/governor-rules.yaml
       # The declared instances (read whenever a table is applied) and the app's own identity in them:
       # a build without pricing-calc-core and one with it folded in are different instances.
@@ -59,9 +61,6 @@ services:
     ports: ["8100:8080"]
     environment:
       AMORPHIC_APP_URL: http://app:8080
-      AMORPHIC_CATALOGUE: /env/catalogue.yaml
-    volumes:
-      - .:/env:ro
 
   governor:
     image: amorphic/governor-service:0.1
@@ -71,7 +70,20 @@ services:
     ports: ["8110:8080"]
     environment:
       AMORPHIC_APP_URL: http://app:8080
-      AMORPHIC_CATALOGUE: /env/catalogue.yaml
       AMORPHIC_GOVERNOR_RULES: /env/governor-rules.yaml
+    volumes:
+      - .:/env:ro
+
+  catalogue:
+    image: amorphic/catalogue-service:0.1
+    build:
+      context: ..
+      dockerfile: amorphic-systems/catalogue-service/Dockerfile
+    ports: ["8120:8080"]
+    environment:
+      # Its store: the same file the app's in-process catalogue reads. Append only (spec 05).
+      AMORPHIC_CATALOGUE_STORE: /env/catalogue.yaml
+      # Its identity as declared in instances.yaml. It reports it on GET /meta.
+      AMORPHIC_INSTANCE: catalogue-v0.1
     volumes:
       - .:/env:ro

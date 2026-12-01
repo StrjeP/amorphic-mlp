@@ -7,7 +7,7 @@ import dev.amorphic.governor.Governor;
 import dev.amorphic.governor.RuleGovernor;
 import dev.amorphic.governor.RuleTable;
 import dev.amorphic.governor.TableSink;
-import dev.amorphic.inventory.Catalogue;
+import dev.amorphic.catalogue.KeptCatalogue;
 import dev.amorphic.inventory.Inventory;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -17,8 +17,8 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The governor, routed by the address table's {@code governor} entry ({@link RoutedGovernor}).
- * In-process it reads the inventory (itself routed), the catalogue and the rule table (both read
- * on every proposal, so hand edits apply straight away), and an approved table goes to the app's
+ * In-process it reads the inventory (itself routed), the app's copy of the catalogue, and the rule
+ * table (read on every proposal, so hand edits apply straight away), and an approved table goes to the app's
  * live routing. As its own service it does the same over HTTP (governor-service).
  */
 @Configuration
@@ -26,8 +26,7 @@ class GovernorConfig {
 
     @Bean
     Governor governor(Inventory inventory, ReloadableRouting routing,
-            @Value("${amorphic.catalogue}") String catalogue, @Value("${amorphic.governor.rules}") String rules) {
-        Path cataloguePath = Path.of(catalogue);
+            KeptCatalogue catalogue, @Value("${amorphic.governor.rules}") String rules) {
         Path rulesPath = Path.of(rules);
         TableSink sink = (table, source) -> {
             try {
@@ -36,7 +35,7 @@ class GovernorConfig {
                 return new TableSink.Refused(e.getMessage());
             }
         };
-        Governor local = new RuleGovernor(inventory, () -> Catalogue.load(cataloguePath),
+        Governor local = new RuleGovernor(inventory, catalogue::catalogue,
                 () -> RuleTable.load(rulesPath), sink, Clock.systemUTC());
         return new RoutedGovernor(() -> routing.current().table(), local);
     }

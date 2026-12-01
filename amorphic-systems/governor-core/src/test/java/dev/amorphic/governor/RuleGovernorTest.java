@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
-import dev.amorphic.inventory.Catalogue;
+import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.HealthCheck;
 import dev.amorphic.inventory.ObservedInventory;

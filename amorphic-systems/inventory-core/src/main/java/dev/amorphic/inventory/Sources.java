@@ -20,6 +20,12 @@ public final class Sources {
         EvidenceView current() throws Exception;
     }
 
+    /** The catalogue as the reader has it, with the state of its copy. */
+    @FunctionalInterface
+    public interface Catalogues {
+        CatalogueView current() throws Exception;
+    }
+
     /** Checks whether a remote binding's service is answering. Must not take longer than {@code timeout}. */
     @FunctionalInterface
     public interface Health {

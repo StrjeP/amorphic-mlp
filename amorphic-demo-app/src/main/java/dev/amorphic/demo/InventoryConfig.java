@@ -4,14 +4,14 @@ import dev.amorphic.demo.evidence.EvidenceRecorder;
 import dev.amorphic.demo.pricing.AddressTable;
 import dev.amorphic.demo.compose.LocalCapabilities;
 import dev.amorphic.demo.pricing.ReloadableRouting;
-import dev.amorphic.inventory.Catalogue;
+import dev.amorphic.catalogue.KeptCatalogue;
+import dev.amorphic.inventory.CatalogueView;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.HttpHealthProbe;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.ObservedInventory;
 import dev.amorphic.inventory.RoutingView;
 import dev.amorphic.inventory.Tooling;
-import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,26 +30,24 @@ import org.springframework.context.annotation.Configuration;
 class InventoryConfig {
 
     @Bean
-    Inventory inventory(ReloadableRouting routing, EvidenceRecorder evidence,
-            @Value("${amorphic.catalogue}") String catalogue,
+    Inventory inventory(ReloadableRouting routing, EvidenceRecorder evidence, KeptCatalogue catalogue,
             @Value("${amorphic.inventory.min-evidence}") int minEvidence) {
-        Path cataloguePath = Path.of(catalogue);
         Inventory local = new ObservedInventory(
                 () -> routingView(routing.current()),
                 () -> evidenceView(evidence.summary()),
                 new HttpHealthProbe(),
-                // Read on every observation: the catalogue is edited by hand and nothing is cached.
-                () -> Catalogue.load(cataloguePath),
+                // The app's copy of the catalogue, with its state: stale or a refused edit shows up here.
+                () -> CatalogueView.of(catalogue),
                 minEvidence,
                 Clock.systemUTC(),
                 // Where the tooling runs when the address table doesn't route it, and the capabilities that
                 // always run in the app.
-                placements(cataloguePath.toString()));
+                placements());
         return new RoutedInventory(() -> routing.current().table(), local);
     }
 
-    static Map<dev.amorphic.addressing.Address, String> placements(String catalogue) {
-        Map<dev.amorphic.addressing.Address, String> m = new java.util.LinkedHashMap<>(Tooling.defaultPlacements(catalogue));
+    static Map<dev.amorphic.addressing.Address, String> placements() {
+        Map<dev.amorphic.addressing.Address, String> m = new java.util.LinkedHashMap<>(Tooling.defaultPlacements());
         m.put(LocalCapabilities.POSITIONS, "in-process in the demo app (always)");
         m.put(LocalCapabilities.SUM, "in-process in the demo app (always)");
         return m;

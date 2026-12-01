@@ -1,0 +1,13 @@
+server:
+  port: 8080
+amorphic:
+  catalogue:
+    # The catalogue's own address (spec 05). Readers check it on every read.
+    address: pkg:amorphic/catalogue@0.1?lang=java
+    # The store: overridden in Docker by AMORPHIC_CATALOGUE_STORE=/env/catalogue.yaml
+    store: ../../amorphic-demo-env/catalogue.yaml
+  # The identity this instance was declared with (instances.yaml). Docker: AMORPHIC_INSTANCE.
+  instance: ""
+spring:
+  main:
+    banner-mode: off

@@ -12,6 +12,7 @@ import java.util.List;
  * @param placements      what the live table routes, and how each address is doing
  * @param catalogue       every catalogued version and how it is currently used
  * @param problems        mismatches between the table and the catalogue; reported, not acted on
+ * @param catalogueCopy   the state of the catalogue copy this observation used (spec 05), or null if not known
  */
 public record InventorySnapshot(
         Instant observedAt,
@@ -23,7 +24,15 @@ public record InventorySnapshot(
         List<Placement> placements,
         EvidenceView evidence,
         List<CatalogueEntry> catalogue,
-        List<String> problems) {
+        List<String> problems,
+        CatalogueView.State catalogueCopy) {
+
+    public InventorySnapshot(Instant observedAt, long generation, String tableSource, boolean ready,
+            List<String> notReadyBecause, int minEvidence, List<Placement> placements, EvidenceView evidence,
+            List<CatalogueEntry> catalogue, List<String> problems) {
+        this(observedAt, generation, tableSource, ready, notReadyBecause, minEvidence, placements, evidence, catalogue,
+                problems, null);
+    }
 
     /** One routed role: where it is bound and whether it answers. */
     public record Placement(String capability, String role, String address, String bindingType, String url,

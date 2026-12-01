@@ -1,10 +1,12 @@
 # Catalogue: every version of every capability and every piece of tooling, and where it may run.
-# Static and edited by hand. The inventory reports it; the governor proposes only
-# capability versions that are listed here and not withdrawn.
+# Edited by hand, and append only: to stop using a version, withdraw it; never remove it. An edit
+# that removes an address is refused, and the catalogue keeps serving what it had (spec 05).
+# Readers keep a copy and are told when this file changes. The inventory reports it; the governor
+# proposes only capability versions that are listed here and not withdrawn.
 #
 #   kind       capability: does the business work; the governor proposes its moves
 #              tooling:    runs the system itself (catalogue, inventory, governor). The address table
-#                          routes the inventory and governor too, but only a human moves them
+#                          routes these too, but only a human moves them
 #   locations  where the version may run: remote (its own service), local (in-process), file
 #   service    for remote: the compose service and URL it is reachable at
 #   withdrawn  set by a human, with the reason, to stop a version being proposed again
@@ -74,10 +76,16 @@ capabilities:
 
   catalogue:
     kind: tooling
-    description: This file. Every version, where it may run, and whether it is withdrawn. Edited by hand.
+    description: Serves this file (its store) whole, with its version, and tells readers when it changes. Append only.
     versions:
+      # The old address, from when the catalogue was only a file. Withdrawn, not removed: append only.
       - address: pkg:amorphic/catalogue@1.0?lang=yaml
         locations: [file]
+        withdrawn: the catalogue is now a part that serves this file (catalogue@0.1, slice 5)
+      # local: in-process in the demo app (the default). remote: its own service (catalogue-service).
+      - address: pkg:amorphic/catalogue@0.1?lang=java
+        locations: [local, remote]
+        service: { name: catalogue, url: http://catalogue:8080 }
 
   inventory:
     kind: tooling

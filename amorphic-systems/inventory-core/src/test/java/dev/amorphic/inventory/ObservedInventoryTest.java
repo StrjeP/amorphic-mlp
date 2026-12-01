@@ -1,5 +1,7 @@
 package dev.amorphic.inventory;
 
+import dev.amorphic.catalogue.Catalogue;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.amorphic.addressing.Address;
@@ -128,7 +130,7 @@ class ObservedInventoryTest {
                 new RoutingView.Role("inventory", "champion", Tooling.INVENTORY_ADDRESS.toString(), "remote", inventoryUrl, null),
                 new RoutingView.Role("governor", "champion", Tooling.GOVERNOR_ADDRESS.toString(), "local", null, null)));
         var inventory = new ObservedInventory(() -> table, () -> evidence(2, 500), up(PY_URL), () -> CATALOGUE, 100,
-                Clock.systemUTC(), Tooling.defaultPlacements("catalogue.yaml"));
+                Clock.systemUTC(), Tooling.defaultPlacements());
         var s = ((Inventory.Observed) inventory.observe(Duration.ofSeconds(1))).snapshot();
 
         // A remote inventory that doesn't answer /health holds readiness back like any address.

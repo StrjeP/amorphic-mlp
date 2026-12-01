@@ -1,5 +1,7 @@
 package dev.amorphic.inventory;
 
+import dev.amorphic.catalogue.Catalogue;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

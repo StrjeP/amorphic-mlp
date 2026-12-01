@@ -1,5 +1,7 @@
 package dev.amorphic.inventory;
 
+import dev.amorphic.catalogue.Catalogue;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -28,11 +30,15 @@ class CatalogueTest {
         assertThat(catalogue.kind("pricing-calc")).isEqualTo("capability");
         for (String tool : new String[] {"catalogue", "inventory", "governor"}) {
             assertThat(catalogue.kind(tool)).as(tool).isEqualTo("tooling");
-            assertThat(catalogue.versions(tool)).as(tool).hasSize(1);
         }
-        // Both may run in-process in the app or as their own service, at the service URL the table uses.
-        for (String tool : new String[] {"inventory", "governor"}) {
-            var v = catalogue.versions(tool).get(0);
+        // The catalogue's old address, from when it was only a file, is withdrawn, not removed: append only.
+        assertThat(catalogue.versions("catalogue")).extracting(v -> v.address().toString(), v -> v.isWithdrawn())
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("pkg:amorphic/catalogue@1.0?lang=yaml", true),
+                        org.assertj.core.groups.Tuple.tuple(Tooling.CATALOGUE_ADDRESS.toString(), false));
+        // All three may run in-process in the app or as their own service, at the service URL the table uses.
+        for (String tool : new String[] {"catalogue", "inventory", "governor"}) {
+            var v = catalogue.find(tool, tool.equals("catalogue") ? Tooling.CATALOGUE_ADDRESS
+                    : catalogue.versions(tool).get(0).address()).orElseThrow();
             assertThat(v.isPlanned()).as(tool).isFalse();
             assertThat(v.allows("local")).as(tool).isTrue();
             assertThat(v.allows("remote")).as(tool).isTrue();
