@@ -98,7 +98,8 @@ Slice 3 depends on this. A topology record must name exactly what ran, which is 
 | 2 Envelope and uniform access | Done, 23 November 2026. `:envelope` and `:access` built to spec 02; every pricing-calc call goes through `invoke`; Java speaks the envelope, Python is reached through an adapter that records its timings |
 | 3 Topology | Done, 24 November 2026. `:topology` built to spec 03; every call records the topology it ran on, addressed by a hash of its content; instances are declared in `instances.yaml`; services report themselves on `/meta`, and a table that routes to the wrong instance is refused |
 | 4 Composer | Done, 24 November 2026. `:composer` built to spec 04; `/quote` and the new account report (`/accounts/{account}/value`) ask for outcomes, and the composer runs each recipe from the catalogue with one route per step and one topology per plan; at stage 1 the shadow shows Java 2.0 valuing the sample account at 2216.23 instead of 2216.22 |
-| 5 to 6 | Not started |
+| 5 Catalogue as a service | Brief drafted, 1 December 2026, with spec 05 (draft) |
+| 6 Settle and tidy | Not started |
 
 ## Slice 0 brief
 
@@ -389,6 +390,65 @@ A handover for doing slice 4 in Claude Code. Read the slice 4 decisions under "D
 - Evidence or a governor gate on whole outcomes. Evidence stays per call.
 - Writes: the positions are read only.
 
+## Slice 5 brief
+
+A handover for doing slice 5 in Claude Code. Read the slice 5 decisions under "Decided" first. **Draft, 1 December 2026**, with spec 05 (draft).
+
+**Goal:** the catalogue becomes a part like the inventory and governor. It has its own address and an entry in the address table, `local` (in-process, the default) or `remote` (its own service), and only a human moves it. Readers keep a copy and are told when it changes, so moving it changes nothing they do. All three tooling parts fold in and out the same way: `./demo tooling remote` moves all three.
+
+**Why (from the catalogue notes).** Everything asks the catalogue what exists: routing, the composer, the inventory and the governor. Today each of them reads `catalogue.yaml` from disk on every use, so the catalogue is a file, not a part: it can't move, it has no address that runs, and nothing is told when it changes. Making it a served part, with copies and change events, is the thin start of the catalogue the notes describe. Lookups by address are the next pass (spec 05, section 7).
+
+### Step 0: spec
+
+1. **Drafted, 1 December 2026.** Spec "05 - Catalogue" in The Knowledge (`realising/specs/`), from this brief and the catalogue notes, to be settled with Stephen. It builds on spec 01 (addresses), spec 02 (bindings), spec 03 (instances) and spec 04 (recipes).
+
+### The catalogue as a part
+
+2. **Address.** `pkg:amorphic/catalogue@0.1?lang=java`, kind tooling, `locations: [local, remote]`, service `catalogue` at `http://catalogue:8080`. It replaces `pkg:amorphic/catalogue@1.0?lang=yaml` (`locations: [file]`): the file is now the catalogue's store, not the catalogue.
+3. **One read gives the whole catalogue**, with its version (a SHA-256 hash of the content served) and the schemas' content inlined. Remotely: `GET /catalogue`. **Settled:** whole catalogue for now; the lookups that would replace it are listed in spec 05, section 7, and moving to them is raised until it's done.
+4. **Copies and change events.** **Settled:** built thin, and the same in-process and remote.
+   - A reader reads the catalogue on start and keeps the copy.
+   - It subscribes. Remotely that's `POST /subscriptions` with a callback URL; in-process it's a listener.
+   - The catalogue checks its store every second. When the content's hash changes, it sends a change event (`{address, version}`) to every subscriber, and the reader reads again.
+   - A subscription is a lease. The reader renews it every 5 seconds and the reply carries the current version, so a lost event, or a catalogue restarted with no subscribers, is put right within one renewal. A lease that isn't renewed for 15 seconds is dropped.
+   - If the catalogue can't be reached, the reader keeps its copy and marks it **stale**, with the time it was last confirmed.
+5. **Tooling services read through the app.** **Settled.** The inventory and governor services call the app's `GET /catalogue`, which answers with the copy the app is using and its version. They already read the app's table and evidence this way, so they still only need the app's URL, and all three agree on the version.
+
+### What goes in `amorphic-systems/`
+
+6. **`:catalogue`** (`amorphic-systems/catalogue`, package `dev.amorphic.catalogue`), plain Java plus Jackson.
+   - `Catalogue` moves here from `:inventory-core`, unchanged apart from its package. `:inventory-core` depends on `:catalogue`.
+   - `CatalogueCopy`: the content plus its version.
+   - `CatalogueJson`: the wire form, with schemas inlined.
+   - `CatalogueSource`: `read()` and `subscribe(listener)`. `FileCatalogue` is the in-process one: it reads the store, works out the version, and watches for changes. `RemoteCatalogue` reaches a catalogue service over HTTP, including the lease.
+   - `KeptCatalogue`: a reader's copy. It reads on start, re-reads on an event or a renewal that shows a new version, keeps the copy when the catalogue can't be reached, and reports whether it is current or stale.
+   - Framework tests use neutral examples (`greeter`), never pricing.
+7. **`:catalogue-service`** (`amorphic-systems/catalogue-service`): a small Spring Boot service over a `FileCatalogue`. It answers `GET /catalogue`, `POST /subscriptions`, `GET /health` and `GET /meta` (an instance declared in `instances.yaml`, like the pricing services), and sends change events to subscribers.
+
+### In the demo
+
+8. **The address table's `catalogue` entry.** Champion only, `local` or `remote`, and no entry means local, exactly like `inventory` and `governor` (`AddressTable.checkTooling`). When a table is applied, the catalogue entry is applied first, so the rest of the table is checked against the catalogue it names. A table that routes the catalogue to a service that doesn't answer is refused, as a failed handshake is.
+9. **The app keeps one copy.** Every reader in the app (bindings, the composer's recipes, `accept-undeclared`, the local inventory and governor) uses the app's `KeptCatalogue`, never `Catalogue.load`. When the table moves the catalogue, the app reads from the new place and subscribes there. New: `GET /catalogue` (the copy, its version, whether stale) and `POST /admin/catalogue-changed` (where change events arrive).
+10. **The inventory** shows the catalogue like the other tooling: where it runs, its version, and whether the app's copy is stale. A stale copy makes the inventory not ready, so the governor holds, as it does on missing evidence. `Tables.guardHumanOnly` covers the catalogue entry too.
+11. **`./demo tooling local|remote [inventory|governor|catalogue]`.** With no name, it moves all three. `compose.yaml` gains the `catalogue` service, which mounts `catalogue.yaml` read-only.
+12. **The tour is unchanged.** **Settled:** the tour tells the same story; the demo gets reworked after Thursday's demo. `guide.md` and the demo README gain the catalogue: moving it out, an edit to `catalogue.yaml` reaching the app through a change event, and stopping the catalogue service while the app carries on with a stale copy. All with captured output.
+
+### Verify
+
+- `./gradlew build` and the fold-in build; `checkFrameworkDependencies` passes with `:catalogue` and `:catalogue-service`.
+- `./demo tour` exits 0, with the same story and numbers.
+- `./demo tooling remote` moves all three; quotes and reports keep working; `./demo tooling local` brings them back.
+- With the catalogue remote, an edit to `catalogue.yaml` changes the version the app reports within about a second, and only one catalogue read follows it.
+- With the catalogue service stopped, quotes still work, the app's copy shows as stale, and the inventory isn't ready. Starting it again puts things right within one renewal.
+
+### Not in slice 5
+
+- Lookups by address, and change events that name what changed (spec 05, section 7).
+- More than one catalogue, and catalogues working together.
+- Writing through the catalogue: `catalogue.yaml` is still edited by hand.
+- Declared instances (`instances.yaml`) and the governor's rules stay files read as they are today.
+- Reading the catalogue through the envelope. It's plain HTTP, like the other tooling; moving the tooling onto the new shapes is slice 6.
+
 ## Moving out
 
 **When:** the first time something other than the pricing demo needs the skeleton. Likely candidates are the level 202 Quarkus capability or the reference implementation itself. A second sign is that slices stop changing the skeleton's interfaces.
@@ -442,6 +502,13 @@ Found while checking the move: none of the four projects depends on a demo proje
 - **A shadow result for the outcome.** Where a step has a shadow, the composer also finishes the plan on the shadow's answers and records the result (never returned), so stage 1 can say what the account would have been valued at.
 - **Evidence is counted per pair of instances** (decided while building, kept by Stephen, 30 November 2026). A comparison is keyed by the two instances compared, not by topology, so a quote and a report on the same instances count together and a report can't hold back the gate. Each comparison names its latest topology. This changes slice 3's keying.
 - **The primary aspect, not a payload** (Stephen, 1 December 2026). The aspect that carries what an envelope is for (what is asked, or the result or error) is the primary aspect, named `primary` on the wire (`Envelope.PRIMARY_ASPECT`, `primary()`). "Payload" suggested one typed body with everything else as wrapping, which is the shape spec 02 moves away from: every aspect is a peer, and one of them is primary. This changes slice 2's wire form; spec 02 says the same.
+
+1 December 2026, slice 5, with Stephen:
+
+- **The whole catalogue, for now.** One read returns all of it, with its version. The lookups that would replace it are listed in spec 05, section 7, and moving to them is raised at every wrap-up until it's done.
+- **Copies and change events, built thin.** Readers keep a copy and read again only on start, on a change event, or when a lease renewal shows a new version. If the catalogue can't be reached they carry on with a stale copy, and the inventory says so.
+- **Tooling services read the catalogue through the app**, so all three agree on the version and they still only need the app's URL.
+- **The tour stays as it is.** The demo is reworked after Thursday's demo (reminder set for Friday 4 December).
 
 ## For discussion
 
