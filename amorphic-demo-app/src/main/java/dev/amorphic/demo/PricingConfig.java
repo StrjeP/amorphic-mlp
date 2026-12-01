@@ -13,7 +13,8 @@ import dev.amorphic.composer.Composer;
 import dev.amorphic.demo.compose.LocalCapabilities;
 import dev.amorphic.demo.compose.Outcomes;
 import dev.amorphic.envelope.InstanceRef;
-import dev.amorphic.inventory.Catalogue;
+import dev.amorphic.catalogue.KeptCatalogue;
+import dev.amorphic.demo.pricing.TableCatalogue;
 import dev.amorphic.inventory.Instances;
 import dev.amorphic.topology.TopologyLog;
 import java.nio.file.Files;
@@ -42,9 +43,9 @@ class PricingConfig {
      */
     @Bean
     Instance self(@Value("${amorphic.instance}") String identity, @Value("${amorphic.instances}") String instances,
-            @Value("${amorphic.catalogue}") String catalogue) {
+            KeptCatalogue catalogue) {
         if (Instances.load(Path.of(instances)).identity(identity).isEmpty()
-                && !Catalogue.load(Path.of(catalogue)).acceptsUndeclared()) {
+                && !catalogue.catalogue().acceptsUndeclared()) {
             throw new AddressTableException("the app's identity " + identity + " isn't declared in " + instances
                     + ", and the catalogue doesn't accept undeclared instances");
         }
@@ -70,29 +71,28 @@ class PricingConfig {
 
     /**
      * The routing the composer plans with. The startup table comes from amorphic.addresses. Later tables arrive
-     * through POST /admin/address-table and are applied without a restart. Each is checked against what answers
-     * (the handshake) before it is used. Positions and sum always run in the app.
+     * through POST /admin/address-table and are applied without a restart. Each is checked against the catalogue it
+     * names and against what answers (the handshake) before it is used. Positions and sum always run in the app.
      */
     @Bean
-    ReloadableRouting routing(@Value("${amorphic.addresses}") String addresses,
-            @Value("${amorphic.catalogue}") String catalogue, @Value("${amorphic.instances}") String instances,
-            @Value("${amorphic.accounts}") String accounts, EvidenceRecorder evidence, Instance self, MetaReader meta) {
+    ReloadableRouting routing(@Value("${amorphic.addresses}") String addresses, TableCatalogue catalogue,
+            @Value("${amorphic.instances}") String instances, @Value("${amorphic.accounts}") String accounts,
+            EvidenceRecorder evidence, Instance self, MetaReader meta) {
         Path path = Path.of(addresses);
         LocalCapabilities local = new LocalCapabilities(self, Path.of(accounts));
-        return new ReloadableRouting(AddressTable.load(path), path.toString(),
-                BindingFactory.reading(() -> Catalogue.load(Path.of(catalogue)), () -> Instances.load(Path.of(instances)),
-                        self, meta),
+        return new ReloadableRouting(AddressTable.load(path), path.toString(), catalogue,
+                BindingFactory.binder(() -> Instances.load(Path.of(instances)), self, meta),
                 () -> ThreadLocalRandom.current().nextDouble(), evidence, Clock.systemUTC(), local::route);
     }
 
     /**
-     * What the endpoints ask: an outcome, with its recipe read from the catalogue on every plan, so a hand edit applies
-     * to the next one. Comparisons run in the background.
+     * What the endpoints ask: an outcome, with its recipe taken from the app's copy of the catalogue on every plan,
+     * so an edit reaches the next plan once the change event has. Comparisons run in the background.
      */
     @Bean
-    Outcomes outcomes(@Value("${amorphic.catalogue}") String catalogue, ReloadableRouting routing,
-            EvidenceRecorder evidence, Instance self, TopologyLog topologies) {
-        Composer composer = new Composer(() -> Catalogue.load(Path.of(catalogue)).outcomes(), routing,
+    Outcomes outcomes(KeptCatalogue catalogue, ReloadableRouting routing, EvidenceRecorder evidence, Instance self,
+            TopologyLog topologies) {
+        Composer composer = new Composer(() -> catalogue.catalogue().outcomes(), routing,
                 Executors.newVirtualThreadPerTaskExecutor(), topologies, InstanceRef.of(self), Clock.systemUTC());
         return new Outcomes(composer, evidence, Clock.systemUTC());
     }

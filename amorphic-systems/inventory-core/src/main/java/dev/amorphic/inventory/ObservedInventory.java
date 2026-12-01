@@ -1,5 +1,7 @@
 package dev.amorphic.inventory;
 
+import dev.amorphic.catalogue.Catalogue;
+
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.AddressException;
 import java.time.Clock;
@@ -27,7 +29,7 @@ public final class ObservedInventory implements Inventory {
     private final Sources.Routing routing;
     private final Sources.Evidence evidence;
     private final Sources.Health health;
-    private final Supplier<Catalogue> catalogue;
+    private final Sources.Catalogues catalogue;
     private final int minEvidence;
     private final Clock clock;
     private final Map<Address, String> knownPlacements;
@@ -45,6 +47,16 @@ public final class ObservedInventory implements Inventory {
      */
     public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
             Supplier<Catalogue> catalogue, int minEvidence, Clock clock, Map<Address, String> knownPlacements) {
+        this(routing, evidence, health, () -> CatalogueView.unknown(catalogue.get()), minEvidence, clock,
+                knownPlacements);
+    }
+
+    /**
+     * @param catalogue the catalogue as the reader has it, with the state of its copy (spec 05): a stale copy makes
+     *                  the inventory not ready, and an edit the catalogue refused is reported as a problem
+     */
+    public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
+            Sources.Catalogues catalogue, int minEvidence, Clock clock, Map<Address, String> knownPlacements) {
         this.knownPlacements = Map.copyOf(knownPlacements);
         this.routing = routing;
         this.evidence = evidence;
@@ -58,18 +70,19 @@ public final class ObservedInventory implements Inventory {
     public Result observe(Duration timeout) {
         Instant deadline = clock.instant().plus(timeout);
         RoutingView table;
-        Catalogue cat;
+        CatalogueView view;
         try {
             table = routing.current();
         } catch (Exception e) {
             return new Unavailable("cannot read the live address table: " + message(e));
         }
         try {
-            cat = catalogue.get();
+            view = catalogue.current();
         } catch (Exception e) {
             return new Unavailable("cannot read the catalogue: " + message(e));
         }
 
+        Catalogue cat = view.catalogue();
         Map<String, HealthCheck> checks = probeAll(table, deadline);
 
         EvidenceView ev;
@@ -108,6 +121,15 @@ public final class ObservedInventory implements Inventory {
             }, () -> problems.add(r.address() + " is routed as " + r.role() + " but is not in the catalogue"));
         }
 
+        CatalogueView.State copy = view.state();
+        if (copy != null && copy.stale()) {
+            notReady.add("the catalogue (" + copy.where() + ") can't be reached since " + copy.staleSince() + ": "
+                    + copy.error() + ". Carrying on with the copy at " + copy.shortVersion());
+        }
+        if (copy != null && copy.problem() != null) {
+            problems.add("the catalogue " + copy.problem());
+        }
+
         if (ev.generation() != table.generation()) {
             notReady.add("the address table changed while observing (table generation " + table.generation()
                     + ", evidence generation " + ev.generation() + ")");
@@ -118,7 +140,7 @@ public final class ObservedInventory implements Inventory {
 
         return new Observed(new InventorySnapshot(clock.instant(), table.generation(), table.source(),
                 notReady.isEmpty(), notReady, minEvidence, placements, ev, catalogueEntries(cat, table, knownPlacements),
-                problems));
+                problems, copy));
     }
 
     /** Probes each distinct remote URL in parallel, within the overall deadline. */

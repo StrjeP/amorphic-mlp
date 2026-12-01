@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import dev.amorphic.access.Invoker;
 import dev.amorphic.access.LocalBinding;
 import dev.amorphic.addressing.Address;
-import dev.amorphic.inventory.Catalogue;
+import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.pricing.PricingCalcCore;
 import java.math.BigDecimal;
 import java.util.List;

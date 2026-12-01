@@ -46,8 +46,8 @@ public record AddressTable(Map<String, Capability> capabilities) {
         }
     }
 
-    /** The tooling the address table may route besides capabilities: the inventory and the governor. */
-    public static final java.util.Set<String> TOOLING = java.util.Set.of("inventory", "governor");
+    /** The tooling the address table may route besides capabilities: the catalogue, inventory and governor. */
+    public static final java.util.Set<String> TOOLING = java.util.Set.of("catalogue", "inventory", "governor");
 
     /**
      * Checks the tooling entries, if any: a champion only (tooling isn't shadowed or canaried), bound

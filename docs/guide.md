@@ -581,7 +581,9 @@ Every proposal in Part 2 was exactly the stage file you applied by hand in Part 
 
 ## Part 3: Move the tooling
 
-The inventory and governor have addresses in the same address table, so they can move too: in-process in the app (`local`, the default) or as their own services (`remote`). Their callers don't change. `./demo inventory` and `./demo propose` call the app as before, and the app sends each call where the table says.
+The catalogue, inventory and governor have addresses in the same address table, so they can move too: in-process in the app (`local`, the default) or as their own services (`remote`). Their callers don't change. `./demo inventory` and `./demo propose` call the app as before, and the app sends each call where the table says.
+
+The catalogue is the list of everything that exists and may run (`amorphic-demo-env/catalogue.yaml`). The app keeps a copy of it, so a quote never waits on it, and the catalogue tells the app whenever the file changes.
 
 Only a human moves the tooling. The governor never proposes it.
 
@@ -594,6 +596,10 @@ Only a human moves the tooling. The governor never proposes it.
 ```
 
 ```diff
++  catalogue:
++    champion:
++      address: pkg:amorphic/catalogue@0.1?lang=java
++      binding: { type: remote, url: http://catalogue:8080 }
 +  inventory:
 +    champion:
 +      address: pkg:amorphic/inventory@0.1?lang=java
@@ -605,9 +611,9 @@ Only a human moves the tooling. The governor never proposes it.
 ```
 
 ```text
-Starting tooling services: inventory governor
+Starting tooling services: catalogue inventory governor
 
-Applying the table (tooling: inventory remote, governor remote)
+Applying the table (tooling: catalogue remote, inventory remote, governor remote)
 Applied without restart: generation 2
 ```
 
@@ -622,14 +628,20 @@ Moving the tooling is a new table, so send traffic again, then look:
 ```
 
 ```text
-Inventory: READY  (generation 2, table from tooling: inventory remote, governor remote)
+Inventory: READY  (generation 2, table from tooling: catalogue remote, inventory remote, governor remote)
 
 Routing and health:
-  champion pkg:amorphic/pricing-calc@1.0?lang=python  remote  UP (3 ms)
-  shadow   pkg:amorphic/pricing-calc@2.1?lang=java  remote  UP (3 ms)
-  champion pkg:amorphic/inventory@0.1?lang=java  remote  UP (4 ms)
-  champion pkg:amorphic/governor@0.1?lang=java  remote  UP (5 ms)
+  champion pkg:amorphic/pricing-calc@1.0?lang=python  remote  UP (5 ms)
+  shadow   pkg:amorphic/pricing-calc@2.1?lang=java  remote  UP (8 ms)
+  champion pkg:amorphic/catalogue@0.1?lang=java  remote  UP (6 ms)
+  champion pkg:amorphic/inventory@0.1?lang=java  remote  UP (6 ms)
+  champion pkg:amorphic/governor@0.1?lang=java  remote  UP (10 ms)
+
+Evidence: 1200 calls served in generation 2 (ready needs 100)
+Catalogue copy: version sha256:503cee78, remote at http://catalogue:8080, up to date
 ```
+
+The catalogue copy line says which version of the catalogue the app is using, where it came from, and that it is up to date. If the catalogue service stopped, the app would carry on with this copy, and the line would say STALE.
 
 That answer came from the inventory service, and `./demo propose` now goes to the governor service:
 
@@ -649,7 +661,7 @@ Proposal g2-shadow-to-canary
 ```
 
 ```text
-Now running: app py-pricing java-pricing inventory governor  (stage 2)
+Now running: app py-pricing java-pricing catalogue inventory governor  (stage 2)
 ```
 
 The proposal left the tooling entries alone. Stage changes and approvals keep the tooling where it is. Move it back with:
@@ -658,7 +670,9 @@ The proposal left the tooling entries alone. Stage changes and approvals keep th
 ./demo tooling local
 ```
 
-You can also move just one: `./demo tooling remote inventory`.
+You can also move just one: `./demo tooling remote catalogue`.
+
+To see a change reach the app, edit a `description:` in `amorphic-demo-env/catalogue.yaml` and run `./demo inventory` again: the catalogue copy has a new version within about a second. Deleting a version instead is refused, because the catalogue is append only: to stop using a version, add `withdrawn:` with a reason. The demo README has the whole run ("The catalogue").
 
 ## Part 4: Try it yourself
 
@@ -679,7 +693,7 @@ docker compose stop java-pricing
 ```
 
 ```text
-Inventory: NOT READY  (generation 4, table from tooling: inventory local, governor local)
+Inventory: NOT READY  (generation 4, table from tooling: catalogue local, inventory local, governor local)
 
 Routing and health:
   champion pkg:amorphic/pricing-calc@1.0?lang=python  remote  UP (1 ms)

@@ -2,7 +2,7 @@ package dev.amorphic.governor;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Version;
-import dev.amorphic.inventory.Catalogue;
+import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.InventorySnapshot;

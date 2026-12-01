@@ -39,3 +39,8 @@ instances:
   # The app run from a checkout (tests, ./gradlew bootRun).
   - identity: demo-app-dev
     realises: pkg:amorphic/demo-app@0.1?lang=java
+
+  # The catalogue as its own service (spec 05), when the address table binds it remote.
+  - identity: catalogue-v0.1
+    realises: pkg:amorphic/catalogue@0.1?lang=java
+    handle: http://catalogue:8080

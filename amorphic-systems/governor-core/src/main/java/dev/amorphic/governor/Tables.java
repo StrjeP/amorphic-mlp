@@ -11,8 +11,8 @@ import java.util.Set;
 /** Renders address tables and guards the entries only a human may change. */
 public final class Tables {
 
-    /** Capabilities whose entries the governor must never change: its own and the inventory's. */
-    public static final Set<String> HUMAN_ONLY = Set.of("governor", "inventory");
+    /** Tooling whose entries the governor must never change: its own, the inventory's and the catalogue's. */
+    public static final Set<String> HUMAN_ONLY = Set.of("governor", "inventory", "catalogue");
 
     private static final List<String> ROLE_ORDER = List.of("champion", "shadow", "canary");
 

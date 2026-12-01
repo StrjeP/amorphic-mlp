@@ -4,8 +4,6 @@ amorphic:
   app:
     # The demo app: the governor reads its /inventory and sends approved tables to it. Docker: AMORPHIC_APP_URL.
     url: http://localhost:8080
-  # Overridden in Docker by AMORPHIC_CATALOGUE=/env/catalogue.yaml
-  catalogue: ../../amorphic-demo-env/catalogue.yaml
   governor:
     # Overridden in Docker by AMORPHIC_GOVERNOR_RULES=/env/governor-rules.yaml
     rules: ../../amorphic-demo-env/governor-rules.yaml

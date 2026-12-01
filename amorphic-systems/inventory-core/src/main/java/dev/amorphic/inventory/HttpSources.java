@@ -8,7 +8,8 @@ import java.util.Map;
 
 /**
  * The inventory's sources when it runs as its own service: the demo app's live address table
- * ({@code GET /admin/address-table}) and evidence ({@code GET /evidence}), read over HTTP.
+ * ({@code GET /admin/address-table}), evidence ({@code GET /evidence}) and the catalogue it is using
+ * ({@code GET /catalogue}), read over HTTP.
  */
 public final class HttpSources {
 
@@ -28,6 +29,12 @@ public final class HttpSources {
     public static Sources.Evidence evidence(String appUrl) {
         String target = Http.base(appUrl) + "/evidence";
         return () -> Json.MAPPER.readValue(read(target), EvidenceView.class);
+    }
+
+    /** The catalogue the app is using, and the state of its copy ({@code GET /catalogue}). */
+    public static Sources.Catalogues catalogue(String appUrl) {
+        String target = Http.base(appUrl) + "/catalogue";
+        return () -> CatalogueView.read(read(target));
     }
 
     /** Reads an address table's {@code capabilities} (as JSON) into the roles it routes. */

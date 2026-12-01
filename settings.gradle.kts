@@ -5,7 +5,8 @@ plugins {
 rootProject.name = "amorphic-mlp"
 
 include("pricing-calc-core", "pricing-calc-service", "amorphic-demo-app", "addressing", "envelope", "access",
-    "inventory-core", "inventory-service", "governor-core", "governor-service", "topology", "composer")
+    "inventory-core", "inventory-service", "governor-core", "governor-service", "topology", "composer",
+    "catalogue", "catalogue-service")
 project(":pricing-calc-core").projectDir = file("pricing-calc-java/pricing-calc-core")
 project(":pricing-calc-service").projectDir = file("pricing-calc-java/pricing-calc-service")
 project(":amorphic-demo-app").projectDir = file("amorphic-demo-app")
@@ -18,3 +19,5 @@ project(":inventory-service").projectDir = file("amorphic-systems/inventory-serv
 project(":governor-service").projectDir = file("amorphic-systems/governor-service")
 project(":topology").projectDir = file("amorphic-systems/topology")
 project(":composer").projectDir = file("amorphic-systems/composer")
+project(":catalogue").projectDir = file("amorphic-systems/catalogue")
+project(":catalogue-service").projectDir = file("amorphic-systems/catalogue-service")

@@ -13,7 +13,7 @@ import dev.amorphic.inventory.Handshake;
 import dev.amorphic.inventory.Instances;
 import dev.amorphic.addressing.Resolution;
 import dev.amorphic.addressing.Version;
-import dev.amorphic.inventory.Catalogue;
+import dev.amorphic.catalogue.Catalogue;
 import java.util.Optional;
 
 /**

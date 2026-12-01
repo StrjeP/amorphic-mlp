@@ -10,7 +10,7 @@ import dev.amorphic.access.RemoteBinding;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Instance;
 import dev.amorphic.envelope.InstanceRef;
-import dev.amorphic.inventory.Catalogue;
+import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.inventory.Instances;
 
 import java.io.IOException;

@@ -1,12 +1,14 @@
-package dev.amorphic.inventory;
+package dev.amorphic.catalogue;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonDeserializer;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Candidate;
@@ -19,6 +21,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,9 +30,12 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
- * The static catalogue (catalogue.yaml): every version of every capability and piece of tooling, where it may run
- * and how it is reached, the outcomes callers can ask for with the recipe for each (spec 04), and the schemas their
- * envelopes use (spec 02).
+ * The catalogue's content (spec 05): every version of every capability and piece of tooling, where it may run and
+ * how it is reached, the outcomes callers can ask for with the recipe for each (spec 04), and the schemas their
+ * envelopes use (spec 02), each with its content.
+ *
+ * <p>The store (catalogue.yaml) and the wire carry the same content as a JSON tree ({@link #tree(Path)}), read back
+ * by {@link #fromTree}, so a catalogue read from a file and one read from a service are the same.
  */
 public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outcomes, List<Schema> schemas,
         @JsonProperty("accept-undeclared") Boolean acceptUndeclared) {
@@ -122,11 +129,16 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
             Address schema) {}
 
     /**
-     * A schema: an addressed asset (spec 02, section 8). {@code file} is relative to the catalogue when listed, and
-     * absolute once loaded. The framework's own schemas are listed too, and read from its jar.
+     * A schema: an addressed asset (spec 02, section 8). {@code file} is where the store keeps it, relative to the
+     * catalogue; {@code content} is its text, filled in when the store is read, so a reader needs nothing else. The
+     * framework's own schemas are built in and read from its jar.
      */
-    public record Schema(Address address, String file) implements Candidate {
+    public record Schema(Address address, String file, String content) implements Candidate {
         static final String BUILT_IN = "built-in";
+
+        public Schema(Address address, String file) {
+            this(address, file, null);
+        }
 
         @Override
         public boolean isWithdrawn() {
@@ -147,11 +159,10 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
             if (isBuiltIn()) {
                 return Schemas.read(address);
             }
-            try {
-                return Files.readString(Path.of(file));
-            } catch (IOException e) {
-                throw new IllegalArgumentException("cannot read schema " + address + " from " + file + ": " + e.getMessage(), e);
+            if (content == null) {
+                throw new IllegalArgumentException("schema " + address + " came without its content");
             }
+            return content;
         }
     }
 
@@ -164,37 +175,81 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                 }
             });
 
+    private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
+    private static final ObjectMapper READER = new ObjectMapper()
+            .registerModule(ADDRESSES)
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true);
+
+    /** Reads the store and returns its content. A bad file fails the load. */
     public static Catalogue load(Path path) {
+        return fromTree(tree(path), path.toString());
+    }
+
+    /**
+     * The store's content as a JSON tree, with each listed schema's text added as {@code content}, so the tree is the
+     * whole catalogue. A missing schema file fails the read.
+     */
+    public static ObjectNode tree(Path path) {
+        JsonNode read;
         try {
-            Catalogue c = new ObjectMapper(new YAMLFactory())
-                    .registerModule(ADDRESSES)
-                    .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true)
-                    .readValue(Files.readString(path), Catalogue.class);
-            if (c == null || c.capabilities() == null) {
-                throw new IllegalArgumentException("catalogue " + path + " has no 'capabilities'");
-            }
-            return new Catalogue(c.capabilities(), c.outcomes(), located(c.schemas(), path), c.acceptUndeclared());
+            read = YAML.readTree(Files.readString(path));
         } catch (java.nio.file.NoSuchFileException e) {
             throw new IllegalArgumentException("cannot read catalogue " + path + ": file not found", e);
         } catch (IOException e) {
             throw new IllegalArgumentException("cannot read catalogue " + path + ": " + e.getMessage(), e);
         }
+        if (!(read instanceof ObjectNode tree)) {
+            throw new IllegalArgumentException("catalogue " + path + " is empty or not a mapping");
+        }
+        Path dir = path.toAbsolutePath().getParent();
+        for (JsonNode s : tree.path("schemas")) {
+            if (!s.hasNonNull("address") || !s.hasNonNull("file") || !(s instanceof ObjectNode schema)) {
+                throw new IllegalArgumentException("catalogue " + path + ": every schema needs an address and a file");
+            }
+            Path file = dir.resolve(s.get("file").asText()).normalize();
+            try {
+                schema.put("content", Files.readString(file));
+            } catch (IOException e) {
+                throw new IllegalArgumentException("catalogue " + path + ": schema " + s.get("address").asText()
+                        + " points to " + s.get("file").asText() + ", which doesn't exist");
+            }
+        }
+        return tree;
     }
 
-    /** Each listed schema's file made absolute, checking it exists, so a missing file fails the load. */
-    private static List<Schema> located(List<Schema> schemas, Path catalogue) {
-        Path dir = catalogue.toAbsolutePath().getParent();
-        return schemas.stream().map(s -> {
-            if (s.address() == null || s.file() == null) {
-                throw new IllegalArgumentException("catalogue " + catalogue + ": every schema needs an address and a file");
+    /** The catalogue in {@code tree} (from {@link #tree(Path)}, or from the wire). {@code where} names it in errors. */
+    public static Catalogue fromTree(JsonNode tree, String where) {
+        Catalogue c;
+        try {
+            c = READER.treeToValue(tree, Catalogue.class);
+        } catch (IOException | IllegalArgumentException e) {
+            throw new IllegalArgumentException("cannot read catalogue " + where + ": " + e.getMessage(), e);
+        }
+        if (c == null || c.capabilities() == null) {
+            throw new IllegalArgumentException("catalogue " + where + " has no 'capabilities'");
+        }
+        for (Schema s : c.schemas()) {
+            if (s.address() == null || s.content() == null) {
+                throw new IllegalArgumentException("catalogue " + where + ": schema " + s.address() + " has no content");
             }
-            Path file = dir.resolve(s.file()).normalize();
-            if (!Files.isRegularFile(file)) {
-                throw new IllegalArgumentException("catalogue " + catalogue + ": schema " + s.address()
-                        + " points to " + s.file() + ", which doesn't exist");
+        }
+        return c;
+    }
+
+    /**
+     * Every address the catalogue holds: each version, outcome and schema. The catalogue is append only (spec 05),
+     * so a new version of it must still hold all of these.
+     */
+    public Set<Address> addresses() {
+        Set<Address> all = new LinkedHashSet<>();
+        capabilities.values().forEach(c -> {
+            if (c.versions() != null) {
+                c.versions().forEach(v -> all.add(v.address()));
             }
-            return new Schema(s.address(), file.toString());
-        }).toList();
+        });
+        outcomes.forEach(o -> all.add(o.address()));
+        schemas.forEach(s -> all.add(s.address()));
+        return all;
     }
 
     /**

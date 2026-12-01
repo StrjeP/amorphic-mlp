@@ -1,6 +1,8 @@
 package dev.amorphic.demo.pricing;
 
 import dev.amorphic.addressing.Address;
+import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.KeptCatalogue;
 import dev.amorphic.composer.CompositionException;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.composer.Router;
@@ -24,6 +26,9 @@ import org.slf4j.LoggerFactory;
  * routing keeps serving. Resolving includes the handshake with every remote role, so a table is also refused when
  * what answers isn't what it routes to. Each applied table is a new generation, and evidence restarts with it. A
  * plan takes one snapshot when it starts, so all of it runs on one generation.
+ *
+ * <p>The table also says where the catalogue is (spec 05). That entry is read first, and the rest of the table is
+ * checked against the catalogue it names, so a table that names a catalogue that can't be read is refused too.
  */
 public class ReloadableRouting implements Router {
 
@@ -35,7 +40,14 @@ public class ReloadableRouting implements Router {
 
     private record State(Applied applied, PricingRoutes pricing) {}
 
-    private final BiFunction<Address, AddressTable.Binding, Bound> bindings;
+    /** Binds one role, checking it against the catalogue the table names. */
+    @FunctionalInterface
+    public interface Binder {
+        Bound bind(Address address, AddressTable.Binding binding, Catalogue catalogue);
+    }
+
+    private final TableCatalogue catalogue;
+    private final Binder bindings;
     private final DoubleSupplier random;
     private final EvidenceRecorder evidence;
     private final Clock clock;
@@ -45,15 +57,23 @@ public class ReloadableRouting implements Router {
     /**
      * @param local the app's in-process capabilities: a route for a step they serve, or empty
      */
-    public ReloadableRouting(AddressTable initial, String source,
-            BiFunction<Address, AddressTable.Binding, Bound> bindings, DoubleSupplier random,
-            EvidenceRecorder evidence, Clock clock, Function<Recipe.Step, Optional<Route>> local) {
+    public ReloadableRouting(AddressTable initial, String source, TableCatalogue catalogue, Binder bindings,
+            DoubleSupplier random, EvidenceRecorder evidence, Clock clock,
+            Function<Recipe.Step, Optional<Route>> local) {
+        this.catalogue = catalogue;
         this.bindings = bindings;
         this.random = random;
         this.evidence = evidence;
         this.clock = clock;
         this.local = local;
         apply(initial, source);
+    }
+
+    /** Routing whose bindings read the catalogue themselves, and that leaves the catalogue where it is. */
+    public ReloadableRouting(AddressTable initial, String source,
+            BiFunction<Address, AddressTable.Binding, Bound> bindings, DoubleSupplier random,
+            EvidenceRecorder evidence, Clock clock, Function<Recipe.Step, Optional<Route>> local) {
+        this(initial, source, null, (a, b, c) -> bindings.apply(a, b), random, evidence, clock, local);
     }
 
     /**
@@ -65,11 +85,17 @@ public class ReloadableRouting implements Router {
         State current = state.get();
         long next = current == null ? 1 : current.applied().generation() + 1;
         table.checkTooling();
-        PricingRoutes pricing = PricingRoutes.resolve(table.capability(CAPABILITY), bindings, random);
+        KeptCatalogue.Prepared prepared = catalogue == null ? null : catalogue.prepare(table);
+        Catalogue named = prepared == null ? null : prepared.catalogue();
+        PricingRoutes pricing = PricingRoutes.resolve(table.capability(CAPABILITY),
+                (address, binding) -> bindings.bind(address, binding, named), random);
         pricing.logResolved(next);
         Applied applied = new Applied(next, clock.instant(), source, pricing.describe(), table);
         // Reset first: plans still finishing on the old routing carry the old generation and are dropped.
         evidence.reset(next);
+        if (prepared != null) {
+            catalogue.commit(prepared);
+        }
         state.set(new State(applied, pricing));
         if (current != null) {
             LOG.info("address table applied without restart (generation {}, from {}): {}", next, source,
