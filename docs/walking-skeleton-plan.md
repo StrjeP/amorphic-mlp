@@ -99,7 +99,7 @@ Slice 3 depends on this. A topology record must name exactly what ran, which is 
 | 3 Topology | Done, 24 November 2026. `:topology` built to spec 03; every call records the topology it ran on, addressed by a hash of its content; instances are declared in `instances.yaml`; services report themselves on `/meta`, and a table that routes to the wrong instance is refused |
 | 4 Composer | Done, 24 November 2026. `:composer` built to spec 04; `/quote` and the new account report (`/accounts/{account}/value`) ask for outcomes, and the composer runs each recipe from the catalogue with one route per step and one topology per plan; at stage 1 the shadow shows Java 2.0 valuing the sample account at 2216.23 instead of 2216.22 |
 | 5 Catalogue as a service | Done, 1 December 2026. `:catalogue` and `:catalogue-service` built to spec 05; the catalogue has its own address and a `local` or `remote` table entry like the inventory and governor, and `./demo tooling remote` moves all three; the app keeps one copy, refreshed by change events and a renewed lease, carries on with a stale copy when the catalogue can't be reached, and an edit that removes an address is refused |
-| 6 Settle and tidy | Part 1 (inventory and governor on the new shapes) under way, 2 December 2026, on a branch merged after Thursday's demo. Part 2 (the words) on Friday |
+| 6 Settle and tidy | Part 1 built, 2 December 2026, on branch `slice-6-shapes`, to merge after Thursday's demo: the inventory shows who answers each placement and the evidence's instances, topologies and outcomes; the governor's holds and proposals say what it saw. Part 2 (the words) on Friday |
 
 ## Slice 0 brief
 
@@ -466,7 +466,9 @@ A handover for doing slice 6 in Claude Code. Read the slice 6 decisions under "D
 
 1. **Evidence as the app has it.** `EvidenceView` gains, per comparison, the two instances compared and the topology it was last seen on, and a list of outcomes (served result against shadow result: total, matches, mismatches). In-process (`InventoryConfig.evidenceView`) and over HTTP (`HttpSources.evidence`) read the same fields from the app's `/evidence`. The old constructors stay.
 2. **Who answers each placement.** For each remote role the inventory asks `GET /meta` beside `/health`, and the placement carries the instance that answered (identity and what it realises). If it realises something other than the routed address, that is a problem, naming both sides, as the handshake does. A local role runs in the app. `/meta` not answering while `/health` does is reported on the placement, not a reason to be not ready.
+   - *As built:* `MetaCheck` and `HttpMetaProbe` (`Sources.Meta`), asked in parallel with `/health`. The inventory and governor services now answer `/meta` too, like the catalogue service, declared in `instances.yaml` as `inventory-v0.1` and `governor-v0.1`, so with the tooling remote every placement says who answers.
 3. **The governor says what it saw.** A hold on a mismatch names the instances compared and the topology (`pkg:topology/…`), and any outcome whose shadow result differed (at stage 1: the account valued at 2216.23 instead of 2216.22). A proposal's evidence names the instances its gate counted. The rules and the tables proposed are unchanged: each proposal still equals the next stage file.
+   - *As built:* at stage 1 the governor doesn't hold; it first proposes replacing the withdrawn Java 2.0 shadow (stage 1b). So a proposal also carries `seen`: the same mismatch lines a hold gives (empty when there are none), and `./demo propose` prints them. The outcome's last mismatch (served result, shadow result, topology) comes through in `EvidenceView.OutcomeMismatch`.
 4. **`./demo inventory` and `./demo propose`** print the instance beside each placement, the outcomes, and the hold's details. `./demo tour` tells the same story with the same numbers; only these lines gain detail.
 
 ### Part 2: the words (Friday)
@@ -477,8 +479,8 @@ A handover for doing slice 6 in Claude Code. Read the slice 6 decisions under "D
 
 - `./gradlew build` and the fold-in build; the governor's stage-file tests unchanged and passing.
 - `./demo tour` exits 0, with the same story and numbers.
-- At stage 1, `./demo propose` holds and names the Java 2.0 and Python instances, the topology and the account outcome's mismatch; `/topology?address=` finds that topology.
-- With the inventory and governor remote, `./demo inventory` and `./demo propose` show the same.
+- At stage 1, `./demo propose` proposes stage 1b and, under "seen", names the Python and Java 2.0 instances, the topology and the account valued at 2216.23 instead of 2216.22; `/topology?address=` finds that topology. *Checked 2 December 2026.*
+- With the inventory and governor remote, `./demo inventory` and `./demo propose` show the same. *Checked 2 December 2026.*
 
 ### Not in slice 6
 
