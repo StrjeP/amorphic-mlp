@@ -21,7 +21,6 @@ services:
       # Where the catalogue service posts change events when the catalogue runs remote (spec 05).
       AMORPHIC_CATALOGUE_EVENTS: http://app:8080/admin/catalogue-changed
       AMORPHIC_GOVERNOR_RULES: /env/governor-rules.yaml
-      AMORPHIC_INSTANCE: governor-v0.1
       # The declared instances (read whenever a table is applied) and the app's own identity in them:
       # a build without pricing-calc-core and one with it folded in are different instances.
       AMORPHIC_INSTANCES: /env/instances.yaml
