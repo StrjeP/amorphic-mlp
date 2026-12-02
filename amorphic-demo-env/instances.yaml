@@ -44,3 +44,11 @@ instances:
   - identity: catalogue-v0.1
     realises: pkg:amorphic/catalogue@0.1?lang=java
     handle: http://catalogue:8080
+
+  # The inventory and governor as their own services, when the address table binds them remote.
+  - identity: inventory-v0.1
+    realises: pkg:amorphic/inventory@0.1?lang=java
+    handle: http://inventory:8080
+  - identity: governor-v0.1
+    realises: pkg:amorphic/governor@0.1?lang=java
+    handle: http://governor:8080

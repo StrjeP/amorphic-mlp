@@ -8,7 +8,9 @@ import dev.amorphic.catalogue.KeptCatalogue;
 import dev.amorphic.inventory.CatalogueView;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.HttpHealthProbe;
+import dev.amorphic.inventory.HttpMetaProbe;
 import dev.amorphic.inventory.Inventory;
+import dev.amorphic.inventory.Json;
 import dev.amorphic.inventory.ObservedInventory;
 import dev.amorphic.inventory.RoutingView;
 import dev.amorphic.inventory.Tooling;
@@ -22,8 +24,8 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The inventory, routed by the address table's {@code inventory} entry ({@link RoutedInventory}).
- * In-process, its sources read the app's live table and evidence directly; health is probed over
- * HTTP because the addresses it checks are remote. As its own service it reads the same things
+ * In-process, its sources read the app's live table and evidence directly; health and who answers
+ * ({@code /meta}) are asked over HTTP because the addresses it checks are remote. As its own service it reads the same things
  * over HTTP (inventory-service).
  */
 @Configuration
@@ -36,6 +38,8 @@ class InventoryConfig {
                 () -> routingView(routing.current()),
                 () -> evidenceView(evidence.summary()),
                 new HttpHealthProbe(),
+                // Who answers at each remote binding (spec 03): shown on the placement, a mismatch is a problem.
+                new HttpMetaProbe(),
                 // The app's copy of the catalogue, with its state: stale or a refused edit shows up here.
                 () -> CatalogueView.of(catalogue),
                 minEvidence,
@@ -72,19 +76,8 @@ class InventoryConfig {
         roles.add(new RoutingView.Role(capability, role, r.address(), type, url, r.weight()));
     }
 
-    @SuppressWarnings("unchecked")
+    /** The app's evidence summary read exactly as the inventory service reads {@code /evidence} over HTTP. */
     static EvidenceView evidenceView(Map<String, Object> summary) {
-        List<EvidenceView.Served> served = new ArrayList<>();
-        for (Map<String, Object> s : (List<Map<String, Object>>) summary.get("served")) {
-            served.add(new EvidenceView.Served((String) s.get("address"), (String) s.get("binding"),
-                    ((Number) s.get("total")).longValue()));
-        }
-        List<EvidenceView.Comparison> comparisons = new ArrayList<>();
-        for (Map<String, Object> c : (List<Map<String, Object>>) summary.get("comparisons")) {
-            comparisons.add(new EvidenceView.Comparison((String) c.get("served"), (String) c.get("shadow"),
-                    ((Number) c.get("total")).longValue(), ((Number) c.get("matches")).longValue(),
-                    ((Number) c.get("mismatches")).longValue(), ((Number) c.get("consecutiveMatches")).longValue()));
-        }
-        return new EvidenceView(((Number) summary.get("generation")).longValue(), served, comparisons);
+        return Json.MAPPER.convertValue(summary, EvidenceView.class);
     }
 }

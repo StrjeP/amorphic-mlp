@@ -7,6 +7,8 @@ amorphic:
   inventory:
     # Evidence records the live table needs before the inventory reports ready (as in the app).
     min-evidence: 100
+  # The identity this instance was declared with (instances.yaml). Docker: AMORPHIC_INSTANCE.
+  instance: ""
 spring:
   main:
     banner-mode: off

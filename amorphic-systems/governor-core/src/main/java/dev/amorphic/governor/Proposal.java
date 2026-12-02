@@ -13,6 +13,8 @@ import java.util.List;
  * @param fromTable         the live table, rendered in the stage-file layout
  * @param toTable           the proposed table, in the same layout
  * @param needsRebuild      true if the app must be rebuilt to honour it (folding a module in)
+ * @param seen              the mismatches in the evidence when it was proposed, in words: the instances compared and
+ *                          the topology, and any outcome whose shadow result differed (empty if none)
  */
 public record Proposal(
         String id,
@@ -26,9 +28,18 @@ public record Proposal(
         String fromTable,
         String toTable,
         List<RoutingView.Role> toRoles,
-        boolean needsRebuild) {
+        boolean needsRebuild,
+        List<String> seen) {
 
     public Proposal {
         toRoles = List.copyOf(toRoles);
+        seen = seen == null ? List.of() : List.copyOf(seen);
+    }
+
+    public Proposal(String id, Instant createdAt, long basedOnGeneration, String capability, String rule, String why,
+            String gate, EvidenceView evidence, String fromTable, String toTable, List<RoutingView.Role> toRoles,
+            boolean needsRebuild) {
+        this(id, createdAt, basedOnGeneration, capability, rule, why, gate, evidence, fromTable, toTable, toRoles,
+                needsRebuild, List.of());
     }
 }

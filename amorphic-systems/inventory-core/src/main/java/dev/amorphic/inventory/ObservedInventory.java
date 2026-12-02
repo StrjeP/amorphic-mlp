@@ -1,9 +1,8 @@
 package dev.amorphic.inventory;
 
-import dev.amorphic.catalogue.Catalogue;
-
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.AddressException;
+import dev.amorphic.catalogue.Catalogue;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -15,11 +14,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
  * Builds the inventory from observation on every call: the live address table, a /health probe
- * of each remote address, the evidence counters and the catalogue. Nothing is stored, so after
+ * of each remote address and who answers there (/meta), the evidence counters and the catalogue. Nothing is stored, so after
  * any move the next observation reflects the new shape.
  */
 public final class ObservedInventory implements Inventory {
@@ -29,6 +30,7 @@ public final class ObservedInventory implements Inventory {
     private final Sources.Routing routing;
     private final Sources.Evidence evidence;
     private final Sources.Health health;
+    private final Sources.Meta meta;
     private final Sources.Catalogues catalogue;
     private final int minEvidence;
     private final Clock clock;
@@ -57,6 +59,19 @@ public final class ObservedInventory implements Inventory {
      */
     public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
             Sources.Catalogues catalogue, int minEvidence, Clock clock, Map<Address, String> knownPlacements) {
+        this(routing, evidence, health, (url, timeout) -> MetaCheck.notAsked(), catalogue, minEvidence, clock,
+                knownPlacements);
+    }
+
+    /**
+     * @param meta asks each remote binding who it is ({@code /meta}, spec 03): the placement shows who answered, and
+     *             an instance that realises something other than the routed address is a problem. Not answering
+     *             {@code /meta} is shown on the placement but doesn't make the inventory not ready.
+     */
+    public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
+            Sources.Meta meta, Sources.Catalogues catalogue, int minEvidence, Clock clock,
+            Map<Address, String> knownPlacements) {
+        this.meta = meta;
         this.knownPlacements = Map.copyOf(knownPlacements);
         this.routing = routing;
         this.evidence = evidence;
@@ -83,7 +98,12 @@ public final class ObservedInventory implements Inventory {
         }
 
         Catalogue cat = view.catalogue();
-        Map<String, HealthCheck> checks = probeAll(table, deadline);
+        Map<String, CompletableFuture<HealthCheck>> healthAsked = askAll(table, deadline, health::check);
+        Map<String, CompletableFuture<MetaCheck>> metaAsked = askAll(table, deadline, meta::ask);
+        Map<String, HealthCheck> checks = collect(healthAsked, deadline, url -> new HealthCheck(
+                HealthCheck.Status.DOWN, url + "/health", null, "no answer before the inventory's deadline"));
+        Map<String, MetaCheck> answers = collect(metaAsked, deadline,
+                url -> MetaCheck.noAnswer(url + "/meta: no answer before the inventory's deadline"));
 
         EvidenceView ev;
         try {
@@ -97,9 +117,11 @@ public final class ObservedInventory implements Inventory {
         List<String> notReady = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         for (RoutingView.Role r : table.roles()) {
-            HealthCheck h = "local".equals(r.bindingType()) ? HealthCheck.inProcess() : checks.get(r.url());
+            boolean local = "local".equals(r.bindingType());
+            HealthCheck h = local ? HealthCheck.inProcess() : checks.get(r.url());
+            MetaCheck who = local ? MetaCheck.inProcess() : answers.get(r.url());
             placements.add(new InventorySnapshot.Placement(r.capability(), r.role(), r.address(), r.bindingType(),
-                    r.url(), r.weight(), h));
+                    r.url(), r.weight(), h, who));
             if (!h.healthy()) {
                 notReady.add(r.address() + " (" + r.role() + ", " + r.url() + ") is not answering /health: " + h.detail());
             }
@@ -109,6 +131,10 @@ public final class ObservedInventory implements Inventory {
             } catch (AddressException e) {
                 problems.add("the " + r.role() + " of " + r.capability() + " has a bad address: " + e.getMessage());
                 continue;
+            }
+            if (who != null && who.answered() && !realises(who, address)) {
+                problems.add("the " + r.role() + " of " + r.capability() + " is routed to " + address + ", but "
+                        + r.url() + " is " + who.identity() + ", which realises " + who.realises());
             }
             cat.find(r.capability(), address).ifPresentOrElse(v -> {
                 if (v.isWithdrawn()) {
@@ -143,27 +169,41 @@ public final class ObservedInventory implements Inventory {
                 problems, copy));
     }
 
-    /** Probes each distinct remote URL in parallel, within the overall deadline. */
-    private Map<String, HealthCheck> probeAll(RoutingView table, Instant deadline) {
-        Map<String, CompletableFuture<HealthCheck>> pending = new LinkedHashMap<>();
+    /** Asks each distinct remote URL in parallel, each within the overall deadline. */
+    private <T> Map<String, CompletableFuture<T>> askAll(RoutingView table, Instant deadline,
+            BiFunction<String, Duration, T> ask) {
+        Map<String, CompletableFuture<T>> pending = new LinkedHashMap<>();
         for (RoutingView.Role r : table.roles()) {
             if (!"local".equals(r.bindingType()) && r.url() != null && !pending.containsKey(r.url())) {
                 Duration budget = min(MAX_PROBE, Duration.between(clock.instant(), deadline));
-                pending.put(r.url(), CompletableFuture.supplyAsync(() -> health.check(r.url(), budget), probes));
+                pending.put(r.url(), CompletableFuture.supplyAsync(() -> ask.apply(r.url(), budget), probes));
             }
         }
-        Map<String, HealthCheck> results = new LinkedHashMap<>();
+        return pending;
+    }
+
+    /** Waits for each answer until the deadline; one that hasn't come by then is {@code late}. */
+    private <T> Map<String, T> collect(Map<String, CompletableFuture<T>> pending, Instant deadline,
+            Function<String, T> late) {
+        Map<String, T> results = new LinkedHashMap<>();
         pending.forEach((url, future) -> {
             long left = Math.max(1, Duration.between(clock.instant(), deadline).toMillis());
             try {
                 results.put(url, future.get(left, TimeUnit.MILLISECONDS));
             } catch (Exception e) {
                 future.cancel(true);
-                results.put(url, new HealthCheck(HealthCheck.Status.DOWN, url + "/health", null,
-                        "no answer before the inventory's deadline"));
+                results.put(url, late.apply(url));
             }
         });
         return results;
+    }
+
+    private static boolean realises(MetaCheck who, Address routed) {
+        try {
+            return Address.parse(who.realises()).equals(routed);
+        } catch (AddressException e) {
+            return false;
+        }
     }
 
     private static List<InventorySnapshot.CatalogueEntry> catalogueEntries(Catalogue cat, RoutingView table,

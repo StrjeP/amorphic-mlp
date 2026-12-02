@@ -12,12 +12,19 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** No demo app is running in the test JVM, so the inventory can't read the live table and says so. */
-@SpringBootTest(properties = "amorphic.app.url=http://127.0.0.1:9")
+@SpringBootTest(properties = {"amorphic.app.url=http://127.0.0.1:9", "amorphic.instance=inventory-test"})
 @AutoConfigureMockMvc
 class InventoryServiceTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Test
+    void saysWhoItIsOnMeta() throws Exception {
+        mvc.perform(get("/meta")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.identity").value("inventory-test"))
+                .andExpect(jsonPath("$.realises").value("pkg:amorphic/inventory@0.1?lang=java"));
+    }
 
     @Test
     void answersHealth() throws Exception {

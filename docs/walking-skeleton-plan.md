@@ -99,7 +99,7 @@ Slice 3 depends on this. A topology record must name exactly what ran, which is 
 | 3 Topology | Done, 24 November 2026. `:topology` built to spec 03; every call records the topology it ran on, addressed by a hash of its content; instances are declared in `instances.yaml`; services report themselves on `/meta`, and a table that routes to the wrong instance is refused |
 | 4 Composer | Done, 24 November 2026. `:composer` built to spec 04; `/quote` and the new account report (`/accounts/{account}/value`) ask for outcomes, and the composer runs each recipe from the catalogue with one route per step and one topology per plan; at stage 1 the shadow shows Java 2.0 valuing the sample account at 2216.23 instead of 2216.22 |
 | 5 Catalogue as a service | Done, 1 December 2026. `:catalogue` and `:catalogue-service` built to spec 05; the catalogue has its own address and a `local` or `remote` table entry like the inventory and governor, and `./demo tooling remote` moves all three; the app keeps one copy, refreshed by change events and a renewed lease, carries on with a stale copy when the catalogue can't be reached, and an edit that removes an address is refused |
-| 6 Settle and tidy | Not started |
+| 6 Settle and tidy | Part 1 (inventory and governor on the new shapes) under way, 2 December 2026, on a branch merged after Thursday's demo. Part 2 (the words) on Friday |
 
 ## Slice 0 brief
 
@@ -454,6 +454,38 @@ A handover for doing slice 5 in Claude Code. Read the slice 5 decisions under "D
 - Declared instances (`instances.yaml`) and the governor's rules stay files read as they are today.
 - Reading the catalogue through the envelope. It's plain HTTP, like the other tooling; moving the tooling onto the new shapes is slice 6.
 
+## Slice 6 brief
+
+A handover for doing slice 6 in Claude Code. Read the slice 6 decisions under "Decided" first. **Part 1 settled, 2 December 2026.** No spec: the inventory and governor read shapes specs 03 and 04 already define.
+
+**Goal:** the inventory and governor see the system in the shapes slices 1 to 5 built: who answered (instances, spec 03), what each comparison ran on (topologies), and what each outcome came to (spec 04). Today the app records all of that, but the inventory's view of evidence drops it, so the governor holds on "a mismatch" without being able to say between which instances or on which topology. Then the words: `guide.md`, the tour narration and the MLP plan, so a newcomer can follow the guide from a fresh clone.
+
+**Split in two (Stephen, 2 December 2026).** Thursday's demo runs on `main` as it is. The code half is built now on a branch and merged after Thursday; the words follow on Friday with the demo cleanup.
+
+### Part 1: the inventory and governor on the new shapes
+
+1. **Evidence as the app has it.** `EvidenceView` gains, per comparison, the two instances compared and the topology it was last seen on, and a list of outcomes (served result against shadow result: total, matches, mismatches). In-process (`InventoryConfig.evidenceView`) and over HTTP (`HttpSources.evidence`) read the same fields from the app's `/evidence`. The old constructors stay.
+2. **Who answers each placement.** For each remote role the inventory asks `GET /meta` beside `/health`, and the placement carries the instance that answered (identity and what it realises). If it realises something other than the routed address, that is a problem, naming both sides, as the handshake does. A local role runs in the app. `/meta` not answering while `/health` does is reported on the placement, not a reason to be not ready.
+3. **The governor says what it saw.** A hold on a mismatch names the instances compared and the topology (`pkg:topology/…`), and any outcome whose shadow result differed (at stage 1: the account valued at 2216.23 instead of 2216.22). A proposal's evidence names the instances its gate counted. The rules and the tables proposed are unchanged: each proposal still equals the next stage file.
+4. **`./demo inventory` and `./demo propose`** print the instance beside each placement, the outcomes, and the hold's details. `./demo tour` tells the same story with the same numbers; only these lines gain detail.
+
+### Part 2: the words (Friday)
+
+5. `guide.md` rerun from a fresh clone and recaptured; the tour narration and the demo README brought in step; the MLP plan (`docs/amorphic-mlp-plan.md`) points to the skeleton for what has moved on. Briefed on Friday, with the demo cleanup.
+
+### Verify
+
+- `./gradlew build` and the fold-in build; the governor's stage-file tests unchanged and passing.
+- `./demo tour` exits 0, with the same story and numbers.
+- At stage 1, `./demo propose` holds and names the Java 2.0 and Python instances, the topology and the account outcome's mismatch; `/topology?address=` finds that topology.
+- With the inventory and governor remote, `./demo inventory` and `./demo propose` show the same.
+
+### Not in slice 6
+
+- Catalogue lookups by address (spec 05, section 7). Still to raise at each wrap-up.
+- The tooling reached through the envelope rather than plain HTTP.
+- Governor rules that use topologies or outcomes to decide; they are only reported.
+
 ## Moving out
 
 **When:** the first time something other than the pricing demo needs the skeleton. Likely candidates are the level 202 Quarkus capability or the reference implementation itself. A second sign is that slices stop changing the skeleton's interfaces.
@@ -515,6 +547,10 @@ Found while checking the move: none of the four projects depends on a demo proje
 - **Append only, enforced.** The catalogue only grows; withdrawing is the logical delete. The current content is the catalogue as of now, and history is the catalogue as of earlier times. An edit that removes an address is refused and the previous version kept.
 - **Tooling services read the catalogue through the app**, so all three agree on the version and they still only need the app's URL.
 - **The tour stays as it is.** The demo is reworked after Thursday's demo (reminder set for Friday 4 December).
+
+2 December 2026, slice 6, with Stephen:
+
+- **Code now, words Friday.** Thursday's demo runs on `main` as it is. The inventory and governor half is built on a branch and merged after Thursday; `guide.md`, the tour narration and the MLP plan follow on Friday with the demo cleanup.
 
 ## For discussion
 
