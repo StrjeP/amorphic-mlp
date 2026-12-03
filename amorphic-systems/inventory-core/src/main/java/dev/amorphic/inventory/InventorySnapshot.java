@@ -34,9 +34,18 @@ public record InventorySnapshot(
                 problems, null);
     }
 
-    /** One routed role: where it is bound and whether it answers. */
+    /**
+     * One routed role: where it is bound, whether it answers {@code /health}, and who answers there ({@code /meta},
+     * spec 03). {@code answered} is null when the observation didn't ask.
+     */
     public record Placement(String capability, String role, String address, String bindingType, String url,
-            Integer weight, HealthCheck health) {}
+            Integer weight, HealthCheck health, MetaCheck answered) {
+
+        public Placement(String capability, String role, String address, String bindingType, String url,
+                Integer weight, HealthCheck health) {
+            this(capability, role, address, bindingType, url, weight, health, null);
+        }
+    }
 
     /**
      * One catalogued version: the roles it plays in the address table, and, for tooling the table doesn't

@@ -92,7 +92,7 @@ public final class RuleGovernor implements Governor {
                 Proposal p = new Proposal("g" + snapshot.generation() + "-" + rule.id(), clock.instant(),
                         snapshot.generation(), capability, rule.id(), rule.why(), s.gateText(rule),
                         snapshot.evidence(), Tables.render(current), Tables.render(next.get()), next.get(),
-                        rule.propose().equals("fold-in"));
+                        rule.propose().equals("fold-in"), s.mismatchDetails());
                 pending.put(p.id(), p);
                 return new Proposed(p);
             }
@@ -245,14 +245,34 @@ public final class RuleGovernor implements Governor {
             }
             long worst = evidence.comparisons().stream().mapToLong(EvidenceView.Comparison::consecutiveMatches).min()
                     .orElse(0);
-            return worst + " consecutive matches, 0 mismatches (rule needs " + rule.gate() + ")";
+            return worst + " consecutive matches, 0 mismatches (rule needs " + rule.gate() + "), comparing "
+                    + String.join("; ", evidence.comparisons().stream().map(EvidenceView.Comparison::describe).toList());
         }
 
+        /**
+         * Each comparison that has mismatched, naming the instances compared and the topology it was last seen on,
+         * then each outcome whose shadow result differed, with the two results.
+         */
         List<String> mismatchDetails() {
-            return evidence.comparisons().stream().filter(c -> c.mismatches() > 0)
-                    .map(c -> c.served() + " vs " + c.shadow() + ": " + c.mismatches() + " mismatches in " + c.total()
-                            + " calls")
-                    .toList();
+            List<String> details = new ArrayList<>();
+            evidence.comparisons().stream().filter(c -> c.mismatches() > 0)
+                    .map(c -> c.describe() + ": " + c.mismatches() + " mismatches in " + c.total() + " calls"
+                            + (c.topology() == null ? "" : ", last seen on " + c.topology()))
+                    .forEach(details::add);
+            evidence.outcomes().stream().filter(o -> o.mismatches() > 0)
+                    .map(o -> "outcome " + o.outcome() + ": the shadow's result differed in " + o.mismatches() + " of "
+                            + o.total() + describe(o.lastMismatch()))
+                    .forEach(details::add);
+            return details;
+        }
+
+        private static String describe(EvidenceView.OutcomeMismatch m) {
+            if (m == null) {
+                return "";
+            }
+            String shadow = m.shadowError() != null ? "the shadow failed: " + m.shadowError() : "shadow " + m.shadow();
+            return "; last served " + m.served() + ", " + shadow
+                    + (m.topology() == null ? "" : ", on " + m.topology());
         }
 
         Optional<List<RoutingView.Role>> apply(RuleTable.Rule rule) {

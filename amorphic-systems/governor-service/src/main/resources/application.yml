@@ -7,6 +7,8 @@ amorphic:
   governor:
     # Overridden in Docker by AMORPHIC_GOVERNOR_RULES=/env/governor-rules.yaml
     rules: ../../amorphic-demo-env/governor-rules.yaml
+  # The identity this instance was declared with (instances.yaml). Docker: AMORPHIC_INSTANCE.
+  instance: ""
 spring:
   main:
     banner-mode: off

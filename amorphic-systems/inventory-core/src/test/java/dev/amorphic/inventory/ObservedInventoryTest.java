@@ -46,6 +46,48 @@ class ObservedInventoryTest {
         return ((Inventory.Observed) result).snapshot();
     }
 
+    static InventorySnapshot observe(RoutingView table, EvidenceView ev, Sources.Health health, Sources.Meta meta) {
+        var inventory = new ObservedInventory(() -> table, () -> ev, health, meta,
+                () -> CatalogueView.unknown(CATALOGUE), 100, Clock.systemUTC(), Map.of());
+        return ((Inventory.Observed) inventory.observe(Duration.ofSeconds(2))).snapshot();
+    }
+
+    @Test
+    void eachRemotePlacementSaysWhoAnswersThere() {
+        var table = new RoutingView(4, "stage-1b.yaml",
+                List.of(role("champion", PY, "remote", PY_URL), role("shadow", J21, "local", null)));
+        Sources.Meta meta = (url, t) -> MetaCheck.answered("py-pricing-v1.0", PY);
+        var s = observe(table, evidence(4, 1200), up(PY_URL), meta);
+
+        assertThat(s.problems()).isEmpty();
+        assertThat(s.placements().get(0).answered()).isEqualTo(MetaCheck.answered("py-pricing-v1.0", PY));
+        assertThat(s.placements().get(0).answered().detail()).isEqualTo("py-pricing-v1.0, realising " + PY);
+        assertThat(s.placements().get(1).answered()).isEqualTo(MetaCheck.inProcess());
+    }
+
+    @Test
+    void anInstanceThatRealisesSomethingElseIsAProblemNamingBothSides() {
+        var table = new RoutingView(4, "stage-1b.yaml", List.of(role("champion", J21, "remote", JAVA_URL)));
+        Sources.Meta meta = (url, t) -> MetaCheck.answered("java-pricing-v2.0", J20);
+        var s = observe(table, evidence(4, 1200), up(JAVA_URL), meta);
+
+        assertThat(s.ready()).isTrue();
+        assertThat(s.problems()).containsExactly("the champion of pricing-calc is routed to " + J21 + ", but "
+                + JAVA_URL + " is java-pricing-v2.0, which realises " + J20);
+    }
+
+    @Test
+    void noAnswerOnMetaIsShownButDoesNotMakeItNotReady() {
+        var table = new RoutingView(4, "stage-0.yaml", List.of(role("champion", PY, "remote", PY_URL)));
+        Sources.Meta meta = (url, t) -> MetaCheck.noAnswer(url + "/meta answered HTTP 404, so it can't say who it is");
+        var s = observe(table, evidence(4, 1200), up(PY_URL), meta);
+
+        assertThat(s.ready()).isTrue();
+        assertThat(s.problems()).isEmpty();
+        assertThat(s.placements().get(0).answered().answered()).isFalse();
+        assertThat(s.placements().get(0).answered().detail()).contains("HTTP 404");
+    }
+
     @Test
     void readyWhenEveryAddressAnswersAndThereIsEnoughEvidence() {
         var table = new RoutingView(4, "stage-1b.yaml",

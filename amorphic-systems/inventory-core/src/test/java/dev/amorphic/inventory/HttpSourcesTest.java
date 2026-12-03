@@ -27,7 +27,12 @@ class HttpSourcesTest {
              "served": [{"address": "pkg:amorphic/pricing-calc@1.0?lang=python", "binding": "remote", "total": 120}],
              "comparisons": [{"served": "pkg:amorphic/pricing-calc@2.1?lang=java",
                               "shadow": "pkg:amorphic/pricing-calc@1.0?lang=python",
-                              "total": 12, "matches": 12, "mismatches": 0, "consecutiveMatches": 12}]}
+                              "instances": {"served": "java-pricing-v2.1", "shadow": "py-pricing-v1.0"},
+                              "topology": "pkg:topology/quote?hash=abc123",
+                              "total": 12, "matches": 11, "mismatches": 1, "consecutiveMatches": 4,
+                              "lastMismatch": {"requestId": "r-1"}}],
+             "outcomes": [{"outcome": "pkg:outcome/account-value@1.0", "total": 3, "matches": 2, "mismatches": 1,
+                           "lastMismatch": null}]}
             """;
 
     @Test
@@ -44,7 +49,29 @@ class HttpSourcesTest {
             EvidenceView ev = HttpSources.evidence(s.url).current();
             assertThat(ev.generation()).isEqualTo(4);
             assertThat(ev.servedTotal()).isEqualTo(120);
-            assertThat(ev.comparisons().get(0).consecutiveMatches()).isEqualTo(12);
+            EvidenceView.Comparison c = ev.comparisons().get(0);
+            assertThat(c.consecutiveMatches()).isEqualTo(4);
+            assertThat(c.instances()).isEqualTo(new EvidenceView.Instances("java-pricing-v2.1", "py-pricing-v1.0"));
+            assertThat(c.topology()).isEqualTo("pkg:topology/quote?hash=abc123");
+            assertThat(c.describe()).isEqualTo("java-pricing-v2.1 (pkg:amorphic/pricing-calc@2.1?lang=java) vs "
+                    + "py-pricing-v1.0 (pkg:amorphic/pricing-calc@1.0?lang=python)");
+            assertThat(ev.outcomes()).containsExactly(
+                    new EvidenceView.Outcome("pkg:outcome/account-value@1.0", 3, 2, 1));
+        }
+    }
+
+    @Test
+    void evidenceFromAnOlderAppWithoutInstancesOrOutcomesStillReads() throws Exception {
+        String old = """
+                {"generation": 1, "served": [],
+                 "comparisons": [{"served": "pkg:a@1.0", "shadow": "pkg:a@2.0", "total": 1, "matches": 1,
+                                  "mismatches": 0, "consecutiveMatches": 1}]}
+                """;
+        try (Stub s = new Stub("/", p -> new Stub.Reply(200, old))) {
+            EvidenceView ev = HttpSources.evidence(s.url).current();
+            assertThat(ev.outcomes()).isEmpty();
+            assertThat(ev.comparisons().get(0).instances()).isNull();
+            assertThat(ev.comparisons().get(0).describe()).isEqualTo("pkg:a@1.0 vs pkg:a@2.0");
         }
     }
 

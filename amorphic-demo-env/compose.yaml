@@ -61,6 +61,8 @@ services:
     ports: ["8100:8080"]
     environment:
       AMORPHIC_APP_URL: http://app:8080
+      # Its identity as declared in instances.yaml. It reports it on GET /meta.
+      AMORPHIC_INSTANCE: inventory-v0.1
 
   governor:
     image: amorphic/governor-service:0.1
@@ -71,6 +73,7 @@ services:
     environment:
       AMORPHIC_APP_URL: http://app:8080
       AMORPHIC_GOVERNOR_RULES: /env/governor-rules.yaml
+      AMORPHIC_INSTANCE: governor-v0.1
     volumes:
       - .:/env:ro
 

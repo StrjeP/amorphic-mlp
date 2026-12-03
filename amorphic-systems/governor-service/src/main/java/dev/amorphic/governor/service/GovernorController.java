@@ -1,9 +1,13 @@
 package dev.amorphic.governor.service;
 
+import dev.amorphic.envelope.InstanceRef;
 import dev.amorphic.governor.Governor;
 import dev.amorphic.governor.GovernorHttp;
+import dev.amorphic.inventory.Tooling;
 import java.time.Duration;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -11,16 +15,18 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The governor's endpoints, in the same shapes as the demo app's /governor/..., and GET /health. */
+/** The governor's endpoints, in the same shapes as the demo app's /governor/..., plus GET /health and GET /meta. */
 @RestController
 class GovernorController {
 
     static final Duration TIMEOUT = Duration.ofSeconds(5);
 
     private final Governor governor;
+    private final String identity;
 
-    GovernorController(Governor governor) {
+    GovernorController(Governor governor, @Value("${amorphic.instance:}") String identity) {
         this.governor = governor;
+        this.identity = identity;
     }
 
     /** Asks the governor to look at the system now and propose the next table, if any. */
@@ -52,5 +58,15 @@ class GovernorController {
 
     private static ResponseEntity<Map<String, Object>> reply(GovernorHttp.Reply r) {
         return ResponseEntity.status(r.status()).body(r.body());
+    }
+
+    /** {@code GET /meta}: who this instance is (spec 03, section 6), from the identity it was declared with. */
+    @GetMapping(path = "/meta", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> meta() {
+        if (identity == null || identity.isBlank()) {
+            return ResponseEntity.status(503).body(
+                    "{\"error\":\"no identity was declared for this instance (AMORPHIC_INSTANCE is not set)\"}");
+        }
+        return ResponseEntity.ok(new InstanceRef(identity, Tooling.GOVERNOR_ADDRESS, null).json().toString());
     }
 }

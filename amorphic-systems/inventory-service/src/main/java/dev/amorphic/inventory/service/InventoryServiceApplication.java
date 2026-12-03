@@ -1,6 +1,7 @@
 package dev.amorphic.inventory.service;
 
 import dev.amorphic.inventory.HttpHealthProbe;
+import dev.amorphic.inventory.HttpMetaProbe;
 import dev.amorphic.inventory.HttpSources;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.ObservedInventory;
@@ -31,6 +32,7 @@ public class InventoryServiceApplication {
     Inventory inventory(@Value("${amorphic.app.url}") String appUrl,
             @Value("${amorphic.inventory.min-evidence}") int minEvidence) {
         return new ObservedInventory(HttpSources.routing(appUrl), HttpSources.evidence(appUrl), new HttpHealthProbe(),
-                HttpSources.catalogue(appUrl), minEvidence, Clock.systemUTC(), Tooling.defaultPlacements());
+                new HttpMetaProbe(), HttpSources.catalogue(appUrl), minEvidence, Clock.systemUTC(),
+                Tooling.defaultPlacements());
     }
 }

@@ -101,6 +101,7 @@ class RuleGovernorTest {
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("replace-withdrawn-shadow");
         assertThat(p.toTable()).isEqualTo(stageFile("1b"));
+        assertThat(p.seen()).containsExactly(PY + " vs " + J20 + ": 340 mismatches in 341 calls");
     }
 
     @Test
@@ -110,7 +111,8 @@ class RuleGovernorTest {
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("shadow-to-canary");
         assertThat(p.toTable()).isEqualTo(stageFile("2"));
-        assertThat(p.gate()).isEqualTo("1200 consecutive matches, 0 mismatches (rule needs 1000)");
+        assertThat(p.gate()).isEqualTo("1200 consecutive matches, 0 mismatches (rule needs 1000), comparing "
+                + PY + " vs " + J21);
     }
 
     @Test
@@ -129,6 +131,24 @@ class RuleGovernorTest {
             assertThat(h.rule()).isEqualTo("hold-on-mismatch");
             assertThat(h.details()).singleElement().asString().contains("12 mismatches");
         });
+    }
+
+    @Test
+    void aHoldNamesTheInstancesTheTopologyAndTheOutcomeThatDiffered() throws Exception {
+        table.set(stage(stageFile("1b"), 3));
+        String topology = "pkg:topology/account-value?hash=abc123";
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        evidence.set(new EvidenceView(3, List.of(new EvidenceView.Served(PY, "remote", 200)),
+                List.of(new EvidenceView.Comparison(PY, J21, new EvidenceView.Instances("py-1", "java-2"), topology,
+                        16, 4, 12, 4)),
+                List.of(new EvidenceView.Outcome("pkg:outcome/account-value@1.0", 3, 2, 1,
+                        new EvidenceView.OutcomeMismatch(json.readTree("{\"total\":\"10.00\"}"),
+                                json.readTree("{\"total\":\"10.01\"}"), null, topology)))));
+        assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.Holding.class, h -> assertThat(h.details())
+                .containsExactly(
+                        "py-1 (" + PY + ") vs java-2 (" + J21 + "): 12 mismatches in 16 calls, last seen on " + topology,
+                        "outcome pkg:outcome/account-value@1.0: the shadow's result differed in 1 of 3; last served "
+                                + "{\"total\":\"10.00\"}, shadow {\"total\":\"10.01\"}, on " + topology));
     }
 
     @Test

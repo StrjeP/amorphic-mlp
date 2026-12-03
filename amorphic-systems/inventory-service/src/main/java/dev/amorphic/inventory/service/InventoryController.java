@@ -1,23 +1,29 @@
 package dev.amorphic.inventory.service;
 
+import dev.amorphic.envelope.InstanceRef;
 import dev.amorphic.inventory.Inventory;
+import dev.amorphic.inventory.Tooling;
 import java.time.Duration;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** GET /inventory and GET /health, in the same shape as the demo app's. */
+/** GET /inventory, GET /health and GET /meta, in the same shapes as the demo app's. */
 @RestController
 class InventoryController {
 
     static final Duration TIMEOUT = Duration.ofSeconds(3);
 
     private final Inventory inventory;
+    private final String identity;
 
-    InventoryController(Inventory inventory) {
+    InventoryController(Inventory inventory, @Value("${amorphic.instance:}") String identity) {
         this.inventory = inventory;
+        this.identity = identity;
     }
 
     @GetMapping("/inventory")
@@ -33,5 +39,15 @@ class InventoryController {
     @GetMapping("/health")
     Map<String, String> health() {
         return Map.of("status", "ok");
+    }
+
+    /** {@code GET /meta}: who this instance is (spec 03, section 6), from the identity it was declared with. */
+    @GetMapping(path = "/meta", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> meta() {
+        if (identity == null || identity.isBlank()) {
+            return ResponseEntity.status(503).body(
+                    "{\"error\":\"no identity was declared for this instance (AMORPHIC_INSTANCE is not set)\"}");
+        }
+        return ResponseEntity.ok(new InstanceRef(identity, Tooling.INVENTORY_ADDRESS, null).json().toString());
     }
 }

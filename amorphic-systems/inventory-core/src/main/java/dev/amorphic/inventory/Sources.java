@@ -31,4 +31,10 @@ public final class Sources {
     public interface Health {
         HealthCheck check(String url, Duration timeout);
     }
+
+    /** Asks a remote binding's service who it is ({@code /meta}). Must not take longer than {@code timeout}. */
+    @FunctionalInterface
+    public interface Meta {
+        MetaCheck ask(String url, Duration timeout);
+    }
 }
