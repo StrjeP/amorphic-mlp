@@ -20,10 +20,11 @@ Iteration 1 (built) finds the fewest steps over actions that need and give schem
 8. **A system plan is proposed by the governor and approved by a human** (4 December 2026), as address tables are today. One day each step will be scored, and the score will decide whether a human is needed (see "Who carries out a system plan").
 9. **Generated recipes are stored in the catalogue** (4 December 2026), and become approved through visibility controls and evidence, not by a one-off sign-off (see "Generated recipes live in the catalogue").
 10. **Visibility is by caller and by stage, both** (4 December 2026): a version says which stage it has reached and which callers may see it (see "Visibility").
+11. **The planner adds its recipes to the catalogue directly** (4 December 2026), at the narrowest visibility: stage planner only, visible to the planner alone. Nothing else can see or use them until the governor proposes widening and a human approves (see "How a generated recipe gets into the catalogue").
 
 Made while connecting (4 December 2026), to align with the other items; open to change:
 
-11. **An action is not a kind of its own.** Any catalogued version with a `contract` is an action: a capability is one as soon as its contract is written down. So an action has the capability's address, versions, locations, access, planned and withdrawn, and the inventory already observes it. There is no `pkg:action/...` and no separate `actions:` section.
+12. **An action is not a kind of its own.** Any catalogued version with a `contract` is an action: a capability is one as soon as its contract is written down. So an action has the capability's address, versions, locations, access, planned and withdrawn, and the inventory already observes it. There is no `pkg:action/...` and no separate `actions:` section.
 
 ## Design
 
@@ -182,6 +183,16 @@ To settle when this is built:
 - **Stage and routing.** Shadow and canary are already routing roles in the address table, so the stage may be what lets a version be routed in that role, with the table still choosing where it runs.
 - **Withdrawn and planned.** They stay as they are: withdrawn skips a version for floating requests, planned is never resolved. Visibility is a third, finer control on top.
 
+### How a generated recipe gets into the catalogue
+
+Decided: **the planner adds it directly**, with no approval to add it, because a new version starts at the narrowest visibility: stage planner only, visible to the planner alone. No caller can resolve it and no route can use it until the governor proposes a wider stage and a human approves. Adding is safe; widening is what needs approval.
+
+To settle when this is built:
+
+- **A way to write.** The catalogue is a file edited by hand today, and the catalogue service only reads. It gains an append, open to the planner only: a new outcome version, at planner-only visibility, naming its plan. The existing rules still apply to it: append only, nothing removed, a published contract never changed, and versions that break an earlier contract refused.
+- **Hand edits and planner appends together.** Both change the same catalogue, so each append is a new catalogue version like any edit, sent to subscribers as a change event, and an append refused for a rule says why.
+- **Duplicates.** The same plan produces the same recipe, so an append for a plan already stored adds nothing new.
+
 ### Questions
 
 1. ~~Addressing plans~~: done (above).
@@ -189,7 +200,7 @@ To settle when this is built:
 3. ~~Who carries out a system plan~~: the governor proposes, a human approves; a score later (above).
 4. ~~Where generated recipes go~~: the catalogue, approved through visibility and evidence (above).
 5. ~~What visibility is~~: by caller and by stage (above).
-6. **Who writes the catalogue.** The catalogue is edited by hand today. A generated recipe needs a way in: the governor proposes the catalogue edit and a human approves it, or the planner may add versions that start with the narrowest visibility.
+6. ~~Who writes the catalogue~~: the planner adds directly, at the narrowest visibility (above).
 
 ## Later
 
