@@ -264,7 +264,25 @@ public final class Composer {
         }
         JsonNode result = active && error == null ? shadow.get(run.recipe().steps().get(run.recipe().steps().size() - 1).name()) : null;
         Address topology = record(run, shadowCalls);
-        return new Run.Completed(topology, result, active ? error : null, List.copyOf(shadowCalls));
+        return new Run.Completed(topology, result, active ? error : null, List.copyOf(shadowCalls), departures(run));
+    }
+
+    /**
+     * For each step with a {@code planned} version (a recipe made from a plan) that made calls: whether it was served by
+     * that version. The routing may serve another within what the step asks for, since every version there keeps the
+     * contract, so this is evidence, not a failure. The compared leg is meant to differ, so it doesn't count; a step
+     * whose items all passed through used nothing, so it doesn't either.
+     */
+    static List<Run.Departure> departures(Run run) {
+        List<Run.Departure> out = new ArrayList<>();
+        for (Run.StepRun s : run.steps()) {
+            Address planned = s.step().planned();
+            Router.Leg served = s.route().served();
+            if (planned != null && !s.calls().isEmpty() && !served.resolved().equals(planned)) {
+                out.add(new Run.Departure(s.step().name(), planned, served.resolved(), served.role()));
+            }
+        }
+        return out;
     }
 
     private record ShadowOutput(JsonNode output, String error) {}

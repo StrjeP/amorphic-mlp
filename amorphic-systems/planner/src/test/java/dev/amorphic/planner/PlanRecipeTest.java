@@ -41,7 +41,8 @@ class PlanRecipeTest {
         assertThat(recipe.plan().toString()).startsWith("pkg:plan/bread?hash=");
         assertThat(recipe.input()).isEqualTo(INGREDIENTS);
         assertThat(recipe.steps()).extracting(Recipe.Step::name).containsExactly("mix", "prove", "bake");
-        assertThat(recipe.step("mix").capability()).hasToString("pkg:amorphic/mix@1.0");
+        assertThat(recipe.step("mix").capability()).hasToString("pkg:amorphic/mix@1.*");
+        assertThat(recipe.step("mix").planned()).hasToString("pkg:amorphic/mix@1.0");
         assertThat(recipe.step("mix").schema()).hasToString("pkg:schema/mix-request@1.0");
         assertThat(recipe.step("mix").with())
                 .isEqualTo(Map.of("flour", "input.flour", "water", "input.water", "yeast", "input.yeast"));
@@ -104,7 +105,12 @@ class PlanRecipeTest {
                 Envelope.body().put("loaf", dough.path("made-of").asText())));
     });
 
-    Router router() {
+    static Router.Leg leg(String role, Address at, Invoker invoker) {
+        return new Router.Leg(role, at, "local", null, new InstanceRef(at.name() + "-" + role, at, null), false, invoker);
+    }
+
+    /** Serves each step with the version it asks for, unless {@code served} says otherwise; {@code shadows} compares. */
+    Router router(Map<String, String> served, Map<String, String> shadows) {
         Map<String, Invoker> kitchen = Map.of("mix", mix, "prove", prove, "bake", bake);
         return () -> new Router.Routing() {
             public long generation() {
@@ -112,11 +118,25 @@ class PlanRecipeTest {
             }
 
             public Router.Route route(Recipe.Step step) {
-                Address at = step.capability();
-                return Router.Route.of(new Router.Leg("champion", at, "local", null,
-                        new InstanceRef(at.name() + "-1", at, null), false, kitchen.get(at.name())));
+                String name = step.capability().name();
+                Address at = served.containsKey(name) ? Address.parse(served.get(name)) : step.planned();
+                Router.Leg shadow = shadows.containsKey(name)
+                        ? leg("shadow", Address.parse(shadows.get(name)), kitchen.get(name)) : null;
+                return new Router.Route(leg("champion", at, kitchen.get(name)), shadow);
             }
         };
+    }
+
+    Router router() {
+        return router(Map.of(), Map.of());
+    }
+
+    static final Envelope ASK = Envelope.request(new Aspect(INGREDIENTS,
+            Envelope.body().put("flour", "rye").put("water", "spring").put("yeast", "wild")), "baker-1");
+
+    static Run run(Recipe recipe, Router router) {
+        return new Composer(() -> List.of(recipe), router, Runnable::run, TopologyLog.inMemory(), APP, Clock.systemUTC())
+                .run(OUTCOME, ASK);
     }
 
     @Test
@@ -138,5 +158,34 @@ class PlanRecipeTest {
                 .allSatisfy(c -> assertThat(c.plan()).isEqualTo(recipe.plan()));
         assertThat(log.topology(topology).orElseThrow().roles()).extracting(r -> r.resolved().toString())
                 .containsExactly("pkg:amorphic/mix@1.0", "pkg:amorphic/prove@1.0", "pkg:amorphic/bake@1.0");
+        assertThat(run.completed().join().followedPlan()).isTrue();
+    }
+
+    // The plan is what was intended, the topology what happened: where they differ, that is evidence.
+
+    @Test
+    void aStepServedByAnotherVersionThanPlannedIsADeparture() {
+        Run run = run(recipeFor("bread.yaml"), router(Map.of("bake", "pkg:amorphic/bake@1.1"), Map.of()));
+
+        assertThat(run.failed()).isFalse();
+        var completed = run.completed().join();
+        assertThat(completed.followedPlan()).isFalse();
+        assertThat(completed.departures()).containsExactly(new Run.Departure("bake",
+                Address.parse("pkg:amorphic/bake@1.0"), Address.parse("pkg:amorphic/bake@1.1"), "champion"));
+    }
+
+    @Test
+    void aShadowThatDiffersIsMeantToAndIsNoDeparture() {
+        Run run = run(recipeFor("bread.yaml"), router(Map.of(), Map.of("bake", "pkg:amorphic/bake@1.1")));
+
+        var completed = run.completed().join();
+        assertThat(completed.compared()).isTrue();
+        assertThat(completed.followedPlan()).isTrue();
+    }
+
+    @Test
+    void anotherMajorMightNotKeepTheContractSoTheRoutingMayNotUseIt() {
+        assertThatThrownBy(() -> run(recipeFor("bread.yaml"), router(Map.of("bake", "pkg:amorphic/bake@2.0"), Map.of())))
+                .hasMessageContaining("step 'bake' asks for pkg:amorphic/bake@1.*, but the routing gives pkg:amorphic/bake@2.0");
     }
 }

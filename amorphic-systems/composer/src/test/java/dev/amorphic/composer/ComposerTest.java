@@ -127,6 +127,26 @@ class ComposerTest {
     }
 
     @Test
+    void aRecipeWrittenByHandHasNoPlanToDepartFrom() {
+        Run run = composer(false).run(OUTCOME, ask(true));
+        assertThat(RECIPE.plan()).isNull();
+        assertThat(run.completed().join().departures()).isEmpty();
+    }
+
+    @Test
+    void aPlannedVersionMustBeWithinWhatTheStepAsksFor() {
+        assertThatThrownBy(() -> new Recipe.Step("shout", Address.parse("pkg:amorphic/shout@1.*"), TEXT, null, null,
+                Map.of(), Address.parse("pkg:amorphic/shout@2.0")))
+                .hasMessageContaining("its plan chose pkg:amorphic/shout@2.0");
+    }
+
+    @Test
+    void aRecipeNamesAPlanOnlyByAPlanAddress() {
+        assertThatThrownBy(() -> new Recipe(OUTCOME, TEXT, null, RECIPE.steps(), Address.parse("pkg:topology/x?hash=1")))
+                .hasMessageContaining("a plan is pkg:plan/<name>?hash=...");
+    }
+
+    @Test
     void everyCallIsCausedByTheOutcomeRequest() {
         Envelope request = ask(true);
         Run run = composer(false).run(OUTCOME, request);

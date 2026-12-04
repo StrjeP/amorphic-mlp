@@ -31,12 +31,26 @@ public record Recipe(Address address, Address input, String description, List<St
      * <p>With {@code each}, the step runs once for each item of a list, and its output is the list of results in
      * the same order. With {@code passThrough} as well, items meeting its condition are already done: they go on
      * unchanged and no call is made for them.
+     *
+     * <p>{@code planned}, in a recipe made from a plan, is the exact version the plan chose. The step still asks for
+     * {@code capability} (the plan's major, which every version in it keeps the contract of), so the routing may
+     * serve, shadow or canary any version within it; serving another than {@code planned} is a departure from the
+     * plan, recorded as evidence. Null in a recipe written by hand.
      */
     public record Step(String name, Address capability, Address schema, String each,
-            @JsonProperty("pass-through") PassThrough passThrough, Map<String, String> with) {
+            @JsonProperty("pass-through") PassThrough passThrough, Map<String, String> with, Address planned) {
+
+        public Step(String name, Address capability, Address schema, String each, PassThrough passThrough,
+                Map<String, String> with) {
+            this(name, capability, schema, each, passThrough, with, null);
+        }
 
         public Step {
             with = with == null ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(with));
+            if (planned != null && capability != null && !capability.matches(planned)) {
+                throw new IllegalArgumentException("step '" + name + "' asks for " + capability + " but its plan chose "
+                        + planned + ", which that doesn't cover");
+            }
         }
 
         public boolean fansOut() {

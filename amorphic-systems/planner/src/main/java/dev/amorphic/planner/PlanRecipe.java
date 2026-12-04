@@ -8,8 +8,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Turns a plan into a recipe the composer runs (spec 04). Each step is one of the plan's actions, at its pinned
- * version, sent its contract's request schema. Each field the action requires is taken from where a fact satisfying
+ * Turns a plan into a recipe the composer runs (spec 04). Each step is one of the plan's actions: it asks for the
+ * action's major version ({@code bake@1.*}), keeps the plan's exact choice as {@code planned} ({@code bake@1.0}), and
+ * is sent its contract's request schema. Each field the action requires is taken from where a fact satisfying
  * its clause was last ensured: a field of the input ({@code input.flour}) or of an earlier step's reply
  * ({@code prove.dough}). The latest source wins, so a step gets the most worked-on value (proved dough rather than
  * the dough it was proved from).
@@ -47,7 +48,10 @@ public final class PlanRecipe {
             String name = action.name();
             Map<String, String> with = new LinkedHashMap<>();
             action.contract().requires().forEach((field, clause) -> with.put(field, latest(sources, clause, name, field)));
-            steps.add(new Recipe.Step(name, action.address(), action.contract().request(), null, null, with));
+            // Ask for the major: every version in it keeps the contract, so the routing may serve, shadow or canary
+            // any of them. The plan's own choice is kept as planned, so serving another is seen as a departure.
+            Address major = action.address().at(action.major() + ".*");
+            steps.add(new Recipe.Step(name, major, action.contract().request(), null, null, with, action.address()));
             action.contract().ensures().forEach((field, clause) -> sources.add(new Source(clause, name + "." + field)));
         }
 

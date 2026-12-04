@@ -120,7 +120,7 @@ The plans nest: a data plan that can't be made asks for a system plan whose outc
 
 `PlanRecipe.of(outcome, input, description, problem, plan)` turns a plan into a recipe (spec 04):
 
-- Each step is a plan action at its pinned version, named after the action, sent its contract's `request` schema.
+- Each step is a plan action, named after it and sent its contract's `request` schema. It **asks for the action's major** (`bake@1.*`) and keeps the plan's exact choice as `planned` (`bake@1.0`). Every version in a major keeps the contract (the subcontracting rule), so the routing may serve, shadow or canary any of them. Asking for the exact version would have blocked that: the composer refuses a route that doesn't match what a step asks for, so nothing could shadow a planned step.
 - `have` names the outcome input's fields (`{ flour: pkg:schema/flour@1.0 }`). Each field a step requires is taken from wherever a fact satisfying its clause was **last** ensured: `input.flour`, or an earlier step's reply field, `prove.dough`. The latest wins, so `bake` gets proved dough from `prove`, not plain dough from `mix`.
 - A recipe's result is its last step's output, so every want must be ensured by the last step; otherwise the recipe is refused, naming the want that came from earlier (breakfast: bread and tea from separate steps). A final step that gathers results is the way round it, for later.
 - A plan that doesn't check out, or has no steps, is no recipe.
@@ -134,7 +134,17 @@ The composer runs the result like any hand-written recipe (tested end to end in 
 - A recipe made from a plan carries the plan's address (`Recipe.plan`; null for a recipe written by hand). The composer records every call of that run with it: a `CallRecord` names the topology it ran on (what happened) and the plan it ran from (what was intended). The topology log keeps it across restarts, and the app's `/topology/calls` shows it.
 - `Plan.faults` also refuses a plan made for a different have or want.
 
-So, for one run, a plan's steps and the topology's roles can be laid side by side: each role should resolve to the plan's pinned version. Comparing them, and treating a difference as evidence, is the next step.
+### Following the plan, and departing from it
+
+Each run of a planned recipe says whether it followed its plan (`Run.Completed.followedPlan()`, `departures()`). A **departure** is a step served by another version than the plan chose: within the step's major, so the contract still holds, but not what was intended. It is evidence, like a shadow that disagrees: the routing has moved on since the plan was made, or a canary took the call. What doesn't count:
+
+- the compared (shadow) leg, which is meant to differ;
+- a step whose items all passed through, which used nothing;
+- recipes written by hand, which have no plan.
+
+A version in another major is not a departure: the composer refuses the route, since it might not keep the contract.
+
+Still to do: departures reach the composer's caller on `Completed`, but not yet the evidence the inventory and governor read. The demo's recipes are written by hand, so nothing departs there yet. One word to watch: the composer already uses "plan" for its routing snapshot per run (one `Routing` per plan); that is the run's routing, not the planner's plan.
 
 ### Questions
 
