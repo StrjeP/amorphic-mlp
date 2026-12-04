@@ -20,7 +20,8 @@ import org.slf4j.LoggerFactory;
  * addresses, so a service swapped behind the same address is counted apart. The same two instances compared in a
  * quote and in an account report count together: the evidence is about them, whichever plan they served. Each
  * comparison names the latest topology it was seen on. An outcome's served and shadow results are counted too (spec
- * 04, section 8). Counters live only as long as the process; the topologies themselves are kept in the topology log.
+ * 04, section 8), and so are departures from a plan: a step of a planned recipe served by another version than the plan
+ * chose (counted per plan, step and the two versions). Counters live only as long as the process; the topologies themselves are kept in the topology log.
  */
 public class EvidenceRecorder {
 
@@ -102,6 +103,17 @@ public class EvidenceRecorder {
         }
     }
 
+    /** One step of one run of a planned recipe that was served by another version than its plan chose. */
+    public record DepartureCall(long generation, Instant timestamp, String requestId, String plan, String outcome,
+            String step, String planned, String resolved, String role, String topology) {}
+
+    private record DepartureKey(String plan, String outcome, String step, String planned, String resolved, String role) {}
+
+    private static final class DepartureStats {
+        long total;
+        String topology;
+    }
+
     private static final class OutcomeStats {
         long total;
         long matches;
@@ -115,6 +127,7 @@ public class EvidenceRecorder {
     private final Map<ServedKey, Long> served = new LinkedHashMap<>();
     private final Map<PairKey, PairStats> pairs = new LinkedHashMap<>();
     private final Map<String, OutcomeStats> outcomes = new LinkedHashMap<>();
+    private final Map<DepartureKey, DepartureStats> departures = new LinkedHashMap<>();
 
     public EvidenceRecorder(ObjectMapper json) {
         this.json = json;
@@ -166,6 +179,30 @@ public class EvidenceRecorder {
         }
     }
 
+    /** Counts one departure from a plan, and logs it. */
+    public void departure(DepartureCall call) {
+        synchronized (this) {
+            if (call.generation() != generation) {
+                return;
+            }
+            DepartureStats s = departures.computeIfAbsent(new DepartureKey(call.plan(), call.outcome(), call.step(),
+                    call.planned(), call.resolved(), call.role()), k -> new DepartureStats());
+            s.total++;
+            s.topology = call.topology();
+        }
+        try {
+            LOG.info(json.writeValueAsString(ordered(
+                    "timestamp", call.timestamp().toString(),
+                    "generation", call.generation(),
+                    "requestId", call.requestId(),
+                    "departure", ordered("plan", call.plan(), "outcome", call.outcome(), "step", call.step(),
+                            "planned", call.planned(), "resolved", call.resolved(), "role", call.role()),
+                    "topology", call.topology())));
+        } catch (JsonProcessingException e) {
+            LOG.warn("could not serialise departure record for {}", call.requestId(), e);
+        }
+    }
+
     public synchronized Map<String, Object> summary() {
         List<Map<String, Object>> servedOut = new ArrayList<>();
         served.forEach((k, total) -> servedOut.add(ordered(
@@ -180,8 +217,12 @@ public class EvidenceRecorder {
         List<Map<String, Object>> outcomeOut = new ArrayList<>();
         outcomes.forEach((outcome, s) -> outcomeOut.add(ordered("outcome", outcome, "total", s.total,
                 "matches", s.matches, "mismatches", s.mismatches, "lastMismatch", s.lastMismatch)));
+        List<Map<String, Object>> departureOut = new ArrayList<>();
+        departures.forEach((k, s) -> departureOut.add(ordered("plan", k.plan(), "outcome", k.outcome(), "step", k.step(),
+                "planned", k.planned(), "resolved", k.resolved(), "role", k.role(), "total", s.total,
+                "topology", s.topology)));
         return ordered("generation", generation, "served", servedOut, "comparisons", comparisons,
-                "outcomes", outcomeOut);
+                "outcomes", outcomeOut, "departures", departureOut);
     }
 
     /** Clears the counters and keeps counting the current generation. */
@@ -189,6 +230,7 @@ public class EvidenceRecorder {
         served.clear();
         pairs.clear();
         outcomes.clear();
+        departures.clear();
     }
 
     /** Clears the counters and starts counting a new address table generation. */

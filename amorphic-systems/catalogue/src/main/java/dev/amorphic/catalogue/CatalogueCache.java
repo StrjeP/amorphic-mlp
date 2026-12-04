@@ -24,9 +24,9 @@ import java.util.concurrent.TimeUnit;
  * <p>Where the catalogue is can change ({@link #prepare} then {@link #commit}): a new place is read first, so a
  * routing table that names a catalogue that doesn't answer can be refused before anything changes.
  */
-public final class KeptCatalogue implements Subscriber, AutoCloseable {
+public final class CatalogueCache implements Subscriber, AutoCloseable {
 
-    private static final System.Logger LOG = System.getLogger(KeptCatalogue.class.getName());
+    private static final System.Logger LOG = System.getLogger(CatalogueCache.class.getName());
 
     /** How often the lease is renewed. Well inside {@link FileCatalogue#LEASE}. */
     public static final Duration RENEW_EVERY = Duration.ofSeconds(5);
@@ -64,7 +64,7 @@ public final class KeptCatalogue implements Subscriber, AutoCloseable {
      *
      * @param id this reader's subscriber id: for a remote catalogue, the URL change events are posted to
      */
-    public KeptCatalogue(String id, CatalogueSource source, Clock clock) {
+    public CatalogueCache(String id, CatalogueSource source, Clock clock) {
         this.id = id;
         this.clock = clock;
         CatalogueCopy copy = source.read();
@@ -160,7 +160,7 @@ public final class KeptCatalogue implements Subscriber, AutoCloseable {
     }
 
     /** Renews every {@code every} from now on. */
-    public synchronized KeptCatalogue startRenewing(Duration every) {
+    public synchronized CatalogueCache startRenewing(Duration every) {
         if (renewer == null) {
             renewer = Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "catalogue-renewer");

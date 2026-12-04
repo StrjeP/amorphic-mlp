@@ -1,11 +1,14 @@
 package dev.amorphic.catalogue;
 
 import dev.amorphic.addressing.Address;
+import dev.amorphic.planner.Contract;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,7 +24,8 @@ import java.util.stream.Collectors;
  * a change event to every subscriber whose lease is current.
  *
  * <p>The catalogue is append only: withdrawing a version is the logical delete. An edit that removes an address it
- * was serving, or that can't be read at all, is refused: it keeps serving what it had, sends no event, and reports
+ * was serving, that changes or removes a version's contract, or that can't be read at all (including one whose
+ * versions break an earlier version's contract) is refused: it keeps serving what it had, sends no event, and reports
  * the problem until the store is put right. It keeps no history, so it compares with what it has served since it
  * started.
  */
@@ -144,6 +148,19 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
                     + missing.stream().map(Address::toString).collect(Collectors.joining(", "))
                     + ". The catalogue is append only: withdraw a version instead of removing it. Still serving "
                     + current.shortVersion() + ".");
+            return false;
+        }
+        List<String> changed = new ArrayList<>();
+        Map<Address, Contract> after = next.catalogue().contracts();
+        current.catalogue().contracts().forEach((address, contract) -> {
+            if (!contract.equals(after.get(address))) {
+                changed.add(address.toString());
+            }
+        });
+        if (!changed.isEmpty()) {
+            report("refused an edit to " + store.getFileName() + ": it changes or removes the contract of "
+                    + String.join(", ", changed) + ". A contract is part of its version: publish a new version"
+                    + " instead. Still serving " + current.shortVersion() + ".");
             return false;
         }
         String was = current.shortVersion();

@@ -15,4 +15,9 @@ public interface Candidate {
     default boolean isPlanned() {
         return false;
     }
+
+    /** Who may have it, and for what. Everyone, unless it says otherwise. */
+    default Visibility visibility() {
+        return Visibility.EVERYONE;
+    }
 }

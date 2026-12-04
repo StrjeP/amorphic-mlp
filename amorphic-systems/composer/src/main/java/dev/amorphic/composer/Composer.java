@@ -9,6 +9,7 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Preference;
 import dev.amorphic.addressing.Resolution;
 import dev.amorphic.addressing.Resolver;
+import dev.amorphic.addressing.Visibility;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
 import dev.amorphic.envelope.InstanceRef;
@@ -65,12 +66,22 @@ public final class Composer {
         this.clock = clock;
     }
 
-    /** The recipe that {@code outcome} resolves to. */
+    /** The recipe that {@code outcome} resolves to, for a caller who doesn't say who they are. */
     public Recipe recipe(Address outcome) {
+        return recipe(outcome, null);
+    }
+
+    /**
+     * The recipe that {@code outcome} resolves to for {@code caller} (an identity, or null): among the recipes that
+     * caller may have to serve ({@link Visibility}), so a recipe still private to the planner, or meant for other
+     * callers, is never chosen for anyone else.
+     */
+    public Recipe recipe(Address outcome, String caller) {
         if (!Recipe.KIND.equals(outcome.kind())) {
             throw new CompositionException(outcome + " isn't an outcome (pkg:" + Recipe.KIND + "/<name>)");
         }
-        Resolution<Recipe> r = Resolver.resolve(outcome, recipes.get(), Preference.HIGHEST_VERSION);
+        Resolution<Recipe> r = Resolver.resolve(outcome, recipes.get(), Preference.HIGHEST_VERSION, caller,
+                Visibility.Use.SERVE);
         if (r instanceof Resolution.NoMatch<Recipe> none) {
             throw new CompositionException("no recipe for " + outcome + ": " + none.reason());
         }
@@ -83,7 +94,12 @@ public final class Composer {
      * @throws CompositionException if no plan can be made, or a step can't reach what it is routed to
      */
     public Run run(Address outcome, Envelope request) {
-        Recipe recipe = recipe(outcome);
+        return run(outcome, request, null);
+    }
+
+    /** As {@link #run(Address, Envelope)}, for {@code caller}: the recipe is one that caller may have. */
+    public Run run(Address outcome, Envelope request, String caller) {
+        Recipe recipe = recipe(outcome, caller);
         Router.Routing routing = router.begin();
         Map<String, Router.Route> routes = new LinkedHashMap<>();
         for (Recipe.Step step : recipe.steps()) {
@@ -264,7 +280,25 @@ public final class Composer {
         }
         JsonNode result = active && error == null ? shadow.get(run.recipe().steps().get(run.recipe().steps().size() - 1).name()) : null;
         Address topology = record(run, shadowCalls);
-        return new Run.Completed(topology, result, active ? error : null, List.copyOf(shadowCalls));
+        return new Run.Completed(topology, result, active ? error : null, List.copyOf(shadowCalls), departures(run));
+    }
+
+    /**
+     * For each step with a {@code planned} version (a recipe made from a plan) that made calls: whether it was served by
+     * that version. The routing may serve another within what the step asks for, since every version there keeps the
+     * contract, so this is evidence, not a failure. The compared leg is meant to differ, so it doesn't count; a step
+     * whose items all passed through used nothing, so it doesn't either.
+     */
+    static List<Run.Departure> departures(Run run) {
+        List<Run.Departure> out = new ArrayList<>();
+        for (Run.StepRun s : run.steps()) {
+            Address planned = s.step().planned();
+            Router.Leg served = s.route().served();
+            if (planned != null && !s.calls().isEmpty() && !served.resolved().equals(planned)) {
+                out.add(new Run.Departure(s.step().name(), planned, served.resolved(), served.role()));
+            }
+        }
+        return out;
     }
 
     private record ShadowOutput(JsonNode output, String error) {}
@@ -316,12 +350,14 @@ public final class Composer {
         }
         Topology topology = new Topology(run.recipe().name(), caller, roles);
         var now = clock.instant();
-        Address address = topologies.record(topology, run.request().id(), run.request().causedBy(), run.generation(), now);
+        Address plan = run.recipe().plan();
+        Address address = topologies.record(topology, run.request().id(), run.request().causedBy(), run.generation(), now,
+                plan);
         List<Run.Call> all = new ArrayList<>();
         run.steps().forEach(s -> all.addAll(s.calls()));
         all.addAll(shadowCalls);
         for (Run.Call c : all) {
-            topologies.record(topology, c.request().id(), c.request().causedBy(), run.generation(), now);
+            topologies.record(topology, c.request().id(), c.request().causedBy(), run.generation(), now, plan);
         }
         return address;
     }

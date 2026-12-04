@@ -64,14 +64,38 @@ public record Run(Envelope request, Recipe recipe, long generation, Envelope rep
      * After every comparison is in. {@code topology} is the plan's topology, or null when none is recorded.
      * {@code shadowResult} is what the outcome would have been on the compared legs' answers (spec 04, section 8),
      * or null when nothing was compared; {@code shadowError} says why there is none, if a comparison failed.
-     * {@code shadowCalls} are the later steps run again on those answers.
+     * {@code shadowCalls} are the later steps run again on those answers. {@code departures} are the steps served by
+     * another version than the one the recipe's plan chose (empty when the recipe has no plan, or the run followed
+     * it).
      */
-    public record Completed(Address topology, JsonNode shadowResult, String shadowError, List<Call> shadowCalls) {
+    public record Completed(Address topology, JsonNode shadowResult, String shadowError, List<Call> shadowCalls,
+            List<Departure> departures) {
+
+        public Completed(Address topology, JsonNode shadowResult, String shadowError, List<Call> shadowCalls) {
+            this(topology, shadowResult, shadowError, shadowCalls, List.of());
+        }
+
+        public Completed {
+            departures = departures == null ? List.of() : List.copyOf(departures);
+        }
 
         public boolean compared() {
             return shadowResult != null || shadowError != null;
         }
+
+        /** Whether every step was served by the version its plan chose. True for a recipe without a plan. */
+        public boolean followedPlan() {
+            return departures.isEmpty();
+        }
     }
+
+    /**
+     * A step that didn't run as planned: the plan chose {@code planned}, but the routing served it with
+     * {@code resolved}, in the part {@code role} (champion or canary). {@code resolved} is within what the step asks
+     * for, so it keeps the contract; but it isn't what was planned, so it is evidence, like a shadow that disagrees:
+     * the routing has moved on since the plan was made, or a canary took the call.
+     */
+    public record Departure(String step, Address planned, Address resolved, String role) {}
 
     /** The step that answered with an error, the item (or -1), and the reason it gave. */
     public record Failure(String step, int item, String reason) {}

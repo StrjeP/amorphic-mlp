@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.catalogue.CatalogueJson;
 import dev.amorphic.catalogue.CatalogueCopy;
-import dev.amorphic.catalogue.KeptCatalogue;
+import dev.amorphic.catalogue.CatalogueCache;
 import java.time.Instant;
 
 /**
@@ -21,7 +21,7 @@ public record CatalogueView(Catalogue catalogue, State state) {
     public record State(String address, String version, String where, boolean stale, Instant confirmed,
             Instant staleSince, String problem, String error) {
 
-        public static State of(KeptCatalogue.Status s) {
+        public static State of(CatalogueCache.Status s) {
             return new State(s.address().toString(), s.version(), s.where(), s.stale(), s.confirmed(), s.staleSince(),
                     s.problem(), s.error());
         }
@@ -31,7 +31,7 @@ public record CatalogueView(Catalogue catalogue, State state) {
         }
     }
 
-    public static CatalogueView of(KeptCatalogue kept) {
+    public static CatalogueView of(CatalogueCache kept) {
         return new CatalogueView(kept.catalogue(), State.of(kept.status()));
     }
 

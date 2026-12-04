@@ -556,6 +556,7 @@ cmd_inventory() {
     (.evidence.comparisons[] | "  compared \(side(.served; .instances.served)) with \(side(.shadow; .instances.shadow)): " +
       "\(.total) calls, \(.mismatches) mismatches" + (if .topology then "\n    on \(.topology)" else "" end)),
     ((.evidence.outcomes // [])[] | "  outcome \(.outcome): \(.total) served, the shadow'"'"'s result differed in \(.mismatches)"),
+    ((.evidence.departures // [])[] | "  departed from plan \(.plan[0:30])…: step \(.step) served by \(.resolved), not the planned \(.planned), in \(.total) runs"),
     (if .catalogueCopy then "Catalogue copy: version \(.catalogueCopy.version[0:15]), \(.catalogueCopy.where)" +
       (if .catalogueCopy.stale then ", STALE since \(.catalogueCopy.staleSince)" else ", up to date" end) else empty end),
     (if (.notReadyBecause | length) > 0 then "", "Not ready because:", (.notReadyBecause[] | "  - \(.)") else empty end),

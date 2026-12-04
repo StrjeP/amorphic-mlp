@@ -4,7 +4,7 @@ import dev.amorphic.demo.evidence.EvidenceRecorder;
 import dev.amorphic.demo.pricing.AddressTable;
 import dev.amorphic.demo.compose.LocalCapabilities;
 import dev.amorphic.demo.pricing.ReloadableRouting;
-import dev.amorphic.catalogue.KeptCatalogue;
+import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.inventory.CatalogueView;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.HttpHealthProbe;
@@ -32,7 +32,7 @@ import org.springframework.context.annotation.Configuration;
 class InventoryConfig {
 
     @Bean
-    Inventory inventory(ReloadableRouting routing, EvidenceRecorder evidence, KeptCatalogue catalogue,
+    Inventory inventory(ReloadableRouting routing, EvidenceRecorder evidence, CatalogueCache catalogue,
             @Value("${amorphic.inventory.min-evidence}") int minEvidence) {
         Inventory local = new ObservedInventory(
                 () -> routingView(routing.current()),

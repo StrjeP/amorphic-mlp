@@ -3,6 +3,7 @@ package dev.amorphic.composer;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Candidate;
+import dev.amorphic.addressing.Visibility;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,8 +17,13 @@ import java.util.Set;
  * @param address     the outcome, under its own kind: {@code pkg:outcome/<name>@<version>}
  * @param input       the schema of the outcome's input
  * @param description what the outcome is, in plain words
+ * @param plan        the plan the recipe was made from ({@code pkg:plan/<name>?hash=...}), or null for one written
+ *                    by hand. Every call a run makes is recorded with it, so evidence ties back to the plan.
+ * @param visibility  who may have this recipe, and for what (stage and callers); everyone when it doesn't say. A
+ *                    recipe the planner makes starts private to the planner.
  */
-public record Recipe(Address address, Address input, String description, List<Step> steps) implements Candidate {
+public record Recipe(Address address, Address input, String description, List<Step> steps, Address plan,
+        Visibility visibility) implements Candidate {
 
     public static final String KIND = "outcome";
 
@@ -28,12 +34,26 @@ public record Recipe(Address address, Address input, String description, List<St
      * <p>With {@code each}, the step runs once for each item of a list, and its output is the list of results in
      * the same order. With {@code passThrough} as well, items meeting its condition are already done: they go on
      * unchanged and no call is made for them.
+     *
+     * <p>{@code planned}, in a recipe made from a plan, is the exact version the plan chose. The step still asks for
+     * {@code capability} (the plan's major, which every version in it keeps the contract of), so the routing may
+     * serve, shadow or canary any version within it; serving another than {@code planned} is a departure from the
+     * plan, recorded as evidence. Null in a recipe written by hand.
      */
     public record Step(String name, Address capability, Address schema, String each,
-            @JsonProperty("pass-through") PassThrough passThrough, Map<String, String> with) {
+            @JsonProperty("pass-through") PassThrough passThrough, Map<String, String> with, Address planned) {
+
+        public Step(String name, Address capability, Address schema, String each, PassThrough passThrough,
+                Map<String, String> with) {
+            this(name, capability, schema, each, passThrough, with, null);
+        }
 
         public Step {
             with = with == null ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(with));
+            if (planned != null && capability != null && !capability.matches(planned)) {
+                throw new IllegalArgumentException("step '" + name + "' asks for " + capability + " but its plan chose "
+                        + planned + ", which that doesn't cover");
+            }
         }
 
         public boolean fansOut() {
@@ -44,7 +64,20 @@ public record Recipe(Address address, Address input, String description, List<St
     /** Items whose {@code when} equals {@code equals} need no call (both are expressions, see {@link Scope}). */
     public record PassThrough(String when, String equals) {}
 
+    public Recipe(Address address, Address input, String description, List<Step> steps) {
+        this(address, input, description, steps, null);
+    }
+
+    public Recipe(Address address, Address input, String description, List<Step> steps, Address plan) {
+        this(address, input, description, steps, plan, null);
+    }
+
     public Recipe {
+        visibility = visibility == null ? Visibility.EVERYONE : visibility;
+        if (plan != null && !"plan".equals(plan.kind())) {
+            throw new IllegalArgumentException("the recipe for " + address + " names " + plan + " as its plan; a plan is"
+                    + " pkg:plan/<name>?hash=...");
+        }
         if (address == null || !KIND.equals(address.kind()) || address.version().isEmpty()) {
             throw new IllegalArgumentException("a recipe is for an outcome at an exact version, as pkg:" + KIND
                     + "/<name>@<version>; got " + address);

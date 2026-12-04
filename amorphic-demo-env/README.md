@@ -742,13 +742,16 @@ After Java 2.1 was back and the app restarted, both topologies still resolved. T
         "topology": "pkg:topology/account-value?hash=843180f3…"
       }
     }
-  ]
+  ],
+  "departures": []
 }
 ```
 
 Each comparison is counted per pair of instances (`instances`): the exact instances compared, not just their addresses, so a service swapped behind the same URL is counted apart. A quote and an account report compared on the same two instances count together, because the evidence is about the instances, whichever plan they served. `topology` is the latest topology the pair was compared on, which `/topology?address=` resolves.
 
 `outcomes` counts each outcome whose plan had a comparison: the result the caller got (`served`) against what it would have been on the compared answers (`shadow`). The gate reads only `comparisons`.
+
+`departures` counts runs of a recipe made by the planner (see `docs/planner-plan.md`) whose step was served by another version than the plan chose: each entry has `plan`, `outcome`, `step`, `planned`, `resolved`, `role`, `total` and the latest `topology`. The demo's recipes are written by hand, so it stays empty in the tour.
 
 A comparison matches only when the two values are identical strings, so `12.5` and `12.50` count as a mismatch. A shadow that errors counts as a mismatch.
 

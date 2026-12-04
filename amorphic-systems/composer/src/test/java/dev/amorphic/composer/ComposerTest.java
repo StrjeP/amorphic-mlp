@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.amorphic.access.Invoker;
 import dev.amorphic.access.LocalBinding;
 import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.Visibility;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
 import dev.amorphic.envelope.InstanceRef;
@@ -15,6 +16,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
@@ -124,6 +126,26 @@ class ComposerTest {
         assertThat(run.result().path("text").asText()).isEqualTo("ANN BOB CY");
         assertThat(shouts).as("BOB is already loud, so no call").hasValue(2);
         assertThat(run.step("shout").callFor(1)).isEmpty();
+    }
+
+    @Test
+    void aRecipeWrittenByHandHasNoPlanToDepartFrom() {
+        Run run = composer(false).run(OUTCOME, ask(true));
+        assertThat(RECIPE.plan()).isNull();
+        assertThat(run.completed().join().departures()).isEmpty();
+    }
+
+    @Test
+    void aPlannedVersionMustBeWithinWhatTheStepAsksFor() {
+        assertThatThrownBy(() -> new Recipe.Step("shout", Address.parse("pkg:amorphic/shout@1.*"), TEXT, null, null,
+                Map.of(), Address.parse("pkg:amorphic/shout@2.0")))
+                .hasMessageContaining("its plan chose pkg:amorphic/shout@2.0");
+    }
+
+    @Test
+    void aRecipeNamesAPlanOnlyByAPlanAddress() {
+        assertThatThrownBy(() -> new Recipe(OUTCOME, TEXT, null, RECIPE.steps(), Address.parse("pkg:topology/x?hash=1")))
+                .hasMessageContaining("a plan is pkg:plan/<name>?hash=...");
     }
 
     @Test
@@ -244,5 +266,22 @@ class ComposerTest {
                 .hasMessageContaining("can't fan out");
         assertThatThrownBy(() -> new Recipe(Address.parse("pkg:amorphic/greeter@1.0"), TEXT, null, RECIPE.steps()))
                 .hasMessageContaining("pkg:outcome/<name>@<version>");
+    }
+
+    @Test
+    void aCallerIsGivenOnlyARecipeItMayHave() {
+        Recipe forTheDesk = new Recipe(Address.parse("pkg:outcome/loud-greetings@1.1"), TEXT, "For the front desk.",
+                RECIPE.steps(), null, new Visibility(Visibility.Stage.EVERYONE, Set.of("front-desk")));
+        Recipe inShadow = new Recipe(Address.parse("pkg:outcome/loud-greetings@1.2"), TEXT, "Not yet served.",
+                RECIPE.steps(), null, new Visibility(Visibility.Stage.SHADOW, Set.of()));
+        Composer composer = new Composer(() -> List.of(RECIPE, forTheDesk, inShadow), (Router) null, Runnable::run,
+                null, APP, Clock.systemUTC());
+
+        Address greeting = Address.parse("pkg:outcome/loud-greetings");
+        assertThat(composer.recipe(greeting).address()).isEqualTo(RECIPE.address());
+        assertThat(composer.recipe(greeting, "front-desk")).isEqualTo(forTheDesk);
+        assertThat(composer.recipe(greeting, "back-office")).isEqualTo(RECIPE);
+        assertThatThrownBy(() -> composer.recipe(Address.parse("pkg:outcome/loud-greetings@1.2")))
+                .hasMessageContaining("shadow, not visible to a caller who doesn't say to serve");
     }
 }

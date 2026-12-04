@@ -1,0 +1,14 @@
+# The want is a clause with a condition: plain dough isn't enough, it has to be proved.
+have: { flour: pkg:schema/flour@1.0, water: pkg:schema/water@1.0, yeast: pkg:schema/yeast@1.0 }
+want: [pkg:schema/dough@1.0 is proved]
+actions:
+  - address: pkg:amorphic/mix@1.0
+    request: pkg:schema/mix-request@1.0
+    requires: { flour: pkg:schema/flour@1.0, water: pkg:schema/water@1.0, yeast: pkg:schema/yeast@1.0 }
+    ensures: { dough: pkg:schema/dough@1.0 }
+  - address: pkg:amorphic/prove@1.0
+    request: pkg:schema/prove-request@1.0
+    requires: { dough: pkg:schema/dough@1.0 }
+    ensures: { dough: pkg:schema/dough@1.0 is proved }
+expect:
+  plan: [pkg:amorphic/mix@1.0, pkg:amorphic/prove@1.0]

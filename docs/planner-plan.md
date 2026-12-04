@@ -1,0 +1,219 @@
+# Planner: actions with contracts
+
+**Status: connected to the catalogue and inventory; plans become recipes.** 4 December 2026. Separate from the walking skeleton; lives in `amorphic-systems/planner`.
+
+## Intention
+
+Find a path from the data you have to the outcome you want, over actions that are first-class in the system: each one addressed, versioned and governed like a capability, and each with a contract in Bertrand Meyer's sense, so that what an action may be relied on to do is written down and can be checked.
+
+Iteration 1 (built) finds the fewest steps over actions that need and give schemas. This plan replaces "needs and gives" with a contract and makes actions catalogue items.
+
+## Decided (4 December 2026)
+
+1. **Action versions live in the catalogue**, and the **inventory** says which are available now.
+2. **Conditions are a name only for now** (`dough is proved`). A clause is *evaluated* against what is held (`Clause.evaluate`), never tested with an `if` on its parts, so a condition can later become an expression without changing the planner.
+3. **`have` and `want` are clauses too**: a want reads like a postcondition the whole plan must ensure.
+4. **The planner uses only versions observed available.** Later iterations may plan over what doesn't exist yet: a step could depend on something being built, an agent could propose the new code, and a plan could become a hierarchy of plans to make the plan.
+5. **A plan may be to build a topology, not only to run on one** (see "Plans and topologies").
+6. **Plans become recipes.** Contracts name their data, so a plan can be turned into a recipe the composer runs.
+7. **Plans are addressed** (4 December 2026), as `pkg:plan/<name>?hash=<sha-256>`, like topologies, and every call a plan's recipe makes names the plan (see "Plans have addresses").
+8. **A system plan is proposed by the governor and approved by a human** (4 December 2026), as address tables are today. One day each step will be scored, and the score will decide whether a human is needed (see "Who carries out a system plan").
+9. **Generated recipes are stored in the catalogue** (4 December 2026), and become approved through visibility controls and evidence, not by a one-off sign-off (see "Generated recipes live in the catalogue").
+10. **Visibility is by caller and by stage, both** (4 December 2026): a version says which stage it has reached and which callers may see it (see "Visibility").
+11. **The planner adds its recipes to the catalogue directly** (4 December 2026), at the narrowest visibility: stage planner only, visible to the planner alone. Nothing else can see or use them until the governor proposes widening and a human approves (see "How a generated recipe gets into the catalogue").
+
+Made while connecting (4 December 2026), to align with the other items; open to change:
+
+12. **An action is not a kind of its own.** Any catalogued version with a `contract` is an action: a capability is one as soon as its contract is written down. So an action has the capability's address, versions, locations, access, planned and withdrawn, and the inventory already observes it. There is no `pkg:action/...` and no separate `actions:` section.
+
+## Design
+
+### An action is an addressed, versioned item
+
+- An action is a catalogued version with a contract, for example `pkg:amorphic/prove@1.2?lang=java`. A request can float (`pkg:amorphic/prove@1.*`) and the `Resolver` picks the version, as for every capability.
+- Each version can be **planned** (not built: never used) or **withdrawn** (by a human, with a reason: a floating request skips it, a pinned one gets it with a warning). The existing `Candidate` interface already carries both.
+- A plan names **pinned** versions, chosen once when the plan is made, so the same plan runs the same way every time (as the composer's routing does). The planner chooses one version per action, major and implementation (`?lang=...`).
+
+### The catalogue says what exists; the inventory says what is available now
+
+- **Catalogue**: a version's `contract` sits beside its `locations` and `access` in `catalogue.yaml`:
+
+  ```yaml
+  - address: pkg:amorphic/prove@1.0?lang=java
+    locations: [local]
+    contract:
+      request: pkg:schema/prove-request@1.0
+      requires: { dough: pkg:schema/dough@1.0 }
+      ensures: { dough: pkg:schema/dough@1.0 is proved }
+  ```
+
+  `Catalogue.actions()` lists every version with one. The catalogue refuses, on load, versions that break an earlier version's contract (below). `FileCatalogue` refuses an edit that changes or removes a published contract: a contract is part of its version, so the way to change one is a new version. The catalogue's version (its SHA-256) is recorded with every plan.
+- **Inventory**: `InventorySnapshot.available()` is what is running now: each routed address that answers `/health` (or runs in-process), and tooling seen running where the table doesn't route it.
+- **Planning** (`:inventory-core`, `Planning.plan`): observes the system, builds the `Problem` from the catalogue's actions and the snapshot's available versions, and plans. If the inventory can't observe, there is no plan, and the answer says why.
+- **When there is no plan**, the answer also says which catalogued versions that are not running would make one ("deploy `pkg:amorphic/bake@1.0?lang=java` and there is a plan"). That is a proposal a human or the governor can act on.
+- `:planner` stays free of HTTP and files. The catalogue depends on it for the contract type, as it depends on the composer for recipes.
+
+### The contract
+
+Meyer's three parts, read for actions, with the data named so a plan can become a recipe:
+
+| Meyer | Here | Who it binds |
+|---|---|---|
+| `require` (precondition) | `requires`: each field of the request and the clause its value must satisfy | the caller: the planner must not schedule it otherwise |
+| `ensure` (postcondition) | `ensures`: each field of the reply and the clause its value then satisfies | the action: if it fails to, the action is at fault |
+| `invariant` | what every action leaves true | the framework: data once held stays held (no action uses it up) |
+
+`request` names the schema of the primary aspect the action is sent (a recipe step's `schema`). A clause names a schema and, optionally, a condition on it, written `<schema> [is <condition>]`:
+
+```yaml
+contract:
+  request: pkg:schema/prove-request@1.0
+  requires: { dough: pkg:schema/dough@1.0 }
+  ensures:  { dough: pkg:schema/dough@1.0 is proved }
+```
+
+A field carries one clause. A key given twice is refused when the catalogue is read, so a clause can't be lost silently. A value that is "proved and covered" needs a condition richer than a name (later, when conditions become expressions).
+
+The planner evaluates each clause against the facts held. A bare clause (`dough`) holds when any dough is held, proved or not; a clause with a condition holds only when that fact is held. It never looks inside the data; checking a condition against real data is run-time work (below).
+
+### Versions keep their contract: Meyer's subcontracting rule
+
+A later version may stand in for an earlier one only if it **is sent the same request, requires no more and ensures no less**, field by field. That gives version numbers a meaning that can be checked:
+
+- Within a major version (`1.*`), every version must keep the rule against the ones before it. `Contract.substitutionFaults(earlier)` checks it. Withdrawn versions are left out of the check: withdrawing a version that broke the rule is how the mistake is put right, since the catalogue never removes one.
+- The planner uses the highest usable version of each major, so two majors of an action, with different contracts, are both on offer.
+- Breaking the rule (needing something new, or dropping something it gave) means a new major version.
+- So a plan made against `pkg:amorphic/prove@1.*` stays valid whichever `1.x` is resolved.
+- The catalogue refuses a version that breaks the rule, the way it refuses an edit that removes an address.
+
+### Checking at run time (later)
+
+When actions are really invoked: the caller checks `requires` before the call, and the reply is checked against `ensures`. An ensure that fails is evidence against that version, the same kind of evidence as a shadow that disagrees with its champion, and the governor can act on it.
+
+### Composed actions (iteration 3)
+
+A composed action's contract is derived from its parts: it requires what its parts require that no earlier part ensures, and ensures everything its parts ensure. It gets its own address and version, and its own cost.
+
+## Plans and topologies
+
+Three things describe a piece of work, at different times:
+
+| | When | What it is | Made by |
+|---|---|---|---|
+| **Recipe** (spec 04) | before, written once | the steps to an outcome, by capability at any rung, with how each step's input is built (`with`) | a human |
+| **Plan** | before, each time | the steps from what is held to what is wanted, as pinned versions, from contracts, against one catalogue version and one observation | the planner |
+| **Topology** (spec 03) | after | the shape that actually ran: each role, what it resolved to, and the instance that answered, identified by a hash | observed |
+
+So a plan is the intended shape and a topology is the shape that happened. Running a plan should produce a topology whose roles resolve to the plan's pinned versions. Where they differ (the routing chose another version, or the plan was stale by the time it ran) that is evidence, like a shadow that disagrees.
+
+### A plan that runs on a topology
+
+What is built now. The facts are data (`dough is proved`), the actions do the business work, and the plan uses only what the inventory sees running: the current topology is fixed and the plan runs on it.
+
+### A plan that builds a topology
+
+The same machinery one level up. The facts are about the **system**, and the actions **change** it:
+
+- Facts: `pkg:amorphic/bake@1.0?lang=java is running`, `... is routed as champion`, `... is built`. A clause's schema is any pinned address, so these are ordinary clauses; the inventory's observation is the `have`.
+- Actions: build (an agent proposes the code; ensures `is built`), deploy (requires `is built`, ensures `is running`), apply an address table (requires `is running`, ensures `is routed`). The governor's moves and the human's approval fit here: approval is a step whose contract says a human must agree.
+- Want: the topology a data plan needs. The `wouldHelp` list on a `NoPlan` is the smallest case: a one-step plan (deploy these).
+
+The plans nest: a data plan that can't be made asks for a system plan whose outcome is the topology the data plan needs, and a system step (build) can itself need a plan. A plan becomes a tree of plans to make the plan.
+
+### Plans become recipes
+
+`PlanRecipe.of(outcome, input, description, problem, plan)` turns a plan into a recipe (spec 04):
+
+- Each step is a plan action, named after it and sent its contract's `request` schema. It **asks for the action's major** (`bake@1.*`) and keeps the plan's exact choice as `planned` (`bake@1.0`). Every version in a major keeps the contract (the subcontracting rule), so the routing may serve, shadow or canary any of them. Asking for the exact version would have blocked that: the composer refuses a route that doesn't match what a step asks for, so nothing could shadow a planned step.
+- `have` names the outcome input's fields (`{ flour: pkg:schema/flour@1.0 }`). Each field a step requires is taken from wherever a fact satisfying its clause was **last** ensured: `input.flour`, or an earlier step's reply field, `prove.dough`. The latest wins, so `bake` gets proved dough from `prove`, not plain dough from `mix`.
+- A recipe's result is its last step's output, so every want must be ensured by the last step; otherwise the recipe is refused, naming the want that came from earlier (breakfast: bread and tea from separate steps). A final step that gathers results is the way round it, for later.
+- A plan that doesn't check out, or has no steps, is no recipe.
+
+The composer runs the result like any hand-written recipe (tested end to end in the kitchen).
+
+### Plans have addresses
+
+- A planning `Problem` has a `name`: what the plan is for (for a plan that becomes a recipe, the outcome's name). Its plans are addressed `pkg:plan/<name>?hash=<sha-256>`, the hash taken over the plan's content in a canonical form: name, have, want, and the pinned steps in order. The same plan always has the same address.
+- The catalogue version is recorded on the plan but is not part of its content. A pinned version's contract never changes (the catalogue refuses that), so the steps already fix every contract, and an unrelated catalogue edit doesn't make a new plan.
+- A recipe made from a plan carries the plan's address (`Recipe.plan`; null for a recipe written by hand). The composer records every call of that run with it: a `CallRecord` names the topology it ran on (what happened) and the plan it ran from (what was intended). The topology log keeps it across restarts, and the app's `/topology/calls` shows it.
+- `Plan.faults` also refuses a plan made for a different have or want.
+
+### Following the plan, and departing from it
+
+Each run of a planned recipe says whether it followed its plan (`Run.Completed.followedPlan()`, `departures()`). A **departure** is a step served by another version than the plan chose: within the step's major, so the contract still holds, but not what was intended. It is evidence, like a shadow that disagrees: the routing has moved on since the plan was made, or a canary took the call. What doesn't count:
+
+- the compared (shadow) leg, which is meant to differ;
+- a step whose items all passed through, which used nothing;
+- recipes written by hand, which have no plan.
+
+A version in another major is not a departure: the composer refuses the route, since it might not keep the contract.
+
+Departures are evidence like the rest: the app's `EvidenceRecorder` counts them per plan, step and the two versions (and logs each), `/evidence` lists them under `departures`, the inventory's `EvidenceView` carries them, `./demo inventory` prints them, and the governor's holds and proposals name them (`seen`), as they name instances that disagree. They don't move a gate or start a hold by themselves; the rules can use them later. The demo's recipes are written by hand, so nothing departs there yet. One word to watch: the composer already uses "plan" for its routing snapshot per run (one `Routing` per plan); that is the run's routing, not the planner's plan.
+
+### Who carries out a system plan
+
+Decided: **the governor proposes, a human approves**, the same way as address tables today. A system plan (build, deploy, route) is shown to a human with the evidence behind it, and nothing in it runs until they approve. Approval is refused if the system has moved on since the proposal (as a table proposal is refused when the generation changed).
+
+Later, **a score decides whether a human is required.** Each proposed step gets a score from the evidence: how long its versions have agreed in shadow, departures from earlier plans, contract checks at run time, how much it affects (one canary, or every caller), whether it can be undone. Above a threshold the step may go ahead on its own; below it a human approves. Until scoring exists, every step needs a human.
+
+### Generated recipes live in the catalogue
+
+Decided: a recipe the planner makes is **stored in the catalogue**, as a new version of its outcome (for example `pkg:outcome/bread@1.1`, naming its `plan`). It is **approved through visibility controls and evidence**, not by a one-off sign-off: it starts visible to few callers, runs, gathers evidence, and its visibility widens as the evidence earns it.
+
+This follows the path capability versions already take (shadow, canary, champion), one level up:
+
+- **Shadow:** the generated recipe runs beside the current version of the outcome and its result is compared, which the outcome evidence (served result against shadow result) already counts.
+- **Canary, then champion:** it serves some callers, then all, as the evidence holds; departures from its plan count against it.
+- Each widening is a governor proposal a human approves (and later, a score).
+
+The catalogue stays append only: a generated version is never removed, only withdrawn, and its steps and plan don't change once stored. Its visibility does change; that is the one field that moves.
+
+### Visibility
+
+Decided: a version's visibility has two parts, and a caller sees the version only when both allow it.
+
+- **Stage:** how far it has come. For example: planner only (stored, not yet run), shadow (runs beside the current version, its result compared, never returned), canary (serves a share of calls), everyone. The stage moves forward as the evidence earns it, each move a governor proposal a human approves.
+- **Caller:** who may see it at that stage. For example, a version may serve as canary for one team's callers before any other's, or stay visible to a test caller only.
+
+The `Resolver` honours both: a request carries its caller, and a version not visible to that caller at its stage is not a candidate. So an ordinary request for `pkg:outcome/bread` never picks a version still in shadow, and never picks one meant for other callers.
+
+Built (4 December 2026):
+
+- **`Visibility`** in `:addressing` is a stage (`private`, `shadow`, `canary`, `everyone`) and a set of callers (empty means any caller). Every `Candidate` has one; a version that doesn't say is for everyone, so everything written before keeps resolving as it did. A private version must name its callers: "planner only" is `private` to `planner`.
+- **A request says who asks and for what use**: to serve, to serve as canary, or to be compared (shadow). Its callers must include the caller, when it names any. Then a private version may be had by its callers for any use, a shadow version only to be compared, a canary version as canary or to be compared, and everyone's for anything. `Resolver.resolve(request, candidates, preference, caller, use)`; the old form is a caller who doesn't say, asking to serve. A pinned request doesn't get past visibility (it does get past withdrawn), and a no-match names each version it couldn't see and why.
+- **In the catalogue**, a version or an outcome may say `visibility: { stage: ..., callers: [...] }`; a bad one fails the load. `Catalogue.resolve(request, where, caller, use)`. Changing a version's visibility is an ordinary edit: it is the one field that moves.
+- **The composer** chooses a recipe for the caller who asks (`Composer.recipe(outcome, caller)`, `run(outcome, request, caller)`), to serve. A recipe made from a plan (`PlanRecipe.of`) starts private to the planner.
+- **Withdrawn and planned** stay as they were. Visibility is a third, finer control on top.
+
+Still open:
+
+- **How a caller is named.** Today it is a plain name. The obvious choice is the instance that asks (its declared identity, spec 03), or a group of instances declared together; the app doesn't pass one yet, so it sees only what everyone may have.
+- **Stage and routing.** Shadow and canary are routing roles in the address table, and the table names its versions exactly; it doesn't check their stage yet. The stage could be what lets a version be routed in that role, with the table still choosing where it runs.
+- **Outcome shadowing.** A recipe at stage shadow can't be served, but nothing runs it beside the current recipe yet: that is the next step on the path above.
+- **The planner's own view.** The planner plans over every catalogued action whatever its visibility; whether it should see only what it may have is open.
+
+### How a generated recipe gets into the catalogue
+
+Decided: **the planner adds it directly**, with no approval to add it, because a new version starts at the narrowest visibility: stage planner only, visible to the planner alone. No caller can resolve it and no route can use it until the governor proposes a wider stage and a human approves. Adding is safe; widening is what needs approval.
+
+To settle when this is built:
+
+- **A way to write.** The catalogue is a file edited by hand today, and the catalogue service only reads. It gains an append, open to the planner only: a new outcome version, at planner-only visibility, naming its plan. The existing rules still apply to it: append only, nothing removed, a published contract never changed, and versions that break an earlier contract refused.
+- **Hand edits and planner appends together.** Both change the same catalogue, so each append is a new catalogue version like any edit, sent to subscribers as a change event, and an append refused for a rule says why.
+- **Duplicates.** The same plan produces the same recipe, so an append for a plan already stored adds nothing new.
+
+### Questions
+
+1. ~~Addressing plans~~: done (above).
+2. ~~Plans and recipes~~: plans become recipes (above).
+3. ~~Who carries out a system plan~~: the governor proposes, a human approves; a score later (above).
+4. ~~Where generated recipes go~~: the catalogue, approved through visibility and evidence (above).
+5. ~~What visibility is~~: by caller and by stage (above).
+6. ~~Who writes the catalogue~~: the planner adds directly, at the narrowest visibility (above).
+
+## Later
+
+- Costs (iteration 2), then composed actions (iteration 3).
+- Conditions as expressions, still evaluated through `Clause.evaluate`.
+- Plans that build a topology (above), and plans of plans.
+- Run-time checking of requires and ensures, as evidence.

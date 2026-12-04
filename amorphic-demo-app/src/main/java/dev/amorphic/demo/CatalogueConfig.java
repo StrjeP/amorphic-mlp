@@ -1,7 +1,7 @@
 package dev.amorphic.demo;
 
 import dev.amorphic.catalogue.FileCatalogue;
-import dev.amorphic.catalogue.KeptCatalogue;
+import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.demo.pricing.TableCatalogue;
 import dev.amorphic.inventory.Tooling;
 import java.nio.file.Path;
@@ -33,12 +33,12 @@ class CatalogueConfig {
      * {@code /admin/catalogue-changed}, as the catalogue service reaches it.
      */
     @Bean(destroyMethod = "close")
-    KeptCatalogue keptCatalogue(FileCatalogue localCatalogue, @Value("${amorphic.catalogue-events}") String events) {
-        return new KeptCatalogue(events, localCatalogue, Clock.systemUTC()).startRenewing(KeptCatalogue.RENEW_EVERY);
+    CatalogueCache catalogueCache(FileCatalogue localCatalogue, @Value("${amorphic.catalogue-events}") String events) {
+        return new CatalogueCache(events, localCatalogue, Clock.systemUTC()).startRenewing(CatalogueCache.RENEW_EVERY);
     }
 
     @Bean
-    TableCatalogue tableCatalogue(KeptCatalogue keptCatalogue, FileCatalogue localCatalogue) {
-        return new TableCatalogue(keptCatalogue, localCatalogue);
+    TableCatalogue tableCatalogue(CatalogueCache catalogueCache, FileCatalogue localCatalogue) {
+        return new TableCatalogue(catalogueCache, localCatalogue);
     }
 }
