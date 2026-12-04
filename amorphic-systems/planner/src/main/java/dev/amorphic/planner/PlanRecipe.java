@@ -14,7 +14,8 @@ import java.util.Map;
  * ({@code prove.dough}). The latest source wins, so a step gets the most worked-on value (proved dough rather than
  * the dough it was proved from).
  *
- * <p>A recipe's result is its last step's output, so every want must be ensured by the last step.
+ * <p>A recipe's result is its last step's output, so every want must be ensured by the last step. The recipe names the
+ * plan's address, so every call it makes is recorded with the plan it came from.
  */
 public final class PlanRecipe {
 
@@ -56,7 +57,7 @@ public final class PlanRecipe {
             throw new IllegalArgumentException("a recipe's result is its last step's output, but " + last
                     + " doesn't ensure " + Facts.text(notInResult) + " (it comes from an earlier step)");
         }
-        return new Recipe(outcome, input, description, steps);
+        return new Recipe(outcome, input, description, steps, plan.address());
     }
 
     private record Source(Clause fact, String expression) {}

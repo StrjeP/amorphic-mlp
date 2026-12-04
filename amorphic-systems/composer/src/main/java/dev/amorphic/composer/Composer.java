@@ -316,12 +316,14 @@ public final class Composer {
         }
         Topology topology = new Topology(run.recipe().name(), caller, roles);
         var now = clock.instant();
-        Address address = topologies.record(topology, run.request().id(), run.request().causedBy(), run.generation(), now);
+        Address plan = run.recipe().plan();
+        Address address = topologies.record(topology, run.request().id(), run.request().causedBy(), run.generation(), now,
+                plan);
         List<Run.Call> all = new ArrayList<>();
         run.steps().forEach(s -> all.addAll(s.calls()));
         all.addAll(shadowCalls);
         for (Run.Call c : all) {
-            topologies.record(topology, c.request().id(), c.request().causedBy(), run.generation(), now);
+            topologies.record(topology, c.request().id(), c.request().causedBy(), run.generation(), now, plan);
         }
         return address;
     }

@@ -45,10 +45,61 @@ class PlannerTest {
         }
     }
 
+    // A plan is addressed like a topology: pkg:plan/<name>?hash=<sha-256 of its content>.
+
+    static Plan planFor(Problem problem) {
+        return ((PlanResult.Found) Planner.plan(problem)).plan();
+    }
+
+    @Test
+    void theSamePlanAlwaysHasTheSameAddress() {
+        Plan once = planFor(ProblemYaml.load("bread.yaml").problem());
+        Plan again = planFor(ProblemYaml.load("bread.yaml").problem());
+
+        assertThat(once.address().toString()).matches("pkg:plan/bread\\?hash=[0-9a-f]{64}");
+        assertThat(again.address()).isEqualTo(once.address());
+    }
+
+    @Test
+    void theCatalogueVersionIsRecordedButIsNotPartOfThePlan() {
+        Problem p = ProblemYaml.load("bread.yaml").problem();
+        Problem later = new Problem(p.name(), p.have(), p.want(), p.catalogued(), p.available(), "sha256:later-edit");
+
+        assertThat(planFor(later).catalogueVersion()).isEqualTo("sha256:later-edit");
+        assertThat(planFor(later).address()).isEqualTo(planFor(p).address());
+    }
+
+    @Test
+    void aDifferentWantOrDifferentStepsIsADifferentPlan() {
+        Problem p = ProblemYaml.load("bread.yaml").problem();
+        Problem doughOnly = new Problem(p.name(), p.have(), Set.of(Clause.parse("pkg:schema/dough@1.0 is proved")),
+                p.catalogued(), p.available(), p.catalogueVersion());
+        assertThat(planFor(doughOnly).address()).isNotEqualTo(planFor(p).address());
+
+        Plan bread = planFor(p);
+        Plan other = new Plan(bread.name(), bread.have(), bread.want(), bread.steps().subList(0, 2), bread.catalogueVersion());
+        assertThat(other.address()).isNotEqualTo(bread.address());
+    }
+
+    @Test
+    void aPlanForADifferentProblemDoesNotCheckOut() {
+        Problem p = ProblemYaml.load("bread.yaml").problem();
+        Plan bread = planFor(p);
+        Problem doughOnly = new Problem(p.name(), p.have(), Set.of(Clause.parse("pkg:schema/dough@1.0")),
+                p.catalogued(), p.available(), p.catalogueVersion());
+        assertThat(bread.faults(doughOnly)).contains("the plan is for a different have or want than the problem");
+    }
+
+    @Test
+    void aPlanNeedsANameThatCanBeAnAddress() {
+        assertThatThrownBy(() -> new Problem("bread/rye", Map.of(), Set.of(Clause.parse("pkg:schema/bread@1.0")),
+                List.of(), Set.of(), "test")).hasMessageContaining("pkg:plan/bread/rye");
+    }
+
     @Test
     void alreadyHavingWhatIsWantedIsAnEmptyPlan() {
         Clause bread = Clause.parse("pkg:schema/bread@1.0");
-        PlanResult result = Planner.plan(new Problem(Map.of("bread", bread), Set.of(bread), List.of(), Set.of(), "test"));
+        PlanResult result = Planner.plan(new Problem("test", Map.of("bread", bread), Set.of(bread), List.of(), Set.of(), "test"));
         assertThat(((PlanResult.Found) result).plan().steps()).isEmpty();
     }
 
@@ -59,9 +110,9 @@ class PlannerTest {
         Action prove = problem.action("pkg:amorphic/prove@1.0").orElseThrow();
         Action bake = problem.action("pkg:amorphic/bake@1.0").orElseThrow();
 
-        assertThat(new Plan(List.of(mix, bake), "test").faults(problem)).containsExactly(
+        assertThat(Plan.of(problem, List.of(mix, bake)).faults(problem)).containsExactly(
                 "step 2, pkg:amorphic/bake@1.0, requires pkg:schema/dough@1.0 is proved, which nothing earlier ensures");
-        assertThat(new Plan(List.of(mix, prove), "test").faults(problem)).containsExactly(
+        assertThat(Plan.of(problem, List.of(mix, prove)).faults(problem)).containsExactly(
                 "the plan ends without pkg:schema/bread@1.0");
     }
 
@@ -70,7 +121,7 @@ class PlannerTest {
         Problem problem = ProblemYaml.load("versions.yaml").problem();
         Action withdrawn = problem.action("pkg:amorphic/prove@1.2").orElseThrow();
         Action mix = problem.action("pkg:amorphic/mix@1.0").orElseThrow();
-        assertThat(new Plan(List.of(mix, withdrawn), "test").faults(problem)).first().asString()
+        assertThat(Plan.of(problem, List.of(mix, withdrawn)).faults(problem)).first().asString()
                 .startsWith("step 2, pkg:amorphic/prove@1.2, is not a version the planner may use");
     }
 
@@ -142,7 +193,7 @@ class PlannerTest {
     void aCatalogueWhoseVersionsBreakTheirContractIsRefused() {
         Contract weaker = contract(fields("dough", "pkg:schema/dough@1.0"), fields("dough", "pkg:schema/dough@1.0"));
         List<Action> actions = List.of(Action.of("pkg:amorphic/prove@1.0", PROVE_1_0), Action.of("pkg:amorphic/prove@1.1", weaker));
-        assertThatThrownBy(() -> new Problem(Map.of(), Set.of(Clause.parse("pkg:schema/dough@1.0 is proved")),
+        assertThatThrownBy(() -> new Problem("test", Map.of(), Set.of(Clause.parse("pkg:schema/dough@1.0 is proved")),
                 actions, Set.of(), "test"))
                 .hasMessageContaining("pkg:amorphic/prove@1.1 cannot stand in for pkg:amorphic/prove@1.0: ensures less");
     }
@@ -168,7 +219,7 @@ class PlannerTest {
         List<Action> actions = List.of(Action.of("pkg:amorphic/mix@1.0?lang=python", c),
                 Action.of("pkg:amorphic/mix@1.1?lang=java", c), Action.of("pkg:amorphic/mix@1.2?lang=java", c));
         Set<Address> all = Set.copyOf(actions.stream().map(Action::address).toList());
-        Problem problem = new Problem(Map.of(), Set.of(Clause.parse("pkg:schema/dough@1.0")), actions, all, "test");
+        Problem problem = new Problem("test", Map.of(), Set.of(Clause.parse("pkg:schema/dough@1.0")), actions, all, "test");
         assertThat(problem.usable()).extracting(Action::toString)
                 .containsExactly("pkg:amorphic/mix@1.0?lang=python", "pkg:amorphic/mix@1.2?lang=java");
     }

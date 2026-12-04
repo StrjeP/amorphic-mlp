@@ -71,6 +71,9 @@ class TopologyController {
         m.put("causedBy", c.causedBy());
         m.put("generation", c.generation());
         m.put("at", c.at().toString());
+        if (c.plan() != null) {
+            m.put("plan", c.plan().toString()); // only for calls whose recipe was made from a plan
+        }
         return m;
     }
 

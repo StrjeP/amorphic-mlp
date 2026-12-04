@@ -16,10 +16,11 @@ Iteration 1 (built) finds the fewest steps over actions that need and give schem
 4. **The planner uses only versions observed available.** Later iterations may plan over what doesn't exist yet: a step could depend on something being built, an agent could propose the new code, and a plan could become a hierarchy of plans to make the plan.
 5. **A plan may be to build a topology, not only to run on one** (see "Plans and topologies").
 6. **Plans become recipes.** Contracts name their data, so a plan can be turned into a recipe the composer runs.
+7. **Plans are addressed** (4 December 2026), as `pkg:plan/<name>?hash=<sha-256>`, like topologies, and every call a plan's recipe makes names the plan (see "Plans have addresses").
 
 Made while connecting (4 December 2026), to align with the other items; open to change:
 
-7. **An action is not a kind of its own.** Any catalogued version with a `contract` is an action: a capability is one as soon as its contract is written down. So an action has the capability's address, versions, locations, access, planned and withdrawn, and the inventory already observes it. There is no `pkg:action/...` and no separate `actions:` section.
+8. **An action is not a kind of its own.** Any catalogued version with a `contract` is an action: a capability is one as soon as its contract is written down. So an action has the capability's address, versions, locations, access, planned and withdrawn, and the inventory already observes it. There is no `pkg:action/...` and no separate `actions:` section.
 
 ## Design
 
@@ -126,9 +127,18 @@ The plans nest: a data plan that can't be made asks for a system plan whose outc
 
 The composer runs the result like any hand-written recipe (tested end to end in the kitchen).
 
+### Plans have addresses
+
+- A planning `Problem` has a `name`: what the plan is for (for a plan that becomes a recipe, the outcome's name). Its plans are addressed `pkg:plan/<name>?hash=<sha-256>`, the hash taken over the plan's content in a canonical form: name, have, want, and the pinned steps in order. The same plan always has the same address.
+- The catalogue version is recorded on the plan but is not part of its content. A pinned version's contract never changes (the catalogue refuses that), so the steps already fix every contract, and an unrelated catalogue edit doesn't make a new plan.
+- A recipe made from a plan carries the plan's address (`Recipe.plan`; null for a recipe written by hand). The composer records every call of that run with it: a `CallRecord` names the topology it ran on (what happened) and the plan it ran from (what was intended). The topology log keeps it across restarts, and the app's `/topology/calls` shows it.
+- `Plan.faults` also refuses a plan made for a different have or want.
+
+So, for one run, a plan's steps and the topology's roles can be laid side by side: each role should resolve to the plan's pinned version. Comparing them, and treating a difference as evidence, is the next step.
+
 ### Questions
 
-1. **Addressing plans.** A plan named by a hash of its content (have, want, steps, catalogue version), as `pkg:plan/<name>?hash=...`, as a topology is. A `CallRecord` would then name the plan it ran from, beside its topology, so evidence ties a run back to the plan. Recommended.
+1. ~~Addressing plans~~: done (above).
 2. ~~Plans and recipes~~: plans become recipes (above).
 3. **Who carries out a system plan.** The governor proposes and a human approves, as for tables today; or some steps (deploy a catalogued version) may run without a human.
 4. **Where generated recipes go.** Kept in memory for the run, or offered to the catalogue as a new outcome version (so a human can approve a planned recipe, as for tables).

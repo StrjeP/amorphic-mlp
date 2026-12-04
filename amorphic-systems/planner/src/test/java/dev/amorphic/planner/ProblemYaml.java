@@ -42,7 +42,7 @@ record ProblemYaml(String name, Problem problem, JsonNode expect) {
             Set<Address> available = tree.has("available")
                     ? addresses(tree.path("available"))
                     : new LinkedHashSet<>(actions.stream().filter(a -> !a.isPlanned()).map(Action::address).toList());
-            Problem problem = new Problem(named(tree.path("have")), clauses(tree.path("want")), actions, available,
+            Problem problem = new Problem(name.replace(".yaml", ""), named(tree.path("have")), clauses(tree.path("want")), actions, available,
                     "test:" + name);
             return new ProblemYaml(name, problem, tree.path("expect"));
         } catch (IOException e) {

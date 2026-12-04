@@ -24,15 +24,18 @@ public final class Planning {
 
     public record Unobserved(String reason) implements Answer {}
 
-    /** The planning problem for {@code have} and {@code want}, from one catalogue copy and one observation. */
-    public static Problem problem(CatalogueView catalogue, InventorySnapshot observed, Map<String, Clause> have,
-            Set<Clause> want) {
-        return new Problem(have, want, catalogue.catalogue().actions(), observed.available(), version(catalogue));
+    /**
+     * The planning problem called {@code name} (what the plan is for), for {@code have} and {@code want}, from one
+     * catalogue copy and one observation.
+     */
+    public static Problem problem(String name, CatalogueView catalogue, InventorySnapshot observed,
+            Map<String, Clause> have, Set<Clause> want) {
+        return new Problem(name, have, want, catalogue.catalogue().actions(), observed.available(), version(catalogue));
     }
 
     /** Observes the system now, then plans over what is running. */
-    public static Answer plan(Inventory inventory, Sources.Catalogues catalogue, Map<String, Clause> have,
-            Set<Clause> want, Duration timeout) {
+    public static Answer plan(String name, Inventory inventory, Sources.Catalogues catalogue,
+            Map<String, Clause> have, Set<Clause> want, Duration timeout) {
         CatalogueView view;
         try {
             view = catalogue.current();
@@ -42,7 +45,7 @@ public final class Planning {
         return switch (inventory.observe(timeout)) {
             case Inventory.Unavailable u -> new Unobserved(u.reason());
             case Inventory.Observed o -> {
-                Problem problem = problem(view, o.snapshot(), have, want);
+                Problem problem = problem(name, view, o.snapshot(), have, want);
                 yield new Planned(problem, Planner.plan(problem));
             }
         };

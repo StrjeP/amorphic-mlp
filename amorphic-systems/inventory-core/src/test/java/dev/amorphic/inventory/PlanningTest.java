@@ -80,7 +80,7 @@ class PlanningTest {
                 role("prove", PROVE, "local", null), role("bake", BAKE, "remote", OVEN_URL)));
         var inventory = new ObservedInventory(() -> table, () -> new EvidenceView(3, List.of(), List.of()), health,
                 (url, t) -> MetaCheck.notAsked(), () -> view, 0, Clock.systemUTC(), Map.of());
-        return Planning.plan(inventory, () -> view, HAVE, WANT, Duration.ofSeconds(2));
+        return Planning.plan("bread", inventory, () -> view, HAVE, WANT, Duration.ofSeconds(2));
     }
 
     @Test
@@ -90,6 +90,7 @@ class PlanningTest {
         var found = (PlanResult.Found) answer.result();
         assertThat(found.plan().addresses()).containsExactly(MIX, PROVE, BAKE);
         assertThat(found.plan().catalogueVersion()).isEqualTo("sha256:kitchen");
+        assertThat(found.plan().address().toString()).startsWith("pkg:plan/bread?hash=");
         assertThat(found.plan().faults(answer.problem())).isEmpty();
     }
 
@@ -107,7 +108,7 @@ class PlanningTest {
     void anInventoryThatCannotObserveGivesNoPlan() throws Exception {
         Catalogue catalogue = catalogue();
         Inventory broken = timeout -> new Inventory.Unavailable("cannot read the live address table: refused");
-        var answer = Planning.plan(broken, () -> CatalogueView.unknown(catalogue), HAVE, WANT, Duration.ofSeconds(1));
+        var answer = Planning.plan("bread", broken, () -> CatalogueView.unknown(catalogue), HAVE, WANT, Duration.ofSeconds(1));
         assertThat(answer).isEqualTo(new Planning.Unobserved("cannot read the live address table: refused"));
     }
 }

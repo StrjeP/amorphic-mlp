@@ -66,6 +66,16 @@ class TopologyTest {
     }
 
     @Test
+    void aCallNamesThePlanItRanFromAndARestartKeepsIt(@TempDir Path dir) {
+        Path file = dir.resolve("topology.jsonl");
+        Address plan = Address.parse("pkg:plan/greeting?hash=abc123");
+        Address a = new TopologyLog(file).record(shape("greeter-1"), "e-1", List.of("r-1"), 3, NOW, plan);
+        new TopologyLog(file).record(shape("greeter-1"), "e-2", List.of("r-2"), 3, NOW);
+
+        assertThat(new TopologyLog(file).calls(a)).extracting(CallRecord::plan).containsExactly(plan, null);
+    }
+
+    @Test
     void aRestartReadsTheLogBack(@TempDir Path dir) {
         Path file = dir.resolve("topology.jsonl");
         Address a = new TopologyLog(file).record(shape("greeter-1"), "e-1", List.of("r-1"), 3, NOW);

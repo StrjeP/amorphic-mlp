@@ -14,14 +14,16 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * A planning request. {@code have} names each field of the input and the clause it satisfies; {@code want} is the
+ * A planning request. {@code name} says what the plan is for (its plans are addressed {@code pkg:plan/<name>?hash=...});
+ * for a plan that becomes a recipe, the outcome's name. {@code have} names each field of the input and the clause it satisfies; {@code want} is the
  * clauses the result must satisfy, read like a postcondition the whole plan must ensure. {@code catalogued} is every action version the catalogue lists, {@code available} the
  * versions the inventory sees ready, and {@code catalogueVersion} names the catalogue they came from.
  */
-public record Problem(Map<String, Clause> have, Set<Clause> want, List<Action> catalogued, Set<Address> available,
+public record Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued, Set<Address> available,
         String catalogueVersion) {
 
     public Problem {
+        Address.of(Plan.KIND, name); // a bad name fails here
         have = Map.copyOf(have);
         want = Set.copyOf(want);
         if (want.isEmpty()) {

@@ -38,6 +38,7 @@ class PlanRecipeTest {
         Recipe recipe = recipeFor("bread.yaml");
 
         assertThat(recipe.address()).isEqualTo(OUTCOME);
+        assertThat(recipe.plan().toString()).startsWith("pkg:plan/bread?hash=");
         assertThat(recipe.input()).isEqualTo(INGREDIENTS);
         assertThat(recipe.steps()).extracting(Recipe.Step::name).containsExactly("mix", "prove", "bake");
         assertThat(recipe.step("mix").capability()).hasToString("pkg:amorphic/mix@1.0");
@@ -59,7 +60,7 @@ class PlanRecipeTest {
     @Test
     void anEmptyPlanIsNoRecipe() {
         Clause bread = Clause.parse("pkg:schema/bread@1.0");
-        Problem problem = new Problem(Map.of("bread", bread), Set.of(bread), List.of(), Set.of(), "test");
+        Problem problem = new Problem("test", Map.of("bread", bread), Set.of(bread), List.of(), Set.of(), "test");
         Plan plan = ((PlanResult.Found) Planner.plan(problem)).plan();
         assertThatThrownBy(() -> PlanRecipe.of(OUTCOME, INGREDIENTS, "nothing to do", problem, plan))
                 .hasMessageContaining("no steps");
@@ -68,8 +69,8 @@ class PlanRecipeTest {
     @Test
     void aPlanThatDoesNotCheckOutIsNoRecipe() {
         Problem problem = ProblemYaml.load("bread.yaml").problem();
-        Plan skipsProving = new Plan(List.of(problem.action("pkg:amorphic/mix@1.0").orElseThrow(),
-                problem.action("pkg:amorphic/bake@1.0").orElseThrow()), "test");
+        Plan skipsProving = Plan.of(problem, List.of(problem.action("pkg:amorphic/mix@1.0").orElseThrow(),
+                problem.action("pkg:amorphic/bake@1.0").orElseThrow()));
         assertThatThrownBy(() -> PlanRecipe.of(OUTCOME, INGREDIENTS, "too quick", problem, skipsProving))
                 .hasMessageContaining("doesn't check out").hasMessageContaining("is proved");
     }
@@ -121,8 +122,8 @@ class PlanRecipeTest {
     @Test
     void theComposerRunsTheRecipeAndTheResultIsWhatWasWanted() {
         Recipe recipe = recipeFor("bread.yaml");
-        Composer composer = new Composer(() -> List.of(recipe), router(), Runnable::run, TopologyLog.inMemory(), APP,
-                Clock.systemUTC());
+        TopologyLog log = TopologyLog.inMemory();
+        Composer composer = new Composer(() -> List.of(recipe), router(), Runnable::run, log, APP, Clock.systemUTC());
 
         Envelope ask = Envelope.request(new Aspect(INGREDIENTS,
                 Envelope.body().put("flour", "rye").put("water", "spring").put("yeast", "wild")), "baker-1");
@@ -130,5 +131,12 @@ class PlanRecipeTest {
 
         assertThat(run.failed()).as("%s", run.failure()).isFalse();
         assertThat(run.result().path("bread").path("loaf").asText()).isEqualTo("rye+spring+wild");
+
+        // The intended shape and the shape that ran: every call names both the plan and the topology.
+        Address topology = run.completed().join().topology();
+        assertThat(log.calls(topology)).hasSize(4) // the outcome request, then mix, prove and bake
+                .allSatisfy(c -> assertThat(c.plan()).isEqualTo(recipe.plan()));
+        assertThat(log.topology(topology).orElseThrow().roles()).extracting(r -> r.resolved().toString())
+                .containsExactly("pkg:amorphic/mix@1.0", "pkg:amorphic/prove@1.0", "pkg:amorphic/bake@1.0");
     }
 }

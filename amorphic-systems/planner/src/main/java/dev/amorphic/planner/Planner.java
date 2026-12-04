@@ -30,7 +30,7 @@ public final class Planner {
         List<Action> usable = problem.usable();
         Optional<List<Action>> steps = search(problem, usable);
         if (steps.isPresent()) {
-            return new PlanResult.Found(new Plan(steps.get(), problem.catalogueVersion()));
+            return new PlanResult.Found(Plan.of(problem, steps.get()));
         }
         return noPlan(problem, usable);
     }

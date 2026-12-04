@@ -16,8 +16,11 @@ import java.util.Set;
  * @param address     the outcome, under its own kind: {@code pkg:outcome/<name>@<version>}
  * @param input       the schema of the outcome's input
  * @param description what the outcome is, in plain words
+ * @param plan        the plan the recipe was made from ({@code pkg:plan/<name>?hash=...}), or null for one written
+ *                    by hand. Every call a run makes is recorded with it, so evidence ties back to the plan.
  */
-public record Recipe(Address address, Address input, String description, List<Step> steps) implements Candidate {
+public record Recipe(Address address, Address input, String description, List<Step> steps, Address plan)
+        implements Candidate {
 
     public static final String KIND = "outcome";
 
@@ -44,7 +47,15 @@ public record Recipe(Address address, Address input, String description, List<St
     /** Items whose {@code when} equals {@code equals} need no call (both are expressions, see {@link Scope}). */
     public record PassThrough(String when, String equals) {}
 
+    public Recipe(Address address, Address input, String description, List<Step> steps) {
+        this(address, input, description, steps, null);
+    }
+
     public Recipe {
+        if (plan != null && !"plan".equals(plan.kind())) {
+            throw new IllegalArgumentException("the recipe for " + address + " names " + plan + " as its plan; a plan is"
+                    + " pkg:plan/<name>?hash=...");
+        }
         if (address == null || !KIND.equals(address.kind()) || address.version().isEmpty()) {
             throw new IllegalArgumentException("a recipe is for an outcome at an exact version, as pkg:" + KIND
                     + "/<name>@<version>; got " + address);
