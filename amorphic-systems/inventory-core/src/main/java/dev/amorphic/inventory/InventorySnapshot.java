@@ -16,7 +16,7 @@ import java.util.Set;
  * @param placements      what the live table routes, and how each address is doing
  * @param catalogue       every catalogued version and how it is currently used
  * @param problems        mismatches between the table and the catalogue; reported, not acted on
- * @param catalogueCopy   the state of the catalogue copy this observation used (spec 05), or null if not known
+ * @param catalogueCache   the state of the catalogue copy this observation used (spec 05), or null if not known
  */
 public record InventorySnapshot(
         Instant observedAt,
@@ -29,7 +29,7 @@ public record InventorySnapshot(
         EvidenceView evidence,
         List<CatalogueEntry> catalogue,
         List<String> problems,
-        CatalogueView.State catalogueCopy) {
+        CatalogueView.State catalogueCache) {
 
     public InventorySnapshot(Instant observedAt, long generation, String tableSource, boolean ready,
             List<String> notReadyBecause, int minEvidence, List<Placement> placements, EvidenceView evidence,

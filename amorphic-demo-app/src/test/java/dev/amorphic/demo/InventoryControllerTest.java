@@ -47,8 +47,8 @@ class InventoryControllerTest {
                             hasItem(containsString("in-process in the demo app (no address-table entry"))))
                     .andExpect(jsonPath("$.catalogue[?(@.capability == 'catalogue')].runningAs",
                             hasItem(containsString("in-process in the demo app (no address-table entry"))))
-                    .andExpect(jsonPath("$.catalogueCopy.where").value("in-process, from catalogue.yaml"))
-                    .andExpect(jsonPath("$.catalogueCopy.stale").value(false))
+                    .andExpect(jsonPath("$.catalogueCache.where").value("in-process, from catalogue.yaml"))
+                    .andExpect(jsonPath("$.catalogueCache.stale").value(false))
                     .andExpect(jsonPath("$.catalogue[?(@.capability == 'governor')].runningAs",
                             hasItem(containsString("in-process in the demo app (no address-table entry"))));
         }

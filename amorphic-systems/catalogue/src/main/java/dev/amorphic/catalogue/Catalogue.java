@@ -319,6 +319,11 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         return c;
     }
 
+    /** The capabilities and tooling of {@code whole}, without its outcomes and schemas (spec 05, section 11). */
+    public static Catalogue listingOf(Catalogue whole) {
+        return new Catalogue(whole.capabilities(), List.of(), List.of(), whole.acceptUndeclared());
+    }
+
     /**
      * Every address the catalogue holds: each version, outcome and schema. The catalogue is append only (spec 05),
      * so a new version of it must still hold all of these.

@@ -115,9 +115,12 @@ class CatalogueContractsTest {
     void theWireFormCarriesContracts() throws IOException {
         Files.writeString(dir.resolve("catalogue.yaml"), KITCHEN);
         try (FileCatalogue served = new FileCatalogue(dir.resolve("catalogue.yaml"), CATALOGUE, Clock.systemUTC(), Runnable::run)) {
-            CatalogueCopy copy = served.read();
-            CatalogueCopy back = CatalogueJson.readCopy(CatalogueJson.copy(copy).toString());
-            assertThat(back.catalogue().contracts()).isEqualTo(copy.catalogue().contracts()).hasSize(1);
+            CatalogueCopy listing = served.listing();
+            CatalogueCopy back = CatalogueJson.readListing(CatalogueJson.listing(listing).toString());
+            assertThat(back.catalogue().contracts()).isEqualTo(listing.catalogue().contracts()).hasSize(1);
+            Answer prove = served.lookup(Lookup.tooling(Address.parse("pkg:amorphic/prove@1.*")));
+            assertThat(CatalogueJson.readAnswer(CatalogueJson.answer(prove).toString()).entries().contracts())
+                    .hasSize(1);
         }
     }
 
@@ -126,19 +129,19 @@ class CatalogueContractsTest {
         Path store = dir.resolve("catalogue.yaml");
         Files.writeString(store, KITCHEN);
         try (FileCatalogue served = new FileCatalogue(store, CATALOGUE, Clock.systemUTC(), Runnable::run)) {
-            String before = served.read().version();
+            String before = served.current().version();
 
             Files.writeString(store, KITCHEN.replace("ensures: { dough: pkg:schema/dough@1.0 is proved }",
                     "ensures: { dough: pkg:schema/dough@1.0 is proved, cloth: pkg:schema/cloth@1.0 }"));
             assertThat(served.check()).isFalse();
-            assertThat(served.read().version()).isEqualTo(before);
+            assertThat(served.current().version()).isEqualTo(before);
             assertThat(served.health().problem()).contains("changes or removes the contract of pkg:amorphic/prove@1.0?lang=java")
                     .contains("publish a new version");
 
             // A new version that keeps the contract is how it grows.
             Files.writeString(store, withProve11("dough: pkg:schema/dough@1.0 is proved, cloth: pkg:schema/cloth@1.0"));
             assertThat(served.check()).isTrue();
-            assertThat(served.read().catalogue().actions()).hasSize(2);
+            assertThat(served.current().catalogue().actions()).hasSize(2);
         }
     }
 }

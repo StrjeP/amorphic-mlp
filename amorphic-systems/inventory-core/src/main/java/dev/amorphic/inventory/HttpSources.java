@@ -31,7 +31,7 @@ public final class HttpSources {
         return () -> Json.MAPPER.readValue(read(target), EvidenceView.class);
     }
 
-    /** The catalogue the app is using, and the state of its copy ({@code GET /catalogue}). */
+    /** The listing of the catalogue the app is using, and the state of its cache ({@code GET /catalogue}). */
     public static Sources.Catalogues catalogue(String appUrl) {
         String target = Http.base(appUrl) + "/catalogue";
         return () -> CatalogueView.read(read(target));

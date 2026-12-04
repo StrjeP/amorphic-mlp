@@ -484,7 +484,7 @@ A handover for doing slice 6 in Claude Code. Read the slice 6 decisions under "D
 
 ### Not in slice 6
 
-- Catalogue lookups by address (spec 05, section 7). Still to raise at each wrap-up.
+- Catalogue lookups by address (spec 05, section 7). Done after slice 6, as spec 05's pass 2 (4 December 2026): lookups with a caller and use, a listing and a policy for tooling, a reader's cache of answers, and change events naming what changed.
 - The tooling reached through the envelope rather than plain HTTP.
 - Governor rules that use topologies or outcomes to decide; they are only reported.
 
@@ -544,7 +544,7 @@ Found while checking the move: none of the four projects depends on a demo proje
 
 1 December 2026, slice 5, with Stephen:
 
-- **The whole catalogue, for now.** One read returns all of it, with its version. The lookups that would replace it are listed in spec 05, section 7, and moving to them is raised at every wrap-up until it's done.
+- **The whole catalogue, for now.** One read returns all of it, with its version. The lookups that would replace it are listed in spec 05, section 7, and moving to them is raised at every wrap-up until it's done. *Done 4 December 2026: spec 05, pass 2.*
 - **Copies and change events, built thin.** Readers keep a copy and read again only on start, on a change event, or when a lease renewal shows a new version. If the catalogue can't be reached they carry on with a stale copy, and the inventory says so.
 - **Append only, enforced.** The catalogue only grows; withdrawing is the logical delete. The current content is the catalogue as of now, and history is the catalogue as of earlier times. An edit that removes an address is refused and the previous version kept.
 - **Tooling services read the catalogue through the app**, so all three agree on the version and they still only need the app's URL.

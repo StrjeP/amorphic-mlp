@@ -11,6 +11,8 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Instance;
 import dev.amorphic.envelope.InstanceRef;
 import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.Lookups;
+import dev.amorphic.inventory.Tooling;
 import dev.amorphic.inventory.Instances;
 
 import java.io.IOException;
@@ -26,6 +28,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class StageAddressTablesTest {
 
     static final Catalogue CATALOGUE = Catalogue.load(Path.of("../amorphic-demo-env/catalogue.yaml"));
+    static final Lookups LOOKUPS = Lookups.over(Tooling.CATALOGUE_ADDRESS, "test", CATALOGUE);
     static final Instances INSTANCES = Instances.load(Path.of("../amorphic-demo-env/instances.yaml"));
     static final Instance SELF = Instance.deployed(Address.parse("pkg:amorphic/demo-app@0.1?lang=java"), "demo-app-dev", null);
 
@@ -53,7 +56,7 @@ class StageAddressTablesTest {
         for (AddressTable.Role role : new AddressTable.Role[] {c.champion(), c.shadow(), c.canary()}) {
             if (role == null) continue;
             Address address = Address.parse(role.address());
-            Invoker invoker = Bindings.create(address, role.binding(), CATALOGUE);
+            Invoker invoker = Bindings.create(address, role.binding(), LOOKUPS);
             Class<?> expected = "local".equals(role.binding().type()) ? LocalBinding.class
                     : address.qualifier("lang").orElseThrow().equals("python") ? AdapterBinding.class : RemoteBinding.class;
             assertThat(invoker).as(stage + " " + address).isInstanceOf(expected);
@@ -69,7 +72,7 @@ class StageAddressTablesTest {
         for (AddressTable.Role role : new AddressTable.Role[] {c.champion(), c.shadow(), c.canary()}) {
             if (role == null) continue;
             Address address = Address.parse(role.address());
-            Bound bound = Bindings.bind(address, role.binding(), CATALOGUE, INSTANCES, SELF, DECLARED_META);
+            Bound bound = Bindings.bind(address, role.binding(), LOOKUPS, INSTANCES, SELF, DECLARED_META);
             assertThat(bound.instance().realises()).as(stage + " " + address).isEqualTo(address);
             assertThat(bound.undeclared()).isFalse();
         }

@@ -6,9 +6,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.access.Reply;
 import dev.amorphic.addressing.Address;
-import dev.amorphic.addressing.Preference;
 import dev.amorphic.addressing.Resolution;
-import dev.amorphic.addressing.Resolver;
 import dev.amorphic.addressing.Visibility;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
@@ -43,7 +41,7 @@ import java.util.function.Supplier;
  */
 public final class Composer {
 
-    private final Supplier<List<Recipe>> recipes;
+    private final Recipes recipes;
     private final Router router;
     private final Executor background;
     private final TopologyLog topologies;
@@ -52,11 +50,19 @@ public final class Composer {
 
     /**
      * @param recipes    the recipes to choose from, read each time (the catalogue's)
+     */
+    public Composer(Supplier<List<Recipe>> recipes, Router router, Executor background, TopologyLog topologies,
+            InstanceRef caller, Clock clock) {
+        this(Recipes.among(recipes), router, background, topologies, caller, clock);
+    }
+
+    /**
+     * @param recipes    where each outcome's recipe comes from, asked on every run (the catalogue)
      * @param background where comparisons run
      * @param topologies where each plan's topology and calls are recorded, or null to record none
      * @param caller     the instance asking: the caller in every topology
      */
-    public Composer(Supplier<List<Recipe>> recipes, Router router, Executor background, TopologyLog topologies,
+    public Composer(Recipes recipes, Router router, Executor background, TopologyLog topologies,
             InstanceRef caller, Clock clock) {
         this.recipes = recipes;
         this.router = router;
@@ -80,8 +86,7 @@ public final class Composer {
         if (!Recipe.KIND.equals(outcome.kind())) {
             throw new CompositionException(outcome + " isn't an outcome (pkg:" + Recipe.KIND + "/<name>)");
         }
-        Resolution<Recipe> r = Resolver.resolve(outcome, recipes.get(), Preference.HIGHEST_VERSION, caller,
-                Visibility.Use.SERVE);
+        Resolution<Recipe> r = recipes.recipe(outcome, caller);
         if (r instanceof Resolution.NoMatch<Recipe> none) {
             throw new CompositionException("no recipe for " + outcome + ": " + none.reason());
         }

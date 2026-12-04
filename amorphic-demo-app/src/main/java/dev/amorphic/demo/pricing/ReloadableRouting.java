@@ -1,7 +1,7 @@
 package dev.amorphic.demo.pricing;
 
 import dev.amorphic.addressing.Address;
-import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.Lookups;
 import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.composer.CompositionException;
 import dev.amorphic.composer.Recipe;
@@ -43,7 +43,7 @@ public class ReloadableRouting implements Router {
     /** Binds one role, checking it against the catalogue the table names. */
     @FunctionalInterface
     public interface Binder {
-        Bound bind(Address address, AddressTable.Binding binding, Catalogue catalogue);
+        Bound bind(Address address, AddressTable.Binding binding, Lookups catalogue);
     }
 
     private final TableCatalogue catalogue;
@@ -86,7 +86,7 @@ public class ReloadableRouting implements Router {
         long next = current == null ? 1 : current.applied().generation() + 1;
         table.checkTooling();
         CatalogueCache.Prepared prepared = catalogue == null ? null : catalogue.prepare(table);
-        Catalogue named = prepared == null ? null : prepared.catalogue();
+        Lookups named = prepared;
         PricingRoutes pricing = PricingRoutes.resolve(table.capability(CAPABILITY),
                 (address, binding) -> bindings.bind(address, binding, named), random);
         pricing.logResolved(next);

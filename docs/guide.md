@@ -583,7 +583,7 @@ Every proposal in Part 2 was exactly the stage file you applied by hand in Part 
 
 The catalogue, inventory and governor have addresses in the same address table, so they can move too: in-process in the app (`local`, the default) or as their own services (`remote`). Their callers don't change. `./demo inventory` and `./demo propose` call the app as before, and the app sends each call where the table says.
 
-The catalogue is the list of everything that exists and may run (`amorphic-demo-env/catalogue.yaml`). The app keeps a copy of it, so a quote never waits on it, and the catalogue tells the app whenever the file changes.
+The catalogue is the list of everything that exists and may run (`amorphic-demo-env/catalogue.yaml`). The app asks it what it needs (a quote's recipe, how to reach a version) and keeps the answers, so a quote doesn't wait on it, and the catalogue tells the app whenever the file changes and what changed.
 
 Only a human moves the tooling. The governor never proposes it.
 
@@ -638,10 +638,10 @@ Routing and health:
   champion pkg:amorphic/governor@0.1?lang=java  remote  UP (10 ms)
 
 Evidence: 1200 calls served in generation 2 (ready needs 100)
-Catalogue copy: version sha256:503cee78, remote at http://catalogue:8080, up to date
+Catalogue cache: version sha256:503cee78, remote at http://catalogue:8080, up to date
 ```
 
-The catalogue copy line says which version of the catalogue the app is using, where it came from, and that it is up to date. If the catalogue service stopped, the app would carry on with this copy, and the line would say STALE.
+The catalogue cache line says which version of the catalogue the app's answers come from, where the catalogue is, and that the answers are up to date. If the catalogue service stopped, the app would carry on with the answers it holds, and the line would say STALE.
 
 That answer came from the inventory service, and `./demo propose` now goes to the governor service:
 
@@ -672,7 +672,7 @@ The proposal left the tooling entries alone. Stage changes and approvals keep th
 
 You can also move just one: `./demo tooling remote catalogue`.
 
-To see a change reach the app, edit a `description:` in `amorphic-demo-env/catalogue.yaml` and run `./demo inventory` again: the catalogue copy has a new version within about a second. Deleting a version instead is refused, because the catalogue is append only: to stop using a version, add `withdrawn:` with a reason. The demo README has the whole run ("The catalogue").
+To see a change reach the app, edit a `description:` in `amorphic-demo-env/catalogue.yaml` and run `./demo inventory` again: the catalogue cache has a new version within about a second. Deleting a version instead is refused, because the catalogue is append only: to stop using a version, add `withdrawn:` with a reason. The demo README has the whole run ("The catalogue").
 
 ## Part 4: Try it yourself
 

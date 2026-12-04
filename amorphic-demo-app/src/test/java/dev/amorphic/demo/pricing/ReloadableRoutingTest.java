@@ -94,7 +94,7 @@ class ReloadableRoutingTest {
                       address: pkg:amorphic/pricing-calc@9.9?lang=java
                       binding: { type: local }
                 """);
-        assertThatThrownBy(() -> new ReloadableRouting(unreachable, "x", BindingFactory.reading(() -> StageAddressTablesTest.CATALOGUE,
+        assertThatThrownBy(() -> new ReloadableRouting(unreachable, "x", BindingFactory.reading(() -> StageAddressTablesTest.LOOKUPS,
                 () -> StageAddressTablesTest.INSTANCES, StageAddressTablesTest.SELF, StageAddressTablesTest.DECLARED_META),
                 () -> 0.5, evidence, Clock.systemUTC(), local::route)).isInstanceOf(AddressTableException.class);
 

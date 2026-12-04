@@ -535,12 +535,14 @@ Routing and health:
 
 Everything asks the catalogue what exists: routing (which versions there are, where each may run, how it is reached), the composer (each outcome's recipe), the inventory and the governor. The catalogue is a part like the inventory and governor (spec 05): it has an address, `pkg:amorphic/catalogue@0.1?lang=java`, and an address-table entry, `local` (in-process in the app, the default) or `remote` (the catalogue service). `catalogue.yaml` is its store.
 
-- **Readers keep a copy.** The app reads the catalogue once and keeps it, with its version (a hash of the content). Every reader in the app uses that copy, so a quote never waits on the catalogue. The inventory and governor services read the app's copy from its `GET /catalogue`, so all three agree on the version.
-- **Changes are announced.** The catalogue checks its file every second. When the content changes, it sends a change event to its subscribers, and the app reads the catalogue again. Every 5 seconds the app also renews its subscription, and the reply carries the current version, so a lost event or a restarted catalogue is put right within one renewal.
+- **Readers ask, and keep the answers.** A reader asks the catalogue a lookup: an address at any rung, who is asking and what for ("the recipe for `pkg:outcome/quote`, to serve"). The catalogue answers with the entries that match and that the caller may see, and its choice. The app keeps each answer in its cache (`CatalogueCache`), so a quote doesn't wait on the catalogue once its recipe has been asked for. Every answer carries the catalogue's version (a hash of the content). The inventory, the governor and the planner need everything, so they read the listing (every capability and its versions); the handshake reads the policy (`accept-undeclared`). The inventory and governor services read the listing from the app's `GET /catalogue`, so all three agree on the version.
+- **Changes are announced, naming what changed.** The catalogue checks its file every second. When the content changes, it sends a change event to its subscribers naming the addresses that changed, and the app marks only the answers those touch (a new version counts against the ranges that would now include it). They are asked again when next wanted. Every 5 seconds the app also renews its subscription, and the reply carries the current version, so a lost event or a restarted catalogue is put right within one renewal.
 - **Append only.** To stop using a version, withdraw it; never remove it. An edit that removes an address (or that can't be read) is refused: the catalogue keeps serving what it had, sends no event, and reports the problem until the file is put right. When the catalogue became a part, its old address (`catalogue@1.0?lang=yaml`) was withdrawn, not removed.
-- **If it can't be reached**, the app carries on with its copy and marks it stale. Quotes and reports keep working; the inventory isn't ready until the catalogue answers again.
+- **If it can't be reached**, the app carries on with the answers it holds and marks its cache stale. Quotes and reports keep working; the inventory isn't ready until the catalogue answers again.
 
 ### Captured run (2026-12-01)
+
+Captured before lookups (spec 05, pass 2, 4 December 2026). Two lines have changed since and are shown as they read now: the inventory's "Catalogue copy" line is now "Catalogue cache", and the stale message says "Carrying on with the answers held". The app's log line on a change event now says how many answers it will ask again.
 
 At stage 4, with `./demo tooling remote` (all three tooling parts moved to their services):
 
@@ -555,14 +557,14 @@ Routing and health:
   champion pkg:amorphic/governor@0.1?lang=java  remote  UP (17 ms)
 
 Evidence: 2 calls served in generation 2 (ready needs 100)
-Catalogue copy: version sha256:503cee78, remote at http://catalogue:8080, up to date
+Catalogue cache: version sha256:503cee78, remote at http://catalogue:8080, up to date
 ```
 
 An edit to one description in `catalogue.yaml` reached the app in about a second. The catalogue service's log, then the app's:
 
 ```text
 catalogue changed: sha256:503cee78 -> sha256:c513891d; telling 1 subscriber(s)
-catalogue copy updated on a change event: sha256:503cee78 -> sha256:c513891d
+catalogue changed: sha256:503cee78 -> sha256:c513891d; 2 answer(s) to ask again
 ```
 
 Deleting the withdrawn `catalogue@1.0` entry was refused, and the version stayed where it was:
@@ -579,16 +581,16 @@ Putting the file back as it was gave version `503cee78` again: the same content 
 ```text
 $ ./demo inventory
 ...
-Catalogue copy: version sha256:503cee78, remote at http://catalogue:8080, STALE since 2026-12-01T17:06:01.357338922Z
+Catalogue cache: version sha256:503cee78, remote at http://catalogue:8080, STALE since 2026-12-01T17:06:01.357338922Z
 
 Not ready because:
   - pkg:amorphic/catalogue@0.1?lang=java (champion, http://catalogue:8080) is not answering /health: unreachable: connection refused or host not found
-  - the catalogue (remote at http://catalogue:8080) can't be reached since 2026-12-01T17:06:01.357338922Z: the catalogue at http://catalogue:8080 can't be reached: connection refused or host not found. Carrying on with the copy at sha256:503cee78
+  - the catalogue (remote at http://catalogue:8080) can't be reached since 2026-12-01T17:06:01.357338922Z: the catalogue at http://catalogue:8080 can't be reached: connection refused or host not found. Carrying on with the answers held, at sha256:503cee78
 ```
 
-Started again, the copy was up to date within about 3 seconds, at the next renewal. `./demo tooling local` brought all three back in-process and stopped their services.
+Started again, the cache was up to date within about 3 seconds, at the next renewal. `./demo tooling local` brought all three back in-process and stopped their services.
 
-The catalogue answers only whole reads for now. Lookups by address ("what do you have for `pkg:amorphic/pricing-calc@2.*`?") are the next pass; spec 05, section 7, lists the reads that would become lookups.
+Lookups are spec 05's pass 2 (sections 9 to 14). Remotely: `GET /lookup?address=pkg:outcome/quote&caller=…&use=serve` (or `&tooling=true` for the system's own reads, which see every entry), `GET /listing` and `GET /policy`. Still to come: asking for one part of an entry (its access, contract or visibility), and more than one catalogue.
 
 ## Outcomes and the account report
 

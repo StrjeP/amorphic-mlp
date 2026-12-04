@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.amorphic.catalogue.CatalogueJson;
 import dev.amorphic.catalogue.FileCatalogue;
+import dev.amorphic.catalogue.Lookup;
 import dev.amorphic.catalogue.Renewal;
 import dev.amorphic.envelope.InstanceRef;
 import java.util.LinkedHashMap;
@@ -19,8 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The catalogue over HTTP (spec 05): a read, subscriptions (leases, renewed by subscribing again), health and who
- * this instance is.
+ * The catalogue over HTTP (spec 05): lookups ({@code GET /lookup?address=&caller=&use=}, or {@code &tooling=true}),
+ * the listing and the policy, subscriptions (leases, renewed by subscribing again), health and who this instance is.
  */
 @RestController
 class CatalogueController {
@@ -35,9 +36,26 @@ class CatalogueController {
         this.identity = identity;
     }
 
-    @GetMapping(path = "/catalogue", produces = MediaType.APPLICATION_JSON_VALUE)
-    String read() {
-        return CatalogueJson.copy(catalogue.read()).toString();
+    @GetMapping(path = "/lookup", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> lookup(@RequestParam String address, @RequestParam(required = false) String caller,
+            @RequestParam(required = false) String use, @RequestParam(defaultValue = "false") boolean tooling) {
+        Lookup l;
+        try {
+            l = CatalogueJson.lookup(address, caller, use, tooling);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(JSON.createObjectNode().put("error", e.getMessage()).toString());
+        }
+        return ResponseEntity.ok(CatalogueJson.answer(catalogue.lookup(l)).toString());
+    }
+
+    @GetMapping(path = "/listing", produces = MediaType.APPLICATION_JSON_VALUE)
+    String listing() {
+        return CatalogueJson.listing(catalogue.listing()).toString();
+    }
+
+    @GetMapping(path = "/policy", produces = MediaType.APPLICATION_JSON_VALUE)
+    String policy() {
+        return CatalogueJson.policy(catalogue.policy()).toString();
     }
 
     @PostMapping(path = "/subscriptions", produces = MediaType.APPLICATION_JSON_VALUE)
