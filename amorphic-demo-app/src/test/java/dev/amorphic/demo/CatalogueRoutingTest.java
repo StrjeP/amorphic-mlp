@@ -17,6 +17,9 @@ import dev.amorphic.catalogue.Subscriber;
 import dev.amorphic.inventory.Tooling;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.HashMap;
+import java.net.URLDecoder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -59,8 +62,19 @@ class CatalogueRoutingTest {
     void startStub() throws Exception {
         served = new FileCatalogue(Path.of("../amorphic-demo-env/catalogue.yaml"), Tooling.CATALOGUE_ADDRESS);
         stub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        stub.createContext("/catalogue", ex -> ToolingRoutingTest.reply(ex, 200,
-                CatalogueJson.copy(served.read()).toString()));
+        stub.createContext("/lookup", ex -> {
+            Map<String, String> q = new HashMap<>();
+            for (String kv : ex.getRequestURI().getRawQuery().split("&")) {
+                String[] p = kv.split("=", 2);
+                q.put(p[0], URLDecoder.decode(p[1], StandardCharsets.UTF_8));
+            }
+            ToolingRoutingTest.reply(ex, 200, CatalogueJson.answer(served.lookup(CatalogueJson.lookup(q.get("address"),
+                    q.get("caller"), q.get("use"), Boolean.parseBoolean(q.get("tooling"))))).toString());
+        });
+        stub.createContext("/listing", ex -> ToolingRoutingTest.reply(ex, 200,
+                CatalogueJson.listing(served.listing()).toString()));
+        stub.createContext("/policy", ex -> ToolingRoutingTest.reply(ex, 200,
+                CatalogueJson.policy(served.policy()).toString()));
         stub.createContext("/subscriptions", ex -> {
             String id = CatalogueJson.parse(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8))
                     .path("subscriber").asText();
@@ -88,7 +102,8 @@ class CatalogueRoutingTest {
             }
 
             @Override
-            public void changed(dev.amorphic.addressing.Address c, String version) {}
+            public void changed(dev.amorphic.addressing.Address c, String version,
+                    java.util.Set<dev.amorphic.addressing.Address> changed) {}
         };
     }
 
@@ -103,36 +118,39 @@ class CatalogueRoutingTest {
     }
 
     @Test
-    void theAppServesItsCopyWithItsState() throws Exception {
+    void theAppServesTheListingFromItsCacheWithItsState() throws Exception {
         mvc.perform(get("/catalogue"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.address").value(Tooling.CATALOGUE_ADDRESS.toString()))
                 .andExpect(jsonPath("$.version", startsWith("sha256:")))
                 .andExpect(jsonPath("$.catalogue.capabilities.catalogue.kind").value("tooling"))
+                .andExpect(jsonPath("$.catalogue.outcomes").doesNotExist())
                 .andExpect(jsonPath("$.status.where").value("in-process, from catalogue.yaml"))
                 .andExpect(jsonPath("$.status.stale").value(false));
     }
 
     @Test
-    void aRemoteCatalogueIsReadAndSubscribedToWithTheSameContent() throws Exception {
-        String before = kept.copy().version();
+    void aRemoteCatalogueIsAskedAndSubscribedToAtTheSameVersion() throws Exception {
+        String before = kept.status().version();
         apply(table("{ type: remote, url: " + stubUrl + " }"));
         assertThat(subscribers).contains("http://localhost:8080/admin/catalogue-changed");
-        assertThat(kept.copy().version()).isEqualTo(before);
+        assertThat(kept.status().version()).isEqualTo(before);
         mvc.perform(get("/catalogue"))
                 .andExpect(jsonPath("$.status.where").value("remote at " + stubUrl))
                 .andExpect(jsonPath("$.version").value(before));
         mvc.perform(get("/inventory"))
                 .andExpect(jsonPath("$.ready").value(true))
                 .andExpect(jsonPath("$.placements[?(@.capability == 'catalogue')].health.status", hasItem("UP")))
-                .andExpect(jsonPath("$.catalogueCopy.where").value("remote at " + stubUrl));
+                .andExpect(jsonPath("$.catalogueCache.where").value("remote at " + stubUrl));
         mvc.perform(get("/quote").param("amount", "10.00").param("from", "GBP").param("to", "USD"))
                 .andExpect(status().isOk());
     }
 
     @Test
-    void aCatalogueThatCannotBeReachedLeavesTheCopyStaleAndTheAppWorking() throws Exception {
+    void aCatalogueThatCannotBeReachedLeavesTheCacheStaleAndTheAppWorking() throws Exception {
         apply(table("{ type: remote, url: " + stubUrl + " }"));
+        mvc.perform(get("/quote").param("amount", "10.00").param("from", "GBP").param("to", "USD"))
+                .andExpect(status().isOk());
         stub.stop(0);
         kept.renew();
         mvc.perform(get("/catalogue"))
@@ -142,7 +160,7 @@ class CatalogueRoutingTest {
                 .andExpect(jsonPath("$.ready").value(false))
                 .andExpect(jsonPath("$.notReadyBecause", hasItem(containsString("the catalogue (remote at " + stubUrl
                         + ") can't be reached"))));
-        // Quotes still work, on the copy the app has.
+        // Quotes still work, on the answers the app holds.
         mvc.perform(get("/quote").param("amount", "10.00").param("from", "GBP").param("to", "USD"))
                 .andExpect(status().isOk());
     }
@@ -159,10 +177,10 @@ class CatalogueRoutingTest {
 
     @Test
     void aChangeEventForTheVersionTheAppHasChangesNothing() throws Exception {
-        String version = kept.copy().version();
+        String version = kept.status().version();
         mvc.perform(post("/admin/catalogue-changed").contentType(MediaType.APPLICATION_JSON)
-                        .content(CatalogueJson.event(Tooling.CATALOGUE_ADDRESS, version).toString()))
+                        .content(CatalogueJson.event(Tooling.CATALOGUE_ADDRESS, version, null).toString()))
                 .andExpect(status().isNoContent());
-        assertThat(kept.copy().version()).isEqualTo(version);
+        assertThat(kept.status().version()).isEqualTo(version);
     }
 }

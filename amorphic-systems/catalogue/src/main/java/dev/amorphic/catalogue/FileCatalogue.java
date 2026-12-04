@@ -20,8 +20,9 @@ import java.util.stream.Collectors;
 
 /**
  * The catalogue, served from its store (a file edited by hand), in-process or inside the catalogue service
- * (spec 05). It checks the store for changes ({@link #check()}, every second once {@link #start started}) and sends
- * a change event to every subscriber whose lease is current.
+ * (spec 05). It holds the whole content and answers lookups, the listing and the policy from it (pass 2). It checks
+ * the store for changes ({@link #check()}, every second once {@link #start started}) and sends a change event,
+ * naming the addresses that changed, to every subscriber whose lease is current.
  *
  * <p>The catalogue is append only: withdrawing a version is the logical delete. An edit that removes an address it
  * was serving, that changes or removes a version's contract, or that can't be read at all (including one whose
@@ -96,9 +97,24 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
         return store;
     }
 
-    @Override
-    public CatalogueCopy read() {
+    /** The whole content as of now: what this catalogue answers from. */
+    public CatalogueCopy current() {
         return current;
+    }
+
+    @Override
+    public Answer lookup(Lookup lookup) {
+        return current.lookup(lookup);
+    }
+
+    @Override
+    public CatalogueCopy listing() {
+        return current.listing();
+    }
+
+    @Override
+    public Policy policy() {
+        return current.policy();
     }
 
     /** The current version and any problem being reported. */
@@ -164,16 +180,18 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
             return false;
         }
         String was = current.shortVersion();
+        Set<Address> what = next.changedSince(current);
         current = next;
         report(null);
-        LOG.log(System.Logger.Level.INFO, "catalogue changed: " + was + " -> " + next.shortVersion() + "; telling "
+        LOG.log(System.Logger.Level.INFO, "catalogue changed: " + was + " -> " + next.shortVersion() + " ("
+                + what.stream().map(Address::toString).collect(Collectors.joining(", ")) + "); telling "
                 + subscribers().size() + " subscriber(s)");
         for (String id : subscribers()) {
             Lease l = leases.get(id);
             if (l != null) {
                 events.execute(() -> {
                     try {
-                        l.subscriber().changed(address, next.version());
+                        l.subscriber().changed(address, next.version(), what);
                     } catch (RuntimeException e) {
                         LOG.log(System.Logger.Level.WARNING, "couldn't tell " + id + " the catalogue changed: " + e.getMessage());
                     }

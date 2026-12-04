@@ -14,10 +14,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The catalogue as the app has it (spec 05). {@code GET /catalogue} is the app's copy in the catalogue's wire form,
- * plus {@code status}: where the catalogue is, whether the copy is stale, and any problem the catalogue reports. The
- * inventory and governor services read it here, so they use the same version as the app. Change events from a remote
- * catalogue arrive at {@code POST /admin/catalogue-changed}.
+ * The catalogue as the app has it (spec 05). {@code GET /catalogue} is the listing from the app's cache (every
+ * capability and piece of tooling, section 11) in the catalogue's wire form, plus {@code status}: where the catalogue
+ * is, whether the cache is stale, how many answers it holds, and any problem the catalogue reports. The inventory and
+ * governor services read it here, so they use the same version as the app. Change events from a remote catalogue,
+ * naming what changed, arrive at {@code POST /admin/catalogue-changed}.
  */
 @RestController
 class CatalogueController {
@@ -32,11 +33,12 @@ class CatalogueController {
 
     @GetMapping(path = "/catalogue", produces = MediaType.APPLICATION_JSON_VALUE)
     String read() {
-        ObjectNode body = CatalogueJson.copy(catalogue.copy());
+        ObjectNode body = CatalogueJson.listing(catalogue.listing());
         CatalogueCache.Status s = catalogue.status();
         ObjectNode status = body.putObject("status");
         status.put("where", s.where());
         status.put("stale", s.stale());
+        status.put("answers", s.answers());
         status.put("confirmed", s.confirmed() == null ? null : s.confirmed().toString());
         if (s.staleSince() != null) {
             status.put("staleSince", s.staleSince().toString());
@@ -54,7 +56,7 @@ class CatalogueController {
         if (!n.hasNonNull("address") || !n.hasNonNull("version")) {
             return ResponseEntity.badRequest().build();
         }
-        catalogue.changed(Address.parse(n.get("address").asText()), n.get("version").asText());
+        catalogue.changed(Address.parse(n.get("address").asText()), n.get("version").asText(), CatalogueJson.changed(n));
         return ResponseEntity.noContent().build();
     }
 }

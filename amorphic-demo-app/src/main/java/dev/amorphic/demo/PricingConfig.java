@@ -3,18 +3,21 @@ package dev.amorphic.demo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Instance;
+import dev.amorphic.addressing.Resolution;
+import dev.amorphic.catalogue.CatalogueCache;
+import dev.amorphic.catalogue.CatalogueUnavailableException;
+import dev.amorphic.composer.Composer;
+import dev.amorphic.composer.Recipes;
+import dev.amorphic.demo.compose.LocalCapabilities;
+import dev.amorphic.demo.compose.Outcomes;
 import dev.amorphic.demo.evidence.EvidenceRecorder;
 import dev.amorphic.demo.pricing.AddressTable;
 import dev.amorphic.demo.pricing.AddressTableException;
 import dev.amorphic.demo.pricing.BindingFactory;
 import dev.amorphic.demo.pricing.MetaReader;
 import dev.amorphic.demo.pricing.ReloadableRouting;
-import dev.amorphic.composer.Composer;
-import dev.amorphic.demo.compose.LocalCapabilities;
-import dev.amorphic.demo.compose.Outcomes;
-import dev.amorphic.envelope.InstanceRef;
-import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.demo.pricing.TableCatalogue;
+import dev.amorphic.envelope.InstanceRef;
 import dev.amorphic.inventory.Instances;
 import dev.amorphic.topology.TopologyLog;
 import java.nio.file.Files;
@@ -45,7 +48,7 @@ class PricingConfig {
     Instance self(@Value("${amorphic.instance}") String identity, @Value("${amorphic.instances}") String instances,
             CatalogueCache catalogue) {
         if (Instances.load(Path.of(instances)).identity(identity).isEmpty()
-                && !catalogue.catalogue().acceptsUndeclared()) {
+                && !catalogue.policy().acceptUndeclared()) {
             throw new AddressTableException("the app's identity " + identity + " isn't declared in " + instances
                     + ", and the catalogue doesn't accept undeclared instances");
         }
@@ -86,13 +89,21 @@ class PricingConfig {
     }
 
     /**
-     * What the endpoints ask: an outcome, with its recipe taken from the app's copy of the catalogue on every plan,
-     * so an edit reaches the next plan once the change event has. Comparisons run in the background.
+     * What the endpoints ask: an outcome, with its recipe chosen by the catalogue (a lookup, kept in the app's cache
+     * until a change event names it), so an edit reaches the next plan once the change event has. Comparisons run in
+     * the background.
      */
     @Bean
     Outcomes outcomes(CatalogueCache catalogue, ReloadableRouting routing, EvidenceRecorder evidence, Instance self,
             TopologyLog topologies) {
-        Composer composer = new Composer(() -> catalogue.catalogue().outcomes(), routing,
+        Recipes recipes = (outcome, caller) -> {
+            try {
+                return catalogue.recipe(outcome, caller);
+            } catch (CatalogueUnavailableException e) {
+                return new Resolution.NoMatch<>(outcome, e.getMessage());
+            }
+        };
+        Composer composer = new Composer(recipes, routing,
                 Executors.newVirtualThreadPerTaskExecutor(), topologies, InstanceRef.of(self), Clock.systemUTC());
         return new Outcomes(composer, evidence, Clock.systemUTC());
     }

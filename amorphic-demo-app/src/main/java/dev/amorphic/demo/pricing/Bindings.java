@@ -14,6 +14,7 @@ import dev.amorphic.inventory.Instances;
 import dev.amorphic.addressing.Resolution;
 import dev.amorphic.addressing.Version;
 import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.Lookups;
 import java.util.Optional;
 
 /**
@@ -35,7 +36,7 @@ final class Bindings {
      * realises the routed address and is declared for that handle (or the catalogue accepts undeclared instances). A
      * local role is a part of the app itself.
      */
-    static Bound bind(Address address, AddressTable.Binding binding, Catalogue catalogue, Instances instances,
+    static Bound bind(Address address, AddressTable.Binding binding, Lookups catalogue, Instances instances,
             Instance self, MetaReader meta) {
         Invoker invoker = create(address, binding, catalogue);
         if ("local".equals(binding.type())) {
@@ -50,14 +51,14 @@ final class Bindings {
         }
         try {
             Handshake.Outcome outcome = Handshake.check(binding.url(), address, reported, instances,
-                    catalogue.acceptsUndeclared());
+                    catalogue.policy().acceptUndeclared());
             return new Bound(invoker, binding.url(), outcome.instance(), outcome instanceof Handshake.Undeclared);
         } catch (Handshake.Refused e) {
             throw new AddressTableException(e.getMessage());
         }
     }
 
-    static Invoker create(Address address, AddressTable.Binding binding, Catalogue catalogue) {
+    static Invoker create(Address address, AddressTable.Binding binding, Lookups catalogue) {
         if (binding == null || binding.type() == null) {
             throw new AddressTableException("address " + address + " has no binding type");
         }
@@ -70,11 +71,11 @@ final class Bindings {
         };
     }
 
-    private static Invoker remote(Address address, AddressTable.Binding binding, Catalogue catalogue) {
+    private static Invoker remote(Address address, AddressTable.Binding binding, Lookups catalogue) {
         if (binding.url() == null || binding.url().isBlank()) {
             throw new AddressTableException("remote binding for " + address + " has no url");
         }
-        Catalogue.Version version = catalogue.find(address.name(), address).orElseThrow(() -> new AddressTableException(
+        Catalogue.Version version = catalogue.entry(address).orElseThrow(() -> new AddressTableException(
                 "address " + address + " is not in the catalogue, so the app can't tell how to reach it"));
         Catalogue.Access access = version.access();
         if (access == null) {
@@ -94,7 +95,7 @@ final class Bindings {
     }
 
     /** Fails unless the catalogue resolves {@code schema}, which the calls to {@code address} rely on. */
-    private static void schema(Catalogue catalogue, Address schema, Address address) {
+    private static void schema(Lookups catalogue, Address schema, Address address) {
         if (schema == null) {
             throw new AddressTableException("the adapter for " + address + " in the catalogue has no reply schema");
         }

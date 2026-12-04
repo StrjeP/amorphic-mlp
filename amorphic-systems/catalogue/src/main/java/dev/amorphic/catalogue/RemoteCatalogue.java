@@ -11,7 +11,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
- * The catalogue as its own service (spec 05): {@code GET /catalogue} for a read, {@code POST /subscriptions} to
+ * The catalogue as its own service (spec 05): {@code GET /lookup}, {@code GET /listing} and {@code GET /policy} to
+ * ask, {@code POST /subscriptions} to
  * subscribe or renew, {@code DELETE /subscriptions?subscriber=} to stop. Change events are posted to the subscriber's
  * id, which is a URL.
  */
@@ -44,12 +45,45 @@ public final class RemoteCatalogue implements CatalogueSource {
     }
 
     @Override
-    public CatalogueCopy read() {
-        CatalogueCopy copy = CatalogueJson.readCopy(send(HttpRequest.newBuilder(URI.create(url + "/catalogue")).GET()));
-        if (!copy.address().equals(address)) {
-            throw new CatalogueUnavailableException(url + " serves " + copy.address() + ", not " + address);
+    public Answer lookup(Lookup lookup) {
+        StringBuilder q = new StringBuilder("/lookup?address=").append(encode(lookup.address().toString()));
+        if (lookup.tooling()) {
+            q.append("&tooling=true");
+        } else {
+            if (lookup.caller() != null) {
+                q.append("&caller=").append(encode(lookup.caller()));
+            }
+            q.append("&use=").append(lookup.use().name().toLowerCase(java.util.Locale.ROOT));
         }
-        return copy;
+        Answer answer = CatalogueJson.readAnswer(get(q.toString()));
+        return mine(answer.catalogue(), answer);
+    }
+
+    @Override
+    public CatalogueCopy listing() {
+        CatalogueCopy listing = CatalogueJson.readListing(get("/listing"));
+        return mine(listing.address(), listing);
+    }
+
+    @Override
+    public Policy policy() {
+        Policy p = CatalogueJson.readPolicy(get("/policy"));
+        return mine(p.catalogue(), p);
+    }
+
+    private <T> T mine(Address served, T answer) {
+        if (!served.equals(address)) {
+            throw new CatalogueUnavailableException(url + " serves " + served + ", not " + address);
+        }
+        return answer;
+    }
+
+    private String get(String pathAndQuery) {
+        return send(HttpRequest.newBuilder(URI.create(url + pathAndQuery)).GET());
+    }
+
+    private static String encode(String s) {
+        return URLEncoder.encode(s, StandardCharsets.UTF_8);
     }
 
     @Override

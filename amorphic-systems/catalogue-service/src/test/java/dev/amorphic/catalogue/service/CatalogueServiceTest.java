@@ -13,7 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 
-/** The service serves the demo's catalogue and takes subscriptions; a remote reader keeps a copy of it. */
+/** The service answers lookups on the demo's catalogue and takes subscriptions; a remote reader keeps a cache. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "amorphic.instance=catalogue-test")
 class CatalogueServiceTest {
@@ -27,16 +27,24 @@ class CatalogueServiceTest {
     TestRestTemplate http;
 
     @Test
-    void servesTheWholeCatalogueWithItsVersion() {
-        var copy = CatalogueJson.readCopy(http.getForObject("/catalogue", String.class));
-        assertThat(copy.address()).isEqualTo(ADDRESS);
-        assertThat(copy.catalogue().capabilities()).containsKey("catalogue");
-        assertThat(http.getForObject("/health", String.class)).contains("\"status\":\"ok\"").contains(copy.version());
+    void answersLookupsTheListingAndThePolicyWithTheVersion() {
+        var listing = CatalogueJson.readListing(http.getForObject("/listing", String.class));
+        assertThat(listing.address()).isEqualTo(ADDRESS);
+        assertThat(listing.catalogue().capabilities()).containsKey("catalogue");
+        assertThat(listing.catalogue().outcomes()).isEmpty();
+        var answer = CatalogueJson.readAnswer(http.getForObject("/lookup?address={a}", String.class,
+                "pkg:outcome/quote"));
+        assertThat(answer.chosen()).hasToString("pkg:outcome/quote@1.0");
+        assertThat(answer.version()).isEqualTo(listing.version());
+        assertThat(CatalogueJson.readPolicy(http.getForObject("/policy", String.class)).acceptUndeclared()).isFalse();
+        assertThat(http.getForEntity("/lookup?address=pkg:outcome/quote&use=often", String.class)
+                .getStatusCode().value()).isEqualTo(400);
+        assertThat(http.getForObject("/health", String.class)).contains("\"status\":\"ok\"").contains(listing.version());
         assertThat(http.getForObject("/meta", String.class)).contains("catalogue-test").contains(ADDRESS.toString());
     }
 
     @Test
-    void aRemoteReaderKeepsACopyAndHoldsALease() {
+    void aRemoteReaderKeepsACacheAndHoldsALease() {
         RemoteCatalogue remote = new RemoteCatalogue(ADDRESS, "http://localhost:" + port);
         CatalogueCache kept = new CatalogueCache("http://localhost:9/events", remote, Clock.systemUTC());
         assertThat(kept.status().stale()).isFalse();

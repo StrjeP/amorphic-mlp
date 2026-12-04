@@ -2,7 +2,7 @@ package dev.amorphic.demo.pricing;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Instance;
-import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.Lookups;
 import dev.amorphic.inventory.Instances;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
@@ -28,7 +28,7 @@ public final class BindingFactory {
         return (address, binding, catalogue) -> Bindings.bind(address, binding, catalogue, instances.get(), self, meta);
     }
 
-    public static BiFunction<Address, AddressTable.Binding, Bound> reading(Supplier<Catalogue> catalogue,
+    public static BiFunction<Address, AddressTable.Binding, Bound> reading(Supplier<Lookups> catalogue,
             Supplier<Instances> instances, Instance self, MetaReader meta) {
         return (address, binding) -> Bindings.bind(address, binding, catalogue.get(), instances.get(), self, meta);
     }

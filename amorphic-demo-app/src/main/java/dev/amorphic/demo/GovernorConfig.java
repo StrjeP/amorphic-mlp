@@ -35,7 +35,7 @@ class GovernorConfig {
                 return new TableSink.Refused(e.getMessage());
             }
         };
-        Governor local = new RuleGovernor(inventory, catalogue::catalogue,
+        Governor local = new RuleGovernor(inventory, () -> catalogue.listing().catalogue(),
                 () -> RuleTable.load(rulesPath), sink, Clock.systemUTC());
         return new RoutedGovernor(() -> routing.current().table(), local);
     }

@@ -271,8 +271,8 @@ class ObservedInventoryTest {
         assertThat(s.ready()).isFalse();
         assertThat(s.notReadyBecause()).singleElement().asString()
                 .contains("the catalogue (remote at http://catalogue:8080) can't be reached since 2026-12-01T10:00:05Z")
-                .contains("Carrying on with the copy at sha256:3f9a1c2b");
+                .contains("Carrying on with the answers held, at sha256:3f9a1c2b");
         assertThat(s.problems()).singleElement().asString().startsWith("the catalogue refused an edit");
-        assertThat(s.catalogueCopy()).isEqualTo(state);
+        assertThat(s.catalogueCache()).isEqualTo(state);
     }
 }

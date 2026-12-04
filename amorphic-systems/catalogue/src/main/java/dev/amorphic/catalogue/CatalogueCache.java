@@ -4,27 +4,33 @@ import dev.amorphic.addressing.Address;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
- * A reader's copy of the catalogue (spec 05, section 6). It reads the catalogue when it starts and keeps the copy,
- * so asking for the catalogue never goes over the network. It reads again only when:
+ * A reader's cache of the catalogue's answers (spec 05, section 12). It keeps the answers it was given, keyed by what
+ * it asked, plus the listing and the policy, and asks the catalogue only for what it doesn't hold or no longer holds
+ * as current:
  *
  * <ul>
- *   <li>a change event names a version it doesn't have ({@link #changed}), or
- *   <li>renewing its lease ({@link #renew}, every few seconds once {@link #startRenewing started}) shows a new
- *       version, which puts right a lost event or a catalogue that restarted and forgot its subscribers.
+ *   <li>a change event marks every answer whose request matches an address the event names (and the listing and the
+ *       policy), so they are asked again the next time they are wanted ({@link #changed});
+ *   <li>renewing its lease ({@link #renew}, every few seconds once {@link #startRenewing started}) says the catalogue's
+ *       version; if it isn't the last one heard of, the cache doesn't know what changed, so it marks everything.
  * </ul>
  *
- * <p>If the catalogue can't be reached, it carries on with its copy and marks it stale. A read either replaces the
- * whole copy or leaves it as it was.
+ * <p>If the catalogue can't be reached, an answer the cache holds is served as it was and the cache is stale; a lookup
+ * it has never been given fails. Each answer is whole and stamped with the catalogue version it came from.
  *
- * <p>Where the catalogue is can change ({@link #prepare} then {@link #commit}): a new place is read first, so a
- * routing table that names a catalogue that doesn't answer can be refused before anything changes.
+ * <p>Where the catalogue is can change ({@link #prepare} then {@link #commit}): a new place is asked for its policy and
+ * listing first, so a routing table that names a catalogue that doesn't answer can be refused before anything changes.
  */
-public final class CatalogueCache implements Subscriber, AutoCloseable {
+public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable {
 
     private static final System.Logger LOG = System.getLogger(CatalogueCache.class.getName());
 
@@ -32,43 +38,56 @@ public final class CatalogueCache implements Subscriber, AutoCloseable {
     public static final Duration RENEW_EVERY = Duration.ofSeconds(5);
 
     /**
-     * What a reader can say about its copy. {@code confirmed} is when the catalogue last confirmed the version;
-     * {@code staleSince} is set while it can't be reached, with {@code error} saying why. {@code problem} is what the
-     * catalogue itself is reporting (a refused edit), or null.
+     * What a reader can say about its cache. {@code version} is the latest catalogue version it has heard of;
+     * {@code confirmed} is when the catalogue last answered; {@code staleSince} is set while it can't be reached, with
+     * {@code error} saying why. {@code problem} is what the catalogue itself is reporting (a refused edit), or null.
+     * {@code answers} is how many answers the cache holds.
      */
     public record Status(Address address, String version, String where, boolean stale, Instant confirmed,
-            Instant staleSince, String problem, String error) {
+            Instant staleSince, String problem, String error, int answers) {
 
         public String shortVersion() {
             return CatalogueCopy.shorten(version);
         }
     }
 
-    /** A place read but not yet in use: the copy it gave, to check a routing table against. */
-    public record Prepared(CatalogueSource source, CatalogueCopy copy) {
-        public Catalogue catalogue() {
-            return copy.catalogue();
+    /**
+     * A place asked but not yet in use: its policy and listing, and lookups that go to it directly, to check a routing
+     * table against.
+     */
+    public record Prepared(CatalogueSource source, Policy policy, CatalogueCopy listing) implements Lookups {
+        @Override
+        public Answer lookup(Lookup lookup) {
+            return source.lookup(lookup);
         }
     }
 
-    private record State(CatalogueSource source, CatalogueCopy copy, Instant confirmed, Instant staleSince,
+    private static final String LISTING = "listing";
+    private static final String POLICY = "policy";
+
+    /** An answer held, and whether it is still current. */
+    private record Held(Object answer, boolean current) {}
+
+    private record State(CatalogueSource source, String version, Instant confirmed, Instant staleSince,
             String problem, String error) {}
 
     private final String id;
     private final Clock clock;
+    private final Map<Object, Held> held = new ConcurrentHashMap<>();
     private volatile State state;
     private ScheduledExecutorService renewer;
 
     /**
-     * Reads {@code source} now (a catalogue that can't be read fails here) and subscribes.
+     * Asks {@code source} for its policy and listing now (a catalogue that doesn't answer fails here) and subscribes.
      *
      * @param id this reader's subscriber id: for a remote catalogue, the URL change events are posted to
      */
     public CatalogueCache(String id, CatalogueSource source, Clock clock) {
         this.id = id;
         this.clock = clock;
-        CatalogueCopy copy = source.read();
-        this.state = new State(source, copy, clock.instant(), null, null, null);
+        Prepared p = ask(source);
+        this.state = new State(source, p.listing().version(), clock.instant(), null, null, null);
+        keep(p);
         renew();
     }
 
@@ -77,13 +96,19 @@ public final class CatalogueCache implements Subscriber, AutoCloseable {
         return id;
     }
 
-    /** The catalogue as this reader has it. Never goes over the network. */
-    public Catalogue catalogue() {
-        return state.copy().catalogue();
+    @Override
+    public Answer lookup(Lookup lookup) {
+        return get(lookup, () -> state.source().lookup(lookup), Answer::version);
     }
 
-    public CatalogueCopy copy() {
-        return state.copy();
+    @Override
+    public CatalogueCopy listing() {
+        return get(LISTING, () -> state.source().listing(), CatalogueCopy::version);
+    }
+
+    @Override
+    public Policy policy() {
+        return get(POLICY, () -> state.source().policy(), Policy::version);
     }
 
     public CatalogueSource source() {
@@ -92,71 +117,79 @@ public final class CatalogueCache implements Subscriber, AutoCloseable {
 
     public Status status() {
         State s = state;
-        return new Status(s.copy().address(), s.copy().version(), s.source().describe(), s.staleSince() != null,
-                s.confirmed(), s.staleSince(), s.problem(), s.error());
+        return new Status(s.source().address(), s.version(), s.source().describe(), s.staleSince() != null,
+                s.confirmed(), s.staleSince(), s.problem(), s.error(), held.size());
     }
 
     /**
-     * Reads the catalogue from {@code source}, without using it yet. If it is where the catalogue already is, the
-     * current source is kept, so a change event isn't missed.
+     * Asks {@code source} for its policy and listing, without using it yet. If it is where the catalogue already is,
+     * the current source is kept, so a change event isn't missed.
      *
-     * @throws CatalogueUnavailableException if it can't be read
+     * @throws CatalogueUnavailableException if it doesn't answer
      */
     public Prepared prepare(CatalogueSource source) {
         CatalogueSource current = state.source();
-        CatalogueSource use = same(current, source) ? current : source;
-        return new Prepared(use, use.read());
+        return ask(same(current, source) ? current : source);
     }
 
-    /** Uses a prepared place: its copy becomes this reader's, and the subscription moves there if it moved. */
+    /**
+     * Uses a prepared place: the cache forgets every answer from the old place, keeps the new place's policy and
+     * listing, asks it again each lookup it held (so what was working keeps working if the new place later can't be
+     * reached), and subscribes.
+     */
     public synchronized void commit(Prepared p) {
         CatalogueSource was = state.source();
-        state = new State(p.source(), p.copy(), clock.instant(), null, null, null);
+        java.util.List<Lookup> asked = held.keySet().stream().filter(Lookup.class::isInstance).map(Lookup.class::cast)
+                .toList();
+        state = new State(p.source(), p.listing().version(), clock.instant(), null, null, null);
+        held.clear();
+        keep(p);
+        for (Lookup l : asked) {
+            try {
+                held.put(l, new Held(p.source().lookup(l), true));
+            } catch (CatalogueUnavailableException e) {
+                // Asked again when next wanted.
+            }
+        }
         if (was != p.source()) {
             was.unsubscribe(this);
             LOG.log(System.Logger.Level.INFO, "catalogue now " + p.source().describe() + ", at "
-                    + p.copy().shortVersion());
+                    + p.listing().shortVersion());
         }
         renew();
     }
 
     @Override
-    public void changed(Address catalogue, String version) {
+    public synchronized void changed(Address catalogue, String version, Set<Address> changed) {
         State s = state;
-        if (catalogue.equals(s.copy().address()) && !version.equals(s.copy().version())) {
-            refresh();
+        if (!catalogue.equals(s.source().address()) || version.equals(s.version())) {
+            return;
         }
+        int marked = mark(changed);
+        state = new State(s.source(), version, s.confirmed(), s.staleSince(), s.problem(), s.error());
+        LOG.log(System.Logger.Level.INFO, "catalogue changed: " + CatalogueCopy.shorten(s.version()) + " -> "
+                + CatalogueCopy.shorten(version) + "; " + marked + " answer(s) to ask again");
     }
 
-    /** Renews the lease; reads again if the catalogue's version isn't the one this reader has. */
+    /** Renews the lease; if the catalogue's version isn't the last one heard of, marks every answer. */
     public synchronized void renew() {
         State s = state;
         try {
             Renewal r = s.source().subscribe(this);
-            CatalogueCopy copy = r.version().equals(s.copy().version()) ? s.copy() : s.source().read();
-            if (copy != s.copy()) {
-                LOG.log(System.Logger.Level.INFO, "catalogue copy brought up to date on renewal: "
-                        + s.copy().shortVersion() + " -> " + copy.shortVersion());
+            if (!r.version().equals(s.version())) {
+                int marked = mark(null);
+                LOG.log(System.Logger.Level.INFO, "catalogue version on renewal is " + CatalogueCopy.shorten(r.version())
+                        + ", not " + CatalogueCopy.shorten(s.version()) + "; " + marked + " answer(s) to ask again");
             }
-            state = new State(s.source(), copy, clock.instant(), null, r.problem(), null);
+            state = new State(s.source(), r.version(), clock.instant(), null, r.problem(), null);
         } catch (RuntimeException e) {
-            stale(s, e);
+            stale(e);
         }
     }
 
-    /** Reads the catalogue again, now. */
+    /** Marks every answer, so each is asked again the next time it is wanted. */
     public synchronized void refresh() {
-        State s = state;
-        try {
-            CatalogueCopy copy = s.source().read();
-            if (!copy.version().equals(s.copy().version())) {
-                LOG.log(System.Logger.Level.INFO, "catalogue copy updated on a change event: "
-                        + s.copy().shortVersion() + " -> " + copy.shortVersion());
-            }
-            state = new State(s.source(), copy, clock.instant(), null, s.problem(), null);
-        } catch (RuntimeException e) {
-            stale(s, e);
-        }
+        mark(null);
     }
 
     /** Renews every {@code every} from now on. */
@@ -181,12 +214,80 @@ public final class CatalogueCache implements Subscriber, AutoCloseable {
         state.source().unsubscribe(this);
     }
 
-    private void stale(State s, RuntimeException e) {
+    private static Prepared ask(CatalogueSource source) {
+        return new Prepared(source, source.policy(), source.listing());
+    }
+
+    private void keep(Prepared p) {
+        held.put(LISTING, new Held(p.listing(), true));
+        held.put(POLICY, new Held(p.policy(), true));
+    }
+
+    /**
+     * The answer held for {@code key} if it is current; otherwise asks, keeps and returns the answer. If the catalogue
+     * can't be reached, an answer held is returned as it was and the cache is stale.
+     */
+    @SuppressWarnings("unchecked")
+    private <T> T get(Object key, Supplier<T> ask, java.util.function.Function<T, String> version) {
+        Held h = held.get(key);
+        if (h != null && h.current()) {
+            return (T) h.answer();
+        }
+        T answer;
+        try {
+            answer = ask.get();
+        } catch (CatalogueUnavailableException e) {
+            stale(e);
+            if (h != null) {
+                return (T) h.answer();
+            }
+            throw e;
+        }
+        answered(key, answer, version.apply(answer));
+        return answer;
+    }
+
+    /**
+     * Keeps a new answer. One from a version not yet heard of means the catalogue changed without this cache being
+     * told: everything else held is marked, since the cache doesn't know what changed.
+     */
+    private synchronized void answered(Object key, Object answer, String version) {
+        State s = state;
+        if (!version.equals(s.version())) {
+            mark(null);
+            LOG.log(System.Logger.Level.INFO, "an answer came at catalogue version " + CatalogueCopy.shorten(version)
+                    + ", not " + CatalogueCopy.shorten(s.version()) + "; everything else held is to be asked again");
+        }
+        held.put(key, new Held(answer, true));
+        state = new State(s.source(), version, clock.instant(), null, s.problem(), null);
+    }
+
+    /** Marks the answers {@code changed} touches (every answer, when it is null); returns how many. */
+    private int mark(Set<Address> changed) {
+        int marked = 0;
+        for (Map.Entry<Object, Held> e : held.entrySet()) {
+            if (e.getValue().current() && touches(e.getKey(), changed)) {
+                e.setValue(new Held(e.getValue().answer(), false));
+                marked++;
+            }
+        }
+        return marked;
+    }
+
+    private static boolean touches(Object key, Set<Address> changed) {
+        if (changed == null || !(key instanceof Lookup l)) {
+            return true;
+        }
+        return changed.stream().anyMatch(a -> l.address().matches(a));
+    }
+
+    private synchronized void stale(RuntimeException e) {
+        State s = state;
         if (s.staleSince() == null) {
             LOG.log(System.Logger.Level.WARNING, "catalogue can't be reached (" + e.getMessage()
-                    + "); carrying on with " + s.copy().shortVersion());
+                    + "); carrying on with the answers held, at " + CatalogueCopy.shorten(s.version()));
         }
-        state = new State(s.source(), s.copy(), s.confirmed(), s.staleSince() == null ? clock.instant()
+        state = new State(s.source(), s.version(), s.confirmed(), s.staleSince() == null ? clock.instant()
                 : s.staleSince(), s.problem(), e.getMessage());
     }
 

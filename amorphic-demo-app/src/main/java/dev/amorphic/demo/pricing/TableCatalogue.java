@@ -12,21 +12,21 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Where the address table puts the catalogue (spec 05): its {@code catalogue} entry, {@code local} (or no entry) for
  * the in-process catalogue over the app's own file, {@code remote} for the catalogue service at the url. The app keeps
- * one copy ({@link CatalogueCache}); a table is checked against the catalogue it names before anything changes.
+ * one cache of answers ({@link CatalogueCache}); a table is checked against the catalogue it names before anything changes.
  */
 public final class TableCatalogue {
 
-    private final CatalogueCache kept;
+    private final CatalogueCache cache;
     private final FileCatalogue local;
     private final Map<String, RemoteCatalogue> remotes = new ConcurrentHashMap<>();
 
-    public TableCatalogue(CatalogueCache kept, FileCatalogue local) {
-        this.kept = kept;
+    public TableCatalogue(CatalogueCache cache, FileCatalogue local) {
+        this.cache = cache;
         this.local = local;
     }
 
-    public CatalogueCache kept() {
-        return kept;
+    public CatalogueCache cache() {
+        return cache;
     }
 
     /**
@@ -39,7 +39,7 @@ public final class TableCatalogue {
         CatalogueSource source = b == null || "local".equals(b.type()) ? local
                 : remotes.computeIfAbsent(b.url(), url -> new RemoteCatalogue(local.address(), url));
         try {
-            return kept.prepare(source);
+            return cache.prepare(source);
         } catch (CatalogueUnavailableException e) {
             throw new AddressTableException("the table puts the catalogue " + source.describe()
                     + ", but it can't be read there: " + e.getMessage());
@@ -47,6 +47,6 @@ public final class TableCatalogue {
     }
 
     public void commit(CatalogueCache.Prepared p) {
-        kept.commit(p);
+        cache.commit(p);
     }
 }
