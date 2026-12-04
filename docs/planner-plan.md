@@ -19,10 +19,11 @@ Iteration 1 (built) finds the fewest steps over actions that need and give schem
 7. **Plans are addressed** (4 December 2026), as `pkg:plan/<name>?hash=<sha-256>`, like topologies, and every call a plan's recipe makes names the plan (see "Plans have addresses").
 8. **A system plan is proposed by the governor and approved by a human** (4 December 2026), as address tables are today. One day each step will be scored, and the score will decide whether a human is needed (see "Who carries out a system plan").
 9. **Generated recipes are stored in the catalogue** (4 December 2026), and become approved through visibility controls and evidence, not by a one-off sign-off (see "Generated recipes live in the catalogue").
+10. **Visibility is by caller and by stage, both** (4 December 2026): a version says which stage it has reached and which callers may see it (see "Visibility").
 
 Made while connecting (4 December 2026), to align with the other items; open to change:
 
-10. **An action is not a kind of its own.** Any catalogued version with a `contract` is an action: a capability is one as soon as its contract is written down. So an action has the capability's address, versions, locations, access, planned and withdrawn, and the inventory already observes it. There is no `pkg:action/...` and no separate `actions:` section.
+11. **An action is not a kind of its own.** Any catalogued version with a `contract` is an action: a capability is one as soon as its contract is written down. So an action has the capability's address, versions, locations, access, planned and withdrawn, and the inventory already observes it. There is no `pkg:action/...` and no separate `actions:` section.
 
 ## Design
 
@@ -166,13 +167,28 @@ This follows the path capability versions already take (shadow, canary, champion
 
 The catalogue stays append only: a generated version is never removed, only withdrawn, and its steps and plan don't change once stored. Its visibility does change; that is the one field that moves.
 
+### Visibility
+
+Decided: a version's visibility has two parts, and a caller sees the version only when both allow it.
+
+- **Stage:** how far it has come. For example: planner only (stored, not yet run), shadow (runs beside the current version, its result compared, never returned), canary (serves a share of calls), everyone. The stage moves forward as the evidence earns it, each move a governor proposal a human approves.
+- **Caller:** who may see it at that stage. For example, a version may serve as canary for one team's callers before any other's, or stay visible to a test caller only.
+
+The `Resolver` honours both: a request carries its caller, and a version not visible to that caller at its stage is not a candidate. So an ordinary request for `pkg:outcome/bread` never picks a version still in shadow, and never picks one meant for other callers.
+
+To settle when this is built:
+
+- **How a caller is named.** The obvious choice is the instance that asks (its declared identity, spec 03), or a group of instances declared together.
+- **Stage and routing.** Shadow and canary are already routing roles in the address table, so the stage may be what lets a version be routed in that role, with the table still choosing where it runs.
+- **Withdrawn and planned.** They stay as they are: withdrawn skips a version for floating requests, planned is never resolved. Visibility is a third, finer control on top.
+
 ### Questions
 
 1. ~~Addressing plans~~: done (above).
 2. ~~Plans and recipes~~: plans become recipes (above).
 3. ~~Who carries out a system plan~~: the governor proposes, a human approves; a score later (above).
 4. ~~Where generated recipes go~~: the catalogue, approved through visibility and evidence (above).
-5. **What visibility is.** Who may ask for an outcome version: by stage (planner only, shadow, canary, everyone), by caller, or both. Whatever it is, the `Resolver` must honour it, so an ordinary request for `pkg:outcome/bread` never picks a version not yet visible to it (today it picks the highest that isn't withdrawn or planned).
+5. ~~What visibility is~~: by caller and by stage (above).
 6. **Who writes the catalogue.** The catalogue is edited by hand today. A generated recipe needs a way in: the governor proposes the catalogue edit and a human approves it, or the planner may add versions that start with the narrowest visibility.
 
 ## Later
