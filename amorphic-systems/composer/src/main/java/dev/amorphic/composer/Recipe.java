@@ -3,6 +3,7 @@ package dev.amorphic.composer;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Candidate;
+import dev.amorphic.addressing.Visibility;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,9 +19,11 @@ import java.util.Set;
  * @param description what the outcome is, in plain words
  * @param plan        the plan the recipe was made from ({@code pkg:plan/<name>?hash=...}), or null for one written
  *                    by hand. Every call a run makes is recorded with it, so evidence ties back to the plan.
+ * @param visibility  who may have this recipe, and for what (stage and callers); everyone when it doesn't say. A
+ *                    recipe the planner makes starts private to the planner.
  */
-public record Recipe(Address address, Address input, String description, List<Step> steps, Address plan)
-        implements Candidate {
+public record Recipe(Address address, Address input, String description, List<Step> steps, Address plan,
+        Visibility visibility) implements Candidate {
 
     public static final String KIND = "outcome";
 
@@ -65,7 +68,12 @@ public record Recipe(Address address, Address input, String description, List<St
         this(address, input, description, steps, null);
     }
 
+    public Recipe(Address address, Address input, String description, List<Step> steps, Address plan) {
+        this(address, input, description, steps, plan, null);
+    }
+
     public Recipe {
+        visibility = visibility == null ? Visibility.EVERYONE : visibility;
         if (plan != null && !"plan".equals(plan.kind())) {
             throw new IllegalArgumentException("the recipe for " + address + " names " + plan + " as its plan; a plan is"
                     + " pkg:plan/<name>?hash=...");

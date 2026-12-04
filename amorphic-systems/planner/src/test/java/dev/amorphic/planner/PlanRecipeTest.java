@@ -136,7 +136,7 @@ class PlanRecipeTest {
 
     static Run run(Recipe recipe, Router router) {
         return new Composer(() -> List.of(recipe), router, Runnable::run, TopologyLog.inMemory(), APP, Clock.systemUTC())
-                .run(OUTCOME, ASK);
+                .run(OUTCOME, ASK, PlanRecipe.PLANNER);
     }
 
     @Test
@@ -147,7 +147,7 @@ class PlanRecipeTest {
 
         Envelope ask = Envelope.request(new Aspect(INGREDIENTS,
                 Envelope.body().put("flour", "rye").put("water", "spring").put("yeast", "wild")), "baker-1");
-        Run run = composer.run(OUTCOME, ask);
+        Run run = composer.run(OUTCOME, ask, PlanRecipe.PLANNER);
 
         assertThat(run.failed()).as("%s", run.failure()).isFalse();
         assertThat(run.result().path("bread").path("loaf").asText()).isEqualTo("rye+spring+wild");
@@ -159,6 +159,23 @@ class PlanRecipeTest {
         assertThat(log.topology(topology).orElseThrow().roles()).extracting(r -> r.resolved().toString())
                 .containsExactly("pkg:amorphic/mix@1.0", "pkg:amorphic/prove@1.0", "pkg:amorphic/bake@1.0");
         assertThat(run.completed().join().followedPlan()).isTrue();
+    }
+
+    // A recipe the planner made starts private to the planner: until its visibility is widened, no one else has it.
+
+    @Test
+    void aNewRecipeIsThePlannersAlone() {
+        Recipe recipe = recipeFor("bread.yaml");
+        assertThat(recipe.visibility()).isEqualTo(dev.amorphic.addressing.Visibility.privateTo(PlanRecipe.PLANNER));
+        Composer composer = new Composer(() -> List.of(recipe), router(), Runnable::run, TopologyLog.inMemory(), APP,
+                Clock.systemUTC());
+
+        assertThat(composer.recipe(OUTCOME, PlanRecipe.PLANNER)).isEqualTo(recipe);
+        assertThatThrownBy(() -> composer.run(OUTCOME, ASK))
+                .hasMessageContaining("no recipe for " + OUTCOME)
+                .hasMessageContaining("private to planner, not visible to a caller who doesn't say");
+        assertThatThrownBy(() -> composer.run(OUTCOME, ASK, "shop"))
+                .hasMessageContaining("not visible to shop");
     }
 
     // The plan is what was intended, the topology what happened: where they differ, that is evidence.

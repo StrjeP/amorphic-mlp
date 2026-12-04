@@ -15,6 +15,7 @@ import dev.amorphic.addressing.Candidate;
 import dev.amorphic.addressing.Preference;
 import dev.amorphic.addressing.Resolution;
 import dev.amorphic.addressing.Resolver;
+import dev.amorphic.addressing.Visibility;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.envelope.Schemas;
 import dev.amorphic.planner.Action;
@@ -82,9 +83,20 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
      * {@code planned} is set for a version that isn't built yet, saying when it is due. {@code access} says how a
      * remote version is reached: it speaks the envelope, or it is wrapped by an adapter. {@code contract}, when
      * written, says what the version requires and ensures; a version with one is an action the planner can use.
+     * {@code visibility} says who may have it and for what ({@code stage}: private, shadow, canary or everyone, and
+     * {@code callers}); a version that doesn't say is for everyone.
      */
     public record Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
-            Access access, Contract contract) implements Candidate {
+            Access access, Contract contract, Visibility visibility) implements Candidate {
+
+        public Version {
+            visibility = visibility == null ? Visibility.EVERYONE : visibility;
+        }
+
+        public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
+                Access access, Contract contract) {
+            this(address, locations, service, withdrawn, planned, access, contract, null);
+        }
 
         public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
                 Access access) {
@@ -201,7 +213,42 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                 public Clause deserialize(JsonParser p, DeserializationContext ctx) throws IOException {
                     return Clause.parse(p.getValueAsString());
                 }
+            })
+            .addDeserializer(Visibility.class, new JsonDeserializer<>() {
+                @Override
+                public Visibility deserialize(JsonParser p, DeserializationContext ctx) throws IOException {
+                    return visibility(p.readValueAsTree());
+                }
             });
+
+    /** {@code { stage: private|shadow|canary|everyone, callers: [ ... ] }}; nothing else. */
+    static Visibility visibility(JsonNode node) {
+        if (!(node instanceof ObjectNode o) || !o.has("stage")) {
+            throw new IllegalArgumentException("a visibility is { stage: private|shadow|canary|everyone, callers: [...] }"
+                    + "; got " + node);
+        }
+        o.fieldNames().forEachRemaining(f -> {
+            if (!f.equals("stage") && !f.equals("callers")) {
+                throw new IllegalArgumentException("a visibility has a stage and callers, not '" + f + "'");
+            }
+        });
+        Visibility.Stage stage;
+        try {
+            stage = Visibility.Stage.valueOf(o.get("stage").asText().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("visibility stage '" + o.get("stage").asText()
+                    + "' is not known (expected private, shadow, canary or everyone)");
+        }
+        java.util.Set<String> callers = new java.util.LinkedHashSet<>();
+        JsonNode list = o.get("callers");
+        if (list != null && !list.isNull()) {
+            if (!list.isArray()) {
+                throw new IllegalArgumentException("visibility callers are a list; got " + list);
+            }
+            list.forEach(c -> callers.add(c.asText()));
+        }
+        return new Visibility(stage, callers);
+    }
 
     /** Refuses a key given twice, so a contract field named twice can't silently lose a clause. */
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory())
@@ -340,10 +387,19 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
 
     /** As {@link #resolve(Address)}, among only the versions that meet the caller's own condition. */
     public Resolution<Version> resolve(Address request, Predicate<Version> where) {
+        return resolve(request, where, null, Visibility.Use.SERVE);
+    }
+
+    /**
+     * As {@link #resolve(Address, Predicate)}, for {@code caller} (an identity, or null) asking for a version to
+     * {@code use}: a version whose visibility doesn't allow that is not a match (spec 01; see {@link Visibility}).
+     */
+    public Resolution<Version> resolve(Address request, Predicate<Version> where, String caller,
+            Visibility.Use use) {
         Collection<Version> all = capabilities.values().stream()
                 .flatMap(c -> c.versions() == null ? Stream.<Version>empty() : c.versions().stream())
                 .filter(where)
                 .toList();
-        return Resolver.resolve(request, all, Preference.HIGHEST_VERSION);
+        return Resolver.resolve(request, all, Preference.HIGHEST_VERSION, caller, use);
     }
 }

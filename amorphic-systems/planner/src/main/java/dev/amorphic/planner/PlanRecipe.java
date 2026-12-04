@@ -1,6 +1,7 @@
 package dev.amorphic.planner;
 
 import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.Visibility;
 import dev.amorphic.composer.Recipe;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -17,8 +18,14 @@ import java.util.Map;
  *
  * <p>A recipe's result is its last step's output, so every want must be ensured by the last step. The recipe names the
  * plan's address, so every call it makes is recorded with the plan it came from.
+ *
+ * <p>A recipe made from a plan starts private to the planner ({@link #PLANNER}): no other caller can have it until
+ * its visibility is widened, each step earned by evidence and approved.
  */
 public final class PlanRecipe {
+
+    /** The caller a new recipe is private to. */
+    public static final String PLANNER = "planner";
 
     private PlanRecipe() {}
 
@@ -61,7 +68,7 @@ public final class PlanRecipe {
             throw new IllegalArgumentException("a recipe's result is its last step's output, but " + last
                     + " doesn't ensure " + Facts.text(notInResult) + " (it comes from an earlier step)");
         }
-        return new Recipe(outcome, input, description, steps, plan.address());
+        return new Recipe(outcome, input, description, steps, plan.address(), Visibility.privateTo(PLANNER));
     }
 
     private record Source(Clause fact, String expression) {}

@@ -11,6 +11,8 @@
 #   service    for remote: the compose service and URL it is reachable at
 #   withdrawn  set by a human, with the reason, to stop a version being proposed again
 #   planned    not built yet; says when it is due
+#   visibility who may have the version, and for what: { stage: private|shadow|canary|everyone,
+#              callers: [...] }. None given means everyone (as every version here is)
 #   access     for a capability: how a remote version is reached. via: envelope means it speaks the
 #              envelope (POST /invoke); via: adapter means the app wraps its plain API, as the adapter says
 #

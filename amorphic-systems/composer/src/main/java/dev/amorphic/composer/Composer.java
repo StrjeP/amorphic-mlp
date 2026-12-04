@@ -9,6 +9,7 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Preference;
 import dev.amorphic.addressing.Resolution;
 import dev.amorphic.addressing.Resolver;
+import dev.amorphic.addressing.Visibility;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
 import dev.amorphic.envelope.InstanceRef;
@@ -65,12 +66,22 @@ public final class Composer {
         this.clock = clock;
     }
 
-    /** The recipe that {@code outcome} resolves to. */
+    /** The recipe that {@code outcome} resolves to, for a caller who doesn't say who they are. */
     public Recipe recipe(Address outcome) {
+        return recipe(outcome, null);
+    }
+
+    /**
+     * The recipe that {@code outcome} resolves to for {@code caller} (an identity, or null): among the recipes that
+     * caller may have to serve ({@link Visibility}), so a recipe still private to the planner, or meant for other
+     * callers, is never chosen for anyone else.
+     */
+    public Recipe recipe(Address outcome, String caller) {
         if (!Recipe.KIND.equals(outcome.kind())) {
             throw new CompositionException(outcome + " isn't an outcome (pkg:" + Recipe.KIND + "/<name>)");
         }
-        Resolution<Recipe> r = Resolver.resolve(outcome, recipes.get(), Preference.HIGHEST_VERSION);
+        Resolution<Recipe> r = Resolver.resolve(outcome, recipes.get(), Preference.HIGHEST_VERSION, caller,
+                Visibility.Use.SERVE);
         if (r instanceof Resolution.NoMatch<Recipe> none) {
             throw new CompositionException("no recipe for " + outcome + ": " + none.reason());
         }
@@ -83,7 +94,12 @@ public final class Composer {
      * @throws CompositionException if no plan can be made, or a step can't reach what it is routed to
      */
     public Run run(Address outcome, Envelope request) {
-        Recipe recipe = recipe(outcome);
+        return run(outcome, request, null);
+    }
+
+    /** As {@link #run(Address, Envelope)}, for {@code caller}: the recipe is one that caller may have. */
+    public Run run(Address outcome, Envelope request, String caller) {
+        Recipe recipe = recipe(outcome, caller);
         Router.Routing routing = router.begin();
         Map<String, Router.Route> routes = new LinkedHashMap<>();
         for (Recipe.Step step : recipe.steps()) {

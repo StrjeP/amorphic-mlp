@@ -177,11 +177,20 @@ Decided: a version's visibility has two parts, and a caller sees the version onl
 
 The `Resolver` honours both: a request carries its caller, and a version not visible to that caller at its stage is not a candidate. So an ordinary request for `pkg:outcome/bread` never picks a version still in shadow, and never picks one meant for other callers.
 
-To settle when this is built:
+Built (4 December 2026):
 
-- **How a caller is named.** The obvious choice is the instance that asks (its declared identity, spec 03), or a group of instances declared together.
-- **Stage and routing.** Shadow and canary are already routing roles in the address table, so the stage may be what lets a version be routed in that role, with the table still choosing where it runs.
-- **Withdrawn and planned.** They stay as they are: withdrawn skips a version for floating requests, planned is never resolved. Visibility is a third, finer control on top.
+- **`Visibility`** in `:addressing` is a stage (`private`, `shadow`, `canary`, `everyone`) and a set of callers (empty means any caller). Every `Candidate` has one; a version that doesn't say is for everyone, so everything written before keeps resolving as it did. A private version must name its callers: "planner only" is `private` to `planner`.
+- **A request says who asks and for what use**: to serve, to serve as canary, or to be compared (shadow). Its callers must include the caller, when it names any. Then a private version may be had by its callers for any use, a shadow version only to be compared, a canary version as canary or to be compared, and everyone's for anything. `Resolver.resolve(request, candidates, preference, caller, use)`; the old form is a caller who doesn't say, asking to serve. A pinned request doesn't get past visibility (it does get past withdrawn), and a no-match names each version it couldn't see and why.
+- **In the catalogue**, a version or an outcome may say `visibility: { stage: ..., callers: [...] }`; a bad one fails the load. `Catalogue.resolve(request, where, caller, use)`. Changing a version's visibility is an ordinary edit: it is the one field that moves.
+- **The composer** chooses a recipe for the caller who asks (`Composer.recipe(outcome, caller)`, `run(outcome, request, caller)`), to serve. A recipe made from a plan (`PlanRecipe.of`) starts private to the planner.
+- **Withdrawn and planned** stay as they were. Visibility is a third, finer control on top.
+
+Still open:
+
+- **How a caller is named.** Today it is a plain name. The obvious choice is the instance that asks (its declared identity, spec 03), or a group of instances declared together; the app doesn't pass one yet, so it sees only what everyone may have.
+- **Stage and routing.** Shadow and canary are routing roles in the address table, and the table names its versions exactly; it doesn't check their stage yet. The stage could be what lets a version be routed in that role, with the table still choosing where it runs.
+- **Outcome shadowing.** A recipe at stage shadow can't be served, but nothing runs it beside the current recipe yet: that is the next step on the path above.
+- **The planner's own view.** The planner plans over every catalogued action whatever its visibility; whether it should see only what it may have is open.
 
 ### How a generated recipe gets into the catalogue
 
