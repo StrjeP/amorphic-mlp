@@ -17,10 +17,16 @@ import dev.amorphic.addressing.Resolution;
 import dev.amorphic.addressing.Resolver;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.envelope.Schemas;
+import dev.amorphic.planner.Action;
+import dev.amorphic.planner.Clause;
+import dev.amorphic.planner.Contract;
+import dev.amorphic.planner.Problem;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.List;
@@ -74,13 +80,26 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
 
     /**
      * {@code planned} is set for a version that isn't built yet, saying when it is due. {@code access} says how a
-     * remote version is reached: it speaks the envelope, or it is wrapped by an adapter.
+     * remote version is reached: it speaks the envelope, or it is wrapped by an adapter. {@code contract}, when
+     * written, says what the version requires and ensures; a version with one is an action the planner can use.
      */
     public record Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
-            Access access) implements Candidate {
+            Access access, Contract contract) implements Candidate {
+
+        public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
+                Access access) {
+            this(address, locations, service, withdrawn, planned, access, null);
+        }
 
         public Version(Address address, List<String> locations, Service service, String withdrawn, String planned) {
             this(address, locations, service, withdrawn, planned, null);
+        }
+
+        /** This version as the planner sees it, if it has a contract. */
+        public Optional<Action> action() {
+            return contract == null ? Optional.empty()
+                    : Optional.of(new Action(address, contract, Optional.ofNullable(isWithdrawn() ? withdrawn : null),
+                            isPlanned()));
         }
 
         @Override
@@ -166,16 +185,27 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         }
     }
 
-    /** Reads each version's address when the catalogue loads, so a bad address fails the load. */
-    private static final SimpleModule ADDRESSES = new SimpleModule().addDeserializer(Address.class,
-            new JsonDeserializer<>() {
+    /**
+     * Reads each address, and each contract clause ({@code <schema> [is <condition>]}), when the catalogue loads, so
+     * a bad one fails the load.
+     */
+    private static final SimpleModule ADDRESSES = new SimpleModule()
+            .addDeserializer(Address.class, new JsonDeserializer<>() {
                 @Override
                 public Address deserialize(JsonParser p, DeserializationContext ctx) throws IOException {
                     return Address.parse(p.getValueAsString());
                 }
+            })
+            .addDeserializer(Clause.class, new JsonDeserializer<>() {
+                @Override
+                public Clause deserialize(JsonParser p, DeserializationContext ctx) throws IOException {
+                    return Clause.parse(p.getValueAsString());
+                }
             });
 
-    private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
+    /** Refuses a key given twice, so a contract field named twice can't silently lose a clause. */
+    private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory())
+            .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
     private static final ObjectMapper READER = new ObjectMapper()
             .registerModule(ADDRESSES)
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true);
@@ -233,6 +263,12 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                 throw new IllegalArgumentException("catalogue " + where + ": schema " + s.address() + " has no content");
             }
         }
+        List<String> broken = Problem.contractFaults(c.actions());
+        if (!broken.isEmpty()) {
+            throw new IllegalArgumentException("catalogue " + where + ": versions break the contracts of earlier ones"
+                    + " (a later version within a major must require no more and ensure no less; withdraw it, or"
+                    + " make it a new major): " + String.join("; ", broken));
+        }
         return c;
     }
 
@@ -250,6 +286,24 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         outcomes.forEach(o -> all.add(o.address()));
         schemas.forEach(s -> all.add(s.address()));
         return all;
+    }
+
+    /** Every catalogued version with a contract, as the planner sees it: the actions a plan can be made of. */
+    public List<Action> actions() {
+        List<Action> out = new ArrayList<>();
+        capabilities.values().forEach(c -> {
+            if (c.versions() != null) {
+                c.versions().forEach(v -> v.action().ifPresent(out::add));
+            }
+        });
+        return out;
+    }
+
+    /** Each version's contract, by address. A published contract is part of its version: it never changes. */
+    public Map<Address, Contract> contracts() {
+        Map<Address, Contract> out = new LinkedHashMap<>();
+        actions().forEach(a -> out.put(a.address(), a.contract()));
+        return out;
     }
 
     /**

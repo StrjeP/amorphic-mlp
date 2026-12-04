@@ -1,7 +1,11 @@
 package dev.amorphic.inventory;
 
+import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.AddressException;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * One observation of the system. Immutable, and built fresh on every call.
@@ -53,6 +57,33 @@ public record InventorySnapshot(
      */
     public record CatalogueEntry(String capability, String kind, String address, List<String> locations,
             String withdrawn, String planned, List<String> routedAs, String runningAs) {}
+
+    /**
+     * The versions running now: each routed address that answers {@code /health} (or runs in-process), and tooling
+     * seen running where the table doesn't route it. This is what the planner may use (only what is observed).
+     */
+    public Set<Address> available() {
+        Set<Address> out = new LinkedHashSet<>();
+        for (Placement p : placements) {
+            if (p.health() != null && p.health().healthy()) {
+                parse(p.address(), out);
+            }
+        }
+        for (CatalogueEntry e : catalogue) {
+            if (e.runningAs() != null) {
+                parse(e.address(), out);
+            }
+        }
+        return out;
+    }
+
+    private static void parse(String address, Set<Address> into) {
+        try {
+            into.add(Address.parse(address));
+        } catch (AddressException e) {
+            // A bad routed address is already reported among the problems; it is simply not available.
+        }
+    }
 
     public InventorySnapshot {
         notReadyBecause = List.copyOf(notReadyBecause);

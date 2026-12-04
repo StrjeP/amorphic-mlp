@@ -1,0 +1,134 @@
+package dev.amorphic.planner;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.amorphic.access.Invoker;
+import dev.amorphic.access.LocalBinding;
+import dev.amorphic.addressing.Address;
+import dev.amorphic.composer.Composer;
+import dev.amorphic.composer.Recipe;
+import dev.amorphic.composer.Router;
+import dev.amorphic.composer.Run;
+import dev.amorphic.envelope.Aspect;
+import dev.amorphic.envelope.Envelope;
+import dev.amorphic.envelope.InstanceRef;
+import dev.amorphic.topology.TopologyLog;
+import java.time.Clock;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+/** A plan becomes a recipe, and the composer runs it. Neutral examples only (a kitchen). */
+class PlanRecipeTest {
+
+    static final Address OUTCOME = Address.parse("pkg:outcome/bread@0.1");
+    static final Address INGREDIENTS = Address.parse("pkg:schema/ingredients@1.0");
+
+    static Recipe recipeFor(String testCase) {
+        Problem problem = ProblemYaml.load(testCase).problem();
+        Plan plan = ((PlanResult.Found) Planner.plan(problem)).plan();
+        return PlanRecipe.of(OUTCOME, INGREDIENTS, "Bread from what is in the cupboard.", problem, plan);
+    }
+
+    @Test
+    void eachStepTakesEachFieldFromWhereItWasLastEnsured() {
+        Recipe recipe = recipeFor("bread.yaml");
+
+        assertThat(recipe.address()).isEqualTo(OUTCOME);
+        assertThat(recipe.input()).isEqualTo(INGREDIENTS);
+        assertThat(recipe.steps()).extracting(Recipe.Step::name).containsExactly("mix", "prove", "bake");
+        assertThat(recipe.step("mix").capability()).hasToString("pkg:amorphic/mix@1.0");
+        assertThat(recipe.step("mix").schema()).hasToString("pkg:schema/mix-request@1.0");
+        assertThat(recipe.step("mix").with())
+                .isEqualTo(Map.of("flour", "input.flour", "water", "input.water", "yeast", "input.yeast"));
+        assertThat(recipe.step("prove").with()).isEqualTo(Map.of("dough", "mix.dough"));
+        // Proved dough comes from prove, not the plain dough mix gave.
+        assertThat(recipe.step("bake").with()).isEqualTo(Map.of("dough", "prove.dough"));
+    }
+
+    @Test
+    void theResultMustComeFromTheLastStep() {
+        assertThatThrownBy(() -> recipeFor("breakfast.yaml"))
+                .hasMessageContaining("a recipe's result is its last step's output")
+                .hasMessageContaining("it comes from an earlier step");
+    }
+
+    @Test
+    void anEmptyPlanIsNoRecipe() {
+        Clause bread = Clause.parse("pkg:schema/bread@1.0");
+        Problem problem = new Problem(Map.of("bread", bread), Set.of(bread), List.of(), Set.of(), "test");
+        Plan plan = ((PlanResult.Found) Planner.plan(problem)).plan();
+        assertThatThrownBy(() -> PlanRecipe.of(OUTCOME, INGREDIENTS, "nothing to do", problem, plan))
+                .hasMessageContaining("no steps");
+    }
+
+    @Test
+    void aPlanThatDoesNotCheckOutIsNoRecipe() {
+        Problem problem = ProblemYaml.load("bread.yaml").problem();
+        Plan skipsProving = new Plan(List.of(problem.action("pkg:amorphic/mix@1.0").orElseThrow(),
+                problem.action("pkg:amorphic/bake@1.0").orElseThrow()), "test");
+        assertThatThrownBy(() -> PlanRecipe.of(OUTCOME, INGREDIENTS, "too quick", problem, skipsProving))
+                .hasMessageContaining("doesn't check out").hasMessageContaining("is proved");
+    }
+
+    // The composer runs the recipe: each step is an invoke, sent the fields the recipe names.
+
+    static final InstanceRef APP = new InstanceRef("kitchen-1", Address.parse("pkg:amorphic/kitchen@1.0"), null);
+
+    static Envelope reply(Envelope request, ObjectNode body) {
+        return Envelope.reply(request, new Aspect(Address.parse("pkg:schema/reply@1.0"), body));
+    }
+
+    final Invoker mix = new LocalBinding(r -> {
+        var in = r.primary().body();
+        var dough = Envelope.body().put("made-of", in.path("flour").asText() + "+" + in.path("water").asText() + "+"
+                + in.path("yeast").asText()).put("state", "mixed");
+        return reply(r, (ObjectNode) Envelope.body().set("dough", dough));
+    });
+
+    final Invoker prove = new LocalBinding(r -> {
+        var dough = ((ObjectNode) r.primary().body().path("dough").deepCopy()).put("state", "proved");
+        return reply(r, (ObjectNode) Envelope.body().set("dough", dough));
+    });
+
+    final Invoker bake = new LocalBinding(r -> {
+        var dough = r.primary().body().path("dough");
+        if (!dough.path("state").asText().equals("proved")) {
+            return Envelope.error(r, "the dough isn't proved");
+        }
+        return reply(r, (ObjectNode) Envelope.body().set("bread",
+                Envelope.body().put("loaf", dough.path("made-of").asText())));
+    });
+
+    Router router() {
+        Map<String, Invoker> kitchen = Map.of("mix", mix, "prove", prove, "bake", bake);
+        return () -> new Router.Routing() {
+            public long generation() {
+                return 1;
+            }
+
+            public Router.Route route(Recipe.Step step) {
+                Address at = step.capability();
+                return Router.Route.of(new Router.Leg("champion", at, "local", null,
+                        new InstanceRef(at.name() + "-1", at, null), false, kitchen.get(at.name())));
+            }
+        };
+    }
+
+    @Test
+    void theComposerRunsTheRecipeAndTheResultIsWhatWasWanted() {
+        Recipe recipe = recipeFor("bread.yaml");
+        Composer composer = new Composer(() -> List.of(recipe), router(), Runnable::run, TopologyLog.inMemory(), APP,
+                Clock.systemUTC());
+
+        Envelope ask = Envelope.request(new Aspect(INGREDIENTS,
+                Envelope.body().put("flour", "rye").put("water", "spring").put("yeast", "wild")), "baker-1");
+        Run run = composer.run(OUTCOME, ask);
+
+        assertThat(run.failed()).as("%s", run.failure()).isFalse();
+        assertThat(run.result().path("bread").path("loaf").asText()).isEqualTo("rye+spring+wild");
+    }
+}

@@ -12,6 +12,8 @@ dependencies {
     api(project(":envelope"))
     // The catalogue keeps the recipes for outcomes (spec 04).
     api(project(":composer"))
+    // A version's contract (requires, ensures) is the planner's type: any version with one is an action.
+    api(project(":planner"))
     api("com.fasterxml.jackson.core:jackson-databind:2.19.2")
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.19.2")
     testImplementation("org.junit.jupiter:junit-jupiter-params")
