@@ -17,10 +17,12 @@ Iteration 1 (built) finds the fewest steps over actions that need and give schem
 5. **A plan may be to build a topology, not only to run on one** (see "Plans and topologies").
 6. **Plans become recipes.** Contracts name their data, so a plan can be turned into a recipe the composer runs.
 7. **Plans are addressed** (4 December 2026), as `pkg:plan/<name>?hash=<sha-256>`, like topologies, and every call a plan's recipe makes names the plan (see "Plans have addresses").
+8. **A system plan is proposed by the governor and approved by a human** (4 December 2026), as address tables are today. One day each step will be scored, and the score will decide whether a human is needed (see "Who carries out a system plan").
+9. **Generated recipes are stored in the catalogue** (4 December 2026), and become approved through visibility controls and evidence, not by a one-off sign-off (see "Generated recipes live in the catalogue").
 
 Made while connecting (4 December 2026), to align with the other items; open to change:
 
-8. **An action is not a kind of its own.** Any catalogued version with a `contract` is an action: a capability is one as soon as its contract is written down. So an action has the capability's address, versions, locations, access, planned and withdrawn, and the inventory already observes it. There is no `pkg:action/...` and no separate `actions:` section.
+10. **An action is not a kind of its own.** Any catalogued version with a `contract` is an action: a capability is one as soon as its contract is written down. So an action has the capability's address, versions, locations, access, planned and withdrawn, and the inventory already observes it. There is no `pkg:action/...` and no separate `actions:` section.
 
 ## Design
 
@@ -90,7 +92,7 @@ When actions are really invoked: the caller checks `requires` before the call, a
 
 A composed action's contract is derived from its parts: it requires what its parts require that no earlier part ensures, and ensures everything its parts ensure. It gets its own address and version, and its own cost.
 
-## Plans and topologies (for discussion)
+## Plans and topologies
 
 Three things describe a piece of work, at different times:
 
@@ -146,12 +148,32 @@ A version in another major is not a departure: the composer refuses the route, s
 
 Departures are evidence like the rest: the app's `EvidenceRecorder` counts them per plan, step and the two versions (and logs each), `/evidence` lists them under `departures`, the inventory's `EvidenceView` carries them, `./demo inventory` prints them, and the governor's holds and proposals name them (`seen`), as they name instances that disagree. They don't move a gate or start a hold by themselves; the rules can use them later. The demo's recipes are written by hand, so nothing departs there yet. One word to watch: the composer already uses "plan" for its routing snapshot per run (one `Routing` per plan); that is the run's routing, not the planner's plan.
 
+### Who carries out a system plan
+
+Decided: **the governor proposes, a human approves**, the same way as address tables today. A system plan (build, deploy, route) is shown to a human with the evidence behind it, and nothing in it runs until they approve. Approval is refused if the system has moved on since the proposal (as a table proposal is refused when the generation changed).
+
+Later, **a score decides whether a human is required.** Each proposed step gets a score from the evidence: how long its versions have agreed in shadow, departures from earlier plans, contract checks at run time, how much it affects (one canary, or every caller), whether it can be undone. Above a threshold the step may go ahead on its own; below it a human approves. Until scoring exists, every step needs a human.
+
+### Generated recipes live in the catalogue
+
+Decided: a recipe the planner makes is **stored in the catalogue**, as a new version of its outcome (for example `pkg:outcome/bread@1.1`, naming its `plan`). It is **approved through visibility controls and evidence**, not by a one-off sign-off: it starts visible to few callers, runs, gathers evidence, and its visibility widens as the evidence earns it.
+
+This follows the path capability versions already take (shadow, canary, champion), one level up:
+
+- **Shadow:** the generated recipe runs beside the current version of the outcome and its result is compared, which the outcome evidence (served result against shadow result) already counts.
+- **Canary, then champion:** it serves some callers, then all, as the evidence holds; departures from its plan count against it.
+- Each widening is a governor proposal a human approves (and later, a score).
+
+The catalogue stays append only: a generated version is never removed, only withdrawn, and its steps and plan don't change once stored. Its visibility does change; that is the one field that moves.
+
 ### Questions
 
 1. ~~Addressing plans~~: done (above).
 2. ~~Plans and recipes~~: plans become recipes (above).
-3. **Who carries out a system plan.** The governor proposes and a human approves, as for tables today; or some steps (deploy a catalogued version) may run without a human.
-4. **Where generated recipes go.** Kept in memory for the run, or offered to the catalogue as a new outcome version (so a human can approve a planned recipe, as for tables).
+3. ~~Who carries out a system plan~~: the governor proposes, a human approves; a score later (above).
+4. ~~Where generated recipes go~~: the catalogue, approved through visibility and evidence (above).
+5. **What visibility is.** Who may ask for an outcome version: by stage (planner only, shadow, canary, everyone), by caller, or both. Whatever it is, the `Resolver` must honour it, so an ordinary request for `pkg:outcome/bread` never picks a version not yet visible to it (today it picks the highest that isn't withdrawn or planned).
+6. **Who writes the catalogue.** The catalogue is edited by hand today. A generated recipe needs a way in: the governor proposes the catalogue edit and a human approves it, or the planner may add versions that start with the narrowest visibility.
 
 ## Later
 
