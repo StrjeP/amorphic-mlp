@@ -7,7 +7,7 @@ import dev.amorphic.governor.Governor;
 import dev.amorphic.governor.RuleGovernor;
 import dev.amorphic.governor.RuleTable;
 import dev.amorphic.governor.TableSink;
-import dev.amorphic.catalogue.KeptCatalogue;
+import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.inventory.Inventory;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -26,7 +26,7 @@ class GovernorConfig {
 
     @Bean
     Governor governor(Inventory inventory, ReloadableRouting routing,
-            KeptCatalogue catalogue, @Value("${amorphic.governor.rules}") String rules) {
+            CatalogueCache catalogue, @Value("${amorphic.governor.rules}") String rules) {
         Path rulesPath = Path.of(rules);
         TableSink sink = (table, source) -> {
             try {

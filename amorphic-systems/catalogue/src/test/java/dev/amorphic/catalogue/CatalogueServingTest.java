@@ -174,7 +174,7 @@ class CatalogueServingTest {
     @Test
     void aKeptCopyIsReadAgainOnlyWhenTheVersionChanges() throws IOException {
         CountingSource source = new CountingSource(catalogue);
-        KeptCatalogue kept = new KeptCatalogue("reader", source, clock);
+        CatalogueCache kept = new CatalogueCache("reader", source, clock);
         assertThat(source.reads).isEqualTo(1);
 
         kept.renew();
@@ -191,7 +191,7 @@ class CatalogueServingTest {
 
     @Test
     void aMissedEventIsPutRightAtTheNextRenewal() throws IOException {
-        KeptCatalogue kept = new KeptCatalogue("reader", catalogue, clock);
+        CatalogueCache kept = new CatalogueCache("reader", catalogue, clock);
         catalogue.unsubscribe(kept); // as if the catalogue restarted and forgot its subscribers
         Files.writeString(store, TWO);
         catalogue.check();
@@ -204,7 +204,7 @@ class CatalogueServingTest {
     @Test
     void aCatalogueThatCannotBeReachedLeavesTheCopyStale() {
         CountingSource source = new CountingSource(catalogue);
-        KeptCatalogue kept = new KeptCatalogue("reader", source, clock);
+        CatalogueCache kept = new CatalogueCache("reader", source, clock);
         String version = kept.copy().version();
 
         source.down = true;
@@ -222,7 +222,7 @@ class CatalogueServingTest {
 
     @Test
     void aKeptCopyReportsTheProblemTheCatalogueReports() throws IOException {
-        KeptCatalogue kept = new KeptCatalogue("reader", catalogue, clock);
+        CatalogueCache kept = new CatalogueCache("reader", catalogue, clock);
         Files.writeString(store, "capabilities: [ nope");
         catalogue.check();
         kept.renew();
@@ -231,7 +231,7 @@ class CatalogueServingTest {
 
     @Test
     void movingIsReadFirstSoAPlaceThatDoesNotAnswerChangesNothing() {
-        KeptCatalogue kept = new KeptCatalogue("reader", catalogue, clock);
+        CatalogueCache kept = new CatalogueCache("reader", catalogue, clock);
         CountingSource elsewhere = new CountingSource(catalogue);
         elsewhere.where = "somewhere else";
         elsewhere.down = true;
@@ -267,7 +267,7 @@ class CatalogueServingTest {
         try {
             String url = "http://localhost:" + server.getAddress().getPort();
             RemoteCatalogue remote = new RemoteCatalogue(CATALOGUE, url);
-            KeptCatalogue kept = new KeptCatalogue("http://reader/events", remote, clock);
+            CatalogueCache kept = new CatalogueCache("http://reader/events", remote, clock);
             assertThat(kept.copy().version()).isEqualTo(catalogue.read().version());
             assertThat(kept.status().where()).isEqualTo("remote at " + url);
             assertThat(catalogue.subscribers()).containsExactly("http://reader/events");

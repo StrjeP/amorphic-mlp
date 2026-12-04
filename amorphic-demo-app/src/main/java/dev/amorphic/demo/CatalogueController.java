@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.CatalogueJson;
-import dev.amorphic.catalogue.KeptCatalogue;
+import dev.amorphic.catalogue.CatalogueCache;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,16 +24,16 @@ class CatalogueController {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    private final KeptCatalogue catalogue;
+    private final CatalogueCache catalogue;
 
-    CatalogueController(KeptCatalogue catalogue) {
+    CatalogueController(CatalogueCache catalogue) {
         this.catalogue = catalogue;
     }
 
     @GetMapping(path = "/catalogue", produces = MediaType.APPLICATION_JSON_VALUE)
     String read() {
         ObjectNode body = CatalogueJson.copy(catalogue.copy());
-        KeptCatalogue.Status s = catalogue.status();
+        CatalogueCache.Status s = catalogue.status();
         ObjectNode status = body.putObject("status");
         status.put("where", s.where());
         status.put("stale", s.stale());

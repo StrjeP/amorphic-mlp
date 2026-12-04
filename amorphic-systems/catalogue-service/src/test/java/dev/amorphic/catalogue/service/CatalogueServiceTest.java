@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.CatalogueJson;
-import dev.amorphic.catalogue.KeptCatalogue;
+import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.catalogue.RemoteCatalogue;
 import java.time.Clock;
 import org.junit.jupiter.api.Test;
@@ -38,7 +38,7 @@ class CatalogueServiceTest {
     @Test
     void aRemoteReaderKeepsACopyAndHoldsALease() {
         RemoteCatalogue remote = new RemoteCatalogue(ADDRESS, "http://localhost:" + port);
-        KeptCatalogue kept = new KeptCatalogue("http://localhost:9/events", remote, Clock.systemUTC());
+        CatalogueCache kept = new CatalogueCache("http://localhost:9/events", remote, Clock.systemUTC());
         assertThat(kept.status().stale()).isFalse();
         assertThat(http.getForObject("/health", String.class)).contains("\"subscribers\":1");
         kept.close();

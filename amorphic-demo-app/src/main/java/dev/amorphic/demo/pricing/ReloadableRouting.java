@@ -2,7 +2,7 @@ package dev.amorphic.demo.pricing;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Catalogue;
-import dev.amorphic.catalogue.KeptCatalogue;
+import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.composer.CompositionException;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.composer.Router;
@@ -85,7 +85,7 @@ public class ReloadableRouting implements Router {
         State current = state.get();
         long next = current == null ? 1 : current.applied().generation() + 1;
         table.checkTooling();
-        KeptCatalogue.Prepared prepared = catalogue == null ? null : catalogue.prepare(table);
+        CatalogueCache.Prepared prepared = catalogue == null ? null : catalogue.prepare(table);
         Catalogue named = prepared == null ? null : prepared.catalogue();
         PricingRoutes pricing = PricingRoutes.resolve(table.capability(CAPABILITY),
                 (address, binding) -> bindings.bind(address, binding, named), random);

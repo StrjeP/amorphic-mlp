@@ -13,7 +13,7 @@ import dev.amorphic.composer.Composer;
 import dev.amorphic.demo.compose.LocalCapabilities;
 import dev.amorphic.demo.compose.Outcomes;
 import dev.amorphic.envelope.InstanceRef;
-import dev.amorphic.catalogue.KeptCatalogue;
+import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.demo.pricing.TableCatalogue;
 import dev.amorphic.inventory.Instances;
 import dev.amorphic.topology.TopologyLog;
@@ -43,7 +43,7 @@ class PricingConfig {
      */
     @Bean
     Instance self(@Value("${amorphic.instance}") String identity, @Value("${amorphic.instances}") String instances,
-            KeptCatalogue catalogue) {
+            CatalogueCache catalogue) {
         if (Instances.load(Path.of(instances)).identity(identity).isEmpty()
                 && !catalogue.catalogue().acceptsUndeclared()) {
             throw new AddressTableException("the app's identity " + identity + " isn't declared in " + instances
@@ -90,7 +90,7 @@ class PricingConfig {
      * so an edit reaches the next plan once the change event has. Comparisons run in the background.
      */
     @Bean
-    Outcomes outcomes(KeptCatalogue catalogue, ReloadableRouting routing, EvidenceRecorder evidence, Instance self,
+    Outcomes outcomes(CatalogueCache catalogue, ReloadableRouting routing, EvidenceRecorder evidence, Instance self,
             TopologyLog topologies) {
         Composer composer = new Composer(() -> catalogue.catalogue().outcomes(), routing,
                 Executors.newVirtualThreadPerTaskExecutor(), topologies, InstanceRef.of(self), Clock.systemUTC());

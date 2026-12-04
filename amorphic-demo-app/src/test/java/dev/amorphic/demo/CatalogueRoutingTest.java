@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.sun.net.httpserver.HttpServer;
 import dev.amorphic.catalogue.CatalogueJson;
 import dev.amorphic.catalogue.FileCatalogue;
-import dev.amorphic.catalogue.KeptCatalogue;
+import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.catalogue.Subscriber;
 import dev.amorphic.inventory.Tooling;
 import java.net.InetSocketAddress;
@@ -48,7 +48,7 @@ class CatalogueRoutingTest {
     MockMvc mvc;
 
     @Autowired
-    KeptCatalogue kept;
+    CatalogueCache kept;
 
     FileCatalogue served;
     HttpServer stub;
