@@ -64,7 +64,10 @@ public class Outcomes {
         return run;
     }
 
-    /** Every pricing call, compared or not, and, if anything was compared, the outcome's shadow result. */
+    /**
+     * Every pricing call, compared or not; if anything was compared, the outcome's shadow result; and, for a recipe
+     * made from a plan, each step served by another version than the plan chose.
+     */
     private void record(String requestId, Run run, Run.Completed done) {
         String topology = done.topology() == null ? null : done.topology().toString();
         for (Run.StepRun s : run.steps()) {
@@ -78,6 +81,11 @@ public class Outcomes {
         if (done.compared()) {
             evidence.outcome(new EvidenceRecorder.OutcomeCall(run.generation(), clock.instant(), requestId,
                     run.recipe().address().toString(), run.result(), done.shadowResult(), done.shadowError(), topology));
+        }
+        for (Run.Departure d : done.departures()) {
+            evidence.departure(new EvidenceRecorder.DepartureCall(run.generation(), clock.instant(), requestId,
+                    run.recipe().plan().toString(), run.recipe().address().toString(), d.step(), d.planned().toString(),
+                    d.resolved().toString(), d.role(), topology));
         }
     }
 

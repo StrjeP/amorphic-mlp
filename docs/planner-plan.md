@@ -144,7 +144,7 @@ Each run of a planned recipe says whether it followed its plan (`Run.Completed.f
 
 A version in another major is not a departure: the composer refuses the route, since it might not keep the contract.
 
-Still to do: departures reach the composer's caller on `Completed`, but not yet the evidence the inventory and governor read. The demo's recipes are written by hand, so nothing departs there yet. One word to watch: the composer already uses "plan" for its routing snapshot per run (one `Routing` per plan); that is the run's routing, not the planner's plan.
+Departures are evidence like the rest: the app's `EvidenceRecorder` counts them per plan, step and the two versions (and logs each), `/evidence` lists them under `departures`, the inventory's `EvidenceView` carries them, `./demo inventory` prints them, and the governor's holds and proposals name them (`seen`), as they name instances that disagree. They don't move a gate or start a hold by themselves; the rules can use them later. The demo's recipes are written by hand, so nothing departs there yet. One word to watch: the composer already uses "plan" for its routing snapshot per run (one `Routing` per plan); that is the run's routing, not the planner's plan.
 
 ### Questions
 

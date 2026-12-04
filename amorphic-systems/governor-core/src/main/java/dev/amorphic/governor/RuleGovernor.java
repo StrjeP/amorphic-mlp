@@ -251,7 +251,7 @@ public final class RuleGovernor implements Governor {
 
         /**
          * Each comparison that has mismatched, naming the instances compared and the topology it was last seen on,
-         * then each outcome whose shadow result differed, with the two results.
+         * then each outcome whose shadow result differed, with the two results, then each departure from a plan.
          */
         List<String> mismatchDetails() {
             List<String> details = new ArrayList<>();
@@ -263,6 +263,7 @@ public final class RuleGovernor implements Governor {
                     .map(o -> "outcome " + o.outcome() + ": the shadow's result differed in " + o.mismatches() + " of "
                             + o.total() + describe(o.lastMismatch()))
                     .forEach(details::add);
+            evidence.departures().stream().map(EvidenceView.Departure::describe).forEach(details::add);
             return details;
         }
 

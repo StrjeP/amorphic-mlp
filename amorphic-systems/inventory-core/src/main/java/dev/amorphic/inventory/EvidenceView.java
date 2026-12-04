@@ -5,11 +5,12 @@ import java.util.List;
 
 /**
  * The app's evidence counters for one address table generation, in the shapes the app records them: each comparison
- * names the two instances compared and the topology it was last seen on (spec 03), and each outcome counts its served
- * result against its shadow result (spec 04).
+ * names the two instances compared and the topology it was last seen on (spec 03), each outcome counts its served
+ * result against its shadow result (spec 04), and each departure counts the runs of a planned recipe whose step was
+ * served by another version than its plan chose.
  */
 public record EvidenceView(long generation, List<Served> served, List<Comparison> comparisons,
-        List<Outcome> outcomes) {
+        List<Outcome> outcomes, List<Departure> departures) {
 
     public record Served(String address, String binding, long total) {}
 
@@ -57,10 +58,34 @@ public record EvidenceView(long generation, List<Served> served, List<Comparison
      */
     public record OutcomeMismatch(JsonNode served, JsonNode shadow, String shadowError, String topology) {}
 
+    /**
+     * Runs of a planned recipe in which {@code step} was served by {@code resolved} (as {@code role}: champion or
+     * canary) though the plan chose {@code planned}. Within the step's major, so the contract held, but not what was
+     * intended: the routing has moved on since the plan was made, or a canary took the call.
+     *
+     * @param plan     the plan's address ({@code pkg:plan/<name>?hash=...})
+     * @param topology the topology of the latest such run, or null
+     */
+    public record Departure(String plan, String outcome, String step, String planned, String resolved, String role,
+            long total, String topology) {
+
+        /** In words, for holds and proposals. */
+        public String describe() {
+            return "plan " + plan + " (" + outcome + "): step " + step + " was served by " + resolved + " as " + role
+                    + ", not the planned " + planned + ", in " + total + (total == 1 ? " run" : " runs")
+                    + (topology == null ? "" : ", last on " + topology);
+        }
+    }
+
     public EvidenceView {
         served = List.copyOf(served);
         comparisons = List.copyOf(comparisons);
         outcomes = outcomes == null ? List.of() : List.copyOf(outcomes);
+        departures = departures == null ? List.of() : List.copyOf(departures);
+    }
+
+    public EvidenceView(long generation, List<Served> served, List<Comparison> comparisons, List<Outcome> outcomes) {
+        this(generation, served, comparisons, outcomes, List.of());
     }
 
     public EvidenceView(long generation, List<Served> served, List<Comparison> comparisons) {

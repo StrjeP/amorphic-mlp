@@ -152,6 +152,19 @@ class RuleGovernorTest {
     }
 
     @Test
+    void aHoldNamesADepartureFromAPlan() throws Exception {
+        table.set(stage(stageFile("1b"), 3));
+        String plan = "pkg:plan/quote?hash=def456";
+        evidence.set(new EvidenceView(3, List.of(new EvidenceView.Served(PY, "remote", 200)),
+                List.of(new EvidenceView.Comparison(PY, J21, 16, 4, 12, 4)), List.of(),
+                List.of(new EvidenceView.Departure(plan, "pkg:outcome/quote@1.0", "convert", J20, J21, "champion", 2,
+                        "pkg:topology/quote?hash=abc123"))));
+        assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.Holding.class, h -> assertThat(h.details())
+                .contains("plan " + plan + " (pkg:outcome/quote@1.0): step convert was served by " + J21
+                        + " as champion, not the planned " + J20 + ", in 2 runs, last on pkg:topology/quote?hash=abc123"));
+    }
+
+    @Test
     void stage2AtTenPercentRaisesTheCanaryToFifty() throws Exception {
         table.set(stage(stageFile("2"), 4));
         evidence.set(compared(4, J21, PY, 150, 0));
