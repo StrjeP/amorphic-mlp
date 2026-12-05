@@ -69,10 +69,15 @@ public record Run(Envelope request, Recipe recipe, long generation, Envelope rep
      * it).
      */
     public record Completed(Address topology, JsonNode shadowResult, String shadowError, List<Call> shadowCalls,
-            List<Departure> departures) {
+            List<Departure> departures, RecipeShadow recipeShadow) {
 
         public Completed(Address topology, JsonNode shadowResult, String shadowError, List<Call> shadowCalls) {
-            this(topology, shadowResult, shadowError, shadowCalls, List.of());
+            this(topology, shadowResult, shadowError, shadowCalls, List.of(), null);
+        }
+
+        public Completed(Address topology, JsonNode shadowResult, String shadowError, List<Call> shadowCalls,
+                List<Departure> departures) {
+            this(topology, shadowResult, shadowError, shadowCalls, departures, null);
         }
 
         public Completed {
@@ -86,6 +91,18 @@ public record Run(Envelope request, Recipe recipe, long generation, Envelope rep
         /** Whether every step was served by the version its plan chose. True for a recipe without a plan. */
         public boolean followedPlan() {
             return departures.isEmpty();
+        }
+    }
+
+    /**
+     * A shadow recipe run beside the served one (spec 04, section 10): {@code run} is its plan (its own request,
+     * caused by the outcome request), and {@code result} what the outcome would have been on it, or {@code error} why
+     * it gave none. {@code completed} is its own recording: its topology and its departures from its plan.
+     */
+    public record RecipeShadow(Recipe recipe, Run run, JsonNode result, String error, Completed completed) {
+
+        public boolean ok() {
+            return error == null;
         }
     }
 

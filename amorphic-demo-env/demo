@@ -545,6 +545,24 @@ cmd_plan() {
     end' <<<"$out"
 }
 
+# Widens a recipe in the workshop to a stage, by hand: a change appended to the app's workshop (.run/records/
+# workshop.yaml), which the app reads within a second. At shadow, it runs beside the published recipe on every request.
+cmd_widen() {
+  [[ $# -eq 2 ]] || die "usage: ./demo widen <outcome@version> <stage>, e.g. ./demo widen quote@1.1 shadow"
+  local what="$1" stage="$2" store="$RUN_DIR/records/workshop.yaml"
+  [[ "$what" == pkg:* ]] || what="pkg:outcome/$what"
+  case "$stage" in shadow|canary|everyone) ;; *) die "a stage to widen to: shadow, canary or everyone" ;; esac
+  [[ -f "$store" ]] || die "no workshop yet: bring up a stage first"
+  grep -q "^  - entry: $what\$" "$store" || die "$what isn't in the workshop (see ./demo plan)"
+  printf '\n  - entry: %s\n    note: "Widened to %s by hand (./demo widen)."\n    visibility: { stage: %s }\n' \
+    "$what" "$stage" "$stage" >> "$store"
+  say "Widened $what to $stage in the workshop"
+  sleep 2
+  local problem
+  problem="$(curl -fsS "$APP_URL/inventory" | jq -r '.problems[]? | select(test("catalogue"))')"
+  [[ -z "$problem" ]] || echo "$problem"
+}
+
 cmd_status() {
   if [[ -f "$RUN_DIR/stage" ]]; then
     local stage
@@ -588,7 +606,8 @@ cmd_inventory() {
     def side(a; i): if i then "\(i)" else a end;
     (.evidence.comparisons[] | "  compared \(side(.served; .instances.served)) with \(side(.shadow; .instances.shadow)): " +
       "\(.total) calls, \(.mismatches) mismatches" + (if .topology then "\n    on \(.topology)" else "" end)),
-    ((.evidence.outcomes // [])[] | "  outcome \(.outcome): \(.total) served, the shadow'"'"'s result differed in \(.mismatches)"),
+    ((.evidence.outcomes // [])[] | "  outcome \(.outcome)" + (if .against then " against the recipe \(.against)" else "" end) +
+      ": \(.total) served, the shadow'"'"'s result differed in \(.mismatches)"),
     ((.evidence.departures // [])[] | "  departed from plan \(.plan[0:30])…: step \(.step) served by \(.resolved), not the planned \(.planned), in \(.total) runs"),
     (if .catalogueCache then "Catalogue cache: version \(.catalogueCache.version[0:15]), \(.catalogueCache.where)" +
       (if .catalogueCache.stale then ", STALE since \(.catalogueCache.staleSince)" else ", up to date" end) +
@@ -626,6 +645,7 @@ Usage: ./demo <command> [args]
   evidence                  Show the app's /evidence summary.
   inventory [--json]        Observe the system now: routing, /health of each address, readiness, catalogue.
   plan <problem>            Ask the planner for a plan (problems.yaml), and add the recipe it makes to the workshop.
+  widen <outcome@v> <stage> Widen a recipe in the workshop by hand (shadow: run it beside the published one).
   propose                   Ask the governor for the next address table, with the rule and evidence behind it.
   approve [id]              Approve a proposal (default: the last one). Starts what it needs, then applies it live.
   tooling <local|remote> [catalogue|inventory|governor]
@@ -650,6 +670,7 @@ main() {
     quote)    cmd_quote "$@" ;;
     report)   cmd_report "$@" ;;
     plan)     cmd_plan "$@" ;;
+    widen)    cmd_widen "$@" ;;
     tour)     exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
     traffic)  exec "$ENV_DIR/scripts/traffic.sh" "$@" ;;
     evidence) curl -fsS "$APP_URL/evidence" | jq . ;;

@@ -44,11 +44,23 @@ public record EvidenceView(long generation, List<Served> served, List<Comparison
      * One outcome's served results against the results the shadow would have given.
      *
      * @param lastMismatch the latest time they differed, or null if they never have
+     * @param against      the shadow recipe compared, a newer recipe for the same outcome being proved (spec 04, section
+     *                     10); null when the comparison was of a step's versions within one recipe
      */
-    public record Outcome(String outcome, long total, long matches, long mismatches, OutcomeMismatch lastMismatch) {
+    public record Outcome(String outcome, long total, long matches, long mismatches, OutcomeMismatch lastMismatch,
+            String against) {
+
+        public Outcome(String outcome, long total, long matches, long mismatches, OutcomeMismatch lastMismatch) {
+            this(outcome, total, matches, mismatches, lastMismatch, null);
+        }
 
         public Outcome(String outcome, long total, long matches, long mismatches) {
-            this(outcome, total, matches, mismatches, null);
+            this(outcome, total, matches, mismatches, null, null);
+        }
+
+        /** "outcome quote@1.0", or "outcome quote@1.0 against quote@1.1". */
+        public String describe() {
+            return "outcome " + outcome + (against == null ? "" : " against the recipe " + against);
         }
     }
 

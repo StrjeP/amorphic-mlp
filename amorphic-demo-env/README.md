@@ -545,6 +545,8 @@ Everything asks the catalogue what exists: routing (which versions there are, wh
 - **A second catalogue: the workshop.** `catalogue.yaml` is the published catalogue (`pkg:catalogue/published`): what is in it may be routed and offered. `workshop.yaml` is a private one (`pkg:catalogue/workshop`) where new versions and recipes are tried first, with the same rules (a log, append only, the same models). The published catalogue has an entry for the workshop with a `link`: it covers `pkg:amorphic/pricing-calc` and every outcome, for the caller `planner` (to serve or anything else), and for anyone asking only to compare (`uses: [shadow]`). When a lookup like that comes, the answer carries a referral, and the app asks the workshop too and puts the answers together, choosing again over both. Anyone asking to serve gets the published answer alone, so nothing in the workshop ever answers a caller. Tooling (the inventory, the governor) is always referred, so the inventory lists the workshop's planned `pricing-calc@2.2`, marked "(from pkg:catalogue/workshop)". The link names the workshop, not where it runs: the app knows that (in-process, for now). The app subscribes to every catalogue it reads from, so a change to the workshop reaches it like any other.
 - **The planner writes to the workshop.** `./demo plan quote` asks the planner for a plan for a problem in `problems.yaml` (what is held, what is wanted, in the terms of the contracts `pricing-calc`'s versions now carry), over the catalogue and what is running. It turns the plan into a recipe and adds it to the workshop as the next version of the outcome (`pkg:outcome/quote@1.1`), visible only to the planner and naming its plan. Only the planner may add to the workshop; the published catalogue takes no additions (it is edited by hand). An addition is checked by the same rules as a hand edit, and the same plan again adds nothing. Because the workshop is written to, the app works on a copy, `.run/records/workshop.yaml`, made from `workshop.yaml` when a stage first comes up and kept until `./demo down`. Running a workshop recipe in shadow, and publishing it, come next.
 
+- **A workshop recipe runs in shadow.** The planner's recipe starts private to it. `./demo widen quote@1.1 shadow` widens it by hand: a change appended to the app's workshop setting `visibility: { stage: shadow }`. From then on, for every quote the composer asks for the outcome twice, to serve and to compare (callers ask for `pkg:outcome/quote@1.*`, a major). To serve it gets the published `quote@1.0`; to compare, the link refers it to the workshop too, and it gets `quote@1.1`. Once 1.0 has answered, 1.1 runs in the background on the same input, as a plan of its own (its own request and topology, naming its plan), and its result is counted against the answer the caller got, never returned. The governor proposing that widening, and publishing, come next.
+
 ### Captured run: the planner adds a recipe (2026-12-05)
 
 At stage 4:
@@ -573,6 +575,24 @@ Catalogue cache: version 32, in-process, from catalogue.yaml, up to date
 ```
 
 At stage 1, where Python 1.0 and Java 2.1 both run, the planner chose Python 1.0 (every plan is one step, and the planner counts only steps for now), a different plan, and added it as `pkg:outcome/quote@1.2`.
+
+### Captured run: the planner's recipe in shadow (2026-12-05)
+
+At stage 4, after `./demo plan quote`:
+
+```text
+$ ./demo widen quote@1.1 shadow
+Widened pkg:outcome/quote@1.1 to shadow in the workshop
+```
+
+Then 20 quotes (`./demo quote 100`), each still answered by the published recipe:
+
+```text
+$ ./demo inventory
+...
+Evidence: 22 calls served in generation 1 (ready needs 100)
+  outcome pkg:outcome/quote@1.0 against the recipe pkg:outcome/quote@1.1: 20 served, the shadow's result differed in 0
+```
 
 ### Captured run: the workshop (2026-12-05)
 

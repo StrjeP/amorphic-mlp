@@ -260,7 +260,7 @@ public final class RuleGovernor implements Governor {
                             + (c.topology() == null ? "" : ", last seen on " + c.topology()))
                     .forEach(details::add);
             evidence.outcomes().stream().filter(o -> o.mismatches() > 0)
-                    .map(o -> "outcome " + o.outcome() + ": the shadow's result differed in " + o.mismatches() + " of "
+                    .map(o -> o.describe() + ": the shadow's result differed in " + o.mismatches() + " of "
                             + o.total() + describe(o.lastMismatch()))
                     .forEach(details::add);
             evidence.departures().stream().map(EvidenceView.Departure::describe).forEach(details::add);
