@@ -106,6 +106,28 @@ public final class RemoteCatalogue implements CatalogueSource {
         }
     }
 
+    /** {@code POST /changes}: the catalogue service appends it if it takes changes from {@code writer} (section 42). */
+    @Override
+    public FileCatalogue.Appended append(String writer, Address entry,
+            java.util.Map<String, com.fasterxml.jackson.databind.JsonNode> aspects, String note) {
+        String body = CatalogueJson.change(writer, entry, aspects, note).toString();
+        try {
+            HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create(url + "/changes")).timeout(TIMEOUT)
+                    .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            // 409 is a refusal, with its reason; anything else unexpected is the catalogue failing to answer.
+            if (r.statusCode() == 200 || r.statusCode() == 409) {
+                return CatalogueJson.readAppended(r.body());
+            }
+            return new FileCatalogue.Refused("the catalogue at " + url + " answered " + r.statusCode());
+        } catch (IOException e) {
+            return new FileCatalogue.Refused("the catalogue at " + url + " can't be reached: " + why(e));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new FileCatalogue.Refused("interrupted reaching the catalogue at " + url);
+        }
+    }
+
     private static String why(IOException e) {
         if (e instanceof java.net.ConnectException) {
             return "connection refused or host not found";

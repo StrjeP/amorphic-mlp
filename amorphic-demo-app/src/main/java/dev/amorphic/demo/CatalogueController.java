@@ -26,9 +26,31 @@ class CatalogueController {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final CatalogueCache catalogue;
+    private final CatalogueWriter writer;
 
-    CatalogueController(CatalogueCache catalogue) {
+    CatalogueController(CatalogueCache catalogue, CatalogueWriter writer) {
         this.catalogue = catalogue;
+        this.writer = writer;
+    }
+
+    /**
+     * {@code POST /admin/catalogue/changes}: a change the governor service had approved, appended as the governor to the
+     * catalogue named (spec 05, section 42). Body {@code {catalogue, entry, note, aspects}}; answers {@code {added,
+     * version}} or, with 409, {@code {added: false, reason}}.
+     */
+    @PostMapping(path = "/admin/catalogue/changes", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> append(@RequestBody String body) throws Exception {
+        JsonNode n = JSON.readTree(body);
+        java.util.Map<String, JsonNode> aspects = new java.util.LinkedHashMap<>();
+        n.path("aspects").properties().forEach(e -> aspects.put(e.getKey(), e.getValue()));
+        ObjectNode out = JSON.createObjectNode();
+        return switch (writer.append(n.path("catalogue").asText(), n.path("entry").asText(), aspects,
+                n.path("note").asText(null))) {
+            case dev.amorphic.governor.CatalogueSink.Accepted a ->
+                    ResponseEntity.ok(out.put("added", true).put("version", a.version()).toString());
+            case dev.amorphic.governor.CatalogueSink.Refused r ->
+                    ResponseEntity.status(409).body(out.put("added", false).put("reason", r.reason()).toString());
+        };
     }
 
     @GetMapping(path = "/catalogue", produces = MediaType.APPLICATION_JSON_VALUE)

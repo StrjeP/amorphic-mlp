@@ -29,8 +29,11 @@ public class CatalogueServiceApplication {
 
     @Bean(destroyMethod = "close")
     FileCatalogue catalogue(@Value("${amorphic.catalogue.store}") String store,
-            @Value("${amorphic.catalogue.name}") String name) {
+            @Value("${amorphic.catalogue.name}") String name,
+            @Value("${amorphic.catalogue.writers:}") java.util.List<String> writers) {
         return new FileCatalogue(Path.of(store), Address.parse(name), Clock.systemUTC(),
-                Executors.newVirtualThreadPerTaskExecutor()).start(Duration.ofSeconds(1));
+                Executors.newVirtualThreadPerTaskExecutor())
+                .writers(writers.stream().filter(w -> !w.isBlank()).collect(java.util.stream.Collectors.toSet()))
+                .start(Duration.ofSeconds(1));
     }
 }

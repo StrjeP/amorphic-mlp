@@ -13,9 +13,13 @@ import java.util.Set;
 public record RuleTable(List<Rule> rules) {
 
     static final Set<String> SITUATIONS = Set.of("shadow-withdrawn", "mismatch", "champion-alone-newer",
-            "shadow-newer", "canary-below", "canary-at-least", "shadow-older", "champion-alone-remote");
+            "shadow-newer", "canary-below", "canary-at-least", "shadow-older", "champion-alone-remote",
+            // A recipe in the workshop, made from a plan and newer than the one serving (spec 05, section 41).
+            "recipe-mismatch", "recipe-private", "recipe-shadow");
     static final Set<String> PROPOSALS = Set.of("shadow-newest", "hold", "canary", "promote", "drop-shadow",
-            "fold-in");
+            "fold-in", "widen-to-shadow", "publish");
+    /** The situations about a recipe; the rest are about a capability's versions. */
+    static final Set<String> RECIPE_SITUATIONS = Set.of("recipe-mismatch", "recipe-private", "recipe-shadow");
 
     /**
      * @param gate   minimum consecutive matches (with zero mismatches) before the rule may propose; null for none

@@ -11,7 +11,7 @@ import java.util.Optional;
  */
 public interface Governor {
 
-    /** Looks at the system now and proposes the next address table, if a rule says so. */
+    /** Looks at the system now and proposes the next address table, or a change to a recipe, if a rule says so. */
     ProposeResult propose(Duration timeout);
 
     /** Applies a proposal a human has approved, if the system hasn't moved on since. */
@@ -36,7 +36,10 @@ public interface Governor {
     /** The governor couldn't look at the system (inventory, catalogue or rules unavailable). */
     record Unavailable(String reason) implements ProposeResult {}
 
-    sealed interface ApproveResult permits Applied, NeedsRebuild, Rejected {}
+    sealed interface ApproveResult permits Applied, Changed, NeedsRebuild, Rejected {}
+
+    /** A catalogue change appended: {@code catalogue} (its name) is now at {@code version}. */
+    record Changed(String catalogue, String version, Proposal proposal) implements ApproveResult {}
 
     /** Applied without a restart: the address table is now at {@code generation}. */
     record Applied(long generation, Proposal proposal) implements ApproveResult {}

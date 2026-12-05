@@ -316,9 +316,10 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         return out;
     }
 
-    /** The capabilities and tooling of {@code whole}, without its outcomes and schemas (spec 05, section 11). */
+    /** The capabilities, tooling and outcomes of {@code whole}, without its schemas (spec 05, sections 11 and 43). */
     public static Catalogue listingOf(Catalogue whole) {
-        return new Catalogue(whole.capabilities(), List.of(), List.of(), whole.acceptUndeclared());
+        // Outcomes too, since pass 7: the governor proposes moving recipes as well as versions (section 43).
+        return new Catalogue(whole.capabilities(), whole.outcomes(), List.of(), whole.acceptUndeclared());
     }
 
     /** Every catalogued version with a contract, as the planner sees it: the actions a plan can be made of. */

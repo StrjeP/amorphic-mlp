@@ -5,7 +5,7 @@
 set -euo pipefail
 
 ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_URL="${APP_URL:-http://localhost:8080}"
+APP_URL="${APP_URL:-http://localhost:${APP_PORT:-8080}}"
 DEMO="$ENV_DIR/demo"
 RUN_DIR="$ENV_DIR/.run"
 LOG="$RUN_DIR/tour.log"

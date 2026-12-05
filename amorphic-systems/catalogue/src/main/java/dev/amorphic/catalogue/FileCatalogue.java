@@ -248,6 +248,7 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
      * when it is refused: a writer not named, a store that is already reporting a problem, or a change the rules
      * refuse (its model, its schemas, a contract changed).
      */
+    @Override
     public synchronized Appended append(String writer, Address entry, Map<String, com.fasterxml.jackson.databind.JsonNode> aspects,
             String note) {
         if (!writers.contains(writer)) {

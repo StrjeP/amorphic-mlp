@@ -8,6 +8,9 @@ amorphic:
     name: pkg:catalogue/published
     # The store: overridden in Docker by AMORPHIC_CATALOGUE_STORE=/env/catalogue.yaml
     store: ../../amorphic-demo-env/catalogue.yaml
+    # Who may append changes (POST /changes, spec 05 section 42), comma-separated. None by default: the store is
+    # edited by hand. Docker: AMORPHIC_CATALOGUE_WRITERS=governor, so an approved publication can be written.
+    writers: ""
   # The identity this instance was declared with (instances.yaml). Docker: AMORPHIC_INSTANCE.
   instance: ""
 spring:

@@ -543,9 +543,11 @@ Everything asks the catalogue what exists: routing (which versions there are, wh
 - **If it can't be reached**, the app carries on with the answers it holds and marks its cache stale. Quotes and reports keep working; the inventory isn't ready until the catalogue answers again.
 
 - **A second catalogue: the workshop.** `catalogue.yaml` is the published catalogue (`pkg:catalogue/published`): what is in it may be routed and offered. `workshop.yaml` is a private one (`pkg:catalogue/workshop`) where new versions and recipes are tried first, with the same rules (a log, append only, the same models). The published catalogue has an entry for the workshop with a `link`: it covers `pkg:amorphic/pricing-calc` and every outcome, for the caller `planner` (to serve or anything else), and for anyone asking only to compare (`uses: [shadow]`). When a lookup like that comes, the answer carries a referral, and the app asks the workshop too and puts the answers together, choosing again over both. Anyone asking to serve gets the published answer alone, so nothing in the workshop ever answers a caller. Tooling (the inventory, the governor) is always referred, so the inventory lists the workshop's planned `pricing-calc@2.2`, marked "(from pkg:catalogue/workshop)". The link names the workshop, not where it runs: the app knows that (in-process, for now). The app subscribes to every catalogue it reads from, so a change to the workshop reaches it like any other.
-- **The planner writes to the workshop.** `./demo plan quote` asks the planner for a plan for a problem in `problems.yaml` (what is held, what is wanted, in the terms of the contracts `pricing-calc`'s versions now carry), over the catalogue and what is running. It turns the plan into a recipe and adds it to the workshop as the next version of the outcome (`pkg:outcome/quote@1.1`), visible only to the planner and naming its plan. Only the planner may add to the workshop; the published catalogue takes no additions (it is edited by hand). An addition is checked by the same rules as a hand edit, and the same plan again adds nothing. Because the workshop is written to, the app works on a copy, `.run/records/workshop.yaml`, made from `workshop.yaml` when a stage first comes up and kept until `./demo down`. Running a workshop recipe in shadow, and publishing it, come next.
+- **The planner writes to the workshop.** `./demo plan quote` asks the planner for a plan for a problem in `problems.yaml` (what is held, what is wanted, in the terms of the contracts `pricing-calc`'s versions now carry), over the catalogue and what is running. It turns the plan into a recipe and adds it to the workshop as the next version of the outcome (`pkg:outcome/quote@1.1`), visible only to the planner and naming its plan. Only the planner and the governor may add to the workshop, and only the governor to the published catalogue, on a human's approval. An addition is checked by the same rules as a hand edit, and the same plan again adds nothing. Because both catalogues are written to, the app and the catalogue service work on copies, `.run/records/workshop.yaml` and `.run/records/catalogue.yaml` (with its `schemas/`), made when a stage first comes up and kept until `./demo down`. Edit those copies by hand to see a change reach the app.
 
-- **A workshop recipe runs in shadow.** The planner's recipe starts private to it. `./demo widen quote@1.1 shadow` widens it by hand: a change appended to the app's workshop setting `visibility: { stage: shadow }`. From then on, for every quote the composer asks for the outcome twice, to serve and to compare (callers ask for `pkg:outcome/quote@1.*`, a major). To serve it gets the published `quote@1.0`; to compare, the link refers it to the workshop too, and it gets `quote@1.1`. Once 1.0 has answered, 1.1 runs in the background on the same input, as a plan of its own (its own request and topology, naming its plan), and its result is counted against the answer the caller got, never returned. The governor proposing that widening, and publishing, come next.
+- **A workshop recipe runs in shadow.** The planner's recipe starts private to it. Widening it to shadow is a change appended to the workshop setting `visibility: { stage: shadow }`: the governor proposes it (below), or `./demo widen quote@1.1 shadow` makes it by hand. From then on, for every quote the composer asks for the outcome twice, to serve and to compare (callers ask for `pkg:outcome/quote@1.*`, a major). To serve it gets the published `quote@1.0`; to compare, the link refers it to the workshop too, and it gets `quote@1.1`. Once 1.0 has answered, 1.1 runs in the background on the same input, as a plan of its own (its own request and topology, naming its plan), and its result is counted against the answer the caller got, never returned.
+
+- **The governor proposes widening and publishing; a human approves each.** Once no version of a capability needs moving, the governor looks at the recipes the planner made in the workshop, each newer than the recipe serving its outcome, with three rules in `governor-rules.yaml`. A recipe still private to the planner: propose widening it to shadow (`shadow-new-recipe`). A recipe in shadow whose results have matched the served recipe's on 100 requests, none differing: propose publishing it (`publish-recipe`). Any differing: hold (`hold-recipe-on-mismatch`). A proposal like this changes a catalogue, not the address table. Approving the widening appends it to the workshop; approving the publication appends the recipe to the published catalogue (where the table puts it: in the app, or on the catalogue service through `POST /changes`) for everyone, and from then on callers asking for `quote@1.*` are served it. Before appending, the governor checks the recipe is still where it was when proposed.
 
 ### Captured run: the planner adds a recipe (2026-12-05)
 
@@ -575,6 +577,53 @@ Catalogue cache: version 32, in-process, from catalogue.yaml, up to date
 ```
 
 At stage 1, where Python 1.0 and Java 2.1 both run, the planner chose Python 1.0 (every plan is one step, and the planner counts only steps for now), a different plan, and added it as `pkg:outcome/quote@1.2`.
+
+### Captured run: the governor publishes the planner's recipe (2026-12-05)
+
+At stage 4, after `./demo plan quote` and 120 quotes (the inventory needs 100 calls before the governor looks):
+
+```text
+$ ./demo propose
+Proposal g1-shadow-new-recipe-quote
+  rule:      shadow-new-recipe
+  why:       The planner made a newer recipe in the workshop. Run it beside the published one to gather evidence, without serving it.
+
+Proposed change to pkg:catalogue/workshop:
+  widen pkg:outcome/quote@1.1 to shadow in pkg:catalogue/workshop: it runs beside pkg:outcome/quote@1.0 on every request, never serving
+  appends:   entry pkg:outcome/quote@1.1, setting visibility
+
+Nothing changes until a human approves it:  ./demo approve g1-shadow-new-recipe-quote
+
+$ ./demo approve
+Approving g1-shadow-new-recipe-quote
+Changed pkg:catalogue/workshop, now at version 4: widen pkg:outcome/quote@1.1 to shadow in pkg:catalogue/workshop: it runs beside pkg:outcome/quote@1.0 on every request, never serving
+
+$ ./demo propose
+Waiting: the governor won't propose yet
+  - rule publish-recipe needs 100 results from pkg:outcome/quote@1.1 in shadow matching pkg:outcome/quote@1.0's, with none differing; 0 so far
+```
+
+After `./demo traffic --requests 120`:
+
+```text
+$ ./demo propose
+Proposal g1-publish-recipe-quote
+  rule:      publish-recipe
+  why:       The planner's recipe has matched the published one on enough requests. Publish it, so it serves.
+  evidence:  120 results from pkg:outcome/quote@1.1 matched pkg:outcome/quote@1.0's, 0 differed (rule needs 100)
+
+Proposed change to pkg:catalogue/published:
+  publish pkg:outcome/quote@1.1 in pkg:catalogue/published for everyone: callers asking for quote@1.* are served it instead of pkg:outcome/quote@1.0
+  appends:   entry pkg:outcome/quote@1.1, setting about, recipe, visibility, plan
+
+Nothing changes until a human approves it:  ./demo approve g1-publish-recipe-quote
+
+$ ./demo approve
+Approving g1-publish-recipe-quote
+Changed pkg:catalogue/published, now at version 33: publish pkg:outcome/quote@1.1 in pkg:catalogue/published for everyone: callers asking for quote@1.* are served it instead of pkg:outcome/quote@1.0
+```
+
+`.run/records/catalogue.yaml` ended with change 33, `entry: pkg:outcome/quote@1.1` at `visibility: { stage: everyone }` with its plan. The quotes after it were served by the planner's recipe: every call record named `pkg:plan/quote?hash=77beb81c…` (before, the served calls named no plan and the shadow's did). `./demo propose` then had nothing to do.
 
 ### Captured run: the planner's recipe in shadow (2026-12-05)
 

@@ -34,7 +34,9 @@ class CatalogueServiceTest {
         var listing = CatalogueJson.readListing(http.getForObject("/listing", String.class));
         assertThat(listing.address()).isEqualTo(NAME);
         assertThat(listing.catalogue().capabilities()).containsKey("catalogue");
-        assertThat(listing.catalogue().outcomes()).isEmpty();
+        assertThat(listing.catalogue().outcomes()).extracting(r -> r.address().toString())
+                .contains("pkg:outcome/quote@1.0");
+        assertThat(listing.catalogue().schemas()).isEmpty();
         var answer = CatalogueJson.readAnswer(http.getForObject("/lookup?address={a}", String.class,
                 "pkg:outcome/quote"));
         assertThat(answer.chosen()).hasToString("pkg:outcome/quote@1.0");
@@ -54,6 +56,14 @@ class CatalogueServiceTest {
         assertThat(http.getForObject("/health", String.class)).contains("\"subscribers\":1");
         kept.close();
         assertThat(http.getForObject("/health", String.class)).contains("\"subscribers\":0");
+    }
+
+    @Test
+    void takesNoChangesByDefault() {
+        var r = new RemoteCatalogue(NAME, "http://localhost:" + port).append("governor",
+                Address.parse("pkg:outcome/quote@1.1"), java.util.Map.of(), null);
+        assertThat(r).isInstanceOf(dev.amorphic.catalogue.FileCatalogue.Refused.class);
+        assertThat(((dev.amorphic.catalogue.FileCatalogue.Refused) r).reason()).contains("governor");
     }
 
     @Test

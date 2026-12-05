@@ -2,7 +2,11 @@ package dev.amorphic.governor;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Version;
+import dev.amorphic.addressing.Visibility;
 import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.PlannedRecipes;
+import dev.amorphic.composer.Recipe;
+import dev.amorphic.inventory.CatalogueView;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.InventorySnapshot;
@@ -19,24 +23,37 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
- * Applies the rule table to what the inventory observes and proposes the next address table.
- * Proposals are held in memory until a human approves one; nothing is persisted.
+ * Applies the rule table to what the inventory observes and proposes the next address table. Once no version needs
+ * moving, it looks at the recipes the planner made in the workshop and proposes widening one to shadow, or publishing
+ * it (spec 05, section 41). Proposals are held in memory until a human approves one; nothing is persisted.
  */
 public final class RuleGovernor implements Governor {
 
     private final Inventory inventory;
-    private final Supplier<Catalogue> catalogue;
+    private final Supplier<CatalogueView> catalogue;
     private final Supplier<RuleTable> rules;
     private final TableSink sink;
+    private final CatalogueSink catalogueSink;
     private final Clock clock;
     private final Map<String, Proposal> pending = new ConcurrentHashMap<>();
 
+    /** A governor of versions only: it knows nothing of where catalogue entries came from, and writes no catalogue. */
     public RuleGovernor(Inventory inventory, Supplier<Catalogue> catalogue, Supplier<RuleTable> rules, TableSink sink,
             Clock clock) {
+        this(inventory, () -> CatalogueView.unknown(catalogue.get()), rules, sink, null, clock);
+    }
+
+    /**
+     * @param catalogue     the listing as the reader has it, with where each entry came from (the workshop or not)
+     * @param catalogueSink where an approved catalogue change is appended, or null if this governor writes none
+     */
+    public RuleGovernor(Inventory inventory, Supplier<CatalogueView> catalogue, Supplier<RuleTable> rules,
+            TableSink sink, CatalogueSink catalogueSink, Clock clock) {
         this.inventory = inventory;
         this.catalogue = catalogue;
         this.rules = rules;
         this.sink = sink;
+        this.catalogueSink = catalogueSink;
         this.clock = clock;
     }
 
@@ -54,10 +71,12 @@ public final class RuleGovernor implements Governor {
             return new Waiting(snapshot.notReadyBecause());
         }
         RuleTable table;
+        CatalogueView view;
         Catalogue cat;
         try {
             table = rules.get();
-            cat = catalogue.get();
+            view = catalogue.get();
+            cat = view.catalogue();
         } catch (Exception e) {
             return new Unavailable(e.getMessage());
         }
@@ -98,7 +117,141 @@ public final class RuleGovernor implements Governor {
             }
             looked.add(capability + ": " + s.describe());
         }
-        return new NoChange("no rule applies (" + String.join("; ", looked) + ")");
+        Optional<ProposeResult> recipe = recipes(snapshot, current, view, table, looked);
+        return recipe.orElseGet(() -> new NoChange("no rule applies (" + String.join("; ", looked) + ")"));
+    }
+
+    /**
+     * The recipes the planner made in the workshop, each newer than the recipe serving its outcome: the first rule
+     * about recipes that matches one of them (spec 05, section 41).
+     */
+    private Optional<ProposeResult> recipes(InventorySnapshot snapshot, List<RoutingView.Role> current,
+            CatalogueView view, RuleTable table, List<String> looked) {
+        Catalogue cat = view.catalogue();
+        for (Recipe r : cat.outcomes()) {
+            String workshop = view.from().get(r.address().toString());
+            if (workshop == null || r.plan() == null) {
+                continue;
+            }
+            Optional<Recipe> serving = cat.outcomes().stream()
+                    .filter(o -> o.address().name().equals(r.address().name())
+                            && !view.from().containsKey(o.address().toString()) && forEveryone(o.visibility()))
+                    .max((a, b) -> a.address().version().orElseThrow().compareTo(b.address().version().orElseThrow()));
+            if (serving.isEmpty()
+                    || !r.address().version().orElseThrow().isNewerThan(serving.get().address().version().orElseThrow())) {
+                continue;
+            }
+            RecipeState rs = new RecipeState(r, serving.get(), workshop,
+                    view.state() == null ? null : view.state().address(), snapshot.evidence());
+            for (RuleTable.Rule rule : table.rules()) {
+                if (!RuleTable.RECIPE_SITUATIONS.contains(rule.when()) || !rs.matches(rule)) {
+                    continue;
+                }
+                if (rule.propose().equals("hold")) {
+                    return Optional.of(new Holding(rule.id(), rule.why(), rs.details()));
+                }
+                Optional<String> shortfall = rs.gateShortfall(rule);
+                if (shortfall.isPresent()) {
+                    return Optional.of(new Waiting(List.of(shortfall.get())));
+                }
+                String id = "g" + snapshot.generation() + "-" + rule.id() + "-" + r.address().name();
+                Optional<CatalogueChange> change = rs.change(rule, id);
+                if (change.isEmpty()) {
+                    return Optional.of(new NoChange("rule " + rule.id() + " matched " + r.address()
+                            + ", but there is nowhere to write the change (the published catalogue's name isn't known)"));
+                }
+                String table1 = Tables.render(current);
+                Proposal p = new Proposal(id, clock.instant(), snapshot.generation(), r.address().toString(), rule.id(),
+                        rule.why(), rs.gateText(rule), snapshot.evidence(), table1, table1, current, false,
+                        rs.details(), change.get());
+                pending.put(p.id(), p);
+                return Optional.of(new Proposed(p));
+            }
+            looked.add(r.address() + " in " + workshop + ": " + rs.stage());
+        }
+        return Optional.empty();
+    }
+
+    private static boolean forEveryone(Visibility v) {
+        return v == null || v.stage() == Visibility.Stage.EVERYONE && v.callers().isEmpty();
+    }
+
+    /** One workshop recipe, the recipe serving its outcome, and the evidence comparing them. */
+    private record RecipeState(Recipe recipe, Recipe serving, String workshop, String published, EvidenceView evidence) {
+
+        Visibility.Stage stage() {
+            return recipe.visibility() == null ? Visibility.Stage.EVERYONE : recipe.visibility().stage();
+        }
+
+        /** The outcome evidence counting the served recipe's results against this one's. */
+        Optional<EvidenceView.Outcome> compared() {
+            return evidence.outcomes().stream().filter(o -> recipe.address().toString().equals(o.against()))
+                    .findFirst();
+        }
+
+        boolean matches(RuleTable.Rule rule) {
+            return switch (rule.when()) {
+                case "recipe-mismatch" -> compared().map(o -> o.mismatches() > 0).orElse(false);
+                case "recipe-private" -> stage() == Visibility.Stage.PRIVATE;
+                case "recipe-shadow" -> stage() == Visibility.Stage.SHADOW;
+                default -> false;
+            };
+        }
+
+        Optional<String> gateShortfall(RuleTable.Rule rule) {
+            if (rule.gate() == null) {
+                return Optional.empty();
+            }
+            long matched = compared().map(EvidenceView.Outcome::matches).orElse(0L);
+            return matched >= rule.gate() ? Optional.empty()
+                    : Optional.of("rule " + rule.id() + " needs " + rule.gate() + " results from " + recipe.address()
+                            + " in shadow matching " + serving.address() + "'s, with none differing; " + matched
+                            + " so far");
+        }
+
+        String gateText(RuleTable.Rule rule) {
+            if (rule.gate() == null) {
+                return null;
+            }
+            long matched = compared().map(EvidenceView.Outcome::matches).orElse(0L);
+            return matched + " results from " + recipe.address() + " matched " + serving.address()
+                    + "'s, 0 differed (rule needs " + rule.gate() + ")";
+        }
+
+        List<String> details() {
+            List<String> out = new ArrayList<>();
+            compared().filter(o -> o.mismatches() > 0).ifPresent(o -> out.add(o.describe()
+                    + ": the shadow's result differed in " + o.mismatches() + " of " + o.total()
+                    + (o.lastMismatch() == null ? "" : "; last served " + o.lastMismatch().served() + ", shadow "
+                            + o.lastMismatch().shadow())));
+            return out;
+        }
+
+        Optional<CatalogueChange> change(RuleTable.Rule rule, String proposalId) {
+            var json = dev.amorphic.inventory.Json.MAPPER;
+            return switch (rule.propose()) {
+                case "widen-to-shadow" -> Optional.of(new CatalogueChange(workshop, recipe.address().toString(),
+                        Map.of("visibility", json.createObjectNode().put("stage", "shadow")),
+                        "Widened to shadow: governor proposal " + proposalId + " (rule " + rule.id() + "), approved.",
+                        "private", "widen " + recipe.address() + " to shadow in " + workshop
+                                + ": it runs beside " + serving.address() + " on every request, never serving"));
+                case "publish" -> {
+                    if (published == null) {
+                        yield Optional.empty();
+                    }
+                    Map<String, com.fasterxml.jackson.databind.JsonNode> aspects =
+                            new java.util.LinkedHashMap<>(PlannedRecipes.aspects(recipe, null));
+                    aspects.put("visibility", json.createObjectNode().put("stage", "everyone"));
+                    yield Optional.of(new CatalogueChange(published, recipe.address().toString(), aspects,
+                            "Published from " + workshop + ": governor proposal " + proposalId + " (rule " + rule.id()
+                                    + "), approved.",
+                            "shadow", "publish " + recipe.address() + " in " + published + " for everyone: callers"
+                                    + " asking for " + recipe.address().name() + "@" + recipe.address().version()
+                                    .orElseThrow().part(0) + ".* are served it instead of " + serving.address()));
+                }
+                default -> Optional.empty();
+            };
+        }
     }
 
     @Override
@@ -119,6 +272,9 @@ public final class RuleGovernor implements Governor {
             return new Rejected("the address table has changed since this proposal (generation " + p.basedOnGeneration()
                     + " -> " + snapshot.generation() + "). Ask for a new one.");
         }
+        if (p.change() != null) {
+            return approveChange(p);
+        }
         try {
             Tables.guardHumanOnly(roles(snapshot), p.toRoles());
         } catch (IllegalStateException e) {
@@ -134,6 +290,41 @@ public final class RuleGovernor implements Governor {
                 yield new Applied(a.generation(), p);
             }
             case TableSink.Refused r -> new Rejected("the app refused the table: " + r.reason());
+        };
+    }
+
+    /** Appends an approved catalogue change, if the recipe is still where it was when proposed. */
+    private ApproveResult approveChange(Proposal p) {
+        CatalogueChange c = p.change();
+        if (catalogueSink == null) {
+            return new Rejected("this governor can't write to a catalogue");
+        }
+        CatalogueView view;
+        try {
+            view = catalogue.get();
+        } catch (Exception e) {
+            return new Rejected("cannot read the catalogue to check the proposal still holds: " + e.getMessage());
+        }
+        Optional<Recipe> now = view.catalogue().outcomes().stream()
+                .filter(r -> r.address().toString().equals(c.entry())).findFirst();
+        if (now.isEmpty() || !view.from().containsKey(c.entry())) {
+            pending.remove(p.id());
+            return new Rejected(c.entry() + " is no longer a recipe in the workshop (published already?). Ask for a"
+                    + " new proposal.");
+        }
+        String stage = (now.get().visibility() == null ? Visibility.Stage.EVERYONE : now.get().visibility().stage())
+                .name().toLowerCase(java.util.Locale.ROOT);
+        if (!stage.equals(c.from())) {
+            pending.remove(p.id());
+            return new Rejected(c.entry() + " is at stage " + stage + " now, not " + c.from()
+                    + " as when proposed. Ask for a new proposal.");
+        }
+        return switch (catalogueSink.append(c.catalogue(), c.entry(), c.aspects(), c.note())) {
+            case CatalogueSink.Accepted a -> {
+                pending.remove(p.id());
+                yield new Changed(c.catalogue(), a.version(), p);
+            }
+            case CatalogueSink.Refused r -> new Rejected(c.catalogue() + " refused the change: " + r.reason());
         };
     }
 

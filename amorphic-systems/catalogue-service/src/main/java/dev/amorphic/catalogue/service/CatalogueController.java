@@ -79,6 +79,26 @@ class CatalogueController {
         return ResponseEntity.ok(CatalogueJson.renewal(catalogue.address(), catalogue.subscribe(subscriber)).toString());
     }
 
+    /**
+     * {@code POST /changes}: appends a change for the writer it names, if this catalogue takes changes from it and the
+     * log's rules hold (spec 05, section 42). 200 with what was added, or 409 with why not.
+     */
+    @PostMapping(path = "/changes", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> change(@RequestBody String body) throws Exception {
+        JsonNode n = JSON.readTree(body);
+        Map<String, JsonNode> aspects = new LinkedHashMap<>();
+        n.path("aspects").properties().forEach(e -> aspects.put(e.getKey(), e.getValue()));
+        Address entry;
+        try {
+            entry = Address.parse(n.path("entry").asText());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(JSON.createObjectNode().put("error", e.getMessage()).toString());
+        }
+        var result = catalogue.append(n.path("writer").asText(), entry, aspects, n.path("note").asText(null));
+        return ResponseEntity.status(result instanceof FileCatalogue.Added ? 200 : 409)
+                .body(CatalogueJson.appended(result).toString());
+    }
+
     @DeleteMapping("/subscriptions")
     ResponseEntity<Void> unsubscribe(@RequestParam String subscriber) {
         catalogue.unsubscribe(new HttpSubscriber(subscriber));

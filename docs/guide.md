@@ -652,13 +652,13 @@ The planner can write to the workshop. Try:
 ./demo plan quote
 ```
 
-The planner works out how to get a quote from what is held (an amount and two currencies) using what the catalogue says each version of `pricing-calc` needs and promises, and what is running now. It turns the plan into a recipe and adds it to the workshop as `pkg:outcome/quote@1.1`, visible only to the planner. Ask again and it finds the same plan and adds nothing. Your quotes still come from the published recipe. To start proving the new one, widen it to shadow:
+The planner works out how to get a quote from what is held (an amount and two currencies) using what the catalogue says each version of `pricing-calc` needs and promises, and what is running now. It turns the plan into a recipe and adds it to the workshop as `pkg:outcome/quote@1.1`, visible only to the planner. Ask again and it finds the same plan and adds nothing. Your quotes still come from the published recipe. Once nothing else needs moving (at stage 4), the governor proposes running the new recipe in shadow and later publishing it, each waiting for a person to approve; the demo README has that run. Here the governor is still busy with `pricing-calc`'s versions, so widen it to shadow by hand:
 
 ```bash
 ./demo widen quote@1.1 shadow
 ```
 
-Now every quote is also worked out by the planner's recipe, in the background, and the two results are compared; you still get the published one. After a few quotes, `./demo inventory` has a line like `outcome pkg:outcome/quote@1.0 against the recipe pkg:outcome/quote@1.1: 20 served, the shadow's result differed in 0`. Publishing it, when the evidence and a person say so, comes next.
+Now every quote is also worked out by the planner's recipe, in the background, and the two results are compared; you still get the published one. After a few quotes, `./demo inventory` has a line like `outcome pkg:outcome/quote@1.0 against the recipe pkg:outcome/quote@1.1: 20 served, the shadow's result differed in 0`. After 100 matching results the governor would propose publishing it.
 
 That answer came from the inventory service, and `./demo propose` now goes to the governor service:
 
@@ -689,7 +689,7 @@ The proposal left the tooling entries alone. Stage changes and approvals keep th
 
 You can also move just one: `./demo tooling remote catalogue`.
 
-`amorphic-demo-env/catalogue.yaml` is a log of changes: each one names an entry and sets some of what the catalogue says about it, and the catalogue's version is the number of the last change. To see a change reach the app, add one at the end, such as a new description for `sum`:
+`amorphic-demo-env/catalogue.yaml` is a log of changes: each one names an entry and sets some of what the catalogue says about it, and the catalogue's version is the number of the last change. The running demo works on a copy, `amorphic-demo-env/.run/records/catalogue.yaml`, because the governor writes to it when a person approves publishing a recipe; the copy goes when you run `./demo down`. To see a change reach the app, add one at the end of the copy, such as a new description for `sum`:
 
 ```yaml
   - entry: pkg:amorphic/sum
@@ -780,7 +780,7 @@ Waiting: the governor won't propose yet
   - rule shadow-to-canary needs 5000 consecutive matches; 1200 so far
 ```
 
-Put it back with `mv governor-rules.yaml.bak governor-rules.yaml` (or `git checkout governor-rules.yaml`). The catalogue is read the same way, on every look. If you add a change at the end of `catalogue.yaml` that takes 2.0's withdrawal away (`entry: pkg:amorphic/pricing-calc@2.0?lang=java` with `lifecycle: {}`) and propose from stage 1, the governor no longer replaces 2.0. It holds instead, because the versions disagree, and lists the mismatches. Put it back by adding another change that withdraws it again: a running catalogue refuses `git checkout catalogue.yaml`, because that removes a change.
+Put it back with `mv governor-rules.yaml.bak governor-rules.yaml` (or `git checkout governor-rules.yaml`). The catalogue is read the same way, on every look. If you add a change at the end of the running copy, `.run/records/catalogue.yaml`, that takes 2.0's withdrawal away (`entry: pkg:amorphic/pricing-calc@2.0?lang=java` with `lifecycle: {}`) and propose from stage 1, the governor no longer replaces 2.0. It holds instead, because the versions disagree, and lists the mismatches. Put it back by adding another change that withdraws it again: a running catalogue refuses an edit that removes a change (`./demo down` starts again from `catalogue.yaml`).
 
 **Ask for a fold-in the running app can't do.** Go to stage 3b and push the stage 4 table by hand:
 

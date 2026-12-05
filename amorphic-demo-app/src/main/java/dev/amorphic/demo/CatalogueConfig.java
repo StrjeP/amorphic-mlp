@@ -30,23 +30,27 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 class CatalogueConfig {
 
-    /** The in-process catalogue: the app's own file, checked every second for edits. */
+    /**
+     * The in-process catalogue: the app's own file, checked every second for edits. It takes changes from the governor
+     * only, on a human's approval (spec 05, section 42).
+     */
     @Bean(destroyMethod = "close")
     FileCatalogue localCatalogue(@Value("${amorphic.catalogue}") String store,
             @Value("${amorphic.catalogue-name}") String name) {
         return new FileCatalogue(Path.of(store), Address.parse(name), Clock.systemUTC(),
-                Executors.newVirtualThreadPerTaskExecutor()).start(Duration.ofSeconds(1));
+                Executors.newVirtualThreadPerTaskExecutor()).writers(Set.of(CatalogueWriter.GOVERNOR))
+                .start(Duration.ofSeconds(1));
     }
 
     /**
      * The workshop: a private catalogue of its own, its own file, checked every second like the other. The planner may
-     * add to it (spec 05, section 37); the published catalogue takes no appends.
+     * add to it (spec 05, section 37), and the governor, on a human's approval (section 42).
      */
     @Bean(destroyMethod = "close")
     FileCatalogue workshopCatalogue(@Value("${amorphic.workshop}") String store,
             @Value("${amorphic.workshop-name}") String name) {
         return new FileCatalogue(Path.of(store), Address.parse(name), Clock.systemUTC(),
-                Executors.newVirtualThreadPerTaskExecutor()).writers(Set.of(PlanRecipe.PLANNER))
+                Executors.newVirtualThreadPerTaskExecutor()).writers(Set.of(PlanRecipe.PLANNER, CatalogueWriter.GOVERNOR))
                 .start(Duration.ofSeconds(1));
     }
 

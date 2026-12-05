@@ -6,7 +6,7 @@ set -euo pipefail
 ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "$ENV_DIR" rev-parse --show-toplevel)"
 RUN_DIR="$ENV_DIR/.run"
-APP_URL="${APP_URL:-http://localhost:8080}"
+APP_URL="${APP_URL:-http://localhost:${APP_PORT:-8080}}"
 STAGES="0 1 1b 2 3 3b 4"
 ALL_SERVICES="py-pricing java-pricing"
 TOOLING="catalogue inventory governor"
@@ -279,9 +279,12 @@ cmd_stage() {
 
   # Render the new address table and show the governor's change against the active one.
   mkdir -p "$RUN_DIR/records"
-  # The workshop is written to as the demo runs (the planner adds its recipes), so the app works on a copy of
-  # workshop.yaml in .run/, made the first time and kept until ./demo down.
+  # Both catalogues are written to as the demo runs (the planner adds recipes to the workshop, the governor widens
+  # and publishes them on a human's approval), so the app and the catalogue service work on copies in .run/records,
+  # made the first time and kept until ./demo down. The published one brings its schema files.
   [[ -f "$RUN_DIR/records/workshop.yaml" ]] || cp "$ENV_DIR/workshop.yaml" "$RUN_DIR/records/workshop.yaml"
+  [[ -f "$RUN_DIR/records/catalogue.yaml" ]] || cp "$ENV_DIR/catalogue.yaml" "$RUN_DIR/records/catalogue.yaml"
+  [[ -d "$RUN_DIR/records/schemas" ]] || cp -R "$ENV_DIR/schemas" "$RUN_DIR/records/schemas"
   local label="stage-$stage.yaml"
   if [[ -n "$weight" ]]; then
     label="stage-$stage.yaml (weight $weight)"
@@ -374,6 +377,15 @@ cmd_propose() {
       say "Proposal $id"
       jq -r '.proposal | "  rule:      \(.rule)\n  why:       \(.why)" + (if .gate then "\n  evidence:  \(.gate)" else "" end)' <<< "$raw"
       jq -r '.proposal.seen // [] | if length > 0 then "  seen:", (.[] | "    - \(.)") else empty end' <<< "$raw"
+      if [[ "$(jq -r '.proposal.change != null' <<< "$raw")" == true ]]; then
+        # A change to a catalogue, not to the address table: widening or publishing a recipe the planner made.
+        say "Proposed change to $(jq -r .proposal.change.catalogue <<< "$raw"):"
+        jq -r '.proposal.change | "  \(.describe)", "  appends:   entry \(.entry), setting \(.aspects | keys_unsorted | join(", "))"' \
+          <<< "$raw"
+        echo
+        echo "Nothing changes until a human approves it:  ./demo approve $id"
+        return
+      fi
       [[ -n "$matched" ]] && echo "  this is:   stage ${matched/ --weight / at weight }"
       say "Proposed change:"
       diff -u --label "live (generation $generation)" --label "proposal $id" \
@@ -413,6 +425,18 @@ cmd_approve() {
   code="${raw##*$'\n'}"
   raw="${raw%$'\n'*}"
   [[ "$code" == 200 ]] || die "no pending proposal '$id'. Ask for a new one: ./demo propose"
+  if [[ "$(jq -r '.change != null' <<< "$raw")" == true ]]; then
+    # A catalogue change: the governor appends it, as itself, once it has checked the recipe hasn't moved on.
+    say "Approving $id"
+    code="$(curl -sS -o "$RUN_DIR/approve.json" -w '%{http_code}' -X POST "$APP_URL/governor/proposals/$id/approve")" \
+      || die "cannot reach the app at $APP_URL"
+    if [[ "$code" != 200 ]]; then
+      echo "Not changed: $(jq -r '.reason // .' "$RUN_DIR/approve.json")" >&2
+      exit 1
+    fi
+    jq -r '"Changed \(.catalogue), now at version \(.version): \(.proposal.change.describe)"' "$RUN_DIR/approve.json"
+    return
+  fi
   jq -j .toTable <<< "$raw" > "$RUN_DIR/proposal.yaml"
   local matched
   matched="$(match_stage "$RUN_DIR/proposal.yaml")"
@@ -547,6 +571,7 @@ cmd_plan() {
 
 # Widens a recipe in the workshop to a stage, by hand: a change appended to the app's workshop (.run/records/
 # workshop.yaml), which the app reads within a second. At shadow, it runs beside the published recipe on every request.
+# The governor proposes this itself (./demo propose); this is the way round it, for trying things.
 cmd_widen() {
   [[ $# -eq 2 ]] || die "usage: ./demo widen <outcome@version> <stage>, e.g. ./demo widen quote@1.1 shadow"
   local what="$1" stage="$2" store="$RUN_DIR/records/workshop.yaml"

@@ -46,7 +46,8 @@ public record CatalogueCopy(Address address, String version, List<Entry> entries
     @Override
     public CatalogueCopy listing() {
         List<Entry> kept = entries == null ? null : entries.stream()
-                .filter(e -> e.sort() == Aspects.Sort.CAPABILITY || e.sort() == Aspects.Sort.VERSION).toList();
+                .filter(e -> e.sort() == Aspects.Sort.CAPABILITY || e.sort() == Aspects.Sort.VERSION
+                        || e.sort() == Aspects.Sort.OUTCOME).toList();
         return new CatalogueCopy(address, version, kept, acceptUndeclared, Catalogue.listingOf(catalogue), referrals,
                 referred);
     }

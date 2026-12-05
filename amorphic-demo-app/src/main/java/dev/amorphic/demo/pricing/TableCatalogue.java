@@ -19,10 +19,17 @@ public final class TableCatalogue {
     private final CatalogueCache cache;
     private final FileCatalogue local;
     private final Map<String, RemoteCatalogue> remotes = new ConcurrentHashMap<>();
+    private volatile CatalogueSource current;
 
     public TableCatalogue(CatalogueCache cache, FileCatalogue local) {
         this.cache = cache;
         this.local = local;
+        this.current = local;
+    }
+
+    /** The published catalogue where the live table puts it: in-process, or the catalogue service. */
+    public CatalogueSource published() {
+        return current;
     }
 
     public CatalogueCache cache() {
@@ -48,5 +55,6 @@ public final class TableCatalogue {
 
     public void commit(CatalogueCache.Prepared p) {
         cache.commit(p);
+        current = p.source();
     }
 }
