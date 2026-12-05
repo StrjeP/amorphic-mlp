@@ -250,7 +250,10 @@ class CatalogueServingTest {
         assertThat(CatalogueJson.entry(a.wire().get(1)).toString()).isEqualTo("""
                 {"address":"pkg:amorphic/greeter@1.0?lang=java","aspects":{"placement":{"schema":\
                 "pkg:schema/catalogue-placement@1.0","body":{"locations":["local"]}}}}""");
-        assertThatThrownBy(() -> Lookup.of(GREETER).only("colour")).hasMessageContaining("aspect 'colour' is not in");
+        assertThatThrownBy(() -> Lookup.of(GREETER).only("Colour")).hasMessageContaining("'Colour' is not an aspect name");
+        // An aspect the catalogue has none of simply comes back empty.
+        assertThat(catalogue.lookup(Lookup.of(GREETER).only("colour")).wire())
+                .allSatisfy(e -> assertThat(e.aspects()).isEmpty());
     }
 
     @Test

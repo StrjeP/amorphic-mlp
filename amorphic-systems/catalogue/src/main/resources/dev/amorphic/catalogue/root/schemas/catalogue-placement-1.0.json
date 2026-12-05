@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-placement@1.0",
+  "title": "Where a version may run, and for a remote one, the service it is reachable at",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "locations": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "remote",
+          "local",
+          "file"
+        ]
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "url"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

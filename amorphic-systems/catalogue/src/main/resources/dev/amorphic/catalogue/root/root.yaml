@@ -1,0 +1,46 @@
+# The catalogue's root (spec 05, section 24): the model every catalogue starts from, before its own log.
+# The schemas each aspect follows, then a model for each sort of entry. A catalogue's log may add later
+# versions of these models (within major 1), and schemas for new aspects; it can't change these.
+changes:
+  - entry: pkg:schema/catalogue-aspects@1.0
+    content: { file: schemas/catalogue-aspects-1.0.json }
+  - entry: pkg:schema/catalogue-capability-about@1.0
+    content: { file: schemas/catalogue-capability-about-1.0.json }
+  - entry: pkg:schema/catalogue-outcome-about@1.0
+    content: { file: schemas/catalogue-outcome-about-1.0.json }
+  - entry: pkg:schema/catalogue-placement@1.0
+    content: { file: schemas/catalogue-placement-1.0.json }
+  - entry: pkg:schema/catalogue-access@1.0
+    content: { file: schemas/catalogue-access-1.0.json }
+  - entry: pkg:schema/catalogue-contract@1.0
+    content: { file: schemas/catalogue-contract-1.0.json }
+  - entry: pkg:schema/catalogue-visibility@1.0
+    content: { file: schemas/catalogue-visibility-1.0.json }
+  - entry: pkg:schema/catalogue-lifecycle@1.0
+    content: { file: schemas/catalogue-lifecycle-1.0.json }
+  - entry: pkg:schema/catalogue-recipe@1.0
+    content: { file: schemas/catalogue-recipe-1.0.json }
+  - entry: pkg:schema/catalogue-content@1.0
+    content: { file: schemas/catalogue-content-1.0.json }
+
+  - entry: pkg:model/model@1.0
+    aspects:
+      aspects: { schema: pkg:schema/catalogue-aspects@1.0, fixed: true }
+  - entry: pkg:model/capability@1.0
+    aspects:
+      about: { schema: pkg:schema/catalogue-capability-about@1.0 }
+  - entry: pkg:model/version@1.0
+    aspects:
+      placement: { schema: pkg:schema/catalogue-placement@1.0 }
+      access: { schema: pkg:schema/catalogue-access@1.0 }
+      contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+  - entry: pkg:model/outcome@1.0
+    aspects:
+      about: { schema: pkg:schema/catalogue-outcome-about@1.0 }
+      recipe: { schema: pkg:schema/catalogue-recipe@1.0 }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+  - entry: pkg:model/schema@1.0
+    aspects:
+      content: { schema: pkg:schema/catalogue-content@1.0, fixed: true }

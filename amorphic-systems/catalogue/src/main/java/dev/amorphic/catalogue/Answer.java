@@ -54,6 +54,16 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
                         seen.add(c.address());
                     }
                 });
+        if (all != null) {
+            // Models are entries like any other (spec 05, section 24), though the typed view doesn't hold them.
+            all.values().stream().filter(e -> e.sort() == Aspects.Sort.MODEL)
+                    .map(e -> (Candidate) e::address)
+                    .filter(c -> request.matches(c.address()))
+                    .forEach(c -> {
+                        matched.add(c);
+                        seen.add(c.address());
+                    });
+        }
 
         Catalogue entries;
         List<Entry> wire = null;
@@ -128,6 +138,15 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
     /** The chosen schema, or why there is none. */
     public Resolution<Catalogue.Schema> schema() {
         return resolution(entries.schemas());
+    }
+
+    /** The aspect {@code name} of the entry at {@code address}, as it came back, if it did. */
+    public Optional<com.fasterxml.jackson.databind.JsonNode> aspect(Address address, String name) {
+        if (wire == null) {
+            return Optional.empty();
+        }
+        return wire.stream().filter(e -> e.address().equals(address)).findFirst()
+                .map(e -> e.aspects().get(name)).map(Aspect::body);
     }
 
     /** The capability version at exactly {@code address}, among the entries. */

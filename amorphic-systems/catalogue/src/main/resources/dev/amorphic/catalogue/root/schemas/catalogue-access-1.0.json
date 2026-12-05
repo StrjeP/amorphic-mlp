@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-access@1.0",
+  "title": "How a remote version is reached: it speaks the envelope, or an adapter wraps its plain API",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "via": {
+      "enum": [
+        "envelope",
+        "adapter"
+      ]
+    },
+    "adapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "path"
+      ],
+      "properties": {
+        "method": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "query": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "reply": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "required": [
+    "via"
+  ],
+  "if": {
+    "properties": {
+      "via": {
+        "const": "adapter"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "adapter"
+    ]
+  }
+}

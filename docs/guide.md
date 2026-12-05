@@ -679,7 +679,7 @@ You can also move just one: `./demo tooling remote catalogue`.
     about: { kind: capability, description: Adds up amounts in one currency. }
 ```
 
-Run `./demo inventory` again: the catalogue cache is at version 29 within about a second. Editing or removing an earlier change is refused, because the catalogue is append only: to stop using a version, add a change that withdraws it. The demo README has the whole run ("The catalogue").
+Run `./demo inventory` again: the catalogue cache is at version 29 within about a second. The change is checked first: each aspect must be one its sort's model names (the models, and the schema each aspect follows, are entries in the catalogue too), and must follow its schema, so `kind: gadget` would be refused. Editing or removing an earlier change is refused, because the catalogue is append only: to stop using a version, add a change that withdraws it. The demo README has the whole run ("The catalogue").
 
 ## Part 4: Try it yourself
 

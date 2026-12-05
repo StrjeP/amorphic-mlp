@@ -67,6 +67,9 @@ public final class Entries {
                         outcomes.add(o);
                     }
                 }
+                case MODEL -> {
+                    // The model is the catalogue's own; readers of the typed view don't need it.
+                }
                 case SCHEMA -> {
                     JsonNode content = body(e, Aspects.CONTENT);
                     if (content != null && content.hasNonNull("content")) {

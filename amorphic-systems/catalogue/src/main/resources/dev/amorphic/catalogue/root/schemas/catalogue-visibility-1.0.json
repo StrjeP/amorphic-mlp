@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-visibility@1.0",
+  "title": "Who may have a version or an outcome, and for what",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "stage": {
+      "enum": [
+        "private",
+        "shadow",
+        "canary",
+        "everyone"
+      ]
+    },
+    "callers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "stage"
+  ]
+}

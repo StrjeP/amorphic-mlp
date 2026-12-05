@@ -5,8 +5,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+import com.networknt.schema.JsonSchema;
+import com.networknt.schema.JsonSchemaFactory;
+import com.networknt.schema.SpecVersion;
+import com.networknt.schema.ValidationMessage;
 import dev.amorphic.addressing.Address;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -15,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The catalogue's store: a log of changes, in order, never edited (spec 05, section 17). A change sets aspects of one
@@ -24,6 +31,10 @@ import java.util.Set;
  * <p>The store is YAML: {@code changes:}, a list, each item either {@code entry: <address>} with the aspects it sets
  * and an optional {@code note}, or {@code policy: { accept-undeclared: ... }}. A schema's {@code content} aspect names
  * its file, relative to the store, and the text is read in when the log is read.
+ *
+ * <p>Every change is checked against the catalogue's model as of that point in the log (pass 4, sections 23 to 25):
+ * the sort's model must name each aspect set, each body must satisfy its aspect's schema, and an aspect the model marks
+ * fixed can't be set again differently. The log starts from the {@link #ROOT root}, built in.
  */
 public final class CatalogueLog {
 
@@ -47,31 +58,78 @@ public final class CatalogueLog {
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory())
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
 
+    /** Reads a file a schema's content names. */
+    interface Files {
+        String read(String file) throws IOException;
+    }
+
+    private static final JsonSchemaFactory SCHEMAS = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
+    private static final Map<String, JsonSchema> COMPILED = new ConcurrentHashMap<>();
+
     private final List<Change> changes;
-    private final Path dir;
+    private final Files files;
     private final String where;
 
-    private CatalogueLog(List<Change> changes, Path dir, String where) {
+    private CatalogueLog(List<Change> changes, Files files, String where) {
         this.changes = List.copyOf(changes);
-        this.dir = dir;
+        this.files = files;
         this.where = where;
+    }
+
+    /** The catalogue's root (spec 05, section 24): the aspect schemas and the models at 1.0, before any log. */
+    public static final Map<Address, Entry> ROOT;
+
+    static {
+        CatalogueLog root = rootLog();
+        Folding f = new Folding(Map.of(), root.where);
+        root.changes.forEach(c -> f.apply(c, root.files, false));
+        ROOT = java.util.Collections.unmodifiableMap(f.entries);
+    }
+
+    /** The root's own log, read from the jar. */
+    static CatalogueLog rootLog() {
+        Files fromJar = file -> {
+            try (InputStream in = CatalogueLog.class.getResourceAsStream("root/" + file)) {
+                if (in == null) {
+                    throw new java.nio.file.NoSuchFileException("root/" + file);
+                }
+                return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+        };
+        try {
+            return parse(fromJar.read("root.yaml"), fromJar, "the catalogue's root");
+        } catch (IOException e) {
+            throw new IllegalStateException("the catalogue's root is missing from the jar", e);
+        }
+    }
+
+    /** Reads the root's log again, checking every change against the root itself: it must describe itself. */
+    static void checkRoot() {
+        CatalogueLog root = rootLog();
+        Folding f = new Folding(ROOT, root.where);
+        root.changes.forEach(c -> f.apply(c, root.files, true));
     }
 
     /** Reads the store. A store that isn't a log of changes fails here. */
     public static CatalogueLog read(Path store) {
         String text;
         try {
-            text = Files.readString(store);
+            text = java.nio.file.Files.readString(store);
         } catch (java.nio.file.NoSuchFileException e) {
             throw new IllegalArgumentException("cannot read catalogue " + store + ": file not found", e);
         } catch (IOException e) {
             throw new IllegalArgumentException("cannot read catalogue " + store + ": " + e.getMessage(), e);
         }
-        return parse(text, store.toAbsolutePath().getParent(), store.toString());
+        Path dir = store.toAbsolutePath().getParent();
+        return parse(text, file -> java.nio.file.Files.readString(dir.resolve(file).normalize()), store.toString());
     }
 
     /** The log in {@code text}, its schema files read from {@code dir}. {@code where} names it in errors. */
     public static CatalogueLog parse(String text, Path dir, String where) {
+        return parse(text, file -> java.nio.file.Files.readString(dir.resolve(file).normalize()), where);
+    }
+
+    static CatalogueLog parse(String text, Files files, String where) {
         JsonNode read;
         try {
             read = YAML.readTree(text);
@@ -95,7 +153,7 @@ public final class CatalogueLog {
         for (JsonNode raw : tree.get("changes")) {
             changes.add(change(++position, raw, where));
         }
-        return new CatalogueLog(changes, dir, where);
+        return new CatalogueLog(changes, files, where);
     }
 
     private static Change change(int position, JsonNode raw, String where) {
@@ -134,25 +192,14 @@ public final class CatalogueLog {
             if (name.equals("entry") || name.equals("note")) {
                 return;
             }
-            if (!sort.aspects().contains(name)) {
-                throw new IllegalArgumentException(at + " (" + entry + "): a " + sort.label() + " has no aspect '" + name
-                        + "' (it may have " + String.join(", ", sort.aspects()) + ")");
-            }
+            Aspects.check(Set.of(name));
             JsonNode body = p.getValue();
             if (!body.isObject()) {
                 throw new IllegalArgumentException(at + " (" + entry + "): aspect '" + name + "' is a mapping");
             }
-            Set<String> fields = Aspects.FIELDS.get(name);
-            if (fields != null) {
-                body.fieldNames().forEachRemaining(f -> {
-                    if (!fields.contains(f) || (name.equals(Aspects.CONTENT) && f.equals("content"))) {
-                        throw new IllegalArgumentException(at + " (" + entry + "): aspect '" + name + "' has no field '"
-                                + f + "'");
-                    }
-                });
-            }
-            if (name.equals(Aspects.ABOUT) && sort != Aspects.Sort.CAPABILITY && body.has("kind")) {
-                throw new IllegalArgumentException(at + " (" + entry + "): only a capability has a kind");
+            if (sort == Aspects.Sort.SCHEMA && name.equals(Aspects.CONTENT) && body.has("content")) {
+                throw new IllegalArgumentException(at + " (" + entry + "): a schema's content names its file; its text"
+                        + " is read in from there");
             }
             set.put(name, body);
         });
@@ -172,51 +219,163 @@ public final class CatalogueLog {
     }
 
     /**
-     * The catalogue as of now, read from the start. A change that breaks the log's rules fails here, naming it: an
-     * entry's version before its capability, an aspect fixed once given set again differently, a schema file that
-     * isn't there.
+     * The catalogue as of now: the root, then the log read from the start. A change that breaks the log's rules fails
+     * here, naming it: an aspect its sort's model doesn't name, a body its schema refuses, a fixed aspect set again
+     * differently, an entry's version before its capability, a schema file that isn't there, a model that drops an
+     * aspect.
      */
     public CatalogueCopy fold(Address catalogue) {
-        Map<Address, Entry> entries = new LinkedHashMap<>();
-        Boolean acceptUndeclared = null;
-        for (Change c : changes) {
+        Folding f = new Folding(ROOT, where);
+        changes.forEach(c -> f.apply(c, files, true));
+        List<Entry> all = List.copyOf(f.entries.values());
+        return new CatalogueCopy(catalogue, version(), all, f.acceptUndeclared,
+                Entries.catalogue(all, f.acceptUndeclared, where));
+    }
+
+    /** The entries as changes are applied, with the model in force for each sort. */
+    private static final class Folding {
+        final Map<Address, Entry> entries;
+        final Map<Aspects.Sort, Model> models = new java.util.EnumMap<>(Aspects.Sort.class);
+        final String where;
+        Boolean acceptUndeclared;
+
+        Folding(Map<Address, Entry> start, String where) {
+            this.entries = new LinkedHashMap<>(start);
+            this.where = where;
+            start.values().stream().filter(e -> e.sort() == Aspects.Sort.MODEL).map(Model::of).forEach(this::use);
+        }
+
+        private void use(Model m) {
+            Model now = models.get(m.sort());
+            if (now == null || m.address().version().orElseThrow().isNewerThan(now.address().version().orElseThrow())) {
+                models.put(m.sort(), m);
+            }
+        }
+
+        void apply(Change c, Files files, boolean checked) {
             String at = "catalogue " + where + ", " + c;
             if (c.isPolicy()) {
                 acceptUndeclared = c.acceptUndeclared();
-                continue;
+                return;
             }
+            Aspects.Sort sort = Aspects.Sort.of(c.entry());
             Entry was = entries.get(c.entry());
-            if (was == null && c.entry().version().isPresent() && Aspects.Sort.of(c.entry()) == Aspects.Sort.VERSION
+            if (was == null && sort == Aspects.Sort.VERSION
                     && !entries.containsKey(Address.of(c.entry().kind(), c.entry().name()))) {
                 throw new IllegalArgumentException(at + ": add the capability " + Address.of(c.entry().kind(),
                         c.entry().name()) + " before its versions");
             }
+            Model model = models.get(sort);
+            if (checked && model == null) {
+                throw new IllegalArgumentException(at + ": there is no model for a " + sort.label());
+            }
             Map<String, Aspect> set = new LinkedHashMap<>();
             for (Map.Entry<String, JsonNode> s : c.set().entrySet()) {
-                JsonNode body = s.getKey().equals(Aspects.CONTENT) ? content(c, s.getValue(), at) : s.getValue();
-                Aspect a = new Aspect(Aspects.schema(s.getKey()), body);
-                Aspect before = was == null ? null : was.aspects().get(s.getKey());
-                if (before != null && Aspects.FIXED.contains(s.getKey()) && !before.body().equals(body)) {
-                    throw new IllegalArgumentException(at + " changes the " + s.getKey() + " of " + c.entry()
-                            + ", which is part of what it is and can't change once given: publish a new version instead");
+                String name = s.getKey();
+                JsonNode body = sort == Aspects.Sort.SCHEMA && name.equals(Aspects.CONTENT)
+                        ? content(c, s.getValue(), files, at) : s.getValue();
+                Model.Part part = model == null ? null : model.aspects().get(name);
+                if (checked) {
+                    if (part == null) {
+                        throw new IllegalArgumentException(at + ": a " + sort.label() + " has no aspect '" + name
+                                + "' (its model, " + model.address() + ", names " + String.join(", ",
+                                        model.aspects().keySet()) + ")");
+                    }
+                    List<String> faults = validate(schemaText(part.schema(), at), body);
+                    if (!faults.isEmpty()) {
+                        throw new IllegalArgumentException(at + ": its " + name + " doesn't follow "
+                                + part.schema() + ": " + String.join("; ", faults));
+                    }
+                    Aspect before = was == null ? null : was.aspects().get(name);
+                    if (before != null && part.fixed() && !before.body().equals(body)) {
+                        throw new IllegalArgumentException(at + " changes the " + name + " of " + c.entry()
+                                + ", which is part of what it is and can't change once given: publish a new version"
+                                + " instead");
+                    }
                 }
-                set.put(s.getKey(), a);
+                set.put(name, new Aspect(part != null ? part.schema() : schemaOfRoot(sort, name), body));
             }
-            entries.put(c.entry(), was == null ? new Entry(c.entry(), set) : was.with(set));
+            Entry next = was == null ? new Entry(c.entry(), set) : was.with(set);
+            if (sort == Aspects.Sort.MODEL) {
+                Model m;
+                try {
+                    m = Model.of(next);
+                } catch (RuntimeException e) {
+                    throw new IllegalArgumentException(at + ": " + e.getMessage(), e);
+                }
+                if (checked) {
+                    checkModel(m, at);
+                }
+                entries.put(c.entry(), next);
+                use(m);
+            } else {
+                entries.put(c.entry(), next);
+            }
         }
-        List<Entry> all = List.copyOf(entries.values());
-        return new CatalogueCopy(catalogue, version(), all, acceptUndeclared,
-                Entries.catalogue(all, acceptUndeclared, where));
+
+        /** A new model keeps every aspect of the earlier versions in its major, and names schemas the catalogue has. */
+        private void checkModel(Model m, String at) {
+            Model now = models.get(m.sort());
+            if (now != null && m.major() != now.major()) {
+                throw new IllegalArgumentException(at + ": " + m.address() + " is a new major of the " + m.sort().label()
+                        + " model; reading entries written under one major as another needs lenses, which aren't"
+                        + " built yet");
+            }
+            for (Entry e : entries.values()) {
+                if (e.sort() != Aspects.Sort.MODEL || e.address().equals(m.address())
+                        || !e.address().name().equals(m.address().name())) {
+                    continue;
+                }
+                Model earlier = Model.of(e);
+                if (earlier.major() != m.major()
+                        || !m.address().version().orElseThrow().isNewerThan(earlier.address().version().orElseThrow())) {
+                    continue;
+                }
+                earlier.aspects().forEach((name, part) -> {
+                    if (!part.equals(m.aspects().get(name))) {
+                        throw new IllegalArgumentException(at + ": " + m.address() + " drops or changes the aspect '"
+                                + name + "' of " + earlier.address() + " (a later model in a major keeps every aspect,"
+                                + " with the same schema; it may add aspects)");
+                    }
+                });
+            }
+            m.aspects().forEach((name, part) -> schemaText(part.schema(), at + " (aspect '" + name + "')"));
+        }
+
+        private String schemaText(Address schema, String at) {
+            Entry s = entries.get(schema);
+            Aspect content = s == null ? null : s.aspects().get(Aspects.CONTENT);
+            if (content == null || !content.body().hasNonNull("content")) {
+                throw new IllegalArgumentException(at + ": schema " + schema + " is not in the catalogue (add it before"
+                        + " a model names it)");
+            }
+            return content.body().get("content").asText();
+        }
+
+        /** Only while the root itself is read: the schema the root gives an aspect, from its own models. */
+        private Address schemaOfRoot(Aspects.Sort sort, String name) {
+            Model m = models.get(sort);
+            if (m != null && m.aspects().containsKey(name)) {
+                return m.aspects().get(name).schema();
+            }
+            return Address.parse("pkg:schema/catalogue-" + (name.equals(Aspects.ABOUT) ? sort.label() + "-" : "")
+                    + name + "@1.0");
+        }
     }
 
-    private ObjectNode content(Change c, JsonNode body, String at) {
+    /** What {@code body} breaks of the JSON Schema {@code schema}, or nothing. */
+    static List<String> validate(String schema, JsonNode body) {
+        JsonSchema s = COMPILED.computeIfAbsent(schema, SCHEMAS::getSchema);
+        return s.validate(body).stream().map(ValidationMessage::getMessage).sorted().toList();
+    }
+
+    private static ObjectNode content(Change c, JsonNode body, Files files, String at) {
         if (!body.hasNonNull("file")) {
             throw new IllegalArgumentException(at + ": a schema's content names its file");
         }
-        Path file = dir.resolve(body.get("file").asText()).normalize();
         ObjectNode filled = ((ObjectNode) body).deepCopy();
         try {
-            filled.put("content", Files.readString(file));
+            filled.put("content", files.read(body.get("file").asText()));
         } catch (IOException e) {
             throw new IllegalArgumentException(at + ": schema " + c.entry() + " points to " + body.get("file").asText()
                     + ", which doesn't exist");
