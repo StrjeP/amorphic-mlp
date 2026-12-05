@@ -26,6 +26,9 @@ import java.util.stream.Collectors;
  * again differently an aspect fixed once given (a contract, a schema's content), that edits a schema's file in place,
  * or that can't be read at all (including one whose versions break an earlier version's contract) is refused: it keeps
  * serving what it had, sends no event, and reports the problem until the store is put right.
+ *
+ * <p>A catalogue may also accept appends from named {@link #writers writers} (spec 05, section 37): a change written
+ * at the end of the store, checked by the same rules first, and announced like any edit. None are named unless set.
  */
 public final class FileCatalogue implements CatalogueSource, AutoCloseable {
 
@@ -45,6 +48,7 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
     private volatile CatalogueCopy current;
     private volatile String problem;
     private ScheduledExecutorService watcher;
+    private volatile Set<String> writers = Set.of();
 
     /** Reads the store now; a store that can't be read fails here. */
     public FileCatalogue(Path store, Address address, Clock clock, Executor events) {
@@ -210,6 +214,77 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
             }
         }
         return true;
+    }
+
+    /** Who may {@link #append append} to this catalogue. Returns this. */
+    public FileCatalogue writers(Set<String> names) {
+        this.writers = Set.copyOf(names);
+        return this;
+    }
+
+    public Set<String> writers() {
+        return writers;
+    }
+
+    /** What an {@link #append} did: added as change {@code position}, giving {@code version}, or refused, saying why. */
+    public sealed interface Appended permits Added, Refused {}
+
+    public record Added(int position, String version) implements Appended {}
+
+    public record Refused(String reason) implements Appended {}
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper YAML_OUT = new com.fasterxml.jackson.databind.ObjectMapper(
+            com.fasterxml.jackson.dataformat.yaml.YAMLFactory.builder()
+                    .disable(com.fasterxml.jackson.dataformat.yaml.YAMLGenerator.Feature.WRITE_DOC_START_MARKER)
+                    .enable(com.fasterxml.jackson.dataformat.yaml.YAMLGenerator.Feature.MINIMIZE_QUOTES)
+                    // Text that looks like a number ("2", "1.0") stays text when read back.
+                    .enable(com.fasterxml.jackson.dataformat.yaml.YAMLGenerator.Feature.ALWAYS_QUOTE_NUMBERS_AS_STRINGS)
+                    .build());
+
+    /**
+     * Appends a change setting {@code aspects} of {@code entry}, with an optional {@code note}, for {@code writer}:
+     * written at the end of the store if the log's rules hold for it, then served and announced. Nothing is written
+     * when it is refused: a writer not named, a store that is already reporting a problem, or a change the rules
+     * refuse (its model, its schemas, a contract changed).
+     */
+    public synchronized Appended append(String writer, Address entry, Map<String, com.fasterxml.jackson.databind.JsonNode> aspects,
+            String note) {
+        if (!writers.contains(writer)) {
+            return new Refused(address + " doesn't take changes from " + writer
+                    + (writers.isEmpty() ? " (it takes none: it is edited by hand)" : "; only from " + new java.util.TreeSet<>(writers)));
+        }
+        check();
+        if (problem != null) {
+            return new Refused(address + " is already reporting a problem, so nothing is added until it is put right: "
+                    + problem);
+        }
+        var change = YAML_OUT.createObjectNode().put("entry", entry.toString());
+        if (note != null) {
+            change.put("note", note);
+        }
+        aspects.forEach(change::set);
+        String text;
+        String item;
+        try {
+            text = java.nio.file.Files.readString(store);
+            item = YAML_OUT.writeValueAsString(YAML_OUT.createArrayNode().add(change)).lines()
+                    .map(l -> "  " + l).collect(Collectors.joining("\n", "\n", "\n"));
+        } catch (java.io.IOException e) {
+            return new Refused("cannot read " + store.getFileName() + ": " + e.getMessage());
+        }
+        String join = text.endsWith("\n") ? "" : "\n";
+        try {
+            CatalogueLog.parse(text + join + item, store.toAbsolutePath().getParent(), store.toString()).fold(address);
+        } catch (RuntimeException e) {
+            return new Refused("the change is refused: " + e.getMessage());
+        }
+        try {
+            java.nio.file.Files.writeString(store, join + item, java.nio.file.StandardOpenOption.APPEND);
+        } catch (java.io.IOException e) {
+            return new Refused("cannot write " + store.getFileName() + ": " + e.getMessage());
+        }
+        check();
+        return new Added(log.changes().size(), current.version());
     }
 
     /** The log as of now. */

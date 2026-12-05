@@ -25,6 +25,9 @@ dependencies {
     implementation(project(":composer"))
     implementation(project(":inventory-core"))
     implementation(project(":governor-core"))
+    // The planner plans from the catalogue and the inventory, and adds its recipes to the workshop.
+    implementation(project(":planner"))
+    implementation(project(":catalogue"))
     if (foldIn) {
         implementation(project(":pricing-calc-core"))
     } else {

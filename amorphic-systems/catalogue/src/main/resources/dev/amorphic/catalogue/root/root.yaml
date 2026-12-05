@@ -26,6 +26,8 @@ changes:
     content: { file: schemas/catalogue-catalogue-about-1.0.json }
   - entry: pkg:schema/catalogue-link@1.0
     content: { file: schemas/catalogue-link-1.0.json }
+  - entry: pkg:schema/catalogue-plan@1.0
+    content: { file: schemas/catalogue-plan-1.0.json }
 
   - entry: pkg:model/model@1.0
     aspects:
@@ -52,3 +54,10 @@ changes:
     aspects:
       about: { schema: pkg:schema/catalogue-catalogue-about@1.0 }
       link: { schema: pkg:schema/catalogue-link@1.0 }
+  # Pass 6: a recipe the planner made names its plan (spec 05, section 38).
+  - entry: pkg:model/outcome@1.1
+    aspects:
+      about: { schema: pkg:schema/catalogue-outcome-about@1.0 }
+      recipe: { schema: pkg:schema/catalogue-recipe@1.0 }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      plan: { schema: pkg:schema/catalogue-plan@1.0 }

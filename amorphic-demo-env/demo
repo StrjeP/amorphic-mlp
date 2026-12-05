@@ -279,6 +279,9 @@ cmd_stage() {
 
   # Render the new address table and show the governor's change against the active one.
   mkdir -p "$RUN_DIR/records"
+  # The workshop is written to as the demo runs (the planner adds its recipes), so the app works on a copy of
+  # workshop.yaml in .run/, made the first time and kept until ./demo down.
+  [[ -f "$RUN_DIR/records/workshop.yaml" ]] || cp "$ENV_DIR/workshop.yaml" "$RUN_DIR/records/workshop.yaml"
   local label="stage-$stage.yaml"
   if [[ -n "$weight" ]]; then
     label="stage-$stage.yaml (weight $weight)"
@@ -512,6 +515,36 @@ cmd_report() {
   curl -sS "$APP_URL/accounts/$account/value?currency=$currency" | jq .
 }
 
+# Asks the planner for a plan (problems.yaml says what each problem has and wants), and shows the recipe it adds
+# to the workshop.
+cmd_plan() {
+  [[ $# -ge 1 ]] || die "usage: ./demo plan <problem> (problems are in problems.yaml)"
+  local out
+  out="$(curl -sS -X POST "$APP_URL/planner/plans/$1")" || die "the app isn't answering"
+  jq -r '
+    if .error then "Can'"'"'t plan: \(.error)" else
+    "Planning \(.problem), over catalogue version \(.catalogue) and what is running now:",
+    "  have:    " + ([.have | to_entries[] | "\(.key) (\(.value))"] | join(", ")),
+    "  want:    " + (.want | join(", ")),
+    "  running: " + (.available | join(", ")),
+    "",
+    (if .noPlan then
+       "No plan.",
+       (if (.noPlan.missing | length) > 0 then "  Nothing catalogued ensures: \(.noPlan.missing | join(", "))" else empty end),
+       (if (.noPlan.wouldHelp | length) > 0 then "  Catalogued but not running, would make a plan: \(.noPlan.wouldHelp | join(", "))" else empty end)
+     else
+       "Plan \(.plan.address[0:40])…, \(.plan.steps | length) step(s):",
+       (.plan.steps | to_entries[] | "  \(.key + 1). \(.value)"),
+       "",
+       (if .refused then "The workshop refused the recipe: \(.refused)"
+        elif .recipe.added then "Added to the workshop (now at version \(.recipe.workshop)) as \(.recipe.address), visible only to the planner (\(.recipe.visibility)):"
+        else "Already in the workshop as \(.recipe.address); nothing added:" end),
+       (.recipe.steps[]? | "  step \(.name): asks for \(.capability) (the plan chose \(.planned)), sent " +
+         ([.with | to_entries[] | "\(.key) = \(.value)"] | join(", ")))
+     end)
+    end' <<<"$out"
+}
+
 cmd_status() {
   if [[ -f "$RUN_DIR/stage" ]]; then
     local stage
@@ -570,7 +603,7 @@ cmd_inventory() {
       elif .runningAs then .runningAs
       else "not routed" end;
     "Catalogue, capabilities:",
-    (.catalogue[] | select(.kind != "tooling") | "  \(.address)  \(state)"),
+    (.catalogue[] | select(.kind != "tooling") | "  \(.address)  \(state)" + (if .from then "  (from \(.from))" else "" end)),
     "",
     "Catalogue, tooling:",
     (.catalogue[] | select(.kind == "tooling") | "  \(.address)  \(state)")
@@ -592,6 +625,7 @@ Usage: ./demo <command> [args]
   traffic [options]         Send steady /quote load (see ./demo traffic --help).
   evidence                  Show the app's /evidence summary.
   inventory [--json]        Observe the system now: routing, /health of each address, readiness, catalogue.
+  plan <problem>            Ask the planner for a plan (problems.yaml), and add the recipe it makes to the workshop.
   propose                   Ask the governor for the next address table, with the rule and evidence behind it.
   approve [id]              Approve a proposal (default: the last one). Starts what it needs, then applies it live.
   tooling <local|remote> [catalogue|inventory|governor]
@@ -615,6 +649,7 @@ main() {
     diff)     cmd_diff "$@" ;;
     quote)    cmd_quote "$@" ;;
     report)   cmd_report "$@" ;;
+    plan)     cmd_plan "$@" ;;
     tour)     exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
     traffic)  exec "$ENV_DIR/scripts/traffic.sh" "$@" ;;
     evidence) curl -fsS "$APP_URL/evidence" | jq . ;;

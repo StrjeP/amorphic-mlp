@@ -165,7 +165,7 @@ public final class ObservedInventory implements Inventory {
         }
 
         return new Observed(new InventorySnapshot(clock.instant(), table.generation(), table.source(),
-                notReady.isEmpty(), notReady, minEvidence, placements, ev, catalogueEntries(cat, table, knownPlacements),
+                notReady.isEmpty(), notReady, minEvidence, placements, ev, catalogueEntries(cat, table, knownPlacements, view.from()),
                 problems, copy));
     }
 
@@ -207,7 +207,7 @@ public final class ObservedInventory implements Inventory {
     }
 
     private static List<InventorySnapshot.CatalogueEntry> catalogueEntries(Catalogue cat, RoutingView table,
-            Map<Address, String> known) {
+            Map<Address, String> known, Map<String, String> from) {
         List<InventorySnapshot.CatalogueEntry> entries = new ArrayList<>();
         cat.capabilities().forEach((capability, c) -> {
             for (Catalogue.Version v : cat.versions(capability)) {
@@ -217,7 +217,8 @@ public final class ObservedInventory implements Inventory {
                         .toList();
                 // Where it runs is only reported for tooling the table doesn't route; routed, the table says.
                 entries.add(new InventorySnapshot.CatalogueEntry(capability, cat.kind(capability), v.address().toString(),
-                        v.locations(), v.withdrawn(), v.planned(), roles, roles.isEmpty() ? known.get(v.address()) : null));
+                        v.locations(), v.withdrawn(), v.planned(), roles, roles.isEmpty() ? known.get(v.address()) : null,
+                        from.get(v.address().toString())));
             }
         });
         return entries;

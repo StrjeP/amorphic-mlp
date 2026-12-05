@@ -5,10 +5,12 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.catalogue.Catalogues;
 import dev.amorphic.demo.pricing.TableCatalogue;
+import dev.amorphic.planner.PlanRecipe;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -36,12 +38,16 @@ class CatalogueConfig {
                 Executors.newVirtualThreadPerTaskExecutor()).start(Duration.ofSeconds(1));
     }
 
-    /** The workshop: a private catalogue of its own, its own file, checked every second like the other. */
+    /**
+     * The workshop: a private catalogue of its own, its own file, checked every second like the other. The planner may
+     * add to it (spec 05, section 37); the published catalogue takes no appends.
+     */
     @Bean(destroyMethod = "close")
     FileCatalogue workshopCatalogue(@Value("${amorphic.workshop}") String store,
             @Value("${amorphic.workshop-name}") String name) {
         return new FileCatalogue(Path.of(store), Address.parse(name), Clock.systemUTC(),
-                Executors.newVirtualThreadPerTaskExecutor()).start(Duration.ofSeconds(1));
+                Executors.newVirtualThreadPerTaskExecutor()).writers(Set.of(PlanRecipe.PLANNER))
+                .start(Duration.ofSeconds(1));
     }
 
     /**

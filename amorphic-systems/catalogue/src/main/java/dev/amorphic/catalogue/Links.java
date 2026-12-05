@@ -8,7 +8,8 @@ import java.util.List;
 /**
  * A catalogue's links to others (spec 05, sections 30 and 31): catalogue entries, {@code pkg:catalogue/<name>}, with a
  * {@code link} aspect saying which addresses that catalogue may also hold ({@code covers}) and who may be referred
- * there ({@code callers}; none means anyone). The system's own tooling is referred to every catalogue linked.
+ * there: {@code callers}, referred for any use, and {@code uses}, for which anyone is referred (spec 05, section 36).
+ * With neither, everyone is. The system's own tooling is referred to every catalogue linked.
  */
 final class Links {
 
@@ -48,12 +49,19 @@ final class Links {
         return kind.equals(address.kind()) && (name.equals("*") || name.equals(address.name()));
     }
 
-    private static boolean allows(Aspect link, Lookup lookup) {
-        if (lookup.tooling() || !link.body().has("callers")) {
+    static boolean allows(Aspect link, Lookup lookup) {
+        var body = link.body();
+        if (lookup.tooling() || !body.has("callers") && !body.has("uses")) {
             return true;
         }
-        for (var c : link.body().get("callers")) {
+        for (var c : body.path("callers")) {
             if (c.asText().equals(lookup.caller())) {
+                return true;
+            }
+        }
+        String use = lookup.use().name().toLowerCase(java.util.Locale.ROOT);
+        for (var u : body.path("uses")) {
+            if (u.asText().equals(use)) {
                 return true;
             }
         }

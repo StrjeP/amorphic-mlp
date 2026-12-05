@@ -160,7 +160,11 @@ class CatalogueRoutingTest {
                 .andExpect(jsonPath("$.status.others[*].address", contains(WORKSHOP.toString())))
                 .andExpect(jsonPath("$.status.others[0].where").value("in-process, from workshop.yaml"));
         mvc.perform(get("/inventory"))
-                .andExpect(jsonPath("$.catalogueCache.also['pkg:catalogue/workshop']", matchesPattern("\\d+")));
+                .andExpect(jsonPath("$.catalogueCache.also['pkg:catalogue/workshop']", matchesPattern("\\d+")))
+                .andExpect(jsonPath("$.catalogue[?(@.address == 'pkg:amorphic/pricing-calc@2.2?lang=java')].from",
+                        contains(WORKSHOP.toString())))
+                .andExpect(jsonPath("$.catalogue[?(@.address == 'pkg:amorphic/pricing-calc@2.1?lang=java')].from",
+                        contains((Object) null)));
     }
 
     @Test

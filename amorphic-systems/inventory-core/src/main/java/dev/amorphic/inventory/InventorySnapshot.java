@@ -53,10 +53,17 @@ public record InventorySnapshot(
 
     /**
      * One catalogued version: the roles it plays in the address table, and, for tooling the table doesn't
-     * route yet, where it is actually running.
+     * route yet, where it is actually running. {@code from} names the catalogue it came from when that is not the one
+     * read first (the workshop, by referral); null otherwise.
      */
     public record CatalogueEntry(String capability, String kind, String address, List<String> locations,
-            String withdrawn, String planned, List<String> routedAs, String runningAs) {}
+            String withdrawn, String planned, List<String> routedAs, String runningAs, String from) {
+
+        public CatalogueEntry(String capability, String kind, String address, List<String> locations,
+                String withdrawn, String planned, List<String> routedAs, String runningAs) {
+            this(capability, kind, address, locations, withdrawn, planned, routedAs, runningAs, null);
+        }
+    }
 
     /**
      * The versions running now: each routed address that answers {@code /health} (or runs in-process), and tooling

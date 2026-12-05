@@ -18,8 +18,9 @@ services:
       # The catalogue's store, for the in-process catalogue (checked every second, edits are announced),
       # and the governor's rules (read on every proposal), so hand edits apply straight away.
       AMORPHIC_CATALOGUE: /env/catalogue.yaml
-      # The workshop: a private catalogue the published one links to (spec 05). In-process.
-      AMORPHIC_WORKSHOP: /env/workshop.yaml
+      # The workshop: a private catalogue the published one links to (spec 05). In-process, and written to
+      # (the planner adds its recipes), so it is ./demo's copy of workshop.yaml, kept until ./demo down.
+      AMORPHIC_WORKSHOP: /records/workshop.yaml
       # Where the catalogue service posts change events when the catalogue runs remote (spec 05).
       AMORPHIC_CATALOGUE_EVENTS: http://app:8080/admin/catalogue-changed
       AMORPHIC_GOVERNOR_RULES: /env/governor-rules.yaml
@@ -27,13 +28,15 @@ services:
       # a build without pricing-calc-core and one with it folded in are different instances.
       AMORPHIC_INSTANCES: /env/instances.yaml
       AMORPHIC_ACCOUNTS: /env/accounts.yaml
+      # What the planner can be asked to plan for (./demo plan <name>), read on every request.
+      AMORPHIC_PROBLEMS: /env/problems.yaml
       AMORPHIC_INSTANCE: demo-app-${APP_VARIANT:-remote}
       # Every call's topology is appended here, and read back when the app restarts.
       AMORPHIC_TOPOLOGY: /records/topology.jsonl
     volumes:
       # ./demo renders the active stage's address table into .run/
       - ./.run:/config:ro
-      # The topology log: writable, and kept until ./demo down.
+      # The topology log and the workshop: writable, and kept until ./demo down.
       - ./.run/records:/records
       # This directory, not single files: an editor that saves by replacing a file would leave a
       # single-file mount pointing at the old one.

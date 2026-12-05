@@ -23,6 +23,8 @@ public final class Aspects {
     public static final String ASPECTS = "aspects";
     /** A catalogue entry's link: which addresses that catalogue also holds, and who may be referred there. */
     public static final String LINK = "link";
+    /** On an outcome the planner made: the plan it came from (spec 05, section 38). */
+    public static final String PLAN = "plan";
 
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]*");
 

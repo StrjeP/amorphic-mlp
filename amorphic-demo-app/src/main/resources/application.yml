@@ -11,6 +11,8 @@ amorphic:
   # Overridden in Docker by AMORPHIC_WORKSHOP=/env/workshop.yaml
   workshop: ../amorphic-demo-env/workshop.yaml
   workshop-name: pkg:catalogue/workshop
+  # What the planner can be asked to plan for (./demo plan <name>). Overridden in Docker by AMORPHIC_PROBLEMS=/env/problems.yaml
+  problems: ../amorphic-demo-env/problems.yaml
   # Where a remote catalogue posts change events: this app, as the catalogue service reaches it (spec 05).
   # Overridden in Docker by AMORPHIC_CATALOGUE_EVENTS=http://app:8080/admin/catalogue-changed
   catalogue-events: http://localhost:8080/admin/catalogue-changed
