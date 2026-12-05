@@ -75,9 +75,9 @@ class HandshakeTest {
     @Test
     void theCatalogueSaysWhetherUndeclaredInstancesAreAccepted(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("catalogue.yaml");
-        Files.writeString(file, "capabilities: {}\n");
+        Files.writeString(file, "changes: []\n");
         assertThat(Catalogue.load(file).acceptsUndeclared()).isFalse();
-        Files.writeString(file, "accept-undeclared: true\ncapabilities: {}\n");
+        Files.writeString(file, "changes:\n  - policy: { accept-undeclared: true }\n");
         assertThat(Catalogue.load(file).acceptsUndeclared()).isTrue();
     }
 }

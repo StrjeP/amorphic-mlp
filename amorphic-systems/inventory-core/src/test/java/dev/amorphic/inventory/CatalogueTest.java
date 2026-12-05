@@ -74,14 +74,13 @@ class CatalogueTest {
     void aBadAddressFailsTheLoad(@TempDir Path dir) throws Exception {
         Path bad = dir.resolve("catalogue.yaml");
         Files.writeString(bad, """
-                capabilities:
-                  thing:
-                    kind: capability
-                    versions:
-                      - address: pkg:amorphic/thing@one?lang=java
-                        locations: [remote]
+                changes:
+                  - entry: pkg:amorphic/thing
+                    about: { kind: capability }
+                  - entry: pkg:amorphic/thing@one?lang=java
+                    placement: { locations: [remote] }
                 """);
-        assertThatThrownBy(() -> Catalogue.load(bad)).hasMessageContaining("cannot read catalogue " + bad)
+        assertThatThrownBy(() -> Catalogue.load(bad)).hasMessageContaining("catalogue " + bad + ", change 2")
                 .hasMessageContaining("'pkg:amorphic/thing@one?lang=java' is not a valid address");
     }
 }

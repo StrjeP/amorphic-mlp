@@ -1,50 +1,43 @@
 package dev.amorphic.catalogue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 
 /**
- * The catalogue, or a part of it, as of one point in time (spec 05): its content, read as a {@link Catalogue}, and
- * the catalogue's version, a hash of the whole content. The same content always has the same version. The catalogue
- * holds its whole content as a copy and answers lookups from it; the listing (section 11) is a copy of part of it,
- * at the whole catalogue's version.
+ * The catalogue, or a part of it, as of one version (spec 05): its entries, its policy, and the same read as a typed
+ * {@link Catalogue}. The version is the number of the log's last change (section 17). The catalogue holds its whole
+ * content as a copy and answers lookups from it; the listing (section 11) is the capability and version entries, at
+ * the whole catalogue's version.
  *
- * @param address the catalogue that served it
- * @param tree    the content as served (the wire form's {@code catalogue}), or null for one made in memory
+ * @param entries          the entries, or null for a copy made in memory from a typed catalogue alone
+ * @param acceptUndeclared the policy, or null if the log never set it
  */
-public record CatalogueCopy(Address address, String version, JsonNode tree, Catalogue catalogue) implements Lookups {
+public record CatalogueCopy(Address address, String version, List<Entry> entries, Boolean acceptUndeclared,
+        Catalogue catalogue) implements Lookups {
 
-    /** The copy of {@code tree}, with its version worked out. A tree that isn't a catalogue fails here. */
-    public static CatalogueCopy of(Address address, JsonNode tree) {
-        return new CatalogueCopy(address, versionOf(tree), tree, Catalogue.fromTree(tree, address.toString()));
+    public CatalogueCopy {
+        entries = entries == null ? null : List.copyOf(entries);
+    }
+
+    /** A copy of {@code entries}, read as a typed catalogue. */
+    public static CatalogueCopy of(Address address, String version, List<Entry> entries, Boolean acceptUndeclared) {
+        return new CatalogueCopy(address, version, entries, acceptUndeclared,
+                Entries.catalogue(entries, acceptUndeclared, address.toString()));
     }
 
     @Override
     public Answer lookup(Lookup lookup) {
-        return Answer.of(address, version, catalogue, tree, lookup);
+        return Answer.of(address, version, catalogue, byAddress(), lookup);
     }
 
-    /** The capabilities and tooling, without outcomes and schemas, at this copy's version. */
+    /** The capability and version entries, at this copy's version. */
     @Override
     public CatalogueCopy listing() {
-        ObjectNode t = null;
-        if (tree != null) {
-            t = (ObjectNode) tree.deepCopy();
-            t.remove("outcomes");
-            t.remove("schemas");
-        }
-        return new CatalogueCopy(address, version, t, Catalogue.listingOf(catalogue));
+        List<Entry> kept = entries == null ? null : entries.stream()
+                .filter(e -> e.sort() == Aspects.Sort.CAPABILITY || e.sort() == Aspects.Sort.VERSION).toList();
+        return new CatalogueCopy(address, version, kept, acceptUndeclared, Catalogue.listingOf(catalogue));
     }
 
     @Override
@@ -52,56 +45,16 @@ public record CatalogueCopy(Address address, String version, JsonNode tree, Cata
         return new Policy(address, version, catalogue.acceptsUndeclared());
     }
 
-    /**
-     * The addresses whose entries this copy adds or alters since {@code before} (spec 05, section 13): a version (a
-     * change to its capability's kind or description counts against each of its versions), an outcome or a schema,
-     * and the catalogue's own address when its policy changed.
-     */
-    public Set<Address> changedSince(CatalogueCopy before) {
-        Map<Address, JsonNode> was = entries(before.tree());
-        Set<Address> changed = new LinkedHashSet<>();
-        entries(tree).forEach((a, node) -> {
-            if (!node.equals(was.get(a))) {
-                changed.add(a);
-            }
-        });
-        if (!Objects.equals(tree.get("accept-undeclared"), before.tree().get("accept-undeclared"))) {
-            changed.add(address);
+    private Map<Address, Entry> byAddress() {
+        if (entries == null) {
+            return null;
         }
-        return changed;
-    }
-
-    private static Map<Address, JsonNode> entries(JsonNode tree) {
-        Map<Address, JsonNode> out = new LinkedHashMap<>();
-        tree.path("capabilities").properties().forEach(cap -> {
-            ObjectNode about = ((ObjectNode) cap.getValue()).deepCopy();
-            about.remove("versions");
-            for (JsonNode v : cap.getValue().path("versions")) {
-                ObjectNode entry = JsonNodeFactory.instance.objectNode();
-                entry.set("capability", about);
-                entry.set("version", v);
-                out.put(Address.parse(v.path("address").asText()), entry);
-            }
-        });
-        for (String section : new String[] {"outcomes", "schemas"}) {
-            for (JsonNode n : tree.path(section)) {
-                out.put(Address.parse(n.path("address").asText()), n);
-            }
-        }
+        Map<Address, Entry> out = new LinkedHashMap<>();
+        entries.forEach(e -> out.put(e.address(), e));
         return out;
     }
 
-    /** {@code sha256:} and the hash of the content's JSON text. */
-    public static String versionOf(JsonNode tree) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(tree.toString().getBytes(StandardCharsets.UTF_8));
-            return "sha256:" + HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    /** The version, shortened for people: {@code sha256:3f9a1c2b}. */
+    /** The version, shortened for people. A log position is already short. */
     public String shortVersion() {
         return shorten(version);
     }

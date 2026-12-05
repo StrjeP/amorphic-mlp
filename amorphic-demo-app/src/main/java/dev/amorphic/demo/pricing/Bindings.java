@@ -13,6 +13,7 @@ import dev.amorphic.inventory.Handshake;
 import dev.amorphic.inventory.Instances;
 import dev.amorphic.addressing.Resolution;
 import dev.amorphic.addressing.Version;
+import dev.amorphic.catalogue.Aspects;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.catalogue.Lookups;
 import java.util.Optional;
@@ -75,7 +76,8 @@ final class Bindings {
         if (binding.url() == null || binding.url().isBlank()) {
             throw new AddressTableException("remote binding for " + address + " has no url");
         }
-        Catalogue.Version version = catalogue.entry(address).orElseThrow(() -> new AddressTableException(
+        // Routing needs only how the version is reached (spec 05, section 20).
+        Catalogue.Version version = catalogue.entry(address, Aspects.ACCESS).orElseThrow(() -> new AddressTableException(
                 "address " + address + " is not in the catalogue, so the app can't tell how to reach it"));
         Catalogue.Access access = version.access();
         if (access == null) {

@@ -39,6 +39,29 @@ class CatalogueContractsTest {
                     locations: [local]
             """;
 
+    /** The kitchen as a store: a log of changes. */
+    static final String KITCHEN_LOG = """
+            changes:
+              - entry: pkg:amorphic/prove
+                about: { kind: capability, description: Leaves dough to rise. }
+              - entry: pkg:amorphic/prove@1.0?lang=java
+                placement: { locations: [local] }
+                contract:
+                  request: pkg:schema/prove-request@1.0
+                  requires: { dough: pkg:schema/dough@1.0 }
+                  ensures: { dough: pkg:schema/dough@1.0 is proved }
+            """;
+
+    /** A change adding prove 1.1, ensuring {@code ensures}. */
+    static String addProve11(String ensures) {
+        return "  - entry: pkg:amorphic/prove@1.1?lang=java\n"
+                + "    placement: { locations: [local] }\n"
+                + "    contract:\n"
+                + "      request: pkg:schema/prove-request@1.0\n"
+                + "      requires: { dough: pkg:schema/dough@1.0 }\n"
+                + "      ensures: { " + ensures + " }\n";
+    }
+
     /** prove 1.1, ensuring {@code ensures} (fields to clauses); an optional extra line (planned, withdrawn) goes after its locations. */
     static String withProve11(String ensures, String extra) {
         String version = "      - address: pkg:amorphic/prove@1.1?lang=java\n"
@@ -84,7 +107,7 @@ class CatalogueContractsTest {
 
     @Test
     void aFieldNamedTwiceFailsTheLoad() {
-        assertThatThrownBy(() -> Catalogue.load(write(KITCHEN.replace("ensures: { dough: pkg:schema/dough@1.0 is proved }",
+        assertThatThrownBy(() -> Catalogue.load(write(KITCHEN_LOG.replace("ensures: { dough: pkg:schema/dough@1.0 is proved }",
                 "ensures: { dough: pkg:schema/dough@1.0 is proved, dough: pkg:schema/dough@1.0 is risen }"))))
                 .hasMessageContaining("dough");
     }
@@ -113,7 +136,7 @@ class CatalogueContractsTest {
 
     @Test
     void theWireFormCarriesContracts() throws IOException {
-        Files.writeString(dir.resolve("catalogue.yaml"), KITCHEN);
+        Files.writeString(dir.resolve("catalogue.yaml"), KITCHEN_LOG);
         try (FileCatalogue served = new FileCatalogue(dir.resolve("catalogue.yaml"), CATALOGUE, Clock.systemUTC(), Runnable::run)) {
             CatalogueCopy listing = served.listing();
             CatalogueCopy back = CatalogueJson.readListing(CatalogueJson.listing(listing).toString());
@@ -127,19 +150,30 @@ class CatalogueContractsTest {
     @Test
     void anEditThatChangesAPublishedContractIsRefused() throws IOException {
         Path store = dir.resolve("catalogue.yaml");
-        Files.writeString(store, KITCHEN);
+        Files.writeString(store, KITCHEN_LOG);
         try (FileCatalogue served = new FileCatalogue(store, CATALOGUE, Clock.systemUTC(), Runnable::run)) {
             String before = served.current().version();
 
-            Files.writeString(store, KITCHEN.replace("ensures: { dough: pkg:schema/dough@1.0 is proved }",
-                    "ensures: { dough: pkg:schema/dough@1.0 is proved, cloth: pkg:schema/cloth@1.0 }"));
+            // Neither by a later change...
+            Files.writeString(store, KITCHEN_LOG + """
+                      - entry: pkg:amorphic/prove@1.0?lang=java
+                        contract:
+                          request: pkg:schema/prove-request@1.0
+                          requires: { dough: pkg:schema/dough@1.0 }
+                          ensures: { dough: pkg:schema/dough@1.0 is proved, cloth: pkg:schema/cloth@1.0 }
+                    """);
             assertThat(served.check()).isFalse();
             assertThat(served.current().version()).isEqualTo(before);
-            assertThat(served.health().problem()).contains("changes or removes the contract of pkg:amorphic/prove@1.0?lang=java")
+            assertThat(served.health().problem()).contains("changes the contract of pkg:amorphic/prove@1.0?lang=java")
                     .contains("publish a new version");
 
+            // ...nor by editing the change that published it.
+            Files.writeString(store, KITCHEN_LOG.replace("is proved }", "is proved, cloth: pkg:schema/cloth@1.0 }"));
+            assertThat(served.check()).isFalse();
+            assertThat(served.health().problem()).contains("change 2 is not as it was");
+
             // A new version that keeps the contract is how it grows.
-            Files.writeString(store, withProve11("dough: pkg:schema/dough@1.0 is proved, cloth: pkg:schema/cloth@1.0"));
+            Files.writeString(store, KITCHEN_LOG + addProve11("dough: pkg:schema/dough@1.0 is proved, cloth: pkg:schema/cloth@1.0"));
             assertThat(served.check()).isTrue();
             assertThat(served.current().catalogue().actions()).hasSize(2);
         }

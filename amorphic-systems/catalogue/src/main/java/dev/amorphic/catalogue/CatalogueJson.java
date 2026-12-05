@@ -8,14 +8,17 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Visibility;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * The catalogue's wire forms (spec 05). A lookup's answer is {@code {address, version, asked, entries, chosen,
- * warnings, noMatch}}; the listing is {@code {address, version, catalogue}}; the policy is {@code {address, version,
+ * The catalogue's wire forms (spec 05). An entry is {@code {address, aspects: {<name>: {schema, body}}}} (section 16).
+ * A lookup's answer is {@code {address, version, asked, entries, chosen, warnings, noMatch}}, its entries a list; the
+ * listing is {@code {address, version, accept-undeclared, entries}}; the policy is {@code {address, version,
  * accept-undeclared}}; a change event is {@code {address, version, changed}}; subscribing sends {@code {subscriber}} and
  * gets {@code {address, version, problem}}. Addresses are canonical text, read at the edge.
  */
@@ -25,15 +28,57 @@ public final class CatalogueJson {
 
     private CatalogueJson() {}
 
+    public static ObjectNode entry(Entry e) {
+        ObjectNode n = JSON.createObjectNode().put("address", e.address().toString());
+        ObjectNode aspects = n.putObject("aspects");
+        e.aspects().forEach((name, a) -> {
+            ObjectNode an = aspects.putObject(name);
+            an.put("schema", a.schema().toString());
+            an.set("body", a.body());
+        });
+        return n;
+    }
+
+    public static Entry readEntry(JsonNode n) {
+        if (!n.hasNonNull("address") || !n.path("aspects").isObject()) {
+            throw new IllegalArgumentException("an entry is { address, aspects }; got " + n);
+        }
+        Address address = Address.parse(n.get("address").asText());
+        Map<String, Aspect> aspects = new LinkedHashMap<>();
+        n.get("aspects").properties().forEach(p -> {
+            JsonNode a = p.getValue();
+            if (!a.hasNonNull("schema") || !a.has("body")) {
+                throw new IllegalArgumentException("aspect '" + p.getKey() + "' of " + address + " is { schema, body }");
+            }
+            aspects.put(p.getKey(), new Aspect(Address.parse(a.get("schema").asText()), a.get("body")));
+        });
+        return new Entry(address, aspects);
+    }
+
+    private static ArrayNode entries(List<Entry> entries) {
+        ArrayNode list = JSON.createArrayNode();
+        entries.forEach(e -> list.add(entry(e)));
+        return list;
+    }
+
+    private static List<Entry> readEntries(JsonNode list) {
+        if (list == null || !list.isArray()) {
+            throw new IllegalArgumentException("entries are a list");
+        }
+        List<Entry> out = new ArrayList<>();
+        list.forEach(e -> out.add(readEntry(e)));
+        return out;
+    }
+
     public static ObjectNode answer(Answer a) {
-        if (a.tree() == null) {
+        if (a.wire() == null) {
             throw new IllegalArgumentException("an answer worked out in memory has no wire form");
         }
         ObjectNode n = JSON.createObjectNode();
         n.put("address", a.catalogue().toString());
         n.put("version", a.version());
         n.set("asked", asked(a.asked()));
-        n.set("entries", a.tree());
+        n.set("entries", entries(a.wire()));
         if (a.chosen() != null) {
             n.put("chosen", a.chosen().toString());
         }
@@ -56,11 +101,31 @@ public final class CatalogueJson {
             }
             n.put("use", l.use().name().toLowerCase(Locale.ROOT));
         }
+        if (!l.aspects().isEmpty()) {
+            new java.util.TreeSet<>(l.aspects()).forEach(n.putArray("aspects")::add);
+        }
         return n;
     }
 
     /** The lookup in a request's parameters: address, then caller and use, or tooling. */
     public static Lookup lookup(String address, String caller, String use, boolean tooling) {
+        return lookupWithout(address, caller, use, tooling);
+    }
+
+    /** As {@link #lookup(String, String, String, boolean)}, with {@code aspects}: names, comma separated, or null. */
+    public static Lookup lookup(String address, String caller, String use, boolean tooling, String aspects) {
+        Set<String> wanted = new LinkedHashSet<>();
+        if (aspects != null) {
+            for (String name : aspects.split(",")) {
+                if (!name.isBlank()) {
+                    wanted.add(name.trim());
+                }
+            }
+        }
+        return lookupWithout(address, caller, use, tooling).only(wanted.toArray(String[]::new));
+    }
+
+    private static Lookup lookupWithout(String address, String caller, String use, boolean tooling) {
         Address a = Address.parse(address);
         if (tooling) {
             return Lookup.tooling(a);
@@ -78,13 +143,15 @@ public final class CatalogueJson {
         JsonNode n = parse(text);
         try {
             JsonNode asked = n.get("asked");
+            List<String> aspects = new ArrayList<>();
+            asked.path("aspects").forEach(x -> aspects.add(x.asText()));
             Lookup l = lookup(asked.get("address").asText(), asked.path("caller").asText(null),
-                    asked.path("use").asText(null), asked.path("tooling").asBoolean(false));
-            JsonNode entries = n.get("entries");
+                    asked.path("use").asText(null), asked.path("tooling").asBoolean(false), String.join(",", aspects));
+            List<Entry> entries = readEntries(n.get("entries"));
             List<String> warnings = new ArrayList<>();
             n.path("warnings").forEach(w -> warnings.add(w.asText()));
             return new Answer(Address.parse(n.get("address").asText()), n.get("version").asText(), l,
-                    Catalogue.fromTree(entries, "the answer to " + l), entries,
+                    Entries.catalogue(entries, null, "the answer to " + l), entries,
                     n.hasNonNull("chosen") ? Address.parse(n.get("chosen").asText()) : null, warnings,
                     n.hasNonNull("noMatch") ? n.get("noMatch").asText() : null);
         } catch (RuntimeException e) {
@@ -92,23 +159,30 @@ public final class CatalogueJson {
         }
     }
 
-    /** The listing: the capabilities and tooling, at the whole catalogue's version. */
+    /** The listing: the capability and version entries, at the whole catalogue's version. */
     public static ObjectNode listing(CatalogueCopy listing) {
+        if (listing.entries() == null) {
+            throw new IllegalArgumentException("a listing made in memory has no wire form");
+        }
         ObjectNode n = JSON.createObjectNode();
         n.put("address", listing.address().toString());
         n.put("version", listing.version());
-        n.set("catalogue", listing.tree());
+        if (listing.acceptUndeclared() != null) {
+            n.put("accept-undeclared", listing.acceptUndeclared());
+        }
+        n.set("entries", entries(listing.entries()));
         return n;
     }
 
     public static CatalogueCopy readListing(String text) {
         JsonNode n = parse(text);
-        if (!n.hasNonNull("address") || !n.hasNonNull("version") || !n.has("catalogue")) {
-            throw new CatalogueUnavailableException("a listing needs address, version and catalogue");
+        if (!n.hasNonNull("address") || !n.hasNonNull("version") || !n.has("entries")) {
+            throw new CatalogueUnavailableException("a listing needs address, version and entries");
         }
         try {
-            return new CatalogueCopy(Address.parse(n.get("address").asText()), n.get("version").asText(),
-                    n.get("catalogue"), Catalogue.fromTree(n.get("catalogue"), "the listing"));
+            Address address = Address.parse(n.get("address").asText());
+            Boolean policy = n.hasNonNull("accept-undeclared") ? n.get("accept-undeclared").asBoolean() : null;
+            return CatalogueCopy.of(address, n.get("version").asText(), readEntries(n.get("entries")), policy);
         } catch (RuntimeException e) {
             throw new CatalogueUnavailableException("the listing sent can't be read: " + e.getMessage(), e);
         }

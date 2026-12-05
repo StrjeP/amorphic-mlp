@@ -36,18 +36,18 @@ Made while connecting (4 December 2026), to align with the other items; open to 
 
 ### The catalogue says what exists; the inventory says what is available now
 
-- **Catalogue**: a version's `contract` sits beside its `locations` and `access` in `catalogue.yaml`:
+- **Catalogue**: a version's `contract` is one of its aspects, beside its `placement` and `access`, set by a change in `catalogue.yaml` (a log of changes since spec 05 pass 3):
 
   ```yaml
-  - address: pkg:amorphic/prove@1.0?lang=java
-    locations: [local]
+  - entry: pkg:amorphic/prove@1.0?lang=java
+    placement: { locations: [local] }
     contract:
       request: pkg:schema/prove-request@1.0
       requires: { dough: pkg:schema/dough@1.0 }
       ensures: { dough: pkg:schema/dough@1.0 is proved }
   ```
 
-  `Catalogue.actions()` lists every version with one. The catalogue refuses, on load, versions that break an earlier version's contract (below). `FileCatalogue` refuses an edit that changes or removes a published contract: a contract is part of its version, so the way to change one is a new version. The catalogue's version (its SHA-256) is recorded with every plan.
+  `Catalogue.actions()` lists every version with one. The catalogue refuses, on load, versions that break an earlier version's contract (below). `FileCatalogue` refuses a change that sets a published contract differently (and an edit to the change that published it): a contract is part of its version, so the way to change one is a new version. The catalogue's version (the number of its last change, spec 05 pass 3) is recorded with every plan.
 - **Inventory**: `InventorySnapshot.available()` is what is running now: each routed address that answers `/health` (or runs in-process), and tooling seen running where the table doesn't route it.
 - **Planning** (`:inventory-core`, `Planning.plan`): observes the system, builds the `Problem` from the catalogue's actions and the snapshot's available versions, and plans. If the inventory can't observe, there is no plan, and the answer says why.
 - **When there is no plan**, the answer also says which catalogued versions that are not running would make one ("deploy `pkg:amorphic/bake@1.0?lang=java` and there is a plan"). That is a proposal a human or the governor can act on.

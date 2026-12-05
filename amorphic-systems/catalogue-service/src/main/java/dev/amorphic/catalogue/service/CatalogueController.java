@@ -38,10 +38,11 @@ class CatalogueController {
 
     @GetMapping(path = "/lookup", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<String> lookup(@RequestParam String address, @RequestParam(required = false) String caller,
-            @RequestParam(required = false) String use, @RequestParam(defaultValue = "false") boolean tooling) {
+            @RequestParam(required = false) String use, @RequestParam(defaultValue = "false") boolean tooling,
+            @RequestParam(required = false) String aspects) {
         Lookup l;
         try {
-            l = CatalogueJson.lookup(address, caller, use, tooling);
+            l = CatalogueJson.lookup(address, caller, use, tooling, aspects);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(JSON.createObjectNode().put("error", e.getMessage()).toString());
         }

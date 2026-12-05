@@ -450,6 +450,8 @@ A handover for doing slice 5 in Claude Code. Read the slice 5 decisions under "D
 - Lookups by address, and change events that name what changed (spec 05, section 7).
 - More than one catalogue, and catalogues working together.
 - Writing through the catalogue: `catalogue.yaml` is still edited by hand (append only is checked, not enforced at the source).
+
+*Since (spec 05 pass 3, 5 December 2026):* `catalogue.yaml` is a log of changes, each setting aspects of one entry (`CatalogueLog`, `Entry`, `Aspect`, `Aspects`), and the catalogue's version is the number of the last change, not a SHA-256 of the content. Append only now means earlier changes are never edited; `Catalogue.tree(path)` is gone, and entries are read as the typed `Catalogue` by `Entries`. Lookups may ask for some aspects; routing asks only for `access`.
 - Reading the catalogue as of an earlier time: only the catalogue as of now is served.
 - Declared instances (`instances.yaml`) and the governor's rules stay files read as they are today.
 - Reading the catalogue through the envelope. It's plain HTTP, like the other tooling; moving the tooling onto the new shapes is slice 6.

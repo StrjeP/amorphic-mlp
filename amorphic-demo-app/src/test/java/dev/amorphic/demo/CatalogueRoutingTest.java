@@ -3,7 +3,10 @@ package dev.amorphic.demo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.startsWith;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -122,9 +125,10 @@ class CatalogueRoutingTest {
         mvc.perform(get("/catalogue"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.address").value(Tooling.CATALOGUE_ADDRESS.toString()))
-                .andExpect(jsonPath("$.version", startsWith("sha256:")))
-                .andExpect(jsonPath("$.catalogue.capabilities.catalogue.kind").value("tooling"))
-                .andExpect(jsonPath("$.catalogue.outcomes").doesNotExist())
+                .andExpect(jsonPath("$.version", matchesPattern("\\d+")))
+                .andExpect(jsonPath("$.entries[?(@.address == 'pkg:amorphic/catalogue')].aspects.about.body.kind",
+                        contains("tooling")))
+                .andExpect(jsonPath("$.entries[*].address", not(hasItem("pkg:outcome/quote@1.0"))))
                 .andExpect(jsonPath("$.status.where").value("in-process, from catalogue.yaml"))
                 .andExpect(jsonPath("$.status.stale").value(false));
     }

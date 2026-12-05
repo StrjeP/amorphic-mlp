@@ -1,9 +1,5 @@
 package dev.amorphic.catalogue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Candidate;
 import dev.amorphic.addressing.Preference;
@@ -11,66 +7,73 @@ import dev.amorphic.addressing.Resolution;
 import dev.amorphic.addressing.Resolver;
 import dev.amorphic.composer.Recipe;
 import java.util.ArrayList;
-import java.util.Iterator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 
 /**
- * The catalogue's answer to a {@link Lookup} (spec 05, section 10).
+ * The catalogue's answer to a {@link Lookup} (spec 05, sections 10 and 18).
  *
  * @param catalogue the catalogue that answered
  * @param version   its version when it answered
- * @param entries   every entry the request matches that the asker may have for the use asked, in the catalogue's own
- *                  shape (withdrawn and planned included)
- * @param tree      the same entries as served, or null for an answer worked out in memory without one
+ * @param entries   every entry the request matches that the asker may have for the use asked (withdrawn and planned
+ *                  included), each with only the aspects asked for, read as a typed catalogue
+ * @param wire      the same entries, with each version's capability entry; null for an answer worked out in memory
  * @param chosen    the entry the catalogue resolves the request to, or null (always null for tooling)
  * @param noMatch   why nothing could be chosen, or null
  */
-public record Answer(Address catalogue, String version, Lookup asked, Catalogue entries, JsonNode tree,
+public record Answer(Address catalogue, String version, Lookup asked, Catalogue entries, List<Entry> wire,
         Address chosen, List<String> warnings, String noMatch) {
 
     public Answer {
         warnings = warnings == null ? List.of() : List.copyOf(warnings);
+        wire = wire == null ? null : List.copyOf(wire);
     }
 
-    /** {@code lookup} answered from the whole catalogue {@code whole} (and its tree, if it has one). */
-    public static Answer of(Address catalogue, String version, Catalogue whole, JsonNode wholeTree, Lookup lookup) {
+    /**
+     * {@code lookup} answered from the whole catalogue: {@code whole} typed, and {@code all} its entries by address (or
+     * null, for a catalogue held only typed). What matches, what the asker may see and what is chosen are worked out on
+     * whole entries; only what comes back is cut to the aspects asked for.
+     */
+    public static Answer of(Address catalogue, String version, Catalogue whole, Map<Address, Entry> all,
+            Lookup lookup) {
         Address request = lookup.address();
-        ObjectNode tree = wholeTree == null ? null : JsonNodeFactory.instance.objectNode();
-        ObjectNode capsTree = tree == null ? null : tree.putObject("capabilities");
-        Map<String, Catalogue.Capability> caps = new LinkedHashMap<>();
         List<Candidate> matched = new ArrayList<>();
-
-        whole.capabilities().forEach((name, c) -> {
-            List<Catalogue.Version> versions = c.versions() == null ? List.of() : c.versions();
-            JsonNode versionsTree = wholeTree == null ? null : wholeTree.path("capabilities").path(name).path("versions");
-            List<Catalogue.Version> kept = new ArrayList<>();
-            ArrayNode keptTree = JsonNodeFactory.instance.arrayNode();
-            for (int i = 0; i < versions.size(); i++) {
-                Catalogue.Version v = versions.get(i);
-                if (request.matches(v.address())) {
-                    matched.add(v);
-                    if (sees(lookup, v)) {
-                        kept.add(v);
-                        if (versionsTree != null) {
-                            keptTree.add(versionsTree.get(i).deepCopy());
-                        }
+        Set<Address> seen = new HashSet<>();
+        Stream.concat(Stream.concat(whole.capabilities().values().stream()
+                                .flatMap(c -> c.versions() == null ? Stream.empty() : c.versions().stream()),
+                        whole.outcomes().stream()), whole.schemas().stream())
+                .filter(c -> request.matches(c.address()))
+                .forEach(c -> {
+                    matched.add(c);
+                    if (sees(lookup, c)) {
+                        seen.add(c.address());
                     }
+                });
+
+        Catalogue entries;
+        List<Entry> wire = null;
+        if (all != null) {
+            Set<Address> parents = new HashSet<>();
+            seen.forEach(a -> {
+                if (Aspects.Sort.of(a) == Aspects.Sort.VERSION) {
+                    parents.add(Address.of(a.kind(), a.name()));
+                }
+            });
+            wire = new ArrayList<>();
+            for (Entry e : all.values()) {
+                if (seen.contains(e.address()) || parents.contains(e.address())) {
+                    wire.add(e.only(lookup.aspects()));
                 }
             }
-            if (!kept.isEmpty()) {
-                caps.put(name, new Catalogue.Capability(c.kind(), c.description(), kept));
-                if (capsTree != null) {
-                    ObjectNode cap = ((ObjectNode) wholeTree.path("capabilities").path(name)).deepCopy();
-                    cap.set("versions", keptTree);
-                    capsTree.set(name, cap);
-                }
-            }
-        });
-        List<Recipe> outcomes = pick(request, lookup, whole.outcomes(), wholeTree, "outcomes", tree, matched);
-        List<Catalogue.Schema> schemas = pick(request, lookup, whole.schemas(), wholeTree, "schemas", tree, matched);
+            entries = Entries.catalogue(wire, null, "the answer to " + lookup);
+        } else {
+            entries = typed(whole, seen);
+        }
 
         Address chosen = null;
         List<String> warnings = List.of();
@@ -85,32 +88,24 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
                 noMatch = ((Resolution.NoMatch<Candidate>) r).reason();
             }
         }
-        return new Answer(catalogue, version, lookup, new Catalogue(caps, outcomes, schemas, null), tree, chosen,
-                warnings, noMatch);
+        return new Answer(catalogue, version, lookup, entries, wire, chosen, warnings, noMatch);
     }
 
     private static boolean sees(Lookup lookup, Candidate c) {
         return lookup.tooling() || c.visibility().allows(lookup.caller(), lookup.use());
     }
 
-    private static <C extends Candidate> List<C> pick(Address request, Lookup lookup, List<C> all, JsonNode wholeTree,
-            String section, ObjectNode tree, List<Candidate> matched) {
-        List<C> kept = new ArrayList<>();
-        ArrayNode keptTree = tree == null ? null : tree.putArray(section);
-        Iterator<JsonNode> nodes = wholeTree == null ? null : wholeTree.path(section).iterator();
-        for (C c : all) {
-            JsonNode node = nodes == null ? null : nodes.next();
-            if (request.matches(c.address())) {
-                matched.add(c);
-                if (sees(lookup, c)) {
-                    kept.add(c);
-                    if (keptTree != null) {
-                        keptTree.add(node.deepCopy());
-                    }
-                }
+    private static Catalogue typed(Catalogue whole, Set<Address> seen) {
+        Map<String, Catalogue.Capability> caps = new LinkedHashMap<>();
+        whole.capabilities().forEach((name, c) -> {
+            List<Catalogue.Version> kept = c.versions() == null ? List.of()
+                    : c.versions().stream().filter(v -> seen.contains(v.address())).toList();
+            if (!kept.isEmpty()) {
+                caps.put(name, new Catalogue.Capability(c.kind(), c.description(), kept));
             }
-        }
-        return kept;
+        });
+        return new Catalogue(caps, whole.outcomes().stream().filter(o -> seen.contains(o.address())).toList(),
+                whole.schemas().stream().filter(s -> seen.contains(s.address())).toList(), null);
     }
 
     /** The chosen entry, of kind {@code C} from {@code among}, or why there is none. */
