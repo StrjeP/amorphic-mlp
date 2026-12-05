@@ -5,6 +5,9 @@
 # that does is refused, and the catalogue keeps serving what it had. Changes are numbered from 1 in the order they
 # appear, and the catalogue's version is the number of the last one, so version 24 means "as of change 24".
 #
+# The running demo works on a copy, .run/records/catalogue.yaml, kept until ./demo down: the governor appends to it
+# when a human approves publishing a recipe the planner made (spec 05, section 42). Edit the copy to try a change.
+#
 # A change either sets the policy, or names an entry by its address and sets some of its aspects (each one whole;
 # aspects it doesn't name are kept). The first change to an address adds the entry. A change may carry a note.
 #

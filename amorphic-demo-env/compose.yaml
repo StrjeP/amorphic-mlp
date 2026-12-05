@@ -12,7 +12,7 @@ services:
       dockerfile: amorphic-demo-app/Dockerfile
       args:
         FOLD_IN: ${APP_FOLD_IN:-false}
-    ports: ["8080:8080"]
+    ports: ["${APP_PORT:-8080}:8080"]
     environment:
       AMORPHIC_ADDRESSES: /config/addresses.yaml
       # The published catalogue's store, for the in-process catalogue (checked every second, edits are

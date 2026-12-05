@@ -4,7 +4,7 @@
 # has >= N consecutive matches and 0 mismatches since the last reset (each applied address table resets it).
 set -euo pipefail
 
-APP_URL="${APP_URL:-http://localhost:8080}"
+APP_URL="${APP_URL:-http://localhost:${APP_PORT:-8080}}"
 MIN="${1:-1000}"
 [[ "$MIN" =~ ^[0-9]+$ ]] || { echo "usage: ./demo gate [N]" >&2; exit 2; }
 

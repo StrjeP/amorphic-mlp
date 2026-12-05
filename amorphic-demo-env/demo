@@ -6,7 +6,7 @@ set -euo pipefail
 ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "$ENV_DIR" rev-parse --show-toplevel)"
 RUN_DIR="$ENV_DIR/.run"
-APP_URL="${APP_URL:-http://localhost:8080}"
+APP_URL="${APP_URL:-http://localhost:${APP_PORT:-8080}}"
 STAGES="0 1 1b 2 3 3b 4"
 ALL_SERVICES="py-pricing java-pricing"
 TOOLING="catalogue inventory governor"

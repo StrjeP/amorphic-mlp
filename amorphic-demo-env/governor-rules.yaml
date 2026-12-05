@@ -5,7 +5,8 @@
 # never applies anything itself: a human approves every proposal.
 #
 #   when     the situation (see list below)
-#   gate     minimum consecutive matches, with zero mismatches, in the current evidence
+#   gate     minimum consecutive matches, with zero mismatches, in the current evidence (for recipe-shadow:
+#            results matching the served recipe's, none differing)
 #   weight   for canary-below / canary-at-least: the weight the situation is measured against;
 #            for propose: canary, the weight to propose
 #   propose  what to propose

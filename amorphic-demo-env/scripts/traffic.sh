@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_URL="${APP_URL:-http://localhost:8080}"
+APP_URL="${APP_URL:-http://localhost:${APP_PORT:-8080}}"
 REQUESTS=1200
 EDGE_SHARE=20
 PAIR="GBP:USD"
