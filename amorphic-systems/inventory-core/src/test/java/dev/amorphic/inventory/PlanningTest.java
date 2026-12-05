@@ -75,7 +75,7 @@ class PlanningTest {
     static Planning.Answer plan(Sources.Health health) throws Exception {
         Catalogue catalogue = catalogue();
         var view = new CatalogueView(catalogue, new CatalogueView.State("pkg:amorphic/catalogue@0.1?lang=java",
-                "sha256:kitchen", "in-process", false, null, null, null, null));
+                "7", "in-process", false, null, null, null, null));
         var table = new RoutingView(3, "kitchen.yaml", List.of(role("mix", MIX, "local", null),
                 role("prove", PROVE, "local", null), role("bake", BAKE, "remote", OVEN_URL)));
         var inventory = new ObservedInventory(() -> table, () -> new EvidenceView(3, List.of(), List.of()), health,
@@ -89,7 +89,7 @@ class PlanningTest {
 
         var found = (PlanResult.Found) answer.result();
         assertThat(found.plan().addresses()).containsExactly(MIX, PROVE, BAKE);
-        assertThat(found.plan().catalogueVersion()).isEqualTo("sha256:kitchen");
+        assertThat(found.plan().catalogueVersion()).isEqualTo("7");
         assertThat(found.plan().address().toString()).startsWith("pkg:plan/bread?hash=");
         assertThat(found.plan().faults(answer.problem())).isEmpty();
     }

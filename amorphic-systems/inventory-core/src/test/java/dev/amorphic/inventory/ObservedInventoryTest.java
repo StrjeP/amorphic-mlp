@@ -260,7 +260,7 @@ class ObservedInventoryTest {
     @Test
     void aStaleCatalogueCopyHoldsReadinessBackAndARefusedEditIsAProblem() {
         var table = new RoutingView(4, "stage-0.yaml", List.of(role("champion", PY, "remote", PY_URL)));
-        var state = new CatalogueView.State(Tooling.CATALOGUE_ADDRESS.toString(), "sha256:3f9a1c2b00000000",
+        var state = new CatalogueView.State(Tooling.CATALOGUE_ADDRESS.toString(), "28",
                 "remote at http://catalogue:8080", true, java.time.Instant.parse("2026-12-01T10:00:00Z"),
                 java.time.Instant.parse("2026-12-01T10:00:05Z"),
                 "refused an edit to catalogue.yaml: it removes pkg:amorphic/greeter@1.1?lang=java", "connection refused");
@@ -271,7 +271,7 @@ class ObservedInventoryTest {
         assertThat(s.ready()).isFalse();
         assertThat(s.notReadyBecause()).singleElement().asString()
                 .contains("the catalogue (remote at http://catalogue:8080) can't be reached since 2026-12-01T10:00:05Z")
-                .contains("Carrying on with the answers held, at sha256:3f9a1c2b");
+                .contains("Carrying on with the answers held, at 28");
         assertThat(s.problems()).singleElement().asString().startsWith("the catalogue refused an edit");
         assertThat(s.catalogueCache()).isEqualTo(state);
     }

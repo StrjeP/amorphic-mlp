@@ -261,7 +261,7 @@ There is no authentication on these; security is out of scope for the MLP.
 2. **A `/health` check of every remote address in that table** (see below).
 3. **`/evidence`**: how many calls have been served and compared under the current table.
 
-It compares what it finds with **`catalogue.yaml`**, the hand-edited list of every version and where it may run, and reports **ready** or **not ready**, with the reasons.
+It compares what it finds with **`catalogue.yaml`**, the hand-edited log of every version and where it may run, and reports **ready** or **not ready**, with the reasons.
 
 The catalogue lists two kinds of entry. **Capabilities** do the business work and are routed by the address table: pricing-calc 1.0, 2.0 (withdrawn) and 2.1. **Tooling** runs the system itself: the catalogue (this file), the inventory, and the governor. The address table can route the inventory and governor too (see [Where the tooling runs](#where-the-tooling-runs)), and then the inventory reports them like any routed address. With no entry they run in-process in the app, and the inventory says so. The catalogue is a file.
 
@@ -535,14 +535,15 @@ Routing and health:
 
 Everything asks the catalogue what exists: routing (which versions there are, where each may run, how it is reached), the composer (each outcome's recipe), the inventory and the governor. The catalogue is a part like the inventory and governor (spec 05): it has an address, `pkg:amorphic/catalogue@0.1?lang=java`, and an address-table entry, `local` (in-process in the app, the default) or `remote` (the catalogue service). `catalogue.yaml` is its store.
 
-- **Readers ask, and keep the answers.** A reader asks the catalogue a lookup: an address at any rung, who is asking and what for ("the recipe for `pkg:outcome/quote`, to serve"). The catalogue answers with the entries that match and that the caller may see, and its choice. The app keeps each answer in its cache (`CatalogueCache`), so a quote doesn't wait on the catalogue once its recipe has been asked for. Every answer carries the catalogue's version (a hash of the content). The inventory, the governor and the planner need everything, so they read the listing (every capability and its versions); the handshake reads the policy (`accept-undeclared`). The inventory and governor services read the listing from the app's `GET /catalogue`, so all three agree on the version.
-- **Changes are announced, naming what changed.** The catalogue checks its file every second. When the content changes, it sends a change event to its subscribers naming the addresses that changed, and the app marks only the answers those touch (a new version counts against the ranges that would now include it). They are asked again when next wanted. Every 5 seconds the app also renews its subscription, and the reply carries the current version, so a lost event or a restarted catalogue is put right within one renewal.
-- **Append only.** To stop using a version, withdraw it; never remove it. An edit that removes an address (or that can't be read) is refused: the catalogue keeps serving what it had, sends no event, and reports the problem until the file is put right. When the catalogue became a part, its old address (`catalogue@1.0?lang=yaml`) was withdrawn, not removed.
+- **A log of changes.** `catalogue.yaml` is a list of changes, in order. A change names an entry by its address and sets some of its **aspects**: where a version may run (`placement`), how it is reached (`access`), its `contract`, who may have it (`visibility`), whether it is withdrawn (`lifecycle`); a capability's `about`, an outcome's `recipe`, a schema's `content`. Changes are numbered from 1, and the catalogue's **version is the number of the last change**, so "version 28" means "as of change 28", and the file reads as the catalogue's history: `pricing-calc@2.0` is added near the top and withdrawn further down, with the reason.
+- **Readers ask, and keep the answers.** A reader asks the catalogue a lookup: an address at any rung, who is asking and what for ("the recipe for `pkg:outcome/quote`, to serve"). The catalogue answers with the entries that match and that the caller may see, and its choice. The app keeps each answer in its cache (`CatalogueCache`), so a quote doesn't wait on the catalogue once its recipe has been asked for. Every answer carries the catalogue's version. A lookup can ask for only some aspects: routing asks only for a version's `access`. The inventory, the governor and the planner need everything, so they read the listing (every capability and its versions); the handshake reads the policy (`accept-undeclared`). The inventory and governor services read the listing from the app's `GET /catalogue`, so all three agree on the version.
+- **Changes are announced, naming what changed.** The catalogue checks its file every second. When changes are added, it sends a change event to its subscribers naming the addresses that changed, and the app marks only the answers those touch (a new version counts against the ranges that would now include it). They are asked again when next wanted. Every 5 seconds the app also renews its subscription, and the reply carries the current version, so a lost event or a restarted catalogue is put right within one renewal.
+- **Append only.** Add a change at the end; never edit or remove an earlier one. To stop using a version, add a change that withdraws it. An edit that alters or removes an earlier change, that changes a published contract or a schema's file in place, or that can't be read is refused: the catalogue keeps serving what it had, sends no event, and reports the problem until the file is put right. When the catalogue became a part, its old address (`catalogue@1.0?lang=yaml`) was withdrawn, not removed.
 - **If it can't be reached**, the app carries on with the answers it holds and marks its cache stale. Quotes and reports keep working; the inventory isn't ready until the catalogue answers again.
 
-### Captured run (2026-12-01)
+### Captured run (2026-12-05)
 
-Captured before lookups (spec 05, pass 2, 4 December 2026). Two lines have changed since and are shown as they read now: the inventory's "Catalogue copy" line is now "Catalogue cache", and the stale message says "Carrying on with the answers held". The app's log line on a change event now says how many answers it will ask again.
+Captured after the catalogue became a log of changes (spec 05, pass 3).
 
 At stage 4, with `./demo tooling remote` (all three tooling parts moved to their services):
 
@@ -552,43 +553,51 @@ Inventory: NOT READY  (generation 2, table from tooling: catalogue remote, inven
 
 Routing and health:
   champion pkg:amorphic/pricing-calc@2.1?lang=java  local  IN PROCESS
-  champion pkg:amorphic/catalogue@0.1?lang=java  remote  UP (16 ms)
-  champion pkg:amorphic/inventory@0.1?lang=java  remote  UP (17 ms)
-  champion pkg:amorphic/governor@0.1?lang=java  remote  UP (17 ms)
+  champion pkg:amorphic/catalogue@0.1?lang=java  remote  UP (13 ms)
+           answered by catalogue-v0.1
+  champion pkg:amorphic/inventory@0.1?lang=java  remote  UP (14 ms)
+           answered by inventory-v0.1
+  champion pkg:amorphic/governor@0.1?lang=java  remote  UP (11 ms)
+           answered by governor-v0.1
 
-Evidence: 2 calls served in generation 2 (ready needs 100)
-Catalogue cache: version sha256:503cee78, remote at http://catalogue:8080, up to date
+Evidence: 0 calls served in generation 2 (ready needs 100)
+Catalogue cache: version 28, remote at http://catalogue:8080, up to date
 ```
 
-An edit to one description in `catalogue.yaml` reached the app in about a second. The catalogue service's log, then the app's:
+A change added at the end of `catalogue.yaml`, giving `pkg:amorphic/sum` a new description:
+
+```yaml
+  - entry: pkg:amorphic/sum
+    about: { kind: capability, description: Adds up amounts in one currency. }
+```
+
+reached the app in under a second. The catalogue service's log, then the app's:
 
 ```text
-catalogue changed: sha256:503cee78 -> sha256:c513891d; telling 1 subscriber(s)
-catalogue changed: sha256:503cee78 -> sha256:c513891d; 2 answer(s) to ask again
+catalogue changed: version 28 -> 29 (pkg:amorphic/sum, pkg:amorphic/sum@1.0?lang=java); telling 1 subscriber(s)
+catalogue changed: 28 -> 29; 2 answer(s) to ask again
 ```
 
-Deleting the withdrawn `catalogue@1.0` entry was refused, and the version stayed where it was:
+Removing that change again was refused, and the version stayed where it was:
 
 ```text
 $ ./demo inventory
 ...
+Catalogue cache: version 29, remote at http://catalogue:8080, up to date
 Problems (reported, not acted on):
-  - the catalogue refused an edit to catalogue.yaml: it removes pkg:amorphic/catalogue@1.0?lang=yaml. The catalogue is append only: withdraw a version instead of removing it. Still serving sha256:c513891d.
+  - the catalogue refused an edit to catalogue.yaml: it removes change 29. The catalogue is append only: add a change at the end instead. Still serving version 29.
 ```
 
-Putting the file back as it was gave version `503cee78` again: the same content always has the same version. Then, with only the catalogue remote (`./demo tooling remote catalogue`) and its service stopped (`docker stop amorphic-catalogue-1`), `./demo quote 100` still answered 125.00 USD, and:
+Putting the change back cleared the problem. Then, with only the catalogue remote (`./demo tooling remote catalogue`) and its service stopped (`docker stop amorphic-catalogue-1`), `./demo quote 100` still answered 125.00 USD, and:
 
 ```text
 $ ./demo inventory
 ...
-Catalogue cache: version sha256:503cee78, remote at http://catalogue:8080, STALE since 2026-12-01T17:06:01.357338922Z
-
-Not ready because:
-  - pkg:amorphic/catalogue@0.1?lang=java (champion, http://catalogue:8080) is not answering /health: unreachable: connection refused or host not found
-  - the catalogue (remote at http://catalogue:8080) can't be reached since 2026-12-01T17:06:01.357338922Z: the catalogue at http://catalogue:8080 can't be reached: connection refused or host not found. Carrying on with the answers held, at sha256:503cee78
+Catalogue cache: version 29, remote at http://catalogue:8080, STALE since 2026-12-05T07:46:18.781424846Z
+  - the catalogue (remote at http://catalogue:8080) can't be reached since 2026-12-05T07:46:18.781424846Z: the catalogue at http://catalogue:8080 can't be reached: no answer within 2s. Carrying on with the answers held, at 29
 ```
 
-Started again, the cache was up to date within about 3 seconds, at the next renewal. `./demo tooling local` brought all three back in-process and stopped their services.
+Started again, the cache was up to date at the next renewal, within about 12 seconds of the restart. `./demo tooling local` brought all three back in-process and stopped their services.
 
 Lookups are spec 05's pass 2 (sections 9 to 14). Remotely: `GET /lookup?address=pkg:outcome/quote&caller=…&use=serve` (or `&tooling=true` for the system's own reads, which see every entry), `GET /listing` and `GET /policy`. Still to come: asking for one part of an entry (its access, contract or visibility), and more than one catalogue.
 
@@ -764,7 +773,7 @@ A comparison matches only when the two values are identical strings, so `12.5` a
 | `demo` | The stage switcher and demo commands. |
 | `compose.yaml` | One compose file for all stages, including the catalogue, inventory and governor services. `./demo` chooses which services run. |
 | `addresses/stage-*.yaml` | One address table per stage, with no comments, so `./demo diff` shows only the real change. |
-| `catalogue.yaml` | Every capability and tooling version, where it may run, and whether it is withdrawn or planned; the outcomes callers can ask for, each with its recipe. The catalogue's store: edited by hand, append only (withdraw, never remove), checked every second, and each change announced to readers (see [The catalogue](#the-catalogue)). |
+| `catalogue.yaml` | Every capability and tooling version, where it may run, and whether it is withdrawn or planned; the outcomes callers can ask for, each with its recipe; the schemas. The catalogue's store: a log of changes, edited by hand by adding a change at the end (never editing an earlier one), checked every second, and each change announced to readers (see [The catalogue](#the-catalogue)). |
 | `accounts.yaml` | The accounts the positions capability reads: the sample account `A-1001`. |
 | `instances.yaml` | Every instance the system declares before it runs: its identity, what it realises, and its handle. Edited by hand; read whenever a table is applied. |
 | `governor-rules.yaml` | The governor's rule table, tried in order. Edited by hand; read on every proposal. |

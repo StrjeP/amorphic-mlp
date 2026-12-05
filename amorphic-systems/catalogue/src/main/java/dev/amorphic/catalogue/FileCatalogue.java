@@ -1,13 +1,11 @@
 package dev.amorphic.catalogue;
 
 import dev.amorphic.addressing.Address;
-import dev.amorphic.planner.Contract;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,16 +17,15 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
- * The catalogue, served from its store (a file edited by hand), in-process or inside the catalogue service
- * (spec 05). It holds the whole content and answers lookups, the listing and the policy from it (pass 2). It checks
- * the store for changes ({@link #check()}, every second once {@link #start started}) and sends a change event,
- * naming the addresses that changed, to every subscriber whose lease is current.
+ * The catalogue, served from its store (a log of changes edited by hand, {@link CatalogueLog}), in-process or inside
+ * the catalogue service (spec 05). It holds the whole content and answers lookups, the listing and the policy from it.
+ * It checks the store for changes ({@link #check()}, every second once {@link #start started}) and sends a change
+ * event, naming the addresses that changed, to every subscriber whose lease is current.
  *
- * <p>The catalogue is append only: withdrawing a version is the logical delete. An edit that removes an address it
- * was serving, that changes or removes a version's contract, or that can't be read at all (including one whose
- * versions break an earlier version's contract) is refused: it keeps serving what it had, sends no event, and reports
- * the problem until the store is put right. It keeps no history, so it compares with what it has served since it
- * started.
+ * <p>The log is append only (section 17). An edit to the store that alters or removes an earlier change, that sets
+ * again differently an aspect fixed once given (a contract, a schema's content), that edits a schema's file in place,
+ * or that can't be read at all (including one whose versions break an earlier version's contract) is refused: it keeps
+ * serving what it had, sends no event, and reports the problem until the store is put right.
  */
 public final class FileCatalogue implements CatalogueSource, AutoCloseable {
 
@@ -44,6 +41,7 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
     private final Clock clock;
     private final Executor events;
     private final Map<String, Lease> leases = new ConcurrentHashMap<>();
+    private volatile CatalogueLog log;
     private volatile CatalogueCopy current;
     private volatile String problem;
     private ScheduledExecutorService watcher;
@@ -54,7 +52,8 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
         this.address = address;
         this.clock = clock;
         this.events = events;
-        this.current = CatalogueCopy.of(address, Catalogue.tree(store));
+        this.log = CatalogueLog.read(store);
+        this.current = log.fold(address);
     }
 
     public FileCatalogue(Path store, Address address) {
@@ -141,49 +140,61 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
     }
 
     /**
-     * Reads the store and, if its content changed and only grew, serves it and sends a change event. Returns true if
-     * the version changed.
+     * Reads the store and, if changes were appended and the log's rules hold, serves the result and sends a change
+     * event. Returns true if the version changed.
      */
     public synchronized boolean check() {
+        String file = store.getFileName().toString();
+        String still = " Still serving version " + current.shortVersion() + ".";
+        CatalogueLog nextLog;
         CatalogueCopy next;
         try {
-            next = CatalogueCopy.of(address, Catalogue.tree(store));
+            nextLog = CatalogueLog.read(store);
         } catch (RuntimeException e) {
-            report("refused an edit to " + store.getFileName() + ": it can't be read (" + e.getMessage()
-                    + "). Still serving " + current.shortVersion() + ".");
+            report("refused an edit to " + file + ": it can't be read (" + e.getMessage() + ")." + still);
             return false;
         }
-        if (next.version().equals(current.version())) {
-            report(null);
-            return false;
-        }
-        Set<Address> missing = new LinkedHashSet<>(current.catalogue().addresses());
-        missing.removeAll(next.catalogue().addresses());
-        if (!missing.isEmpty()) {
-            report("refused an edit to " + store.getFileName() + ": it removes "
-                    + missing.stream().map(Address::toString).collect(Collectors.joining(", "))
-                    + ". The catalogue is append only: withdraw a version instead of removing it. Still serving "
-                    + current.shortVersion() + ".");
-            return false;
-        }
-        List<String> changed = new ArrayList<>();
-        Map<Address, Contract> after = next.catalogue().contracts();
-        current.catalogue().contracts().forEach((address, contract) -> {
-            if (!contract.equals(after.get(address))) {
-                changed.add(address.toString());
+        List<CatalogueLog.Change> was = log.changes();
+        List<CatalogueLog.Change> now = nextLog.changes();
+        for (int i = 0; i < was.size(); i++) {
+            if (i >= now.size()) {
+                report("refused an edit to " + file + ": it removes " + (i + 1 == was.size() ? "change " + was.size()
+                        : "changes " + (i + 1) + " to " + was.size()) + ". The catalogue is append only: add a change"
+                        + " at the end instead." + still);
+                return false;
             }
-        });
-        if (!changed.isEmpty()) {
-            report("refused an edit to " + store.getFileName() + ": it changes or removes the contract of "
-                    + String.join(", ", changed) + ". A contract is part of its version: publish a new version"
-                    + " instead. Still serving " + current.shortVersion() + ".");
+            if (!was.get(i).raw().equals(now.get(i).raw())) {
+                report("refused an edit to " + file + ": change " + (i + 1) + " is not as it was. The catalogue is"
+                        + " append only: add a change at the end instead of editing an earlier one." + still);
+                return false;
+            }
+        }
+        try {
+            next = nextLog.fold(address);
+        } catch (RuntimeException e) {
+            report("refused an edit: " + e.getMessage() + "." + still);
             return false;
         }
-        String was = current.shortVersion();
-        Set<Address> what = next.changedSince(current);
-        current = next;
+        List<String> edited = new ArrayList<>();
+        for (Catalogue.Schema s : current.catalogue().schemas()) {
+            next.catalogue().schemas().stream().filter(n -> n.address().equals(s.address())).findFirst()
+                    .filter(n -> !n.content().equals(s.content()))
+                    .ifPresent(n -> edited.add(s.address() + " (" + s.file() + ")"));
+        }
+        if (!edited.isEmpty()) {
+            report("refused an edit to " + file + ": the file of schema " + String.join(", ", edited) + " was changed"
+                    + " in place. A schema's content is part of its version: publish a new version instead." + still);
+            return false;
+        }
         report(null);
-        LOG.log(System.Logger.Level.INFO, "catalogue changed: " + was + " -> " + next.shortVersion() + " ("
+        if (now.size() == was.size()) {
+            return false;
+        }
+        String before = current.shortVersion();
+        Set<Address> what = nextLog.changedAfter(was.size(), next);
+        log = nextLog;
+        current = next;
+        LOG.log(System.Logger.Level.INFO, "catalogue changed: version " + before + " -> " + next.shortVersion() + " ("
                 + what.stream().map(Address::toString).collect(Collectors.joining(", ")) + "); telling "
                 + subscribers().size() + " subscriber(s)");
         for (String id : subscribers()) {
@@ -201,6 +212,11 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
         return true;
     }
 
+    /** The log as of now. */
+    public CatalogueLog log() {
+        return log;
+    }
+
     private void checkQuietly() {
         try {
             check();
@@ -213,7 +229,7 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
         if (p != null && !p.equals(problem)) {
             LOG.log(System.Logger.Level.WARNING, p);
         } else if (p == null && problem != null) {
-            LOG.log(System.Logger.Level.INFO, "catalogue store is readable again and only grows; the problem is cleared");
+            LOG.log(System.Logger.Level.INFO, "catalogue store is readable again and only appended to; the problem is cleared");
         }
         problem = p;
     }

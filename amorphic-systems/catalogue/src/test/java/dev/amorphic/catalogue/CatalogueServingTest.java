@@ -28,25 +28,21 @@ class CatalogueServingTest {
     static final Address CATALOGUE = Address.parse("pkg:amorphic/catalogue@0.1?lang=java");
 
     static final String ONE = """
-            capabilities:
-              greeter:
-                kind: capability
-                description: Says hello.
-                versions:
-                  - address: pkg:amorphic/greeter@1.0?lang=java
-                    locations: [local]
-            schemas:
-              - address: pkg:schema/greeting-request@1.0
-                file: schemas/greeting-request-1.0.json
+            changes:
+              - entry: pkg:amorphic/greeter
+                about: { kind: capability, description: Says hello. }
+              - entry: pkg:amorphic/greeter@1.0?lang=java
+                placement: { locations: [local] }
+              - entry: pkg:schema/greeting-request@1.0
+                content: { file: schemas/greeting-request-1.0.json }
             """;
 
-    static final String TWO = ONE.replace("""
-                    locations: [local]
-            """, """
-                    locations: [local]
-                  - address: pkg:amorphic/greeter@1.1?lang=java
-                    locations: [local]
-            """);
+    static final String ADD_1_1 = """
+              - entry: pkg:amorphic/greeter@1.1?lang=java
+                placement: { locations: [local] }
+            """;
+
+    static final String TWO = ONE + ADD_1_1;
 
     @TempDir
     Path dir;
@@ -96,7 +92,7 @@ class CatalogueServingTest {
     void aLookupAnswersWithTheEntriesItMatchesTheChoiceAndTheVersion() {
         Answer a = catalogue.lookup(Lookup.of(GREETER));
         assertThat(a.catalogue()).isEqualTo(CATALOGUE);
-        assertThat(a.version()).startsWith("sha256:").hasSize(7 + 64).isEqualTo(catalogue.current().version());
+        assertThat(a.version()).isEqualTo("3").isEqualTo(catalogue.current().version());
         assertThat(versions(a)).containsExactly(GREETER_1_0);
         assertThat(a.chosen()).isEqualTo(GREETER_1_0);
         assertThat(a.entries().schemas()).isEmpty();
@@ -106,13 +102,13 @@ class CatalogueServingTest {
         Answer none = catalogue.lookup(Lookup.of(Address.parse("pkg:amorphic/greeter@2.*")));
         assertThat(none.chosen()).isNull();
         assertThat(none.noMatch()).contains("nothing matches pkg:amorphic/greeter@2.*");
-        // The same content always has the same version.
-        assertThat(CatalogueCopy.of(CATALOGUE, Catalogue.tree(store)).version()).isEqualTo(a.version());
+        // The version is the number of the log's last change.
+        assertThat(CatalogueLog.read(store).version()).isEqualTo(a.version());
     }
 
     @Test
     void aToolingLookupSeesEverythingAndChoosesNothing() throws IOException {
-        Files.writeString(store, TWO.replace("1.1?lang=java\n", "1.1?lang=java\n        visibility: { stage: shadow }\n"));
+        Files.writeString(store, TWO + "    visibility: { stage: shadow }\n");
         catalogue.check();
         assertThat(versions(catalogue.lookup(Lookup.of(GREETER)))).containsExactly(GREETER_1_0);
         Answer tooling = catalogue.lookup(Lookup.tooling(GREETER));
@@ -127,7 +123,8 @@ class CatalogueServingTest {
         assertThat(listing.version()).isEqualTo(catalogue.current().version());
         assertThat(listing.catalogue().versions("greeter")).hasSize(1);
         assertThat(listing.catalogue().schemas()).isEmpty();
-        assertThat(listing.tree().has("schemas")).isFalse();
+        assertThat(listing.entries()).extracting(Entry::address)
+                .containsExactly(Address.parse("pkg:amorphic/greeter"), GREETER_1_0);
         assertThat(catalogue.policy().acceptUndeclared()).isFalse();
     }
 
@@ -170,18 +167,40 @@ class CatalogueServingTest {
         Files.writeString(store, TWO);
         catalogue.check();
         catalogue.subscribe(recording("a"));
-        Files.writeString(store, TWO.replace("Says hello.", "Says hello, kindly.") + "accept-undeclared: true\n");
+        Files.writeString(store, TWO + """
+                  - entry: pkg:amorphic/greeter
+                    about: { kind: capability, description: "Says hello, kindly." }
+                  - policy: { accept-undeclared: true }
+                """);
         catalogue.check();
-        assertThat(events).singleElement().asString()
-                .endsWith("[" + GREETER_1_0 + ", " + GREETER_1_1 + ", " + CATALOGUE + "]");
+        assertThat(events).singleElement().asString().isEqualTo("a 6 [pkg:amorphic/greeter, " + GREETER_1_0 + ", "
+                + GREETER_1_1 + ", " + CATALOGUE + "]");
+        assertThat(catalogue.policy().acceptUndeclared()).isTrue();
+        assertThat(catalogue.listing().catalogue().capabilities().get("greeter").description())
+                .isEqualTo("Says hello, kindly.");
     }
 
     @Test
     void withdrawingIsTheLogicalDeleteAndIsAllowed() throws IOException {
-        Files.writeString(store, ONE.replace("    locations: [local]",
-                "    locations: [local]\n        withdrawn: replaced"));
+        Files.writeString(store, ONE + """
+                  - entry: pkg:amorphic/greeter@1.0?lang=java
+                    note: superseded
+                    lifecycle: { withdrawn: replaced }
+                """);
         assertThat(catalogue.check()).isTrue();
-        assertThat(catalogue.entry(GREETER_1_0).orElseThrow().isWithdrawn()).isTrue();
+        Catalogue.Version v = catalogue.entry(GREETER_1_0).orElseThrow();
+        assertThat(v.isWithdrawn()).isTrue();
+        assertThat(v.allows("local")).isTrue(); // the aspects the change didn't name are kept
+    }
+
+    @Test
+    void anEditToAnEarlierChangeIsRefused() throws IOException {
+        catalogue.subscribe(recording("a"));
+        Files.writeString(store, ONE.replace("Says hello.", "Says hi.") + ADD_1_1);
+        assertThat(catalogue.check()).isFalse();
+        assertThat(catalogue.current().version()).isEqualTo("3");
+        assertThat(catalogue.health().problem()).contains("change 1 is not as it was").contains("append only");
+        assertThat(events).isEmpty();
     }
 
     @Test
@@ -195,8 +214,7 @@ class CatalogueServingTest {
         assertThat(catalogue.check()).isFalse();
         assertThat(catalogue.current().version()).isEqualTo(served);
         assertThat(events).isEmpty();
-        assertThat(catalogue.health().problem()).contains("removes pkg:amorphic/greeter@1.1?lang=java")
-                .contains("append only");
+        assertThat(catalogue.health().problem()).contains("removes change 4").contains("append only");
 
         Files.writeString(store, TWO);
         assertThat(catalogue.check()).isFalse();
@@ -206,10 +224,75 @@ class CatalogueServingTest {
     @Test
     void anEditThatCannotBeReadIsRefused() throws IOException {
         String served = catalogue.current().version();
-        Files.writeString(store, "capabilities: [ nope");
+        Files.writeString(store, "changes: [ nope");
         assertThat(catalogue.check()).isFalse();
         assertThat(catalogue.current().version()).isEqualTo(served);
         assertThat(catalogue.health().problem()).contains("can't be read");
+    }
+
+    @Test
+    void aLookupMayAskForSomeAspectsAndTheChoiceIsMadeOnTheWholeEntry() throws IOException {
+        Files.writeString(store, TWO + """
+                  - entry: pkg:amorphic/greeter@1.1?lang=java
+                    visibility: { stage: shadow }
+                """);
+        catalogue.check();
+        Answer a = catalogue.lookup(Lookup.of(GREETER).only(Aspects.PLACEMENT));
+        // 1.1 is shadow only, though the visibility aspect wasn't asked for: it isn't chosen, nor seen, to serve.
+        assertThat(a.chosen()).isEqualTo(GREETER_1_0);
+        assertThat(a.wire()).extracting(Entry::address).containsExactly(Address.parse("pkg:amorphic/greeter"), GREETER_1_0);
+        assertThat(a.wire()).allSatisfy(e -> assertThat(e.aspects().keySet()).isSubsetOf(Aspects.PLACEMENT));
+        assertThat(a.entries().capabilities().get("greeter").kind()).isNull(); // about wasn't asked for
+
+        Answer back = CatalogueJson.readAnswer(CatalogueJson.answer(a).toString());
+        assertThat(back.asked().aspects()).containsExactly(Aspects.PLACEMENT);
+        assertThat(back.wire()).isEqualTo(a.wire());
+        assertThat(CatalogueJson.entry(a.wire().get(1)).toString()).isEqualTo("""
+                {"address":"pkg:amorphic/greeter@1.0?lang=java","aspects":{"placement":{"schema":\
+                "pkg:schema/catalogue-placement@1.0","body":{"locations":["local"]}}}}""");
+        assertThatThrownBy(() -> Lookup.of(GREETER).only("colour")).hasMessageContaining("aspect 'colour' is not in");
+    }
+
+    @Test
+    void aChangeThatBreaksTheLogsRulesIsRefused() throws IOException {
+        Files.writeString(store, ONE + """
+                  - entry: pkg:amorphic/waver@1.0?lang=java
+                    placement: { locations: [local] }
+                """);
+        assertThat(catalogue.check()).isFalse();
+        assertThat(catalogue.health().problem()).contains("change 4").contains("add the capability pkg:amorphic/waver"
+                + " before its versions");
+
+        Files.writeString(store, ONE + """
+                  - entry: pkg:amorphic/greeter@1.0?lang=java
+                    recipe: { steps: [] }
+                """);
+        assertThat(catalogue.check()).isFalse();
+        assertThat(catalogue.health().problem()).contains("a version has no aspect 'recipe'");
+
+        Files.writeString(dir.resolve("schemas/other.json"), "{}");
+        Files.writeString(store, ONE + """
+                  - entry: pkg:schema/greeting-request@1.0
+                    content: { file: schemas/other.json }
+                """);
+        assertThat(catalogue.check()).isFalse();
+        assertThat(catalogue.health().problem()).contains("changes the content of pkg:schema/greeting-request@1.0");
+        assertThat(catalogue.current().version()).isEqualTo("3");
+    }
+
+    @Test
+    void aSchemaFileEditedInPlaceIsRefusedUntilPutBack() throws IOException {
+        Path file = dir.resolve("schemas/greeting-request-1.0.json");
+        String was = Files.readString(file);
+        Files.writeString(file, "{\"title\":\"something else\"}");
+        assertThat(catalogue.check()).isFalse();
+        assertThat(catalogue.health().problem()).contains("the file of schema pkg:schema/greeting-request@1.0")
+                .contains("publish a new version");
+        assertThat(catalogue.schema(REQUEST).chosen().orElseThrow().text()).contains("a greeting request");
+
+        Files.writeString(file, was);
+        assertThat(catalogue.check()).isFalse();
+        assertThat(catalogue.health().problem()).isNull();
     }
 
     @Test
@@ -299,7 +382,7 @@ class CatalogueServingTest {
     @Test
     void theCacheReportsTheProblemTheCatalogueReports() throws IOException {
         CatalogueCache cache = new CatalogueCache("reader", catalogue, clock);
-        Files.writeString(store, "capabilities: [ nope");
+        Files.writeString(store, "changes: [ nope");
         catalogue.check();
         cache.renew();
         assertThat(cache.status().problem()).contains("can't be read");
@@ -334,7 +417,7 @@ class CatalogueServingTest {
                 q.put(p[0], java.net.URLDecoder.decode(p[1], StandardCharsets.UTF_8));
             }
             Lookup l = CatalogueJson.lookup(q.get("address"), q.get("caller"), q.get("use"),
-                    Boolean.parseBoolean(q.get("tooling")));
+                    Boolean.parseBoolean(q.get("tooling")), q.get("aspects"));
             reply(x, CatalogueJson.answer(catalogue.lookup(l)).toString());
         });
         server.createContext("/listing", x -> reply(x, CatalogueJson.listing(catalogue.listing()).toString()));
@@ -355,6 +438,8 @@ class CatalogueServingTest {
             assertThat(cache.lookup(Lookup.of(GREETER, "a reader", dev.amorphic.addressing.Visibility.Use.CANARY))
                     .chosen()).isEqualTo(GREETER_1_0);
             assertThat(cache.entry(GREETER_1_0)).isPresent();
+            assertThat(cache.lookup(Lookup.tooling(GREETER_1_0, Aspects.PLACEMENT)).wire()).last()
+                    .satisfies(e -> assertThat(e.aspects()).containsOnlyKeys(Aspects.PLACEMENT));
             assertThat(cache.schema(REQUEST).chosen().orElseThrow().text()).contains("a greeting request");
 
             assertThatThrownBy(() -> new RemoteCatalogue(Address.parse("pkg:amorphic/catalogue@9.9?lang=java"), url)

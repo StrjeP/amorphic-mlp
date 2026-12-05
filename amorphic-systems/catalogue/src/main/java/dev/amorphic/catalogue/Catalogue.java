@@ -9,7 +9,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Candidate;
 import dev.amorphic.addressing.Preference;
@@ -23,7 +22,6 @@ import dev.amorphic.planner.Clause;
 import dev.amorphic.planner.Contract;
 import dev.amorphic.planner.Problem;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -41,8 +39,8 @@ import java.util.stream.Stream;
  * how it is reached, the outcomes callers can ask for with the recipe for each (spec 04), and the schemas their
  * envelopes use (spec 02), each with its content.
  *
- * <p>The store (catalogue.yaml) and the wire carry the same content as a JSON tree ({@link #tree(Path)}), read back
- * by {@link #fromTree}, so a catalogue read from a file and one read from a service are the same.
+ * <p>This is the typed view of the catalogue's entries ({@link Entries}): the store and the wire carry entries made of
+ * aspects (spec 05, section 16), and every reader works with what they say through this.
  */
 public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outcomes, List<Schema> schemas,
         @JsonProperty("accept-undeclared") Boolean acceptUndeclared) {
@@ -250,48 +248,13 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         return new Visibility(stage, callers);
     }
 
-    /** Refuses a key given twice, so a contract field named twice can't silently lose a clause. */
-    private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory())
-            .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
     private static final ObjectMapper READER = new ObjectMapper()
             .registerModule(ADDRESSES)
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true);
 
-    /** Reads the store and returns its content. A bad file fails the load. */
+    /** Reads the store, a log of changes ({@link CatalogueLog}), and returns its content as of now. A bad store fails. */
     public static Catalogue load(Path path) {
-        return fromTree(tree(path), path.toString());
-    }
-
-    /**
-     * The store's content as a JSON tree, with each listed schema's text added as {@code content}, so the tree is the
-     * whole catalogue. A missing schema file fails the read.
-     */
-    public static ObjectNode tree(Path path) {
-        JsonNode read;
-        try {
-            read = YAML.readTree(Files.readString(path));
-        } catch (java.nio.file.NoSuchFileException e) {
-            throw new IllegalArgumentException("cannot read catalogue " + path + ": file not found", e);
-        } catch (IOException e) {
-            throw new IllegalArgumentException("cannot read catalogue " + path + ": " + e.getMessage(), e);
-        }
-        if (!(read instanceof ObjectNode tree)) {
-            throw new IllegalArgumentException("catalogue " + path + " is empty or not a mapping");
-        }
-        Path dir = path.toAbsolutePath().getParent();
-        for (JsonNode s : tree.path("schemas")) {
-            if (!s.hasNonNull("address") || !s.hasNonNull("file") || !(s instanceof ObjectNode schema)) {
-                throw new IllegalArgumentException("catalogue " + path + ": every schema needs an address and a file");
-            }
-            Path file = dir.resolve(s.get("file").asText()).normalize();
-            try {
-                schema.put("content", Files.readString(file));
-            } catch (IOException e) {
-                throw new IllegalArgumentException("catalogue " + path + ": schema " + s.get("address").asText()
-                        + " points to " + s.get("file").asText() + ", which doesn't exist");
-            }
-        }
-        return tree;
+        return CatalogueLog.read(path).fold(Address.of("amorphic", "catalogue")).catalogue();
     }
 
     /** The catalogue in {@code tree} (from {@link #tree(Path)}, or from the wire). {@code where} names it in errors. */
@@ -322,22 +285,6 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
     /** The capabilities and tooling of {@code whole}, without its outcomes and schemas (spec 05, section 11). */
     public static Catalogue listingOf(Catalogue whole) {
         return new Catalogue(whole.capabilities(), List.of(), List.of(), whole.acceptUndeclared());
-    }
-
-    /**
-     * Every address the catalogue holds: each version, outcome and schema. The catalogue is append only (spec 05),
-     * so a new version of it must still hold all of these.
-     */
-    public Set<Address> addresses() {
-        Set<Address> all = new LinkedHashSet<>();
-        capabilities.values().forEach(c -> {
-            if (c.versions() != null) {
-                c.versions().forEach(v -> all.add(v.address()));
-            }
-        });
-        outcomes.forEach(o -> all.add(o.address()));
-        schemas.forEach(s -> all.add(s.address()));
-        return all;
     }
 
     /** Every catalogued version with a contract, as the planner sees it: the actions a plan can be made of. */

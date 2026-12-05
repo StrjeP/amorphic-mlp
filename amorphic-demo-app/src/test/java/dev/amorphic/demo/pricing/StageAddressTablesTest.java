@@ -93,7 +93,7 @@ class StageAddressTablesTest {
         }
     }
 
-    static final Pattern ADDRESS = Pattern.compile("^\\s*-?\\s*address:\\s*(\\S+)\\s*$", Pattern.MULTILINE);
+    static final Pattern ADDRESS = Pattern.compile("^\\s*-?\\s*(?:address|entry):\\s*(\\S+)\\s*$", Pattern.MULTILINE);
 
     /** Every address the demo writes, in the stage files and the catalogue, reads and prints back exactly. */
     @Test

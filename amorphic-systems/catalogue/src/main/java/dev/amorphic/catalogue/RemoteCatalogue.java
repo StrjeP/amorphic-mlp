@@ -55,6 +55,9 @@ public final class RemoteCatalogue implements CatalogueSource {
             }
             q.append("&use=").append(lookup.use().name().toLowerCase(java.util.Locale.ROOT));
         }
+        if (!lookup.aspects().isEmpty()) {
+            q.append("&aspects=").append(encode(String.join(",", new java.util.TreeSet<>(lookup.aspects()))));
+        }
         Answer answer = CatalogueJson.readAnswer(get(q.toString()));
         return mine(answer.catalogue(), answer);
     }

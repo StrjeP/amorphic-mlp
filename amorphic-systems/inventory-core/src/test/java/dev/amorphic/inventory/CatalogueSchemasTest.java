@@ -16,33 +16,30 @@ import org.junit.jupiter.api.io.TempDir;
 class CatalogueSchemasTest {
 
     static final String ADAPTER = """
-                    access:
-                      via: adapter
-                      adapter:
-                        method: GET
-                        path: /greet
-                        query: { name: who }
-                        reply: { message: text }
-                        schema: pkg:schema/greeting-reply@1.0
+                access:
+                  via: adapter
+                  adapter:
+                    method: GET
+                    path: /greet
+                    query: { name: who }
+                    reply: { message: text }
+                    schema: pkg:schema/greeting-reply@1.0
             """;
 
     static final String CATALOGUE = """
-            capabilities:
-              greeter:
-                kind: capability
-                versions:
-                  - address: pkg:amorphic/greeter@1.0?lang=python
-                    locations: [remote]
-                    service: { name: py-greeter, url: http://py-greeter:8000 }
+            changes:
+              - entry: pkg:amorphic/greeter
+                about: { kind: capability }
+              - entry: pkg:amorphic/greeter@1.0?lang=python
+                placement: { locations: [remote], service: { name: py-greeter, url: http://py-greeter:8000 } }
             """ + ADAPTER + """
-                  - address: pkg:amorphic/greeter@1.1?lang=java
-                    locations: [remote, local]
-                    access: { via: envelope }
-            schemas:
-              - address: pkg:schema/greeting-request@1.0
-                file: schemas/greeting-request-1.0.json
-              - address: pkg:schema/greeting-request@1.1
-                file: schemas/greeting-request-1.1.json
+              - entry: pkg:amorphic/greeter@1.1?lang=java
+                placement: { locations: [remote, local] }
+                access: { via: envelope }
+              - entry: pkg:schema/greeting-request@1.0
+                content: { file: schemas/greeting-request-1.0.json }
+              - entry: pkg:schema/greeting-request@1.1
+                content: { file: schemas/greeting-request-1.1.json }
             """;
 
     @TempDir
@@ -98,7 +95,7 @@ class CatalogueSchemasTest {
     void anUnknownOrIncompleteAccessFailsTheLoad() {
         assertThatThrownBy(() -> load(CATALOGUE.replace("via: envelope", "via: carrier-pigeon")))
                 .hasMessageContaining("access via 'carrier-pigeon' is not known");
-        assertThatThrownBy(() -> load(CATALOGUE.replace(ADAPTER, "        access: { via: adapter }\n")))
+        assertThatThrownBy(() -> load(CATALOGUE.replace(ADAPTER, "    access: { via: adapter }\n")))
                 .hasMessageContaining("access via adapter needs an 'adapter'");
     }
 }

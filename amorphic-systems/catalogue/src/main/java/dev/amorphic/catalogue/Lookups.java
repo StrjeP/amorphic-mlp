@@ -26,6 +26,11 @@ public interface Lookups {
         return lookup(Lookup.tooling(address)).version(address);
     }
 
+    /** As {@link #entry(Address)}, with only the {@code aspects} named (spec 05, section 18). */
+    default Optional<Catalogue.Version> entry(Address address, String... aspects) {
+        return lookup(Lookup.tooling(address, aspects)).version(address);
+    }
+
     /** The recipe the catalogue chooses for {@code outcome} when {@code caller} asks to serve it. */
     default Resolution<Recipe> recipe(Address outcome, String caller) {
         return lookup(Lookup.of(outcome, caller, dev.amorphic.addressing.Visibility.Use.SERVE)).recipe();
@@ -46,7 +51,7 @@ public interface Lookups {
 
             @Override
             public CatalogueCopy listing() {
-                return new CatalogueCopy(catalogue, version, null, Catalogue.listingOf(whole));
+                return new CatalogueCopy(catalogue, version, null, whole.acceptUndeclared(), Catalogue.listingOf(whole));
             }
 
             @Override

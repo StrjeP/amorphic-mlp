@@ -638,10 +638,10 @@ Routing and health:
   champion pkg:amorphic/governor@0.1?lang=java  remote  UP (10 ms)
 
 Evidence: 1200 calls served in generation 2 (ready needs 100)
-Catalogue cache: version sha256:503cee78, remote at http://catalogue:8080, up to date
+Catalogue cache: version 28, remote at http://catalogue:8080, up to date
 ```
 
-The catalogue cache line says which version of the catalogue the app's answers come from, where the catalogue is, and that the answers are up to date. If the catalogue service stopped, the app would carry on with the answers it holds, and the line would say STALE.
+The catalogue cache line says which version of the catalogue the app's answers come from (the number of the catalogue's last change), where the catalogue is, and that the answers are up to date. If the catalogue service stopped, the app would carry on with the answers it holds, and the line would say STALE.
 
 That answer came from the inventory service, and `./demo propose` now goes to the governor service:
 
@@ -672,7 +672,14 @@ The proposal left the tooling entries alone. Stage changes and approvals keep th
 
 You can also move just one: `./demo tooling remote catalogue`.
 
-To see a change reach the app, edit a `description:` in `amorphic-demo-env/catalogue.yaml` and run `./demo inventory` again: the catalogue cache has a new version within about a second. Deleting a version instead is refused, because the catalogue is append only: to stop using a version, add `withdrawn:` with a reason. The demo README has the whole run ("The catalogue").
+`amorphic-demo-env/catalogue.yaml` is a log of changes: each one names an entry and sets some of what the catalogue says about it, and the catalogue's version is the number of the last change. To see a change reach the app, add one at the end, such as a new description for `sum`:
+
+```yaml
+  - entry: pkg:amorphic/sum
+    about: { kind: capability, description: Adds up amounts in one currency. }
+```
+
+Run `./demo inventory` again: the catalogue cache is at version 29 within about a second. Editing or removing an earlier change is refused, because the catalogue is append only: to stop using a version, add a change that withdraws it. The demo README has the whole run ("The catalogue").
 
 ## Part 4: Try it yourself
 
@@ -756,7 +763,7 @@ Waiting: the governor won't propose yet
   - rule shadow-to-canary needs 5000 consecutive matches; 1200 so far
 ```
 
-Put it back with `mv governor-rules.yaml.bak governor-rules.yaml` (or `git checkout governor-rules.yaml`). The catalogue is read the same way, on every look. If you delete the `withdrawn:` line from 2.0 in `catalogue.yaml` and propose from stage 1, the governor no longer replaces 2.0. It holds instead, because the versions disagree, and lists the mismatches.
+Put it back with `mv governor-rules.yaml.bak governor-rules.yaml` (or `git checkout governor-rules.yaml`). The catalogue is read the same way, on every look. If you add a change at the end of `catalogue.yaml` that takes 2.0's withdrawal away (`entry: pkg:amorphic/pricing-calc@2.0?lang=java` with `lifecycle: {}`) and propose from stage 1, the governor no longer replaces 2.0. It holds instead, because the versions disagree, and lists the mismatches. Put it back by adding another change that withdraws it again: a running catalogue refuses `git checkout catalogue.yaml`, because that removes a change.
 
 **Ask for a fold-in the running app can't do.** Go to stage 3b and push the stage 4 table by hand:
 
