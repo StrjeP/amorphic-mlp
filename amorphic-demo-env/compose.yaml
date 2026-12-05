@@ -18,6 +18,8 @@ services:
       # The catalogue's store, for the in-process catalogue (checked every second, edits are announced),
       # and the governor's rules (read on every proposal), so hand edits apply straight away.
       AMORPHIC_CATALOGUE: /env/catalogue.yaml
+      # The workshop: a private catalogue the published one links to (spec 05). In-process.
+      AMORPHIC_WORKSHOP: /env/workshop.yaml
       # Where the catalogue service posts change events when the catalogue runs remote (spec 05).
       AMORPHIC_CATALOGUE_EVENTS: http://app:8080/admin/catalogue-changed
       AMORPHIC_GOVERNOR_RULES: /env/governor-rules.yaml

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-link@1.0",
+  "title": "Which addresses another catalogue may also hold, and who may be referred there",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "covers"
+  ],
+  "properties": {
+    "covers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^pkg:[a-z][a-z0-9-]*/([a-z0-9][a-z0-9.-]*|\\*)$"
+      }
+    },
+    "callers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

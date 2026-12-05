@@ -4,7 +4,13 @@ import dev.amorphic.addressing.Address;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -29,6 +35,12 @@ import java.util.function.Supplier;
  *
  * <p>Where the catalogue is can change ({@link #prepare} then {@link #commit}): a new place is asked for its policy and
  * listing first, so a routing table that names a catalogue that doesn't answer can be refused before anything changes.
+ *
+ * <p>An answer may refer the reader to other catalogues (spec 05, pass 5). The cache follows: it finds each by name
+ * ({@link Catalogues}), asks it the same thing, follows its referrals in turn (never asking a catalogue twice), and keeps
+ * the joined answer. It subscribes to every catalogue it has read from, and an event from any of them marks the
+ * answers it touches. A referred catalogue it can't find or reach leaves the answer as the others gave it, with a
+ * warning.
  */
 public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable {
 
@@ -41,10 +53,14 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
      * What a reader can say about its cache. {@code version} is the latest catalogue version it has heard of;
      * {@code confirmed} is when the catalogue last answered; {@code staleSince} is set while it can't be reached, with
      * {@code error} saying why. {@code problem} is what the catalogue itself is reporting (a refused edit), or null.
-     * {@code answers} is how many answers the cache holds.
+     * {@code answers} is how many answers the cache holds. {@code others} are the catalogues it has been referred to.
      */
     public record Status(Address address, String version, String where, boolean stale, Instant confirmed,
-            Instant staleSince, String problem, String error, int answers) {
+            Instant staleSince, String problem, String error, int answers, List<Other> others) {
+
+        public Status {
+            others = others == null ? List.of() : List.copyOf(others);
+        }
 
         public String shortVersion() {
             return CatalogueCopy.shorten(version);
@@ -62,6 +78,11 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
         }
     }
 
+    /** A catalogue the cache was referred to: its name, the latest version heard of, where it is, and whether it can be reached. */
+    public record Other(Address address, String version, String where, boolean stale) {}
+
+    private record Followed(CatalogueSource source, String version, String error) {}
+
     private static final String LISTING = "listing";
     private static final String POLICY = "policy";
 
@@ -73,6 +94,8 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
 
     private final String id;
     private final Clock clock;
+    private final Catalogues catalogues;
+    private final Map<Address, Followed> others = new ConcurrentHashMap<>();
     private final Map<Object, Held> held = new ConcurrentHashMap<>();
     private volatile State state;
     private ScheduledExecutorService renewer;
@@ -83,8 +106,14 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
      * @param id this reader's subscriber id: for a remote catalogue, the URL change events are posted to
      */
     public CatalogueCache(String id, CatalogueSource source, Clock clock) {
+        this(id, source, Catalogues.none(), clock);
+    }
+
+    /** As {@link #CatalogueCache(String, CatalogueSource, Clock)}, finding referred catalogues in {@code catalogues}. */
+    public CatalogueCache(String id, CatalogueSource source, Catalogues catalogues, Clock clock) {
         this.id = id;
         this.clock = clock;
+        this.catalogues = catalogues;
         Prepared p = ask(source);
         this.state = new State(source, p.listing().version(), clock.instant(), null, null, null);
         keep(p);
@@ -98,12 +127,12 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
 
     @Override
     public Answer lookup(Lookup lookup) {
-        return get(lookup, () -> state.source().lookup(lookup), Answer::version);
+        return get(lookup, () -> follow(state.source().lookup(lookup)), Answer::version);
     }
 
     @Override
     public CatalogueCopy listing() {
-        return get(LISTING, () -> state.source().listing(), CatalogueCopy::version);
+        return get(LISTING, () -> follow(state.source().listing()), CatalogueCopy::version);
     }
 
     @Override
@@ -117,8 +146,10 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
 
     public Status status() {
         State s = state;
+        List<Other> o = new ArrayList<>();
+        others.forEach((name, f) -> o.add(new Other(name, f.version(), f.source().describe(), f.error() != null)));
         return new Status(s.source().address(), s.version(), s.source().describe(), s.staleSince() != null,
-                s.confirmed(), s.staleSince(), s.problem(), s.error(), held.size());
+                s.confirmed(), s.staleSince(), s.problem(), s.error(), held.size(), o);
     }
 
     /**
@@ -146,7 +177,7 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
         keep(p);
         for (Lookup l : asked) {
             try {
-                held.put(l, new Held(p.source().lookup(l), true));
+                held.put(l, new Held(follow(p.source().lookup(l)), true));
             } catch (CatalogueUnavailableException e) {
                 // Asked again when next wanted.
             }
@@ -162,6 +193,16 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
     @Override
     public synchronized void changed(Address catalogue, String version, Set<Address> changed) {
         State s = state;
+        Followed other = others.get(catalogue);
+        if (!catalogue.equals(s.source().address()) && other != null) {
+            if (!version.equals(other.version())) {
+                int marked = mark(changed);
+                others.put(catalogue, new Followed(other.source(), version, other.error()));
+                LOG.log(System.Logger.Level.INFO, catalogue + " changed: " + other.version() + " -> " + version + "; "
+                        + marked + " answer(s) to ask again");
+            }
+            return;
+        }
         if (!catalogue.equals(s.source().address()) || version.equals(s.version())) {
             return;
         }
@@ -185,6 +226,14 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
         } catch (RuntimeException e) {
             stale(e);
         }
+        others.forEach((name, f) -> {
+            try {
+                Renewal r = f.source().subscribe(this);
+                heard(name, f.source(), r.version());
+            } catch (RuntimeException e) {
+                others.put(name, new Followed(f.source(), f.version(), e.getMessage()));
+            }
+        });
     }
 
     /** Marks every answer, so each is asked again the next time it is wanted. */
@@ -212,6 +261,7 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
             renewer = null;
         }
         state.source().unsubscribe(this);
+        others.values().forEach(f -> f.source().unsubscribe(this));
     }
 
     private static Prepared ask(CatalogueSource source) {
@@ -219,7 +269,7 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
     }
 
     private void keep(Prepared p) {
-        held.put(LISTING, new Held(p.listing(), true));
+        held.put(LISTING, new Held(follow(p.listing()), true));
         held.put(POLICY, new Held(p.policy(), true));
     }
 
@@ -279,6 +329,96 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
             return true;
         }
         return changed.stream().anyMatch(a -> l.address().matches(a));
+    }
+
+    /** {@code first} joined with the answers of the catalogues it refers to, and theirs in turn. */
+    private Answer follow(Answer first) {
+        if (first.referrals().isEmpty()) {
+            return first;
+        }
+        List<Answer> got = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        walk(first.catalogue(), first.referrals(), source -> {
+            Answer a = source.lookup(first.asked());
+            got.add(a);
+            return new Step(a.version(), a.referrals());
+        }, missing);
+        return first.joined(got, missing);
+    }
+
+    /** {@code first} joined with copies of the catalogues it refers to, and theirs in turn. */
+    private CatalogueCopy follow(CatalogueCopy first) {
+        if (first.referrals().isEmpty()) {
+            return first;
+        }
+        List<CatalogueCopy> got = new ArrayList<>();
+        walk(first.address(), first.referrals(), source -> {
+            CatalogueCopy c = source.listing();
+            got.add(c);
+            return new Step(c.version(), c.referrals());
+        }, new ArrayList<>());
+        return first.joined(got);
+    }
+
+    private record Step(String version, List<Address> referrals) {}
+
+    /** Asks each catalogue referred to, once, following their referrals; notes in {@code missing} what can't be asked. */
+    private void walk(Address from, List<Address> referrals, java.util.function.Function<CatalogueSource, Step> ask,
+            List<String> missing) {
+        Set<Address> seen = new HashSet<>(List.of(from, state.source().address()));
+        Deque<Address> todo = new ArrayDeque<>(referrals);
+        while (!todo.isEmpty()) {
+            Address name = todo.poll();
+            if (!seen.add(name)) {
+                continue;
+            }
+            Optional<CatalogueSource> source = find(name);
+            if (source.isEmpty()) {
+                missing.add("referred to " + name + ", which this reader doesn't know how to reach; answered without it");
+                continue;
+            }
+            try {
+                Step step = ask.apply(source.get());
+                heard(name, source.get(), step.version());
+                todo.addAll(step.referrals());
+            } catch (CatalogueUnavailableException e) {
+                Followed f = others.get(name);
+                others.put(name, new Followed(source.get(), f == null ? null : f.version(), e.getMessage()));
+                missing.add("referred to " + name + ", which can't be reached (" + e.getMessage()
+                        + "); answered without it");
+            }
+        }
+    }
+
+    /** The catalogue named {@code name}: one already followed, or one the reader knows of, subscribed to now. */
+    private Optional<CatalogueSource> find(Address name) {
+        Followed f = others.get(name);
+        if (f != null) {
+            return Optional.of(f.source());
+        }
+        Optional<CatalogueSource> found = catalogues.find(name);
+        found.ifPresent(source -> {
+            String version = null;
+            String error = null;
+            try {
+                version = source.subscribe(this).version();
+            } catch (RuntimeException e) {
+                error = e.getMessage();
+            }
+            others.putIfAbsent(name, new Followed(source, version, error));
+        });
+        return found;
+    }
+
+    /** Notes {@code version} of a referred catalogue; one not heard of before means it changed unannounced. */
+    private synchronized void heard(Address name, CatalogueSource source, String version) {
+        Followed f = others.get(name);
+        if (f != null && f.version() != null && !f.version().equals(version)) {
+            int marked = mark(null);
+            LOG.log(System.Logger.Level.INFO, name + " is at version " + version + ", not " + f.version() + "; "
+                    + marked + " answer(s) to ask again");
+        }
+        others.put(name, new Followed(source, version, null));
     }
 
     private synchronized void stale(RuntimeException e) {

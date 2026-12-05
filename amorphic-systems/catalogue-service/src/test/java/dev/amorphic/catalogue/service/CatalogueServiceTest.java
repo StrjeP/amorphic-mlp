@@ -18,7 +18,10 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
         properties = "amorphic.instance=catalogue-test")
 class CatalogueServiceTest {
 
+    /** The software this service is, which /meta reports. */
     static final Address ADDRESS = Address.parse("pkg:amorphic/catalogue@0.1?lang=java");
+    /** The catalogue it serves, by name, which every answer carries. */
+    static final Address NAME = Address.parse("pkg:catalogue/published");
 
     @LocalServerPort
     int port;
@@ -29,7 +32,7 @@ class CatalogueServiceTest {
     @Test
     void answersLookupsTheListingAndThePolicyWithTheVersion() {
         var listing = CatalogueJson.readListing(http.getForObject("/listing", String.class));
-        assertThat(listing.address()).isEqualTo(ADDRESS);
+        assertThat(listing.address()).isEqualTo(NAME);
         assertThat(listing.catalogue().capabilities()).containsKey("catalogue");
         assertThat(listing.catalogue().outcomes()).isEmpty();
         var answer = CatalogueJson.readAnswer(http.getForObject("/lookup?address={a}", String.class,
@@ -45,7 +48,7 @@ class CatalogueServiceTest {
 
     @Test
     void aRemoteReaderKeepsACacheAndHoldsALease() {
-        RemoteCatalogue remote = new RemoteCatalogue(ADDRESS, "http://localhost:" + port);
+        RemoteCatalogue remote = new RemoteCatalogue(NAME, "http://localhost:" + port);
         CatalogueCache kept = new CatalogueCache("http://localhost:9/events", remote, Clock.systemUTC());
         assertThat(kept.status().stale()).isFalse();
         assertThat(http.getForObject("/health", String.class)).contains("\"subscribers\":1");

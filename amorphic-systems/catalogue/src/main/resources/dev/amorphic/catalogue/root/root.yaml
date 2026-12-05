@@ -22,6 +22,10 @@ changes:
     content: { file: schemas/catalogue-recipe-1.0.json }
   - entry: pkg:schema/catalogue-content@1.0
     content: { file: schemas/catalogue-content-1.0.json }
+  - entry: pkg:schema/catalogue-catalogue-about@1.0
+    content: { file: schemas/catalogue-catalogue-about-1.0.json }
+  - entry: pkg:schema/catalogue-link@1.0
+    content: { file: schemas/catalogue-link-1.0.json }
 
   - entry: pkg:model/model@1.0
     aspects:
@@ -44,3 +48,7 @@ changes:
   - entry: pkg:model/schema@1.0
     aspects:
       content: { schema: pkg:schema/catalogue-content@1.0, fixed: true }
+  - entry: pkg:model/catalogue@1.0
+    aspects:
+      about: { schema: pkg:schema/catalogue-catalogue-about@1.0 }
+      link: { schema: pkg:schema/catalogue-link@1.0 }

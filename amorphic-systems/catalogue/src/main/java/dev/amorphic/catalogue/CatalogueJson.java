@@ -88,6 +88,12 @@ public final class CatalogueJson {
         if (a.noMatch() != null) {
             n.put("noMatch", a.noMatch());
         }
+        if (!a.referrals().isEmpty()) {
+            a.referrals().forEach(r -> n.withArray("referrals").add(r.toString()));
+        }
+        if (!a.referred().isEmpty()) {
+            a.referred().forEach(r -> n.withArray("referred").add(answer(r)));
+        }
         return n;
     }
 
@@ -140,7 +146,10 @@ public final class CatalogueJson {
     }
 
     public static Answer readAnswer(String text) {
-        JsonNode n = parse(text);
+        return readAnswer(parse(text));
+    }
+
+    private static Answer readAnswer(JsonNode n) {
         try {
             JsonNode asked = n.get("asked");
             List<String> aspects = new ArrayList<>();
@@ -150,10 +159,17 @@ public final class CatalogueJson {
             List<Entry> entries = readEntries(n.get("entries"));
             List<String> warnings = new ArrayList<>();
             n.path("warnings").forEach(w -> warnings.add(w.asText()));
-            return new Answer(Address.parse(n.get("address").asText()), n.get("version").asText(), l,
-                    Entries.catalogue(entries, null, "the answer to " + l), entries,
+            List<Address> referrals = new ArrayList<>();
+            n.path("referrals").forEach(r -> referrals.add(Address.parse(r.asText())));
+            List<Answer> referred = new ArrayList<>();
+            n.path("referred").forEach(r -> referred.add(readAnswer(r)));
+            Catalogue typed = Entries.catalogue(entries, null, "the answer to " + l);
+            for (Answer r : referred) {
+                typed = Catalogue.join(typed, r.entries());
+            }
+            return new Answer(Address.parse(n.get("address").asText()), n.get("version").asText(), l, typed, entries,
                     n.hasNonNull("chosen") ? Address.parse(n.get("chosen").asText()) : null, warnings,
-                    n.hasNonNull("noMatch") ? n.get("noMatch").asText() : null);
+                    n.hasNonNull("noMatch") ? n.get("noMatch").asText() : null, referrals, referred);
         } catch (RuntimeException e) {
             throw new CatalogueUnavailableException("the catalogue's answer can't be read: " + e.getMessage(), e);
         }
@@ -171,18 +187,34 @@ public final class CatalogueJson {
             n.put("accept-undeclared", listing.acceptUndeclared());
         }
         n.set("entries", entries(listing.entries()));
+        if (!listing.referrals().isEmpty()) {
+            listing.referrals().forEach(r -> n.withArray("referrals").add(r.toString()));
+        }
+        if (!listing.referred().isEmpty()) {
+            listing.referred().forEach(r -> n.withArray("referred").add(listing(r)));
+        }
         return n;
     }
 
     public static CatalogueCopy readListing(String text) {
-        JsonNode n = parse(text);
+        return readListing(parse(text));
+    }
+
+    private static CatalogueCopy readListing(JsonNode n) {
         if (!n.hasNonNull("address") || !n.hasNonNull("version") || !n.has("entries")) {
             throw new CatalogueUnavailableException("a listing needs address, version and entries");
         }
         try {
             Address address = Address.parse(n.get("address").asText());
             Boolean policy = n.hasNonNull("accept-undeclared") ? n.get("accept-undeclared").asBoolean() : null;
-            return CatalogueCopy.of(address, n.get("version").asText(), readEntries(n.get("entries")), policy);
+            List<Entry> entries = readEntries(n.get("entries"));
+            List<Address> referrals = new ArrayList<>();
+            n.path("referrals").forEach(r -> referrals.add(Address.parse(r.asText())));
+            List<CatalogueCopy> referred = new ArrayList<>();
+            n.path("referred").forEach(r -> referred.add(readListing(r)));
+            CatalogueCopy own = new CatalogueCopy(address, n.get("version").asText(), entries, policy,
+                    Entries.catalogue(entries, policy, address.toString()), referrals, List.of());
+            return referred.isEmpty() ? own : own.joined(referred);
         } catch (RuntimeException e) {
             throw new CatalogueUnavailableException("the listing sent can't be read: " + e.getMessage(), e);
         }

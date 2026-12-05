@@ -13,12 +13,22 @@ import java.util.Map;
  *
  * @param entries          the entries, or null for a copy made in memory from a typed catalogue alone
  * @param acceptUndeclared the policy, or null if the log never set it
+ * @param referrals        the catalogues this one links to (pass 5)
+ * @param referred         copies of those catalogues, joined into this one by a reader ({@link #joined})
  */
 public record CatalogueCopy(Address address, String version, List<Entry> entries, Boolean acceptUndeclared,
-        Catalogue catalogue) implements Lookups {
+        Catalogue catalogue, List<Address> referrals, List<CatalogueCopy> referred) implements Lookups {
 
     public CatalogueCopy {
         entries = entries == null ? null : List.copyOf(entries);
+        referrals = referrals == null ? List.of() : List.copyOf(referrals);
+        referred = referred == null ? List.of() : List.copyOf(referred);
+    }
+
+    public CatalogueCopy(Address address, String version, List<Entry> entries, Boolean acceptUndeclared,
+            Catalogue catalogue) {
+        this(address, version, entries, acceptUndeclared, catalogue,
+                entries == null ? List.of() : Links.all(address, entries), null);
     }
 
     /** A copy of {@code entries}, read as a typed catalogue. */
@@ -37,7 +47,27 @@ public record CatalogueCopy(Address address, String version, List<Entry> entries
     public CatalogueCopy listing() {
         List<Entry> kept = entries == null ? null : entries.stream()
                 .filter(e -> e.sort() == Aspects.Sort.CAPABILITY || e.sort() == Aspects.Sort.VERSION).toList();
-        return new CatalogueCopy(address, version, kept, acceptUndeclared, Catalogue.listingOf(catalogue));
+        return new CatalogueCopy(address, version, kept, acceptUndeclared, Catalogue.listingOf(catalogue), referrals,
+                referred);
+    }
+
+    /** This copy joined with copies of the catalogues it refers to: every entry of all, typed together. */
+    public CatalogueCopy joined(List<CatalogueCopy> others) {
+        Catalogue all = catalogue;
+        for (CatalogueCopy o : others) {
+            all = Catalogue.join(all, o.catalogue());
+        }
+        List<CatalogueCopy> r = new java.util.ArrayList<>(referred);
+        r.addAll(others);
+        return new CatalogueCopy(address, version, entries, acceptUndeclared, all, referrals, r);
+    }
+
+    /** Each catalogue this copy came from, with its version: this one, then those joined in. */
+    public Map<Address, String> sources() {
+        Map<Address, String> out = new LinkedHashMap<>();
+        out.put(address, version);
+        referred.forEach(r -> out.putAll(r.sources()));
+        return out;
     }
 
     @Override

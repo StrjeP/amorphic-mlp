@@ -13,7 +13,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.sun.net.httpserver.HttpServer;
+import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.Visibility;
+import dev.amorphic.catalogue.Answer;
 import dev.amorphic.catalogue.CatalogueJson;
+import dev.amorphic.catalogue.Lookup;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.catalogue.Subscriber;
@@ -56,6 +60,10 @@ class CatalogueRoutingTest {
     @Autowired
     CatalogueCache kept;
 
+    /** The published catalogue's name (spec 05, section 29); the software serving it is Tooling.CATALOGUE_ADDRESS. */
+    static final Address PUBLISHED = Address.parse("pkg:catalogue/published");
+    static final Address WORKSHOP = Address.parse("pkg:catalogue/workshop");
+
     FileCatalogue served;
     HttpServer stub;
     String stubUrl;
@@ -63,7 +71,7 @@ class CatalogueRoutingTest {
 
     @BeforeEach
     void startStub() throws Exception {
-        served = new FileCatalogue(Path.of("../amorphic-demo-env/catalogue.yaml"), Tooling.CATALOGUE_ADDRESS);
+        served = new FileCatalogue(Path.of("../amorphic-demo-env/catalogue.yaml"), PUBLISHED);
         stub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         stub.createContext("/lookup", ex -> {
             Map<String, String> q = new HashMap<>();
@@ -124,13 +132,35 @@ class CatalogueRoutingTest {
     void theAppServesTheListingFromItsCacheWithItsState() throws Exception {
         mvc.perform(get("/catalogue"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.address").value(Tooling.CATALOGUE_ADDRESS.toString()))
+                .andExpect(jsonPath("$.address").value(PUBLISHED.toString()))
                 .andExpect(jsonPath("$.version", matchesPattern("\\d+")))
                 .andExpect(jsonPath("$.entries[?(@.address == 'pkg:amorphic/catalogue')].aspects.about.body.kind",
                         contains("tooling")))
                 .andExpect(jsonPath("$.entries[*].address", not(hasItem("pkg:outcome/quote@1.0"))))
                 .andExpect(jsonPath("$.status.where").value("in-process, from catalogue.yaml"))
                 .andExpect(jsonPath("$.status.stale").value(false));
+    }
+
+    @Test
+    void thePlannerIsReferredToTheWorkshopAndNoOneElseIs() throws Exception {
+        Address pricing = Address.parse("pkg:amorphic/pricing-calc@2.*");
+        Answer planner = kept.lookup(Lookup.of(pricing, "planner", Visibility.Use.SERVE));
+        assertThat(planner.sources()).containsOnlyKeys(PUBLISHED, WORKSHOP);
+        // The workshop's 2.2 is planned, so a floating request still chooses the published 2.1.
+        assertThat(planner.chosen()).hasToString("pkg:amorphic/pricing-calc@2.1?lang=java");
+        assertThat(planner.entries().find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@2.2?lang=java")))
+                .isPresent();
+
+        Answer quote = kept.lookup(Lookup.of(pricing, "quote", Visibility.Use.SERVE));
+        assertThat(quote.sources()).containsOnlyKeys(PUBLISHED);
+        assertThat(quote.entries().find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@2.2?lang=java")))
+                .isEmpty();
+
+        mvc.perform(get("/catalogue"))
+                .andExpect(jsonPath("$.status.others[*].address", contains(WORKSHOP.toString())))
+                .andExpect(jsonPath("$.status.others[0].where").value("in-process, from workshop.yaml"));
+        mvc.perform(get("/inventory"))
+                .andExpect(jsonPath("$.catalogueCache.also['pkg:catalogue/workshop']", matchesPattern("\\d+")));
     }
 
     @Test
@@ -183,7 +213,7 @@ class CatalogueRoutingTest {
     void aChangeEventForTheVersionTheAppHasChangesNothing() throws Exception {
         String version = kept.status().version();
         mvc.perform(post("/admin/catalogue-changed").contentType(MediaType.APPLICATION_JSON)
-                        .content(CatalogueJson.event(Tooling.CATALOGUE_ADDRESS, version, null).toString()))
+                        .content(CatalogueJson.event(PUBLISHED, version, null).toString()))
                 .andExpect(status().isNoContent());
         assertThat(kept.status().version()).isEqualTo(version);
     }
