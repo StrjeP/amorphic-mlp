@@ -21,6 +21,8 @@ public final class Aspects {
     public static final String CONTENT = "content";
     /** A model's one aspect: the aspects of its sort. */
     public static final String ASPECTS = "aspects";
+    /** A catalogue entry's link: which addresses that catalogue also holds, and who may be referred there. */
+    public static final String LINK = "link";
 
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]*");
 
@@ -35,7 +37,9 @@ public final class Aspects {
         /** {@code pkg:schema/<name>@<version>}. */
         SCHEMA,
         /** {@code pkg:model/<sort>@<version>}: which aspects a sort of entry may have. */
-        MODEL;
+        MODEL,
+        /** {@code pkg:catalogue/<name>}: another catalogue, and what it holds (pass 5). */
+        CATALOGUE;
 
         public String label() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -54,6 +58,13 @@ public final class Aspects {
         /** The sort of entry {@code address} names; an address that can't be an entry (a range) fails. */
         public static Sort of(Address address) {
             String kind = address.kind();
+            if ("catalogue".equals(kind)) {
+                if (address.version().isPresent() || address.range().isPresent() || !address.qualifiers().isEmpty()) {
+                    throw new IllegalArgumentException("a catalogue entry is a name: pkg:catalogue/<name>; got "
+                            + address);
+                }
+                return CATALOGUE;
+            }
             if ("outcome".equals(kind) || "schema".equals(kind) || "model".equals(kind)) {
                 if (address.version().isEmpty() || !address.qualifiers().isEmpty()) {
                     throw new IllegalArgumentException("a " + kind + " entry is at an exact version: pkg:" + kind

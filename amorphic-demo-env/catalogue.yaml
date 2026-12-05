@@ -38,6 +38,12 @@
 #                   each        run the step once for each item of this list; its output is the list of results
 #                   pass-through  items where `when` equals `equals` are already done: they go on unchanged, no call
 #     visibility  as for a version
+#   catalogue   pkg:catalogue/workshop: another catalogue, by name (spec 05, section 29). An entry for one links to it:
+#     about       description
+#     link        covers: the names it is asked about for, each pkg:<kind>/<name> or pkg:<kind>/* (every name of that
+#                 kind); callers: who is referred there (none given means everyone). An answer for a lookup it covers
+#                 carries a referral, and the reader asks that catalogue too and joins the answers. Tooling lookups
+#                 are always referred. A link says nothing about where that catalogue runs: the reader knows that
 #   model       pkg:model/version@1.1: which aspects a sort of entry may have, each with its schema
 #     aspects     name -> { schema, fixed }. A later model keeps every aspect of the earlier ones; a model is fixed
 #   schema      pkg:schema/quote-request@1.0
@@ -179,3 +185,8 @@ changes:
     note: The fix for 2.0, from the mismatch shadow caught.
     placement: { locations: [remote, local], service: { name: java-pricing, url: http://java-pricing:8080 } }
     access: { via: envelope }
+
+  - entry: pkg:catalogue/workshop
+    note: "The workshop: a private catalogue where new versions and recipes are tried before they are published (spec 05, pass 5). Only the planner is referred there."
+    about: { description: "Private: new capabilities, versions and recipes, not yet published." }
+    link: { covers: [pkg:amorphic/pricing-calc, "pkg:outcome/*"], callers: [planner] }

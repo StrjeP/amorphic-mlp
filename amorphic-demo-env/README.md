@@ -542,9 +542,46 @@ Everything asks the catalogue what exists: routing (which versions there are, wh
 - **Append only.** Add a change at the end; never edit or remove an earlier one. To stop using a version, add a change that withdraws it. An edit that alters or removes an earlier change, that changes a published contract or a schema's file in place, or that can't be read is refused: the catalogue keeps serving what it had, sends no event, and reports the problem until the file is put right. When the catalogue became a part, its old address (`catalogue@1.0?lang=yaml`) was withdrawn, not removed.
 - **If it can't be reached**, the app carries on with the answers it holds and marks its cache stale. Quotes and reports keep working; the inventory isn't ready until the catalogue answers again.
 
+- **A second catalogue: the workshop.** `catalogue.yaml` is the published catalogue (`pkg:catalogue/published`): what is in it may be routed and offered. `workshop.yaml` is a private one (`pkg:catalogue/workshop`) where new versions and recipes are tried first, with the same rules (a log, append only, the same models). The published catalogue has an entry for the workshop with a `link`: it covers `pkg:amorphic/pricing-calc` and every outcome, for the caller `planner` only. When the planner asks about one of those, the answer carries a referral, and the app asks the workshop too and puts the answers together, choosing again over both. Anyone else gets the published answer alone. Tooling (the inventory, the governor) is always referred, so the inventory lists the workshop's planned `pricing-calc@2.2`. The link names the workshop, not where it runs: the app knows that (in-process, for now). The app subscribes to every catalogue it reads from, so an edit to `workshop.yaml` reaches it like any other.
+
+### Captured run: the workshop (2026-12-05)
+
+At stage 4 with `./demo tooling remote` (the published catalogue on its service, the workshop in-process in the app):
+
+```text
+$ ./demo inventory
+...
+Catalogue cache: version 29, remote at http://catalogue:8080, up to date
+  also read pkg:catalogue/workshop at version 2 (by referral)
+...
+Catalogue, capabilities:
+  pkg:amorphic/pricing-calc@1.0?lang=python  not routed
+  pkg:amorphic/pricing-calc@2.0?lang=java  WITHDRAWN
+  pkg:amorphic/pricing-calc@2.1?lang=java  routed as champion
+  pkg:amorphic/pricing-calc@2.2?lang=java  PLANNED (after 2.1 has run as champion for a while)
+  pkg:amorphic/positions@1.0?lang=java  not routed
+  pkg:amorphic/sum@1.0?lang=java  not routed
+```
+
+The catalogue service refers the planner to the workshop, and nobody else:
+
+```text
+GET http://catalogue:8080/lookup?address=pkg:amorphic/pricing-calc@2.*&caller=planner&use=serve
+  chosen pkg:amorphic/pricing-calc@2.1?lang=java, referrals [pkg:catalogue/workshop]
+GET http://catalogue:8080/lookup?address=pkg:amorphic/pricing-calc@2.*&caller=quote&use=serve
+  chosen pkg:amorphic/pricing-calc@2.1?lang=java, no referrals
+```
+
+A change added to `workshop.yaml` (a placement for 2.2) reached the app within a second; its log:
+
+```text
+catalogue changed: version 2 -> 3 (pkg:amorphic/pricing-calc@2.2?lang=java); telling 1 subscriber(s)
+pkg:catalogue/workshop changed: 2 -> 3; 2 answer(s) to ask again
+```
+
 ### Captured run (2026-12-05)
 
-Captured after the catalogue became a log of changes (spec 05, pass 3).
+Captured after the catalogue became a log of changes (spec 05, pass 3), before the workshop's link was added (so at version 28, not 29).
 
 At stage 4, with `./demo tooling remote` (all three tooling parts moved to their services):
 

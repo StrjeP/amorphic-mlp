@@ -558,7 +558,8 @@ cmd_inventory() {
     ((.evidence.outcomes // [])[] | "  outcome \(.outcome): \(.total) served, the shadow'"'"'s result differed in \(.mismatches)"),
     ((.evidence.departures // [])[] | "  departed from plan \(.plan[0:30])…: step \(.step) served by \(.resolved), not the planned \(.planned), in \(.total) runs"),
     (if .catalogueCache then "Catalogue cache: version \(.catalogueCache.version[0:15]), \(.catalogueCache.where)" +
-      (if .catalogueCache.stale then ", STALE since \(.catalogueCache.staleSince)" else ", up to date" end) else empty end),
+      (if .catalogueCache.stale then ", STALE since \(.catalogueCache.staleSince)" else ", up to date" end) +
+      ((.catalogueCache.also // {}) | to_entries | map("\n  also read \(.key) at version \(.value) (by referral)") | join("")) else empty end),
     (if (.notReadyBecause | length) > 0 then "", "Not ready because:", (.notReadyBecause[] | "  - \(.)") else empty end),
     (if (.problems | length) > 0 then "", "Problems (reported, not acted on):", (.problems[] | "  - \(.)") else empty end),
     "",

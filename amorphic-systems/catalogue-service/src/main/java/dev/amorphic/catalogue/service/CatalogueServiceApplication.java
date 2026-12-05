@@ -29,8 +29,8 @@ public class CatalogueServiceApplication {
 
     @Bean(destroyMethod = "close")
     FileCatalogue catalogue(@Value("${amorphic.catalogue.store}") String store,
-            @Value("${amorphic.catalogue.address}") String address) {
-        return new FileCatalogue(Path.of(store), Address.parse(address), Clock.systemUTC(),
+            @Value("${amorphic.catalogue.name}") String name) {
+        return new FileCatalogue(Path.of(store), Address.parse(name), Clock.systemUTC(),
                 Executors.newVirtualThreadPerTaskExecutor()).start(Duration.ofSeconds(1));
     }
 }

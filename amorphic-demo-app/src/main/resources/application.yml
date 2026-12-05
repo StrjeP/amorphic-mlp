@@ -5,6 +5,12 @@ amorphic:
   addresses: ../amorphic-demo-env/addresses/stage-0.yaml
   # The catalogue's store, for the in-process catalogue. Overridden in Docker by AMORPHIC_CATALOGUE=/env/catalogue.yaml
   catalogue: ../amorphic-demo-env/catalogue.yaml
+  # The published catalogue's name (spec 05, section 29). The catalogue service serves it under the same name.
+  catalogue-name: pkg:catalogue/published
+  # The workshop: a private catalogue the published one links to for some callers. Always in-process for now.
+  # Overridden in Docker by AMORPHIC_WORKSHOP=/env/workshop.yaml
+  workshop: ../amorphic-demo-env/workshop.yaml
+  workshop-name: pkg:catalogue/workshop
   # Where a remote catalogue posts change events: this app, as the catalogue service reaches it (spec 05).
   # Overridden in Docker by AMORPHIC_CATALOGUE_EVENTS=http://app:8080/admin/catalogue-changed
   catalogue-events: http://localhost:8080/admin/catalogue-changed

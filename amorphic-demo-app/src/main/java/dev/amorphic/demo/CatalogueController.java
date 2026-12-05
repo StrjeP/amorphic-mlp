@@ -47,6 +47,12 @@ class CatalogueController {
         if (s.problem() != null) {
             status.put("problem", s.problem());
         }
+        // The other catalogues the copy has read from, by following referrals (spec 05, section 31).
+        var others = status.putArray("others");
+        for (CatalogueCache.Other o : s.others()) {
+            others.addObject().put("address", o.address().toString()).put("version", o.version())
+                    .put("where", o.where()).put("stale", o.stale());
+        }
         return body.toString();
     }
 

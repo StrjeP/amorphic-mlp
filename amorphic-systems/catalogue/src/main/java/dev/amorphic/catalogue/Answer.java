@@ -25,13 +25,22 @@ import java.util.stream.Stream;
  * @param wire      the same entries, with each version's capability entry; null for an answer worked out in memory
  * @param chosen    the entry the catalogue resolves the request to, or null (always null for tooling)
  * @param noMatch   why nothing could be chosen, or null
+ * @param referrals the catalogues this one links to that also hold what was asked, for this asker (pass 5)
+ * @param referred  the answers of the catalogues followed, joined into this one by a reader ({@link #joined})
  */
 public record Answer(Address catalogue, String version, Lookup asked, Catalogue entries, List<Entry> wire,
-        Address chosen, List<String> warnings, String noMatch) {
+        Address chosen, List<String> warnings, String noMatch, List<Address> referrals, List<Answer> referred) {
 
     public Answer {
         warnings = warnings == null ? List.of() : List.copyOf(warnings);
         wire = wire == null ? null : List.copyOf(wire);
+        referrals = referrals == null ? List.of() : List.copyOf(referrals);
+        referred = referred == null ? List.of() : List.copyOf(referred);
+    }
+
+    public Answer(Address catalogue, String version, Lookup asked, Catalogue entries, List<Entry> wire,
+            Address chosen, List<String> warnings, String noMatch) {
+        this(catalogue, version, asked, entries, wire, chosen, warnings, noMatch, null, null);
     }
 
     /**
@@ -98,7 +107,55 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
                 noMatch = ((Resolution.NoMatch<Candidate>) r).reason();
             }
         }
-        return new Answer(catalogue, version, lookup, entries, wire, chosen, warnings, noMatch);
+        List<Address> referrals = all == null ? List.of() : Links.referrals(catalogue, all.values(), lookup);
+        return new Answer(catalogue, version, lookup, entries, wire, chosen, warnings, noMatch, referrals, null);
+    }
+
+    /**
+     * This answer joined with the answers of the catalogues it referred the asker to (spec 05, section 32): the
+     * entries of all, and the choice made again over everything given. {@code missing} says what couldn't be asked.
+     */
+    public Answer joined(List<Answer> others, List<String> missing) {
+        Catalogue all = entries;
+        for (Answer o : others) {
+            all = Catalogue.join(all, o.entries());
+        }
+        Address chosen = this.chosen;
+        List<String> warnings = new ArrayList<>(this.warnings);
+        String noMatch = this.noMatch;
+        if (!others.isEmpty() && !asked.tooling()) {
+            List<Candidate> candidates = new ArrayList<>();
+            all.capabilities().values().forEach(c -> {
+                if (c.versions() != null) {
+                    candidates.addAll(c.versions());
+                }
+            });
+            candidates.addAll(all.outcomes());
+            candidates.addAll(all.schemas());
+            Resolution<Candidate> r = Resolver.resolve(asked.address(), candidates, Preference.HIGHEST_VERSION,
+                    asked.caller(), asked.use());
+            warnings.clear();
+            if (r instanceof Resolution.Resolved<Candidate> ok) {
+                chosen = ok.candidate().address();
+                warnings.addAll(ok.warnings());
+                noMatch = null;
+            } else {
+                chosen = null;
+                noMatch = ((Resolution.NoMatch<Candidate>) r).reason();
+            }
+        }
+        warnings.addAll(missing);
+        List<Answer> referred = new ArrayList<>(this.referred);
+        referred.addAll(others);
+        return new Answer(catalogue, version, asked, all, wire, chosen, warnings, noMatch, referrals, referred);
+    }
+
+    /** Each catalogue this answer came from, with its version: this one, then those followed. */
+    public Map<Address, String> sources() {
+        Map<Address, String> out = new LinkedHashMap<>();
+        out.put(catalogue, version);
+        referred.forEach(r -> out.putAll(r.sources()));
+        return out;
     }
 
     private static boolean sees(Lookup lookup, Candidate c) {
@@ -142,11 +199,13 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
 
     /** The aspect {@code name} of the entry at {@code address}, as it came back, if it did. */
     public Optional<com.fasterxml.jackson.databind.JsonNode> aspect(Address address, String name) {
-        if (wire == null) {
-            return Optional.empty();
+        Optional<com.fasterxml.jackson.databind.JsonNode> mine = wire == null ? Optional.empty()
+                : wire.stream().filter(e -> e.address().equals(address)).findFirst()
+                        .map(e -> e.aspects().get(name)).map(Aspect::body);
+        if (mine.isPresent()) {
+            return mine;
         }
-        return wire.stream().filter(e -> e.address().equals(address)).findFirst()
-                .map(e -> e.aspects().get(name)).map(Aspect::body);
+        return referred.stream().map(r -> r.aspect(address, name)).flatMap(Optional::stream).findFirst();
     }
 
     /** The capability version at exactly {@code address}, among the entries. */

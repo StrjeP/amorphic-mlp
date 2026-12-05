@@ -1,12 +1,14 @@
 package dev.amorphic.demo;
 
 import dev.amorphic.catalogue.FileCatalogue;
+import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.CatalogueCache;
+import dev.amorphic.catalogue.Catalogues;
 import dev.amorphic.demo.pricing.TableCatalogue;
-import dev.amorphic.inventory.Tooling;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -17,14 +19,28 @@ import org.springframework.context.annotation.Configuration;
  * recipes, the in-process inventory and governor. It starts in-process, over the app's own catalogue.yaml; the
  * address table's {@code catalogue} entry can move it to the catalogue service. Either way the copy is read on start
  * and again only on a change event, or when renewing the lease shows a new version.
+ *
+ * <p>Two catalogues (spec 05, sections 28 to 34): the published one, {@code pkg:catalogue/published}, and a private
+ * workshop, {@code pkg:catalogue/workshop}, where new versions are tried before they are published. The published
+ * catalogue links to the workshop for some callers; the copy follows those referrals and finds the workshop by name
+ * here. The workshop always runs in-process for now.
  */
 @Configuration
 class CatalogueConfig {
 
     /** The in-process catalogue: the app's own file, checked every second for edits. */
     @Bean(destroyMethod = "close")
-    FileCatalogue localCatalogue(@Value("${amorphic.catalogue}") String store) {
-        return new FileCatalogue(Path.of(store), Tooling.CATALOGUE_ADDRESS, Clock.systemUTC(),
+    FileCatalogue localCatalogue(@Value("${amorphic.catalogue}") String store,
+            @Value("${amorphic.catalogue-name}") String name) {
+        return new FileCatalogue(Path.of(store), Address.parse(name), Clock.systemUTC(),
+                Executors.newVirtualThreadPerTaskExecutor()).start(Duration.ofSeconds(1));
+    }
+
+    /** The workshop: a private catalogue of its own, its own file, checked every second like the other. */
+    @Bean(destroyMethod = "close")
+    FileCatalogue workshopCatalogue(@Value("${amorphic.workshop}") String store,
+            @Value("${amorphic.workshop-name}") String name) {
+        return new FileCatalogue(Path.of(store), Address.parse(name), Clock.systemUTC(),
                 Executors.newVirtualThreadPerTaskExecutor()).start(Duration.ofSeconds(1));
     }
 
@@ -33,8 +49,11 @@ class CatalogueConfig {
      * {@code /admin/catalogue-changed}, as the catalogue service reaches it.
      */
     @Bean(destroyMethod = "close")
-    CatalogueCache catalogueCache(FileCatalogue localCatalogue, @Value("${amorphic.catalogue-events}") String events) {
-        return new CatalogueCache(events, localCatalogue, Clock.systemUTC()).startRenewing(CatalogueCache.RENEW_EVERY);
+    CatalogueCache catalogueCache(FileCatalogue localCatalogue, FileCatalogue workshopCatalogue,
+            @Value("${amorphic.catalogue-events}") String events) {
+        Catalogues known = Catalogues.of(Map.of(workshopCatalogue.address(), workshopCatalogue));
+        return new CatalogueCache(events, localCatalogue, known, Clock.systemUTC())
+                .startRenewing(CatalogueCache.RENEW_EVERY);
     }
 
     @Bean

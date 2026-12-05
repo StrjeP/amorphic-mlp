@@ -1,5 +1,6 @@
 package dev.amorphic.catalogue.service;
 
+import dev.amorphic.addressing.Address;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.amorphic.catalogue.CatalogueJson;
@@ -30,10 +31,17 @@ class CatalogueController {
 
     private final FileCatalogue catalogue;
     private final String identity;
+    private final Address realises;
 
-    CatalogueController(FileCatalogue catalogue, @Value("${amorphic.instance:}") String identity) {
+    /**
+     * @param realises the software this is (spec 03), which the address table routes: not the catalogue it serves,
+     *                 which has a name of its own (spec 05, section 29)
+     */
+    CatalogueController(FileCatalogue catalogue, @Value("${amorphic.instance:}") String identity,
+            @Value("${amorphic.catalogue.address}") String realises) {
         this.catalogue = catalogue;
         this.identity = identity;
+        this.realises = Address.parse(realises);
     }
 
     @GetMapping(path = "/lookup", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -98,6 +106,6 @@ class CatalogueController {
             return ResponseEntity.status(503).body(
                     "{\"error\":\"no identity was declared for this instance (AMORPHIC_INSTANCE is not set)\"}");
         }
-        return ResponseEntity.ok(new InstanceRef(identity, catalogue.address(), null).json().toString());
+        return ResponseEntity.ok(new InstanceRef(identity, realises, null).json().toString());
     }
 }

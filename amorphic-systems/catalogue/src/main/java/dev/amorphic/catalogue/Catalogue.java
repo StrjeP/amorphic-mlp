@@ -282,6 +282,40 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         return c;
     }
 
+    /**
+     * {@code a} and {@code b} together, as a reader joins the answers of two catalogues (spec 05, section 32): every
+     * capability with the versions of both, every outcome and schema. Where both hold the same address, {@code a}'s is
+     * kept. The policy is {@code a}'s.
+     */
+    public static Catalogue join(Catalogue a, Catalogue b) {
+        Map<String, Capability> caps = new LinkedHashMap<>(a.capabilities());
+        b.capabilities().forEach((name, cb) -> {
+            Capability ca = caps.get(name);
+            if (ca == null) {
+                caps.put(name, cb);
+                return;
+            }
+            List<Version> versions = new ArrayList<>(ca.versions() == null ? List.of() : ca.versions());
+            Set<Address> have = new LinkedHashSet<>();
+            versions.forEach(v -> have.add(v.address()));
+            if (cb.versions() != null) {
+                cb.versions().stream().filter(v -> !have.contains(v.address())).forEach(versions::add);
+            }
+            caps.put(name, new Capability(ca.kind() != null ? ca.kind() : cb.kind(),
+                    ca.description() != null ? ca.description() : cb.description(), versions));
+        });
+        return new Catalogue(caps, joinBy(a.outcomes(), b.outcomes(), Recipe::address),
+                joinBy(a.schemas(), b.schemas(), Schema::address), a.acceptUndeclared());
+    }
+
+    private static <T> List<T> joinBy(List<T> a, List<T> b, java.util.function.Function<T, Address> key) {
+        List<T> out = new ArrayList<>(a);
+        Set<Address> have = new LinkedHashSet<>();
+        a.forEach(x -> have.add(key.apply(x)));
+        b.stream().filter(x -> have.add(key.apply(x))).forEach(out::add);
+        return out;
+    }
+
     /** The capabilities and tooling of {@code whole}, without its outcomes and schemas (spec 05, section 11). */
     public static Catalogue listingOf(Catalogue whole) {
         return new Catalogue(whole.capabilities(), List.of(), List.of(), whole.acceptUndeclared());
