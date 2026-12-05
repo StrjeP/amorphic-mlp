@@ -284,4 +284,44 @@ class ComposerTest {
         assertThatThrownBy(() -> composer.recipe(Address.parse("pkg:outcome/loud-greetings@1.2")))
                 .hasMessageContaining("shadow, not visible to a caller who doesn't say to serve");
     }
+
+    @Test
+    void aRecipeInShadowRunsBesideTheServedOneAsAPlanOfItsOwn() {
+        Address plan = Address.parse("pkg:plan/loud-greetings?hash=abc123");
+        Recipe quieter = new Recipe(Address.parse("pkg:outcome/loud-greetings@1.1"), TEXT, "Joins the names as given.",
+                List.of(RECIPE.steps().get(0), step("join", "pkg:amorphic/join", null, null, Map.of("parts", "names.people"))),
+                plan, new Visibility(Visibility.Stage.SHADOW, Set.of()));
+        Composer composer = new Composer(() -> List.of(RECIPE, quieter), router(false), Runnable::run, log, APP,
+                Clock.systemUTC());
+
+        Run run = composer.run(Address.parse("pkg:outcome/loud-greetings@1.*"), ask(true));
+        assertThat(run.recipe()).isEqualTo(RECIPE);
+        assertThat(run.result().path("text").asText()).isEqualTo("ANN BOB CY");
+
+        Run.Completed done = run.completed().join();
+        assertThat(done.compared()).as("no step had a shadow").isFalse();
+        Run.RecipeShadow beside = done.recipeShadow();
+        assertThat(beside.recipe()).isEqualTo(quieter);
+        assertThat(beside.ok()).isTrue();
+        assertThat(beside.result().path("text").asText()).isEqualTo("ann BOB cy");
+        // Its own request, caused by the outcome request, and its own topology, naming its plan.
+        assertThat(beside.run().request().id()).isNotEqualTo(run.request().id());
+        assertThat(beside.run().request().causedBy()).containsExactly(run.request().id());
+        Address topology = beside.completed().topology();
+        assertThat(topology).isNotEqualTo(done.topology());
+        assertThat(log.topology(topology).orElseThrow().roles()).extracting(r -> r.step() + " " + r.role())
+                .containsExactly("names champion", "join champion");
+        assertThat(log.calls(topology)).hasSize(3).allSatisfy(c -> assertThat(c.plan()).isEqualTo(plan));
+    }
+
+    @Test
+    void aRecipeStillPrivateOrTheSameOneIsNotRunBeside() {
+        Recipe privateOne = new Recipe(Address.parse("pkg:outcome/loud-greetings@1.1"), TEXT, "Planner only.",
+                RECIPE.steps(), null, Visibility.privateTo("planner"));
+        Composer composer = new Composer(() -> List.of(RECIPE, privateOne), router(false), Runnable::run, log, APP,
+                Clock.systemUTC());
+        assertThat(composer.run(Address.parse("pkg:outcome/loud-greetings@1.*"), ask(true)).completed().join()
+                .recipeShadow()).isNull();
+        assertThat(composer(false).run(OUTCOME, ask(true)).completed().join().recipeShadow()).isNull();
+    }
 }

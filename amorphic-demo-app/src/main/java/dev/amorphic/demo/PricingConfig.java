@@ -6,6 +6,8 @@ import dev.amorphic.addressing.Instance;
 import dev.amorphic.addressing.Resolution;
 import dev.amorphic.catalogue.CatalogueCache;
 import dev.amorphic.catalogue.CatalogueUnavailableException;
+import dev.amorphic.catalogue.Lookup;
+import dev.amorphic.addressing.Visibility;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.composer.Recipes;
 import dev.amorphic.demo.compose.LocalCapabilities;
@@ -96,11 +98,20 @@ class PricingConfig {
     @Bean
     Outcomes outcomes(CatalogueCache catalogue, ReloadableRouting routing, EvidenceRecorder evidence, Instance self,
             TopologyLog topologies) {
-        Recipes recipes = (outcome, caller) -> {
-            try {
-                return catalogue.recipe(outcome, caller);
-            } catch (CatalogueUnavailableException e) {
-                return new Resolution.NoMatch<>(outcome, e.getMessage());
+        Recipes recipes = new Recipes() {
+            @Override
+            public Resolution<dev.amorphic.composer.Recipe> recipe(Address outcome, String caller) {
+                return recipe(outcome, caller, Visibility.Use.SERVE);
+            }
+
+            /** To serve, or to compare: a recipe being proved in the workshop is referred to only to compare. */
+            @Override
+            public Resolution<dev.amorphic.composer.Recipe> recipe(Address outcome, String caller, Visibility.Use use) {
+                try {
+                    return catalogue.lookup(Lookup.of(outcome, caller, use)).recipe();
+                } catch (CatalogueUnavailableException e) {
+                    return new Resolution.NoMatch<>(outcome, e.getMessage());
+                }
             }
         };
         Composer composer = new Composer(recipes, routing,

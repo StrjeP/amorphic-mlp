@@ -23,8 +23,9 @@ public class Outcomes {
 
     private static final Logger LOG = LoggerFactory.getLogger(Outcomes.class);
 
-    public static final Address QUOTE = Address.parse("pkg:outcome/quote@1.0");
-    public static final Address ACCOUNT_VALUE = Address.parse("pkg:outcome/account-value@1.0");
+    /** Callers ask for a major, so a newer recipe widened to everyone serves without them changing (spec 04, section 10). */
+    public static final Address QUOTE = Address.parse("pkg:outcome/quote@1.*");
+    public static final Address ACCOUNT_VALUE = Address.parse("pkg:outcome/account-value@1.*");
     static final Address QUOTE_REQUEST = Address.parse("pkg:schema/quote-request@1.0");
     static final Address ACCOUNT_VALUE_REQUEST = Address.parse("pkg:schema/account-value-request@1.0");
 
@@ -65,8 +66,9 @@ public class Outcomes {
     }
 
     /**
-     * Every pricing call, compared or not; if anything was compared, the outcome's shadow result; and, for a recipe
-     * made from a plan, each step served by another version than the plan chose.
+     * Every pricing call, compared or not; if anything was compared, the outcome's shadow result; for a recipe made
+     * from a plan, each step served by another version than the plan chose; and, if a newer recipe ran beside this
+     * one, its result against the served one, and its own departures from its plan.
      */
     private void record(String requestId, Run run, Run.Completed done) {
         String topology = done.topology() == null ? null : done.topology().toString();
@@ -82,6 +84,21 @@ public class Outcomes {
             evidence.outcome(new EvidenceRecorder.OutcomeCall(run.generation(), clock.instant(), requestId,
                     run.recipe().address().toString(), run.result(), done.shadowResult(), done.shadowError(), topology));
         }
+        departures(requestId, run, done, topology);
+        Run.RecipeShadow beside = done.recipeShadow();
+        if (beside != null) {
+            String besideTopology = beside.completed() == null || beside.completed().topology() == null ? null
+                    : beside.completed().topology().toString();
+            evidence.outcome(new EvidenceRecorder.OutcomeCall(run.generation(), clock.instant(), requestId,
+                    run.recipe().address().toString(), run.result(), beside.result(), beside.error(), besideTopology,
+                    beside.recipe().address().toString()));
+            if (beside.run() != null) {
+                departures(requestId, beside.run(), beside.completed(), besideTopology);
+            }
+        }
+    }
+
+    private void departures(String requestId, Run run, Run.Completed done, String topology) {
         for (Run.Departure d : done.departures()) {
             evidence.departure(new EvidenceRecorder.DepartureCall(run.generation(), clock.instant(), requestId,
                     run.recipe().plan().toString(), run.recipe().address().toString(), d.step(), d.planned().toString(),

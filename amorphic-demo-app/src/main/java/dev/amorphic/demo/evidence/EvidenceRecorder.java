@@ -93,10 +93,16 @@ public class EvidenceRecorder {
 
     /**
      * One outcome whose plan had a comparison: the result the caller got, and what it would have been on the
-     * compared answers ({@code shadowResult}, or {@code shadowError} saying why there is none).
+     * compared answers ({@code shadowResult}, or {@code shadowError} saying why there is none). {@code against} is the
+     * shadow recipe when the comparison was of two recipes (spec 04, section 10), null when of a step's versions.
      */
     public record OutcomeCall(long generation, Instant timestamp, String requestId, String outcome, JsonNode served,
-            JsonNode shadowResult, String shadowError, String topology) {
+            JsonNode shadowResult, String shadowError, String topology, String against) {
+
+        public OutcomeCall(long generation, Instant timestamp, String requestId, String outcome, JsonNode served,
+                JsonNode shadowResult, String shadowError, String topology) {
+            this(generation, timestamp, requestId, outcome, served, shadowResult, shadowError, topology, null);
+        }
 
         public boolean match() {
             return shadowError == null && served.equals(shadowResult);
@@ -106,6 +112,8 @@ public class EvidenceRecorder {
     /** One step of one run of a planned recipe that was served by another version than its plan chose. */
     public record DepartureCall(long generation, Instant timestamp, String requestId, String plan, String outcome,
             String step, String planned, String resolved, String role, String topology) {}
+
+    private record OutcomeKey(String outcome, String against) {}
 
     private record DepartureKey(String plan, String outcome, String step, String planned, String resolved, String role) {}
 
@@ -126,7 +134,7 @@ public class EvidenceRecorder {
     private long generation;
     private final Map<ServedKey, Long> served = new LinkedHashMap<>();
     private final Map<PairKey, PairStats> pairs = new LinkedHashMap<>();
-    private final Map<String, OutcomeStats> outcomes = new LinkedHashMap<>();
+    private final Map<OutcomeKey, OutcomeStats> outcomes = new LinkedHashMap<>();
     private final Map<DepartureKey, DepartureStats> departures = new LinkedHashMap<>();
 
     public EvidenceRecorder(ObjectMapper json) {
@@ -163,7 +171,7 @@ public class EvidenceRecorder {
         if (call.generation() != generation) {
             return;
         }
-        OutcomeStats s = outcomes.computeIfAbsent(call.outcome(), k -> new OutcomeStats());
+        OutcomeStats s = outcomes.computeIfAbsent(new OutcomeKey(call.outcome(), call.against()), k -> new OutcomeStats());
         s.total++;
         if (call.match()) {
             s.matches++;
@@ -215,8 +223,8 @@ public class EvidenceRecorder {
                 "mismatches", s.mismatches, "consecutiveMatches", s.consecutiveMatches,
                 "lastMismatch", s.lastMismatch)));
         List<Map<String, Object>> outcomeOut = new ArrayList<>();
-        outcomes.forEach((outcome, s) -> outcomeOut.add(ordered("outcome", outcome, "total", s.total,
-                "matches", s.matches, "mismatches", s.mismatches, "lastMismatch", s.lastMismatch)));
+        outcomes.forEach((k, s) -> outcomeOut.add(ordered("outcome", k.outcome(), "against", k.against(),
+                "total", s.total, "matches", s.matches, "mismatches", s.mismatches, "lastMismatch", s.lastMismatch)));
         List<Map<String, Object>> departureOut = new ArrayList<>();
         departures.forEach((k, s) -> departureOut.add(ordered("plan", k.plan(), "outcome", k.outcome(), "step", k.step(),
                 "planned", k.planned(), "resolved", k.resolved(), "role", k.role(), "total", s.total,

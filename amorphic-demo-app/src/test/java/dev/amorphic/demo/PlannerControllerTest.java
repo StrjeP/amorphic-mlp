@@ -31,6 +31,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest(properties = "amorphic.addresses=../amorphic-demo-env/addresses/stage-4.yaml")
 @AutoConfigureMockMvc
 @DirtiesContext
+// The tests share one workshop copy: planning comes before widening what was planned.
+@org.junit.jupiter.api.TestMethodOrder(org.junit.jupiter.api.MethodOrderer.MethodName.class)
 class PlannerControllerTest {
 
     static Path workshop;
@@ -82,6 +84,50 @@ class PlannerControllerTest {
                 .hasToString("pkg:outcome/quote@1.0");
         mvc.perform(get("/quote").param("amount", "100").param("from", "GBP").param("to", "USD"))
                 .andExpect(status().isOk());
+    }
+
+    @Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("workshopCatalogue")
+    dev.amorphic.catalogue.FileCatalogue workshopCatalogue;
+
+    @Test
+    void widenedToShadowThePlannersRecipeRunsBesideThePublishedOne() throws Exception {
+        mvc.perform(post("/planner/plans/quote")).andExpect(status().isOk());
+        // By hand, as ./demo widen does: a change appended to the workshop.
+        Files.writeString(workshop, Files.readString(workshop) + """
+
+                  - entry: pkg:outcome/quote@1.1
+                    note: Widened to shadow by hand.
+                    visibility: { stage: shadow }
+                """);
+        assertThat(workshopCatalogue.check()).isTrue();
+
+        Address quote = Address.parse("pkg:outcome/quote@1.*");
+        assertThat(catalogue.lookup(Lookup.of(quote, null, Visibility.Use.SHADOW)).chosen())
+                .hasToString("pkg:outcome/quote@1.1");
+        assertThat(catalogue.lookup(Lookup.of(quote, null, Visibility.Use.SERVE)).chosen())
+                .hasToString("pkg:outcome/quote@1.0");
+
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(get("/quote").param("amount", "100").param("from", "GBP").param("to", "USD"))
+                    .andExpect(status().isOk());
+        }
+        String path = "$.outcomes[?(@.against == 'pkg:outcome/quote@1.1')]";
+        long deadline = System.currentTimeMillis() + 5000;
+        while (true) {
+            try {
+                mvc.perform(get("/evidence"))
+                        .andExpect(jsonPath(path + ".outcome", contains("pkg:outcome/quote@1.0")))
+                        .andExpect(jsonPath(path + ".total", contains(5)))
+                        .andExpect(jsonPath(path + ".mismatches", contains(0)));
+                break;
+            } catch (AssertionError e) {
+                if (System.currentTimeMillis() > deadline) {
+                    throw e;
+                }
+                Thread.sleep(50);
+            }
+        }
     }
 
     @Test

@@ -27,6 +27,8 @@ import org.junit.jupiter.api.Test;
  */
 class PlanDeparturesTest {
 
+    /** The recipe's own address; callers ask for the major, Outcomes.QUOTE. */
+    static final Address QUOTE_1_0 = Address.parse("pkg:outcome/quote@1.0");
     static final Address PLAN = Address.parse("pkg:plan/quote?hash=0123abcd");
     static final Address PLANNED = Address.parse("pkg:amorphic/pricing-calc@2.0?lang=java");
     static final Address SERVED = Address.parse("pkg:amorphic/pricing-calc@2.1?lang=java");
@@ -34,7 +36,7 @@ class PlanDeparturesTest {
     static final Address REPLY = Address.parse("pkg:schema/pricing-calc-convert-reply@1.0");
     static final InstanceRef APP = new InstanceRef("app-1", Address.parse("pkg:amorphic/app@1.0"), null);
 
-    static final Recipe PLANNED_QUOTE = new Recipe(Outcomes.QUOTE, Address.parse("pkg:schema/quote-request@1.0"),
+    static final Recipe PLANNED_QUOTE = new Recipe(QUOTE_1_0, Address.parse("pkg:schema/quote-request@1.0"),
             "A quote, from a plan.", List.of(new Recipe.Step("convert", Address.parse("pkg:amorphic/pricing-calc@2.*?lang=java"),
                     REQUEST, null, null, Map.of("amount", "input.amount", "from", "input.from", "to", "input.to"), PLANNED)),
             PLAN);
@@ -76,7 +78,7 @@ class PlanDeparturesTest {
     @Test
     void aHandWrittenRecipeRecordsNoDepartures() {
         EvidenceRecorder evidence = new EvidenceRecorder(new ObjectMapper());
-        Recipe byHand = new Recipe(Outcomes.QUOTE, PLANNED_QUOTE.input(), "A quote, by hand.", List.of(new Recipe.Step(
+        Recipe byHand = new Recipe(QUOTE_1_0, PLANNED_QUOTE.input(), "A quote, by hand.", List.of(new Recipe.Step(
                 "convert", Address.parse("pkg:amorphic/pricing-calc"), REQUEST, null, null, PLANNED_QUOTE.steps().get(0).with())));
         Outcomes outcomes = new Outcomes(new Composer(() -> List.of(byHand), servesTheNewer, Runnable::run,
                 TopologyLog.inMemory(), APP, Clock.systemUTC()), evidence, Clock.systemUTC());

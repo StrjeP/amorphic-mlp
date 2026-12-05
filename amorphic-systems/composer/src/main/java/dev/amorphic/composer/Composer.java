@@ -130,11 +130,20 @@ public final class Composer {
         Run.StepRun last = ran.get(ran.size() - 1);
         Envelope reply = Envelope.reply(request, new Aspect(last.calls().get(0).reply().envelope().primary().schema(),
                 last.output()));
-        List<CompletableFuture<Run.Compared>> pending = ran.stream().flatMap(s -> s.calls().stream())
-                .map(Run.Call::compared).filter(Objects::nonNull).toList();
+        List<CompletableFuture<?>> pending = new ArrayList<>(ran.stream().flatMap(s -> s.calls().stream())
+                .map(Run.Call::compared).filter(Objects::nonNull).toList());
         Run run = new Run(request, recipe, routing.generation(), reply, null, List.copyOf(ran), new CompletableFuture<>());
+        // A newer recipe being proved runs beside this one, once this one has answered (spec 04, section 10).
+        Recipe other = shadowRecipe(outcome, caller, recipe);
+        CompletableFuture<Run.RecipeShadow> beside = other == null ? CompletableFuture.completedFuture(null)
+                : CompletableFuture.supplyAsync(() -> runBeside(other, routing, request), background);
+        pending.add(beside);
         CompletableFuture.allOf(pending.toArray(CompletableFuture[]::new))
-                .thenApply(v -> complete(run, routes))
+                .thenApply(v -> {
+                    Run.Completed c = complete(run, routes);
+                    return new Run.Completed(c.topology(), c.shadowResult(), c.shadowError(), c.shadowCalls(),
+                            c.departures(), beside.join());
+                })
                 .whenComplete((c, e) -> {
                     if (e != null) {
                         run.completed().completeExceptionally(e);
@@ -143,6 +152,57 @@ public final class Composer {
                     }
                 });
         return run;
+    }
+
+    /**
+     * The recipe {@code caller} may have to compare, when it isn't the one serving: a recipe still being proved. None
+     * if the recipes can't say, or say the same one.
+     */
+    private Recipe shadowRecipe(Address outcome, String caller, Recipe served) {
+        try {
+            return recipes.recipe(outcome, caller, Visibility.Use.SHADOW).chosen()
+                    .filter(r -> !r.address().equals(served.address())).orElse(null);
+        } catch (RuntimeException e) {
+            return null; // a shadow is never worth failing the request for
+        }
+    }
+
+    /**
+     * Runs {@code recipe} as a plan of its own beside the served one: a request of its own, caused by the outcome
+     * request, each step on its served leg with no comparisons, recorded with its own topology and plan. Its result
+     * is evidence, never the answer; anything that goes wrong is its error.
+     */
+    private Run.RecipeShadow runBeside(Recipe recipe, Router.Routing routing, Envelope outcomeRequest) {
+        Envelope request = Envelope.request(outcomeRequest.primary(), outcomeRequest.id());
+        try {
+            Map<String, Router.Route> routes = new LinkedHashMap<>();
+            for (Recipe.Step step : recipe.steps()) {
+                routes.put(step.name(), new Router.Route(checked(step, routing.route(step)).served(), null));
+            }
+            Map<String, JsonNode> outputs = new LinkedHashMap<>();
+            Scope scope = new Scope(request.primary().body(), outputs, null);
+            List<Run.StepRun> ran = new ArrayList<>();
+            for (Recipe.Step step : recipe.steps()) {
+                StepResult r = runStep(step, routes.get(step.name()), scope, request.id(), false);
+                if (r.failure() != null) {
+                    Run.Failure f = r.failure();
+                    return new Run.RecipeShadow(recipe, null, null, "step '" + f.step() + "'"
+                            + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason(), null);
+                }
+                ran.add(r.run());
+                outputs.put(step.name(), r.run().output());
+            }
+            Run.StepRun last = ran.get(ran.size() - 1);
+            Envelope reply = Envelope.reply(request, new Aspect(
+                    last.calls().get(0).reply().envelope().primary().schema(), last.output()));
+            Run run = new Run(request, recipe, routing.generation(), reply, null, List.copyOf(ran),
+                    new CompletableFuture<>());
+            Run.Completed completed = new Run.Completed(record(run, List.of()), null, null, List.of(), departures(run));
+            run.completed().complete(completed);
+            return new Run.RecipeShadow(recipe, run, last.output(), null, completed);
+        } catch (RuntimeException e) {
+            return new Run.RecipeShadow(recipe, null, null, e.getMessage(), null);
+        }
     }
 
     /** A route whose legs don't realise what the step asks for is refused: nothing falls back silently. */
