@@ -189,7 +189,7 @@ Still open:
 
 - **How a caller is named.** Today it is a plain name. The obvious choice is the instance that asks (its declared identity, spec 03), or a group of instances declared together; the app doesn't pass one yet, so it sees only what everyone may have.
 - **Stage and routing.** Shadow and canary are routing roles in the address table, and the table names its versions exactly; it doesn't check their stage yet. The stage could be what lets a version be routed in that role, with the table still choosing where it runs.
-- **Outcome shadowing.** A recipe at stage shadow can't be served, but nothing runs it beside the current recipe yet: that is the next step on the path above.
+- ~~**Outcome shadowing.**~~ Built (5 December 2026, spec 04 section 10): the composer asks for the outcome to serve and to compare (`Recipes.recipe(outcome, caller, use)`); a different recipe for comparing runs beside the served one as a plan of its own (`Run.RecipeShadow`, its own request, topology and departures), and evidence counts the outcome's result against it (`outcomes[].against`). Callers ask for an outcome's major (`quote@1.*`). In the demo a human widens a workshop recipe to shadow (`./demo widen`); the governor proposing it is next.
 - **The planner's own view.** The planner plans over every catalogued action whatever its visibility; whether it should see only what it may have is open.
 
 ### How a generated recipe gets into the catalogue

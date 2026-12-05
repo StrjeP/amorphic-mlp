@@ -652,7 +652,13 @@ The planner can write to the workshop. Try:
 ./demo plan quote
 ```
 
-The planner works out how to get a quote from what is held (an amount and two currencies) using what the catalogue says each version of `pricing-calc` needs and promises, and what is running now. It turns the plan into a recipe and adds it to the workshop as `pkg:outcome/quote@1.1`, visible only to the planner. Ask again and it finds the same plan and adds nothing. Your quotes still come from the published recipe; running the new one beside it, and publishing it, come next.
+The planner works out how to get a quote from what is held (an amount and two currencies) using what the catalogue says each version of `pricing-calc` needs and promises, and what is running now. It turns the plan into a recipe and adds it to the workshop as `pkg:outcome/quote@1.1`, visible only to the planner. Ask again and it finds the same plan and adds nothing. Your quotes still come from the published recipe. To start proving the new one, widen it to shadow:
+
+```bash
+./demo widen quote@1.1 shadow
+```
+
+Now every quote is also worked out by the planner's recipe, in the background, and the two results are compared; you still get the published one. After a few quotes, `./demo inventory` has a line like `outcome pkg:outcome/quote@1.0 against the recipe pkg:outcome/quote@1.1: 20 served, the shadow's result differed in 0`. Publishing it, when the evidence and a person say so, comes next.
 
 That answer came from the inventory service, and `./demo propose` now goes to the governor service:
 
