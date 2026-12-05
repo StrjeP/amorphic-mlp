@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-lifecycle@1.0",
+  "title": "Whether a version is withdrawn (with the reason) or planned (with when it is due)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "withdrawn": {
+      "type": "string"
+    },
+    "planned": {
+      "type": "string"
+    }
+  }
+}

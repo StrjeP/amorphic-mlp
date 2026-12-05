@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-aspects@1.0",
+  "title": "The aspects a sort of entry may have: each one's schema, and whether it is fixed once given",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "schema"
+    ],
+    "properties": {
+      "schema": {
+        "type": "string",
+        "minLength": 1
+      },
+      "fixed": {
+        "type": "boolean"
+      }
+    }
+  },
+  "properties": {},
+  "propertyNames": {
+    "pattern": "^[a-z][a-z0-9-]*$"
+  }
+}

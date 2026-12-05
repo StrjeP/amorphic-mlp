@@ -16,6 +16,8 @@ dependencies {
     api(project(":planner"))
     api("com.fasterxml.jackson.core:jackson-databind:2.19.2")
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.19.2")
+    // Each aspect's body is checked against its schema, a JSON Schema the catalogue holds (spec 05, pass 4).
+    implementation("com.networknt:json-schema-validator:1.5.8")
     testImplementation("org.junit.jupiter:junit-jupiter-params")
     testImplementation("org.assertj:assertj-core:3.27.3")
 }

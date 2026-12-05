@@ -94,8 +94,10 @@ class CatalogueSchemasTest {
     @Test
     void anUnknownOrIncompleteAccessFailsTheLoad() {
         assertThatThrownBy(() -> load(CATALOGUE.replace("via: envelope", "via: carrier-pigeon")))
-                .hasMessageContaining("access via 'carrier-pigeon' is not known");
+                .hasMessageContaining("its access doesn't follow pkg:schema/catalogue-access@1.0")
+                .hasMessageContaining("$.via: does not have a value in the enumeration");
         assertThatThrownBy(() -> load(CATALOGUE.replace(ADAPTER, "    access: { via: adapter }\n")))
-                .hasMessageContaining("access via adapter needs an 'adapter'");
+                .hasMessageContaining("its access doesn't follow pkg:schema/catalogue-access@1.0")
+                .hasMessageContaining("adapter");
     }
 }
