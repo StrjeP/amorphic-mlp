@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import dev.amorphic.inventory.CatalogueView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -297,5 +298,135 @@ class RuleGovernorTest {
                 .hasMessageContaining("only a human");
         assertThatThrownBy(() -> Tables.guardHumanOnly(List.of(inv), List.of())).hasMessageContaining("inventory");
         Tables.guardHumanOnly(List.of(inv), List.of(inv));
+    }
+
+    // Recipes the planner made in the workshop (spec 05, section 41): at stage 4 nothing needs moving, so the
+    // governor looks at them.
+
+    static final String Q11 = "pkg:outcome/quote@1.1";
+    final List<String> appended = new ArrayList<>();
+    CatalogueSink catalogueSink = (cat, entry, aspects, note) -> {
+        appended.add(cat + " " + entry + " " + aspects.keySet() + " " + aspects.get("visibility"));
+        return new CatalogueSink.Accepted("33");
+    };
+
+    /** The published catalogue joined with a workshop holding quote@1.1 at {@code stage}, as the app's cache has it. */
+    CatalogueView withWorkshopRecipe(String stage) throws Exception {
+        Path dir = Files.createTempDirectory("workshop");
+        Path w = dir.resolve("workshop.yaml");
+        Files.writeString(w, """
+                changes:
+                  - entry: pkg:outcome/quote@1.1
+                    about: { description: "A price for an amount, in another currency." }
+                    recipe:
+                      input: pkg:schema/quote-request@1.0
+                      steps:
+                        - name: convert
+                          capability: pkg:amorphic/pricing-calc@2.*?lang=java
+                          schema: pkg:schema/pricing-calc-convert-request@1.0
+                          with: { amount: input.amount, from: input.from, to: input.to }
+                          planned: pkg:amorphic/pricing-calc@2.1?lang=java
+                    visibility: %s
+                    plan: { address: "pkg:plan/quote?hash=abc", catalogue: "32" }
+                """.formatted(stage));
+        Catalogue joined = Catalogue.join(catalogue, Catalogue.load(w));
+        return new CatalogueView(joined, new CatalogueView.State("pkg:catalogue/published", "32", "local", false,
+                null, null, null, null), Map.of(Q11, "pkg:catalogue/workshop"));
+    }
+
+    AtomicReference<CatalogueView> view = new AtomicReference<>();
+
+    RuleGovernor recipeGovernor() {
+        var inventory = new ObservedInventory(table::get, evidence::get,
+                (url, timeout) -> new HealthCheck(HealthCheck.Status.UP, url + "/health", 1L, "200"),
+                () -> view.get().catalogue(), 100, Clock.systemUTC());
+        return new RuleGovernor(inventory, view::get, () -> RuleTable.load(ENV.resolve("governor-rules.yaml")),
+                (yaml, source) -> sink.apply(yaml, source), (c, e, a, n) -> catalogueSink.append(c, e, a, n),
+                Clock.systemUTC());
+    }
+
+    static EvidenceView stage4With(EvidenceView.Outcome... outcomes) {
+        return new EvidenceView(1, List.of(new EvidenceView.Served(J21, "local", 200)), List.of(), List.of(outcomes));
+    }
+
+    @Test
+    void aPrivateWorkshopRecipeIsProposedForShadowAndApprovalWritesToTheWorkshop() throws Exception {
+        table.set(stage(stageFile("4"), 1));
+        evidence.set(stage4With());
+        view.set(withWorkshopRecipe("{ stage: private, callers: [planner] }"));
+        RuleGovernor g = recipeGovernor();
+        Proposal p = proposed(g.propose(T));
+        assertThat(p.rule()).isEqualTo("shadow-new-recipe");
+        assertThat(p.capability()).isEqualTo(Q11);
+        assertThat(p.toTable()).isEqualTo(p.fromTable());
+        assertThat(p.change().catalogue()).isEqualTo("pkg:catalogue/workshop");
+        assertThat(p.change().describe()).contains("to shadow").contains("pkg:outcome/quote@1.0");
+
+        Governor.ApproveResult r = g.approve(p.id(), T);
+        assertThat(r).as(r.toString()).isInstanceOf(Governor.Changed.class);
+        assertThat(((Governor.Changed) r).version()).isEqualTo("33");
+        assertThat(appended).containsExactly("pkg:catalogue/workshop " + Q11 + " [visibility] {\"stage\":\"shadow\"}");
+        assertThat(applied).isEmpty();
+        assertThat(g.approve(p.id(), T)).isInstanceOf(Governor.Rejected.class);
+    }
+
+    @Test
+    void aShadowRecipeWaitsForMatchesThenIsProposedForPublishing() throws Exception {
+        table.set(stage(stageFile("4"), 1));
+        view.set(withWorkshopRecipe("{ stage: shadow }"));
+        evidence.set(stage4With(new EvidenceView.Outcome("pkg:outcome/quote@1.0", 40, 40, 0, null, Q11)));
+        Governor.ProposeResult waiting = recipeGovernor().propose(T);
+        assertThat(waiting).isInstanceOf(Governor.Waiting.class);
+        assertThat(((Governor.Waiting) waiting).reasons().get(0)).contains("needs 100").contains("40 so far");
+
+        evidence.set(stage4With(new EvidenceView.Outcome("pkg:outcome/quote@1.0", 120, 120, 0, null, Q11)));
+        RuleGovernor g = recipeGovernor();
+        Proposal p = proposed(g.propose(T));
+        assertThat(p.rule()).isEqualTo("publish-recipe");
+        assertThat(p.gate()).startsWith("120 results from " + Q11 + " matched pkg:outcome/quote@1.0's");
+        assertThat(p.change().catalogue()).isEqualTo("pkg:catalogue/published");
+        assertThat(p.change().aspects()).containsKeys("about", "recipe", "visibility", "plan");
+
+        assertThat(g.approve(p.id(), T)).isInstanceOf(Governor.Changed.class);
+        assertThat(appended).containsExactly("pkg:catalogue/published " + Q11
+                + " [about, recipe, visibility, plan] {\"stage\":\"everyone\"}");
+    }
+
+    @Test
+    void aShadowRecipeWhoseResultsDifferIsHeld() throws Exception {
+        table.set(stage(stageFile("4"), 1));
+        view.set(withWorkshopRecipe("{ stage: shadow }"));
+        evidence.set(stage4With(new EvidenceView.Outcome("pkg:outcome/quote@1.0", 120, 118, 2, null, Q11)));
+        Governor.ProposeResult r = recipeGovernor().propose(T);
+        assertThat(r).isInstanceOf(Governor.Holding.class);
+        assertThat(((Governor.Holding) r).rule()).isEqualTo("hold-recipe-on-mismatch");
+        assertThat(((Governor.Holding) r).details().get(0)).contains("differed in 2 of 120");
+    }
+
+    @Test
+    void approvalIsRejectedIfTheRecipeMovedOnSinceTheProposal() throws Exception {
+        table.set(stage(stageFile("4"), 1));
+        evidence.set(stage4With());
+        view.set(withWorkshopRecipe("{ stage: private, callers: [planner] }"));
+        RuleGovernor g = recipeGovernor();
+        Proposal p = proposed(g.propose(T));
+        view.set(withWorkshopRecipe("{ stage: shadow }"));
+        Governor.ApproveResult r = g.approve(p.id(), T);
+        assertThat(r).isInstanceOf(Governor.Rejected.class);
+        assertThat(((Governor.Rejected) r).reason()).contains("at stage shadow now, not private");
+        assertThat(appended).isEmpty();
+    }
+
+    @Test
+    void aRefusedChangeIsReportedAndTheProposalKept() throws Exception {
+        table.set(stage(stageFile("4"), 1));
+        evidence.set(stage4With());
+        view.set(withWorkshopRecipe("{ stage: private, callers: [planner] }"));
+        catalogueSink = (c, e, a, n) -> new CatalogueSink.Refused("takes no changes from governor");
+        RuleGovernor g = recipeGovernor();
+        Proposal p = proposed(g.propose(T));
+        Governor.ApproveResult r = g.approve(p.id(), T);
+        assertThat(((Governor.Rejected) r).reason()).contains("refused the change: takes no changes from governor");
+        assertThat(g.proposal(p.id())).isPresent();
     }
 }

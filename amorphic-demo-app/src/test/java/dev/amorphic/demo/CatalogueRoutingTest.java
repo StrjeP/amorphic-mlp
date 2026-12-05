@@ -136,7 +136,9 @@ class CatalogueRoutingTest {
                 .andExpect(jsonPath("$.version", matchesPattern("\\d+")))
                 .andExpect(jsonPath("$.entries[?(@.address == 'pkg:amorphic/catalogue')].aspects.about.body.kind",
                         contains("tooling")))
-                .andExpect(jsonPath("$.entries[*].address", not(hasItem("pkg:outcome/quote@1.0"))))
+                // Outcomes too, for the governor (spec 05, section 43); schemas stay out.
+                .andExpect(jsonPath("$.entries[*].address", hasItem("pkg:outcome/quote@1.0")))
+                .andExpect(jsonPath("$.entries[*].address", not(hasItem("pkg:schema/quote-request@1.0"))))
                 .andExpect(jsonPath("$.status.where").value("in-process, from catalogue.yaml"))
                 .andExpect(jsonPath("$.status.stale").value(false));
     }

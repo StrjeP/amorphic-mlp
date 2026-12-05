@@ -1,6 +1,7 @@
 package dev.amorphic.governor.service;
 
 import dev.amorphic.governor.Governor;
+import dev.amorphic.governor.HttpCatalogueSink;
 import dev.amorphic.governor.HttpTableSink;
 import dev.amorphic.governor.RuleGovernor;
 import dev.amorphic.governor.RuleTable;
@@ -18,7 +19,8 @@ import org.springframework.context.annotation.Bean;
 /**
  * The governor as its own service, for a {@code remote} binding of the address table's
  * {@code governor} entry. It asks the demo app's /inventory, which the app routes to wherever the
- * table puts the inventory, and sends approved tables to the app's /admin/address-table.
+ * table puts the inventory, and sends approved tables to the app's /admin/address-table and approved catalogue changes to its
+ * /admin/catalogue/changes.
  * Proposals are held in memory, as in-process. The catalogue is the one the app is using, read from the
  * app's /catalogue (spec 05), so the governor and the app agree on its version.
  */
@@ -38,11 +40,11 @@ public class GovernorServiceApplication {
         Sources.Catalogues catalogue = HttpSources.catalogue(appUrl);
         return new RuleGovernor(new RemoteInventory(appUrl), () -> {
                     try {
-                        return catalogue.current().catalogue();
+                        return catalogue.current();
                     } catch (Exception e) {
                         throw new IllegalStateException("cannot read the catalogue from the app: " + e.getMessage(), e);
                     }
                 },
-                () -> RuleTable.load(rulesPath), new HttpTableSink(appUrl), Clock.systemUTC());
+                () -> RuleTable.load(rulesPath), new HttpTableSink(appUrl), new HttpCatalogueSink(appUrl), Clock.systemUTC());
     }
 }

@@ -15,12 +15,14 @@ services:
     ports: ["8080:8080"]
     environment:
       AMORPHIC_ADDRESSES: /config/addresses.yaml
-      # The catalogue's store, for the in-process catalogue (checked every second, edits are announced),
-      # and the governor's rules (read on every proposal), so hand edits apply straight away.
-      AMORPHIC_CATALOGUE: /env/catalogue.yaml
+      # The published catalogue's store, for the in-process catalogue (checked every second, edits are
+      # announced). The governor writes to it when a human approves publishing a recipe (spec 05), so it is
+      # ./demo's copy of catalogue.yaml (with its schema files), kept until ./demo down. Edit that copy by hand.
+      AMORPHIC_CATALOGUE: /records/catalogue.yaml
       # The workshop: a private catalogue the published one links to (spec 05). In-process, and written to
-      # (the planner adds its recipes), so it is ./demo's copy of workshop.yaml, kept until ./demo down.
+      # (the planner adds its recipes, the governor widens them), so it is ./demo's copy of workshop.yaml too.
       AMORPHIC_WORKSHOP: /records/workshop.yaml
+      # The governor's rules (read on every proposal), so hand edits apply straight away.
       # Where the catalogue service posts change events when the catalogue runs remote (spec 05).
       AMORPHIC_CATALOGUE_EVENTS: http://app:8080/admin/catalogue-changed
       AMORPHIC_GOVERNOR_RULES: /env/governor-rules.yaml
@@ -89,9 +91,11 @@ services:
       dockerfile: amorphic-systems/catalogue-service/Dockerfile
     ports: ["8120:8080"]
     environment:
-      # Its store: the same file the app's in-process catalogue reads. Append only (spec 05).
-      AMORPHIC_CATALOGUE_STORE: /env/catalogue.yaml
+      # Its store: the same copy the app's in-process catalogue reads (.run/records/catalogue.yaml). Append only
+      # (spec 05), and it takes changes from the governor: an approved publication.
+      AMORPHIC_CATALOGUE_STORE: /records/catalogue.yaml
+      AMORPHIC_CATALOGUE_WRITERS: governor
       # Its identity as declared in instances.yaml. It reports it on GET /meta.
       AMORPHIC_INSTANCE: catalogue-v0.1
     volumes:
-      - .:/env:ro
+      - ./.run/records:/records

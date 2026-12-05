@@ -15,6 +15,9 @@ import java.util.List;
  * @param needsRebuild      true if the app must be rebuilt to honour it (folding a module in)
  * @param seen              the mismatches in the evidence when it was proposed, in words: the instances compared and
  *                          the topology, and any outcome whose shadow result differed (empty if none)
+ * @param change            for a proposal about a recipe (spec 05, section 41), the catalogue change it makes; null for
+ *                          a proposed address table. A change leaves the table as it is: {@code fromTable} and
+ *                          {@code toTable} are the live table, and {@code toRoles} its roles.
  */
 public record Proposal(
         String id,
@@ -29,7 +32,8 @@ public record Proposal(
         String toTable,
         List<RoutingView.Role> toRoles,
         boolean needsRebuild,
-        List<String> seen) {
+        List<String> seen,
+        CatalogueChange change) {
 
     public Proposal {
         toRoles = List.copyOf(toRoles);
@@ -40,6 +44,13 @@ public record Proposal(
             String gate, EvidenceView evidence, String fromTable, String toTable, List<RoutingView.Role> toRoles,
             boolean needsRebuild) {
         this(id, createdAt, basedOnGeneration, capability, rule, why, gate, evidence, fromTable, toTable, toRoles,
-                needsRebuild, List.of());
+                needsRebuild, List.of(), null);
+    }
+
+    public Proposal(String id, Instant createdAt, long basedOnGeneration, String capability, String rule, String why,
+            String gate, EvidenceView evidence, String fromTable, String toTable, List<RoutingView.Role> toRoles,
+            boolean needsRebuild, List<String> seen) {
+        this(id, createdAt, basedOnGeneration, capability, rule, why, gate, evidence, fromTable, toTable, toRoles,
+                needsRebuild, seen, null);
     }
 }

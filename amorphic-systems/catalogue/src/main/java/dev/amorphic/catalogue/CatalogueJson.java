@@ -273,6 +273,33 @@ public final class CatalogueJson {
         return new Renewal(n.get("version").asText(), n.hasNonNull("problem") ? n.get("problem").asText() : null);
     }
 
+    /** A change to append (spec 05, section 42): who writes, the entry, the aspects it sets and an optional note. */
+    public static ObjectNode change(String writer, Address entry, Map<String, JsonNode> aspects, String note) {
+        ObjectNode n = JSON.createObjectNode().put("writer", writer).put("entry", entry.toString());
+        if (note != null) {
+            n.put("note", note);
+        }
+        ObjectNode a = n.putObject("aspects");
+        aspects.forEach(a::set);
+        return n;
+    }
+
+    /** What an append did: {@code {added: true, position, version}} or {@code {added: false, reason}}. */
+    public static ObjectNode appended(FileCatalogue.Appended a) {
+        return switch (a) {
+            case FileCatalogue.Added added -> JSON.createObjectNode().put("added", true).put("position", added.position())
+                    .put("version", added.version());
+            case FileCatalogue.Refused r -> JSON.createObjectNode().put("added", false).put("reason", r.reason());
+        };
+    }
+
+    public static FileCatalogue.Appended readAppended(String text) {
+        JsonNode n = parse(text);
+        return n.path("added").asBoolean(false)
+                ? new FileCatalogue.Added(n.path("position").asInt(), n.path("version").asText())
+                : new FileCatalogue.Refused(n.path("reason").asText("refused, with no reason given"));
+    }
+
     public static JsonNode parse(String text) {
         try {
             return JSON.readTree(text);

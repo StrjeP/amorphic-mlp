@@ -79,7 +79,7 @@ public final class PlannedRecipes {
     }
 
     /** The recipe as a catalogue entry's aspects: {@code about}, {@code recipe}, {@code visibility} and {@code plan}. */
-    static Map<String, JsonNode> aspects(Recipe recipe, String catalogueVersion) {
+    public static Map<String, JsonNode> aspects(Recipe recipe, String catalogueVersion) {
         Map<String, JsonNode> aspects = new LinkedHashMap<>();
         if (recipe.description() != null) {
             aspects.put(Aspects.ABOUT, F.objectNode().put("description", recipe.description()));

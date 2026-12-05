@@ -33,6 +33,8 @@ public final class GovernorHttp {
         return switch (result) {
             case Governor.Applied a -> new Reply(200, body("applied", "generation", a.generation(),
                     "proposal", a.proposal()));
+            case Governor.Changed c -> new Reply(200, body("changed", "catalogue", c.catalogue(),
+                    "version", c.version(), "proposal", c.proposal()));
             case Governor.NeedsRebuild r -> new Reply(409, body("needs-rebuild", "how", r.how(),
                     "proposal", r.proposal()));
             case Governor.Rejected r -> new Reply(409, body("rejected", "reason", r.reason()));
@@ -60,6 +62,8 @@ public final class GovernorHttp {
         JsonNode n = Json.MAPPER.readTree(json);
         return switch (n.path("status").asText()) {
             case "applied" -> new Governor.Applied(n.get("generation").asLong(), proposal(n.get("proposal")));
+            case "changed" -> new Governor.Changed(n.path("catalogue").asText(), n.path("version").asText(),
+                    proposal(n.get("proposal")));
             case "needs-rebuild" -> new Governor.NeedsRebuild(proposal(n.get("proposal")), n.path("how").asText());
             case "rejected", "not-found" -> new Governor.Rejected(n.path("reason").asText());
             default -> throw new IllegalArgumentException("unknown status '" + n.path("status").asText() + "'");
