@@ -32,7 +32,7 @@ class CatalogueWorkshopTest {
                 placement: { locations: [local] }
               - entry: pkg:catalogue/workshop
                 about: { description: Work in progress. }
-                link: { covers: [ pkg:amorphic/greeter, "pkg:outcome/*" ], callers: [ planner ] }
+                link: { covers: [ pkg:amorphic/greeter, "pkg:outcome/*" ], callers: [ planner ], uses: [ shadow ] }
             """;
 
     static final String WORKSHOP_LOG = """
@@ -85,6 +85,19 @@ class CatalogueWorkshopTest {
                 Visibility.Use.SERVE)).referrals()).isEmpty();
         // The catalogue answers from its own entries only: it refers, it doesn't ask.
         assertThat(published.lookup(Lookup.tooling(GREETER)).entries().versions("greeter")).hasSize(1);
+    }
+
+    @Test
+    void anyoneIsReferredToCompareButOnlyTheCallersNamedToServe() {
+        assertThat(published.lookup(Lookup.of(GREETER, "quote", Visibility.Use.SERVE)).referrals()).isEmpty();
+        assertThat(published.lookup(Lookup.of(GREETER, "quote", Visibility.Use.CANARY)).referrals()).isEmpty();
+        assertThat(published.lookup(Lookup.of(GREETER, "quote", Visibility.Use.SHADOW)).referrals())
+                .containsExactly(WORKSHOP);
+
+        // Followed, the workshop's version is chosen to compare, and never to serve.
+        CatalogueCache cache = cache(workshop);
+        assertThat(cache.lookup(Lookup.of(GREETER, "quote", Visibility.Use.SHADOW)).chosen()).isEqualTo(GREETER_1_1);
+        assertThat(cache.lookup(Lookup.of(GREETER, "quote", Visibility.Use.SERVE)).chosen()).isEqualTo(GREETER_1_0);
     }
 
     @Test

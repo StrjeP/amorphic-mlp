@@ -15,7 +15,42 @@ import java.util.TreeMap;
  * its versions, and the state of the reader's cache. In-process that is the app's own cache; as a service, the
  * inventory reads it from the app's {@code GET /catalogue}, so both see the same version.
  */
-public record CatalogueView(Catalogue catalogue, State state) {
+public record CatalogueView(Catalogue catalogue, State state, Map<String, String> from) {
+
+    /**
+     * {@code from}: each version that came from another catalogue than the one read first, by referral (spec 05,
+     * section 39), to that catalogue's name. A version both hold is the first's, and isn't listed.
+     */
+    public CatalogueView {
+        from = from == null ? Map.of() : Map.copyOf(from);
+    }
+
+    public CatalogueView(Catalogue catalogue, State state) {
+        this(catalogue, state, Map.of());
+    }
+
+    /** Where each version of {@code listing} came from, when not from the catalogue read first. */
+    static Map<String, String> from(CatalogueCopy listing) {
+        java.util.Set<String> own = new java.util.HashSet<>();
+        Map<String, String> from = new TreeMap<>();
+        if (listing.entries() != null) {
+            listing.entries().forEach(e -> own.add(e.address().toString()));
+        }
+        java.util.ArrayDeque<CatalogueCopy> todo = new java.util.ArrayDeque<>(listing.referred());
+        while (!todo.isEmpty()) {
+            CatalogueCopy other = todo.removeFirst();
+            if (other.entries() != null) {
+                for (var e : other.entries()) {
+                    String a = e.address().toString();
+                    if (e.address().version().isPresent() && !own.contains(a)) {
+                        from.putIfAbsent(a, other.address().toString());
+                    }
+                }
+            }
+            todo.addAll(other.referred());
+        }
+        return from;
+    }
 
     /**
      * Where the catalogue is, the latest version the reader has heard of, whether its cache is stale (the catalogue can't be reached, since
@@ -48,7 +83,8 @@ public record CatalogueView(Catalogue catalogue, State state) {
     }
 
     public static CatalogueView of(CatalogueCache cache) {
-        return new CatalogueView(cache.listing().catalogue(), State.of(cache.status()));
+        CatalogueCopy listing = cache.listing();
+        return new CatalogueView(listing.catalogue(), State.of(cache.status()), from(listing));
     }
 
     /** A catalogue with nothing known about its copy, for callers that only have the content. */
@@ -63,7 +99,7 @@ public record CatalogueView(Catalogue catalogue, State state) {
         State state = s.isMissingNode() ? null : new State(copy.address().toString(), copy.version(),
                 s.path("where").asText(null), s.path("stale").asBoolean(false), instant(s, "confirmed"),
                 instant(s, "staleSince"), s.path("problem").asText(null), s.path("error").asText(null), also(s));
-        return new CatalogueView(copy.catalogue(), state);
+        return new CatalogueView(copy.catalogue(), state, from(copy));
     }
 
     private static Map<String, String> also(JsonNode status) {

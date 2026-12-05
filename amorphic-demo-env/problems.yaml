@@ -1,0 +1,19 @@
+# What the planner can be asked to plan for (`./demo plan <name>`). Each problem says what is held at the start
+# (have: input field -> clause) and what is wanted (want: clauses), in the terms of the contracts in the catalogue,
+# and the outcome a plan for it becomes a recipe of: its address, the schema of its input, and a description.
+#
+# A clause is `<schema> [is <condition>]`: `pkg:schema/currency@1.0 is source` is a currency to convert from. A plan
+# is a list of catalogued versions, each sent what its contract requires, that ends holding what is wanted. The
+# planner adds the recipe it makes to the workshop, private to itself.
+
+problems:
+  quote:
+    outcome: pkg:outcome/quote
+    input: pkg:schema/quote-request@1.0
+    description: A price for an amount, in another currency.
+    have:
+      amount: pkg:schema/amount@1.0
+      from: pkg:schema/currency@1.0 is source
+      to: pkg:schema/currency@1.0 is target
+    want:
+      - pkg:schema/amount@1.0 is converted

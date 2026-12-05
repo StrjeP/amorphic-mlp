@@ -41,9 +41,10 @@
 #   catalogue   pkg:catalogue/workshop: another catalogue, by name (spec 05, section 29). An entry for one links to it:
 #     about       description
 #     link        covers: the names it is asked about for, each pkg:<kind>/<name> or pkg:<kind>/* (every name of that
-#                 kind); callers: who is referred there (none given means everyone). An answer for a lookup it covers
-#                 carries a referral, and the reader asks that catalogue too and joins the answers. Tooling lookups
-#                 are always referred. A link says nothing about where that catalogue runs: the reader knows that
+#                 kind); callers: who is referred there, for any use; uses: the uses (serve, canary, shadow) for
+#                 which anyone is referred (neither given means everyone). An answer for a lookup it covers carries
+#                 a referral, and the reader asks that catalogue too and joins the answers. Tooling lookups are
+#                 always referred. A link says nothing about where that catalogue runs: the reader knows that
 #   model       pkg:model/version@1.1: which aspects a sort of entry may have, each with its schema
 #     aspects     name -> { schema, fixed }. A later model keeps every aspect of the earlier ones; a model is fixed
 #   schema      pkg:schema/quote-request@1.0
@@ -190,3 +191,20 @@ changes:
     note: "The workshop: a private catalogue where new versions and recipes are tried before they are published (spec 05, pass 5). Only the planner is referred there."
     about: { description: "Private: new capabilities, versions and recipes, not yet published." }
     link: { covers: [pkg:amorphic/pricing-calc, "pkg:outcome/*"], callers: [planner] }
+
+  - entry: pkg:catalogue/workshop
+    note: "Anyone may now be referred to the workshop to compare (shadow), so a workshop recipe can run beside the published one; only the planner is referred to serve (spec 05, section 36)."
+    link: { covers: [pkg:amorphic/pricing-calc, "pkg:outcome/*"], callers: [planner], uses: [shadow] }
+
+  - entry: pkg:amorphic/pricing-calc@1.0?lang=python
+    note: "Contracts, so the planner can use pricing-calc: what each version is sent, requires and ensures. Fixed once given."
+    contract:
+      request: pkg:schema/pricing-calc-convert-request@1.0
+      requires: { amount: pkg:schema/amount@1.0, from: pkg:schema/currency@1.0 is source, to: pkg:schema/currency@1.0 is target }
+      ensures: { amount: pkg:schema/amount@1.0 is converted, currency: pkg:schema/currency@1.0 is target }
+
+  - entry: pkg:amorphic/pricing-calc@2.1?lang=java
+    contract:
+      request: pkg:schema/pricing-calc-convert-request@1.0
+      requires: { amount: pkg:schema/amount@1.0, from: pkg:schema/currency@1.0 is source, to: pkg:schema/currency@1.0 is target }
+      ensures: { amount: pkg:schema/amount@1.0 is converted, currency: pkg:schema/currency@1.0 is target }

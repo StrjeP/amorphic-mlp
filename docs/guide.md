@@ -638,13 +638,21 @@ Routing and health:
   champion pkg:amorphic/governor@0.1?lang=java  remote  UP (10 ms)
 
 Evidence: 1200 calls served in generation 2 (ready needs 100)
-Catalogue cache: version 29, remote at http://catalogue:8080, up to date
+Catalogue cache: version 32, remote at http://catalogue:8080, up to date
   also read pkg:catalogue/workshop at version 2 (by referral)
 ```
 
 The catalogue cache line says which version of the catalogue the app's answers come from (the number of the catalogue's last change), where the catalogue is, and that the answers are up to date. If the catalogue service stopped, the app would carry on with the answers it holds, and the line would say STALE.
 
-The line under it is a second catalogue. The one you've been reading is the published catalogue: what is in it may be routed and offered to callers. The workshop (`amorphic-demo-env/workshop.yaml`) is private: it is where a new version is tried before anyone else can see it. Its first entry is `pricing-calc@2.2`, planned and not built yet, which is why the inventory lists it as PLANNED. The published catalogue has a link to the workshop that only the planner follows: when the planner asks about `pricing-calc`, the answer says "ask the workshop too", and the app asks it and puts the two answers together. A quote asking the same question is not sent there, so nothing in the workshop can be routed by mistake.
+The line under it is a second catalogue. The one you've been reading is the published catalogue: what is in it may be routed and offered to callers. The workshop (`amorphic-demo-env/workshop.yaml`) is private: it is where a new version is tried before anyone else can see it. Its first entry is `pricing-calc@2.2`, planned and not built yet, which is why the inventory lists it as PLANNED. The published catalogue has a link to the workshop that only the planner follows: when the planner asks about `pricing-calc`, the answer says "ask the workshop too", and the app asks it and puts the two answers together. A quote asking to be served is not sent there, so nothing in the workshop can answer a caller by mistake.
+
+The planner can write to the workshop. Try:
+
+```bash
+./demo plan quote
+```
+
+The planner works out how to get a quote from what is held (an amount and two currencies) using what the catalogue says each version of `pricing-calc` needs and promises, and what is running now. It turns the plan into a recipe and adds it to the workshop as `pkg:outcome/quote@1.1`, visible only to the planner. Ask again and it finds the same plan and adds nothing. Your quotes still come from the published recipe; running the new one beside it, and publishing it, come next.
 
 That answer came from the inventory service, and `./demo propose` now goes to the governor service:
 
@@ -682,7 +690,7 @@ You can also move just one: `./demo tooling remote catalogue`.
     about: { kind: capability, description: Adds up amounts in one currency. }
 ```
 
-Run `./demo inventory` again: the catalogue cache is at version 30 within about a second. The change is checked first: each aspect must be one its sort's model names (the models, and the schema each aspect follows, are entries in the catalogue too), and must follow its schema, so `kind: gadget` would be refused. Editing or removing an earlier change is refused, because the catalogue is append only: to stop using a version, add a change that withdraws it. The demo README has the whole run ("The catalogue").
+Run `./demo inventory` again: the catalogue cache is at version 33 within about a second. The change is checked first: each aspect must be one its sort's model names (the models, and the schema each aspect follows, are entries in the catalogue too), and must follow its schema, so `kind: gadget` would be refused. Editing or removing an earlier change is refused, because the catalogue is append only: to stop using a version, add a change that withdraws it. The demo README has the whole run ("The catalogue").
 
 ## Part 4: Try it yourself
 

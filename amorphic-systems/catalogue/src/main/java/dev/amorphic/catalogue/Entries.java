@@ -64,6 +64,10 @@ public final class Entries {
                         }
                         copy(recipe, o, "input", "steps");
                         nest(e, Aspects.VISIBILITY, o);
+                        JsonNode plan = body(e, Aspects.PLAN);
+                        if (plan != null) {
+                            o.put("plan", plan.path("address").asText());
+                        }
                         outcomes.add(o);
                     }
                 }
