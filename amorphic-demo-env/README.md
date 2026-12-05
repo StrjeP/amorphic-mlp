@@ -542,11 +542,41 @@ Everything asks the catalogue what exists: routing (which versions there are, wh
 - **Append only.** Add a change at the end; never edit or remove an earlier one. To stop using a version, add a change that withdraws it. An edit that alters or removes an earlier change, that changes a published contract or a schema's file in place, or that can't be read is refused: the catalogue keeps serving what it had, sends no event, and reports the problem until the file is put right. When the catalogue became a part, its old address (`catalogue@1.0?lang=yaml`) was withdrawn, not removed.
 - **If it can't be reached**, the app carries on with the answers it holds and marks its cache stale. Quotes and reports keep working; the inventory isn't ready until the catalogue answers again.
 
-- **A second catalogue: the workshop.** `catalogue.yaml` is the published catalogue (`pkg:catalogue/published`): what is in it may be routed and offered. `workshop.yaml` is a private one (`pkg:catalogue/workshop`) where new versions and recipes are tried first, with the same rules (a log, append only, the same models). The published catalogue has an entry for the workshop with a `link`: it covers `pkg:amorphic/pricing-calc` and every outcome, for the caller `planner` only. When the planner asks about one of those, the answer carries a referral, and the app asks the workshop too and puts the answers together, choosing again over both. Anyone else gets the published answer alone. Tooling (the inventory, the governor) is always referred, so the inventory lists the workshop's planned `pricing-calc@2.2`. The link names the workshop, not where it runs: the app knows that (in-process, for now). The app subscribes to every catalogue it reads from, so an edit to `workshop.yaml` reaches it like any other.
+- **A second catalogue: the workshop.** `catalogue.yaml` is the published catalogue (`pkg:catalogue/published`): what is in it may be routed and offered. `workshop.yaml` is a private one (`pkg:catalogue/workshop`) where new versions and recipes are tried first, with the same rules (a log, append only, the same models). The published catalogue has an entry for the workshop with a `link`: it covers `pkg:amorphic/pricing-calc` and every outcome, for the caller `planner` (to serve or anything else), and for anyone asking only to compare (`uses: [shadow]`). When a lookup like that comes, the answer carries a referral, and the app asks the workshop too and puts the answers together, choosing again over both. Anyone asking to serve gets the published answer alone, so nothing in the workshop ever answers a caller. Tooling (the inventory, the governor) is always referred, so the inventory lists the workshop's planned `pricing-calc@2.2`, marked "(from pkg:catalogue/workshop)". The link names the workshop, not where it runs: the app knows that (in-process, for now). The app subscribes to every catalogue it reads from, so a change to the workshop reaches it like any other.
+- **The planner writes to the workshop.** `./demo plan quote` asks the planner for a plan for a problem in `problems.yaml` (what is held, what is wanted, in the terms of the contracts `pricing-calc`'s versions now carry), over the catalogue and what is running. It turns the plan into a recipe and adds it to the workshop as the next version of the outcome (`pkg:outcome/quote@1.1`), visible only to the planner and naming its plan. Only the planner may add to the workshop; the published catalogue takes no additions (it is edited by hand). An addition is checked by the same rules as a hand edit, and the same plan again adds nothing. Because the workshop is written to, the app works on a copy, `.run/records/workshop.yaml`, made from `workshop.yaml` when a stage first comes up and kept until `./demo down`. Running a workshop recipe in shadow, and publishing it, come next.
+
+### Captured run: the planner adds a recipe (2026-12-05)
+
+At stage 4:
+
+```text
+$ ./demo plan quote
+Planning quote, over catalogue version 32 and what is running now:
+  have:    amount (pkg:schema/amount@1.0), from (pkg:schema/currency@1.0 is source), to (pkg:schema/currency@1.0 is target)
+  want:    pkg:schema/amount@1.0 is converted
+  running: pkg:amorphic/catalogue@0.1?lang=java, pkg:amorphic/governor@0.1?lang=java, pkg:amorphic/inventory@0.1?lang=java, pkg:amorphic/positions@1.0?lang=java, pkg:amorphic/pricing-calc@2.1?lang=java, pkg:amorphic/sum@1.0?lang=java
+
+Plan pkg:plan/quote?hash=77beb81c133e97455919…, 1 step(s):
+  1. pkg:amorphic/pricing-calc@2.1?lang=java
+
+Added to the workshop (now at version 3) as pkg:outcome/quote@1.1, visible only to the planner (private to planner):
+  step pricing-calc: asks for pkg:amorphic/pricing-calc@2.*?lang=java (the plan chose pkg:amorphic/pricing-calc@2.1?lang=java), sent amount = input.amount, from = input.from, to = input.to
+```
+
+Asked again, it found the same plan and said `Already in the workshop as pkg:outcome/quote@1.1; nothing added`. `./demo quote 100` still answered 125.00 USD from the published recipe. The inventory showed:
+
+```text
+Catalogue cache: version 32, in-process, from catalogue.yaml, up to date
+  also read pkg:catalogue/workshop at version 3 (by referral)
+...
+  pkg:amorphic/pricing-calc@2.2?lang=java  PLANNED (after 2.1 has run as champion for a while)  (from pkg:catalogue/workshop)
+```
+
+At stage 1, where Python 1.0 and Java 2.1 both run, the planner chose Python 1.0 (every plan is one step, and the planner counts only steps for now), a different plan, and added it as `pkg:outcome/quote@1.2`.
 
 ### Captured run: the workshop (2026-12-05)
 
-At stage 4 with `./demo tooling remote` (the published catalogue on its service, the workshop in-process in the app):
+Captured before the planner's changes (30 to 32). At stage 4 with `./demo tooling remote` (the published catalogue on its service, the workshop in-process in the app):
 
 ```text
 $ ./demo inventory
@@ -572,7 +602,7 @@ GET http://catalogue:8080/lookup?address=pkg:amorphic/pricing-calc@2.*&caller=qu
   chosen pkg:amorphic/pricing-calc@2.1?lang=java, no referrals
 ```
 
-A change added to `workshop.yaml` (a placement for 2.2) reached the app within a second; its log:
+A change added to the workshop (a placement for 2.2) reached the app within a second; its log:
 
 ```text
 catalogue changed: version 2 -> 3 (pkg:amorphic/pricing-calc@2.2?lang=java); telling 1 subscriber(s)

@@ -202,6 +202,8 @@ To settle when this is built:
 - **Hand edits and planner appends together.** Both change the same catalogue, so each append is a new catalogue version like any edit, sent to subscribers as a change event, and an append refused for a rule says why.
 - **Duplicates.** The same plan produces the same recipe, so an append for a plan already stored adds nothing new.
 
+Built (5 December 2026, spec 05 pass 6), with the workshop: the planner adds its recipes to the **workshop** catalogue, not the published one. `FileCatalogue.writers` names who may append (the workshop: `planner`), `append` checks a change by the log's rules before writing it, and `PlannedRecipes.add` makes the next minor of the outcome over every version the planner can see (both catalogues), private to the planner, with a `plan` aspect (`pkg:model/outcome@1.1`); a plan already held adds nothing. In the app, `POST /planner/plans/{problem}` (`./demo plan`) plans a problem from `amorphic-demo-env/problems.yaml`. The published catalogue's link refers anyone to the workshop to compare (`uses: [shadow]`), and only the planner to serve, so a workshop recipe can shadow the published one once its stage is widened: that, and publishing, are next.
+
 ### Questions
 
 1. ~~Addressing plans~~: done (above).
