@@ -181,6 +181,7 @@ The 2.0 build passes its own tests, because the shared test cases (the "golden v
   "currency": "USD",
   "servedBy": "pkg:amorphic/pricing-calc@1.0?lang=python",
   "binding": "remote",
+  "outcome": "pkg:outcome/quote@1.0",
   "requestId": "1c8effa8-104b-4249-85c2-7fc25e881c8c"
 }
 ```
@@ -440,6 +441,7 @@ This is the one stage change that needs a rebuild: a running app can't load code
   "currency": "USD",
   "servedBy": "pkg:amorphic/pricing-calc@2.1?lang=java",
   "binding": "local",
+  "outcome": "pkg:outcome/quote@1.0",
   "requestId": "0a4d2325-7756-4272-8e6c-d6b049b89301"
 }
 ```

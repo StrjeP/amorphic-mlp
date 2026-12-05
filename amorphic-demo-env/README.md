@@ -55,6 +55,7 @@ Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 U
   "currency": "USD",
   "servedBy": "pkg:amorphic/pricing-calc@1.0?lang=python",
   "binding": "remote",
+  "outcome": "pkg:outcome/quote@1.0",
   "requestId": "b8c63e85-90b2-4db6-b83d-08158df8b12b"
 }
 ```

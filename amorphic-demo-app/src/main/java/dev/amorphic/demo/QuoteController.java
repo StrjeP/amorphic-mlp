@@ -52,13 +52,16 @@ class QuoteController {
         if (run.failed()) {
             throw new PricingRejectedException(run.failure().reason());
         }
-        var served = run.step("convert").route().served();
+        // The answer is the recipe's last step, whatever the recipe calls it: a recipe the planner made names its
+        // steps after their capabilities.
+        var served = run.step(run.recipe().steps().getLast().name()).route().served();
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("amount", run.result().path("amount").asText());
         body.put("currency", run.result().path("currency").asText());
         body.put("servedBy", served.resolved().toString());
         body.put("binding", served.binding());
+        body.put("outcome", run.recipe().address().toString());
         body.put("requestId", id);
         return body;
     }
