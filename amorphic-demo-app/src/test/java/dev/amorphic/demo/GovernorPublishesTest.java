@@ -94,6 +94,8 @@ class GovernorPublishesTest {
     @Test
     void aPlannedRecipeIsWidenedThenPublishedEachOnAHumansApproval() throws Exception {
         mvc.perform(post("/planner/plans/quote")).andExpect(jsonPath("$.recipe.added").value(true));
+        mvc.perform(get("/quote").param("amount", "100").param("from", "GBP").param("to", "USD"))
+                .andExpect(jsonPath("$.outcome").value("pkg:outcome/quote@1.0"));
 
         // Private to the planner: the governor proposes running it in shadow, a change to the workshop.
         JsonNode widen = propose();
@@ -142,6 +144,10 @@ class GovernorPublishesTest {
 
         // Published, for everyone: it serves.
         eventually(() -> chosen(Visibility.Use.SERVE).equals("pkg:outcome/quote@1.1"));
+        mvc.perform(get("/quote").param("amount", "100").param("from", "GBP").param("to", "USD"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount").value("125.00"))
+                .andExpect(jsonPath("$.outcome").value("pkg:outcome/quote@1.1"));
         mvc.perform(post("/governor/proposals"))
                 .andExpect(jsonPath("$.status").value("no-change"))
                 .andExpect(jsonPath("$.reason", containsString("folded in")));
