@@ -102,7 +102,14 @@ class PlannerControllerTest {
                 """);
         assertThat(workshopCatalogue.check()).isTrue();
 
+        // The change event reaches the cache on another thread; until it does, an answer held from earlier quotes
+        // still says 1.0.
         Address quote = Address.parse("pkg:outcome/quote@1.*");
+        long until = System.currentTimeMillis() + 5000;
+        while (!String.valueOf(catalogue.lookup(Lookup.of(quote, null, Visibility.Use.SHADOW)).chosen())
+                .equals("pkg:outcome/quote@1.1") && System.currentTimeMillis() < until) {
+            Thread.sleep(20);
+        }
         assertThat(catalogue.lookup(Lookup.of(quote, null, Visibility.Use.SHADOW)).chosen())
                 .hasToString("pkg:outcome/quote@1.1");
         assertThat(catalogue.lookup(Lookup.of(quote, null, Visibility.Use.SERVE)).chosen())
