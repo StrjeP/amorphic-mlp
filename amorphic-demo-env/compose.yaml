@@ -37,6 +37,12 @@ services:
       AMORPHIC_TOPOLOGY: /records/topology.jsonl
       # The record of decisions: every approval and every table applied by hand, with its evidence.
       AMORPHIC_DECISIONS: /records/decisions.jsonl
+      # Who deployed the app with its table, and why: the app records it as a decision once it is up, once per
+      # deploy id. ./demo sets these when it (re)creates the app; empty records nothing.
+      AMORPHIC_DEPLOY_ID: ${DEPLOY_ID:-}
+      AMORPHIC_DEPLOY_BY: ${DEPLOY_BY:-}
+      AMORPHIC_DEPLOY_SOURCE: ${DEPLOY_SOURCE:-}
+      AMORPHIC_DEPLOY_PROPOSAL: ${DEPLOY_PROPOSAL:-}
     volumes:
       # ./demo renders the active stage's address table into .run/
       - ./.run:/config:ro

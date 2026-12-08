@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.amorphic.composer.CompositionException;
 import dev.amorphic.composer.Run;
 import dev.amorphic.demo.compose.Outcomes;
-import dev.amorphic.demo.pricing.PricingRejectedException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,7 +41,7 @@ class AccountController {
         String id = requestId == null || requestId.isBlank() ? UUID.randomUUID().toString() : requestId;
         Run run = outcomes.accountValue(id, account, currency);
         if (run.failed()) {
-            throw new PricingRejectedException(run.failure().reason());
+            throw new RequestRejectedException(run.failure().reason());
         }
 
         Run.StepRun convert = run.step("convert");
@@ -68,8 +67,8 @@ class AccountController {
         return body;
     }
 
-    @ExceptionHandler(PricingRejectedException.class)
-    ResponseEntity<Map<String, String>> rejected(PricingRejectedException e) {
+    @ExceptionHandler(RequestRejectedException.class)
+    ResponseEntity<Map<String, String>> rejected(RequestRejectedException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
     }
 

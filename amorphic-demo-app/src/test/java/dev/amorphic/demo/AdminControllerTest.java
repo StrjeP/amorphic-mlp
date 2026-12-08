@@ -71,6 +71,36 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$[-1].generation").value(2));
     }
 
+    @Autowired
+    dev.amorphic.governor.DecisionLog decisionLog;
+
+    @Autowired
+    dev.amorphic.demo.pricing.ReloadableRouting routing;
+
+    @Test
+    void aRedeployIsRecordedOnceWithTheTableTheAppStartedWith() throws Exception {
+        DeployRecorder deploy = new DeployRecorder(decisionLog, routing, java.time.Clock.systemUTC(),
+                "../amorphic-demo-env/addresses/stage-0.yaml", "d-1", "sam", "stage-4a.yaml", "g7-shadow-in-process");
+        deploy.record();
+        deploy.record();  // the same deploy, restarted
+        mvc.perform(get("/decisions"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].how").value("redeployed for an approval"))
+                .andExpect(jsonPath("$[0].proposal").value("g7-shadow-in-process"))
+                .andExpect(jsonPath("$[0].by").value("sam"))
+                .andExpect(jsonPath("$[0].generation").value(1))
+                .andExpect(jsonPath("$[0].table").value(stage("0")));
+    }
+
+    @Test
+    void aDeployByHandSaysSo() throws Exception {
+        new DeployRecorder(decisionLog, routing, java.time.Clock.systemUTC(),
+                "../amorphic-demo-env/addresses/stage-0.yaml", "d-2", "sam", "stage-4a.yaml", "").record();
+        mvc.perform(get("/decisions"))
+                .andExpect(jsonPath("$[0].how").value("by hand, deploying the app"))
+                .andExpect(jsonPath("$[0].why").value("stage-4a.yaml"));
+    }
+
     @Test
     void rejectsATableItCannotHonourAndKeepsTheCurrentOne() throws Exception {
         String wrongVersion = stage("4").replace("@2.1", "@9.9");

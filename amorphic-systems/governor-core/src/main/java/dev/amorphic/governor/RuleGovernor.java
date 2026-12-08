@@ -515,7 +515,6 @@ public final class RuleGovernor implements Governor {
                     next.add(role("shadow", champion.address(), champion.bindingType(), champion.url(), null));
                 }
                 case "drop-shadow" -> next.add(champion);
-                case "fold-in" -> next.add(role("champion", champion.address(), "local", null, null));
                 case "shadow-in-process" -> {
                     next.add(champion);
                     next.add(role("shadow", champion.address(), "local", null, null));

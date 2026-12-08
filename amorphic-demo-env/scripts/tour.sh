@@ -119,7 +119,7 @@ direct() {
 SUMMARY=()
 row() { SUMMARY+=("$(printf '  %-12s %-36s %s' "$1" "$2" "$3")"); }
 
-# --- The steady stream of quotes for act 1 ------------------------------------------------
+# --- The steady stream of quotes, through both acts ----------------------------------------
 # Each input with the right answer (rounded half to even, the incumbent's rule), so every answer is checked.
 QUOTES=("732.98 GBP USD 916.22" "10.02 GBP USD 12.52" "100 GBP USD 125.00" "1000.00 EUR USD 1050.00"
         "19.99 GBP USD 24.99" "250 GBP EUR 297.50" "12.34 EUR USD 12.96" "50.10 GBP USD 62.62")
@@ -148,7 +148,7 @@ tally() {
 }
 
 
-# --- Proposals for act 2 ------------------------------------------------------------------
+# --- Proposals, in both acts -------------------------------------------------------------
 # Asks the governor, says what it proposes in words, and approves it when the reader says so.
 propose_and_approve() {
   local plain="$1" raw id
@@ -318,11 +318,11 @@ awk '{ n[$1]++ } END { printf "  Customers: %d quotes answered along the way, %d
 echo
 para "You started with an app and a separate Python service, and finished with one Java app: the pricing is a module inside it, with no network call and no second system to run. Every move was proposed from evidence and waited for you, the bug was caught before any customer saw it, and the app's code never changed."
 echo
-para "Every decision is on record, with who made it, why, and the evidence it rested on:"
+para "Every decision is on record, with who made it, why, and the evidence it rested on. Here is the one that redeployed the app, and what came of it:"
 printf '\n$ ./demo decisions\n' >> "$LOG"
 "$DEMO" decisions > "$RUN_DIR/decisions.txt" 2>&1; cat "$RUN_DIR/decisions.txt" >> "$LOG"
-# The first three, then how many more.
-awk '/^  20/ { n++ } n >= 1 && n <= 3' "$RUN_DIR/decisions.txt"
+# The redeploy: the approval that needed it, and its outcome. Then how many in all.
+awk '/^  20/ { show = /approved .*shadow-in-process/ || /redeployed for/ } show' "$RUN_DIR/decisions.txt"
 echo "  ... and $(grep -c '^  20' "$RUN_DIR/decisions.txt") in all (./demo decisions shows them)"
 echo
 para "To do each move by hand, and look closely at the evidence, follow the guide: docs/guide.md. When you're done: ./demo down"

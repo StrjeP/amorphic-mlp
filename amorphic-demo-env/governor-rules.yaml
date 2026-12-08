@@ -37,7 +37,6 @@
 #   canary         turn the shadow into a canary, or change the canary's weight
 #   promote        the canary becomes champion; the old champion becomes its shadow
 #   drop-shadow    stop shadowing (the old version can then be stopped)
-#   fold-in        bind the champion in-process in one step (needs the app rebuilt with it)
 #   shadow-in-process  shadow the champion with the same version in-process (needs the app rebuilt with
 #                  the module inside; it is only compared until the evidence lets it serve)
 #   widen-to-shadow  widen a workshop recipe to shadow: it runs beside the served recipe, never serving
