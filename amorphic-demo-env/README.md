@@ -1,6 +1,6 @@
 # Running the demo
 
-New here? Start with the [step-by-step guide](../docs/guide.md), which walks through all of this in order. For the story in five minutes, run `./demo tour`. This page is the reference.
+New here? Start with the [step-by-step guide](../docs/guide.md), which walks through all of this in order. For the story in about ten minutes, run `./demo tour`. This page is the reference.
 
 Everything runs from this directory with one command, `./demo`. A stage is a different address table plus a different set of running containers. The app's code is the same in every stage. For the narrative, see [../docs/story.md](../docs/story.md).
 
@@ -25,7 +25,7 @@ Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 U
 
 | Command | What it does |
 |---|---|
-| `./demo tour [--no-pause]` | The whole story, stage 0 to 4, in about five minutes, narrated in plain words: who answered customers at each stage, what the checks found, and a summary at the end. Pauses between stages. The full output goes to `.run/tour.log`. |
+| `./demo tour [--no-pause]` | The whole story in about ten minutes, narrated in plain words. Act 1 changes the system's shape seven times under a steady stream of checked quotes. In act 2 you take over from stage 1: the governor proposes each move from the evidence and you approve it with Enter (`--no-pause` approves them all). The full output goes to `.run/tour.log`. |
 | `./demo stage <id> [--weight N]` | Bring up a stage: start the services it routes to and wait for their `/health` and for `/meta` to report the identity they were deployed with, print the address-table change, switch the app's routing **without a restart**, then stop services the new routing no longer uses. Only folding core in (stage 4) or out rebuilds the app. Every applied table starts a new evidence generation. |
 | `./demo apply <file>` | Push any address table to the running app. Routing only: it doesn't start or stop containers. A table the app can't honour is rejected and the current routing stays live. |
 | `./demo diff <from> <to>` | Show what the governor changes between two stages. |
@@ -34,6 +34,8 @@ Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 U
 | `./demo traffic [--requests N] [--edge-share PCT]` | Steady load (default 1200 requests). |
 | `./demo evidence` | The `/evidence` summary. |
 | `./demo inventory [--json]` | Observe the system now: routing, `/health` of each address, readiness and the catalogue (see [Inventory](#inventory)). |
+| `./demo plan <problem>` | Ask the planner for a plan for a problem in `problems.yaml`, and add the recipe it makes to the workshop (see [The catalogue](#the-catalogue)). |
+| `./demo widen <outcome@v> <stage>` | Widen a workshop recipe by hand (the governor proposes this itself once nothing else needs moving). |
 | `./demo propose` | Ask the governor for the next address table, with the rule and evidence behind it (see [Governor](#governor)). |
 | `./demo approve [id]` | A human approves a proposal: start what it needs, then apply it live (or rebuild, for the fold-in). |
 | `./demo tooling <local\|remote> [catalogue\|inventory\|governor]` | Move the tooling in-process or to its own services; with no name, all three (see [Where the tooling runs](#where-the-tooling-runs)). Only a human does this. Stage changes keep the tooling where it is. |
@@ -793,7 +795,7 @@ $ curl -s --get localhost:8080/topology --data-urlencode "address=$T" | jq -c '.
 {"step":"total","role":"champion","instance":"demo-app-remote/sum"}
 ```
 
-Its calls, with envelope ids cut short. The tour's stage 1 report and this one ran on the same topology. Each wrote six records: the outcome request (caused by the caller's request id), then positions, two conversions, the total, and the total again on the shadow's answers, each caused by the outcome request:
+Its calls, with envelope ids cut short. The tour's act 2 report (from stage 1) and this one ran on the same topology. Each wrote six records: the outcome request (caused by the caller's request id), then positions, two conversions, the total, and the total again on the shadow's answers, each caused by the outcome request:
 
 ```console
 $ curl -s --get localhost:8080/topology/calls --data-urlencode "address=$T" | jq -c '.[] | {envelope: .envelope[0:14], causedBy: [.causedBy[] | .[0:14]]}'
@@ -848,7 +850,7 @@ The app rejected the table (HTTP 400):
 Still live (generation 1): champion=pkg:amorphic/pricing-calc@1.0?lang=python (remote), shadow=pkg:amorphic/pricing-calc@2.1?lang=java (remote)
 ```
 
-After Java 2.1 was back and the app restarted, both topologies still resolved. The 2.1 one had 1203 calls: 1200 from the tour's stage 1b (generation 3) and 3 from this run (generation 1), because the generation is in each call record, not in the topology.
+After Java 2.1 was back and the app restarted, both topologies still resolved. The 2.1 one had 1203 calls: 1200 from the tour's stage 1b and 3 from this run (generation 1), because the generation is in each call record, not in the topology.
 
 ## `/evidence` shape
 

@@ -1,6 +1,6 @@
 # Step-by-step guide: run the story yourself
 
-This guide takes you through the whole demo on your own machine. A pricing capability starts as a Python service. A Java rewrite is caught with a rounding bug before any customer sees it, is fixed, earns trust in stages, and is finally folded into the app that calls it. Along the way the app also values a customer's account, a plan of several steps. The app's code never changes: it asks for what it wants, and the platform works out the steps.
+This guide takes you through the whole demo on your own machine. You have just taken charge of a system: an app that quotes prices, with its pricing in a separate Python service. The team wants one Java app, simpler to run, without any customer getting a wrong price on the way. A Java port is caught with a rounding bug before any customer sees it, is fixed, earns trust in stages, and is finally folded into the app that calls it. Along the way the app also values a customer's account, a plan of several steps. The app's code never changes: it asks for what it wants, and the platform works out the steps.
 
 You'll do it twice. In **Part 1** you move the call yourself, one stage at a time, and read the evidence. In **Part 2** a rule-based governor proposes each move from that evidence, and you approve it. **Part 3** moves the tooling itself, and **Part 4** has a few experiments to try.
 
@@ -43,54 +43,71 @@ The first time you start a stage, Docker builds the images it needs. That takes 
 
 ## The short version: a narrated tour
 
-If you want to see the whole progression before doing it step by step, run the tour. It takes each stage in turn, sends traffic, and says in plain words who answered the customers and what the checks found. It pauses between stages; press Enter to go on.
+If you want to see the whole story before doing it step by step, run the tour. It's in two acts. Act 1 shows what kind of system this is: its shape changes seven times while a steady stream of quotes runs through it, each answer checked against the right price. In act 2 the system is yours, as the team left it: the governor proposes each move from the evidence, and you approve it by pressing Enter.
 
 ```bash
 ./demo tour
 ```
 
-Here is part of a real run (captured on 2026-11-24):
+Here is part of a real run (captured on 2026-12-08, with `--no-pause`, which approves every proposal):
 
 ```text
-Stage 1: shadow. Java 2.0 is checked, but serves no one
-Every customer still gets Python's answer. Behind the scenes each request also goes to
-Java 2.0, and the two answers are compared.
-  Sending 1200 customer quotes ... done
-  Customers were answered by: Python 1.0 served 100% (1200)
-  Checks: 1200 answers from Python 1.0 were compared with Java 2.0. 329 disagreed.
-  Verdict: not safe. The new version stays out of customers' way.
+Act 1: the shape changes, and the answers keep coming
+A steady stream of quotes runs through everything below, and each answer is checked
+against the right price.
 
-  Java 2.0 got 329 prices wrong. No customer saw them, because only Python's answers
+  The starting point.
+    app -> Python pricing service
+  Quotes so far: 172 answered, 0 wrong, 0 failed
+
+  A Java version of the pricing starts checking every answer, serving no one.
+    app -> Python pricing service   (Java checks every answer)
+  Quotes so far: 522 answered, 0 wrong, 0 failed
+  ...
+  And back inside the app.
+    app -> Java pricing service; the tools run inside the app
+  Quotes so far: 3499 answered, 0 wrong, 0 failed
+
+Seven changes of shape, none of them a restart, and the app's code never changed. That's
+what amorphic means here: the system's shape is fluid, while what it does for customers
+stays the same.
+```
+
+Act 2 starts where the team left it, with a first Java port in the shadow slot, and the evidence shows it is wrong:
+
+```text
+  Checks: 1200 answers from Python 1.0 were compared with Java 2.0. 356 disagreed.
+
+  Java 2.0 got 356 prices wrong. No customer saw them, because only Python's answers
   were sent back.
   Here's one, asked directly: 732.98 GBP is exactly 916.225 USD, half a penny.
     Python 1.0 says 916.22   Java 2.0 says 916.23
-  Python rounds a half to the even digit; Java 2.0 always rounds it up. Java passed its
-  own tests, because none of them hit this case. Comparing it on live traffic found it
-  in seconds.
+```
 
-  The same bug reaches an account's value. The sample account holds 732.98 GBP, 1000.00
-  EUR and 250.00 USD. Valuing it takes three steps: load what it holds, convert each
-  holding to USD (the cash needs no conversion), and add them up.
-    The customer is told 2216.22 USD, from Python's conversions.
-    On Java 2.0's conversions it would have been 2216.23 USD. That total was never sent.
+Then the governor takes it from there, one proposal at a time:
+
+```text
+  The governor proposes: let Java 2.1 answer 1 customer in 10, still checked against Python
+  Why: The shadow has matched the champion on enough consecutive calls. Let it serve a
+  small share.
+  Evidence: 1200 consecutive matches, 0 mismatches (rule needs 1000)
 ```
 
 It ends with a summary:
 
 ```text
 What just happened
-  Stage      Who answered customers                 What the evidence said
-  0          Python 1.0 serves everyone             the baseline
-  1          Python serves; Java 2.0 checked        329 wrong answers caught; not safe
-  1b         Python serves; Java 2.1 checked        every answer matched; safe
-  2          Java 10%, Python 90%                   every Java answer matched; safe
-  2 (50%)    Java 50%, Python 50%                   every Java answer matched; safe
-  3          Java 2.1 serves everyone               Python still agrees; safe
-  3b         Java 2.1 alone                         Python switched off
-  4          Java 2.1 inside the app                no pricing service left to run
+  You          Who answered customers               What the evidence said
+  taken over   Python serves; Java 2.0 checked      356 wrong answers caught
+  approved     Python serves; Java 2.1 checked      every answer matched
+  approved     Java 10%, Python 90%                 every Java answer matched
+  approved     Java 50%, Python 50%                 every Java answer matched
+  approved     Java 2.1 serves everyone             Python still agrees
+  approved     Java 2.1 alone                       Python switched off
+  approved     Java 2.1 inside the app              no pricing service left to run
 ```
 
-The rest of this guide does the same moves one at a time, so you can look at each one closely. Run `./demo down` before Part 1, so your output matches the guide's.
+The rest of this guide does the same moves one at a time, so you can look at each one closely: by hand in Part 1, then with the governor in Part 2. Run `./demo down` before Part 1, so your output matches the guide's.
 
 ## Look around first
 
