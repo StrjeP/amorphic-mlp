@@ -42,8 +42,8 @@ class GovernorController {
     /** A human approves a proposal. Applied live, unless it needs a rebuild or the system has moved on. */
     @PostMapping("/governor/proposals/{id}/approve")
     ResponseEntity<Map<String, Object>> approve(@PathVariable String id,
-            @RequestParam(required = false) Long timeoutMs) {
-        return reply(GovernorHttp.approve(governor.approve(id, InventoryController.timeout(timeoutMs, TIMEOUT))));
+            @RequestParam(required = false) Long timeoutMs, @RequestParam(required = false) String by) {
+        return reply(GovernorHttp.approve(governor.approve(id, by, InventoryController.timeout(timeoutMs, TIMEOUT))));
     }
 
     private static ResponseEntity<Map<String, Object>> reply(GovernorHttp.Reply r) {

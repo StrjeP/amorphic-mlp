@@ -38,7 +38,7 @@ class StageAddressTablesTest {
             .orElseThrow(() -> new AccessException("nothing is declared at " + url + " for " + routed));
 
     @ParameterizedTest
-    @ValueSource(strings = {"0", "1", "1b", "2", "3", "3b", "4"})
+    @ValueSource(strings = {"0", "1", "1b", "2", "3", "3b", "4a", "4b", "4c", "4"})
     void stageTableLoads(String stage) {
         AddressTable table = AddressTable.load(Path.of("../amorphic-demo-env/addresses/stage-" + stage + ".yaml"));
         AddressTable.Capability c = table.capability("pricing-calc");
@@ -49,7 +49,7 @@ class StageAddressTablesTest {
 
     /** Every role in every stage gets a binding: Python through the adapter, Java remote speaking the envelope. */
     @ParameterizedTest
-    @ValueSource(strings = {"0", "1", "1b", "2", "3", "3b", "4"})
+    @ValueSource(strings = {"0", "1", "1b", "2", "3", "3b", "4a", "4b", "4c", "4"})
     void everyRoleBindsThroughTheCatalogue(String stage) {
         AddressTable.Capability c = AddressTable.load(Path.of("../amorphic-demo-env/addresses/stage-" + stage + ".yaml"))
                 .capability("pricing-calc");
@@ -65,7 +65,7 @@ class StageAddressTablesTest {
 
     /** Every remote role in every stage is declared, so it passes the handshake when the declared instance answers. */
     @ParameterizedTest
-    @ValueSource(strings = {"0", "1", "1b", "2", "3", "3b", "4"})
+    @ValueSource(strings = {"0", "1", "1b", "2", "3", "3b", "4a", "4b", "4c", "4"})
     void everyRoleIsDeclared(String stage) {
         AddressTable.Capability c = AddressTable.load(Path.of("../amorphic-demo-env/addresses/stage-" + stage + ".yaml"))
                 .capability("pricing-calc");
@@ -100,7 +100,7 @@ class StageAddressTablesTest {
     void everyAddressOnDiskPrintsBackExactly() throws IOException {
         int seen = 0;
         for (String file : new String[] {"addresses/stage-0.yaml", "addresses/stage-1.yaml", "addresses/stage-1b.yaml",
-                "addresses/stage-2.yaml", "addresses/stage-3.yaml", "addresses/stage-3b.yaml", "addresses/stage-4.yaml",
+                "addresses/stage-2.yaml", "addresses/stage-3.yaml", "addresses/stage-3b.yaml", "addresses/stage-4a.yaml", "addresses/stage-4b.yaml", "addresses/stage-4c.yaml", "addresses/stage-4.yaml",
                 "catalogue.yaml"}) {
             Matcher m = ADDRESS.matcher(Files.readString(Path.of("../amorphic-demo-env/" + file)));
             while (m.find()) {

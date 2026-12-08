@@ -44,8 +44,8 @@ final class RoutedGovernor implements Governor {
     }
 
     @Override
-    public ApproveResult approve(String proposalId, Duration timeout) {
-        return target().approve(proposalId, timeout);
+    public ApproveResult approve(String proposalId, String by, Duration timeout) {
+        return target().approve(proposalId, by, timeout);
     }
 
     @Override

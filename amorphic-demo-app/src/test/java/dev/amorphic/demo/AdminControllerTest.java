@@ -21,6 +21,12 @@ import org.springframework.test.web.servlet.MockMvc;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class AdminControllerTest {
 
+    @org.springframework.test.context.DynamicPropertySource
+    static void decisions(org.springframework.test.context.DynamicPropertyRegistry registry) throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempDirectory("decisions").resolve("decisions.jsonl");
+        registry.add("amorphic.decisions", file::toString);
+    }
+
     static final MediaType YAML = MediaType.parseMediaType("application/yaml");
 
     @Autowired
@@ -49,6 +55,20 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$.routing").value(org.hamcrest.Matchers.containsString(
                         "shadow=pkg:amorphic/pricing-calc@2.0?lang=java")));
         mvc.perform(get("/evidence")).andExpect(jsonPath("$.generation").value(2));
+    }
+
+    @Test
+    void aTableAppliedByHandIsRecordedAsADecision() throws Exception {
+        mvc.perform(post("/admin/address-table").contentType(YAML).header("X-Table-Source", "stage-1.yaml")
+                        .header("X-Decided-By", "sam")
+                        .content(java.nio.file.Files.readString(java.nio.file.Path.of(
+                                "../amorphic-demo-env/addresses/stage-1.yaml"))))
+                .andExpect(status().isOk());
+        mvc.perform(get("/decisions"))
+                .andExpect(jsonPath("$[-1].how").value("by hand"))
+                .andExpect(jsonPath("$[-1].by").value("sam"))
+                .andExpect(jsonPath("$[-1].why").value("stage-1.yaml"))
+                .andExpect(jsonPath("$[-1].generation").value(2));
     }
 
     @Test

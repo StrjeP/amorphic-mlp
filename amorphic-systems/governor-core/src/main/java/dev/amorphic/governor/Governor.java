@@ -14,8 +14,15 @@ public interface Governor {
     /** Looks at the system now and proposes the next address table, or a change to a recipe, if a rule says so. */
     ProposeResult propose(Duration timeout);
 
-    /** Applies a proposal a human has approved, if the system hasn't moved on since. */
-    ApproveResult approve(String proposalId, Duration timeout);
+    /**
+     * Applies a proposal a human has approved, if the system hasn't moved on since. {@code by} names who approved it,
+     * for the record of decisions; null if not said.
+     */
+    ApproveResult approve(String proposalId, String by, Duration timeout);
+
+    default ApproveResult approve(String proposalId, Duration timeout) {
+        return approve(proposalId, null, timeout);
+    }
 
     Optional<Proposal> proposal(String proposalId);
 

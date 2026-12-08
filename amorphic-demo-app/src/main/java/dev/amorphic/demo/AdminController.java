@@ -3,6 +3,8 @@ package dev.amorphic.demo;
 import dev.amorphic.demo.pricing.AddressTable;
 import dev.amorphic.demo.pricing.AddressTableException;
 import dev.amorphic.demo.pricing.ReloadableRouting;
+import dev.amorphic.governor.Decision;
+import dev.amorphic.governor.DecisionLog;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -12,14 +14,22 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Reads and replaces the live address table. Out of scope for the MLP: authentication. */
+/**
+ * Reads and replaces the live address table, and serves the record of decisions. A table applied here by hand is
+ * recorded, with who applied it ({@code X-Decided-By}). Out of scope for the MLP: authentication.
+ */
 @RestController
 class AdminController {
 
-    private final ReloadableRouting routing;
+    /** How the governor names the tables it applies (as the source of an approved proposal). */
+    static final String GOVERNOR_SOURCE = "governor proposal ";
 
-    AdminController(ReloadableRouting routing) {
+    private final ReloadableRouting routing;
+    private final DecisionLog decisions;
+
+    AdminController(ReloadableRouting routing, DecisionLog decisions) {
         this.routing = routing;
+        this.decisions = decisions;
     }
 
     @GetMapping("/admin/address-table")
@@ -34,9 +44,21 @@ class AdminController {
      */
     @PostMapping("/admin/address-table")
     ReloadableRouting.Applied apply(@RequestBody String yaml,
-            @RequestHeader(value = "X-Table-Source", required = false) String source) {
+            @RequestHeader(value = "X-Table-Source", required = false) String source,
+            @RequestHeader(value = "X-Decided-By", required = false) String by) {
         String name = source == null || source.isBlank() ? "POST /admin/address-table" : source;
-        return routing.apply(AddressTable.parse(yaml, name), name);
+        ReloadableRouting.Applied applied = routing.apply(AddressTable.parse(yaml, name), name);
+        // A table the governor service applies is recorded by the governor, with its proposal and evidence.
+        if (!name.startsWith(GOVERNOR_SOURCE)) {
+            decisions.record(Decision.byHand(java.time.Instant.now(), by, name, applied.generation(), yaml));
+        }
+        return applied;
+    }
+
+    /** The record of decisions, oldest first. */
+    @GetMapping("/decisions")
+    java.util.List<Decision> decisions() {
+        return decisions.read();
     }
 
     @ExceptionHandler(AddressTableException.class)

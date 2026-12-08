@@ -35,6 +35,8 @@ services:
       AMORPHIC_INSTANCE: demo-app-${APP_VARIANT:-remote}
       # Every call's topology is appended here, and read back when the app restarts.
       AMORPHIC_TOPOLOGY: /records/topology.jsonl
+      # The record of decisions: every approval and every table applied by hand, with its evidence.
+      AMORPHIC_DECISIONS: /records/decisions.jsonl
     volumes:
       # ./demo renders the active stage's address table into .run/
       - ./.run:/config:ro
@@ -81,8 +83,11 @@ services:
       AMORPHIC_APP_URL: http://app:8080
       AMORPHIC_GOVERNOR_RULES: /env/governor-rules.yaml
       AMORPHIC_INSTANCE: governor-v0.1
+      # Approvals made here go in the app's record of decisions.
+      AMORPHIC_DECISIONS: /records/decisions.jsonl
     volumes:
       - .:/env:ro
+      - ./.run/records:/records
 
   catalogue:
     image: amorphic/catalogue-service:0.1

@@ -3,6 +3,7 @@ package dev.amorphic.demo;
 import dev.amorphic.demo.pricing.AddressTable;
 import dev.amorphic.demo.pricing.AddressTableException;
 import dev.amorphic.demo.pricing.ReloadableRouting;
+import dev.amorphic.governor.DecisionLog;
 import dev.amorphic.governor.Governor;
 import dev.amorphic.governor.RuleGovernor;
 import dev.amorphic.governor.RuleTable;
@@ -26,8 +27,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 class GovernorConfig {
 
+    /** The record of decisions: approvals here or in the governor service, and tables applied by hand. */
     @Bean
-    Governor governor(Inventory inventory, ReloadableRouting routing,
+    DecisionLog decisionLog(@Value("${amorphic.decisions}") String file) {
+        return new DecisionLog(Path.of(file));
+    }
+
+    @Bean
+    Governor governor(DecisionLog decisions, Inventory inventory, ReloadableRouting routing,
             CatalogueCache catalogue, CatalogueWriter writer, @Value("${amorphic.governor.rules}") String rules) {
         Path rulesPath = Path.of(rules);
         TableSink sink = (table, source) -> {
@@ -38,7 +45,7 @@ class GovernorConfig {
             }
         };
         Governor local = new RuleGovernor(inventory, () -> CatalogueView.of(catalogue),
-                () -> RuleTable.load(rulesPath), sink, writer, Clock.systemUTC());
+                () -> RuleTable.load(rulesPath), sink, writer, Clock.systemUTC()).recording(decisions);
         return new RoutedGovernor(() -> routing.current().table(), local);
     }
 }
