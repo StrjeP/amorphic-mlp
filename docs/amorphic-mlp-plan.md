@@ -81,9 +81,9 @@ All six live in this monorepo as top-level directories. The Java projects (prici
 
 ### 6. `amorphic-systems/governor-core` and `governor-service`: the governor (governor phase 3)
 - `governor-core`: plain-Java library. Its `Governor` interface is remote-shaped: `propose(timeout)` returns `Proposed`, `Waiting`, `Holding`, `NoChange` or `Unavailable`; `approve(id, timeout)` returns `Applied`, `NeedsRebuild` or `Rejected`.
-- `amorphic-demo-env/governor-rules.yaml`: the rule table, tried in order, first match wins. Each rule names a situation, an optional evidence gate (consecutive matches with zero mismatches) and a proposal. From 1b the rules walk the stages: shadow → canary 10% (gate 1000) → 50% (gate 100, since only canary calls are compared) → promote (1000) → deprecate (1000) → fold-in. Any mismatch holds; a withdrawn shadow is replaced first.
+- `amorphic-demo-env/governor-rules.yaml`: the rule table, tried in order, first match wins. Each rule names a situation, an optional evidence gate (consecutive matches with zero mismatches) and a proposal. From 1b the rules walk the stages: shadow → canary 10% (gate 1000) → 50% (gate 100, since only canary calls are compared) → promote (1000) → deprecate (1000). Then the module comes in-process by the same steps: redeploy the app with it as a local shadow of the service (`shadow-in-process`) → canary 10% (1000) → 50% → promote → retire the service (`retire-service`, 1000). Any mismatch holds; a withdrawn shadow is replaced first.
 - It proposes only when the inventory is ready, so after every move it waits for the inventory to rebuild. A proposal records the rule, the reason, the evidence, and the live and proposed tables in the stage-file layout.
-- **A human approves every proposal.** Approval is refused if the table has changed since the proposal. A fold-in comes back as `NeedsRebuild`, and `./demo approve` rebuilds the app with it.
+- **A human approves every proposal.** Approval is refused if the table has changed since the proposal. Bringing the module in-process comes back as `NeedsRebuild`, and `./demo approve` redeploys the app with it. Every decision (an approval, or a table applied by hand) is recorded with who made it, the rule, the reason and the evidence, in `.run/records/decisions.jsonl` (`GET /decisions`, `./demo decisions`).
 - It never proposes a change to the governor's or inventory's own entries (checked on proposal and again before applying). Those are human-only, via `./demo apply`.
 - Stage 1 stays manual: 2.0 is withdrawn in the catalogue, so the governor never proposes it.
 - The governor proposes tables; it doesn't run containers. `./demo approve` starts what a proposal routes to (waiting for `/health`) before approving, and stops what it no longer uses afterwards.
@@ -100,7 +100,10 @@ All six live in this monorepo as top-level directories. The Java projects (prici
 | 2 Canary | python (remote) | canary: java @2.1, weight 10% → 50% (python compared on canary calls) | app, py, java | gate still passes with Java serving (at 10% with a lower bar, e.g. `./demo gate 100`, since only canary calls are compared) |
 | 3 Promote | java @2.1 (remote) | shadow: `pricing-calc@1.0?lang=python` (remote) | app, py, java | gate passes with roles reversed (java served, python compared) |
 | 3b Deprecate | java @2.1 (remote) | none | app, java (py scaled to 0) | quotes still correct; python stopped; `/evidence` shows no shadow |
-| 4 Fold-in | `@2.1?lang=java` binding **local** | none | app only (rebuilt with core) | java service removed; quotes still correct; evidence shows `local` binding |
+| 4a In-process shadow | java @2.1 (remote) | shadow: `@2.1?lang=java` binding **local** | app (redeployed with core), java | gate passes: the module inside the app matches the service |
+| 4b In-process canary | java @2.1 (remote) | canary: `@2.1` **local**, weight 10% → 50% (service compared on canary calls) | app, java | gate still passes with the module serving |
+| 4c In-process champion | `@2.1` **local** | shadow: `@2.1?lang=java` (remote) | app, java | gate passes with roles reversed |
+| 4 Retire the service | `@2.1?lang=java` binding **local** | none | app only | java service stopped; quotes still correct; evidence shows `local` binding |
 
 Example address table (stage 1):
 

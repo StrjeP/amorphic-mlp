@@ -60,11 +60,13 @@ run() {
 
 # "pkg:amorphic/pricing-calc@2.1?lang=java" -> "Java 2.1". The jq filter, for use inside other filters.
 SHORT='def short: capture("@(?<v>[^?]+)\\?lang=(?<l>.*)") as $m
-  | (({"python":"Python","java":"Java"} | .[$m.l]) // $m.l) + " " + $m.v;'
+  | (({"python":"Python","java":"Java"} | .[$m.l]) // $m.l) + " " + $m.v;
+  def where($inside): if $inside then " inside the app" elif test("lang=java") then " service" else "" end;
+  def who($inside): (short) + where($inside);'
 
 traffic() {
   local n="$1"
-  printf '  Sending %s customer quotes ' "$n"
+  printf '  Sending %s more customer quotes ' "$n"
   printf '\n$ ./demo traffic --requests %s\n' "$n" >> "$LOG"
   "$ENV_DIR/scripts/traffic.sh" --requests "$n" >> "$LOG" 2>&1 \
     || { echo; red "  Some quotes failed. See $LOG"; exit 1; }
@@ -76,7 +78,7 @@ served() {
   curl -fsS "$APP_URL/evidence" | jq -r "$SHORT"'
     (.served | map(.total) | add // 0) as $all
     | .served | sort_by(-.total)
-    | map("\(.address | short) \(if .binding == "local" then "(inside the app) " else "" end)served \((.total * 100 / $all + 0.5) | floor)% (\(.total))")
+    | map((.binding == "local") as $l | "\(.address | who($l)) served \((.total * 100 / $all + 0.5) | floor)% (\(.total))")
     | "  Customers were answered by: " + join(", ")'
 }
 
@@ -84,10 +86,10 @@ served() {
 checks() {
   curl -fsS "$APP_URL/evidence" | jq -r "$SHORT"'
     .comparisons[]
-    | if .mismatches == 0
-      then "  Checks: \(.total) answers from \(.served | short) were compared with \(.shadow | short). All of them matched."
-      else "  Checks: \(.total) answers from \(.served | short) were compared with \(.shadow | short). \(.mismatches) disagreed."
-      end'
+    | ((.instances.served // "") | startswith("demo-app")) as $si
+    | ((.instances.shadow // "") | startswith("demo-app")) as $hi
+    | "  Checks: \(.total) answers from \(.served | who($si)) were compared with \(.shadow | who($hi))."
+      + (if .mismatches == 0 then " All of them matched." else " \(.mismatches) disagreed." end)'
 }
 
 # Values the sample account through the app. Prints the response.
@@ -318,7 +320,9 @@ para "You started with an app and a separate Python service, and finished with o
 echo
 para "Every decision is on record, with who made it, why, and the evidence it rested on:"
 printf '\n$ ./demo decisions\n' >> "$LOG"
-"$DEMO" decisions 2>&1 | tee -a "$LOG" | sed -n '2,12p'
-echo "  ... (./demo decisions shows them all)"
+"$DEMO" decisions > "$RUN_DIR/decisions.txt" 2>&1; cat "$RUN_DIR/decisions.txt" >> "$LOG"
+# The first three, then how many more.
+awk '/^  20/ { n++ } n >= 1 && n <= 3' "$RUN_DIR/decisions.txt"
+echo "  ... and $(grep -c '^  20' "$RUN_DIR/decisions.txt") in all (./demo decisions shows them)"
 echo
 para "To do each move by hand, and look closely at the evidence, follow the guide: docs/guide.md. When you're done: ./demo down"

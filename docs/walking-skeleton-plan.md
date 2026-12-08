@@ -556,6 +556,12 @@ Found while checking the move: none of the four projects depends on a demo proje
 
 - **Code now, words Friday.** Thursday's demo runs on `main` as it is. The inventory and governor half is built on a branch and merged after Thursday; `guide.md`, the tour narration and the MLP plan follow on Friday with the demo cleanup.
 
+8 December 2026, story 1:
+
+- **The story is told from the side of the person in charge.** They have taken over an app whose pricing runs in a separate Python service (built for reuse) and want one Java app: less to run, fewer calls, less time and CPU. No customer may get a wrong price, that has to be evidenced, and there is no big-bang release.
+- **Folding in earns its way like any other move.** Fold-in is no longer one step. The app is redeployed with the module inside as a local shadow of the Java service (stage 4a, `shadow-in-process`, the only rebuild), then the module serves as a canary (4b, 10% then 50%), becomes the champion with the service checking it (4c), and the service is retired (4, `retire-service`). New situations `in-process-shadow` and `service-shadow`; `RuleTable.NEEDS_REBUILD` names the proposals that need a redeploy.
+- **Every decision is recorded.** An approval (who, rule, why, evidence, result) or a table applied by hand (who, source) is appended to a JSON-lines decision log (`DecisionLog`, `.run/records/decisions.jsonl`), read with `GET /decisions` and `./demo decisions`. Who decided comes from `?by=` on approve and the `X-Decided-By` header on a hand-applied table; `./demo` sends `DEMO_APPROVER` (the tour says "you").
+
 ## For discussion
 
 1. **Envelope on the wire.** Should the Java service speak the envelope natively while Python goes through an adapter? Or should both go through adapters at first, so slice 2 changes only the app? *Settled for slice 2: see Decided.*
