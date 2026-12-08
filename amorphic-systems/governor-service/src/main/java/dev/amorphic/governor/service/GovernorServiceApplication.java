@@ -35,7 +35,8 @@ public class GovernorServiceApplication {
     }
 
     @Bean
-    Governor governor(@Value("${amorphic.app.url}") String appUrl, @Value("${amorphic.governor.rules}") String rules) {
+    Governor governor(@Value("${amorphic.app.url}") String appUrl, @Value("${amorphic.governor.rules}") String rules,
+            @Value("${amorphic.decisions}") String decisions) {
         Path rulesPath = Path.of(rules);
         Sources.Catalogues catalogue = HttpSources.catalogue(appUrl);
         return new RuleGovernor(new RemoteInventory(appUrl), () -> {
@@ -45,6 +46,7 @@ public class GovernorServiceApplication {
                         throw new IllegalStateException("cannot read the catalogue from the app: " + e.getMessage(), e);
                     }
                 },
-                () -> RuleTable.load(rulesPath), new HttpTableSink(appUrl), new HttpCatalogueSink(appUrl), Clock.systemUTC());
+                () -> RuleTable.load(rulesPath), new HttpTableSink(appUrl), new HttpCatalogueSink(appUrl), Clock.systemUTC())
+                .recording(new dev.amorphic.governor.DecisionLog(Path.of(decisions)));
     }
 }

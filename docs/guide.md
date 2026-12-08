@@ -1,10 +1,10 @@
 # Step-by-step guide: run the story yourself
 
-This guide takes you through the whole demo on your own machine. You have just taken charge of a system: an app that quotes prices, with its pricing in a separate Python service. The team wants one Java app, simpler to run, without any customer getting a wrong price on the way. A Java port is caught with a rounding bug before any customer sees it, is fixed, earns trust in stages, and is finally folded into the app that calls it. Along the way the app also values a customer's account, a plan of several steps. The app's code never changes: it asks for what it wants, and the platform works out the steps.
+This guide takes you through the whole demo on your own machine. You have just taken charge of a system: an app that quotes prices, with its pricing in a separate Python web service, built that way so other systems could reuse it. The goal is one Java app: less to run and maintain, fewer network calls, less time and CPU per quote. No customer may get a wrong price on the way, that has to be shown by evidence, and there is no big-bang release. A Java port is caught with a rounding bug before any customer sees it, is fixed, and takes over from Python in stages. Then the Java module moves inside the app the same way: compared with the Java service first, then serving a share, then everyone, and only then is the service retired. Along the way the app also values a customer's account, a plan of several steps. The app's code never changes: it asks for what it wants, and the platform works out the steps.
 
-You'll do it twice. In **Part 1** you move the call yourself, one stage at a time, and read the evidence. In **Part 2** a rule-based governor proposes each move from that evidence, and you approve it. **Part 3** moves the tooling itself, and **Part 4** has a few experiments to try.
+You'll do it twice. In **Part 1** you move the call yourself, one stage at a time, and read the evidence. In **Part 2** a rule-based governor proposes each move from that evidence, and you approve it; every decision is recorded. **Part 3** moves the tooling itself, and **Part 4** has a few experiments to try.
 
-Allow about 45 minutes, or five for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real, captured from a fresh clone on 2026-11-10; the account report's output was captured on 2026-11-24. Request IDs, timings and exact counts change on every run, because the traffic is random.
+Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real, captured from a fresh clone on 2026-11-10; the account report's output on 2026-11-24, and the tour and stages 4a to 4 on 2026-12-08. Request IDs, timings and exact counts change on every run, because the traffic is random.
 
 For the why behind it, read [the story](story.md) first. For the full reference, see the [demo README](../amorphic-demo-env/README.md).
 
@@ -43,68 +43,65 @@ The first time you start a stage, Docker builds the images it needs. That takes 
 
 ## The short version: a narrated tour
 
-If you want to see the whole story before doing it step by step, run the tour. It's in two acts. Act 1 shows what kind of system this is: its shape changes seven times while a steady stream of quotes runs through it, each answer checked against the right price. In act 2 the system is yours, as the team left it: the governor proposes each move from the evidence, and you approve it by pressing Enter.
+If you want to see the whole story before doing it step by step, run the tour. A steady stream of customer quotes runs through all of it, and every answer is checked against the right price. In act 1, Java 2.0 is caught with a rounding bug in the shadow slot, and then the governor proposes each move until Java serves everyone and Python is retired. In act 2 the module comes inside the app by the same steps, until the separate Java service is retired too. You approve each proposal by pressing Enter.
 
 ```bash
 ./demo tour
 ```
 
-Here is part of a real run (captured on 2026-12-08, with `--no-pause`, which approves every proposal):
+Here is part of a real run (captured on 2026-12-08, with `--no-pause`, which approves every proposal). Act 1 starts with the shadow catching the bug:
 
 ```text
-Act 1: the shape changes, and the answers keep coming
-A steady stream of quotes runs through everything below, and each answer is checked
-against the right price.
+  Customers were answered by: Python 1.0 served 100% (2398)
+  Checks: 2399 answers from Python 1.0 were compared with Java 2.0 service. 819 disagreed.
 
-  The starting point.
-    app -> Python pricing service
-  Quotes so far: 172 answered, 0 wrong, 0 failed
-
-  A Java version of the pricing starts checking every answer, serving no one.
-    app -> Python pricing service   (Java checks every answer)
-  Quotes so far: 522 answered, 0 wrong, 0 failed
-  ...
-  And back inside the app.
-    app -> Java pricing service; the tools run inside the app
-  Quotes so far: 3499 answered, 0 wrong, 0 failed
-
-Seven changes of shape, none of them a restart, and the app's code never changed. That's
-what amorphic means here: the system's shape is fluid, while what it does for customers
-stays the same.
-```
-
-Act 2 starts where the team left it, with a first Java port in the shadow slot, and the evidence shows it is wrong:
-
-```text
-  Checks: 1200 answers from Python 1.0 were compared with Java 2.0. 356 disagreed.
-
-  Java 2.0 got 356 prices wrong. No customer saw them, because only Python's answers
+  Java 2.0 got 819 prices wrong. No customer saw them, because only Python's answers
   were sent back.
   Here's one, asked directly: 732.98 GBP is exactly 916.225 USD, half a penny.
     Python 1.0 says 916.22   Java 2.0 says 916.23
 ```
 
-Then the governor takes it from there, one proposal at a time:
+From there the governor proposes each move, and nothing changes until you approve it:
 
 ```text
-  The governor proposes: let Java 2.1 answer 1 customer in 10, still checked against Python
+  The governor proposes: accept Java 2.1: let it answer 1 customer in 10, still checked against Python
   Why: The shadow has matched the champion on enough consecutive calls. Let it serve a
   small share.
-  Evidence: 1200 consecutive matches, 0 mismatches (rule needs 1000)
+  Evidence: 2634 consecutive matches, 0 mismatches (rule needs 1000)
+  (approved: --no-pause approves every proposal)
+  Approved, applied and recorded.
+  Sending 1500 more customer quotes ... done
+  Customers were answered by: Python 1.0 served 89% (2671), Java 2.1 service served 11% (333)
+  Checks: 333 answers from Java 2.1 service were compared with Python 1.0. All of them matched.
+  Quotes so far: 5401 answered, 0 wrong, 0 failed
 ```
 
-It ends with a summary:
+In act 2 the module inside the app earns its place against the service the same way:
+
+```text
+  Customers were answered by: Java 2.1 service served 90% (2717), Java 2.1 inside the app served 10% (292)
+  Checks: 292 answers from Java 2.1 inside the app were compared with Java 2.1 service. All of them matched.
+```
+
+It ends with a summary and the decisions on record:
 
 ```text
 What just happened
   You          Who answered customers               What the evidence said
-  taken over   Python serves; Java 2.0 checked      356 wrong answers caught
+  start        Python serves everyone               the baseline
+  by hand      Python serves; Java 2.0 checked      819 wrong answers caught
   approved     Python serves; Java 2.1 checked      every answer matched
-  approved     Java 10%, Python 90%                 every Java answer matched
-  approved     Java 50%, Python 50%                 every Java answer matched
-  approved     Java 2.1 serves everyone             Python still agrees
-  approved     Java 2.1 alone                       Python switched off
-  approved     Java 2.1 inside the app              no pricing service left to run
+  approved     Java service 10%, Python 90%         every Java answer matched
+  approved     Java service 50%, Python 50%         every Java answer matched
+  approved     Java service serves everyone         Python still agrees
+  approved     Java service alone                   Python retired
+  approved     Java service; module checked         every answer matched
+  approved     module 10%, service 90%              every module answer matched
+  approved     module 50%, service 50%              every module answer matched
+  approved     module serves everyone               the service still agrees
+  approved     module inside the app, alone         no pricing service left
+
+  Customers: 18382 quotes answered along the way, 0 wrong.
 ```
 
 The rest of this guide does the same moves one at a time, so you can look at each one closely: by hand in Part 1, then with the governor in Part 2. Run `./demo down` before Part 1, so your output matches the guide's.
@@ -119,16 +116,19 @@ Three things are worth seeing before you run anything.
 Run run = outcomes.quote(id, value, from, to);
 ```
 
-A composer looks up the quote's recipe in `amorphic-demo-env/catalogue.yaml` and runs it. A quote is one step, `convert`, which asks the pricing capability. The account report (`./demo report`) is a recipe of three steps:
+The platform looks up the quote's recipe in `amorphic-demo-env/catalogue.yaml` and runs it. A quote is one step, `convert`, which asks the pricing capability. The account report (`./demo report`) is a recipe of three steps:
 
 ```yaml
-  - address: pkg:outcome/account-value@1.0
-    steps:
-      - name: positions          # what the account holds
-      - name: convert            # once for each position, skipping any already in USD
-        capability: pkg:amorphic/pricing-calc
-        each: positions.positions
-      - name: total              # add them up
+  - entry: pkg:outcome/account-value@1.0
+    recipe:
+      steps:
+        - name: positions          # what the account holds
+          capability: pkg:amorphic/positions
+        - name: convert            # once for each position, skipping any already in the report's currency
+          capability: pkg:amorphic/pricing-calc
+          each: positions.positions
+        - name: total              # add them up
+          capability: pkg:amorphic/sum
 ```
 
 (Shortened here; the file has the full recipe.) These lines are the same in every stage. What changes is where the pricing calls go.
@@ -425,28 +425,121 @@ Stage 3b is up. Running: app java-pricing
 
 The capability has changed language, and the app's code hasn't changed. Most migrations stop here.
 
-### Stage 4: Fold-in
+Java serves every customer, but still over the network, from a second system to run. The next moves bring the module inside the app, and it earns its place the same way Java earned it against Python.
+
+### Stage 4a: The module comes inside, as a shadow
+
+The Java logic was built as a plain library, so the app can be redeployed with it inside. The module serves no one yet: it answers every call in the background, and its answers are compared with the service's.
+
+```bash
+./demo stage 4a
+```
+
+```diff
+     champion:
+       address: pkg:amorphic/pricing-calc@2.1?lang=java
+       binding: { type: remote, url: http://java-pricing:8080 }
++    shadow:
++      address: pkg:amorphic/pricing-calc@2.1?lang=java
++      binding: { type: local }
+```
+
+```text
+Rebuilding the app with pricing-calc-core folded in (a binding change can't add code to a running app)
+Stage 4a is up. Running: app java-pricing
+```
+
+This is the one stage change that needs a redeploy: a running app can't load code it wasn't built with. Every move after it is live.
+
+```bash
+./demo traffic
+```
+
+```bash
+./demo evidence | jq '.comparisons[] | {instances, total, mismatches}'
+```
+
+```json
+{
+  "instances": {
+    "served": "java-pricing-v2.1",
+    "shadow": "demo-app-foldin/pricing-calc"
+  },
+  "total": 1200,
+  "mismatches": 0
+}
+```
+
+The same version, 2.1, compared with itself in two places: the service (`java-pricing-v2.1`) and the module inside the app (`demo-app-foldin/pricing-calc`). `./demo gate` passes.
+
+### Stage 4b: The module answers a share
+
+```bash
+./demo stage 4b
+```
+
+```diff
+-    shadow:
++    canary:
+       address: pkg:amorphic/pricing-calc@2.1?lang=java
+       binding: { type: local }
++      weight: 10
+```
+
+```text
+Applied without restart: generation 2
+  champion=pkg:amorphic/pricing-calc@2.1?lang=java (remote), canary=pkg:amorphic/pricing-calc@2.1?lang=java (local) weight=10%
+```
+
+```bash
+./demo traffic --requests 1500
+```
+
+```bash
+./demo gate 100
+```
+
+```text
+  pkg:amorphic/pricing-calc@2.1?lang=java  vs  pkg:amorphic/pricing-calc@2.1?lang=java
+    total 163  matches 163  mismatches 0  consecutive 163
+GATE PASS
+```
+
+As in stage 2, only the canary's calls are compared, hence the lower bar. `./demo stage 4b --weight 50` raises the share to half.
+
+### Stage 4c: The module is the champion
+
+```bash
+./demo stage 4c
+```
+
+```text
+Applied without restart: generation 3
+  champion=pkg:amorphic/pricing-calc@2.1?lang=java (local), shadow=pkg:amorphic/pricing-calc@2.1?lang=java (remote)
+```
+
+The module serves everyone, and the service checks it. After `./demo traffic`, `./demo gate` passes with 1200 of 1200.
+
+### Stage 4: The service is retired
 
 ![Stage 4: folded in, same address, new shape](articles/images/storyboard/stage-4-fold-in.svg)
-
-The last move changes the shape of the system. The Java logic was built as a plain library, so the app is rebuilt with it inside, and the binding becomes `local`:
 
 ```bash
 ./demo stage 4
 ```
 
 ```diff
+       binding: { type: local }
+-    shadow:
+-      address: pkg:amorphic/pricing-calc@2.1?lang=java
 -      binding: { type: remote, url: http://java-pricing:8080 }
-+      binding: { type: local }
 ```
 
 ```text
-Rebuilding the app with pricing-calc-core folded in (a binding change can't add code to a running app)
-
+Applied without restart: generation 4
+  champion=pkg:amorphic/pricing-calc@2.1?lang=java (local)
 Stage 4 is up. Running: app
 ```
-
-This is the one stage change that needs a rebuild: a running app can't load code it wasn't built with.
 
 ```bash
 ./demo quote 732.98
@@ -463,7 +556,7 @@ This is the one stage change that needs a rebuild: a running app can't load code
 }
 ```
 
-Same call site, same address, same answer to the input that caught the bug. The separate Java service has gone; only the app is running.
+Same call site, same address, same answer to the input that caught the bug. The separate Java service has gone; only the app is running. That's the end of story 1: one Java app with the pricing inside it, no pricing call over the network, reached without a big-bang release.
 
 The account report runs the same three steps, now with every conversion inside the app:
 
@@ -570,15 +663,52 @@ Keep going. The canary steps need more traffic, because only canary calls are co
 | `./demo traffic --requests 1500` | `raise-canary` | 141 consecutive matches (needs 100) | stage 2 at 50% |
 | `./demo traffic --requests 2500` | `promote` | 1267 consecutive matches (needs 1000) | stage 3 |
 | `./demo traffic` | `deprecate` | 1200 consecutive matches (needs 1000) | stage 3b; Python is stopped |
-| `./demo traffic --requests 200` | `fold-in` | no gate: nothing newer is catalogued, and 2.1 may run in-process | stage 4 |
+| `./demo traffic --requests 200` | `shadow-in-process` | no gate: nothing newer is catalogued, and 2.1 may run in-process | stage 4a; the app is redeployed with the module inside |
+| `./demo traffic` | `in-process-to-canary` | 2626 consecutive matches (needs 1000) | stage 4b, the module serves 10% |
+| `./demo traffic --requests 1500` | `raise-canary` | 314 consecutive matches (needs 100) | stage 4b at 50% |
+| `./demo traffic --requests 2500` | `promote` | 2645 consecutive matches (needs 1000) | stage 4c; the service checks the module |
+| `./demo traffic` | `retire-service` | 2660 consecutive matches (needs 1000) | stage 4; the Java service is stopped |
 
-Approving the fold-in asks the governor first, which says the running app can't do this live, and then rebuilds the app:
+(The last five rows' evidence is from the tour's run on 2026-12-08, where a steady stream of quotes ran alongside, so the counts are higher.)
+
+Approving `shadow-in-process` asks the governor first, which says the running app can't do this live, because it wasn't built with the module. `./demo approve` then redeploys the app with the module inside and applies the table:
 
 ```text
-Approved g6-fold-in. The governor says it needs a rebuild:
-  This moves pricing-calc in-process, and the running app wasn't built with it. Rebuild the app with this table (./demo approve does this via ./demo stage 4).
+Approved g7-shadow-in-process. The governor says it needs a rebuild:
+  This runs pricing-calc in-process, and the running app wasn't built with it. Redeploy the app with the module inside, then apply this table (./demo approve does both).
 ...
-Stage 4 is up. Running: app
+Rebuilding the app with pricing-calc-core folded in (a binding change can't add code to a running app)
+
+Stage 4a is up. Running: app java-pricing
+```
+
+That is the only move that needs a redeploy. Every later one is live.
+
+Every approval was recorded, with who approved it, the rule, the reason and the evidence. So was the stage 1 table you applied by hand. Who approved comes from `DEMO_APPROVER`, or your login name:
+
+```bash
+./demo decisions
+```
+
+```text
+  2026-12-08 15:04:50  you applied stage-1.yaml by hand
+      result:    generation 2, stage 1
+  2026-12-08 15:05:09  you approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
+      why:       A human withdrew the shadowed version. Shadow the newest version instead.
+      result:    generation 3, stage 1b
+  ...
+  2026-12-08 15:06:34  you approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
+      why:       The champion stands alone, nothing newer is catalogued, and it may run in-process. Redeploy the app with the module inside, and compare it with the service before it serves anyone.
+      result:    stage 4a, once the app is redeployed
+  2026-12-08 15:06:59  you approved g1-in-process-to-canary (rule in-process-to-canary)
+      why:       The module inside the app has matched the service on enough consecutive calls. Let it serve a small share.
+      evidence:  2626 consecutive matches, 0 mismatches (rule needs 1000)
+      result:    generation 2, stage 4b
+  ...
+  2026-12-08 15:07:59  you approved g4-retire-service (rule retire-service)
+      why:       The module inside the app serves everyone and still matches the service on every call. Retire the service.
+      evidence:  2660 consecutive matches, 0 mismatches (rule needs 1000)
+      result:    generation 5, stage 4
 ```
 
 And then there's nothing left to do:
@@ -663,21 +793,7 @@ Catalogue cache: version 32, remote at http://catalogue:8080, up to date
 
 The catalogue cache line says which version of the catalogue the app's answers come from (the number of the catalogue's last change), where the catalogue is, and that the answers are up to date. If the catalogue service stopped, the app would carry on with the answers it holds, and the line would say STALE.
 
-The line under it is a second catalogue. The one you've been reading is the published catalogue: what is in it may be routed and offered to callers. The workshop (`amorphic-demo-env/workshop.yaml`) is private: it is where a new version is tried before anyone else can see it. Its first entry is `pricing-calc@2.2`, planned and not built yet, which is why the inventory lists it as PLANNED. The published catalogue has a link to the workshop that only the planner follows: when the planner asks about `pricing-calc`, the answer says "ask the workshop too", and the app asks it and puts the two answers together. A quote asking to be served is not sent there, so nothing in the workshop can answer a caller by mistake.
-
-The planner can write to the workshop. Try:
-
-```bash
-./demo plan quote
-```
-
-The planner works out how to get a quote from what is held (an amount and two currencies) using what the catalogue says each version of `pricing-calc` needs and promises, and what is running now. It turns the plan into a recipe and adds it to the workshop as `pkg:outcome/quote@1.1`, visible only to the planner. Ask again and it finds the same plan and adds nothing. Your quotes still come from the published recipe. Once nothing else needs moving (at stage 4), the governor proposes running the new recipe in shadow and later publishing it, each waiting for a person to approve; the demo README has that run. Here the governor is still busy with `pricing-calc`'s versions, so widen it to shadow by hand:
-
-```bash
-./demo widen quote@1.1 shadow
-```
-
-Now every quote is also worked out by the planner's recipe, in the background, and the two results are compared; you still get the published one. After a few quotes, `./demo inventory` has a line like `outcome pkg:outcome/quote@1.0 against the recipe pkg:outcome/quote@1.1: 20 served, the shadow's result differed in 0`. After 100 matching results the governor would propose publishing it.
+The line under it names a second catalogue, the workshop, where new work is tried in private before anyone else can see it. Story 1 doesn't use it; [What comes next](#what-comes-next) does.
 
 That answer came from the inventory service, and `./demo propose` now goes to the governor service:
 
@@ -828,6 +944,26 @@ This stops every container and forgets the active stage. The built images stay, 
 - **"app did not become healthy".** Look at `./demo logs app`. On a first run, a slow image build can also cause this; run the same command again.
 - **The governor keeps waiting.** It says why. Usually the table is new and needs traffic (`./demo traffic`), or a canary gate needs more compared calls (use `--requests 1500` or `2500`).
 - **Anything else.** `./demo status` shows the active stage, its table and the running containers.
+
+## What comes next
+
+Story 1 ends with one Java app. The next story is the system improving itself, and its pieces are already in the demo.
+
+The published catalogue, the one you've been reading, says what may be routed and offered to callers. The workshop (`amorphic-demo-env/workshop.yaml`) is private: it is where a new version is tried before anyone else can see it. Its first entry is `pricing-calc@2.2`, planned and not built yet, which is why the inventory lists it as PLANNED. The published catalogue has a link to the workshop: only the planner may be served from it, though anyone may compare against it, so nothing in the workshop can answer a customer by mistake.
+
+The planner can write to the workshop. With the demo up at any stage, try:
+
+```bash
+./demo plan quote
+```
+
+The planner works out how to get a quote from what is held (an amount and two currencies) using what the catalogue says each version of `pricing-calc` needs and promises, and what is running now. It turns the plan into a recipe and adds it to the workshop as `pkg:outcome/quote@1.1`, visible only to the planner. Ask again and it finds the same plan and adds nothing. Your quotes still come from the published recipe. Once nothing else needs moving (at stage 4), the governor proposes running the new recipe in shadow and later publishing it, each waiting for you to approve; the demo README has that run. Before stage 4 the governor is still busy with `pricing-calc`, so widen it to shadow by hand:
+
+```bash
+./demo widen quote@1.1 shadow
+```
+
+Now every quote is also worked out by the planner's recipe, in the background, and the two results are compared; you still get the published one. After a few quotes, `./demo inventory` has a line like `outcome pkg:outcome/quote@1.0 against the recipe pkg:outcome/quote@1.1: 20 served, the shadow's result differed in 0`. After 100 matching results the governor would propose publishing it. What makes such a recipe worth publishing (for now it does the same work as the published one) is the open question for that story.
 
 ## Where next
 

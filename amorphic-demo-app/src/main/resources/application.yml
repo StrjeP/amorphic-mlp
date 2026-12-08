@@ -1,6 +1,9 @@
 server:
   port: 8080
 amorphic:
+  # The record of decisions (approvals and tables applied by hand), one JSON line each. Docker:
+  # AMORPHIC_DECISIONS=/records/decisions.jsonl, shared with the governor service.
+  decisions: build/decisions.jsonl
   # Overridden in Docker by AMORPHIC_ADDRESSES=/config/addresses.yaml
   addresses: ../amorphic-demo-env/addresses/stage-0.yaml
   # The catalogue's store, for the in-process catalogue. Overridden in Docker by AMORPHIC_CATALOGUE=/env/catalogue.yaml

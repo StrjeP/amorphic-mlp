@@ -1,6 +1,9 @@
 server:
   port: 8080
 amorphic:
+  # The record of decisions: approvals made here go in the same file as the app's. Docker:
+  # AMORPHIC_DECISIONS=/records/decisions.jsonl.
+  decisions: build/decisions.jsonl
   app:
     # The demo app: the governor reads its /inventory and sends approved tables to it. Docker: AMORPHIC_APP_URL.
     url: http://localhost:8080

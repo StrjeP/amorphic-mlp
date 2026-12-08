@@ -7,9 +7,11 @@ ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "$ENV_DIR" rev-parse --show-toplevel)"
 RUN_DIR="$ENV_DIR/.run"
 APP_URL="${APP_URL:-http://localhost:${APP_PORT:-8080}}"
-STAGES="0 1 1b 2 3 3b 4"
+STAGES="0 1 1b 2 3 3b 4a 4b 4c 4"
 ALL_SERVICES="py-pricing java-pricing"
 TOOLING="catalogue inventory governor"
+# Who decides, for the record of decisions (./demo decisions).
+APPROVER="${DEMO_APPROVER:-${USER:-someone}}"
 
 die() { echo "demo: $*" >&2; exit 1; }
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
@@ -34,8 +36,14 @@ stage_config() {
         DESCRIPTION="Promote. Roles reversed: Java v2.1 serves; Python is compared." ;;
     3b) SERVICES="java-pricing"
         DESCRIPTION="Deprecate. Java v2.1 serves alone; Python is stopped." ;;
+    4a) SERVICES="java-pricing"; FOLD_IN=true
+        DESCRIPTION="In-process shadow. The app is redeployed with pricing-calc-core inside; the Java service serves, the in-process module is compared." ;;
+    4b) SERVICES="java-pricing"; FOLD_IN=true
+        DESCRIPTION="In-process canary. The in-process module serves a weighted share of calls; the Java service is compared on those calls." ;;
+    4c) SERVICES="java-pricing"; FOLD_IN=true
+        DESCRIPTION="In-process champion. The in-process module serves; the Java service is compared." ;;
     4)  SERVICES=""; FOLD_IN=true
-        DESCRIPTION="Fold-in. The app is rebuilt with pricing-calc-core in-process; the Java service is removed." ;;
+        DESCRIPTION="Folded in. The in-process module serves alone; the Java service is stopped." ;;
     *)  die "unknown stage '$1' (stages: $STAGES)" ;;
   esac
 }
@@ -138,7 +146,7 @@ app_running() {
 post_table() {
   local file="$1" source="$2" code
   code="$(curl -sS -o "$RUN_DIR/apply.json" -w '%{http_code}' -X POST \
-    -H 'Content-Type: application/yaml' -H "X-Table-Source: $source" \
+    -H 'Content-Type: application/yaml' -H "X-Table-Source: $source" -H "X-Decided-By: $APPROVER" \
     --data-binary @"$file" "$APP_URL/admin/address-table")" || die "cannot reach the app at $APP_URL"
   if [[ "$code" == 200 ]]; then
     jq -r '"Applied without restart: generation \(.generation)\n  \(.routing)"' "$RUN_DIR/apply.json"
@@ -249,9 +257,13 @@ match_stage() {
     cmp -s "$f" "$ENV_DIR/addresses/stage-$s.yaml" && { echo "$s"; return; }
   done
   w="$(sed -nE 's/^[[:space:]]*weight:[[:space:]]*([0-9]+).*/\1/p' "$f")"
-  if [[ -n "$w" ]] && sed -E "s/^([[:space:]]*weight:).*/\1 $w/" "$ENV_DIR/addresses/stage-2.yaml" | cmp -s - "$f"; then
-    echo "2 --weight $w"
-  fi
+  [[ -n "$w" ]] || return 0
+  # The canary stages, at another weight.
+  for s in 2 4b; do
+    if sed -E "s/^([[:space:]]*weight:).*/\1 $w/" "$ENV_DIR/addresses/stage-$s.yaml" | cmp -s - "$f"; then
+      echo "$s --weight $w"; return
+    fi
+  done
 }
 
 cmd_stage() {
@@ -268,7 +280,7 @@ cmd_stage() {
   local src
   src="$(addresses_file "$stage")"
   if [[ -n "$weight" ]]; then
-    [[ "$stage" == 2 ]] || die "--weight only applies to stage 2"
+    [[ "$stage" == 2 || "$stage" == 4b ]] || die "--weight only applies to the canary stages, 2 and 4b"
     [[ "$weight" =~ ^[0-9]+$ && "$weight" -le 100 ]] || die "--weight must be 0-100"
   fi
 
@@ -309,6 +321,7 @@ cmd_stage() {
   [[ -f "$RUN_DIR/variant" ]] && current_variant="$(cat "$RUN_DIR/variant")"
   if app_running && [[ "$current_variant" == "$APP_VARIANT" ]]; then
     say "Switching routing in the running app (no restart)"
+    [[ -n "${APPROVED:-}" ]] && label="$label, after the app was redeployed for proposal $APPROVED"
     if ! post_table "$RUN_DIR/addresses.next.yaml" "$label"; then
       rm -f "$RUN_DIR/addresses.next.yaml"
       die "stage $stage not applied; the previous stage is still live"
@@ -428,7 +441,7 @@ cmd_approve() {
   if [[ "$(jq -r '.change != null' <<< "$raw")" == true ]]; then
     # A catalogue change: the governor appends it, as itself, once it has checked the recipe hasn't moved on.
     say "Approving $id"
-    code="$(curl -sS -o "$RUN_DIR/approve.json" -w '%{http_code}' -X POST "$APP_URL/governor/proposals/$id/approve")" \
+    code="$(curl -sS -o "$RUN_DIR/approve.json" -w '%{http_code}' -X POST "$APP_URL/governor/proposals/$id/approve?by=$(jq -rn --arg v "$APPROVER" '$v|@uri')")" \
       || die "cannot reach the app at $APP_URL"
     if [[ "$code" != 200 ]]; then
       echo "Not changed: $(jq -r '.reason // .' "$RUN_DIR/approve.json")" >&2
@@ -443,16 +456,17 @@ cmd_approve() {
 
   if [[ "$(jq -r .needsRebuild <<< "$raw")" == true ]]; then
     # Approval always goes through the governor, which checks the system hasn't moved on since the proposal.
-    code="$(curl -sS -o "$RUN_DIR/approve.json" -w '%{http_code}' -X POST "$APP_URL/governor/proposals/$id/approve")" \
+    code="$(curl -sS -o "$RUN_DIR/approve.json" -w '%{http_code}' -X POST "$APP_URL/governor/proposals/$id/approve?by=$(jq -rn --arg v "$APPROVER" '$v|@uri')")" \
       || die "cannot reach the app at $APP_URL"
     if [[ "$(jq -r .status "$RUN_DIR/approve.json")" != needs-rebuild ]]; then
       echo "Not applied: $(jq -r '.reason // .' "$RUN_DIR/approve.json")" >&2
       exit 1
     fi
-    [[ "$matched" == 4 ]] || die "proposal $id needs a rebuild that ./demo can't do automatically; apply it by hand"
+    [[ -n "$matched" ]] || die "proposal $id needs a rebuild that ./demo can't do automatically; apply it by hand"
     say "Approved $id. The governor says it needs a rebuild:"
     echo "  $(jq -r .how "$RUN_DIR/approve.json")"
-    cmd_stage 4
+    # shellcheck disable=SC2086 # "4b --weight 50" is a stage and its options
+    APPROVED="$id" cmd_stage $matched
     return
   fi
 
@@ -470,11 +484,15 @@ cmd_approve() {
   else
     JAVA_VERSION=v2.1
   fi
-  export APP_VARIANT=remote APP_FOLD_IN=false
+  # The app stays the build it is: with the module inside from stage 4a on.
+  local current fold=false
+  current="$(cat "$RUN_DIR/stage" 2>/dev/null || true)"
+  case "${current%% *}" in 4a|4b|4c|4) fold=true ;; esac
+  if [[ "$fold" == true ]]; then export APP_VARIANT=foldin APP_FOLD_IN=true; else export APP_VARIANT=remote APP_FOLD_IN=false; fi
   start_services "$services"
 
   say "Approving $id"
-  code="$(curl -sS -o "$RUN_DIR/approve.json" -w '%{http_code}' -X POST "$APP_URL/governor/proposals/$id/approve")" \
+  code="$(curl -sS -o "$RUN_DIR/approve.json" -w '%{http_code}' -X POST "$APP_URL/governor/proposals/$id/approve?by=$(jq -rn --arg v "$APPROVER" '$v|@uri')")" \
     || die "cannot reach the app at $APP_URL"
   if [[ "$code" != 200 ]]; then
     echo "Not applied: $(jq -r '.reason // .how // .' "$RUN_DIR/approve.json")" >&2
@@ -487,6 +505,38 @@ cmd_approve() {
   local tooling
   tooling="$(remote_tooling "$RUN_DIR/addresses.yaml")"
   say "Now running: app${services:+ $services}${tooling:+ $tooling}${matched:+  (stage ${matched/ --weight / at weight })}"
+}
+
+# The record of decisions, oldest first: each approval of a governor proposal and each table applied by hand, with
+# who decided, why, the evidence and what it led to (the stage, where the table is one).
+cmd_decisions() {
+  local raw n i d stage
+  raw="$(curl -fsS "$APP_URL/decisions")" || die "cannot reach the app at $APP_URL"
+  n="$(jq length <<< "$raw")"
+  if [[ "$n" == 0 ]]; then echo "No decisions recorded yet."; return; fi
+  say "Decisions, oldest first"
+  for ((i = 0; i < n; i++)); do
+    d="$(jq ".[$i]" <<< "$raw")"
+    stage=""
+    if [[ "$(jq -r '.table // empty' <<< "$d")" != "" ]]; then
+      jq -j .table <<< "$d" > "$RUN_DIR/decision.yaml"
+      stage="$(match_stage "$RUN_DIR/decision.yaml")"
+    fi
+    jq -r --arg stage "${stage/ --weight / at weight }" '
+      (.at | sub("\\.[0-9]+Z$"; "Z") | sub("T"; " ") | sub("Z$"; "")) as $at
+      | (.by // "someone") as $by
+      | if .how == "by hand"
+        then "  \($at)  \($by) applied \(.why) by hand"
+        else "  \($at)  \($by) approved \(.proposal) (rule \(.rule))"
+             + (if .how != "approved" then ", which \(.how | sub("approved, "; ""))" else "" end)
+             + "\n      why:       \(.why)"
+             + (if .evidence then "\n      evidence:  \(.evidence | sub(", comparing .*"; ""))" else "" end)
+        end
+      + (if .change == "catalogue" then "\n      result:    \(.catalogue) at version \(.catalogueVersion)"
+         elif .generation then "\n      result:    generation \(.generation)" + (if $stage != "" then ", stage \($stage)" else "" end)
+         elif $stage != "" then "\n      result:    stage \($stage), once the app is redeployed"
+         else "" end)' <<< "$d"
+  done
 }
 
 cmd_tooling() {
@@ -671,6 +721,7 @@ Usage: ./demo <command> [args]
   inventory [--json]        Observe the system now: routing, /health of each address, readiness, catalogue.
   plan <problem>            Ask the planner for a plan (problems.yaml), and add the recipe it makes to the workshop.
   widen <outcome@v> <stage> Widen a recipe in the workshop by hand (shadow: run it beside the published one).
+  decisions                 The record of decisions: every approval and every table applied by hand, with its evidence.
   propose                   Ask the governor for the next address table, with the rule and evidence behind it.
   approve [id]              Approve a proposal (default: the last one). Starts what it needs, then applies it live.
   tooling <local|remote> [catalogue|inventory|governor]
@@ -699,6 +750,7 @@ main() {
     tour)     exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
     traffic)  exec "$ENV_DIR/scripts/traffic.sh" "$@" ;;
     evidence) curl -fsS "$APP_URL/evidence" | jq . ;;
+    decisions) cmd_decisions ;;
     inventory) cmd_inventory "$@" ;;
     propose)  cmd_propose ;;
     approve)  cmd_approve "$@" ;;

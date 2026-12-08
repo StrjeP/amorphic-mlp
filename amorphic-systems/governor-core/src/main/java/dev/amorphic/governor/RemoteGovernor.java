@@ -35,10 +35,11 @@ public final class RemoteGovernor implements Governor {
     }
 
     @Override
-    public ApproveResult approve(String proposalId, Duration timeout) {
+    public ApproveResult approve(String proposalId, String by, Duration timeout) {
         try {
+            String who = by == null ? "" : "&by=" + java.net.URLEncoder.encode(by, java.nio.charset.StandardCharsets.UTF_8);
             Http.Response r = Http.post(url + "/governor/proposals/" + proposalId + "/approve?timeoutMs="
-                    + Http.budgetMillis(timeout), "", "application/json", timeout);
+                    + Http.budgetMillis(timeout) + who, "", "application/json", timeout);
             return GovernorHttp.readApprove(r.body());
         } catch (Exception e) {
             return new Rejected("governor at " + url + ": " + Http.why(e, timeout));

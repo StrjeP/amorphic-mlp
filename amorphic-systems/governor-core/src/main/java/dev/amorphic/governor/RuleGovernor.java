@@ -34,6 +34,7 @@ public final class RuleGovernor implements Governor {
     private final Supplier<RuleTable> rules;
     private final TableSink sink;
     private final CatalogueSink catalogueSink;
+    private volatile DecisionLog decisions;
     private final Clock clock;
     private final Map<String, Proposal> pending = new ConcurrentHashMap<>();
 
@@ -111,7 +112,7 @@ public final class RuleGovernor implements Governor {
                 Proposal p = new Proposal("g" + snapshot.generation() + "-" + rule.id(), clock.instant(),
                         snapshot.generation(), capability, rule.id(), rule.why(), s.gateText(rule),
                         snapshot.evidence(), Tables.render(current), Tables.render(next.get()), next.get(),
-                        rule.propose().equals("fold-in"), s.mismatchDetails());
+                        RuleTable.NEEDS_REBUILD.contains(rule.propose()), s.mismatchDetails());
                 pending.put(p.id(), p);
                 return new Proposed(p);
             }
@@ -254,8 +255,23 @@ public final class RuleGovernor implements Governor {
         }
     }
 
+    /** Keeps a record of every approval in {@code log} (spec: the record of decisions). Returns this. */
+    public RuleGovernor recording(DecisionLog log) {
+        this.decisions = log;
+        return this;
+    }
+
     @Override
-    public ApproveResult approve(String proposalId, Duration timeout) {
+    public ApproveResult approve(String proposalId, String by, Duration timeout) {
+        Proposal p = pending.get(proposalId);
+        ApproveResult result = approveNow(proposalId, timeout);
+        if (decisions != null && p != null && !(result instanceof Rejected)) {
+            decisions.record(Decision.approved(clock.instant(), by, p, result));
+        }
+        return result;
+    }
+
+    private ApproveResult approveNow(String proposalId, Duration timeout) {
         Proposal p = pending.get(proposalId);
         if (p == null) {
             return new Rejected("no pending proposal '" + proposalId + "'. Ask for a new one (./demo propose).");
@@ -281,8 +297,8 @@ public final class RuleGovernor implements Governor {
             return new Rejected(e.getMessage());
         }
         if (p.needsRebuild()) {
-            return new NeedsRebuild(p, "This moves " + p.capability() + " in-process, and the running app wasn't built "
-                    + "with it. Rebuild the app with this table (./demo approve does this via ./demo stage 4).");
+            return new NeedsRebuild(p, "This runs " + p.capability() + " in-process, and the running app wasn't built "
+                    + "with it. Redeploy the app with the module inside, then apply this table (./demo approve does both).");
         }
         return switch (sink.apply(p.toTable(), "governor proposal " + p.id() + " (rule " + p.rule() + ")")) {
             case TableSink.Accepted a -> {
@@ -373,6 +389,14 @@ public final class RuleGovernor implements Governor {
             return r != null && "remote".equals(r.bindingType());
         }
 
+        boolean local(RoutingView.Role r) {
+            return r != null && "local".equals(r.bindingType());
+        }
+
+        boolean sameVersion(RoutingView.Role r) {
+            return r.parsedAddress().equals(champion.parsedAddress());
+        }
+
         /**
          * The newest catalogued version that isn't withdrawn or planned and can run as a service: the catalogue
          * resolves the champion's capability at any version. Where it may run is the governor's own condition.
@@ -409,6 +433,9 @@ public final class RuleGovernor implements Governor {
                 case "champion-alone-remote" -> alone() && remote(champion)
                         && newest().map(v -> !newerThanChampion(v)).orElse(true)
                         && cat.find(capability, champion.parsedAddress()).map(v -> v.allows("local")).orElse(false);
+                // The same version, in-process beside the service: the module coming into the app.
+                case "in-process-shadow" -> shadow != null && remote(champion) && local(shadow) && sameVersion(shadow);
+                case "service-shadow" -> shadow != null && local(champion) && remote(shadow) && sameVersion(shadow);
                 default -> false;
             };
         }
@@ -489,6 +516,10 @@ public final class RuleGovernor implements Governor {
                 }
                 case "drop-shadow" -> next.add(champion);
                 case "fold-in" -> next.add(role("champion", champion.address(), "local", null, null));
+                case "shadow-in-process" -> {
+                    next.add(champion);
+                    next.add(role("shadow", champion.address(), "local", null, null));
+                }
                 default -> {
                     return Optional.empty();
                 }

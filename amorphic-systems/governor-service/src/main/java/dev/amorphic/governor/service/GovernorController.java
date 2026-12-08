@@ -43,8 +43,8 @@ class GovernorController {
 
     @PostMapping("/governor/proposals/{id}/approve")
     ResponseEntity<Map<String, Object>> approve(@PathVariable String id,
-            @RequestParam(required = false) Long timeoutMs) {
-        return reply(GovernorHttp.approve(governor.approve(id, timeout(timeoutMs))));
+            @RequestParam(required = false) Long timeoutMs, @RequestParam(required = false) String by) {
+        return reply(GovernorHttp.approve(governor.approve(id, by, timeout(timeoutMs))));
     }
 
     @GetMapping("/health")

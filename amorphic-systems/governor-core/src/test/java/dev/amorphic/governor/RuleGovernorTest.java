@@ -193,13 +193,56 @@ class RuleGovernorTest {
     }
 
     @Test
-    void stage3bProposesTheFoldInWhichIsStage4AndNeedsARebuild() throws Exception {
+    void stage3bProposesShadowingInProcessWhichIsStage4aAndNeedsARebuild() throws Exception {
         table.set(stage(stageFile("3b"), 7));
         evidence.set(servedOnly(7, J21, 200));
         Proposal p = proposed(governor().propose(T));
-        assertThat(p.rule()).isEqualTo("fold-in");
-        assertThat(p.toTable()).isEqualTo(stageFile("4"));
+        assertThat(p.rule()).isEqualTo("shadow-in-process");
+        assertThat(p.toTable()).isEqualTo(stageFile("4a"));
         assertThat(p.needsRebuild()).isTrue();
+    }
+
+    @Test
+    void stage4aWithEnoughMatchesProposesTheInProcessCanaryWhichIsStage4b() throws Exception {
+        table.set(stage(stageFile("4a"), 8));
+        evidence.set(compared(8, J21, J21, 1200, 0));
+        Proposal p = proposed(governor().propose(T));
+        assertThat(p.rule()).isEqualTo("in-process-to-canary");
+        assertThat(p.toTable()).isEqualTo(stageFile("4b"));
+        assertThat(p.needsRebuild()).isFalse();
+    }
+
+    @Test
+    void stage4aHoldsWhenTheModuleDisagreesWithTheService() throws Exception {
+        table.set(stage(stageFile("4a"), 8));
+        evidence.set(compared(8, J21, J21, 3, 2));
+        assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.Holding.class,
+                h -> assertThat(h.rule()).isEqualTo("hold-on-mismatch"));
+    }
+
+    @Test
+    void stage4bRaisesThenPromotesTheModuleWhichIsStage4c() throws Exception {
+        table.set(stage(stageFile("4b"), 9));
+        evidence.set(compared(9, J21, J21, 150, 0));
+        Proposal raise = proposed(governor().propose(T));
+        assertThat(raise.rule()).isEqualTo("raise-canary");
+        assertThat(raise.toTable()).isEqualTo(stageFile("4b").replace("weight: 10", "weight: 50"));
+
+        table.set(stage(stageFile("4b").replace("weight: 10", "weight: 50"), 10));
+        evidence.set(compared(10, J21, J21, 1200, 0));
+        Proposal promote = proposed(governor().propose(T));
+        assertThat(promote.rule()).isEqualTo("promote");
+        assertThat(promote.toTable()).isEqualTo(stageFile("4c"));
+    }
+
+    @Test
+    void stage4cRetiresTheServiceWhichIsStage4() throws Exception {
+        table.set(stage(stageFile("4c"), 11));
+        evidence.set(compared(11, J21, J21, 1200, 0));
+        Proposal p = proposed(governor().propose(T));
+        assertThat(p.rule()).isEqualTo("retire-service");
+        assertThat(p.toTable()).isEqualTo(stageFile("4"));
+        assertThat(p.needsRebuild()).isFalse();
     }
 
     @Test
@@ -231,6 +274,26 @@ class RuleGovernorTest {
     }
 
     @Test
+    void anApprovalIsRecordedWithWhoApprovedItAndTheEvidence() throws Exception {
+        table.set(stage(stageFile("1b"), 3));
+        evidence.set(compared(3, PY, J21, 1200, 0));
+        DecisionLog log = new DecisionLog(Files.createTempDirectory("decisions").resolve("decisions.jsonl"));
+        RuleGovernor g = governor().recording(log);
+        Proposal p = proposed(g.propose(T));
+        g.approve(p.id(), "sam", T);
+        g.approve(p.id(), "sam", T); // rejected: decides nothing, so nothing more is recorded
+
+        assertThat(log.read()).singleElement().satisfies(d -> {
+            assertThat(d.by()).isEqualTo("sam");
+            assertThat(d.how()).isEqualTo("approved");
+            assertThat(d.rule()).isEqualTo("shadow-to-canary");
+            assertThat(d.evidence()).startsWith("1200 consecutive matches, 0 mismatches (rule needs 1000)");
+            assertThat(d.generation()).isEqualTo(4);
+            assertThat(d.table()).isEqualTo(stageFile("2"));
+        });
+    }
+
+    @Test
     void approvalIsRejectedIfTheTableMovedOnSinceTheProposal() throws Exception {
         table.set(stage(stageFile("1b"), 3));
         evidence.set(compared(3, PY, J21, 1200, 0));
@@ -244,7 +307,7 @@ class RuleGovernorTest {
     }
 
     @Test
-    void foldInApprovalAsksForARebuildAndAppliesNothing() throws Exception {
+    void bringingTheModuleInAsksForARebuildAndAppliesNothing() throws Exception {
         table.set(stage(stageFile("3b"), 7));
         evidence.set(servedOnly(7, J21, 200));
         RuleGovernor g = governor();

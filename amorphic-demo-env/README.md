@@ -25,8 +25,8 @@ Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 U
 
 | Command | What it does |
 |---|---|
-| `./demo tour [--no-pause]` | The whole story in about ten minutes, narrated in plain words. Act 1 changes the system's shape seven times under a steady stream of checked quotes. In act 2 you take over from stage 1: the governor proposes each move from the evidence and you approve it with Enter (`--no-pause` approves them all). The full output goes to `.run/tour.log`. |
-| `./demo stage <id> [--weight N]` | Bring up a stage: start the services it routes to and wait for their `/health` and for `/meta` to report the identity they were deployed with, print the address-table change, switch the app's routing **without a restart**, then stop services the new routing no longer uses. Only folding core in (stage 4) or out rebuilds the app. Every applied table starts a new evidence generation. |
+| `./demo tour [--no-pause]` | Story 1 in about ten minutes, narrated in plain words, under a steady stream of checked quotes. You have taken charge of an app whose pricing is a Python service. Act 1: Java 2.0's bug is caught in shadow, then the governor proposes each move until Java serves alone and Python is retired. Act 2: the module comes inside the app the same way (redeploy as a local shadow, canary, champion, retire the service). You approve each proposal with Enter (`--no-pause` approves them all), and it ends with the decisions recorded. The full output goes to `.run/tour.log`. |
+| `./demo stage <id> [--weight N]` | Bring up a stage: start the services it routes to and wait for their `/health` and for `/meta` to report the identity they were deployed with, print the address-table change, switch the app's routing **without a restart**, then stop services the new routing no longer uses. Only folding core in (stages 4a to 4) or out rebuilds the app. Every applied table starts a new evidence generation. |
 | `./demo apply <file>` | Push any address table to the running app. Routing only: it doesn't start or stop containers. A table the app can't honour is rejected and the current routing stays live. |
 | `./demo diff <from> <to>` | Show what the governor changes between two stages. |
 | `./demo quote <amount> [from] [to]` | One `/quote` call. |
@@ -37,7 +37,8 @@ Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 U
 | `./demo plan <problem>` | Ask the planner for a plan for a problem in `problems.yaml`, and add the recipe it makes to the workshop (see [The catalogue](#the-catalogue)). |
 | `./demo widen <outcome@v> <stage>` | Widen a workshop recipe by hand (the governor proposes this itself once nothing else needs moving). |
 | `./demo propose` | Ask the governor for the next address table, with the rule and evidence behind it (see [Governor](#governor)). |
-| `./demo approve [id]` | A human approves a proposal: start what it needs, then apply it live (or rebuild, for the fold-in). |
+| `./demo approve [id]` | A human approves a proposal: start what it needs, then apply it live (or redeploy the app, when the proposal brings the module in-process). Who approved is recorded (`DEMO_APPROVER`, default your login name). |
+| `./demo decisions` | Every decision recorded so far: each approval (who, the rule, why, the evidence, the result) and each table applied by hand. |
 | `./demo tooling <local\|remote> [catalogue\|inventory\|governor]` | Move the tooling in-process or to its own services; with no name, all three (see [Where the tooling runs](#where-the-tooling-runs)). Only a human does this. Stage changes keep the tooling where it is. |
 | `./demo gate [N]` | The governor's gate. It passes only with ≥ N consecutive matches (default 1000) and 0 mismatches. |
 | `./demo status` / `logs` / `down` | Show the active stage, follow logs, or stop everything. |
@@ -179,7 +180,27 @@ GATE PASS
 
 Only `app` and `java-pricing` are running. `./demo gate` reports that nothing is being compared, which is expected here.
 
-### Stage 4: Fold-in
+### Stages 4a, 4b and 4c: the module comes inside
+
+Folding in earns its way like any other move. Stage 4a redeploys the app with pricing-calc-core inside, as a local shadow of the Java service (the only redeploy); 4b lets the module serve a share (`--weight 10`, then 50); 4c makes it the champion, with the service checking it.
+
+```bash
+./demo stage 4a
+./demo traffic
+./demo gate
+```
+
+```text
+Rebuilding the app with pricing-calc-core folded in (a binding change can't add code to a running app)
+Stage 4a is up. Running: app java-pricing
+  pkg:amorphic/pricing-calc@2.1?lang=java  vs  pkg:amorphic/pricing-calc@2.1?lang=java
+    total 1200  matches 1200  mismatches 0  consecutive 1200
+GATE PASS
+```
+
+The evidence's `instances` tell the two apart: `java-pricing-v2.1` (the service) and `demo-app-foldin/pricing-calc` (the module inside the app). At 4b, `./demo gate 100` passed with 163 canary calls compared at 10%; at 4c, 1200 of 1200 (captured 2026-12-08).
+
+### Stage 4: the service is retired
 
 ```bash
 ./demo stage 4
@@ -188,8 +209,9 @@ Only `app` and `java-pricing` are running. `./demo gate` reports that nothing is
 ```
 
 ```diff
+-    shadow:
+-      address: pkg:amorphic/pricing-calc@2.1?lang=java
 -      binding: { type: remote, url: http://java-pricing:8080 }
-+      binding: { type: local }
 ```
 
 ```json
@@ -200,7 +222,7 @@ Only `app` and `java-pricing` are running. `./demo gate` reports that nothing is
 {"served":[{"address":"pkg:amorphic/pricing-calc@2.1?lang=java","binding":"local","total":202}],"comparisons":[]}
 ```
 
-Only `app` (image `amorphic/demo-app:foldin`) is running. The app built without fold-in refuses the stage 4 table at startup:
+Only `app` (image `amorphic/demo-app:foldin`) is running. The app built without fold-in refuses the stage 4 table (or 4a, 4b or 4c) at startup:
 
 ```text
 APPLICATION FAILED TO START
@@ -210,7 +232,7 @@ Description:
 address pkg:amorphic/pricing-calc@2.1?lang=java has a local binding, but pricing-calc-core is not in this build. Rebuild the app with -PfoldIn=true (./demo stage 4 does this).
 ```
 
-Going back works too: `./demo stage 3b` after stage 4 puts the remote binding back, rebuilding the app without core.
+Going back works too: `./demo stage 3b` after stage 4 puts the remote binding back, rebuilding the app without core. Moves between 4a, 4b, 4c and 4 are live.
 
 ```bash
 ./demo down
@@ -231,7 +253,7 @@ Stage 3:  Applied without restart: generation 6   ->  GATE PASS (1200 of 1200)
 Stage 3b: Applied without restart: generation 7   ->  Python stopped, Java serves alone
 ```
 
-The one stage change that can't be made live is the fold-in, because a running app can't load code it was built without. Asking the remote-only build for a local binding is rejected, and the current routing keeps serving:
+The one stage change that can't be made live is bringing the module in (stage 4a; going to 4 straight from 3b is the same), because a running app can't load code it was built without. Asking the remote-only build for a local binding is rejected, and the current routing keeps serving:
 
 ```text
 $ ./demo apply addresses/stage-4.yaml
@@ -348,7 +370,7 @@ The governor looks at what the inventory observes, applies the rule table in [`g
   - **waiting**: the inventory isn't ready, or the rule's evidence gate isn't met yet;
   - **holding**: a rule says nothing should move, for example because versions disagree;
   - **no proposal**: no rule applies.
-- `./demo approve [id]` approves it (default: the last proposal). It starts or updates the containers the proposed table routes to and waits for their `/health`. Then the governor checks that the table hasn't changed since the proposal, and the table is applied live. Services the new table no longer uses are then stopped. A fold-in proposal can't be applied live, so the governor says it needs a rebuild and `./demo approve` rebuilds the app with it (as `./demo stage 4`).
+- `./demo approve [id]` approves it (default: the last proposal). It starts or updates the containers the proposed table routes to and waits for their `/health`. Then the governor checks that the table hasn't changed since the proposal, and the table is applied live. Services the new table no longer uses are then stopped. Bringing the module in-process can't be applied live, so the governor says the app needs redeploying and `./demo approve` redeploys it with the module inside (as `./demo stage 4a`). Every approval is recorded with who approved it, the rule, the reason and the evidence; so is every table applied by hand (`./demo decisions`, `GET /decisions`).
 
 The rules are tried in order and the first match wins. Each rule names a *situation*, an optional *gate* (consecutive matches with zero mismatches) and what to *propose*:
 
@@ -361,9 +383,11 @@ The rules are tried in order and the first match wins. Each rule names a *situat
 | `raise-canary` | a canary below 50% | 100 | canary at 50% |
 | `promote` | a canary at 50% or more | 1000 | canary becomes champion, old champion becomes shadow |
 | `deprecate` | the shadow is older than the champion | 1000 | stop shadowing |
-| `fold-in` | a remote champion alone, nothing newer, catalogue allows local | | bind it in-process (rebuild) |
+| `shadow-in-process` | a remote champion alone, nothing newer, catalogue allows local | | redeploy the app with the module inside, as a local shadow of the service |
+| `in-process-to-canary` | the module inside the app shadows the service, same version | 1000 | the module as canary at 10% |
+| `retire-service` | the module inside the app serves, the service shadows it | 1000 | stop the service |
 
-The bar for raising the canary is 100, not 1000, because at 10% only about one call in ten is compared.
+`raise-canary` and `promote` also carry the module in-process from 10% to champion (stage 4c). The bar for raising the canary is 100, not 1000, because at 10% only about one call in ten is compared.
 
 Two things only a human does:
 
@@ -419,26 +443,46 @@ The approval brought Java up as `amorphic/pricing-calc-java:v2.1` before switchi
 | 2 at 10% | `g3-raise-canary` | 116 consecutive matches (needs 100) | stage 2, canary 50% |
 | 2 at 50% | `g4-promote` | 1233 consecutive matches (needs 1000) | stage 3 |
 | 3 | `g5-deprecate` | 1200 consecutive matches (needs 1000) | stage 3b; Python stopped |
-| 3b | `g2-fold-in` | champion alone, nothing newer, may run local | stage 4, app rebuilt |
+| 3b | `g7-shadow-in-process` | champion alone, nothing newer, may run local | stage 4a, app redeployed |
+| 4a | `g1-in-process-to-canary` | 2626 consecutive matches (needs 1000) | stage 4b, the module serves 10% |
+| 4b at 10% | `g2-raise-canary` | 314 consecutive matches (needs 100) | stage 4b at 50% |
+| 4b at 50% | `g3-promote` | 2645 consecutive matches (needs 1000) | stage 4c |
+| 4c | `g4-retire-service` | 2660 consecutive matches (needs 1000) | stage 4; the Java service stopped |
 
-(The fold-in proposal's generation restarts at 2 because the check below was run first.)
+(The in-process rows are from the tour's run on 2026-12-08; the generation restarts at 1 after the redeploy.)
 
-**A stale approval is refused.** A fold-in was proposed at generation 1, a table was then applied by hand (generation 2), and the old proposal was approved:
+**A stale approval is refused.** A proposal was made at generation 1, a table was then applied by hand (generation 2), and the old proposal was approved (captured 2026-11-10):
 
 ```text
 Not applied: the address table has changed since this proposal (generation 1 -> 2). Ask for a new one.
 ```
 
-The fold-in, approved fresh:
+Bringing the module in, approved:
 
 ```text
-Approved g2-fold-in. The governor says it needs a rebuild:
-  This moves pricing-calc in-process, and the running app wasn't built with it. Rebuild the app with this table (./demo approve does this via ./demo stage 4).
+Approved g7-shadow-in-process. The governor says it needs a rebuild:
+  This runs pricing-calc in-process, and the running app wasn't built with it. Redeploy the app with the module inside, then apply this table (./demo approve does both).
 Rebuilding the app with pricing-calc-core folded in (a binding change can't add code to a running app)
-Stage 4 is up. Running: app
+Stage 4a is up. Running: app java-pricing
 ```
 
-And then:
+Every decision is on record (`./demo decisions`, or `GET /decisions` for the JSON lines in `.run/records/decisions.jsonl`), oldest first:
+
+```text
+  2026-12-08 15:06:34  you approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
+      why:       The champion stands alone, nothing newer is catalogued, and it may run in-process. Redeploy the app with the module inside, and compare it with the service before it serves anyone.
+      result:    stage 4a, once the app is redeployed
+  2026-12-08 15:06:59  you approved g1-in-process-to-canary (rule in-process-to-canary)
+      why:       The module inside the app has matched the service on enough consecutive calls. Let it serve a small share.
+      evidence:  2626 consecutive matches, 0 mismatches (rule needs 1000)
+      result:    generation 2, stage 4b
+  2026-12-08 15:08:52  you applied stage-4b.yaml by hand
+      result:    generation 2, stage 4b
+```
+
+The name comes from `DEMO_APPROVER` (the tour sets it to `you`), or your login name. A stage that redeploys the app by hand (`./demo stage 4a`, or back to 3b) isn't recorded yet, because the app starts with that table rather than being sent it.
+
+After stage 4:
 
 ```text
 No proposal

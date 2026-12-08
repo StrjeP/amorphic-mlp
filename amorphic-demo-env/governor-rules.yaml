@@ -22,6 +22,8 @@
 #   shadow-older            a shadow is routed and it is older than the champion
 #   champion-alone-remote   only a remote champion is routed, nothing newer exists, and the
 #                           catalogue allows it to run in-process
+#   in-process-shadow       the same version runs in-process as the shadow of the remote champion
+#   service-shadow          the same version as a service shadows the in-process champion
 #
 # Situations about a recipe the planner made in the workshop, newer than the recipe serving its outcome.
 # The governor looks at these once no version above needs moving:
@@ -35,7 +37,9 @@
 #   canary         turn the shadow into a canary, or change the canary's weight
 #   promote        the canary becomes champion; the old champion becomes its shadow
 #   drop-shadow    stop shadowing (the old version can then be stopped)
-#   fold-in        bind the champion in-process (needs the app rebuilt with it)
+#   fold-in        bind the champion in-process in one step (needs the app rebuilt with it)
+#   shadow-in-process  shadow the champion with the same version in-process (needs the app rebuilt with
+#                  the module inside; it is only compared until the evidence lets it serve)
 #   widen-to-shadow  widen a workshop recipe to shadow: it runs beside the served recipe, never serving
 #   publish          add a workshop recipe to the published catalogue, for everyone: it serves from then on
 rules:
@@ -82,10 +86,24 @@ rules:
     propose: drop-shadow
     why: The new champion still matches the old version on every call. Stop shadowing the old version.
 
-  - id: fold-in
+  # Bringing the module into the app, by the same steps: shadow, canary, champion, then the service retires.
+  - id: shadow-in-process
     when: champion-alone-remote
-    propose: fold-in
-    why: The champion stands alone, nothing newer is catalogued, and it may run in-process. Fold it into the app.
+    propose: shadow-in-process
+    why: The champion stands alone, nothing newer is catalogued, and it may run in-process. Redeploy the app with the module inside, and compare it with the service before it serves anyone.
+
+  - id: in-process-to-canary
+    when: in-process-shadow
+    gate: 1000
+    propose: canary
+    weight: 10
+    why: The module inside the app has matched the service on enough consecutive calls. Let it serve a small share.
+
+  - id: retire-service
+    when: service-shadow
+    gate: 1000
+    propose: drop-shadow
+    why: The module inside the app serves everyone and still matches the service on every call. Retire the service.
 
   - id: hold-recipe-on-mismatch
     when: recipe-mismatch
