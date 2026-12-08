@@ -40,6 +40,8 @@ With enough matched evidence behind it, Python is switched off. Java is the only
 
 The second act starts. The Java logic was built as a plain library, so the app is redeployed with that library inside it. This is the one move that needs a redeploy, because a running app can't load code it wasn't built with, so the governor says so and `./demo approve` does both. The Java service still serves every customer. The module inside the app answers every call too, in the background, and the two are compared, exactly as Java was compared with Python in stage 1.
 
+That redeploy is the one place the story still stops and starts the app. It needn't. The redeployed app could be treated as a new version of the app and earn its place the same way, shadowed and then canaried against the old one, so the old app serves until the new one has proved itself. Loading the module into the running app (OSGi-style) would avoid the restart, but would put unchecked code into the process serving customers. Neither is built yet.
+
 ## Stage 4b: The module answers a share
 
 The module inside the app starts serving, first 1 customer in 10 and then half, with the service still checking every answer it gives.

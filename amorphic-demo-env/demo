@@ -336,6 +336,8 @@ cmd_stage() {
       say "Rebuilding the app without pricing-calc-core"
     fi
     mv "$RUN_DIR/addresses.next.yaml" "$RUN_DIR/addresses.yaml"
+    # The app starts with this table rather than being sent it, so it records the deploy itself, as a decision.
+    export DEPLOY_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$" DEPLOY_BY="$APPROVER" DEPLOY_SOURCE="$label" DEPLOY_PROPOSAL="${APPROVED:-}"
     quiet_compose up -d --build --force-recreate --no-deps app
     echo "$APP_VARIANT" > "$RUN_DIR/variant"
     wait_for_app
@@ -527,6 +529,10 @@ cmd_decisions() {
       | (.by // "someone") as $by
       | if .how == "by hand"
         then "  \($at)  \($by) applied \(.why) by hand"
+        elif .how == "by hand, deploying the app"
+        then "  \($at)  \($by) applied \(.why) by hand, deploying the app"
+        elif .how == "redeployed for an approval"
+        then "  \($at)  the app was redeployed for \(.proposal), as \($by) approved"
         else "  \($at)  \($by) approved \(.proposal) (rule \(.rule))"
              + (if .how != "approved" then ", which \(.how | sub("approved, "; ""))" else "" end)
              + "\n      why:       \(.why)"

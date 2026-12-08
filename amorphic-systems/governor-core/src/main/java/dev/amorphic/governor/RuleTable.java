@@ -18,11 +18,11 @@ public record RuleTable(List<Rule> rules) {
             // A recipe in the workshop, made from a plan and newer than the one serving (spec 05, section 41).
             "recipe-mismatch", "recipe-private", "recipe-shadow");
     static final Set<String> PROPOSALS = Set.of("shadow-newest", "hold", "canary", "promote", "drop-shadow",
-            "fold-in", "shadow-in-process", "widen-to-shadow", "publish");
-    /** The situations about a recipe; the rest are about a capability's versions. */
+            "shadow-in-process", "widen-to-shadow", "publish");
     /** Proposals that bring a module in-process, so the running app has to be rebuilt with it first. */
-    static final Set<String> NEEDS_REBUILD = Set.of("fold-in", "shadow-in-process");
+    static final Set<String> NEEDS_REBUILD = Set.of("shadow-in-process");
 
+    /** The situations about a recipe; the rest are about a capability's versions. */
     static final Set<String> RECIPE_SITUATIONS = Set.of("recipe-mismatch", "recipe-private", "recipe-shadow");
 
     /**

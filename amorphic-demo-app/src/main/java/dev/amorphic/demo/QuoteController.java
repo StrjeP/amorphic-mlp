@@ -4,7 +4,6 @@ import dev.amorphic.composer.CompositionException;
 import dev.amorphic.composer.Run;
 import dev.amorphic.demo.compose.Outcomes;
 import dev.amorphic.demo.evidence.EvidenceRecorder;
-import dev.amorphic.demo.pricing.PricingRejectedException;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -45,12 +44,12 @@ class QuoteController {
         try {
             value = new BigDecimal(amount);
         } catch (NumberFormatException e) {
-            throw new PricingRejectedException("invalid amount '" + amount + "'");
+            throw new RequestRejectedException("invalid amount '" + amount + "'");
         }
 
         Run run = outcomes.quote(id, value, from, to);
         if (run.failed()) {
-            throw new PricingRejectedException(run.failure().reason());
+            throw new RequestRejectedException(run.failure().reason());
         }
         // The answer is the recipe's last step, whatever the recipe calls it: a recipe the planner made names its
         // steps after their capabilities.
@@ -77,15 +76,15 @@ class QuoteController {
         return evidence.summary();
     }
 
-    @ExceptionHandler(PricingRejectedException.class)
-    ResponseEntity<Map<String, String>> rejected(PricingRejectedException e) {
+    @ExceptionHandler(RequestRejectedException.class)
+    ResponseEntity<Map<String, String>> rejected(RequestRejectedException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
     }
 
     @ExceptionHandler(CompositionException.class)
     ResponseEntity<Map<String, String>> unavailable(CompositionException e) {
-        LOG.warn("pricing-calc call failed", e);
+        LOG.warn("quote failed", e);
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                .body(Map.of("error", "pricing-calc unavailable: " + e.getMessage()));
+                .body(Map.of("error", "quote unavailable: " + e.getMessage()));
     }
 }

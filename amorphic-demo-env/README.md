@@ -469,18 +469,18 @@ Stage 4a is up. Running: app java-pricing
 Every decision is on record (`./demo decisions`, or `GET /decisions` for the JSON lines in `.run/records/decisions.jsonl`), oldest first:
 
 ```text
-  2026-12-08 15:06:34  you approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
+  2026-12-08 17:48:02  you approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
       why:       The champion stands alone, nothing newer is catalogued, and it may run in-process. Redeploy the app with the module inside, and compare it with the service before it serves anyone.
       result:    stage 4a, once the app is redeployed
-  2026-12-08 15:06:59  you approved g1-in-process-to-canary (rule in-process-to-canary)
+  2026-12-08 17:48:12  the app was redeployed for g7-shadow-in-process, as you approved
+      result:    generation 1, stage 4a
+  2026-12-08 17:48:27  you approved g1-in-process-to-canary (rule in-process-to-canary)
       why:       The module inside the app has matched the service on enough consecutive calls. Let it serve a small share.
-      evidence:  2626 consecutive matches, 0 mismatches (rule needs 1000)
-      result:    generation 2, stage 4b
-  2026-12-08 15:08:52  you applied stage-4b.yaml by hand
+      evidence:  2635 consecutive matches, 0 mismatches (rule needs 1000)
       result:    generation 2, stage 4b
 ```
 
-The name comes from `DEMO_APPROVER` (the tour sets it to `you`), or your login name. A stage that redeploys the app by hand (`./demo stage 4a`, or back to 3b) isn't recorded yet, because the app starts with that table rather than being sent it.
+The name comes from `DEMO_APPROVER` (the tour sets it to `you`), or your login name. A table the app is deployed with, rather than sent, is recorded by the app once it is up: by hand (`./demo stage 4a`, or the first stage after `./demo down`), or as the outcome of an approval that needed the redeploy.
 
 After stage 4:
 

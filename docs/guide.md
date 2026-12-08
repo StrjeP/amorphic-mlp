@@ -684,30 +684,36 @@ Stage 4a is up. Running: app java-pricing
 
 That is the only move that needs a redeploy. Every later one is live.
 
-Every approval was recorded, with who approved it, the rule, the reason and the evidence. So was the stage 1 table you applied by hand. Who approved comes from `DEMO_APPROVER`, or your login name:
+Every approval was recorded, with who approved it, the rule, the reason and the evidence. So was every table applied by hand, and the redeploy that carried out the approval which needed it. Who approved comes from `DEMO_APPROVER`, or your login name:
 
 ```bash
 ./demo decisions
 ```
 
+Here is the tour's run (2026-12-08), which started from stage 0:
+
 ```text
-  2026-12-08 15:04:50  you applied stage-1.yaml by hand
+  2026-12-08 17:46:19  you applied stage-0.yaml by hand, deploying the app
+      result:    generation 1, stage 0
+  2026-12-08 17:46:25  you applied stage-1.yaml by hand
       result:    generation 2, stage 1
-  2026-12-08 15:05:09  you approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
+  2026-12-08 17:46:43  you approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
       why:       A human withdrew the shadowed version. Shadow the newest version instead.
       result:    generation 3, stage 1b
   ...
-  2026-12-08 15:06:34  you approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
+  2026-12-08 17:48:02  you approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
       why:       The champion stands alone, nothing newer is catalogued, and it may run in-process. Redeploy the app with the module inside, and compare it with the service before it serves anyone.
       result:    stage 4a, once the app is redeployed
-  2026-12-08 15:06:59  you approved g1-in-process-to-canary (rule in-process-to-canary)
+  2026-12-08 17:48:12  the app was redeployed for g7-shadow-in-process, as you approved
+      result:    generation 1, stage 4a
+  2026-12-08 17:48:27  you approved g1-in-process-to-canary (rule in-process-to-canary)
       why:       The module inside the app has matched the service on enough consecutive calls. Let it serve a small share.
-      evidence:  2626 consecutive matches, 0 mismatches (rule needs 1000)
+      evidence:  2635 consecutive matches, 0 mismatches (rule needs 1000)
       result:    generation 2, stage 4b
   ...
-  2026-12-08 15:07:59  you approved g4-retire-service (rule retire-service)
+  2026-12-08 17:49:25  you approved g4-retire-service (rule retire-service)
       why:       The module inside the app serves everyone and still matches the service on every call. Retire the service.
-      evidence:  2660 consecutive matches, 0 mismatches (rule needs 1000)
+      evidence:  2681 consecutive matches, 0 mismatches (rule needs 1000)
       result:    generation 5, stage 4
 ```
 
