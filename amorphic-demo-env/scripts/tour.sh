@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # tour.sh: the whole story in one run, narrated in plain words.
-# Drives the same stages as ./demo stage, sends traffic, and says after each step
-# who served customers and what the checks found. The detail goes to .run/tour.log.
+# Act 1 changes the system's shape under a steady stream of quotes, checking every answer.
+# Act 2 hands the reader the system as the team left it: the governor proposes each move
+# from the evidence, and the reader approves it. The detail goes to .run/tour.log.
 set -euo pipefail
 
 ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,9 +16,10 @@ usage() {
   cat <<EOF
 Usage: ./demo tour [--no-pause]
 
-Runs the whole story, stage 0 to stage 4, in about five minutes (longer the first time,
-while Docker builds the images). After each stage it says who served the customers and
-what the checks found. It pauses between stages; --no-pause runs straight through.
+Runs the whole story in about ten minutes (longer the first time, while Docker builds the
+images). Act 1 changes the system's shape while quotes keep flowing. In act 2 you are in
+charge: the governor proposes each move from the evidence, and you approve it by pressing
+Enter. --no-pause runs straight through, approving every proposal.
 The full output of each step goes to .run/tour.log.
 EOF
 }
@@ -41,7 +43,7 @@ note()  { printf "%s\n" "$*" | fold -s -w 86 | sed "s/^/  /"; }
 pause() {
   if [[ "$PAUSE" == true ]]; then
     printf '\n'
-    read -r -p "Press Enter for the next stage (Ctrl-C to stop) " _
+    read -r -p "${1:-Press Enter to go on} (Ctrl-C to stop) " _
   fi
 }
 
@@ -87,17 +89,6 @@ checks() {
       end'
 }
 
-# Pass or fail, as the gate decides, with the reason in words.
-gate() {
-  local min="$1"
-  if "$ENV_DIR/scripts/gate.sh" "$min" >> "$LOG" 2>&1; then
-    green "  Verdict: safe to take the next step (at least $min matches in a row, none wrong)."
-    return 0
-  fi
-  red "  Verdict: not safe. The new version stays out of customers' way."
-  return 1
-}
-
 # Values the sample account through the app. Prints the response.
 report() {
   curl -fsS "$APP_URL/accounts/A-1001/value?currency=USD" -H "X-Request-Id: $1"
@@ -123,7 +114,68 @@ direct() {
 }
 
 SUMMARY=()
-row() { SUMMARY+=("$(printf '  %-10s %-38s %s' "$1" "$2" "$3")"); }
+row() { SUMMARY+=("$(printf '  %-12s %-36s %s' "$1" "$2" "$3")"); }
+
+# --- The steady stream of quotes for act 1 ------------------------------------------------
+# Each input with the right answer (rounded half to even, the incumbent's rule), so every answer is checked.
+QUOTES=("732.98 GBP USD 916.22" "10.02 GBP USD 12.52" "100 GBP USD 125.00" "1000.00 EUR USD 1050.00"
+        "19.99 GBP USD 24.99" "250 GBP EUR 297.50" "12.34 EUR USD 12.96" "50.10 GBP USD 62.62")
+COUNTS="$RUN_DIR/tour-counts"
+FLOW=""
+
+flow() {
+  local q a f t want got
+  while :; do
+    for q in "${QUOTES[@]}"; do
+      read -r a f t want <<< "$q"
+      got="$(curl -s -m 5 "$APP_URL/quote?amount=$a&from=$f&to=$t" -H "X-Request-Id: tour-flow" \
+        | jq -r '.amount // empty' 2>/dev/null || true)"
+      if [[ -z "$got" ]]; then echo failed; elif [[ "$got" == "$want" ]]; then echo right; else echo wrong; fi
+    done
+  done >> "$COUNTS"
+}
+
+stop_flow() { [[ -n "$FLOW" ]] && kill "$FLOW" 2>/dev/null; FLOW=""; }
+trap stop_flow EXIT
+
+tally() {
+  sleep 2
+  awk '{ n[$1]++ } END { printf "  Quotes so far: %d answered, %d wrong, %d failed\n", n["right"] + n["wrong"], n["wrong"] + 0, n["failed"] + 0 }' "$COUNTS"
+}
+
+# One change of shape, while the quotes keep flowing: what it is, then the shape after it.
+move() {
+  local what="$1" picture="$2"; shift 2
+  printf '\n  %s\n' "$what"
+  run "$@"
+  printf '    %s\n' "$picture"
+  tally
+}
+
+# --- Proposals for act 2 ------------------------------------------------------------------
+# Asks the governor, says what it proposes in words, and approves it when the reader says so.
+propose_and_approve() {
+  local plain="$1" raw id
+  printf '\n$ ./demo propose\n' >> "$LOG"
+  raw="$(curl -fsS -X POST "$APP_URL/governor/proposals")"; echo "$raw" >> "$LOG"
+  if [[ "$(jq -r .status <<< "$raw")" != proposed ]]; then
+    red "  The governor didn't propose a move: $(jq -r '.reason // (.reasons // [] | join("; ")) // .why' <<< "$raw")"
+    exit 1
+  fi
+  id="$(jq -r .proposal.id <<< "$raw")"
+  echo
+  bold "  The governor proposes: $plain"
+  note "Why: $(jq -r .proposal.why <<< "$raw")"
+  # The gate in words, without the instances and addresses compared (they are in the log).
+  jq -r '.proposal.gate // empty' <<< "$raw" | sed 's/, comparing .*//' | while read -r g; do note "Evidence: $g"; done
+  if [[ "$PAUSE" == true ]]; then
+    pause "Press Enter to approve"
+  else
+    dim "  (approved: --no-pause approves every proposal)"
+  fi
+  run approve "$id"
+  green "  Approved and applied."
+}
 
 mkdir -p "$RUN_DIR"
 : > "$LOG"
@@ -131,30 +183,45 @@ mkdir -p "$RUN_DIR"
 clear 2>/dev/null || true
 bold "The amorphic demo: a narrated tour"
 echo
-para "An app quotes prices, and it can say what a customer's account is worth. For each, the app asks for what it wants, a quote or an account's value, and the platform works out the steps. Those steps ask a pricing capability to convert amounts. The app's code is the same in every stage below. What changes is where those conversions go."
+para "You've just taken charge of a system. An app quotes prices and says what a customer's account is worth. It asks for what it wants, a quote or an account's value, and the platform works out the steps, which ask a pricing capability to convert amounts. Today that pricing runs in a separate Python service. The team wants one Java app, simpler to run. The catch: no customer may get a wrong price on the way."
 echo
-para "The pricing starts out in a trusted Python service. A Java rewrite arrives, and we want to move the work to it, and eventually inside the app itself, without customers ever getting a wrong price. So the new version earns trust one step at a time, and at each step the evidence says whether it's safe to go on."
+para "First, see what kind of system this is. Its shape can change while it runs: which language does the pricing, where it runs, where the system's own tools run. The app's code stays the same throughout."
 echo
 dim "The first run builds the Docker images and takes a few minutes longer. The full output is in .run/tour.log."
 pause
 
-# --- Stage 0 -------------------------------------------------------------------------------
-echo; bold "Stage 0: the starting point"
-para "Python does all the pricing. This is what everything else is measured against."
+# === Act 1: the shape changes, the answers keep coming =====================================
+echo; bold "Act 1: the shape changes, and the answers keep coming"
+para "A steady stream of quotes runs through everything below, and each answer is checked against the right price."
 run stage 0
-traffic 200
-served
-row "0" "Python 1.0 serves everyone" "the baseline"
+: > "$COUNTS"
+flow & FLOW=$!
+disown "$FLOW" 2>/dev/null || true
+printf '\n  The starting point.\n    app -> Python pricing service\n'
+tally
+move "A Java version of the pricing starts checking every answer, serving no one." \
+  "app -> Python pricing service   (Java checks every answer)" stage 1b
+move "Java answers 1 customer in 10." "app -> Python 90%, Java 10%" stage 2
+move "Java answers half the customers." "app -> Python 50%, Java 50%" stage 2 --weight 50
+move "Java answers everyone, and Python checks it." "app -> Java pricing service   (Python checks every answer)" stage 3
+move "Python is switched off." "app -> Java pricing service" stage 3b
+move "The system's own tools (the catalogue, the inventory, the governor) move out of the app into services of their own." \
+  "app -> Java pricing service; the tools run beside it" tooling remote
+move "And back inside the app." "app -> Java pricing service; the tools run inside the app" tooling local
+stop_flow
+echo
+para "Seven changes of shape, none of them a restart, and the app's code never changed. That's what amorphic means here: the system's shape is fluid, while what it does for customers stays the same."
+echo
+para "But nobody should change a live system that fast. In act 2 it's yours, and each move waits for evidence and for you."
 pause
 
-# --- Stage 1 -------------------------------------------------------------------------------
-echo; bold "Stage 1: shadow. Java 2.0 is checked, but serves no one"
-para "Every customer still gets Python's answer. Behind the scenes each request also goes to Java 2.0, and the two answers are compared."
+# === Act 2: you're in charge ==============================================================
+echo; bold "Act 2: you're in charge"
+para "Here is the system as the team left it. Python serves every customer, and a first Java port, 2.0, has been put in the shadow slot: every request also goes to Java 2.0, and the two answers are compared, but only Python's is sent back."
 run stage 1
 traffic 1200
 served
 checks
-gate 1000 || true
 bad="$(curl -fsS "$APP_URL/evidence" | jq '[.comparisons[].mismatches] | add // 0')"
 echo
 note "Java 2.0 got $bad prices wrong. No customer saw them, because only Python's answers were sent back."
@@ -167,66 +234,43 @@ printf '\n$ ./demo report\n' >> "$LOG"
 r="$(report tour-stage-1)"; echo "$r" >> "$LOG"
 printf '    The customer is told %s USD, from Python'"'"'s conversions.\n' "$(jq -r .total <<< "$r")"
 printf '    On Java 2.0'"'"'s conversions it would have been %s USD. That total was never sent.\n' "$(shadow_total tour-stage-1)"
-row "1" "Python serves; Java 2.0 checked" "$bad wrong answers caught; not safe"
-pause
-
-# --- Stage 1b ------------------------------------------------------------------------------
-echo; bold "Stage 1b: the fix. Java 2.1 is checked"
-para "The caught case became a test, and Java 2.1 fixes the rounding. It goes back into the shadow slot and starts earning trust from zero."
-run stage 1b
+row "taken over" "Python serves; Java 2.0 checked" "$bad wrong answers caught"
+echo
+para "The team turned the caught case into a test, fixed the rounding in Java 2.1, and marked 2.0 withdrawn in the catalogue. From here the governor reads the evidence and proposes each move. Nothing changes until you approve it."
+propose_and_approve "take Java 2.0 out of the shadow slot and check Java 2.1 instead"
 traffic 1200
 served
 checks
-gate 1000
-printf '    Java 2.1 now says %s for 732.98 GBP, the same as Python.\n' "$(direct http://localhost:8090 732.98)"
-row "1b" "Python serves; Java 2.1 checked" "every answer matched; safe"
-pause
+printf '    Java 2.1 says %s for 732.98 GBP, the same as Python.\n' "$(direct http://localhost:8090 732.98)"
+row "approved" "Python serves; Java 2.1 checked" "every answer matched"
 
-# --- Stage 2 -------------------------------------------------------------------------------
-echo; bold "Stage 2: canary. Java serves 1 customer in 10"
-para "Java now answers real customers, but only a small share. Python is still asked on those calls too, so every answer Java gives is still checked."
-run stage 2
+propose_and_approve "let Java 2.1 answer 1 customer in 10, still checked against Python"
 traffic 1500
 served
 checks
-gate 100
-row "2" "Java 10%, Python 90%" "every Java answer matched; safe"
-pause
+row "approved" "Java 10%, Python 90%" "every Java answer matched"
 
-echo; bold "Stage 2, raised: Java serves half the customers"
-run stage 2 --weight 50
+propose_and_approve "raise Java's share to half the customers"
 traffic 2500
 served
 checks
-gate 1000
-row "2 (50%)" "Java 50%, Python 50%" "every Java answer matched; safe"
-pause
+row "approved" "Java 50%, Python 50%" "every Java answer matched"
 
-# --- Stage 3 -------------------------------------------------------------------------------
-echo; bold "Stage 3: promote. Java serves everyone, and Python checks it"
-para "The roles flip. Java answers every customer, and Python becomes the one compared in the background, to confirm nothing broke in the handover."
-run stage 3
+propose_and_approve "make Java 2.1 the champion, serving everyone, with Python checking it"
 traffic 1200
 served
 checks
-gate 1000
-row "3" "Java 2.1 serves everyone" "Python still agrees; safe"
-pause
+row "approved" "Java 2.1 serves everyone" "Python still agrees"
 
-# --- Stage 3b ------------------------------------------------------------------------------
-echo; bold "Stage 3b: retire Python"
-para "With that much matched evidence behind Java, the Python service is switched off. The pricing has changed language, and the app's code hasn't changed at all."
-run stage 3b
+propose_and_approve "stop checking against Python, and switch it off"
 traffic 200
 served
 echo "  Running now: the app and the Java service. Python is gone."
-row "3b" "Java 2.1 alone" "Python switched off"
-pause
+row "approved" "Java 2.1 alone" "Python switched off"
 
-# --- Stage 4 -------------------------------------------------------------------------------
-echo; bold "Stage 4: fold in. The pricing moves inside the app"
-para "The Java pricing was built as a plain library, so the app is rebuilt with it inside. The call that once crossed the network is now an ordinary method call, and the separate Java service disappears. (This is the one step that needs a rebuild.)"
-run stage 4
+echo
+para "One move is left: the Java pricing was built as a plain library, so it can run inside the app itself. That needs the app rebuilt, the one step in the whole story that does."
+propose_and_approve "rebuild the app with the Java pricing inside it"
 traffic 200
 served
 q="$(curl -fsS "$APP_URL/quote?amount=732.98&from=GBP&to=USD")"
@@ -237,13 +281,13 @@ printf '\n$ ./demo report\n' >> "$LOG"
 r="$(report tour-stage-4)"; echo "$r" >> "$LOG"
 printf '    The sample account is worth %s USD, every conversion made inside the app\n' "$(jq -r .total <<< "$r")"
 echo "  Running now: only the app."
-row "4" "Java 2.1 inside the app" "no pricing service left to run"
+row "approved" "Java 2.1 inside the app" "no pricing service left to run"
 
 # --- Summary -------------------------------------------------------------------------------
 echo; bold "What just happened"
-printf '  %-10s %-38s %s\n' "Stage" "Who answered customers" "What the evidence said"
+printf '  %-12s %-36s %s\n' "You" "Who answered customers" "What the evidence said"
 printf '%s\n' "${SUMMARY[@]}"
 echo
-para "The pricing moved from a Python service to Java, and then inside the app, in small steps. Java was trusted with customers only after it had matched Python on live traffic, and its bug was caught before anyone was charged the wrong amount or told the wrong value. The app's code never changed: it asks for a quote or an account's value, and the platform works out how."
+para "You took over a mixed system and left it as one Java app. Each move was proposed from evidence and waited for you. Java was trusted with customers only after it had matched Python on live traffic, and its bug was caught before anyone was charged the wrong amount or told the wrong value. The app's code never changed."
 echo
-para "Here a script took each step. In the guide's Part 2 a governor proposes each one from the same evidence, and you approve it: docs/guide.md. When you're done: ./demo down"
+para "To do each move by hand, and look closely at the evidence, follow the guide: docs/guide.md. When you're done: ./demo down"

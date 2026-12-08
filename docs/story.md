@@ -2,7 +2,9 @@
 
 This is the high-level account of how the demo's stages connect. For the build detail and what is done so far, see [amorphic-mlp-plan.md](amorphic-mlp-plan.md). To run it yourself, follow the [step-by-step guide](guide.md).
 
-The demo app has one line of code that matters: `PricingCalc.convert(...)`. That line never changes. What changes is where the call goes, and that is decided by a small address table. At first a person edits it between stages; later a governor proposes each edit from the evidence and a person approves it. The demo moves the call's home from one place to another, one cautious step at a time. Evidence from each step is what allows the next one.
+You have just taken charge of a system. An app quotes prices and values customers' accounts, and its pricing runs in a separate Python service. The team wants one Java app, simpler to run, and the rule is that no customer may get a wrong price on the way.
+
+The app asks for what it wants, a quote or an account's value, and the platform works out the steps. That code never changes. What changes is where the pricing calls go, decided by a small address table. The system's shape is fluid: which language does the pricing, where it runs, even where the system's own tools run, can all change while it runs, with no restart (the tour's first act shows this under steady traffic). Changing it safely is the story: a governor proposes each move from the evidence, and you, the person in charge, approve it. Evidence from each step is what allows the next one.
 
 ## Stage 0: Baseline
 
@@ -10,7 +12,7 @@ Pricing is done by a Python service. It works, it is trusted, and the app calls 
 
 ## Stage 1: Shadow
 
-A Java rewrite arrives (v2.0). Nobody trusts it yet, so it serves no one. The app keeps returning Python's answer, but it also sends every request to Java in the background and compares the two results.
+This is where you take over. The team has a Java rewrite (v2.0). Nobody trusts it yet, so it serves no one. The app keeps returning Python's answer, but it also sends every request to Java in the background and compares the two results.
 
 Within minutes the comparison finds a problem. On amounts that land exactly on a half penny, Java rounds up and Python rounds to even. In the recorded run, 340 of 1,200 calls disagreed, and the last one was an ordinary amount: 732.98 GBP is exactly 916.225 USD, so Python said 916.22 and Java said 916.23. Java had passed its own build, because none of the agreed test cases hit this. The gate script reads the evidence and refuses to pass. Without the shadow, this bug would have reached customers.
 
@@ -42,4 +44,5 @@ The last move changes the shape of the system. The Java logic was built as a pla
 - **Trust is earned in order.** Java's answers are compared before they are served (shadow), then Java serves a share of traffic (canary), then all of it (champion), and finally it runs in-process (local). Each step relies on evidence from the one before.
 - **The planted bug is the point.** When stage 1 fails, the demo is working. The process catches a small, plausible difference that code review would likely miss, and the fix comes with a test so the lesson stays learned.
 - **The tooling follows the same rule.** The inventory and governor have addresses in the same table, so they too can run in-process or as services without their callers changing. Only a person moves them.
-- **A person decides and the evidence informs.** Nothing advances automatically. At first a human reads the gate's result and edits the table. With the governor, the rules propose each move from the evidence, and a human still approves every one, which keeps responsibility visible.
+- **A person decides and the evidence informs.** Nothing advances automatically. By hand, you read the gate's result and edit the table. With the governor, the rules propose each move from the evidence, and you still approve every one, which keeps responsibility visible.
+- **After the move, the system improves itself.** Once it is one Java app, a planner can work out a recipe of its own for an outcome, add it to a private workshop catalogue, and the governor proposes running it in shadow and then publishing it, each on your approval (the demo README, "The catalogue"). What makes such a recipe worth publishing (for now it does the same work) comes next.
