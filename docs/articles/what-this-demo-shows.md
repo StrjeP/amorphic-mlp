@@ -4,15 +4,21 @@ At design time we usually pick a single shape: an application that calls a servi
 
 Replacing the implementation behind that service is not a leap. A Java service takes over from a Python one, the routing changes, and the application never notices. The parts have changed, but the shape has not. This is **polymorphic**.
 
-This demo takes one more step. Once the Java module has evidenced that it is correct, the application is rebuilt with the module folded in, and the remote service disappears. The call site is the same and the address is the same, but the shape is different. This is **amorphic**.
+This demo takes one more step. Once the Java module has evidenced that it is correct, it comes inside the application, earning its place there the same way, and the remote service is retired. The call site is the same and the address is the same, but the shape is different. This is **amorphic**.
 
-On the way there, the Java version is shadowed against Python on live traffic. It is caught disagreeing on a rounding edge case and is not allowed to progress until it is fixed. The shape changes only when the evidence says it can.
+The demo tells this as three goals, one after another. Each is reached in small steps, a governor proposes each step from the evidence, and a person approves it. `./demo tour` runs all three.
 
-For the build itself, see the [plan](../amorphic-mlp-plan.md), the [story of the stages](../story.md) and the [demo walkthrough](../../amorphic-demo-env/README.md).
+1. **Replace the Python service with a Java one, with no downtime and no wrong answers.** Java is checked against Python on live traffic before it serves anyone. It is caught disagreeing on a rounding edge case and isn't allowed further until it is fixed. Then it serves a share of customers, then everyone, and Python is retired. Every step is a change to the running app's routing. Nothing restarts, and every answer Java gives is compared with Python's until Python has gone.
+2. **Fold the Java service into the app, for performance.** The same steps again: the module inside the app is checked against the service, serves a share, then everyone, and the service is retired. The network hop goes, and there is one app to run. This is the one move that redeploys the app.
+3. **Reach the same result for less, with a plan that was devised, not designed.** The account report makes one pricing call for each holding. Nobody redesigns it. A planner reads the contracts in the catalogue, what each step needs and gives, and works out a shorter path to the same answer: three calls, however many holdings. Its recipe is checked beside the published one on live traffic, and is published only once every total has matched.
+
+The third goal is where this is heading. The first two move code to where it runs best. The third changes how the work is done, from a goal and the contracts available, with no one drawing the new design. The planner is the part of this work with the most room to grow.
+
+For the build itself, see the [plan](../amorphic-mlp-plan.md), the [story of the stages](../story.md), the [step-by-step guide](../guide.md) and the [demo walkthrough](../../amorphic-demo-env/README.md).
 
 ## Beyond the demo
 
-The demo stops at a single fold-in, but the same moves keep going. A V3 can be deployed as a service and shadowed against the folded-in V2. When V3 proves itself, V2 is folded back out and V3 is folded in.
+The demo stops at one fold-in and one better recipe, but the same moves keep going. A V3 can be deployed as a service and shadowed against the folded-in V2. When V3 proves itself, V2 is folded back out and V3 is folded in.
 
 The shape also doesn't have to settle on a single location. If other applications later want the functionality, V3 can be offered as a REST service for them while staying folded in locally for the original app. The code then has locations, plural, co-existing under one address: one for performance, one for reuse.
 
@@ -20,43 +26,79 @@ We don't dictate the shape. Demand creates the shape.
 
 ## Storyboard
 
-Each panel shows one stage: what the app calls, which address serves the answer, and what is only compared. Blue marks what serves. Dashed marks what is shadowed or gone.
+Each panel shows one stage: what the app calls, which address serves the answer, and what is only compared. Blue marks what serves. Dashed marks what is shadowed or gone. A governor proposes each move from stage 1b onwards, and a person approves it.
 
-### Stage 0 · Baseline
+### Act 1 · Replace Python with Java: no downtime, no wrong answers
+
+#### Stage 0 · Baseline
 
 ![Stage 0: the app depends on one external Python service](images/storyboard/stage-0-baseline.svg)
 
 The app calls one remote address, and Python serves every answer.
 
-### Stage 1 · Shadow (v2.0)
+#### Stage 1 · Shadow (v2.0)
 
 ![Stage 1: Java v2.0 is shadowed and caught disagreeing on rounding](images/storyboard/stage-1-shadow.svg)
 
 Callers still get Python's answer, while every call is also sent to Java and compared, and the half-penny cases expose the rounding bug.
 
-### Stage 1b · Shadow (v2.1)
+#### Stage 1b · Shadow (v2.1)
 
 ![Stage 1b: Java v2.1 earns evidence in shadow](images/storyboard/stage-1b-fix.svg)
 
 The fix is a new address, `@2.1`, so its evidence starts from zero rather than inheriting the failure recorded against `@2.0`.
 
-### Stage 2 · Canary
+#### Stage 2 · Canary
 
 ![Stage 2: Java serves a growing share while Python keeps checking it](images/storyboard/stage-2-canary.svg)
 
 The direction of serving flips for a share of calls, but every answer Java serves is still compared with Python's, so trust is extended in steps.
 
-### Stages 3 and 3b · Promote, then deprecate Python
+#### Stages 3 and 3b · Promote, then deprecate Python
 
 ![Stage 3b: Java takes over and Python is scaled to zero](images/storyboard/stage-3-deprecate.svg)
 
 Java becomes the champion with Python as its shadow, and then Python is stopped. Deprecation is a routing change followed by a scaling change, and the app is not redeployed. Most migrations stop here.
 
-### Stage 4 · Fold-in
+### Act 2 · Fold Java into the app: performance
+
+#### Stage 4a · The module comes inside, as a shadow
+
+![Stage 4a: the module is inside the app as a shadow, and the Java service still serves](images/storyboard/stage-4a-inside-shadow.svg)
+
+The Java pricing was built as a plain library, so the app is redeployed with it inside. This is the one move that needs a redeploy. The service still serves every customer, and the module inside answers every call in the background to be compared, as Java was against Python in stage 1.
+
+#### Stages 4b and 4c · Canary, then champion
+
+The module inside the app serves a share of customers, first one in ten and then half, with the service checking every answer it gives. Then the roles flip: the module serves everyone, and the service checks it.
+
+#### Stage 4 · Fold-in
 
 ![Stage 4: folded in, same address, new shape](images/storyboard/stage-4-fold-in.svg)
 
-The call site and address are unchanged, but the binding is now local and the network hop has gone.
+With enough matched evidence behind the module, the Java service is retired. The call site and address are unchanged, but the binding is now local and the network hop has gone: a pricing call is now an ordinary method call.
+
+### Act 3 · A shorter path, devised not designed: cost
+
+#### The loop and the batch
+
+![The loop and the batch: the same total, a different cost](images/storyboard/act-3-loop-versus-batch.svg)
+
+The account report's recipe was written by hand. It loads what the account holds, converts each holding that isn't in the report's currency with a call of its own, and adds them up. A pension fund with twenty holdings, seventeen of them not in dollars, takes nineteen calls, and the cost grows with the account. When the module came inside, the team also added a batch converter: one call converts a whole list, each amount rounded exactly as a single call would, so no total can change. No recipe uses it.
+
+#### Devised: the planner finds the path
+
+![Devised, not designed: the planner chains contracts from what it has to what is wanted](images/storyboard/act-3-devised.svg)
+
+Nobody rewrites the report. The planner is given the goal, an account's value in one currency, and works from two things: the contracts in the catalogue, which say what each step needs and gives, and what the inventory says is running. It searches for the fewest steps from what it has to what is wanted, and finds three: load the positions, batch-convert them, add them up. The single convert step can't be used here, because it works on one amount and the sum needs a list. Asked before the module came inside, the planner said there was no plan, and that the batch converter would make one if it were running.
+
+The plan becomes a recipe in a private workshop catalogue, where no customer can be served by it.
+
+#### Proved in shadow, then published
+
+![Act 3: the planner's recipe runs beside the published one](images/storyboard/act-3-recipe-shadow.svg)
+
+The governor proposes running the planner's recipe beside the published one. Every report is valued twice: the customer gets the published total, and the evidence counts whether the planner's total matched and how many calls each made. In the recorded tour, all 186 reports matched, at 3 calls a report against 11.5 on average. The governor would hold a recipe whose totals differed, or one that made more calls, however well it matched. With enough matching totals, it proposes publishing the recipe, and from then on it values every account.
 
 ### Beyond 1 · V3 shadowed against the folded-in V2
 
@@ -80,7 +122,7 @@ The same address is bound locally for the original app and remotely for everyone
 
 ## Closing
 
-The demo is the first, manual turn of a larger loop: evidence-gated progressive delivery, contracts that presume remote, and a governor that reshapes the system to meet demand. That argument is written up in [The Governor: Letting Evidence Reshape a System](the-governor.md).
+The demo is the first turn of a larger loop, with a person approving every move: evidence-gated progressive delivery, contracts that presume remote, and a governor that reshapes the system to meet demand. That argument is written up in [The Governor: Letting Evidence Reshape a System](the-governor.md).
 
 ## A note on LLM assistance
 
