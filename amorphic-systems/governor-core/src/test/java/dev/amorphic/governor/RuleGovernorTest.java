@@ -455,6 +455,35 @@ class RuleGovernorTest {
                 + " [about, recipe, visibility, plan] {\"stage\":\"everyone\"}");
     }
 
+    static EvidenceView.Cost cost(double servedCalls, double againstCalls) {
+        return new EvidenceView.Cost(new EvidenceView.RecipeCost(120, servedCalls, 0.9),
+                new EvidenceView.RecipeCost(120, againstCalls, 0.2));
+    }
+
+    @Test
+    void aPublishingProposalSaysWhatEachRecipeCost() throws Exception {
+        table.set(stage(stageFile("4"), 1));
+        view.set(withWorkshopRecipe("{ stage: shadow }"));
+        evidence.set(stage4With(new EvidenceView.Outcome("pkg:outcome/quote@1.0", 120, 120, 0, null, Q11,
+                cost(19, 3))));
+        Proposal p = proposed(recipeGovernor().propose(T));
+        assertThat(p.rule()).isEqualTo("publish-recipe");
+        assertThat(p.gate()).endsWith(Q11 + " made 3.0 calls a run, pkg:outcome/quote@1.0 19.0 calls a run");
+        assertThat(p.seen()).anySatisfy(d -> assertThat(d).contains("3.0 calls"));
+    }
+
+    @Test
+    void aShadowRecipeThatMakesMoreCallsIsHeld() throws Exception {
+        table.set(stage(stageFile("4"), 1));
+        view.set(withWorkshopRecipe("{ stage: shadow }"));
+        evidence.set(stage4With(new EvidenceView.Outcome("pkg:outcome/quote@1.0", 120, 120, 0, null, Q11,
+                cost(3, 19))));
+        Governor.ProposeResult r = recipeGovernor().propose(T);
+        assertThat(r).isInstanceOf(Governor.Holding.class);
+        assertThat(((Governor.Holding) r).rule()).isEqualTo("hold-costlier-recipe");
+        assertThat(((Governor.Holding) r).details().get(0)).contains("19.0 calls");
+    }
+
     @Test
     void aShadowRecipeWhoseResultsDifferIsHeld() throws Exception {
         table.set(stage(stageFile("4"), 1));

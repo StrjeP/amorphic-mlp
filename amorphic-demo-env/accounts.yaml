@@ -9,3 +9,28 @@ accounts:
       - { name: Pounds, amount: "732.98", currency: GBP }
       - { name: Euros, amount: "1000.00", currency: EUR }
       - { name: Cash, amount: "250.00", currency: USD }
+  # A fuller account for story 2: 20 positions, 17 of them not in dollars. Valued in USD, the published recipe makes
+  # one conversion call for each of those 17 (plus positions and sum: 19 calls); a recipe using batch-convert makes 3.
+  A-2002:
+    name: Pension fund
+    positions:
+      - { name: Shares in a UK bank, amount: "42545.19", currency: GBP }
+      - { name: UK gilts, amount: "51850.83", currency: GBP }
+      - { name: A London property fund, amount: "6428.09", currency: GBP }
+      - { name: German bonds, amount: "70339.12", currency: EUR }
+      - { name: French shares, amount: "48031.74", currency: EUR }
+      - { name: A euro money market fund, amount: "7702.64", currency: EUR }
+      - { name: US shares, amount: "28240.04", currency: USD }
+      - { name: US treasuries, amount: "11365.55", currency: USD }
+      - { name: Dutch shares, amount: "54910.08", currency: EUR }
+      - { name: Irish property, amount: "31644.11", currency: EUR }
+      - { name: Scottish wind farm, amount: "72326.54", currency: GBP }
+      - { name: Italian bonds, amount: "7847.72", currency: EUR }
+      - { name: Spanish shares, amount: "16326.28", currency: EUR }
+      - { name: UK utilities, amount: "82757.80", currency: GBP }
+      - { name: Belgian bonds, amount: "76514.07", currency: EUR }
+      - { name: Austrian shares, amount: "75742.74", currency: EUR }
+      - { name: A UK index fund, amount: "52093.06", currency: GBP }
+      - { name: Finnish forestry, amount: "29077.05", currency: EUR }
+      - { name: Portuguese bonds, amount: "73063.17", currency: EUR }
+      - { name: A dollar deposit, amount: "38059.53", currency: USD }

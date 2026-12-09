@@ -54,6 +54,9 @@ class InventoryConfig {
         Map<dev.amorphic.addressing.Address, String> m = new java.util.LinkedHashMap<>(Tooling.defaultPlacements());
         m.put(LocalCapabilities.POSITIONS, "in-process in the demo app (always)");
         m.put(LocalCapabilities.SUM, "in-process in the demo app (always)");
+        if (dev.amorphic.demo.pricing.BatchConvert.ifCoreInside().isPresent()) {
+            m.put(LocalCapabilities.BATCH_CONVERT, "in-process in the demo app (pricing-calc-core is inside it)");
+        }
         return m;
     }
 

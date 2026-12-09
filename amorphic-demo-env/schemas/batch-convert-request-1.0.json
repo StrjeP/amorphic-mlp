@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/batch-convert-request@1.0",
+  "title": "Convert a list of amounts to one currency, in one call",
+  "type": "object",
+  "required": ["amounts", "to"],
+  "additionalProperties": false,
+  "properties": {
+    "amounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["amount", "currency"],
+        "description": "Any other fields an item has (a position's name) come back with it",
+        "properties": {
+          "amount": { "type": "string", "description": "A decimal number, as text so no precision is lost" },
+          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+        }
+      }
+    },
+    "to": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217 currency code to convert every amount to" }
+  }
+}

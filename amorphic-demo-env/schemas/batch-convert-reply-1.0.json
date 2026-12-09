@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/batch-convert-reply@1.0",
+  "title": "Every amount converted, each rounded to 2 decimal places on its own, in the order given",
+  "type": "object",
+  "required": ["amounts", "currency"],
+  "additionalProperties": false,
+  "properties": {
+    "amounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["amount", "currency"],
+        "properties": {
+          "amount": { "type": "string", "description": "A decimal number, as text; unchanged if it was already in the currency" },
+          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+        }
+      }
+    },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+  }
+}

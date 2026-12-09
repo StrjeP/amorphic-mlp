@@ -16,14 +16,14 @@ public record RuleTable(List<Rule> rules) {
             "shadow-newer", "canary-below", "canary-at-least", "shadow-older", "champion-alone-remote",
             "in-process-shadow", "service-shadow",
             // A recipe in the workshop, made from a plan and newer than the one serving (spec 05, section 41).
-            "recipe-mismatch", "recipe-private", "recipe-shadow");
+            "recipe-mismatch", "recipe-costlier", "recipe-private", "recipe-shadow");
     static final Set<String> PROPOSALS = Set.of("shadow-newest", "hold", "canary", "promote", "drop-shadow",
             "shadow-in-process", "widen-to-shadow", "publish");
     /** Proposals that bring a module in-process, so the running app has to be rebuilt with it first. */
     static final Set<String> NEEDS_REBUILD = Set.of("shadow-in-process");
 
     /** The situations about a recipe; the rest are about a capability's versions. */
-    static final Set<String> RECIPE_SITUATIONS = Set.of("recipe-mismatch", "recipe-private", "recipe-shadow");
+    static final Set<String> RECIPE_SITUATIONS = Set.of("recipe-mismatch", "recipe-costlier", "recipe-private", "recipe-shadow");
 
     /**
      * @param gate   minimum consecutive matches (with zero mismatches) before the rule may propose; null for none

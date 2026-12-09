@@ -2,6 +2,7 @@ package dev.amorphic.demo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -43,6 +44,16 @@ class PlannerControllerTest {
         workshop = Files.createTempDirectory("workshop").resolve("workshop.yaml");
         Files.copy(Path.of("../amorphic-demo-env/workshop.yaml"), workshop);
         registry.add("amorphic.workshop", workshop::toString);
+        // Publishing writes to the published catalogue too: a copy, with the schema files it names.
+        Path published = Files.createTempDirectory("published");
+        Files.copy(Path.of("../amorphic-demo-env/catalogue.yaml"), published.resolve("catalogue.yaml"));
+        Files.createDirectories(published.resolve("schemas"));
+        try (var files = Files.list(Path.of("../amorphic-demo-env/schemas"))) {
+            for (Path f : files.toList()) {
+                Files.copy(f, published.resolve("schemas").resolve(f.getFileName()));
+            }
+        }
+        registry.add("amorphic.catalogue", () -> published.resolve("catalogue.yaml").toString());
     }
 
     @Autowired
@@ -137,11 +148,93 @@ class PlannerControllerTest {
         }
     }
 
+    /**
+     * Story 2: with the module inside the app, batch-convert is running, so the planner can plan the account report
+     * as positions, batch-convert, sum. In shadow it gives the same totals as the published recipe, with 3 calls
+     * where the published one makes one per position to convert.
+     */
+    @Test
+    void theAccountReportIsPlannedWithBatchConvertAndCostsFewerCalls() throws Exception {
+        mvc.perform(post("/planner/plans/account-value"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available", hasItem("pkg:amorphic/batch-convert@1.0?lang=java")))
+                .andExpect(jsonPath("$.plan.steps", contains("pkg:amorphic/positions@1.0?lang=java",
+                        "pkg:amorphic/batch-convert@1.0?lang=java", "pkg:amorphic/sum@1.0?lang=java")))
+                .andExpect(jsonPath("$.recipe.address").value("pkg:outcome/account-value@1.1"))
+                .andExpect(jsonPath("$.recipe.steps[0].with.account").value("input.account"))
+                .andExpect(jsonPath("$.recipe.steps[1].with.amounts").value("positions.positions"))
+                .andExpect(jsonPath("$.recipe.steps[1].with.to").value("input.currency"))
+                .andExpect(jsonPath("$.recipe.steps[2].with.amounts").value("batch-convert.amounts"));
+
+        Files.writeString(workshop, Files.readString(workshop) + """
+
+                  - entry: pkg:outcome/account-value@1.1
+                    note: Widened to shadow by hand.
+                    visibility: { stage: shadow }
+                """);
+        assertThat(workshopCatalogue.check()).isTrue();
+        Address report = Address.parse("pkg:outcome/account-value@1.*");
+        long until = System.currentTimeMillis() + 5000;
+        while (!String.valueOf(catalogue.lookup(Lookup.of(report, null, Visibility.Use.SHADOW)).chosen())
+                .equals("pkg:outcome/account-value@1.1") && System.currentTimeMillis() < until) {
+            Thread.sleep(20);
+        }
+
+        for (int i = 0; i < 4; i++) {
+            mvc.perform(get("/accounts/A-2002/value").param("currency", "USD")).andExpect(status().isOk());
+        }
+        String path = "$.outcomes[?(@.against == 'pkg:outcome/account-value@1.1')]";
+        long deadline = System.currentTimeMillis() + 5000;
+        while (true) {
+            try {
+                mvc.perform(get("/evidence"))
+                        .andExpect(jsonPath(path + ".total", contains(4)))
+                        .andExpect(jsonPath(path + ".mismatches", contains(0)))
+                        // positions, one conversion for each of the 17 positions not in dollars, and sum
+                        .andExpect(jsonPath(path + ".cost.served.calls", contains(19.0)))
+                        .andExpect(jsonPath(path + ".cost.against.calls", contains(3.0)))
+                        .andExpect(jsonPath(path + ".cost.against.runs", contains(4)));
+                break;
+            } catch (AssertionError e) {
+                if (System.currentTimeMillis() > deadline) {
+                    throw e;
+                }
+                Thread.sleep(50);
+            }
+        }
+
+        // Published, as the governor does on approval: it serves, and the report reads the same, naming no step.
+        var planned = catalogue.lookup(Lookup.of(Address.parse("pkg:outcome/account-value@1.1"), null,
+                Visibility.Use.SHADOW)).recipe().chosen().orElseThrow();
+        var change = JSON.createObjectNode().put("catalogue", "pkg:catalogue/published")
+                .put("entry", "pkg:outcome/account-value@1.1").put("note", "Published by the test.");
+        var aspects = change.putObject("aspects");
+        dev.amorphic.catalogue.PlannedRecipes.aspects(planned, null).forEach(aspects::set);
+        aspects.putObject("visibility").put("stage", "everyone");
+        mvc.perform(post("/admin/catalogue/changes").contentType("application/json").content(change.toString()))
+                .andExpect(status().isOk());
+        until = System.currentTimeMillis() + 5000;
+        while (!String.valueOf(catalogue.lookup(Lookup.of(report, null, Visibility.Use.SERVE)).chosen())
+                .equals("pkg:outcome/account-value@1.1") && System.currentTimeMillis() < until) {
+            Thread.sleep(20);
+        }
+        mvc.perform(get("/accounts/A-1001/value").param("currency", "USD"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("pkg:outcome/account-value@1.1"))
+                .andExpect(jsonPath("$.total").value("2216.22"))
+                .andExpect(jsonPath("$.positions[0].value").value("916.22"))
+                .andExpect(jsonPath("$.positions[0].convertedBy").value("pkg:amorphic/batch-convert@1.0?lang=java"))
+                .andExpect(jsonPath("$.positions[2].value").value("250.00"))
+                .andExpect(jsonPath("$.positions[2].convertedBy").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
     @Test
     void anUnknownProblemIsNamed() throws Exception {
         mvc.perform(post("/planner/plans/bread"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error", containsString("no problem called bread")))
-                .andExpect(jsonPath("$.error", containsString("[quote]")));
+                .andExpect(jsonPath("$.error", containsString("[quote, account-value]")));
     }
 }

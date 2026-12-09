@@ -111,6 +111,7 @@ public final class Composer {
             routes.put(step.name(), checked(step, routing.route(step)));
         }
 
+        long start = System.nanoTime();
         Map<String, JsonNode> outputs = new LinkedHashMap<>();
         Scope scope = new Scope(request.primary().body(), outputs, null);
         List<Run.StepRun> ran = new ArrayList<>();
@@ -121,7 +122,7 @@ public final class Composer {
                 Envelope error = Envelope.error(request, "step '" + f.step() + "'"
                         + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason());
                 return new Run(request, recipe, routing.generation(), error, f, List.copyOf(ran),
-                        CompletableFuture.completedFuture(new Run.Completed(null, null, null, List.of())));
+                        CompletableFuture.completedFuture(new Run.Completed(null, null, null, List.of())), since(start));
             }
             ran.add(r.run());
             outputs.put(step.name(), r.run().output());
@@ -132,7 +133,8 @@ public final class Composer {
                 last.output()));
         List<CompletableFuture<?>> pending = new ArrayList<>(ran.stream().flatMap(s -> s.calls().stream())
                 .map(Run.Call::compared).filter(Objects::nonNull).toList());
-        Run run = new Run(request, recipe, routing.generation(), reply, null, List.copyOf(ran), new CompletableFuture<>());
+        Run run = new Run(request, recipe, routing.generation(), reply, null, List.copyOf(ran), new CompletableFuture<>(),
+                since(start));
         // A newer recipe being proved runs beside this one, once this one has answered (spec 04, section 10).
         Recipe other = shadowRecipe(outcome, caller, recipe);
         CompletableFuture<Run.RecipeShadow> beside = other == null ? CompletableFuture.completedFuture(null)
@@ -179,6 +181,7 @@ public final class Composer {
             for (Recipe.Step step : recipe.steps()) {
                 routes.put(step.name(), new Router.Route(checked(step, routing.route(step)).served(), null));
             }
+            long start = System.nanoTime();
             Map<String, JsonNode> outputs = new LinkedHashMap<>();
             Scope scope = new Scope(request.primary().body(), outputs, null);
             List<Run.StepRun> ran = new ArrayList<>();
@@ -196,13 +199,17 @@ public final class Composer {
             Envelope reply = Envelope.reply(request, new Aspect(
                     last.calls().get(0).reply().envelope().primary().schema(), last.output()));
             Run run = new Run(request, recipe, routing.generation(), reply, null, List.copyOf(ran),
-                    new CompletableFuture<>());
+                    new CompletableFuture<>(), since(start));
             Run.Completed completed = new Run.Completed(record(run, List.of()), null, null, List.of(), departures(run));
             run.completed().complete(completed);
             return new Run.RecipeShadow(recipe, run, last.output(), null, completed);
         } catch (RuntimeException e) {
             return new Run.RecipeShadow(recipe, null, null, e.getMessage(), null);
         }
+    }
+
+    private static java.time.Duration since(long startNanos) {
+        return java.time.Duration.ofNanos(System.nanoTime() - startNanos);
     }
 
     /** A route whose legs don't realise what the step asks for is refused: nothing falls back silently. */

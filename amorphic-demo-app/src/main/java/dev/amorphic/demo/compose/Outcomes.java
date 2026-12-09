@@ -91,11 +91,15 @@ public class Outcomes {
                     : beside.completed().topology().toString();
             evidence.outcome(new EvidenceRecorder.OutcomeCall(run.generation(), clock.instant(), requestId,
                     run.recipe().address().toString(), run.result(), beside.result(), beside.error(), besideTopology,
-                    beside.recipe().address().toString()));
+                    beside.recipe().address().toString(), cost(run), beside.run() == null ? null : cost(beside.run())));
             if (beside.run() != null) {
                 departures(requestId, beside.run(), beside.completed(), besideTopology);
             }
         }
+    }
+
+    private static EvidenceRecorder.Cost cost(Run run) {
+        return new EvidenceRecorder.Cost(run.calls(), run.took());
     }
 
     private void departures(String requestId, Run run, Run.Completed done, String topology) {

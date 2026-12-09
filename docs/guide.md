@@ -2,7 +2,7 @@
 
 This guide takes you through the whole demo on your own machine. You have just taken charge of a system: an app that quotes prices, with its pricing in a separate Python web service, built that way so other systems could reuse it. The goal is one Java app: less to run and maintain, fewer network calls, less time and CPU per quote. No customer may get a wrong price on the way, that has to be shown by evidence, and there is no big-bang release. A Java port is caught with a rounding bug before any customer sees it, is fixed, and takes over from Python in stages. Then the Java module moves inside the app the same way: compared with the Java service first, then serving a share, then everyone, and only then is the service retired. Along the way the app also values a customer's account, a plan of several steps. The app's code never changes: it asks for what it wants, and the platform works out the steps.
 
-You'll do it twice. In **Part 1** you move the call yourself, one stage at a time, and read the evidence. In **Part 2** a rule-based governor proposes each move from that evidence, and you approve it; every decision is recorded. **Part 3** moves the tooling itself, and **Part 4** has a few experiments to try.
+You'll do it twice. In **Part 1** you move the call yourself, one stage at a time, and read the evidence. In **Part 2** a rule-based governor proposes each move from that evidence, and you approve it; every decision is recorded. **Part 3** moves the tooling itself, **Part 4** has a few experiments to try, and **Part 5** is story 2: the planner finds a cheaper way to value an account, and it earns its place the same way.
 
 Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real, captured from a fresh clone on 2026-11-10; the account report's output on 2026-11-24, and the tour and stages 4a to 4 on 2026-12-08. Request IDs, timings and exact counts change on every run, because the traffic is random.
 
@@ -43,13 +43,13 @@ The first time you start a stage, Docker builds the images it needs. That takes 
 
 ## The short version: a narrated tour
 
-If you want to see the whole story before doing it step by step, run the tour. A steady stream of customer quotes runs through all of it, and every answer is checked against the right price. In act 1, Java 2.0 is caught with a rounding bug in the shadow slot, and then the governor proposes each move until Java serves everyone and Python is retired. In act 2 the module comes inside the app by the same steps, until the separate Java service is retired too. You approve each proposal by pressing Enter.
+If you want to see the whole story before doing it step by step, run the tour. A steady stream of customer quotes runs through all of it, and every answer is checked against the right price. In act 1, Java 2.0 is caught with a rounding bug in the shadow slot, and then the governor proposes each move until Java serves everyone and Python is retired. In act 2 the module comes inside the app by the same steps, until the separate Java service is retired too. In act 3 (story 2) a stream of checked account reports joins the quotes, and the planner finds a cheaper way to value an account, proved beside the published recipe before it is published. You approve each proposal by pressing Enter.
 
 ```bash
 ./demo tour
 ```
 
-Here is part of a real run (captured on 2026-12-08, with `--no-pause`, which approves every proposal). Act 1 starts with the shadow catching the bug:
+Here is part of a real run (acts 1 and 2 captured on 2026-12-08, act 3 and the summary on 2026-12-09, with `--no-pause`, which approves every proposal). Act 1 starts with the shadow catching the bug:
 
 ```text
   Customers were answered by: Python 1.0 served 100% (2398)
@@ -83,13 +83,26 @@ In act 2 the module inside the app earns its place against the service the same 
   Checks: 292 answers from Java 2.1 inside the app were compared with Java 2.1 service. All of them matched.
 ```
 
+In act 3 the planner's recipe is checked against the published one on every report, then published:
+
+```text
+  The governor proposes: run the planner's recipe beside the published one on every report, never serving
+  Why: The planner made a newer recipe in the workshop. Run it beside the published one 
+  to gather evidence, without serving it.
+  (approved: --no-pause approves every proposal)
+  Approved, applied and recorded.
+  Valuing accounts 75 more times ... done
+  Checks: 186 reports were also valued by the planner's recipe. Every total matched.
+  Calls per report, on average: the published recipe 11.5, the planner's 3.0.
+```
+
 It ends with a summary and the decisions on record:
 
 ```text
 What just happened
   You          Who answered customers               What the evidence said
   start        Python serves everyone               the baseline
-  by hand      Python serves; Java 2.0 checked      819 wrong answers caught
+  by hand      Python serves; Java 2.0 checked      803 wrong answers caught
   approved     Python serves; Java 2.1 checked      every answer matched
   approved     Java service 10%, Python 90%         every Java answer matched
   approved     Java service 50%, Python 50%         every Java answer matched
@@ -100,8 +113,11 @@ What just happened
   approved     module 50%, service 50%              every module answer matched
   approved     module serves everyone               the service still agrees
   approved     module inside the app, alone         no pricing service left
+  planned      account report: 19 calls             the planner found a 3-call plan
+  approved     published recipe; planner's beside   same totals, fewer calls
+  approved     planner's recipe serves              3 calls a report, not 19
 
-  Customers: 18382 quotes answered along the way, 0 wrong.
+  Customers: 19443 quotes and 139 account reports answered along the way, 0 wrong.
 ```
 
 The rest of this guide does the same moves one at a time, so you can look at each one closely: by hand in Part 1, then with the governor in Part 2. Run `./demo down` before Part 1, so your output matches the guide's.
@@ -799,7 +815,7 @@ Catalogue cache: version 32, remote at http://catalogue:8080, up to date
 
 The catalogue cache line says which version of the catalogue the app's answers come from (the number of the catalogue's last change), where the catalogue is, and that the answers are up to date. If the catalogue service stopped, the app would carry on with the answers it holds, and the line would say STALE.
 
-The line under it names a second catalogue, the workshop, where new work is tried in private before anyone else can see it. Story 1 doesn't use it; [What comes next](#what-comes-next) does.
+The line under it names a second catalogue, the workshop, where new work is tried in private before anyone else can see it. Story 1 doesn't use it; [Part 5](#part-5-story-2-a-cheaper-way-to-value-an-account) does.
 
 That answer came from the inventory service, and `./demo propose` now goes to the governor service:
 
@@ -935,6 +951,131 @@ Put it back with `mv governor-rules.yaml.bak governor-rules.yaml` (or `git check
 
 The app refuses it and keeps serving, because it wasn't built with the Java library inside.
 
+## Part 5: Story 2, a cheaper way to value an account
+
+Story 1 ends with one Java app. Story 2 starts there: the system finds a cheaper way to do one of its jobs, and proves it the same way before it serves anyone. It is act 3 of the tour; here it is by hand. Start from story 1's end:
+
+```bash
+./demo down
+./demo stage 4
+```
+
+**The cost.** The account report's recipe was written by hand: load what the account holds, convert each holding not already in the report's currency with a call of its own, add them up. The pension fund, `A-2002`, holds 20 things, 17 of them not in dollars:
+
+```bash
+./demo report A-2002 | jq -c '{total, outcome, calls: ([.positions[] | select(.convertedBy != null)] | length)}'
+```
+
+```text
+{"total":"978425.67","outcome":"pkg:outcome/account-value@1.0","calls":17}
+```
+
+That is 17 conversion calls, plus loading the positions and adding them up: 19 calls for one report, and more as the account grows.
+
+**The planner.** When the module came inside the app, the team added a batch converter beside it, `batch-convert`: one call converts a whole list, each amount rounded on its own exactly as a single conversion would be. The catalogue has it, with a contract (what it needs and what it gives), as it has for loading positions and adding them up. No recipe uses it. Ask the planner for an account's value:
+
+```bash
+./demo plan account-value
+```
+
+```text
+Planning account-value, over catalogue version 38 and what is running now:
+  have:    account (pkg:schema/account@1.0), currency (pkg:schema/currency@1.0 is target)
+  want:    pkg:schema/amount@1.0 is total
+  running: pkg:amorphic/batch-convert@1.0?lang=java, pkg:amorphic/catalogue@0.1?lang=java, pkg:amorphic/governor@0.1?lang=java, pkg:amorphic/inventory@0.1?lang=java, pkg:amorphic/positions@1.0?lang=java, pkg:amorphic/pricing-calc@2.1?lang=java, pkg:amorphic/sum@1.0?lang=java
+
+Plan pkg:plan/account-value?hash=17a9f53f753d…, 3 step(s):
+  1. pkg:amorphic/positions@1.0?lang=java
+  2. pkg:amorphic/batch-convert@1.0?lang=java
+  3. pkg:amorphic/sum@1.0?lang=java
+
+Added to the workshop (now at version 3) as pkg:outcome/account-value@1.1, visible only to the planner (private to planner):
+  step positions: asks for pkg:amorphic/positions@1.*?lang=java (the plan chose pkg:amorphic/positions@1.0?lang=java), sent account = input.account
+  step batch-convert: asks for pkg:amorphic/batch-convert@1.*?lang=java (the plan chose pkg:amorphic/batch-convert@1.0?lang=java), sent amounts = positions.positions, to = input.currency
+  step sum: asks for pkg:amorphic/sum@1.*?lang=java (the plan chose pkg:amorphic/sum@1.0?lang=java), sent amounts = batch-convert.amounts, currency = batch-convert.currency
+```
+
+Three calls, however many holdings an account has. The recipe goes into the workshop (`amorphic-demo-env/workshop.yaml`), a private catalogue: the published catalogue links to it so that only the planner may be served from it, though anyone may compare against it. Your reports still come from the published recipe. Ask again and the planner finds the same plan and adds nothing.
+
+Before the module came inside, the same question gets no plan. At stage 3b:
+
+```text
+No plan.
+  Nothing catalogued ensures: pkg:schema/currency@1.0 is source
+  Catalogued but not running, would make a plan: pkg:amorphic/batch-convert@1.0?lang=java
+```
+
+`pricing-calc` converts one amount and needs to be told which currency it is in; the planner holds a list of positions, not one amount with its currency, so it can't use it (the hand-written recipe gets round this by running the step once per holding, which the planner can't yet do). `batch-convert` would make a plan, but it needs pricing-calc-core inside the app, so it isn't running.
+
+**In shadow.** Send some quotes so the governor has evidence (it needs 100 calls served before it will say anything), then ask it:
+
+```bash
+./demo traffic --requests 100
+./demo propose
+./demo approve g1-shadow-new-recipe-account-value
+```
+
+```text
+Proposal g1-shadow-new-recipe-account-value
+  rule:      shadow-new-recipe
+  why:       The planner made a newer recipe in the workshop. Run it beside the published one to gather evidence, without serving it.
+
+Proposed change to pkg:catalogue/workshop:
+  widen pkg:outcome/account-value@1.1 to shadow in pkg:catalogue/workshop: it runs beside pkg:outcome/account-value@1.0 on every request, never serving
+  appends:   entry pkg:outcome/account-value@1.1, setting visibility
+```
+
+Now every report is valued twice: you get the published recipe's total, and the planner's recipe runs in the background on the same request. Value each account 60 times, then look at the inventory:
+
+```bash
+for i in $(seq 60); do ./demo report A-2002 >/dev/null; ./demo report A-1001 >/dev/null; done
+./demo inventory | grep 'outcome pkg'
+```
+
+```text
+  outcome pkg:outcome/account-value@1.0 against the recipe pkg:outcome/account-value@1.1: 120 served, the shadow's result differed in 0; calls per run 11.5, the recipe against it 3.0
+```
+
+Every total matched, and the planner's recipe made 3 calls a report against 11.5 on average across the two accounts (19 for the pension fund, 4 for the sample account). `/evidence` has the same under `outcomes[].cost`, with the milliseconds too. Time isn't the measure here: every call is in-process and costs microseconds, and the planner's recipe runs in the background just after yours, so its time isn't a fair comparison. The call count is exact, and it is what would cost time and money if a step ran as a service.
+
+**Published.** With 100 matching totals and no more calls, the governor proposes publishing it:
+
+```bash
+./demo propose
+./demo approve g1-publish-recipe-account-value
+```
+
+```text
+Proposal g1-publish-recipe-account-value
+  rule:      publish-recipe
+  why:       The planner's recipe has matched the published one on enough requests, making no more calls. Publish it, so it serves.
+  evidence:  120 results from pkg:outcome/account-value@1.1 matched pkg:outcome/account-value@1.0's, 0 differed (rule needs 100); pkg:outcome/account-value@1.1 made 3.0 calls a run, pkg:outcome/account-value@1.0 11.5 calls a run
+```
+
+A recipe whose totals differed would be held (`hold-recipe-on-mismatch`), and so would one that made more calls, however well it matched (`hold-costlier-recipe`). Once approved, it values every account:
+
+```bash
+./demo report A-2002 | jq -c '{total, outcome, positions: [.positions[0,6] | {name, value, convertedBy}]}'
+```
+
+```text
+{"total":"978425.67","outcome":"pkg:outcome/account-value@1.1","positions":[{"name":"Shares in a UK bank","value":"53181.49","convertedBy":"pkg:amorphic/batch-convert@1.0?lang=java"},{"name":"US shares","value":"28240.04","convertedBy":null}]}
+```
+
+The same total, from 3 calls. The app's code didn't change: it asks for `account-value@1.*`, and the catalogue now answers with 1.1. `./demo decisions` ends with both approvals:
+
+```text
+  2026-12-09 11:11:07  you approved g1-shadow-new-recipe-account-value (rule shadow-new-recipe)
+      why:       The planner made a newer recipe in the workshop. Run it beside the published one to gather evidence, without serving it.
+      result:    pkg:catalogue/workshop at version 4
+  2026-12-09 11:11:33  you approved g1-publish-recipe-account-value (rule publish-recipe)
+      why:       The planner's recipe has matched the published one on enough requests, making no more calls. Publish it, so it serves.
+      evidence:  120 results from pkg:outcome/account-value@1.1 matched pkg:outcome/account-value@1.0's, 0 differed (rule needs 100); pkg:outcome/account-value@1.1 made 3.0 calls a run, pkg:outcome/account-value@1.0 11.5 calls a run
+      result:    pkg:catalogue/published at version 39
+```
+
+The planner can plan a quote too (`./demo plan quote`), but its plan is one call to `pricing-calc`, the same as the published recipe, so there is nothing to gain by publishing it. The workshop's other entry, `pricing-calc@2.2`, is planned and not built, which is why the inventory lists it as PLANNED. To widen a workshop recipe by hand before stage 4, while the governor is still busy with `pricing-calc`: `./demo widen account-value@1.1 shadow`.
+
 ## Clean up
 
 ```bash
@@ -950,26 +1091,6 @@ This stops every container and forgets the active stage. The built images stay, 
 - **"app did not become healthy".** Look at `./demo logs app`. On a first run, a slow image build can also cause this; run the same command again.
 - **The governor keeps waiting.** It says why. Usually the table is new and needs traffic (`./demo traffic`), or a canary gate needs more compared calls (use `--requests 1500` or `2500`).
 - **Anything else.** `./demo status` shows the active stage, its table and the running containers.
-
-## What comes next
-
-Story 1 ends with one Java app. The next story is the system improving itself, and its pieces are already in the demo.
-
-The published catalogue, the one you've been reading, says what may be routed and offered to callers. The workshop (`amorphic-demo-env/workshop.yaml`) is private: it is where a new version is tried before anyone else can see it. Its first entry is `pricing-calc@2.2`, planned and not built yet, which is why the inventory lists it as PLANNED. The published catalogue has a link to the workshop: only the planner may be served from it, though anyone may compare against it, so nothing in the workshop can answer a customer by mistake.
-
-The planner can write to the workshop. With the demo up at any stage, try:
-
-```bash
-./demo plan quote
-```
-
-The planner works out how to get a quote from what is held (an amount and two currencies) using what the catalogue says each version of `pricing-calc` needs and promises, and what is running now. It turns the plan into a recipe and adds it to the workshop as `pkg:outcome/quote@1.1`, visible only to the planner. Ask again and it finds the same plan and adds nothing. Your quotes still come from the published recipe. Once nothing else needs moving (at stage 4), the governor proposes running the new recipe in shadow and later publishing it, each waiting for you to approve; the demo README has that run. Before stage 4 the governor is still busy with `pricing-calc`, so widen it to shadow by hand:
-
-```bash
-./demo widen quote@1.1 shadow
-```
-
-Now every quote is also worked out by the planner's recipe, in the background, and the two results are compared; you still get the published one. After a few quotes, `./demo inventory` has a line like `outcome pkg:outcome/quote@1.0 against the recipe pkg:outcome/quote@1.1: 20 served, the shadow's result differed in 0`. After 100 matching results the governor would propose publishing it. What makes such a recipe worth publishing (for now it does the same work as the published one) is the open question for that story.
 
 ## Where next
 
