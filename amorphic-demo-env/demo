@@ -715,14 +715,15 @@ usage() {
   cat <<EOF
 Usage: ./demo <command> [args]
 
-  tour [--no-pause]         The whole story, stage 0 to 4, narrated in plain words (about five minutes).
+  tour [--no-pause]         The whole story in three acts, narrated in plain words (about five minutes):
+                            Java replaces Python, the module comes inside the app, the planner finds a cheaper way.
 
-  stage <id> [--weight N]   Bring up a stage ($STAGES). --weight sets the canary % in stage 2.
-                            Routing switches live; the app is rebuilt only to fold core in or out.
+  stage <id> [--weight N]   Bring up a stage ($STAGES). --weight sets the canary % in stage 2 or 4b.
+                            Routing switches live; the app is redeployed only to fold core in or out (4a).
   apply <file>              Push an address table to the running app (routing only, no containers).
   diff <from> <to>          Show what the governor changes between two stages' address tables.
   quote <amount> [from] [to]  Call the app's /quote (default GBP -> USD).
-  report [account] [currency]  Value an account (default A-1001 in USD): load its positions, convert each, add them up.
+  report [account] [currency]  Value an account (default A-1001 in USD) by whichever recipe is published.
   traffic [options]         Send steady /quote load (see ./demo traffic --help).
   evidence                  Show the app's /evidence summary.
   inventory [--json]        Observe the system now: routing, /health of each address, readiness, catalogue.

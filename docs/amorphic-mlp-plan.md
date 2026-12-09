@@ -4,10 +4,11 @@ Handover plan for building a minimal, runnable demo of an "amorphic" system. A c
 
 ## What the demo must show
 
-1. One call site in the app, `PricingCalc.convert(...)`, whose behaviour changes without the call site changing. The address and binding decide what actually runs.
+1. The app asks for what it wants, an outcome such as `pkg:outcome/quote` (`Outcomes`), and that code never changes while what runs behind it does. The recipe's steps, their addresses and bindings decide what actually runs. Up to the walking skeleton, this was one call site, `PricingCalc.convert(...)`.
 2. A new implementation is adopted only when it has **evidenced** correctness against the incumbent.
 3. A planted divergence (rounding) is caught by shadow comparison, which blocks adoption until it is fixed. The fix ships with a regression test built from the caught mismatch.
-4. The final deployment shape changes: the external Java service disappears because the module now runs in-process.
+4. The final deployment shape changes: the external Java service disappears because the module now runs in-process. Folding in earns its way like any other move (shadow, canary, champion, then the service retired).
+5. The system finds a cheaper way to do a job: a planner devises a recipe from the contracts in the catalogue, and it is proved in shadow (same results, fewer calls) before it is published.
 
 ## Terms (used in code and docs)
 
@@ -28,6 +29,10 @@ Handover plan for building a minimal, runnable demo of an "amorphic" system. A c
 | Governor phase 4: the inventory and governor get their own addresses and bindings (`local` or `remote`) in the address table, with no change at their call sites | Done |
 | A step-by-step guide for recreating the story yourself ([guide.md](guide.md)), checked against a fresh clone | Done |
 | A narrated tour (`./demo tour`): the whole story in about five minutes, in plain words, for newcomers | Done |
+| The walking skeleton: the framework in `amorphic-systems/` (addressing, envelope and access, topology, composer, catalogue, planner); see [walking-skeleton-plan.md](walking-skeleton-plan.md) and [planner-plan.md](planner-plan.md) | Done through slice 5, pass 7 |
+| Story 1: the module earns its way into the app (stages 4a to 4c, then 4), and every decision is recorded (`./demo decisions`) | Done |
+| Story 2: the planner plans the account report in 3 calls, and the governor shadows the recipe, then publishes it (act 3 of the tour) | Done |
+| Versions name the behaviour: Python and Java share pricing-calc 1.0, and the fix is Java 1.1 | Done |
 
 ## Components
 
@@ -169,14 +174,14 @@ capabilities:
 ## Out of scope for the MLP
 
 - An autonomous governor. The governor proposes and a human approves every move; stage 1 is still set up by hand.
-- Service mesh, gateway and service discovery. (The catalogue is a static file. The inventory and governor can run as services, but they are found by a URL in the address table, not by discovery.)
+- Service mesh, gateway and service discovery. (The catalogue is a log in a file, and it can run as a service. The catalogue, inventory and governor are found by a URL in the address table, not by discovery.)
 - Writes and state migration (the capability is a pure function on purpose).
-- Persistence of evidence beyond process memory and logs.
+- Durable evidence. Evidence counts live in the app's memory. The topology and decision logs are files under `.run/records`, which `./demo down` removes.
 - Security and auth.
 
 ## Later, not now
 
-- Persist evidence records as proper topology records.
-- Promote the catalogue to a service with its own address.
+- ~~Persist evidence records as proper topology records~~: done (spec 03, the topology log).
+- ~~Promote the catalogue to a service with its own address~~: done (spec 05, `:catalogue-service`).
 - Reverse move: extract an in-process module back out to a remote service.
 - Give the app its own address, and define the bill of materials. Today the app has no address and isn't in the catalogue: the address table describes only its outgoing calls, and other parts reach it by plain URL (`http://app:8080`). It needs a new catalogue kind (a host, which is neither a capability nor tooling). Once modules fold in and out, the host is part of the shape too. That makes the bill of materials hard to state: what a running system is made of is no longer fixed at build time. It is what the image was built with (core folded in or not), plus the live table's routes and bindings, at a given generation. First, write up the thinking behind it.

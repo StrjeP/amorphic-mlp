@@ -1,6 +1,6 @@
 # Planner: actions with contracts
 
-**Status: connected to the catalogue and inventory; plans become recipes.** 4 December 2026. Separate from the walking skeleton; lives in `amorphic-systems/planner`.
+**Status: connected to the catalogue and inventory; plans become recipes; a planned recipe has been proved in shadow and published (story 2, 9 December 2026).** Started 4 December 2026. Separate from the walking skeleton; lives in `amorphic-systems/planner`.
 
 ## Intention
 
@@ -25,6 +25,16 @@ Iteration 1 (built) finds the fewest steps over actions that need and give schem
 Made while connecting (4 December 2026), to align with the other items; open to change:
 
 12. **An action is not a kind of its own.** Any catalogued version with a `contract` is an action: a capability is one as soon as its contract is written down. So an action has the capability's address, versions, locations, access, planned and withdrawn, and the inventory already observes it. There is no `pkg:action/...` and no separate `actions:` section.
+
+## Story 2: the first plan worth publishing (9 December 2026)
+
+The planner's first plan to replace a hand-written recipe. It was devised from contracts, not designed by a person. Story 2 is act 3 of `./demo tour` and Part 5 of the guide; `docs/walking-skeleton-plan.md` ("9 December 2026, story 2") has the decisions.
+
+- **The problem.** The account report's hand-written recipe converts each holding not in the report's currency with a call of its own, so its cost grows with the account: 19 calls for the 20-holding pension fund (`A-2002`). The `account-value` problem (`problems.yaml`) has an account and a target currency, and wants `pkg:schema/amount@1.0 is total`.
+- **A step to plan with.** `pkg:amorphic/batch-convert@1.0?lang=java` converts a list in one call, each amount rounded as a single conversion would be. It is catalogued with a contract: it requires `amounts` and `currency is target`, and ensures `amounts is converted`. The positions and sum steps got contracts too. It runs only with pricing-calc-core inside the app, so before stage 4a the planner answers "no plan; batch-convert would make one" (`wouldHelp`).
+- **The plan.** positions, then batch-convert, then sum: 3 calls for any account. Single `convert` can't be used, because it works on one amount and sum needs a list, and the planner doesn't fan out. The recipe goes to the workshop as `account-value@1.1`, private to the planner.
+- **Proved, then published.** The governor proposes running the recipe beside the published one (`widen-to-shadow`). Evidence counts matching totals and what each run cost in calls (`Run.calls()`, evidence `outcomes[].cost`). With a gate of matching totals and no more calls, it proposes publishing. A recipe that made more calls is held (`recipe-costlier`), however well it matched. A human approves each step.
+- **Cost is evidence, not yet a search cost.** The planner still searches for the fewest steps (`stepCost` 1, `estimate` 0). Here fewest steps is also fewest calls, by luck of the shape. Calls are measured after the fact and the governor judges them. Time is recorded but not compared: every call is in-process, and the recipe beside the published one runs after it.
 
 ## Design
 
@@ -215,7 +225,7 @@ Built (5 December 2026, spec 05 pass 6), with the workshop: the planner adds its
 
 ## Later
 
-- Costs (iteration 2), then composed actions (iteration 3).
+- Costs (iteration 2): story 2 made cost evidence (calls per run, judged by the governor). What's left is the planner searching by cost, from catalogued or observed costs, instead of fewest steps. Then composed actions (iteration 3).
 - Conditions as expressions, still evaluated through `Clause.evaluate`.
 - Plans that build a topology (above), and plans of plans.
 - Run-time checking of requires and ensures, as evidence.
