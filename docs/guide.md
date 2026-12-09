@@ -35,15 +35,15 @@ git tag -l
 ```
 
 ```text
-pricing-calc-java/v2.0
-pricing-calc-java/v2.1
+pricing-calc-java/v1.0
+pricing-calc-java/v1.1
 ```
 
 The first time you start a stage, Docker builds the images it needs. That takes a few minutes per image on a first run. Later runs reuse them.
 
 ## The short version: a narrated tour
 
-If you want to see the whole story before doing it step by step, run the tour. A steady stream of customer quotes runs through all of it, and every answer is checked against the right price. In act 1, Java 2.0 is caught with a rounding bug in the shadow slot, and then the governor proposes each move until Java serves everyone and Python is retired. In act 2 the module comes inside the app by the same steps, until the separate Java service is retired too. In act 3 (story 2) a stream of checked account reports joins the quotes, and the planner finds a cheaper way to value an account, proved beside the published recipe before it is published. You approve each proposal by pressing Enter.
+If you want to see the whole story before doing it step by step, run the tour. A steady stream of customer quotes runs through all of it, and every answer is checked against the right price. In act 1, Java 1.0 is caught with a rounding bug in the shadow slot, and then the governor proposes each move until Java serves everyone and Python is retired. In act 2 the module comes inside the app by the same steps, until the separate Java service is retired too. In act 3 (story 2) a stream of checked account reports joins the quotes, and the planner finds a cheaper way to value an account, proved beside the published recipe before it is published. You approve each proposal by pressing Enter.
 
 ```bash
 ./demo tour
@@ -53,34 +53,34 @@ Here is part of a real run (acts 1 and 2 captured on 2026-12-08, act 3 and the s
 
 ```text
   Customers were answered by: Python 1.0 served 100% (2398)
-  Checks: 2399 answers from Python 1.0 were compared with Java 2.0 service. 819 disagreed.
+  Checks: 2399 answers from Python 1.0 were compared with Java 1.0 service. 819 disagreed.
 
-  Java 2.0 got 819 prices wrong. No customer saw them, because only Python's answers
+  Java 1.0 got 819 prices wrong. No customer saw them, because only Python's answers
   were sent back.
   Here's one, asked directly: 732.98 GBP is exactly 916.225 USD, half a penny.
-    Python 1.0 says 916.22   Java 2.0 says 916.23
+    Python 1.0 says 916.22   Java 1.0 says 916.23
 ```
 
 From there the governor proposes each move, and nothing changes until you approve it:
 
 ```text
-  The governor proposes: accept Java 2.1: let it answer 1 customer in 10, still checked against Python
+  The governor proposes: accept Java 1.1: let it answer 1 customer in 10, still checked against Python
   Why: The shadow has matched the champion on enough consecutive calls. Let it serve a
   small share.
   Evidence: 2634 consecutive matches, 0 mismatches (rule needs 1000)
   (approved: --no-pause approves every proposal)
   Approved, applied and recorded.
   Sending 1500 more customer quotes ... done
-  Customers were answered by: Python 1.0 served 89% (2671), Java 2.1 service served 11% (333)
-  Checks: 333 answers from Java 2.1 service were compared with Python 1.0. All of them matched.
+  Customers were answered by: Python 1.0 served 89% (2671), Java 1.1 service served 11% (333)
+  Checks: 333 answers from Java 1.1 service were compared with Python 1.0. All of them matched.
   Quotes so far: 5401 answered, 0 wrong, 0 failed
 ```
 
 In act 2 the module inside the app earns its place against the service the same way:
 
 ```text
-  Customers were answered by: Java 2.1 service served 90% (2717), Java 2.1 inside the app served 10% (292)
-  Checks: 292 answers from Java 2.1 inside the app were compared with Java 2.1 service. All of them matched.
+  Customers were answered by: Java 1.1 service served 90% (2717), Java 1.1 inside the app served 10% (292)
+  Checks: 292 answers from Java 1.1 inside the app were compared with Java 1.1 service. All of them matched.
 ```
 
 In act 3 the planner's recipe is checked against the published one on every report, then published:
@@ -102,8 +102,8 @@ It ends with a summary and the decisions on record:
 What just happened
   You          Who answered customers               What the evidence said
   start        Python serves everyone               the baseline
-  by hand      Python serves; Java 2.0 checked      803 wrong answers caught
-  approved     Python serves; Java 2.1 checked      every answer matched
+  by hand      Python serves; Java 1.0 checked      803 wrong answers caught
+  approved     Python serves; Java 1.1 checked      every answer matched
   approved     Java service 10%, Python 90%         every Java answer matched
   approved     Java service 50%, Python 50%         every Java answer matched
   approved     Java service serves everyone         Python still agrees
@@ -177,14 +177,14 @@ Each stage is a different table. `./demo diff` shows what changes between two st
        address: pkg:amorphic/pricing-calc@1.0?lang=python
        binding: { type: remote, url: http://py-pricing:8000 }
 +    shadow:
-+      address: pkg:amorphic/pricing-calc@2.0?lang=java
++      address: pkg:amorphic/pricing-calc@1.0?lang=java
 +      binding: { type: remote, url: http://java-pricing:8080 }
 ```
 
-**The planted bug.** Java 2.0 rounds half up; the Python incumbent rounds half to even. They agree on almost everything, but not on amounts that land exactly on half a penny, when the digit before the 5 is even. For example, 10.02 GBP × 1.25 is 12.525 USD: Python says 12.52, Java 2.0 says 12.53. The fix in 2.1 is one line:
+**The planted bug.** Java 1.0 rounds half up; the Python incumbent rounds half to even. They agree on almost everything, but not on amounts that land exactly on half a penny, when the digit before the 5 is even. For example, 10.02 GBP × 1.25 is 12.525 USD: Python says 12.52, Java 1.0 says 12.53. The fix in 2.1 is one line:
 
 ```bash
-git diff pricing-calc-java/v2.0 pricing-calc-java/v2.1 -- pricing-calc-java/pricing-calc-core/src/main
+git diff pricing-calc-java/v1.0 pricing-calc-java/v1.1 -- pricing-calc-java/pricing-calc-core/src/main
 ```
 
 ```diff
@@ -192,7 +192,7 @@ git diff pricing-calc-java/v2.0 pricing-calc-java/v2.1 -- pricing-calc-java/pric
 +    static final RoundingMode ROUNDING = RoundingMode.HALF_EVEN;
 ```
 
-The 2.0 build passes its own tests, because the shared test cases (the "golden vectors") don't include an even-digit half penny. That's deliberate: it's how a real port would slip through.
+The Java 1.0 build passes its own tests, because the shared test cases (the "golden vectors") don't include an even-digit half penny. That's deliberate: it's how a real port would slip through.
 
 ## Part 1: Move the call by hand
 
@@ -223,9 +223,9 @@ Every answer says which address served it and how it was bound. Python serves ev
 
 ### Stage 1: Shadow, and the bug is caught
 
-![Stage 1: Java v2.0 is shadowed and caught disagreeing on rounding](articles/images/storyboard/stage-1-shadow.svg)
+![Stage 1: Java 1.0 is shadowed and caught disagreeing on rounding](articles/images/storyboard/stage-1-shadow.svg)
 
-Java 2.0 arrives, but nobody trusts it yet. It becomes the **shadow**: every call also goes to Java in the background and the two answers are compared. Customers still only get Python's answer.
+Java 1.0 arrives, but nobody trusts it yet. It becomes the **shadow**: every call also goes to Java in the background and the two answers are compared. Customers still only get Python's answer.
 
 ```bash
 ./demo stage 1
@@ -233,7 +233,7 @@ Java 2.0 arrives, but nobody trusts it yet. It becomes the **shadow**: every cal
 
 ```text
 Applied without restart: generation 2
-  champion=pkg:amorphic/pricing-calc@1.0?lang=python (remote), shadow=pkg:amorphic/pricing-calc@2.0?lang=java (remote)
+  champion=pkg:amorphic/pricing-calc@1.0?lang=python (remote), shadow=pkg:amorphic/pricing-calc@1.0?lang=java (remote)
 
 Stage 1 is up. Running: app py-pricing java-pricing
 ```
@@ -254,13 +254,13 @@ Then ask the **gate**, which passes only after 1,000 matches in a row with no mi
 
 ```text
 Comparisons since last reset (need >= 1000 consecutive matches, 0 mismatches):
-  pkg:amorphic/pricing-calc@1.0?lang=python  vs  pkg:amorphic/pricing-calc@2.0?lang=java
+  pkg:amorphic/pricing-calc@1.0?lang=python  vs  pkg:amorphic/pricing-calc@1.0?lang=java
     total 1200  matches 823  mismatches 377  consecutive 2
 GATE FAIL
   last mismatch: 0.02 GBP->USD  served 0.02  shadow 0.03  (request traffic-1794325742-1198)
 ```
 
-**This failure is the demo working.** Java 2.0 passed its build, but live comparison caught it disagreeing on 377 of 1,200 calls, and no customer saw a wrong answer. Every comparison is also an evidence log line (`./demo logs app`).
+**This failure is the demo working.** Java 1.0 passed its build, but live comparison caught it disagreeing on 377 of 1,200 calls, and no customer saw a wrong answer. Every comparison is also an evidence log line (`./demo logs app`).
 
 In the original run the caught case was 732.98 GBP, which is exactly 916.225 USD. That input became `RoundingRegressionTest` in version 2.1, and a new golden vector, so the lesson is now part of the build.
 
@@ -288,7 +288,7 @@ The same bug reaches an account report. Value the sample account, which holds 73
 }
 ```
 
-The customer gets Python's conversions, and the cash needed none. Java 2.0 was asked too, in the background, and the app worked out what the account would have been worth on its answers. That total was never sent; it is in the evidence:
+The customer gets Python's conversions, and the cash needed none. Java 1.0 was asked too, in the background, and the app worked out what the account would have been worth on its answers. That total was never sent; it is in the evidence:
 
 ```bash
 curl -s localhost:8080/evidence | jq -c '.outcomes[] | select(.outcome == "pkg:outcome/account-value@1.0") | {served: .lastMismatch.served.amount, shadow: .lastMismatch.shadow.amount}'
@@ -300,9 +300,9 @@ curl -s localhost:8080/evidence | jq -c '.outcomes[] | select(.outcome == "pkg:o
 
 ### Stage 1b: Fix
 
-![Stage 1b: Java v2.1 earns evidence in shadow](articles/images/storyboard/stage-1b-fix.svg)
+![Stage 1b: Java 1.1 earns evidence in shadow](articles/images/storyboard/stage-1b-fix.svg)
 
-Version 2.1 replaces 2.0 in the shadow slot. It's a new address, so its evidence starts from zero.
+Java 1.1 replaces Java 1.0 in the shadow slot. It's a new address, so its evidence starts from zero.
 
 ```bash
 ./demo stage 1b
@@ -317,7 +317,7 @@ Version 2.1 replaces 2.0 in the shadow slot. It's a new address, so its evidence
 ```
 
 ```text
-  pkg:amorphic/pricing-calc@1.0?lang=python  vs  pkg:amorphic/pricing-calc@2.1?lang=java
+  pkg:amorphic/pricing-calc@1.0?lang=python  vs  pkg:amorphic/pricing-calc@1.1?lang=java
     total 1200  matches 1200  mismatches 0  consecutive 1200
 GATE PASS
 ```
@@ -345,7 +345,7 @@ At 10%, only about one call in ten is compared, so use a lower bar:
 ```
 
 ```text
-  pkg:amorphic/pricing-calc@2.1?lang=java  vs  pkg:amorphic/pricing-calc@1.0?lang=python
+  pkg:amorphic/pricing-calc@1.1?lang=java  vs  pkg:amorphic/pricing-calc@1.0?lang=python
     total 140  matches 140  mismatches 0  consecutive 140
 GATE PASS
 ```
@@ -365,7 +365,7 @@ Then raise it to half of all calls, with the full bar:
 ```
 
 ```text
-  pkg:amorphic/pricing-calc@2.1?lang=java  vs  pkg:amorphic/pricing-calc@1.0?lang=python
+  pkg:amorphic/pricing-calc@1.1?lang=java  vs  pkg:amorphic/pricing-calc@1.0?lang=python
     total 1273  matches 1273  mismatches 0  consecutive 1273
 GATE PASS
 ```
@@ -383,7 +383,7 @@ The roles flip: Java becomes the champion, and Python becomes its shadow. The co
 -      address: pkg:amorphic/pricing-calc@1.0?lang=python
 -      binding: { type: remote, url: http://py-pricing:8000 }
 -    canary:
-       address: pkg:amorphic/pricing-calc@2.1?lang=java
+       address: pkg:amorphic/pricing-calc@1.1?lang=java
        binding: { type: remote, url: http://java-pricing:8080 }
 -      weight: 50
 +    shadow:
@@ -430,7 +430,7 @@ Stage 3b is up. Running: app java-pricing
   "generation": 7,
   "served": [
     {
-      "address": "pkg:amorphic/pricing-calc@2.1?lang=java",
+      "address": "pkg:amorphic/pricing-calc@1.1?lang=java",
       "binding": "remote",
       "total": 200
     }
@@ -453,10 +453,10 @@ The Java logic was built as a plain library, so the app can be redeployed with i
 
 ```diff
      champion:
-       address: pkg:amorphic/pricing-calc@2.1?lang=java
+       address: pkg:amorphic/pricing-calc@1.1?lang=java
        binding: { type: remote, url: http://java-pricing:8080 }
 +    shadow:
-+      address: pkg:amorphic/pricing-calc@2.1?lang=java
++      address: pkg:amorphic/pricing-calc@1.1?lang=java
 +      binding: { type: local }
 ```
 
@@ -478,7 +478,7 @@ This is the one stage change that needs a redeploy: a running app can't load cod
 ```json
 {
   "instances": {
-    "served": "java-pricing-v2.1",
+    "served": "java-pricing-v1.1",
     "shadow": "demo-app-foldin/pricing-calc"
   },
   "total": 1200,
@@ -486,7 +486,7 @@ This is the one stage change that needs a redeploy: a running app can't load cod
 }
 ```
 
-The same version, 2.1, compared with itself in two places: the service (`java-pricing-v2.1`) and the module inside the app (`demo-app-foldin/pricing-calc`). `./demo gate` passes.
+The same version, 1.1, compared with itself in two places: the service (`java-pricing-v1.1`) and the module inside the app (`demo-app-foldin/pricing-calc`). `./demo gate` passes.
 
 ### Stage 4b: The module answers a share
 
@@ -497,14 +497,14 @@ The same version, 2.1, compared with itself in two places: the service (`java-pr
 ```diff
 -    shadow:
 +    canary:
-       address: pkg:amorphic/pricing-calc@2.1?lang=java
+       address: pkg:amorphic/pricing-calc@1.1?lang=java
        binding: { type: local }
 +      weight: 10
 ```
 
 ```text
 Applied without restart: generation 2
-  champion=pkg:amorphic/pricing-calc@2.1?lang=java (remote), canary=pkg:amorphic/pricing-calc@2.1?lang=java (local) weight=10%
+  champion=pkg:amorphic/pricing-calc@1.1?lang=java (remote), canary=pkg:amorphic/pricing-calc@1.1?lang=java (local) weight=10%
 ```
 
 ```bash
@@ -516,7 +516,7 @@ Applied without restart: generation 2
 ```
 
 ```text
-  pkg:amorphic/pricing-calc@2.1?lang=java  vs  pkg:amorphic/pricing-calc@2.1?lang=java
+  pkg:amorphic/pricing-calc@1.1?lang=java  vs  pkg:amorphic/pricing-calc@1.1?lang=java
     total 163  matches 163  mismatches 0  consecutive 163
 GATE PASS
 ```
@@ -531,7 +531,7 @@ As in stage 2, only the canary's calls are compared, hence the lower bar. `./dem
 
 ```text
 Applied without restart: generation 3
-  champion=pkg:amorphic/pricing-calc@2.1?lang=java (local), shadow=pkg:amorphic/pricing-calc@2.1?lang=java (remote)
+  champion=pkg:amorphic/pricing-calc@1.1?lang=java (local), shadow=pkg:amorphic/pricing-calc@1.1?lang=java (remote)
 ```
 
 The module serves everyone, and the service checks it. After `./demo traffic`, `./demo gate` passes with 1200 of 1200.
@@ -547,13 +547,13 @@ The module serves everyone, and the service checks it. After `./demo traffic`, `
 ```diff
        binding: { type: local }
 -    shadow:
--      address: pkg:amorphic/pricing-calc@2.1?lang=java
+-      address: pkg:amorphic/pricing-calc@1.1?lang=java
 -      binding: { type: remote, url: http://java-pricing:8080 }
 ```
 
 ```text
 Applied without restart: generation 4
-  champion=pkg:amorphic/pricing-calc@2.1?lang=java (local)
+  champion=pkg:amorphic/pricing-calc@1.1?lang=java (local)
 Stage 4 is up. Running: app
 ```
 
@@ -565,7 +565,7 @@ Stage 4 is up. Running: app
 {
   "amount": "916.22",
   "currency": "USD",
-  "servedBy": "pkg:amorphic/pricing-calc@2.1?lang=java",
+  "servedBy": "pkg:amorphic/pricing-calc@1.1?lang=java",
   "binding": "local",
   "outcome": "pkg:outcome/quote@1.0",
   "requestId": "0a4d2325-7756-4272-8e6c-d6b049b89301"
@@ -581,14 +581,14 @@ The account report runs the same three steps, now with every conversion inside t
 ```
 
 ```text
-{"total":"2216.22","positions":[{"name":"Pounds","value":"916.22","convertedBy":"pkg:amorphic/pricing-calc@2.1?lang=java"},{"name":"Euros","value":"1050.00","convertedBy":"pkg:amorphic/pricing-calc@2.1?lang=java"},{"name":"Cash","value":"250.00","convertedBy":null}]}
+{"total":"2216.22","positions":[{"name":"Pounds","value":"916.22","convertedBy":"pkg:amorphic/pricing-calc@1.1?lang=java"},{"name":"Euros","value":"1050.00","convertedBy":"pkg:amorphic/pricing-calc@1.1?lang=java"},{"name":"Cash","value":"250.00","convertedBy":null}]}
 ```
 
 ## Part 2: Let the governor propose
 
 In Part 1 you read the gate and chose each next table. Now the **governor** does the reading. It looks at what the **inventory** observes (the live table, each address's `/health`, and the evidence), applies a rule table, and proposes the next address table. **It never applies anything on its own: you approve every move.**
 
-The rules are in `governor-rules.yaml`, tried in order. Start again from stage 1. That stage stays manual: 2.0 is withdrawn in the catalogue, so the governor would never propose it.
+The rules are in `governor-rules.yaml`, tried in order. Start again from stage 1. That stage stays manual: Java 1.0 is withdrawn in the catalogue, so the governor would never propose it.
 
 ```bash
 ./demo down
@@ -619,8 +619,8 @@ Proposed change:
        address: pkg:amorphic/pricing-calc@1.0?lang=python
        binding: { type: remote, url: http://py-pricing:8000 }
      shadow:
--      address: pkg:amorphic/pricing-calc@2.0?lang=java
-+      address: pkg:amorphic/pricing-calc@2.1?lang=java
+-      address: pkg:amorphic/pricing-calc@1.0?lang=java
++      address: pkg:amorphic/pricing-calc@1.1?lang=java
        binding: { type: remote, url: http://java-pricing:8080 }
 
 Nothing changes until a human approves it:  ./demo approve g1-replace-withdrawn-shadow
@@ -679,7 +679,7 @@ Keep going. The canary steps need more traffic, because only canary calls are co
 | `./demo traffic --requests 1500` | `raise-canary` | 141 consecutive matches (needs 100) | stage 2 at 50% |
 | `./demo traffic --requests 2500` | `promote` | 1267 consecutive matches (needs 1000) | stage 3 |
 | `./demo traffic` | `deprecate` | 1200 consecutive matches (needs 1000) | stage 3b; Python is stopped |
-| `./demo traffic --requests 200` | `shadow-in-process` | no gate: nothing newer is catalogued, and 2.1 may run in-process | stage 4a; the app is redeployed with the module inside |
+| `./demo traffic --requests 200` | `shadow-in-process` | no gate: nothing newer is catalogued, and 1.1 may run in-process | stage 4a; the app is redeployed with the module inside |
 | `./demo traffic` | `in-process-to-canary` | 2626 consecutive matches (needs 1000) | stage 4b, the module serves 10% |
 | `./demo traffic --requests 1500` | `raise-canary` | 314 consecutive matches (needs 100) | stage 4b at 50% |
 | `./demo traffic --requests 2500` | `promote` | 2645 consecutive matches (needs 1000) | stage 4c; the service checks the module |
@@ -745,7 +745,7 @@ And then there's nothing left to do:
 
 ```text
 No proposal
-  no rule applies (pricing-calc: champion pkg:amorphic/pricing-calc@2.1?lang=java local: folded in, nothing further to propose)
+  no rule applies (pricing-calc: champion pkg:amorphic/pricing-calc@1.1?lang=java local: folded in, nothing further to propose)
 ```
 
 Every proposal in Part 2 was exactly the stage file you applied by hand in Part 1. The tests check that byte for byte.
@@ -803,7 +803,7 @@ Inventory: READY  (generation 2, table from tooling: catalogue remote, inventory
 
 Routing and health:
   champion pkg:amorphic/pricing-calc@1.0?lang=python  remote  UP (5 ms)
-  shadow   pkg:amorphic/pricing-calc@2.1?lang=java  remote  UP (8 ms)
+  shadow   pkg:amorphic/pricing-calc@1.1?lang=java  remote  UP (8 ms)
   champion pkg:amorphic/catalogue@0.1?lang=java  remote  UP (6 ms)
   champion pkg:amorphic/inventory@0.1?lang=java  remote  UP (6 ms)
   champion pkg:amorphic/governor@0.1?lang=java  remote  UP (10 ms)
@@ -878,7 +878,7 @@ Inventory: NOT READY  (generation 4, table from tooling: catalogue local, invent
 
 Routing and health:
   champion pkg:amorphic/pricing-calc@1.0?lang=python  remote  UP (1 ms)
-  canary   pkg:amorphic/pricing-calc@2.1?lang=java  remote 10%  DOWN: cannot connect (nothing answered the connection)
+  canary   pkg:amorphic/pricing-calc@1.1?lang=java  remote 10%  DOWN: cannot connect (nothing answered the connection)
 ```
 
 ```bash
@@ -887,7 +887,7 @@ Routing and health:
 
 ```text
 Waiting: the governor won't propose yet
-  - pkg:amorphic/pricing-calc@2.1?lang=java (canary, http://java-pricing:8080) is not answering /health: cannot connect (nothing answered the connection)
+  - pkg:amorphic/pricing-calc@1.1?lang=java (canary, http://java-pricing:8080) is not answering /health: cannot connect (nothing answered the connection)
 ```
 
 The governor won't move anything while the system isn't ready. `docker compose start java-pricing` brings it back.
@@ -937,7 +937,7 @@ Waiting: the governor won't propose yet
   - rule shadow-to-canary needs 5000 consecutive matches; 1200 so far
 ```
 
-Put it back with `mv governor-rules.yaml.bak governor-rules.yaml` (or `git checkout governor-rules.yaml`). The catalogue is read the same way, on every look. If you add a change at the end of the running copy, `.run/records/catalogue.yaml`, that takes 2.0's withdrawal away (`entry: pkg:amorphic/pricing-calc@2.0?lang=java` with `lifecycle: {}`) and propose from stage 1, the governor no longer replaces 2.0. It holds instead, because the versions disagree, and lists the mismatches. Put it back by adding another change that withdraws it again: a running catalogue refuses an edit that removes a change (`./demo down` starts again from `catalogue.yaml`).
+Put it back with `mv governor-rules.yaml.bak governor-rules.yaml` (or `git checkout governor-rules.yaml`). The catalogue is read the same way, on every look. If you add a change at the end of the running copy, `.run/records/catalogue.yaml`, that takes Java 1.0's withdrawal away (`entry: pkg:amorphic/pricing-calc@1.0?lang=java` with `lifecycle: {}`) and propose from stage 1, the governor no longer replaces Java 1.0. It holds instead, because the versions disagree, and lists the mismatches. Put it back by adding another change that withdraws it again: a running catalogue refuses an edit that removes a change (`./demo down` starts again from `catalogue.yaml`).
 
 **Ask for a fold-in the running app can't do.** Go to stage 3b and push the stage 4 table by hand:
 
@@ -982,7 +982,7 @@ That is 17 conversion calls, plus loading the positions and adding them up: 19 c
 Planning account-value, over catalogue version 38 and what is running now:
   have:    account (pkg:schema/account@1.0), currency (pkg:schema/currency@1.0 is target)
   want:    pkg:schema/amount@1.0 is total
-  running: pkg:amorphic/batch-convert@1.0?lang=java, pkg:amorphic/catalogue@0.1?lang=java, pkg:amorphic/governor@0.1?lang=java, pkg:amorphic/inventory@0.1?lang=java, pkg:amorphic/positions@1.0?lang=java, pkg:amorphic/pricing-calc@2.1?lang=java, pkg:amorphic/sum@1.0?lang=java
+  running: pkg:amorphic/batch-convert@1.0?lang=java, pkg:amorphic/catalogue@0.1?lang=java, pkg:amorphic/governor@0.1?lang=java, pkg:amorphic/inventory@0.1?lang=java, pkg:amorphic/positions@1.0?lang=java, pkg:amorphic/pricing-calc@1.1?lang=java, pkg:amorphic/sum@1.0?lang=java
 
 Plan pkg:plan/account-value?hash=17a9f53f753d…, 3 step(s):
   1. pkg:amorphic/positions@1.0?lang=java
@@ -1074,7 +1074,7 @@ The same total, from 3 calls. The app's code didn't change: it asks for `account
       result:    pkg:catalogue/published at version 39
 ```
 
-The planner can plan a quote too (`./demo plan quote`), but its plan is one call to `pricing-calc`, the same as the published recipe, so there is nothing to gain by publishing it. The workshop's other entry, `pricing-calc@2.2`, is planned and not built, which is why the inventory lists it as PLANNED. To widen a workshop recipe by hand before stage 4, while the governor is still busy with `pricing-calc`: `./demo widen account-value@1.1 shadow`.
+The planner can plan a quote too (`./demo plan quote`), but its plan is one call to `pricing-calc`, the same as the published recipe, so there is nothing to gain by publishing it. The workshop's other entry, `pricing-calc@1.2`, is planned and not built, which is why the inventory lists it as PLANNED. To widen a workshop recipe by hand before stage 4, while the governor is still busy with `pricing-calc`: `./demo widen account-value@1.1 shadow`.
 
 ## Clean up
 
@@ -1087,7 +1087,7 @@ This stops every container and forgets the active stage. The built images stay, 
 ## If something goes wrong
 
 - **A port is already in use.** Stop whatever uses 8080, 8000 or 8090 (and 8100 or 8110 for Part 3), or run `./demo down` if it's an old demo run.
-- **"git tag 'pricing-calc-java/v2.0' not found".** Fetch the tags: `git fetch --tags`.
+- **"git tag 'pricing-calc-java/v1.0' not found".** Fetch the tags: `git fetch --tags`.
 - **"app did not become healthy".** Look at `./demo logs app`. On a first run, a slow image build can also cause this; run the same command again.
 - **The governor keeps waiting.** It says why. Usually the table is new and needs traffic (`./demo traffic`), or a canary gate needs more compared calls (use `--requests 1500` or `2500`).
 - **Anything else.** `./demo status` shows the active stage, its table and the running containers.

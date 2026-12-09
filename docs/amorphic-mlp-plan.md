@@ -21,7 +21,7 @@ Handover plan for building a minimal, runnable demo of an "amorphic" system. A c
 
 | Work | State |
 |---|---|
-| Stages 0 to 4, with the planted bug, the fix and regression test (tags `pricing-calc-java/v2.0`, `v2.1`) and the captured demo run | Done |
+| Stages 0 to 4, with the planted bug, the fix and regression test (tags `pricing-calc-java/v1.0`, `v1.1`) and the captured demo run | Done |
 | Governor phase 1: hot reload. Address tables apply live; each table is a new evidence generation | Done |
 | Governor phase 2: catalogue and inventory, observed through `/health` | Done |
 | Governor phase 3: the governor proposes each move from 1b to 4 and a human approves it | Done |
@@ -45,7 +45,7 @@ All six live in this monorepo as top-level directories. The Java projects (prici
 - Java 21, Gradle Kotlin DSL.
 - Module `pricing-calc-core` is a plain library with no Spring and no web layer. It defines `PricingCalc` behaviour and holds the same rate table. The demo app uses it as a Gradle project dependency (`:pricing-calc-core`), so no `mavenLocal()` publishing is needed.
 - Module `pricing-calc-service` is a thin Spring Boot REST wrapper over `core` that exposes the same `/convert` and `/health` contract as the Python service. It has a Dockerfile.
-- **Planted bug (v2.0):** the core uses `setScale(2, RoundingMode.HALF_UP)`. The fix (v2.1) changes this to `RoundingMode.HALF_EVEN` and adds a **regression test** in `pricing-calc-core`. The test is built from the mismatch that shadow comparison caught (the "last mismatch example" in `/evidence`): same input, Python's answer as the expected value. It fails against v2.0 and passes against v2.1, so the bug can't come back silently. Keep both as git tags, `pricing-calc-java/v2.0` and `pricing-calc-java/v2.1` (prefixed because a monorepo has one tag namespace), so the demo can replay the bug.
+- **Planted bug (Java 1.0):** the core uses `setScale(2, RoundingMode.HALF_UP)`. The fix (Java 1.1) changes this to `RoundingMode.HALF_EVEN` and adds a **regression test** in `pricing-calc-core`. The test is built from the mismatch that shadow comparison caught (the "last mismatch example" in `/evidence`): same input, Python's answer as the expected value. It fails against Java 1.0 and passes against Java 1.1, so the bug can't come back silently. Keep both as git tags, `pricing-calc-java/v1.0` and `pricing-calc-java/v1.1` (prefixed because a monorepo has one tag namespace), so the demo can replay the bug.
 - Contract tests run the shared golden vectors (see `amorphic-demo-env`) against both the core and the service.
 
 ### 3. `amorphic-demo-app`: the calling application
@@ -63,16 +63,16 @@ All six live in this monorepo as top-level directories. The Java projects (prici
 - **Fold-in packaging:** `pricing-calc-core` is an **optional** dependency, included only when built with `-PfoldIn=true` (otherwise it is `compileOnly`, so the app compiles against it but does not ship it). Without the flag, a `local` binding fails fast at startup with a clear error. This way stage 4 is a real rebuild that changes the deployment shape. *(Open decision: the alternative is to always include the jar and make fold-in a pure binding flip. The default here is the rebuild.)*
 
 ### 4. `amorphic-demo-env`: orchestration, stages and demo script
-- `demo`: one command that drives every stage. `./demo stage <id>` renders that stage's address table, starts only the containers the stage needs, builds the Java image from its git tag (`pricing-calc-java/v2.0` or `v2.1`, so one checkout can replay the bug), and switches the app's routing without a restart. Only folding core in or out rebuilds the app. `./demo apply <file>` pushes any table to the running app. It also has `diff`, `quote`, `traffic`, `evidence`, `gate`, `status`, `logs` and `down`. Demo stages are run with this command, not by checking out different commits. `./demo diff <a> <b>` shows the governor's change as a few lines of YAML.
+- `demo`: one command that drives every stage. `./demo stage <id>` renders that stage's address table, starts only the containers the stage needs, builds the Java image from its git tag (`pricing-calc-java/v1.0` or `v1.1`, so one checkout can replay the bug), and switches the app's routing without a restart. Only folding core in or out rebuilds the app. `./demo apply <file>` pushes any table to the running app. It also has `diff`, `quote`, `traffic`, `evidence`, `gate`, `status`, `logs` and `down`. Demo stages are run with this command, not by checking out different commits. `./demo diff <a> <b>` shows the governor's change as a few lines of YAML.
 - `compose.yaml`: one compose file for all stages; `demo` selects the services.
 - `addresses/stage-0.yaml`, `stage-1.yaml`, `stage-1b.yaml`, `stage-2.yaml`, `stage-3.yaml`, `stage-3b.yaml`, `stage-4.yaml`: one address table per stage in the table below. They contain no comments, so a diff between stages shows only the real change.
-- `golden/vectors.json`: shared input/expected-output cases, consumed by the contract tests in `pricing-calc-py` and `pricing-calc-java`. **The golden set starts incomplete on purpose.** Its first version has `.xx5` cases, but only ones with an odd digit before the 5, where both rounding rules agree. So v2.0 passes its own build, the way a real port would, and the bug reaches stage 1. The case shadow catches is added to the golden set in v2.1, alongside the regression test, so live evidence feeds back into the contract.
+- `golden/vectors.json`: shared input/expected-output cases, consumed by the contract tests in `pricing-calc-py` and `pricing-calc-java`. **The golden set starts incomplete on purpose.** Its first version has `.xx5` cases, but only ones with an odd digit before the 5, where both rounding rules agree. So Java 1.0 passes its own build, the way a real port would, and the bug reaches stage 1. The case shadow catches is added to the golden set in Java 1.1, alongside the regression test, so live evidence feeds back into the contract.
 - `scripts/traffic.sh`: steady request load with a configurable share of edge-case inputs, read from `traffic/edge-inputs.txt`. That list is kept separate from the golden vectors because it represents real-world traffic.
 - `scripts/gate.sh`: queries `/evidence` and passes only if consecutive matches ≥ N (default 1000) and there are 0 mismatches since the last reset. Each applied address table is a new evidence generation, and that is the reset. Comparisons still running from the previous table are dropped rather than counted. This script is the governor's evidence gate.
 - `README.md`: a step-by-step live demo script with the expected output at each stage, and the `/evidence` JSON shape the gate relies on.
 
 ### 5. `amorphic-systems/inventory-core` and `inventory-service`: catalogue and inventory (governor phase 2)
-- `amorphic-demo-env/catalogue.yaml`: static, in git, edited by hand. Lists every version of every capability (`kind: capability`, e.g. pricing-calc) and of the tooling (`kind: tooling`: catalogue, inventory, governor), where it may run (`remote`, `local`, `file`), its service URL, an optional `withdrawn` reason, and an optional `planned` note for anything not built yet. 2.0 is marked withdrawn. The inventory and governor may run `local` or `remote`. The inventory reports where unrouted tooling actually runs.
+- `amorphic-demo-env/catalogue.yaml`: static, in git, edited by hand. Lists every version of every capability (`kind: capability`, e.g. pricing-calc) and of the tooling (`kind: tooling`: catalogue, inventory, governor), where it may run (`remote`, `local`, `file`), its service URL, an optional `withdrawn` reason, and an optional `planned` note for anything not built yet. Java 1.0 is marked withdrawn. The inventory and governor may run `local` or `remote`. The inventory reports where unrouted tooling actually runs.
 - `inventory-core`: plain-Java library (no Spring) so it can run in-process or behind its own service later. Its `Inventory` interface is remote-shaped: `observe(timeout)` returns a value, `Observed(snapshot)` or `Unavailable(reason)`, never an exception or shared state.
 - Each observation reads the live address table, probes `GET /health` on every remote address in it (in parallel, within the deadline), reads `/evidence`, and checks the result against the catalogue. Nothing is stored.
 - **Ready** = every remote address answers `/health`, the evidence generation matches the live table's, and there are at least N evidence records (default 100). **Problems** (a withdrawn version routed, a binding the catalogue doesn't allow, an address not in the catalogue) are reported but don't affect readiness.
@@ -85,7 +85,7 @@ All six live in this monorepo as top-level directories. The Java projects (prici
 - It proposes only when the inventory is ready, so after every move it waits for the inventory to rebuild. A proposal records the rule, the reason, the evidence, and the live and proposed tables in the stage-file layout.
 - **A human approves every proposal.** Approval is refused if the table has changed since the proposal. Bringing the module in-process comes back as `NeedsRebuild`, and `./demo approve` redeploys the app with it. Every decision (an approval, or a table applied by hand) is recorded with who made it, the rule, the reason and the evidence, in `.run/records/decisions.jsonl` (`GET /decisions`, `./demo decisions`).
 - It never proposes a change to the governor's or inventory's own entries (checked on proposal and again before applying). Those are human-only, via `./demo apply`.
-- Stage 1 stays manual: 2.0 is withdrawn in the catalogue, so the governor never proposes it.
+- Stage 1 stays manual: Java 1.0 is withdrawn in the catalogue, so the governor never proposes it.
 - The governor proposes tables; it doesn't run containers. `./demo approve` starts what a proposal routes to (waiting for `/health`) before approving, and stops what it no longer uses afterwards.
 - The address table routes it (phase 4): `local` (or no entry) runs it in the demo app; `remote` calls `governor-service`, which reads the app's `/inventory` (routed in turn) and sends approved tables to `/admin/address-table`. The call sites, `/governor/...`, don't change. `RemoteGovernor` is the client, and `GovernorHttp` defines the shapes both sides use.
 - Only a human moves the tooling (`./demo tooling local|remote [inventory|governor]`). Stage files hold only pricing-calc, and `./demo` adds the current tooling entries to every table it applies.
@@ -95,15 +95,15 @@ All six live in this monorepo as top-level directories. The Java projects (prici
 | Stage | Champion | Shadow / Canary | Running containers | Exit criterion |
 |---|---|---|---|---|
 | 0 Baseline | `pricing-calc@1.0?lang=python` (remote) | none | app, py | quotes work |
-| 1 Shadow | python (remote) | shadow: `pricing-calc@2.0?lang=java` (remote) | app, py, java | **gate fails**: mismatches on `.xx5` cases are visible in `/evidence` |
-| 1b Fix | python (remote) | shadow: `@2.1?lang=java` (remote) | app, py, java | regression test for the caught mismatch passes in the build; gate passes |
-| 2 Canary | python (remote) | canary: java @2.1, weight 10% → 50% (python compared on canary calls) | app, py, java | gate still passes with Java serving (at 10% with a lower bar, e.g. `./demo gate 100`, since only canary calls are compared) |
-| 3 Promote | java @2.1 (remote) | shadow: `pricing-calc@1.0?lang=python` (remote) | app, py, java | gate passes with roles reversed (java served, python compared) |
-| 3b Deprecate | java @2.1 (remote) | none | app, java (py scaled to 0) | quotes still correct; python stopped; `/evidence` shows no shadow |
-| 4a In-process shadow | java @2.1 (remote) | shadow: `@2.1?lang=java` binding **local** | app (redeployed with core), java | gate passes: the module inside the app matches the service |
-| 4b In-process canary | java @2.1 (remote) | canary: `@2.1` **local**, weight 10% → 50% (service compared on canary calls) | app, java | gate still passes with the module serving |
-| 4c In-process champion | `@2.1` **local** | shadow: `@2.1?lang=java` (remote) | app, java | gate passes with roles reversed |
-| 4 Retire the service | `@2.1?lang=java` binding **local** | none | app only | java service stopped; quotes still correct; evidence shows `local` binding |
+| 1 Shadow | python (remote) | shadow: `pricing-calc@1.0?lang=java` (remote) | app, py, java | **gate fails**: mismatches on `.xx5` cases are visible in `/evidence` |
+| 1b Fix | python (remote) | shadow: `@1.1?lang=java` (remote) | app, py, java | regression test for the caught mismatch passes in the build; gate passes |
+| 2 Canary | python (remote) | canary: java @1.1, weight 10% → 50% (python compared on canary calls) | app, py, java | gate still passes with Java serving (at 10% with a lower bar, e.g. `./demo gate 100`, since only canary calls are compared) |
+| 3 Promote | java @1.1 (remote) | shadow: `pricing-calc@1.0?lang=python` (remote) | app, py, java | gate passes with roles reversed (java served, python compared) |
+| 3b Deprecate | java @1.1 (remote) | none | app, java (py scaled to 0) | quotes still correct; python stopped; `/evidence` shows no shadow |
+| 4a In-process shadow | java @1.1 (remote) | shadow: `@1.1?lang=java` binding **local** | app (redeployed with core), java | gate passes: the module inside the app matches the service |
+| 4b In-process canary | java @1.1 (remote) | canary: `@1.1` **local**, weight 10% → 50% (service compared on canary calls) | app, java | gate still passes with the module serving |
+| 4c In-process champion | `@1.1` **local** | shadow: `@1.1?lang=java` (remote) | app, java | gate passes with roles reversed |
+| 4 Retire the service | `@1.1?lang=java` binding **local** | none | app only | java service stopped; quotes still correct; evidence shows `local` binding |
 
 Example address table (stage 1):
 
@@ -114,7 +114,7 @@ capabilities:
       address: pkg:amorphic/pricing-calc@1.0?lang=python
       binding: { type: remote, url: http://py-pricing:8000 }
     shadow:
-      address: pkg:amorphic/pricing-calc@2.0?lang=java
+      address: pkg:amorphic/pricing-calc@1.0?lang=java
       binding: { type: remote, url: http://java-pricing:8080 }
 ```
 
@@ -127,7 +127,7 @@ capabilities:
       address: pkg:amorphic/pricing-calc@1.0?lang=python
       binding: { type: remote, url: http://py-pricing:8000 }
     canary:
-      address: pkg:amorphic/pricing-calc@2.1?lang=java
+      address: pkg:amorphic/pricing-calc@1.1?lang=java
       binding: { type: remote, url: http://java-pricing:8080 }
       weight: 10
 ```
@@ -138,7 +138,7 @@ Stage 3 (roles reversed; 3b is the same table with the `shadow` block removed):
 capabilities:
   pricing-calc:
     champion:
-      address: pkg:amorphic/pricing-calc@2.1?lang=java
+      address: pkg:amorphic/pricing-calc@1.1?lang=java
       binding: { type: remote, url: http://java-pricing:8080 }
     shadow:
       address: pkg:amorphic/pricing-calc@1.0?lang=python
@@ -151,7 +151,7 @@ Stage 4:
 capabilities:
   pricing-calc:
     champion:
-      address: pkg:amorphic/pricing-calc@2.1?lang=java
+      address: pkg:amorphic/pricing-calc@1.1?lang=java
       binding: { type: local }
 ```
 
@@ -160,8 +160,8 @@ capabilities:
 1. `amorphic-demo-env/golden/vectors.json`. Agree the contract and edge cases first.
 2. `pricing-calc-py` with tests against the golden vectors.
 3. `amorphic-demo-app` with a remote-only resolver, then stage 0 in compose.
-4. `pricing-calc-java` core and service at v2.0 (with the bug). Tag `pricing-calc-java/v2.0`.
-5. Shadow comparison, evidence log, `/evidence` and `gate.sh`. Run stage 1 and capture the mismatch from `/evidence`. Write v2.1: the HALF_EVEN fix plus a regression test from that mismatch. Tag `pricing-calc-java/v2.1`, then run stage 1b.
+4. `pricing-calc-java` core and service at 1.0 (with the bug). Tag `pricing-calc-java/v1.0`.
+5. Shadow comparison, evidence log, `/evidence` and `gate.sh`. Run stage 1 and capture the mismatch from `/evidence`. Write 1.1: the HALF_EVEN fix plus a regression test from that mismatch. Tag `pricing-calc-java/v1.1`, then run stage 1b.
 6. Canary weighting. Then stages 2, 3 and 3b.
 7. Local binding plus the `foldIn` build flag. Then stage 4.
 8. The README demo script, with expected output captured for each stage.

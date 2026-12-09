@@ -9,7 +9,7 @@ The outputs below were captured from a real run on 2026-11-06. Request IDs, time
 ## Prerequisites
 
 - Docker with Compose v2, `curl`, `jq`.
-- The git tags `pricing-calc-java/v2.0` and `pricing-calc-java/v2.1`. `./demo` builds each Java image with the core (the rounding) from its tag and the service shell from the current commit (`REBUILD=1` forces a rebuild), so the working tree never has to change to replay the bug.
+- The git tags `pricing-calc-java/v1.0` and `pricing-calc-java/v1.1`. `./demo` builds each Java image with the core (the rounding) from its tag and the service shell from the current commit (`REBUILD=1` forces a rebuild), so the working tree never has to change to replay the bug.
 
 ## Rates and edge cases
 
@@ -19,13 +19,13 @@ The outputs below were captured from a real run on 2026-11-06. Request IDs, time
 | EUR→USD | 1.05 |
 | GBP→EUR | 1.19 |
 
-Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 USD. When the digit before the 5 is even, HALF_EVEN (Python) rounds down to 12.52, while HALF_UP (Java v2.0) rounds up to 12.53. `traffic/edge-inputs.txt` lists such inputs, and `./demo traffic` mixes them in (20% by default). Random amounts hit the case too: about 1 in 8 GBP→USD amounts does.
+Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 USD. When the digit before the 5 is even, HALF_EVEN (Python) rounds down to 12.52, while HALF_UP (Java 1.0) rounds up to 12.53. `traffic/edge-inputs.txt` lists such inputs, and `./demo traffic` mixes them in (20% by default). Random amounts hit the case too: about 1 in 8 GBP→USD amounts does.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `./demo tour [--no-pause]` | Story 1 in about ten minutes, narrated in plain words, under a steady stream of checked quotes. You have taken charge of an app whose pricing is a Python service. Act 1: Java 2.0's bug is caught in shadow, then the governor proposes each move until Java serves alone and Python is retired. Act 2: the module comes inside the app the same way (redeploy as a local shadow, canary, champion, retire the service). You approve each proposal with Enter (`--no-pause` approves them all), and it ends with the decisions recorded. The full output goes to `.run/tour.log`. |
+| `./demo tour [--no-pause]` | Story 1 in about ten minutes, narrated in plain words, under a steady stream of checked quotes. You have taken charge of an app whose pricing is a Python service. Act 1: Java 1.0's bug is caught in shadow, then the governor proposes each move until Java serves alone and Python is retired. Act 2: the module comes inside the app the same way (redeploy as a local shadow, canary, champion, retire the service). You approve each proposal with Enter (`--no-pause` approves them all), and it ends with the decisions recorded. The full output goes to `.run/tour.log`. |
 | `./demo stage <id> [--weight N]` | Bring up a stage: start the services it routes to and wait for their `/health` and for `/meta` to report the identity they were deployed with, print the address-table change, switch the app's routing **without a restart**, then stop services the new routing no longer uses. Only folding core in (stages 4a to 4) or out rebuilds the app. Every applied table starts a new evidence generation. |
 | `./demo apply <file>` | Push any address table to the running app. Routing only: it doesn't start or stop containers. A table the app can't honour is rejected and the current routing stays live. |
 | `./demo diff <from> <to>` | Show what the governor changes between two stages. |
@@ -73,7 +73,7 @@ Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 U
 
 ```text
 Comparisons since last reset (need >= 1000 consecutive matches, 0 mismatches):
-  pkg:amorphic/pricing-calc@1.0?lang=python  vs  pkg:amorphic/pricing-calc@2.0?lang=java
+  pkg:amorphic/pricing-calc@1.0?lang=python  vs  pkg:amorphic/pricing-calc@1.0?lang=java
     total 1200  matches 860  mismatches 340  consecutive 1
 GATE FAIL
   last mismatch: 732.98 GBP->USD  served 916.22  shadow 916.23  (request traffic-1793973261-1199)
@@ -82,10 +82,10 @@ GATE FAIL
 Customers only ever got Python's answers. The caught input wasn't one of the hand-picked edge cases: 732.98 was an ordinary random amount (× 1.25 = 916.225). The evidence log line for that call (`./demo logs app`):
 
 ```json
-{"timestamp":"2026-11-06T13:54:43.135433423Z","requestId":"traffic-1793973261-1199","input":{"amount":"732.98","from":"GBP","to":"USD"},"address_served":"pkg:amorphic/pricing-calc@1.0?lang=python","binding_served":"remote","role_served":"champion","address_shadow":"pkg:amorphic/pricing-calc@2.0?lang=java","served_value":"916.22","shadow_value":"916.23","match":false}
+{"timestamp":"2026-11-06T13:54:43.135433423Z","requestId":"traffic-1793973261-1199","input":{"amount":"732.98","from":"GBP","to":"USD"},"address_served":"pkg:amorphic/pricing-calc@1.0?lang=python","binding_served":"remote","role_served":"champion","address_shadow":"pkg:amorphic/pricing-calc@1.0?lang=java","served_value":"916.22","shadow_value":"916.23","match":false}
 ```
 
-This input became `RoundingRegressionTest` in v2.1, and a new case in `golden/vectors.json`.
+This input became `RoundingRegressionTest` in Java 1.1, and a new case in `golden/vectors.json`.
 
 ### Stage 1b: Fix
 
@@ -97,12 +97,12 @@ This input became `RoundingRegressionTest` in v2.1, and a new case in `golden/ve
 
 ```diff
      shadow:
--      address: pkg:amorphic/pricing-calc@2.0?lang=java
-+      address: pkg:amorphic/pricing-calc@2.1?lang=java
+-      address: pkg:amorphic/pricing-calc@1.0?lang=java
++      address: pkg:amorphic/pricing-calc@1.1?lang=java
 ```
 
 ```text
-  pkg:amorphic/pricing-calc@1.0?lang=python  vs  pkg:amorphic/pricing-calc@2.1?lang=java
+  pkg:amorphic/pricing-calc@1.0?lang=python  vs  pkg:amorphic/pricing-calc@1.1?lang=java
     total 1200  matches 1200  mismatches 0  consecutive 1200
 GATE PASS
 ```
@@ -118,7 +118,7 @@ At 10% only about one call in ten is served by Java and compared, so the gate ru
 ```
 
 ```text
-  pkg:amorphic/pricing-calc@2.1?lang=java  vs  pkg:amorphic/pricing-calc@1.0?lang=python
+  pkg:amorphic/pricing-calc@1.1?lang=java  vs  pkg:amorphic/pricing-calc@1.0?lang=python
     total 129  matches 129  mismatches 0  consecutive 129
 GATE PASS
 ```
@@ -132,7 +132,7 @@ Then raise the weight and use the full bar:
 ```
 
 ```text
-  pkg:amorphic/pricing-calc@2.1?lang=java  vs  pkg:amorphic/pricing-calc@1.0?lang=python
+  pkg:amorphic/pricing-calc@1.1?lang=java  vs  pkg:amorphic/pricing-calc@1.0?lang=python
     total 1198  matches 1198  mismatches 0  consecutive 1198
 GATE PASS
 ```
@@ -152,7 +152,7 @@ GATE PASS
 -      address: pkg:amorphic/pricing-calc@1.0?lang=python
 -      binding: { type: remote, url: http://py-pricing:8000 }
 -    canary:
-       address: pkg:amorphic/pricing-calc@2.1?lang=java
+       address: pkg:amorphic/pricing-calc@1.1?lang=java
        binding: { type: remote, url: http://java-pricing:8080 }
 -      weight: 50
 +    shadow:
@@ -161,7 +161,7 @@ GATE PASS
 ```
 
 ```text
-  pkg:amorphic/pricing-calc@2.1?lang=java  vs  pkg:amorphic/pricing-calc@1.0?lang=python
+  pkg:amorphic/pricing-calc@1.1?lang=java  vs  pkg:amorphic/pricing-calc@1.0?lang=python
     total 1200  matches 1200  mismatches 0  consecutive 1200
 GATE PASS
 ```
@@ -175,7 +175,7 @@ GATE PASS
 ```
 
 ```json
-{"served":[{"address":"pkg:amorphic/pricing-calc@2.1?lang=java","binding":"remote","total":200}],"comparisons":[]}
+{"served":[{"address":"pkg:amorphic/pricing-calc@1.1?lang=java","binding":"remote","total":200}],"comparisons":[]}
 ```
 
 Only `app` and `java-pricing` are running. `./demo gate` reports that nothing is being compared, which is expected here.
@@ -193,12 +193,12 @@ Folding in earns its way like any other move. Stage 4a redeploys the app with pr
 ```text
 Rebuilding the app with pricing-calc-core folded in (a binding change can't add code to a running app)
 Stage 4a is up. Running: app java-pricing
-  pkg:amorphic/pricing-calc@2.1?lang=java  vs  pkg:amorphic/pricing-calc@2.1?lang=java
+  pkg:amorphic/pricing-calc@1.1?lang=java  vs  pkg:amorphic/pricing-calc@1.1?lang=java
     total 1200  matches 1200  mismatches 0  consecutive 1200
 GATE PASS
 ```
 
-The evidence's `instances` tell the two apart: `java-pricing-v2.1` (the service) and `demo-app-foldin/pricing-calc` (the module inside the app). At 4b, `./demo gate 100` passed with 163 canary calls compared at 10%; at 4c, 1200 of 1200 (captured 2026-12-08).
+The evidence's `instances` tell the two apart: `java-pricing-v1.1` (the service) and `demo-app-foldin/pricing-calc` (the module inside the app). At 4b, `./demo gate 100` passed with 163 canary calls compared at 10%; at 4c, 1200 of 1200 (captured 2026-12-08).
 
 ### Stage 4: the service is retired
 
@@ -210,16 +210,16 @@ The evidence's `instances` tell the two apart: `java-pricing-v2.1` (the service)
 
 ```diff
 -    shadow:
--      address: pkg:amorphic/pricing-calc@2.1?lang=java
+-      address: pkg:amorphic/pricing-calc@1.1?lang=java
 -      binding: { type: remote, url: http://java-pricing:8080 }
 ```
 
 ```json
-{"amount":"916.22","servedBy":"pkg:amorphic/pricing-calc@2.1?lang=java","binding":"local"}
+{"amount":"916.22","servedBy":"pkg:amorphic/pricing-calc@1.1?lang=java","binding":"local"}
 ```
 
 ```json
-{"served":[{"address":"pkg:amorphic/pricing-calc@2.1?lang=java","binding":"local","total":202}],"comparisons":[]}
+{"served":[{"address":"pkg:amorphic/pricing-calc@1.1?lang=java","binding":"local","total":202}],"comparisons":[]}
 ```
 
 Only `app` (image `amorphic/demo-app:foldin`) is running. The app built without fold-in refuses the stage 4 table (or 4a, 4b or 4c) at startup:
@@ -229,7 +229,7 @@ APPLICATION FAILED TO START
 
 Description:
 
-address pkg:amorphic/pricing-calc@2.1?lang=java has a local binding, but pricing-calc-core is not in this build. Rebuild the app with -PfoldIn=true (./demo stage 4 does this).
+address pkg:amorphic/pricing-calc@1.1?lang=java has a local binding, but pricing-calc-core is not in this build. Rebuild the app with -PfoldIn=true (./demo stage 4 does this).
 ```
 
 Going back works too: `./demo stage 3b` after stage 4 puts the remote binding back, rebuilding the app without core. Moves between 4a, 4b, 4c and 4 are live.
@@ -258,8 +258,8 @@ The one stage change that can't be made live is bringing the module in (stage 4a
 ```text
 $ ./demo apply addresses/stage-4.yaml
 The app rejected the table (HTTP 400):
-  address pkg:amorphic/pricing-calc@2.1?lang=java has a local binding, but pricing-calc-core is not in this build. Rebuild the app with -PfoldIn=true (./demo stage 4 does this).
-Still live (generation 7): champion=pkg:amorphic/pricing-calc@2.1?lang=java (remote)
+  address pkg:amorphic/pricing-calc@1.1?lang=java has a local binding, but pricing-calc-core is not in this build. Rebuild the app with -PfoldIn=true (./demo stage 4 does this).
+Still live (generation 7): champion=pkg:amorphic/pricing-calc@1.1?lang=java (remote)
 ```
 
 `./demo stage 4` then says why it rebuilds:
@@ -288,7 +288,7 @@ There is no authentication on these; security is out of scope for the MLP.
 
 It compares what it finds with **`catalogue.yaml`**, the hand-edited log of every version and where it may run, and reports **ready** or **not ready**, with the reasons.
 
-The catalogue lists two kinds of entry. **Capabilities** do the business work and are routed by the address table: pricing-calc 1.0, 2.0 (withdrawn) and 2.1. **Tooling** runs the system itself: the catalogue (this file), the inventory, and the governor. The address table can route the inventory and governor too (see [Where the tooling runs](#where-the-tooling-runs)), and then the inventory reports them like any routed address. With no entry they run in-process in the app, and the inventory says so. The catalogue is a file.
+The catalogue lists two kinds of entry. **Capabilities** do the business work and are routed by the address table: pricing-calc 1.0 in Python, and 1.0 (withdrawn) and 1.1 in Java. **Tooling** runs the system itself: the catalogue (this file), the inventory, and the governor. The address table can route the inventory and governor too (see [Where the tooling runs](#where-the-tooling-runs)), and then the inventory reports them like any routed address. With no entry they run in-process in the app, and the inventory says so. The catalogue is a file.
 
 **Ready** means all three of these are true:
 
@@ -312,24 +312,24 @@ Two reasons for checking this way rather than asking Docker. First, it works the
 
 Captured in phase 2, and three lines have changed since. The governor's tooling line read `PLANNED` until phase 3; it is shown below as it reads now. Since phase 4 the inventory and governor lines add "(no address-table entry, so the default)", and the catalogue is read from `/env/catalogue.yaml`.
 
-Stage 1, after 150 calls. Ready, and it flags 2.0 because the catalogue marks it withdrawn:
+Stage 1, after 150 calls. Ready, and it flags Java 1.0 because the catalogue marks it withdrawn:
 
 ```text
 Inventory: READY  (generation 2, table from stage-1.yaml)
 
 Routing and health:
   champion pkg:amorphic/pricing-calc@1.0?lang=python  remote  UP (1 ms)
-  shadow   pkg:amorphic/pricing-calc@2.0?lang=java  remote  UP (1 ms)
+  shadow   pkg:amorphic/pricing-calc@1.0?lang=java  remote  UP (1 ms)
 
 Evidence: 150 calls served in generation 2 (ready needs 100)
 
 Problems (reported, not acted on):
-  - pkg:amorphic/pricing-calc@2.0?lang=java is routed as shadow but is withdrawn: Rounds HALF_UP; shadow caught it disagreeing with 1.0 in stage 1. Replaced by 2.1.
+  - pkg:amorphic/pricing-calc@1.0?lang=java is routed as shadow but is withdrawn: Rounds HALF_UP; shadow caught it disagreeing with Python 1.0 in stage 1. Replaced by 1.1.
 
 Catalogue, capabilities:
   pkg:amorphic/pricing-calc@1.0?lang=python  routed as champion
-  pkg:amorphic/pricing-calc@2.0?lang=java  WITHDRAWN, but still routed as shadow
-  pkg:amorphic/pricing-calc@2.1?lang=java  not routed
+  pkg:amorphic/pricing-calc@1.0?lang=java  WITHDRAWN, but still routed as shadow
+  pkg:amorphic/pricing-calc@1.1?lang=java  not routed
 
 Catalogue, tooling:
   pkg:amorphic/catalogue@1.0?lang=yaml  file /catalogue/catalogue.yaml
@@ -341,9 +341,9 @@ Stage 3b with the Java service stopped by hand (`docker compose stop java-pricin
 
 ```text
 Inventory: NOT READY  (generation 1, table from /config/addresses.yaml)
-  champion pkg:amorphic/pricing-calc@2.1?lang=java  remote  DOWN: unreachable: connection refused or host not found
+  champion pkg:amorphic/pricing-calc@1.1?lang=java  remote  DOWN: unreachable: connection refused or host not found
 Not ready because:
-  - pkg:amorphic/pricing-calc@2.1?lang=java (champion, http://java-pricing:8080) is not answering /health: unreachable: connection refused or host not found
+  - pkg:amorphic/pricing-calc@1.1?lang=java (champion, http://java-pricing:8080) is not answering /health: unreachable: connection refused or host not found
 ```
 
 About 2 seconds after the service is started again, it shows `UP` again. The app keeps DNS answers for 5 seconds, and failed lookups for 1 second, so a restarted container is seen quickly.
@@ -354,7 +354,7 @@ Stage 4, folded in. Nothing to probe:
 Inventory: READY  (generation 1, table from /config/addresses.yaml)
 
 Routing and health:
-  champion pkg:amorphic/pricing-calc@2.1?lang=java  local  IN PROCESS
+  champion pkg:amorphic/pricing-calc@1.1?lang=java  local  IN PROCESS
 
 Evidence: 150 calls served in generation 1 (ready needs 100)
 ```
@@ -391,7 +391,7 @@ The rules are tried in order and the first match wins. Each rule names a *situat
 
 Two things only a human does:
 
-- **Stage 1.** 2.0 is withdrawn in the catalogue, so the governor never proposes it. The planted bug is shown by hand with `./demo stage 1`, and the governor takes over from there.
+- **Stage 1.** Java 1.0 is withdrawn in the catalogue, so the governor never proposes it. The planted bug is shown by hand with `./demo stage 1`, and the governor takes over from there.
 - **The governor's and inventory's own entries.** The governor may never propose a change to either; every proposal is checked, and checked again before it is applied. Only a human can change them, with `./demo tooling` or `./demo apply`.
 
 ### Captured run (2026-11-10)
@@ -420,8 +420,8 @@ Proposed change:
        address: pkg:amorphic/pricing-calc@1.0?lang=python
        binding: { type: remote, url: http://py-pricing:8000 }
      shadow:
--      address: pkg:amorphic/pricing-calc@2.0?lang=java
-+      address: pkg:amorphic/pricing-calc@2.1?lang=java
+-      address: pkg:amorphic/pricing-calc@1.0?lang=java
++      address: pkg:amorphic/pricing-calc@1.1?lang=java
        binding: { type: remote, url: http://java-pricing:8080 }
 
 Nothing changes until a human approves it:  ./demo approve g1-replace-withdrawn-shadow
@@ -435,7 +435,7 @@ Applied without restart: generation 2
 Now running: app py-pricing java-pricing  (stage 1b)
 ```
 
-The approval brought Java up as `amorphic/pricing-calc-java:v2.1` before switching the routing. Each later step went the same way:
+The approval brought Java up as `amorphic/pricing-calc-java:v1.1` before switching the routing. Each later step went the same way:
 
 | From | Proposal | Evidence behind it | Approved to |
 |---|---|---|---|
@@ -486,7 +486,7 @@ After stage 4:
 
 ```text
 No proposal
-  no rule applies (pricing-calc: champion pkg:amorphic/pricing-calc@2.1?lang=java local: folded in, nothing further to propose)
+  no rule applies (pricing-calc: champion pkg:amorphic/pricing-calc@1.1?lang=java local: folded in, nothing further to propose)
 ```
 
 ### Governor endpoints
@@ -526,7 +526,7 @@ $ ./demo tooling remote
 Address table change (1b -> tooling: inventory remote, governor remote):
 @@ -6,3 +6,11 @@
      shadow:
-       address: pkg:amorphic/pricing-calc@2.1?lang=java
+       address: pkg:amorphic/pricing-calc@1.1?lang=java
        binding: { type: remote, url: http://java-pricing:8080 }
 +  inventory:
 +    champion:
@@ -549,7 +549,7 @@ Inventory: READY  (generation 2, table from tooling: inventory remote, governor 
 
 Routing and health:
   champion pkg:amorphic/pricing-calc@1.0?lang=python  remote  UP (3 ms)
-  shadow   pkg:amorphic/pricing-calc@2.1?lang=java  remote  UP (3 ms)
+  shadow   pkg:amorphic/pricing-calc@1.1?lang=java  remote  UP (3 ms)
   champion pkg:amorphic/inventory@0.1?lang=java  remote  UP (4 ms)
   champion pkg:amorphic/governor@0.1?lang=java  remote  UP (5 ms)
 ```
@@ -571,7 +571,7 @@ Then `./demo tooling local governor`, `./demo stage 3b`, and an approved fold-in
 Inventory: READY  (generation 1, table from /config/addresses.yaml)
 
 Routing and health:
-  champion pkg:amorphic/pricing-calc@2.1?lang=java  local  IN PROCESS
+  champion pkg:amorphic/pricing-calc@1.1?lang=java  local  IN PROCESS
   champion pkg:amorphic/inventory@0.1?lang=java  remote  UP (6 ms)
   champion pkg:amorphic/governor@0.1?lang=java  local  IN PROCESS
 ```
@@ -582,14 +582,14 @@ Routing and health:
 
 Everything asks the catalogue what exists: routing (which versions there are, where each may run, how it is reached), the composer (each outcome's recipe), the inventory and the governor. The catalogue is a part like the inventory and governor (spec 05): it has an address, `pkg:amorphic/catalogue@0.1?lang=java`, and an address-table entry, `local` (in-process in the app, the default) or `remote` (the catalogue service). `catalogue.yaml` is its store.
 
-- **A log of changes.** `catalogue.yaml` is a list of changes, in order. A change names an entry by its address and sets some of its **aspects**: where a version may run (`placement`), how it is reached (`access`), its `contract`, who may have it (`visibility`), whether it is withdrawn (`lifecycle`); a capability's `about`, an outcome's `recipe`, a schema's `content`. Changes are numbered from 1, and the catalogue's **version is the number of the last change**, so "version 28" means "as of change 28", and the file reads as the catalogue's history: `pricing-calc@2.0` is added near the top and withdrawn further down, with the reason.
+- **A log of changes.** `catalogue.yaml` is a list of changes, in order. A change names an entry by its address and sets some of its **aspects**: where a version may run (`placement`), how it is reached (`access`), its `contract`, who may have it (`visibility`), whether it is withdrawn (`lifecycle`); a capability's `about`, an outcome's `recipe`, a schema's `content`. Changes are numbered from 1, and the catalogue's **version is the number of the last change**, so "version 28" means "as of change 28", and the file reads as the catalogue's history: `pricing-calc@1.0` is added near the top and withdrawn further down, with the reason.
 - **The model is in the catalogue too.** Which aspects each sort of entry may have is itself an entry, a model (`pkg:model/version@1.0`), and each aspect's schema is a schema entry; every change is checked against them. They come built in, and a change can add a schema and a later model naming a new aspect, so the catalogue can say something new about its entries without new code.
 - **Readers ask, and keep the answers.** A reader asks the catalogue a lookup: an address at any rung, who is asking and what for ("the recipe for `pkg:outcome/quote`, to serve"). The catalogue answers with the entries that match and that the caller may see, and its choice. The app keeps each answer in its cache (`CatalogueCache`), so a quote doesn't wait on the catalogue once its recipe has been asked for. Every answer carries the catalogue's version. A lookup can ask for only some aspects: routing asks only for a version's `access`. The inventory, the governor and the planner need everything, so they read the listing (every capability and its versions); the handshake reads the policy (`accept-undeclared`). The inventory and governor services read the listing from the app's `GET /catalogue`, so all three agree on the version.
 - **Changes are announced, naming what changed.** The catalogue checks its file every second. When changes are added, it sends a change event to its subscribers naming the addresses that changed, and the app marks only the answers those touch (a new version counts against the ranges that would now include it). They are asked again when next wanted. Every 5 seconds the app also renews its subscription, and the reply carries the current version, so a lost event or a restarted catalogue is put right within one renewal.
 - **Append only.** Add a change at the end; never edit or remove an earlier one. To stop using a version, add a change that withdraws it. An edit that alters or removes an earlier change, that changes a published contract or a schema's file in place, or that can't be read is refused: the catalogue keeps serving what it had, sends no event, and reports the problem until the file is put right. When the catalogue became a part, its old address (`catalogue@1.0?lang=yaml`) was withdrawn, not removed.
 - **If it can't be reached**, the app carries on with the answers it holds and marks its cache stale. Quotes and reports keep working; the inventory isn't ready until the catalogue answers again.
 
-- **A second catalogue: the workshop.** `catalogue.yaml` is the published catalogue (`pkg:catalogue/published`): what is in it may be routed and offered. `workshop.yaml` is a private one (`pkg:catalogue/workshop`) where new versions and recipes are tried first, with the same rules (a log, append only, the same models). The published catalogue has an entry for the workshop with a `link`: it covers `pkg:amorphic/pricing-calc` and every outcome, for the caller `planner` (to serve or anything else), and for anyone asking only to compare (`uses: [shadow]`). When a lookup like that comes, the answer carries a referral, and the app asks the workshop too and puts the answers together, choosing again over both. Anyone asking to serve gets the published answer alone, so nothing in the workshop ever answers a caller. Tooling (the inventory, the governor) is always referred, so the inventory lists the workshop's planned `pricing-calc@2.2`, marked "(from pkg:catalogue/workshop)". The link names the workshop, not where it runs: the app knows that (in-process, for now). The app subscribes to every catalogue it reads from, so a change to the workshop reaches it like any other.
+- **A second catalogue: the workshop.** `catalogue.yaml` is the published catalogue (`pkg:catalogue/published`): what is in it may be routed and offered. `workshop.yaml` is a private one (`pkg:catalogue/workshop`) where new versions and recipes are tried first, with the same rules (a log, append only, the same models). The published catalogue has an entry for the workshop with a `link`: it covers `pkg:amorphic/pricing-calc` and every outcome, for the caller `planner` (to serve or anything else), and for anyone asking only to compare (`uses: [shadow]`). When a lookup like that comes, the answer carries a referral, and the app asks the workshop too and puts the answers together, choosing again over both. Anyone asking to serve gets the published answer alone, so nothing in the workshop ever answers a caller. Tooling (the inventory, the governor) is always referred, so the inventory lists the workshop's planned `pricing-calc@1.2`, marked "(from pkg:catalogue/workshop)". The link names the workshop, not where it runs: the app knows that (in-process, for now). The app subscribes to every catalogue it reads from, so a change to the workshop reaches it like any other.
 - **The planner writes to the workshop.** `./demo plan quote` asks the planner for a plan for a problem in `problems.yaml` (what is held, what is wanted, in the terms of the contracts `pricing-calc`'s versions now carry), over the catalogue and what is running. It turns the plan into a recipe and adds it to the workshop as the next version of the outcome (`pkg:outcome/quote@1.1`), visible only to the planner and naming its plan. Only the planner and the governor may add to the workshop, and only the governor to the published catalogue, on a human's approval. An addition is checked by the same rules as a hand edit, and the same plan again adds nothing. Because both catalogues are written to, the app and the catalogue service work on copies, `.run/records/workshop.yaml` and `.run/records/catalogue.yaml` (with its `schemas/`), made when a stage first comes up and kept until `./demo down`. Edit those copies by hand to see a change reach the app.
 
 - **A workshop recipe runs in shadow.** The planner's recipe starts private to it. Widening it to shadow is a change appended to the workshop setting `visibility: { stage: shadow }`: the governor proposes it (below), or `./demo widen quote@1.1 shadow` makes it by hand. From then on, for every quote the composer asks for the outcome twice, to serve and to compare (callers ask for `pkg:outcome/quote@1.*`, a major). To serve it gets the published `quote@1.0`; to compare, the link refers it to the workshop too, and it gets `quote@1.1`. Once 1.0 has answered, 1.1 runs in the background on the same input, as a plan of its own (its own request and topology, naming its plan), and its result is counted against the answer the caller got, never returned.
@@ -637,13 +637,13 @@ $ ./demo plan quote
 Planning quote, over catalogue version 32 and what is running now:
   have:    amount (pkg:schema/amount@1.0), from (pkg:schema/currency@1.0 is source), to (pkg:schema/currency@1.0 is target)
   want:    pkg:schema/amount@1.0 is converted
-  running: pkg:amorphic/catalogue@0.1?lang=java, pkg:amorphic/governor@0.1?lang=java, pkg:amorphic/inventory@0.1?lang=java, pkg:amorphic/positions@1.0?lang=java, pkg:amorphic/pricing-calc@2.1?lang=java, pkg:amorphic/sum@1.0?lang=java
+  running: pkg:amorphic/catalogue@0.1?lang=java, pkg:amorphic/governor@0.1?lang=java, pkg:amorphic/inventory@0.1?lang=java, pkg:amorphic/positions@1.0?lang=java, pkg:amorphic/pricing-calc@1.1?lang=java, pkg:amorphic/sum@1.0?lang=java
 
-Plan pkg:plan/quote?hash=77beb81c133e97455919…, 1 step(s):
-  1. pkg:amorphic/pricing-calc@2.1?lang=java
+Plan pkg:plan/quote?hash=9f3b5521d0eee19f3e12…, 1 step(s):
+  1. pkg:amorphic/pricing-calc@1.1?lang=java
 
 Added to the workshop (now at version 3) as pkg:outcome/quote@1.1, visible only to the planner (private to planner):
-  step pricing-calc: asks for pkg:amorphic/pricing-calc@2.*?lang=java (the plan chose pkg:amorphic/pricing-calc@2.1?lang=java), sent amount = input.amount, from = input.from, to = input.to
+  step pricing-calc: asks for pkg:amorphic/pricing-calc@1.*?lang=java (the plan chose pkg:amorphic/pricing-calc@1.1?lang=java), sent amount = input.amount, from = input.from, to = input.to
 ```
 
 Asked again, it found the same plan and said `Already in the workshop as pkg:outcome/quote@1.1; nothing added`. `./demo quote 100` still answered 125.00 USD from the published recipe. The inventory showed:
@@ -652,10 +652,10 @@ Asked again, it found the same plan and said `Already in the workshop as pkg:out
 Catalogue cache: version 32, in-process, from catalogue.yaml, up to date
   also read pkg:catalogue/workshop at version 3 (by referral)
 ...
-  pkg:amorphic/pricing-calc@2.2?lang=java  PLANNED (after 2.1 has run as champion for a while)  (from pkg:catalogue/workshop)
+  pkg:amorphic/pricing-calc@1.2?lang=java  PLANNED (after 1.1 has run as champion for a while)  (from pkg:catalogue/workshop)
 ```
 
-At stage 1, where Python 1.0 and Java 2.1 both run, the planner chose Python 1.0 (every plan is one step, and the planner counts only steps for now), a different plan, and added it as `pkg:outcome/quote@1.2`.
+At stage 1, where Python 1.0 and Java 1.1 both run, the planner chose Python 1.0 (every plan is one step, and the planner counts only steps for now), a different plan, and added it as `pkg:outcome/quote@1.2`.
 
 ### Captured run: the governor publishes the planner's recipe (2026-12-05)
 
@@ -702,7 +702,7 @@ Approving g1-publish-recipe-quote
 Changed pkg:catalogue/published, now at version 33: publish pkg:outcome/quote@1.1 in pkg:catalogue/published for everyone: callers asking for quote@1.* are served it instead of pkg:outcome/quote@1.0
 ```
 
-`.run/records/catalogue.yaml` ended with change 33, `entry: pkg:outcome/quote@1.1` at `visibility: { stage: everyone }` with its plan. The quotes after it were served by the planner's recipe: every call record named `pkg:plan/quote?hash=77beb81c…` (before, the served calls named no plan and the shadow's did). `./demo propose` then had nothing to do.
+`.run/records/catalogue.yaml` ended with change 33, `entry: pkg:outcome/quote@1.1` at `visibility: { stage: everyone }` with its plan. The quotes after it were served by the planner's recipe: every call record named `pkg:plan/quote?hash=9f3b5521…` (before, the served calls named no plan and the shadow's did). `./demo propose` then had nothing to do.
 
 ### Captured run: the planner's recipe in shadow (2026-12-05)
 
@@ -734,9 +734,9 @@ Catalogue cache: version 29, remote at http://catalogue:8080, up to date
 ...
 Catalogue, capabilities:
   pkg:amorphic/pricing-calc@1.0?lang=python  not routed
-  pkg:amorphic/pricing-calc@2.0?lang=java  WITHDRAWN
-  pkg:amorphic/pricing-calc@2.1?lang=java  routed as champion
-  pkg:amorphic/pricing-calc@2.2?lang=java  PLANNED (after 2.1 has run as champion for a while)
+  pkg:amorphic/pricing-calc@1.0?lang=java  WITHDRAWN
+  pkg:amorphic/pricing-calc@1.1?lang=java  routed as champion
+  pkg:amorphic/pricing-calc@1.2?lang=java  PLANNED (after 1.1 has run as champion for a while)
   pkg:amorphic/positions@1.0?lang=java  not routed
   pkg:amorphic/sum@1.0?lang=java  not routed
 ```
@@ -744,16 +744,16 @@ Catalogue, capabilities:
 The catalogue service refers the planner to the workshop, and nobody else:
 
 ```text
-GET http://catalogue:8080/lookup?address=pkg:amorphic/pricing-calc@2.*&caller=planner&use=serve
-  chosen pkg:amorphic/pricing-calc@2.1?lang=java, referrals [pkg:catalogue/workshop]
-GET http://catalogue:8080/lookup?address=pkg:amorphic/pricing-calc@2.*&caller=quote&use=serve
-  chosen pkg:amorphic/pricing-calc@2.1?lang=java, no referrals
+GET http://catalogue:8080/lookup?address=pkg:amorphic/pricing-calc@1.*&caller=planner&use=serve
+  chosen pkg:amorphic/pricing-calc@1.1?lang=java, referrals [pkg:catalogue/workshop]
+GET http://catalogue:8080/lookup?address=pkg:amorphic/pricing-calc@1.*&caller=quote&use=serve
+  chosen pkg:amorphic/pricing-calc@1.1?lang=java, no referrals
 ```
 
-A change added to the workshop (a placement for 2.2) reached the app within a second; its log:
+A change added to the workshop (a placement for 1.2) reached the app within a second; its log:
 
 ```text
-catalogue changed: version 2 -> 3 (pkg:amorphic/pricing-calc@2.2?lang=java); telling 1 subscriber(s)
+catalogue changed: version 2 -> 3 (pkg:amorphic/pricing-calc@1.2?lang=java); telling 1 subscriber(s)
 pkg:catalogue/workshop changed: 2 -> 3; 2 answer(s) to ask again
 ```
 
@@ -768,7 +768,7 @@ $ ./demo inventory
 Inventory: NOT READY  (generation 2, table from tooling: catalogue remote, inventory remote, governor remote)
 
 Routing and health:
-  champion pkg:amorphic/pricing-calc@2.1?lang=java  local  IN PROCESS
+  champion pkg:amorphic/pricing-calc@1.1?lang=java  local  IN PROCESS
   champion pkg:amorphic/catalogue@0.1?lang=java  remote  UP (13 ms)
            answered by catalogue-v0.1
   champion pkg:amorphic/inventory@0.1?lang=java  remote  UP (14 ms)
@@ -853,7 +853,7 @@ $ ./demo report
 }
 ```
 
-On Java 2.0's conversions the account would have been worth a cent more:
+On Java 1.0's conversions the account would have been worth a cent more:
 
 ```console
 $ curl -s localhost:8080/evidence | jq -c '.outcomes[] | select(.outcome == "pkg:outcome/account-value@1.0") | {outcome, mismatches, served: .lastMismatch.served.amount, shadow: .lastMismatch.shadow.amount}'
@@ -867,7 +867,7 @@ $ T=$(curl -s localhost:8080/evidence | jq -r '.outcomes[] | select(.outcome == 
 $ curl -s --get localhost:8080/topology --data-urlencode "address=$T" | jq -c '.roles[] | {step, role, instance: .instance.identity}'
 {"step":"positions","role":"champion","instance":"demo-app-remote/positions"}
 {"step":"convert","role":"champion","instance":"py-pricing-v1.0"}
-{"step":"convert","role":"shadow","instance":"java-pricing-v2.0"}
+{"step":"convert","role":"shadow","instance":"java-pricing-v1.0"}
 {"step":"total","role":"champion","instance":"demo-app-remote/sum"}
 ```
 
@@ -911,10 +911,10 @@ $ T=$(curl -s localhost:8080/evidence | jq -r '.comparisons[0].topology')
 $ curl -s --get localhost:8080/topology --data-urlencode "address=$T" | jq -c '.caller.identity, (.roles[] | {role, instance: .instance.identity})'
 "demo-app-remote"
 {"role":"champion","instance":"py-pricing-v1.0"}
-{"role":"shadow","instance":"java-pricing-v2.0"}
+{"role":"shadow","instance":"java-pricing-v1.0"}
 ```
 
-Stage 1b, with a Java 2.0 container started by hand behind the URL the table gives to 2.1 (`JAVA_VERSION=v2.0 docker compose up -d java-pricing`). The next calls run on a new topology that names 2.0 as the shadow, and applying the table again is refused:
+Stage 1b, with a Java 1.0 container started by hand behind the URL the table gives to 1.1 (`JAVA_VERSION=v1.0 docker compose up -d java-pricing`). The next calls run on a new topology that names Java 1.0 as the shadow, and applying the table again is refused:
 
 ```console
 $ curl -s localhost:8080/evidence | jq -c '.comparisons[] | {topology: .topology[-12:], total, mismatches}'
@@ -922,11 +922,11 @@ $ curl -s localhost:8080/evidence | jq -c '.comparisons[] | {topology: .topology
 {"topology":"bbddec39d1b0","total":3,"mismatches":3}
 $ ./demo apply addresses/stage-1b.yaml
 The app rejected the table (HTTP 400):
-  routed to pkg:amorphic/pricing-calc@2.1?lang=java, but http://java-pricing:8080 is java-pricing-v2.0, which realises pkg:amorphic/pricing-calc@2.0?lang=java
-Still live (generation 1): champion=pkg:amorphic/pricing-calc@1.0?lang=python (remote), shadow=pkg:amorphic/pricing-calc@2.1?lang=java (remote)
+  routed to pkg:amorphic/pricing-calc@1.1?lang=java, but http://java-pricing:8080 is java-pricing-v1.0, which realises pkg:amorphic/pricing-calc@1.0?lang=java
+Still live (generation 1): champion=pkg:amorphic/pricing-calc@1.0?lang=python (remote), shadow=pkg:amorphic/pricing-calc@1.1?lang=java (remote)
 ```
 
-After Java 2.1 was back and the app restarted, both topologies still resolved. The 2.1 one had 1203 calls: 1200 from the tour's stage 1b and 3 from this run (generation 1), because the generation is in each call record, not in the topology.
+After Java 1.1 was back and the app restarted, both topologies still resolved. The 1.1 one had 1203 calls: 1200 from the tour's stage 1b and 3 from this run (generation 1), because the generation is in each call record, not in the topology.
 
 ## `/evidence` shape
 
@@ -941,7 +941,7 @@ After Java 2.1 was back and the app restarted, both topologies still resolved. T
   "comparisons": [
     {
       "served": "pkg:amorphic/pricing-calc@1.0?lang=python",
-      "shadow": "pkg:amorphic/pricing-calc@2.0?lang=java",
+      "shadow": "pkg:amorphic/pricing-calc@1.0?lang=java",
       "total": 1200, "matches": 860, "mismatches": 340, "consecutiveMatches": 1,
       "lastMismatch": {
         "requestId": "traffic-1793973261-1199",
@@ -950,10 +950,10 @@ After Java 2.1 was back and the app restarted, both topologies still resolved. T
         "servedValue": "916.22",
         "shadowValue": "916.23",
         "shadowError": null,
-        "topology": "pkg:topology/quote?hash=db96586a…"
+        "topology": "pkg:topology/quote?hash=918f785a…"
       },
-      "instances": { "served": "py-pricing-v1.0", "shadow": "java-pricing-v2.0" },
-      "topology": "pkg:topology/quote?hash=db96586a…"
+      "instances": { "served": "py-pricing-v1.0", "shadow": "java-pricing-v1.0" },
+      "topology": "pkg:topology/quote?hash=918f785a…"
     }
   ],
   "outcomes": [
@@ -966,7 +966,7 @@ After Java 2.1 was back and the app restarted, both topologies still resolved. T
         "served": { "amount": "2216.22", "currency": "USD" },
         "shadow": { "amount": "2216.23", "currency": "USD" },
         "shadowError": null,
-        "topology": "pkg:topology/account-value?hash=843180f3…"
+        "topology": "pkg:topology/account-value?hash=02e4fb77…"
       }
     }
   ],
