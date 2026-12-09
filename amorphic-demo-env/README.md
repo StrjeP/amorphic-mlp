@@ -594,7 +594,39 @@ Everything asks the catalogue what exists: routing (which versions there are, wh
 
 - **A workshop recipe runs in shadow.** The planner's recipe starts private to it. Widening it to shadow is a change appended to the workshop setting `visibility: { stage: shadow }`: the governor proposes it (below), or `./demo widen quote@1.1 shadow` makes it by hand. From then on, for every quote the composer asks for the outcome twice, to serve and to compare (callers ask for `pkg:outcome/quote@1.*`, a major). To serve it gets the published `quote@1.0`; to compare, the link refers it to the workshop too, and it gets `quote@1.1`. Once 1.0 has answered, 1.1 runs in the background on the same input, as a plan of its own (its own request and topology, naming its plan), and its result is counted against the answer the caller got, never returned.
 
-- **The governor proposes widening and publishing; a human approves each.** Once no version of a capability needs moving, the governor looks at the recipes the planner made in the workshop, each newer than the recipe serving its outcome, with three rules in `governor-rules.yaml`. A recipe still private to the planner: propose widening it to shadow (`shadow-new-recipe`). A recipe in shadow whose results have matched the served recipe's on 100 requests, none differing: propose publishing it (`publish-recipe`). Any differing: hold (`hold-recipe-on-mismatch`). A proposal like this changes a catalogue, not the address table. Approving the widening appends it to the workshop; approving the publication appends the recipe to the published catalogue (where the table puts it: in the app, or on the catalogue service through `POST /changes`) for everyone, and from then on callers asking for `quote@1.*` are served it. Before appending, the governor checks the recipe is still where it was when proposed.
+- **The governor proposes widening and publishing; a human approves each.** Once no version of a capability needs moving, the governor looks at the recipes the planner made in the workshop, each newer than the recipe serving its outcome, with four rules in `governor-rules.yaml`. A recipe still private to the planner: propose widening it to shadow (`shadow-new-recipe`). A recipe in shadow whose results have matched the served recipe's on 100 requests, none differing: propose publishing it (`publish-recipe`), naming the calls a run of each made. Any differing: hold (`hold-recipe-on-mismatch`). Making more calls on average than the served recipe: hold (`hold-costlier-recipe`), however well it matches. A proposal like this changes a catalogue, not the address table. Approving the widening appends it to the workshop; approving the publication appends the recipe to the published catalogue (where the table puts it: in the app, or on the catalogue service through `POST /changes`) for everyone, and from then on callers asking for `quote@1.*` are served it. Before appending, the governor checks the recipe is still where it was when proposed.
+
+### Captured run: story 2, a cheaper account report (2026-12-09)
+
+The account report's hand-written recipe makes one conversion call per holding not in the report's currency. `batch-convert@1.0` converts a list in one call (in-process, once pricing-calc-core is inside the app), and with contracts for it, positions and sum, the planner plans `account-value` in three steps. At stage 4 (before stage 4a the planner answers no plan, naming `batch-convert` as what would make one):
+
+```text
+$ ./demo plan account-value
+Plan pkg:plan/account-value?hash=17a9f53f753d…, 3 step(s):
+  1. pkg:amorphic/positions@1.0?lang=java
+  2. pkg:amorphic/batch-convert@1.0?lang=java
+  3. pkg:amorphic/sum@1.0?lang=java
+
+Added to the workshop (now at version 3) as pkg:outcome/account-value@1.1, visible only to the planner (private to planner):
+  step positions: asks for pkg:amorphic/positions@1.*?lang=java (the plan chose pkg:amorphic/positions@1.0?lang=java), sent account = input.account
+  step batch-convert: asks for pkg:amorphic/batch-convert@1.*?lang=java (the plan chose pkg:amorphic/batch-convert@1.0?lang=java), sent amounts = positions.positions, to = input.currency
+  step sum: asks for pkg:amorphic/sum@1.*?lang=java (the plan chose pkg:amorphic/sum@1.0?lang=java), sent amounts = batch-convert.amounts, currency = batch-convert.currency
+```
+
+After approving `shadow-new-recipe` and valuing `A-2002` (20 holdings, 17 not in dollars) and `A-1001` 60 times each:
+
+```text
+$ ./demo inventory | grep 'outcome pkg'
+  outcome pkg:outcome/account-value@1.0 against the recipe pkg:outcome/account-value@1.1: 120 served, the shadow's result differed in 0; calls per run 11.5, the recipe against it 3.0
+
+$ ./demo propose
+Proposal g1-publish-recipe-account-value
+  rule:      publish-recipe
+  why:       The planner's recipe has matched the published one on enough requests, making no more calls. Publish it, so it serves.
+  evidence:  120 results from pkg:outcome/account-value@1.1 matched pkg:outcome/account-value@1.0's, 0 differed (rule needs 100); pkg:outcome/account-value@1.1 made 3.0 calls a run, pkg:outcome/account-value@1.0 11.5 calls a run
+```
+
+Once approved, `./demo report A-2002` says `"outcome": "pkg:outcome/account-value@1.1"`, the same total (978425.67), and each converted holding `"convertedBy": "pkg:amorphic/batch-convert@1.0?lang=java"`. The guide's Part 5 walks it step by step.
 
 ### Captured run: the planner adds a recipe (2026-12-05)
 
@@ -790,7 +822,7 @@ Lookups are spec 05's pass 2 (sections 9 to 14). Remotely: `GET /lookup?address=
 The app never names what prices its answers. Each endpoint asks for an **outcome** (spec 04): `/quote` asks for `pkg:outcome/quote@1.0`, and `/accounts/{account}/value` asks for `pkg:outcome/account-value@1.0`. The composer finds the outcome's recipe in `catalogue.yaml`, chooses a route for every step once, and runs the steps in order:
 
 - **quote:** one step, `convert` (pricing-calc).
-- **account-value:** three steps. `positions` loads what the account holds (from `accounts.yaml`), `convert` runs once for each position, and `total` adds them up (`sum`). A position already in the report's currency passes through with no call.
+- **account-value:** three steps. `positions` loads what the account holds (from `accounts.yaml`), `convert` runs once for each position, and `total` adds them up (`sum`). A position already in the report's currency passes through with no call. In story 2 the planner's `account-value@1.1` replaces the fan-out with one `batch-convert` call. The report lists each position's value and what converted it from whichever step gives them, so it works with either recipe.
 
 pricing-calc is routed by the stage's address table as before, so shadow, canary and fold-in all apply to every conversion. At the canary stage a report's conversions all go the same way: the choice is made once per plan. Positions and sum always run inside the app.
 
@@ -944,7 +976,7 @@ After Java 2.1 was back and the app restarted, both topologies still resolved. T
 
 Each comparison is counted per pair of instances (`instances`): the exact instances compared, not just their addresses, so a service swapped behind the same URL is counted apart. A quote and an account report compared on the same two instances count together, because the evidence is about the instances, whichever plan they served. `topology` is the latest topology the pair was compared on, which `/topology?address=` resolves.
 
-`outcomes` counts each outcome whose plan had a comparison: the result the caller got (`served`) against what it would have been on the compared answers (`shadow`). The gate reads only `comparisons`.
+`outcomes` counts each outcome whose plan had a comparison: the result the caller got (`served`) against what it would have been on the compared answers (`shadow`). The gate reads only `comparisons`. Where a newer recipe ran beside the served one (`against`), `cost` gives the average `calls` and `ms` of a run of each (`served`, `against`), over the `runs` where both answered. Calls are exact; time is a guide only, since the recipe beside runs in the background after the served one has answered.
 
 `departures` counts runs of a recipe made by the planner (see `docs/planner-plan.md`) whose step was served by another version than the plan chose: each entry has `plan`, `outcome`, `step`, `planned`, `resolved`, `role`, `total` and the latest `topology`. The demo's recipes are written by hand, so it stays empty in the tour.
 

@@ -1,5 +1,7 @@
 package dev.amorphic.composer;
 
+import java.time.Duration;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.amorphic.access.Reply;
 import dev.amorphic.addressing.Address;
@@ -14,9 +16,15 @@ import java.util.concurrent.CompletableFuture;
  * is recorded. The caller gets its answer without waiting for it.
  *
  * @param failure set when a step answered with an error; {@code reply} is then an error naming it
+ * @param took    how long the steps took, from the first call to the reply (comparisons run after, so aren't in it)
  */
 public record Run(Envelope request, Recipe recipe, long generation, Envelope reply, Failure failure,
-        List<StepRun> steps, CompletableFuture<Completed> completed) {
+        List<StepRun> steps, CompletableFuture<Completed> completed, Duration took) {
+
+    /** How many calls the steps made: one per step, or one per item of a fan-out (a passed-through item makes none). */
+    public int calls() {
+        return steps.stream().mapToInt(s -> s.calls().size()).sum();
+    }
 
     public boolean failed() {
         return failure != null;

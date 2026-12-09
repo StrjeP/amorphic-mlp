@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# tour.sh: story 1 in one run, narrated in plain words. The reader has taken charge of an app
-# whose pricing runs in a Python service, and wants one Java app without a customer ever getting
+# tour.sh: stories 1 and 2 in one run, narrated in plain words. The reader has taken charge of an
+# app whose pricing runs in a Python service, and wants one Java app without a customer ever getting
 # a wrong price. Act 1 proves a Java version and moves the work to it; act 2 brings it inside the
-# app the same way. The governor proposes each move from the evidence, the reader approves it, and
-# a steady stream of checked quotes runs throughout. The detail goes to .run/tour.log.
+# app the same way (story 1). Act 3 has the planner find a cheaper way to value an account, proved
+# beside the published one and then published (story 2). The governor proposes each move from the
+# evidence, the reader approves it, and a steady stream of checked quotes runs throughout, joined by
+# checked account reports in act 3. The detail goes to .run/tour.log.
 set -euo pipefail
 
 ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,10 +19,11 @@ usage() {
   cat <<EOF
 Usage: ./demo tour [--no-pause]
 
-Runs story 1 in about ten minutes (longer the first time, while Docker builds the images).
+Runs stories 1 and 2 in about twelve minutes (longer the first time, while Docker builds the images).
 You are in charge: act 1 proves a Java version of the pricing and moves the work to it, act 2
-brings it inside the app. The governor proposes each move from the evidence, and you approve it
-by pressing Enter. --no-pause runs straight through, approving every proposal.
+brings it inside the app, and in act 3 the planner finds a cheaper way to value an account. The
+governor proposes each move from the evidence, and you approve it by pressing Enter. --no-pause
+runs straight through, approving every proposal.
 The full output of each step goes to .run/tour.log.
 EOF
 }
@@ -144,7 +147,53 @@ trap stop_flow EXIT
 
 tally() {
   sleep 2
-  awk '{ n[$1]++ } END { printf "  Quotes so far: %d answered, %d wrong, %d failed\n", n["right"] + n["wrong"], n["wrong"] + 0, n["failed"] + 0 }' "$COUNTS"
+  awk '{ n[$1]++ } END { printf "  Quotes so far: %d answered, %d wrong, %d failed\n", n["right"] + n["wrong"], n["wrong"] + 0, n["failed"] + 0
+    if (n["report-right"] + n["report-wrong"] + n["report-failed"] > 0)
+      printf "  Account reports so far: %d answered, %d wrong, %d failed\n", n["report-right"] + n["report-wrong"], n["report-wrong"] + 0, n["report-failed"] + 0 }' "$COUNTS"
+}
+
+# --- Act 3's stream of account reports -------------------------------------------------------
+# Each account with its right total in USD: every holding converted on its own, rounded half to even, then added.
+ACCOUNTS=("A-1001 2216.22" "A-2002 978425.67")
+REPORTS=""
+
+report_flow() {
+  local r acct want got
+  while :; do
+    for r in "${ACCOUNTS[@]}"; do
+      read -r acct want <<< "$r"
+      got="$(curl -s -m 5 "$APP_URL/accounts/$acct/value?currency=USD" -H "X-Request-Id: tour-reports" \
+        | jq -r '.total // empty' 2>/dev/null || true)"
+      if [[ -z "$got" ]]; then echo report-failed; elif [[ "$got" == "$want" ]]; then echo report-right; else echo report-wrong; fi
+      sleep 0.05
+    done
+  done >> "$COUNTS"
+}
+
+stop_reports() { [[ -n "$REPORTS" ]] && kill "$REPORTS" 2>/dev/null; REPORTS=""; }
+start_reports() { report_flow & REPORTS=$!; disown "$REPORTS" 2>/dev/null || true; }
+trap 'stop_flow; stop_reports' EXIT
+
+# Values each account n times, as well as the steady stream. Fails the tour if any report fails.
+reports() {
+  local n="$1" i r
+  printf '  Valuing accounts %s more times ' "$n"
+  for ((i = 0; i < n; i++)); do
+    for r in "${ACCOUNTS[@]}"; do
+      curl -fsS -o /dev/null "$APP_URL/accounts/${r%% *}/value?currency=USD" \
+        || { echo; red "  A report failed. See $LOG"; exit 1; }
+    done
+  done
+  echo "... done"
+}
+
+# The evidence comparing the published account report with the planner's recipe beside it, in words.
+recipe_checks() {
+  sleep 1
+  curl -fsS "$APP_URL/evidence" | jq -r '.outcomes[] | select(.against != null)
+    | "  Checks: \(.total) reports were also valued by the planner'"'"'s recipe."
+      + (if .mismatches == 0 then " Every total matched." else " \(.mismatches) totals differed." end),
+      (.cost // empty | "  Calls per report, on average: the published recipe \(.served.calls), the planner'"'"'s \(.against.calls).")'
 }
 
 
@@ -163,7 +212,7 @@ propose_and_approve() {
   bold "  The governor proposes: $plain"
   note "Why: $(jq -r .proposal.why <<< "$raw")"
   # The gate in words, without the instances and addresses compared (they are in the log).
-  jq -r '.proposal.gate // empty' <<< "$raw" | sed 's/, comparing .*//' | while read -r g; do note "Evidence: $g"; done
+  jq -r '.proposal.gate // empty' <<< "$raw" | sed -e 's/, comparing .*//' -e 's#pkg:outcome/##g' | while read -r g; do note "Evidence: $g"; done
   if [[ "$PAUSE" == true ]]; then
     pause "Press Enter to approve"
   else
@@ -306,17 +355,53 @@ r="$(report tour-stage-4)"; echo "$r" >> "$LOG"
 printf '    The sample account is worth %s USD, every conversion made inside the app\n' "$(jq -r .total <<< "$r")"
 echo "  Running now: only the app."
 tally
-stop_flow
 row "approved" "module inside the app, alone" "no pricing service left"
+pause "Press Enter for act 3"
+
+# === Act 3: a better way (story 2) =========================================================
+echo; bold "Act 3: the system finds a cheaper way to value an account"
+para "One Java app now. Look at the account report. Its recipe loads what the account holds, converts each holding that isn't in dollars with its own call, and adds them up. The pension fund holds 20 things, 17 of them not in dollars, so valuing it takes 19 calls. A steady stream of account reports joins the quotes, and every total is checked too."
+start_reports
+printf '\n$ ./demo report A-2002\n' >> "$LOG"
+r="$(curl -fsS "$APP_URL/accounts/A-2002/value?currency=USD" -H "X-Request-Id: tour-act-3")"; echo "$r" >> "$LOG"
+printf '    The pension fund is worth %s USD: %s holdings, %s conversion calls.\n' "$(jq -r .total <<< "$r")" \
+  "$(jq '.positions | length' <<< "$r")" "$(jq '[.positions[] | select(.convertedBy != null)] | length' <<< "$r")"
+echo
+para "When the module came inside, the team also added a batch converter to the app: one call converts a whole list, each amount rounded on its own, just as before. It is in the catalogue with its contract (what it needs and what it gives), but no recipe uses it. Nobody rewrites the report. You ask the planner, which works from the contracts in the catalogue and what is running now."
+printf '\n$ ./demo plan account-value\n' >> "$LOG"
+p="$(curl -fsS -X POST "$APP_URL/planner/plans/account-value")"; echo "$p" >> "$LOG"
+[[ "$(jq -r '.plan.steps | length' <<< "$p")" == 3 ]] || { red "  The planner found no 3-step plan. See $LOG"; exit 1; }
+note "The planner's plan: load the holdings, convert them all in one batch, add them up. Three calls, however many holdings an account has."
+note "It is added to the workshop, a private catalogue, as $(jq -r '.recipe.address | sub("pkg:outcome/"; "")' <<< "$p"), visible only to the planner. No customer can be served by it yet."
+note "It couldn't have been found before act 2: the batch converter needs the module inside the app."
+tally
+row "planned" "account report: 19 calls" "the planner found a 3-call plan"
+
+propose_and_approve "run the planner's recipe beside the published one on every report, never serving"
+reports 75
+recipe_checks
+tally
+row "approved" "published recipe; planner's beside" "same totals, fewer calls"
+
+propose_and_approve "publish the planner's recipe, so it values every account"
+reports 10
+printf '\n$ ./demo report A-2002\n' >> "$LOG"
+r="$(curl -fsS "$APP_URL/accounts/A-2002/value?currency=USD" -H "X-Request-Id: tour-act-3-done")"; echo "$r" >> "$LOG"
+printf '    The pension fund is worth %s USD, valued by %s: 3 calls.\n' "$(jq -r .total <<< "$r")" \
+  "$(jq -r '.outcome | sub("pkg:outcome/"; "")' <<< "$r")"
+tally
+stop_reports
+stop_flow
+row "approved" "planner's recipe serves" "3 calls a report, not 19"
 
 # --- Summary -------------------------------------------------------------------------------
 echo; bold "What just happened"
 printf '  %-12s %-36s %s\n' "You" "Who answered customers" "What the evidence said"
 printf '%s\n' "${SUMMARY[@]}"
 echo
-awk '{ n[$1]++ } END { printf "  Customers: %d quotes answered along the way, %d wrong.\n", n["right"] + n["wrong"], n["wrong"] + 0 }' "$COUNTS"
+awk '{ n[$1]++ } END { printf "  Customers: %d quotes and %d account reports answered along the way, %d wrong.\n", n["right"] + n["wrong"], n["report-right"] + n["report-wrong"], n["wrong"] + n["report-wrong"] }' "$COUNTS"
 echo
-para "You started with an app and a separate Python service, and finished with one Java app: the pricing is a module inside it, with no network call and no second system to run. Every move was proposed from evidence and waited for you, the bug was caught before any customer saw it, and the app's code never changed."
+para "You started with an app and a separate Python service, and finished with one Java app: the pricing is a module inside it, with no network call and no second system to run. Then the system found a cheaper way to value an account, from the contracts it already had, and proved it gave the same totals before it served anyone. Every move was proposed from evidence and waited for you, the bug was caught before any customer saw it, and the app's code never changed."
 echo
 para "Every decision is on record, with who made it, why, and the evidence it rested on. Here is the one that redeployed the app, and what came of it:"
 printf '\n$ ./demo decisions\n' >> "$LOG"

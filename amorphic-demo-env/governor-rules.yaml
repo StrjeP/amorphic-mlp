@@ -28,6 +28,7 @@
 # Situations about a recipe the planner made in the workshop, newer than the recipe serving its outcome.
 # The governor looks at these once no version above needs moving:
 #   recipe-mismatch         run in shadow, its result differed from the served recipe's
+#   recipe-costlier         run in shadow, it makes more calls on average than the served recipe
 #   recipe-private          still private to the planner
 #   recipe-shadow           in shadow (gate: results matching the served recipe's, none differing)
 #
@@ -109,6 +110,11 @@ rules:
     propose: hold
     why: The planner's recipe gave a different result from the published one. It stays in shadow until that is understood.
 
+  - id: hold-costlier-recipe
+    when: recipe-costlier
+    propose: hold
+    why: The planner's recipe gives the same results but makes more calls than the published one, so it is no better. It stays in shadow.
+
   - id: shadow-new-recipe
     when: recipe-private
     propose: widen-to-shadow
@@ -118,4 +124,4 @@ rules:
     when: recipe-shadow
     gate: 100
     propose: publish
-    why: The planner's recipe has matched the published one on enough requests. Publish it, so it serves.
+    why: The planner's recipe has matched the published one on enough requests, making no more calls. Publish it, so it serves.

@@ -688,7 +688,8 @@ cmd_inventory() {
     (.evidence.comparisons[] | "  compared \(side(.served; .instances.served)) with \(side(.shadow; .instances.shadow)): " +
       "\(.total) calls, \(.mismatches) mismatches" + (if .topology then "\n    on \(.topology)" else "" end)),
     ((.evidence.outcomes // [])[] | "  outcome \(.outcome)" + (if .against then " against the recipe \(.against)" else "" end) +
-      ": \(.total) served, the shadow'"'"'s result differed in \(.mismatches)"),
+      ": \(.total) served, the shadow'"'"'s result differed in \(.mismatches)" +
+      (if .cost and .cost.served and .cost.against then "; calls per run \(.cost.served.calls), the recipe against it \(.cost.against.calls)" else "" end)),
     ((.evidence.departures // [])[] | "  departed from plan \(.plan[0:30])…: step \(.step) served by \(.resolved), not the planned \(.planned), in \(.total) runs"),
     (if .catalogueCache then "Catalogue cache: version \(.catalogueCache.version[0:15]), \(.catalogueCache.where)" +
       (if .catalogueCache.stale then ", STALE since \(.catalogueCache.staleSince)" else ", up to date" end) +

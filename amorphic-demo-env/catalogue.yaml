@@ -211,3 +211,35 @@ changes:
       request: pkg:schema/pricing-calc-convert-request@1.0
       requires: { amount: pkg:schema/amount@1.0, from: pkg:schema/currency@1.0 is source, to: pkg:schema/currency@1.0 is target }
       ensures: { amount: pkg:schema/amount@1.0 is converted, currency: pkg:schema/currency@1.0 is target }
+
+  - entry: pkg:schema/batch-convert-request@1.0
+    content: { file: schemas/batch-convert-request-1.0.json }
+
+  - entry: pkg:schema/batch-convert-reply@1.0
+    content: { file: schemas/batch-convert-reply-1.0.json }
+
+  - entry: pkg:amorphic/batch-convert
+    note: "Story 2: one call for a whole list, where pricing-calc takes one call per amount. Uses pricing-calc-core, so it runs only once the module is inside the app."
+    about:
+      kind: capability
+      description: Converts a list of amounts to one currency in one call, each rounded to 2 decimal places on its own (HALF_EVEN). Always in-process in the app, once pricing-calc-core is inside it.
+
+  - entry: pkg:amorphic/batch-convert@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/batch-convert-request@1.0
+      requires: { amounts: pkg:schema/amounts@1.0, to: pkg:schema/currency@1.0 is target }
+      ensures: { amounts: pkg:schema/amounts@1.0 is converted, currency: pkg:schema/currency@1.0 is target }
+
+  - entry: pkg:amorphic/positions@1.0?lang=java
+    note: "Contracts for the account report's steps, so the planner can plan it too."
+    contract:
+      request: pkg:schema/positions-request@1.0
+      requires: { account: pkg:schema/account@1.0 }
+      ensures: { positions: pkg:schema/amounts@1.0 is held }
+
+  - entry: pkg:amorphic/sum@1.0?lang=java
+    contract:
+      request: pkg:schema/sum-request@1.0
+      requires: { amounts: pkg:schema/amounts@1.0 is converted, currency: pkg:schema/currency@1.0 is target }
+      ensures: { amount: pkg:schema/amount@1.0 is total, currency: pkg:schema/currency@1.0 is target }

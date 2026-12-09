@@ -21,8 +21,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The account report: what an account is worth in one currency. It asks for the account-value outcome; the plan
- * (load the positions, convert each, add them up) is the composer's.
+ * The account report: what an account is worth in one currency. It asks for the account-value outcome; the recipe
+ * (load the positions, convert them, add them up) is the catalogue's and the plan the composer's, so the report
+ * names no step. It lists the positions from whichever step's output holds them, and each one's value from the
+ * last step before the total that gives one amount per position: a fan-out of single conversions, or a batch.
  */
 @RestController
 class AccountController {
@@ -44,27 +46,53 @@ class AccountController {
             throw new RequestRejectedException(run.failure().reason());
         }
 
-        Run.StepRun convert = run.step("convert");
-        List<Map<String, Object>> positions = new ArrayList<>();
-        for (int i = 0; i < convert.items().size(); i++) {
-            JsonNode p = convert.items().get(i);
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("name", p.path("name").asText());
-            m.put("amount", p.path("amount").asText());
-            m.put("currency", p.path("currency").asText());
-            m.put("value", convert.output().get(i).path("amount").asText());
-            m.put("convertedBy", convert.callFor(i).isPresent() ? convert.route().served().resolved().toString() : null);
-            positions.add(m);
-        }
+        String to = run.result().path("currency").asText();
+        List<Map<String, Object>> positions = positions(run, to);
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("account", account);
-        body.put("currency", run.result().path("currency").asText());
+        body.put("currency", to);
         body.put("total", run.result().path("amount").asText());
         body.put("positions", positions);
         body.put("outcome", run.recipe().address().toString());
         body.put("requestId", id);
         return body;
+    }
+
+    private static List<Map<String, Object>> positions(Run run, String to) {
+        List<Run.StepRun> steps = run.steps();
+        JsonNode held = steps.stream().map(Run.StepRun::output).filter(o -> o != null && o.path("positions").isArray())
+                .map(o -> o.path("positions")).findFirst().orElse(null);
+        if (held == null) {
+            return List.of();
+        }
+        Run.StepRun converting = null;
+        JsonNode values = null;
+        for (Run.StepRun s : steps.subList(0, steps.size() - 1)) {
+            JsonNode list = s.output() == null ? null : s.output().isArray() ? s.output() : s.output().path("amounts");
+            if (list != null && list.isArray() && list.size() == held.size()) {
+                converting = s;
+                values = list;
+            }
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (int i = 0; i < held.size(); i++) {
+            JsonNode p = held.get(i);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", p.path("name").asText());
+            m.put("amount", p.path("amount").asText());
+            m.put("currency", p.path("currency").asText());
+            m.put("value", values == null ? null : values.get(i).path("amount").asText());
+            m.put("convertedBy", converting == null ? null : convertedBy(converting, i, p, to));
+            out.add(m);
+        }
+        return out;
+    }
+
+    /** What converted position {@code i}: none if it was passed through, already in the report's currency. */
+    private static String convertedBy(Run.StepRun s, int i, JsonNode position, String to) {
+        boolean converted = s.step().fansOut() ? s.callFor(i).isPresent() : !to.equals(position.path("currency").asText());
+        return converted ? s.route().served().resolved().toString() : null;
     }
 
     @ExceptionHandler(RequestRejectedException.class)

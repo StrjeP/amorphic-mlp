@@ -17,3 +17,13 @@ problems:
       to: pkg:schema/currency@1.0 is target
     want:
       - pkg:schema/amount@1.0 is converted
+
+  account-value:
+    outcome: pkg:outcome/account-value
+    input: pkg:schema/account-value-request@1.0
+    description: What an account is worth in one currency.
+    have:
+      account: pkg:schema/account@1.0
+      currency: pkg:schema/currency@1.0 is target
+    want:
+      - pkg:schema/amount@1.0 is total

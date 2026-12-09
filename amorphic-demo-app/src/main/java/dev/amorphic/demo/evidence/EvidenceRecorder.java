@@ -95,13 +95,16 @@ public class EvidenceRecorder {
      * One outcome whose plan had a comparison: the result the caller got, and what it would have been on the
      * compared answers ({@code shadowResult}, or {@code shadowError} saying why there is none). {@code against} is the
      * shadow recipe when the comparison was of two recipes (spec 04, section 10), null when of a step's versions.
+     * {@code servedCost} and {@code againstCost} are what each recipe's run cost, when two recipes ran (else null).
      */
     public record OutcomeCall(long generation, Instant timestamp, String requestId, String outcome, JsonNode served,
-            JsonNode shadowResult, String shadowError, String topology, String against) {
+            JsonNode shadowResult, String shadowError, String topology, String against, Cost servedCost,
+            Cost againstCost) {
 
         public OutcomeCall(long generation, Instant timestamp, String requestId, String outcome, JsonNode served,
                 JsonNode shadowResult, String shadowError, String topology) {
-            this(generation, timestamp, requestId, outcome, served, shadowResult, shadowError, topology, null);
+            this(generation, timestamp, requestId, outcome, served, shadowResult, shadowError, topology, null, null,
+                    null);
         }
 
         public boolean match() {
@@ -122,11 +125,43 @@ public class EvidenceRecorder {
         String topology;
     }
 
+    /** What one run of a recipe cost: the calls its steps made, and how long they took to answer. */
+    public record Cost(int calls, java.time.Duration took) {}
+
     private static final class OutcomeStats {
         long total;
         long matches;
         long mismatches;
         Map<String, Object> lastMismatch;
+        final CostStats served = new CostStats();
+        final CostStats against = new CostStats();
+    }
+
+    /** Runs counted, and their calls and time summed, to give averages. */
+    private static final class CostStats {
+        long runs;
+        long calls;
+        long nanos;
+
+        void add(Cost c) {
+            if (c != null) {
+                runs++;
+                calls += c.calls();
+                nanos += c.took().toNanos();
+            }
+        }
+
+        Map<String, Object> summary() {
+            if (runs == 0) {
+                return null;
+            }
+            return ordered("runs", runs, "calls", round((double) calls / runs, 1),
+                    "ms", round(nanos / 1e6 / runs, 3));
+        }
+
+        private static double round(double v, int places) {
+            return BigDecimal.valueOf(v).setScale(places, java.math.RoundingMode.HALF_EVEN).doubleValue();
+        }
     }
 
     private final ObjectMapper json;
@@ -173,6 +208,11 @@ public class EvidenceRecorder {
         }
         OutcomeStats s = outcomes.computeIfAbsent(new OutcomeKey(call.outcome(), call.against()), k -> new OutcomeStats());
         s.total++;
+        if (call.againstCost() != null) {
+            // Only runs where both recipes answered, so the averages compare like with like.
+            s.served.add(call.servedCost());
+            s.against.add(call.againstCost());
+        }
         if (call.match()) {
             s.matches++;
         } else {
@@ -224,7 +264,9 @@ public class EvidenceRecorder {
                 "lastMismatch", s.lastMismatch)));
         List<Map<String, Object>> outcomeOut = new ArrayList<>();
         outcomes.forEach((k, s) -> outcomeOut.add(ordered("outcome", k.outcome(), "against", k.against(),
-                "total", s.total, "matches", s.matches, "mismatches", s.mismatches, "lastMismatch", s.lastMismatch)));
+                "total", s.total, "matches", s.matches, "mismatches", s.mismatches, "lastMismatch", s.lastMismatch,
+                "cost", s.against.runs == 0 ? null
+                        : ordered("served", s.served.summary(), "against", s.against.summary()))));
         List<Map<String, Object>> departureOut = new ArrayList<>();
         departures.forEach((k, s) -> departureOut.add(ordered("plan", k.plan(), "outcome", k.outcome(), "step", k.step(),
                 "planned", k.planned(), "resolved", k.resolved(), "role", k.role(), "total", s.total,

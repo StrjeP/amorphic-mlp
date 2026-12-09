@@ -6,7 +6,7 @@ You have just taken charge of a system. An app quotes prices and values customer
 
 The app asks for what it wants, a quote or an account's value, and the platform works out the steps. That code never changes. What changes is where the pricing calls go, decided by a small address table. The system's shape is fluid: which language does the pricing and where it runs can change while it runs, with no restart. Changing it safely is the story: a governor proposes each move from the evidence, and you, the person in charge, approve it. Each decision is recorded with who made it and the evidence behind it (`./demo decisions`), and evidence from each step is what allows the next one.
 
-The story has two acts. In the first, Java proves it gives the same answers as Python and takes over from it. In the second, the Java module moves inside the app the same way, earning its place before the separate service is retired.
+Story 1 has two acts. In the first, Java proves it gives the same answers as Python and takes over from it. In the second, the Java module moves inside the app the same way, earning its place before the separate service is retired. Story 2, the third act of the tour, starts where story 1 ends: the system finds a cheaper way to do one of its jobs, and proves it the same way before it serves anyone.
 
 ## Stage 0: Baseline
 
@@ -54,6 +54,18 @@ The roles flip again. The module inside the app serves everyone, and the Java se
 
 With enough matched evidence behind it, the separate Java service is stopped. The call that once crossed the network to Python is now an ordinary method call inside the app, and the evidence shows the `local` binding. One Java app, no pricing calls over the network: a modulith, reached without a big-bang release.
 
+## Story 2: the account report makes too many calls
+
+One Java app now, and a second look at the account report. Its recipe, written by hand, loads what the account holds, converts each holding that isn't already in the report's currency with a call of its own, and adds them up. The sample account holds three things, so that is four calls. The pension fund (`A-2002`) holds twenty, seventeen of them not in dollars, so valuing it takes nineteen. The cost grows with the account.
+
+When the module came inside the app, the team added a batch converter beside it, `batch-convert`: one call converts a whole list, each amount converted and rounded on its own exactly as a single conversion would be, so the totals can't change. It is catalogued with a contract (what it needs, what it gives), as are the report's other steps, loading the positions and adding them up. It needs pricing-calc-core inside the app, so before stage 4a it isn't running, and asking the planner then gets "no plan; batch-convert is catalogued but not running and would make one".
+
+Nobody rewrites the report. You ask the planner for an account's value (`./demo plan account-value`). It works from the contracts in the catalogue and what the inventory says is running, and finds a plan of three steps: load the positions, batch-convert them, add them up. Three calls, however many holdings an account has. The plan becomes a recipe, `account-value@1.1`, added to the workshop, a private catalogue, visible only to the planner. No customer can be served by it.
+
+The governor proposes running it beside the published recipe, and you approve. Every report is now valued twice: the customer gets the published recipe's total, and the planner's recipe runs in the background on the same request. The evidence counts whether the totals matched, and what each run cost in calls. In the recorded run, every one of the reports matched, and the planner's recipe made 3 calls a report where the published one made 11.5 on average across the two accounts. The governor would hold a recipe whose totals differed, or one that made more calls, however well it matched. With enough matching totals behind it, the governor proposes publishing it, you approve, and it values every account from then on. The decision record shows both approvals, with the evidence.
+
+The time each run took is recorded too, but it isn't the measure here. Every call is in-process, so a call costs microseconds, and the planner's recipe runs in the background just after the customer's, so its time isn't a fair comparison. The call count is exact, and it is what would cost time and money if a step ran as a service.
+
 ## What ties it together
 
 - **The call site stays fixed and the address moves.** Each stage is a different address table behind the same line of code.
@@ -61,4 +73,4 @@ With enough matched evidence behind it, the separate Java service is stopped. Th
 - **The planted bug is the point.** When stage 1 fails, the demo is working. The process catches a small, plausible difference that code review would likely miss, and the fix comes with a test so the lesson stays learned.
 - **The tooling follows the same rule.** The inventory and governor have addresses in the same table, so they too can run in-process or as services without their callers changing. Only a person moves them.
 - **A person decides and the evidence informs.** Nothing advances automatically. By hand, you read the gate's result and edit the table. With the governor, the rules propose each move from the evidence, and you still approve every one, and each approval is recorded with who made it, why, and the evidence, which keeps responsibility visible.
-- **After the move, the system improves itself.** Once it is one Java app, a planner can work out a recipe of its own for an outcome, add it to a private workshop catalogue, and the governor proposes running it in shadow and then publishing it, each on your approval (the demo README, "The catalogue"). What makes such a recipe worth publishing (for now it does the same work) comes next.
+- **After the move, the system improves itself.** A planner works out a recipe of its own from the contracts in the catalogue, adds it to a private workshop, and the governor proposes running it in shadow and then publishing it, each on your approval. It is worth publishing only if it gives the same results for less: in story 2, the same totals in 3 calls instead of one per holding.

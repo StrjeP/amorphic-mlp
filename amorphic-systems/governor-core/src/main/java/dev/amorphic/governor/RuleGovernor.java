@@ -193,6 +193,8 @@ public final class RuleGovernor implements Governor {
         boolean matches(RuleTable.Rule rule) {
             return switch (rule.when()) {
                 case "recipe-mismatch" -> compared().map(o -> o.mismatches() > 0).orElse(false);
+                case "recipe-costlier" -> stage() == Visibility.Stage.SHADOW
+                        && compared().map(o -> o.cost() != null && o.cost().againstCostsMore()).orElse(false);
                 case "recipe-private" -> stage() == Visibility.Stage.PRIVATE;
                 case "recipe-shadow" -> stage() == Visibility.Stage.SHADOW;
                 default -> false;
@@ -216,11 +218,19 @@ public final class RuleGovernor implements Governor {
             }
             long matched = compared().map(EvidenceView.Outcome::matches).orElse(0L);
             return matched + " results from " + recipe.address() + " matched " + serving.address()
-                    + "'s, 0 differed (rule needs " + rule.gate() + ")";
+                    + "'s, 0 differed (rule needs " + rule.gate() + ")" + cost().map(c -> "; " + c).orElse("");
+        }
+
+        /** What a run of this recipe cost against the served one, once both have answered. */
+        Optional<String> cost() {
+            return compared().map(EvidenceView.Outcome::cost).filter(c -> c.served() != null && c.against() != null)
+                    .map(c -> recipe.address() + " made " + c.against().describe() + ", " + serving.address() + " "
+                            + c.served().describe());
         }
 
         List<String> details() {
             List<String> out = new ArrayList<>();
+            cost().ifPresent(out::add);
             compared().filter(o -> o.mismatches() > 0).ifPresent(o -> out.add(o.describe()
                     + ": the shadow's result differed in " + o.mismatches() + " of " + o.total()
                     + (o.lastMismatch() == null ? "" : "; last served " + o.lastMismatch().served() + ", shadow "

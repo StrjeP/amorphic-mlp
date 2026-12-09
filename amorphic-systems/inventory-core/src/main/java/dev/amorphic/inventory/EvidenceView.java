@@ -46,21 +46,50 @@ public record EvidenceView(long generation, List<Served> served, List<Comparison
      * @param lastMismatch the latest time they differed, or null if they never have
      * @param against      the shadow recipe compared, a newer recipe for the same outcome being proved (spec 04, section
      *                     10); null when the comparison was of a step's versions within one recipe
+     * @param cost         what a run of each recipe cost on average, over the runs where both answered; null when
+     *                     there is no {@code against}, or none has answered yet
      */
     public record Outcome(String outcome, long total, long matches, long mismatches, OutcomeMismatch lastMismatch,
-            String against) {
+            String against, Cost cost) {
+
+        public Outcome(String outcome, long total, long matches, long mismatches, OutcomeMismatch lastMismatch,
+                String against) {
+            this(outcome, total, matches, mismatches, lastMismatch, against, null);
+        }
 
         public Outcome(String outcome, long total, long matches, long mismatches, OutcomeMismatch lastMismatch) {
-            this(outcome, total, matches, mismatches, lastMismatch, null);
+            this(outcome, total, matches, mismatches, lastMismatch, null, null);
         }
 
         public Outcome(String outcome, long total, long matches, long mismatches) {
-            this(outcome, total, matches, mismatches, null, null);
+            this(outcome, total, matches, mismatches, null, null, null);
         }
 
         /** "outcome quote@1.0", or "outcome quote@1.0 against quote@1.1". */
         public String describe() {
             return "outcome " + outcome + (against == null ? "" : " against the recipe " + against);
+        }
+    }
+
+    /** What a run of the served recipe cost, and of the recipe {@code against} it, on average. */
+    public record Cost(RecipeCost served, RecipeCost against) {
+
+        /** Whether the recipe against makes more calls, on average, than the served one. */
+        public boolean againstCostsMore() {
+            return served != null && against != null && against.calls() > served.calls();
+        }
+
+    }
+
+    /**
+     * Over {@code runs}, the average calls a run made and the milliseconds its steps took. Calls are exact; time is
+     * only a guide, since a recipe run beside another runs in the background, after the served one has answered.
+     */
+    public record RecipeCost(long runs, double calls, double ms) {
+
+        /** "3.0 calls a run". */
+        public String describe() {
+            return String.format(java.util.Locale.ROOT, "%.1f calls a run", calls);
         }
     }
 

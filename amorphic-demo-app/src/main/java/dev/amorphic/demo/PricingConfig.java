@@ -13,6 +13,7 @@ import dev.amorphic.composer.Recipes;
 import dev.amorphic.demo.compose.LocalCapabilities;
 import dev.amorphic.demo.compose.Outcomes;
 import dev.amorphic.demo.evidence.EvidenceRecorder;
+import dev.amorphic.demo.pricing.BatchConvert;
 import dev.amorphic.demo.pricing.AddressTable;
 import dev.amorphic.demo.pricing.AddressTableException;
 import dev.amorphic.demo.pricing.BindingFactory;
@@ -77,14 +78,15 @@ class PricingConfig {
     /**
      * The routing the composer plans with. The startup table comes from amorphic.addresses. Later tables arrive
      * through POST /admin/address-table and are applied without a restart. Each is checked against the catalogue it
-     * names and against what answers (the handshake) before it is used. Positions and sum always run in the app.
+     * names and against what answers (the handshake) before it is used. Positions and sum always run in the app, and
+     * batch-convert does once the module is inside it.
      */
     @Bean
     ReloadableRouting routing(@Value("${amorphic.addresses}") String addresses, TableCatalogue catalogue,
             @Value("${amorphic.instances}") String instances, @Value("${amorphic.accounts}") String accounts,
             EvidenceRecorder evidence, Instance self, MetaReader meta) {
         Path path = Path.of(addresses);
-        LocalCapabilities local = new LocalCapabilities(self, Path.of(accounts));
+        LocalCapabilities local = new LocalCapabilities(self, Path.of(accounts), BatchConvert.ifCoreInside());
         return new ReloadableRouting(AddressTable.load(path), path.toString(), catalogue,
                 BindingFactory.binder(() -> Instances.load(Path.of(instances)), self, meta),
                 () -> ThreadLocalRandom.current().nextDouble(), evidence, Clock.systemUTC(), local::route);
