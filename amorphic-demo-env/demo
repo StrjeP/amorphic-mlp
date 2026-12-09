@@ -715,7 +715,7 @@ usage() {
   cat <<EOF
 Usage: ./demo <command> [args]
 
-  tour [--no-pause]         The whole story in three acts, narrated in plain words (about five minutes):
+  tour [--no-pause]         The whole story in three acts, narrated in plain words (about ten minutes):
                             Java replaces Python, the module comes inside the app, the planner finds a cheaper way.
 
   stage <id> [--weight N]   Bring up a stage ($STAGES). --weight sets the canary % in stage 2 or 4b.
