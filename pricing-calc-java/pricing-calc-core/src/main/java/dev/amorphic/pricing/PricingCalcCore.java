@@ -8,13 +8,10 @@ import java.util.Map;
 public final class PricingCalcCore {
 
     /** Version of this implementation, matched against the address's {@code @version}. */
-    public static final String VERSION = "1.1";
+    public static final String VERSION = "1.0";
 
-    /**
-     * Rounding applied to every result: half to even, matching the incumbent Python service.
-     * 1.0 used HALF_UP, which shadow comparison caught on exact half-penny results.
-     */
-    static final RoundingMode ROUNDING = RoundingMode.HALF_EVEN;
+    /** Rounding applied to every result. */
+    static final RoundingMode ROUNDING = RoundingMode.HALF_UP;
 
     private static final Map<String, BigDecimal> RATES = Map.of(
             "GBP:USD", new BigDecimal("1.25"),

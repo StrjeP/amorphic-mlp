@@ -3,7 +3,7 @@ plugins {
     id("io.spring.dependency-management")
 }
 
-version = "1.1"
+version = "1.0"
 
 dependencies {
     implementation(project(":pricing-calc-core"))
