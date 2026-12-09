@@ -66,12 +66,12 @@ class PlannerControllerTest {
     void plansAQuoteAndAddsTheRecipeToTheWorkshopOnce() throws Exception {
         mvc.perform(post("/planner/plans/quote"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.plan.steps", contains("pkg:amorphic/pricing-calc@2.1?lang=java")))
+                .andExpect(jsonPath("$.plan.steps", contains("pkg:amorphic/pricing-calc@1.1?lang=java")))
                 .andExpect(jsonPath("$.recipe.address").value("pkg:outcome/quote@1.1"))
                 .andExpect(jsonPath("$.recipe.added").value(true))
                 .andExpect(jsonPath("$.recipe.visibility", containsString("planner")))
-                .andExpect(jsonPath("$.recipe.steps[0].capability").value("pkg:amorphic/pricing-calc@2.*?lang=java"))
-                .andExpect(jsonPath("$.recipe.steps[0].planned").value("pkg:amorphic/pricing-calc@2.1?lang=java"))
+                .andExpect(jsonPath("$.recipe.steps[0].capability").value("pkg:amorphic/pricing-calc@1.*?lang=java"))
+                .andExpect(jsonPath("$.recipe.steps[0].planned").value("pkg:amorphic/pricing-calc@1.1?lang=java"))
                 .andExpect(jsonPath("$.recipe.steps[0].with.from").value("input.from"))
                 .andExpect(jsonPath("$.recipe.steps[0].with.to").value("input.to"))
                 .andExpect(jsonPath("$.recipe.steps[0].with.amount").value("input.amount"));

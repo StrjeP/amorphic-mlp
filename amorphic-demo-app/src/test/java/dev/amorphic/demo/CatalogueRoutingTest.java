@@ -145,17 +145,17 @@ class CatalogueRoutingTest {
 
     @Test
     void thePlannerIsReferredToTheWorkshopAndNoOneElseIs() throws Exception {
-        Address pricing = Address.parse("pkg:amorphic/pricing-calc@2.*");
+        Address pricing = Address.parse("pkg:amorphic/pricing-calc@1.*");
         Answer planner = kept.lookup(Lookup.of(pricing, "planner", Visibility.Use.SERVE));
         assertThat(planner.sources()).containsOnlyKeys(PUBLISHED, WORKSHOP);
-        // The workshop's 2.2 is planned, so a floating request still chooses the published 2.1.
-        assertThat(planner.chosen()).hasToString("pkg:amorphic/pricing-calc@2.1?lang=java");
-        assertThat(planner.entries().find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@2.2?lang=java")))
+        // The workshop's 1.2 is planned, so a floating request still chooses the published 1.1.
+        assertThat(planner.chosen()).hasToString("pkg:amorphic/pricing-calc@1.1?lang=java");
+        assertThat(planner.entries().find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@1.2?lang=java")))
                 .isPresent();
 
         Answer quote = kept.lookup(Lookup.of(pricing, "quote", Visibility.Use.SERVE));
         assertThat(quote.sources()).containsOnlyKeys(PUBLISHED);
-        assertThat(quote.entries().find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@2.2?lang=java")))
+        assertThat(quote.entries().find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@1.2?lang=java")))
                 .isEmpty();
 
         mvc.perform(get("/catalogue"))
@@ -163,9 +163,9 @@ class CatalogueRoutingTest {
                 .andExpect(jsonPath("$.status.others[0].where").value("in-process, from workshop.yaml"));
         mvc.perform(get("/inventory"))
                 .andExpect(jsonPath("$.catalogueCache.also['pkg:catalogue/workshop']", matchesPattern("\\d+")))
-                .andExpect(jsonPath("$.catalogue[?(@.address == 'pkg:amorphic/pricing-calc@2.2?lang=java')].from",
+                .andExpect(jsonPath("$.catalogue[?(@.address == 'pkg:amorphic/pricing-calc@1.2?lang=java')].from",
                         contains(WORKSHOP.toString())))
-                .andExpect(jsonPath("$.catalogue[?(@.address == 'pkg:amorphic/pricing-calc@2.1?lang=java')].from",
+                .andExpect(jsonPath("$.catalogue[?(@.address == 'pkg:amorphic/pricing-calc@1.1?lang=java')].from",
                         contains((Object) null)));
     }
 

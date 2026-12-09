@@ -22,20 +22,20 @@ quiet_compose() { docker compose --progress quiet -f "$ENV_DIR/compose.yaml" "$@
 # Sets SERVICES (pricing services to run), JAVA_VERSION, FOLD_IN, DESCRIPTION.
 stage_config() {
   FOLD_IN=false
-  JAVA_VERSION=v2.1
+  JAVA_VERSION=v1.1
   case "$1" in
     0)  SERVICES="py-pricing"
         DESCRIPTION="Baseline. Python serves; nothing is compared." ;;
-    1)  SERVICES="py-pricing java-pricing"; JAVA_VERSION=v2.0
-        DESCRIPTION="Shadow. Python serves; Java v2.0 is compared in the background. Expect .xx5 mismatches and a failing gate." ;;
+    1)  SERVICES="py-pricing java-pricing"; JAVA_VERSION=v1.0
+        DESCRIPTION="Shadow. Python serves; Java 1.0 is compared in the background. Expect .xx5 mismatches and a failing gate." ;;
     1b) SERVICES="py-pricing java-pricing"
-        DESCRIPTION="Fix. Python serves; Java v2.1 (HALF_EVEN fix plus regression test) is compared. Expect the gate to pass." ;;
+        DESCRIPTION="Fix. Python serves; Java 1.1 (HALF_EVEN fix plus regression test) is compared. Expect the gate to pass." ;;
     2)  SERVICES="py-pricing java-pricing"
-        DESCRIPTION="Canary. Java v2.1 serves a weighted share of calls; Python is compared on those calls." ;;
+        DESCRIPTION="Canary. Java 1.1 serves a weighted share of calls; Python is compared on those calls." ;;
     3)  SERVICES="py-pricing java-pricing"
-        DESCRIPTION="Promote. Roles reversed: Java v2.1 serves; Python is compared." ;;
+        DESCRIPTION="Promote. Roles reversed: Java 1.1 serves; Python is compared." ;;
     3b) SERVICES="java-pricing"
-        DESCRIPTION="Deprecate. Java v2.1 serves alone; Python is stopped." ;;
+        DESCRIPTION="Deprecate. Java 1.1 serves alone; Python is stopped." ;;
     4a) SERVICES="java-pricing"; FOLD_IN=true
         DESCRIPTION="In-process shadow. The app is redeployed with pricing-calc-core inside; the Java service serves, the in-process module is compared." ;;
     4b) SERVICES="java-pricing"; FOLD_IN=true
@@ -55,7 +55,7 @@ addresses_file() {
 }
 
 # Builds the Java service image for a version. The version names the core's behaviour (the rounding), so
-# pricing-calc-java/pricing-calc-core comes from the git tag pricing-calc-java/<version>: 2.0 keeps its
+# pricing-calc-java/pricing-calc-core comes from the git tag pricing-calc-java/<version>: 1.0 keeps its
 # HALF_UP bug exactly as tagged. Everything else, including the service shell that speaks the envelope
 # (POST /invoke), comes from the current commit (HEAD). A later version of the story will give the
 # shell its own versions; see "Future stories" in docs/walking-skeleton-plan.md.
@@ -484,7 +484,7 @@ cmd_approve() {
   if [[ -n "$java_address" ]]; then
     JAVA_VERSION="v$(sed -E 's|.*@([^?]+).*|\1|' <<< "$java_address")"
   else
-    JAVA_VERSION=v2.1
+    JAVA_VERSION=v1.1
   fi
   # The app stays the build it is: with the module inside from stage 4a on.
   local current fold=false

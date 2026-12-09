@@ -3,9 +3,9 @@ plugins {
     `java-test-fixtures`
 }
 
-// v2.0 has the planted HALF_UP bug; v2.1 fixes it to HALF_EVEN.
+// 1.0 has the planted HALF_UP bug; 1.1 fixes it to HALF_EVEN.
 // Keep in step with PricingCalcCore.VERSION.
-version = "2.1"
+version = "1.1"
 
 dependencies {
     // GoldenVectors lives in test fixtures so the service's contract tests can reuse it.

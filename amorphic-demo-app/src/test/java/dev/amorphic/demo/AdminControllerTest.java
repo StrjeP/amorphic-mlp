@@ -53,7 +53,7 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$.generation").value(2))
                 .andExpect(jsonPath("$.source").value("stage-1.yaml"))
                 .andExpect(jsonPath("$.routing").value(org.hamcrest.Matchers.containsString(
-                        "shadow=pkg:amorphic/pricing-calc@2.0?lang=java")));
+                        "shadow=pkg:amorphic/pricing-calc@1.0?lang=java")));
         mvc.perform(get("/evidence")).andExpect(jsonPath("$.generation").value(2));
     }
 
@@ -103,7 +103,7 @@ class AdminControllerTest {
 
     @Test
     void rejectsATableItCannotHonourAndKeepsTheCurrentOne() throws Exception {
-        String wrongVersion = stage("4").replace("@2.1", "@9.9");
+        String wrongVersion = stage("4").replace("@1.1", "@9.9");
         mvc.perform(post("/admin/address-table").contentType(YAML).content(wrongVersion))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("version 9.9")))

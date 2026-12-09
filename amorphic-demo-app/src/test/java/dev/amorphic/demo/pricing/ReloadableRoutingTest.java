@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class ReloadableRoutingTest {
 
     static final String PY = "pkg:amorphic/pricing-calc@1.0?lang=python";
-    static final String JAVA = "pkg:amorphic/pricing-calc@2.1?lang=java";
+    static final String JAVA = "pkg:amorphic/pricing-calc@1.1?lang=java";
 
     static AddressTable table(String yaml) {
         return AddressTable.parse(yaml, "test");
@@ -42,7 +42,7 @@ class ReloadableRoutingTest {
                   address: pkg:amorphic/pricing-calc@1.0?lang=python
                   binding: { type: remote, url: even }
                 shadow:
-                  address: pkg:amorphic/pricing-calc@2.1?lang=java
+                  address: pkg:amorphic/pricing-calc@1.1?lang=java
                   binding: { type: remote, url: even }
             """);
 

@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 class ObservedInventoryTest {
 
     static final String PY = "pkg:amorphic/pricing-calc@1.0?lang=python";
-    static final String J20 = "pkg:amorphic/pricing-calc@2.0?lang=java";
-    static final String J21 = "pkg:amorphic/pricing-calc@2.1?lang=java";
+    static final String J10 = "pkg:amorphic/pricing-calc@1.0?lang=java";
+    static final String J11 = "pkg:amorphic/pricing-calc@1.1?lang=java";
     static final String PY_URL = "http://py-pricing:8000";
     static final String JAVA_URL = "http://java-pricing:8080";
 
@@ -55,7 +55,7 @@ class ObservedInventoryTest {
     @Test
     void eachRemotePlacementSaysWhoAnswersThere() {
         var table = new RoutingView(4, "stage-1b.yaml",
-                List.of(role("champion", PY, "remote", PY_URL), role("shadow", J21, "local", null)));
+                List.of(role("champion", PY, "remote", PY_URL), role("shadow", J11, "local", null)));
         Sources.Meta meta = (url, t) -> MetaCheck.answered("py-pricing-v1.0", PY);
         var s = observe(table, evidence(4, 1200), up(PY_URL), meta);
 
@@ -67,13 +67,13 @@ class ObservedInventoryTest {
 
     @Test
     void anInstanceThatRealisesSomethingElseIsAProblemNamingBothSides() {
-        var table = new RoutingView(4, "stage-1b.yaml", List.of(role("champion", J21, "remote", JAVA_URL)));
-        Sources.Meta meta = (url, t) -> MetaCheck.answered("java-pricing-v2.0", J20);
+        var table = new RoutingView(4, "stage-1b.yaml", List.of(role("champion", J11, "remote", JAVA_URL)));
+        Sources.Meta meta = (url, t) -> MetaCheck.answered("java-pricing-v1.0", J10);
         var s = observe(table, evidence(4, 1200), up(JAVA_URL), meta);
 
         assertThat(s.ready()).isTrue();
-        assertThat(s.problems()).containsExactly("the champion of pricing-calc is routed to " + J21 + ", but "
-                + JAVA_URL + " is java-pricing-v2.0, which realises " + J20);
+        assertThat(s.problems()).containsExactly("the champion of pricing-calc is routed to " + J11 + ", but "
+                + JAVA_URL + " is java-pricing-v1.0, which realises " + J10);
     }
 
     @Test
@@ -91,7 +91,7 @@ class ObservedInventoryTest {
     @Test
     void readyWhenEveryAddressAnswersAndThereIsEnoughEvidence() {
         var table = new RoutingView(4, "stage-1b.yaml",
-                List.of(role("champion", PY, "remote", PY_URL), role("shadow", J21, "remote", JAVA_URL)));
+                List.of(role("champion", PY, "remote", PY_URL), role("shadow", J11, "remote", JAVA_URL)));
         var s = observe(table, evidence(4, 1200), up(PY_URL, JAVA_URL));
 
         assertThat(s.ready()).isTrue();
@@ -99,19 +99,19 @@ class ObservedInventoryTest {
         assertThat(s.problems()).isEmpty();
         assertThat(s.placements()).extracting(p -> p.health().status())
                 .containsExactly(HealthCheck.Status.UP, HealthCheck.Status.UP);
-        assertThat(s.catalogue()).filteredOn(e -> e.address().equals(J21)).first()
+        assertThat(s.catalogue()).filteredOn(e -> e.address().equals(J11)).first()
                 .extracting(InventorySnapshot.CatalogueEntry::routedAs).isEqualTo(List.of("shadow"));
     }
 
     @Test
     void notReadyWhenAnAddressDoesNotAnswerHealth() {
         var table = new RoutingView(4, "stage-1b.yaml",
-                List.of(role("champion", PY, "remote", PY_URL), role("shadow", J21, "remote", JAVA_URL)));
+                List.of(role("champion", PY, "remote", PY_URL), role("shadow", J11, "remote", JAVA_URL)));
         var s = observe(table, evidence(4, 1200), up(PY_URL));
 
         assertThat(s.ready()).isFalse();
         assertThat(s.notReadyBecause()).singleElement().asString()
-                .contains(J21).contains("not answering /health").contains("refused");
+                .contains(J11).contains("not answering /health").contains("refused");
     }
 
     @Test
@@ -132,7 +132,7 @@ class ObservedInventoryTest {
 
     @Test
     void localBindingIsInProcessAndNotProbed() {
-        var table = new RoutingView(1, "stage-4.yaml", List.of(role("champion", J21, "local", null)));
+        var table = new RoutingView(1, "stage-4.yaml", List.of(role("champion", J11, "local", null)));
         Sources.Health neverCalled = (url, t) -> { throw new AssertionError("probed " + url); };
         var s = observe(table, evidence(1, 200), neverCalled);
         assertThat(s.ready()).isTrue();
@@ -143,12 +143,12 @@ class ObservedInventoryTest {
     void reportsCatalogueProblemsWithoutBlockingReadiness() {
         var table = new RoutingView(2, "custom.yaml", List.of(
                 role("champion", PY, "local", null),                       // python may not run locally
-                role("shadow", J20, "remote", JAVA_URL)));                 // withdrawn
+                role("shadow", J10, "remote", JAVA_URL)));                 // withdrawn
         var s = observe(table, evidence(2, 500), up(JAVA_URL));
         assertThat(s.ready()).isTrue();
         assertThat(s.problems()).hasSize(2)
                 .anySatisfy(p -> assertThat(p).contains(PY).contains("allows only [remote]"))
-                .anySatisfy(p -> assertThat(p).contains(J20).contains("withdrawn"));
+                .anySatisfy(p -> assertThat(p).contains(J10).contains("withdrawn"));
 
         var unknown = new RoutingView(3, "custom.yaml",
                 List.of(role("champion", "pkg:amorphic/pricing-calc@9.9?lang=go", "remote", "http://x")));

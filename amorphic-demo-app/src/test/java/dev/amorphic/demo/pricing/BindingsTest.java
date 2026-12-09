@@ -86,34 +86,34 @@ class BindingsTest {
                 .hasMessageContaining("use schema pkg:schema/pricing-calc-convert-request@1.0, which the catalogue doesn't have");
     }
 
-    static final Address JAVA_21 = Address.parse("pkg:amorphic/pricing-calc@2.1?lang=java");
+    static final Address JAVA_11 = Address.parse("pkg:amorphic/pricing-calc@1.1?lang=java");
     static final AddressTable.Binding JAVA_URL = new AddressTable.Binding("remote", "http://java-pricing:8080");
 
-    /** Spec 03, section 6: a lingering 2.0 behind the URL the table now gives to 2.1 is refused, naming both sides. */
+    /** Spec 03, section 6: a lingering 1.0 behind the URL the table now gives to 1.1 is refused, naming both sides. */
     @Test
     void aLingeringOldVersionIsRefused() {
-        MetaReader lingering = (url, routed) -> new dev.amorphic.envelope.InstanceRef("java-pricing-v2.0",
-                Address.parse("pkg:amorphic/pricing-calc@2.0?lang=java"), null);
-        assertThatThrownBy(() -> Bindings.bind(JAVA_21, JAVA_URL, LOOKUPS, StageAddressTablesTest.INSTANCES,
+        MetaReader lingering = (url, routed) -> new dev.amorphic.envelope.InstanceRef("java-pricing-v1.0",
+                Address.parse("pkg:amorphic/pricing-calc@1.0?lang=java"), null);
+        assertThatThrownBy(() -> Bindings.bind(JAVA_11, JAVA_URL, LOOKUPS, StageAddressTablesTest.INSTANCES,
                 StageAddressTablesTest.SELF, lingering))
                 .isInstanceOf(AddressTableException.class)
-                .hasMessage("routed to pkg:amorphic/pricing-calc@2.1?lang=java, but http://java-pricing:8080 is "
-                        + "java-pricing-v2.0, which realises pkg:amorphic/pricing-calc@2.0?lang=java");
+                .hasMessage("routed to pkg:amorphic/pricing-calc@1.1?lang=java, but http://java-pricing:8080 is "
+                        + "java-pricing-v1.0, which realises pkg:amorphic/pricing-calc@1.0?lang=java");
     }
 
     @Test
     void aServiceThatCantSayWhoItIsIsRefused() {
         MetaReader silent = (url, routed) -> { throw new dev.amorphic.access.AccessException("connection refused"); };
-        assertThatThrownBy(() -> Bindings.bind(JAVA_21, JAVA_URL, LOOKUPS, StageAddressTablesTest.INSTANCES,
+        assertThatThrownBy(() -> Bindings.bind(JAVA_11, JAVA_URL, LOOKUPS, StageAddressTablesTest.INSTANCES,
                 StageAddressTablesTest.SELF, silent))
                 .isInstanceOf(AddressTableException.class).hasMessageContaining("can't ask http://java-pricing:8080 who it is");
     }
 
     @Test
     void aConfirmedRoleCarriesItsInstanceAndALocalRoleIsAPartOfTheApp() {
-        Bound remote = Bindings.bind(JAVA_21, JAVA_URL, LOOKUPS, StageAddressTablesTest.INSTANCES,
+        Bound remote = Bindings.bind(JAVA_11, JAVA_URL, LOOKUPS, StageAddressTablesTest.INSTANCES,
                 StageAddressTablesTest.SELF, StageAddressTablesTest.DECLARED_META);
-        assertThat(remote.instance().identity()).isEqualTo("java-pricing-v2.1");
+        assertThat(remote.instance().identity()).isEqualTo("java-pricing-v1.1");
         assertThat(remote.handle()).isEqualTo("http://java-pricing:8080");
 
         Address core = Address.parse("pkg:amorphic/pricing-calc@" + PricingCalcCore.VERSION + "?lang=java");
