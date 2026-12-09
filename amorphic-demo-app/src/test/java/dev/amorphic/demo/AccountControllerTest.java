@@ -12,14 +12,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * The account report and the quote, both asked of the composer, on the stage 4 table: Java 2.1 folded into the app
+ * The account report and the quote, both asked of the composer, on the stage 4 table: Java 1.1 folded into the app
  * (the tests have pricing-calc-core on the classpath), so no service is needed.
  */
 @SpringBootTest(properties = "amorphic.addresses=../amorphic-demo-env/addresses/stage-4.yaml")
 @AutoConfigureMockMvc
 class AccountControllerTest {
 
-    static final String LOCAL_JAVA = "pkg:amorphic/pricing-calc@2.1?lang=java";
+    static final String LOCAL_JAVA = "pkg:amorphic/pricing-calc@1.1?lang=java";
 
     @Autowired
     MockMvc mvc;

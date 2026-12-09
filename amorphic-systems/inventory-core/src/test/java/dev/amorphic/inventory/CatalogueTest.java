@@ -21,8 +21,8 @@ class CatalogueTest {
     void listsEveryPricingCalcVersion() {
         assertThat(catalogue.versions("pricing-calc")).extracting(v -> v.address().toString()).containsExactly(
                 "pkg:amorphic/pricing-calc@1.0?lang=python",
-                "pkg:amorphic/pricing-calc@2.0?lang=java",
-                "pkg:amorphic/pricing-calc@2.1?lang=java");
+                "pkg:amorphic/pricing-calc@1.0?lang=java",
+                "pkg:amorphic/pricing-calc@1.1?lang=java");
     }
 
     @Test
@@ -48,22 +48,22 @@ class CatalogueTest {
 
     @Test
     void twoPointZeroIsWithdrawnAndOnlyTwoPointOneMayRunLocally() {
-        var v20 = catalogue.find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@2.0?lang=java")).orElseThrow();
-        var v21 = catalogue.find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@2.1?lang=java")).orElseThrow();
-        var v10 = catalogue.find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@1.0?lang=python")).orElseThrow();
-        assertThat(v20.isWithdrawn()).isTrue();
-        assertThat(v21.isWithdrawn()).isFalse();
-        assertThat(v21.allows("local")).isTrue();
-        assertThat(v10.allows("local")).isFalse();
+        var java10 = catalogue.find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@1.0?lang=java")).orElseThrow();
+        var java11 = catalogue.find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@1.1?lang=java")).orElseThrow();
+        var py10 = catalogue.find("pricing-calc", Address.parse("pkg:amorphic/pricing-calc@1.0?lang=python")).orElseThrow();
+        assertThat(java10.isWithdrawn()).isTrue();
+        assertThat(java11.isWithdrawn()).isFalse();
+        assertThat(java11.allows("local")).isTrue();
+        assertThat(py10.allows("local")).isFalse();
     }
 
     @Test
     void resolvesTheNewestVersionThatIsNotWithdrawn() {
         assertThat(catalogue.resolve(Address.parse("pkg:amorphic/pricing-calc@*")).chosen().orElseThrow().address())
-                .hasToString("pkg:amorphic/pricing-calc@2.1?lang=java");
-        // 2.0 is withdrawn: a pinned request still finds it, with a warning.
+                .hasToString("pkg:amorphic/pricing-calc@1.1?lang=java");
+        // Java 1.0 is withdrawn: a pinned request still finds it, with a warning.
         var pinned = (Resolution.Resolved<Catalogue.Version>) catalogue.resolve(
-                Address.parse("pkg:amorphic/pricing-calc@2.0?lang=java"));
+                Address.parse("pkg:amorphic/pricing-calc@1.0?lang=java"));
         assertThat(pinned.warnings()).singleElement().asString().contains("withdrawn");
         assertThat(catalogue.resolve(Address.parse("pkg:amorphic/pricing-calc@3.*")))
                 .isInstanceOfSatisfying(Resolution.NoMatch.class, n -> assertThat(n.reason())

@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 class PricingRoutesTest {
 
     static final String PY = "pkg:amorphic/pricing-calc@1.0?lang=python";
-    static final String JAVA = "pkg:amorphic/pricing-calc@2.0?lang=java";
+    static final String JAVA = "pkg:amorphic/pricing-calc@1.0?lang=java";
 
     /** Fake bindings keyed by url: "even" rounds HALF_EVEN, "up" rounds HALF_UP, "down" always fails. */
     static final BiFunction<Address, AddressTable.Binding, Bound> FAKES = (address, binding) -> Bound.unchecked(

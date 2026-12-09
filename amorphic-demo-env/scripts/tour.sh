@@ -61,7 +61,7 @@ run() {
   fi
 }
 
-# "pkg:amorphic/pricing-calc@2.1?lang=java" -> "Java 2.1". The jq filter, for use inside other filters.
+# "pkg:amorphic/pricing-calc@1.1?lang=java" -> "Java 1.1". The jq filter, for use inside other filters.
 SHORT='def short: capture("@(?<v>[^?]+)\\?lang=(?<l>.*)") as $m
   | (({"python":"Python","java":"Java"} | .[$m.l]) // $m.l) + " " + $m.v;
   def where($inside): if $inside then " inside the app" elif test("lang=java") then " service" else "" end;
@@ -255,36 +255,36 @@ pause
 
 # === Act 1: prove the Java ================================================================
 echo; bold "Act 1: build the Java version and prove it"
-para "The team has written the pricing as a Java module and wrapped it as a web service, version 2.0. You don't let it near a customer yet. You put it in the shadow slot: every request also goes to Java, the two answers are compared, and only Python's is sent back."
+para "The team has written the pricing as a Java module and wrapped it as a web service, version 1.0. You don't let it near a customer yet. You put it in the shadow slot: every request also goes to Java, the two answers are compared, and only Python's is sent back."
 run stage 1
 traffic 1200
 served
 checks
 bad="$(curl -fsS "$APP_URL/evidence" | jq '[.comparisons[].mismatches] | add // 0')"
 echo
-note "Java 2.0 got $bad prices wrong. No customer saw them, because only Python's answers were sent back."
+note "Java 1.0 got $bad prices wrong. No customer saw them, because only Python's answers were sent back."
 note "Here's one, asked directly: 732.98 GBP is exactly 916.225 USD, half a penny."
-printf '    Python 1.0 says %s   Java 2.0 says %s\n' "$(direct http://localhost:8000 732.98)" "$(direct http://localhost:8090 732.98)"
-note "Python rounds a half to the even digit; Java 2.0 always rounds it up. Java passed its own tests, because none of them hit this case. Comparing it on live traffic found it in seconds."
+printf '    Python 1.0 says %s   Java 1.0 says %s\n' "$(direct http://localhost:8000 732.98)" "$(direct http://localhost:8090 732.98)"
+note "Python rounds a half to the even digit; Java 1.0 always rounds it up. Java passed its own tests, because none of them hit this case. Comparing it on live traffic found it in seconds."
 echo
 note "The same bug reaches an account's value. The sample account holds 732.98 GBP, 1000.00 EUR and 250.00 USD. Valuing it takes three steps: load what it holds, convert each holding to USD (the cash needs no conversion), and add them up."
 printf '\n$ ./demo report\n' >> "$LOG"
 r="$(report tour-stage-1)"; echo "$r" >> "$LOG"
 printf '    The customer is told %s USD, from Python'"'"'s conversions.\n' "$(jq -r .total <<< "$r")"
-printf '    On Java 2.0'"'"'s conversions it would have been %s USD. That total was never sent.\n' "$(shadow_total tour-stage-1)"
+printf '    On Java 1.0'"'"'s conversions it would have been %s USD. That total was never sent.\n' "$(shadow_total tour-stage-1)"
 tally
-row "by hand" "Python serves; Java 2.0 checked" "$bad wrong answers caught"
+row "by hand" "Python serves; Java 1.0 checked" "$bad wrong answers caught"
 echo
-para "The caught case goes into the specification: the shared test cases gain it, and a regression test expects Python's answer. Java is fixed and rebuilt as 2.1, and 2.0 is marked withdrawn in the catalogue, the list of every version and whether it may be used. From here the governor reads the evidence and proposes each move. Nothing changes until you approve it, and each approval is recorded with its evidence."
-propose_and_approve "take Java 2.0 out of the shadow slot and check Java 2.1 instead"
+para "The caught case goes into the specification: the shared test cases gain it, and a regression test expects Python's answer. Java is fixed and rebuilt as 1.1, and Java 1.0 is marked withdrawn in the catalogue, the list of every version and whether it may be used. From here the governor reads the evidence and proposes each move. Nothing changes until you approve it, and each approval is recorded with its evidence."
+propose_and_approve "take Java 1.0 out of the shadow slot and check Java 1.1 instead"
 traffic 1200
 served
 checks
-printf '    Java 2.1 says %s for 732.98 GBP, the same as Python.\n' "$(direct http://localhost:8090 732.98)"
+printf '    Java 1.1 says %s for 732.98 GBP, the same as Python.\n' "$(direct http://localhost:8090 732.98)"
 tally
-row "approved" "Python serves; Java 2.1 checked" "every answer matched"
+row "approved" "Python serves; Java 1.1 checked" "every answer matched"
 
-propose_and_approve "accept Java 2.1: let it answer 1 customer in 10, still checked against Python"
+propose_and_approve "accept Java 1.1: let it answer 1 customer in 10, still checked against Python"
 traffic 1500
 served
 checks
@@ -298,7 +298,7 @@ checks
 tally
 row "approved" "Java service 50%, Python 50%" "every Java answer matched"
 
-propose_and_approve "make Java 2.1 the champion, serving everyone, with Python checking it"
+propose_and_approve "make Java 1.1 the champion, serving everyone, with Python checking it"
 traffic 1200
 served
 checks

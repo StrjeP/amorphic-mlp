@@ -30,14 +30,14 @@ class PlanDeparturesTest {
     /** The recipe's own address; callers ask for the major, Outcomes.QUOTE. */
     static final Address QUOTE_1_0 = Address.parse("pkg:outcome/quote@1.0");
     static final Address PLAN = Address.parse("pkg:plan/quote?hash=0123abcd");
-    static final Address PLANNED = Address.parse("pkg:amorphic/pricing-calc@2.0?lang=java");
-    static final Address SERVED = Address.parse("pkg:amorphic/pricing-calc@2.1?lang=java");
+    static final Address PLANNED = Address.parse("pkg:amorphic/pricing-calc@1.0?lang=java");
+    static final Address SERVED = Address.parse("pkg:amorphic/pricing-calc@1.1?lang=java");
     static final Address REQUEST = Address.parse("pkg:schema/pricing-calc-convert-request@1.0");
     static final Address REPLY = Address.parse("pkg:schema/pricing-calc-convert-reply@1.0");
     static final InstanceRef APP = new InstanceRef("app-1", Address.parse("pkg:amorphic/app@1.0"), null);
 
     static final Recipe PLANNED_QUOTE = new Recipe(QUOTE_1_0, Address.parse("pkg:schema/quote-request@1.0"),
-            "A quote, from a plan.", List.of(new Recipe.Step("convert", Address.parse("pkg:amorphic/pricing-calc@2.*?lang=java"),
+            "A quote, from a plan.", List.of(new Recipe.Step("convert", Address.parse("pkg:amorphic/pricing-calc@1.*?lang=java"),
                     REQUEST, null, null, Map.of("amount", "input.amount", "from", "input.from", "to", "input.to"), PLANNED)),
             PLAN);
 

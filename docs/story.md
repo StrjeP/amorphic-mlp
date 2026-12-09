@@ -14,15 +14,15 @@ Pricing is done by a Python service. It works, it is trusted, and the app calls 
 
 ## Stage 1: Shadow
 
-This is where you take over. The team has a Java rewrite (v2.0). Nobody trusts it yet, so it serves no one. The app keeps returning Python's answer, but it also sends every request to Java in the background and compares the two results.
+This is where you take over. The team has a Java rewrite, version 1.0: the same version as Python's, because it is meant to behave the same. Nobody trusts it yet, so it serves no one. The app keeps returning Python's answer, but it also sends every request to Java in the background and compares the two results.
 
 Within minutes the comparison finds a problem. On amounts that land exactly on a half penny, Java rounds up and Python rounds to even. In the recorded run, 340 of 1,200 calls disagreed, and the last one was an ordinary amount: 732.98 GBP is exactly 916.225 USD, so Python said 916.22 and Java said 916.23. Java had passed its own build, because none of the agreed test cases hit this. The gate script reads the evidence and refuses to pass. Without the shadow, this bug would have reached customers.
 
 ## Stage 1b: Fix
 
-The mismatch the shadow caught, recorded in `/evidence`, is turned into a regression test: the same input, with Python's answer as the expected result. The same case is added to the shared golden test set, so the contract itself learns from live traffic. Run against v2.0, the test fails, which confirms it describes the bug. Java's rounding is then corrected, and in v2.1 the test passes.
+The mismatch the shadow caught, recorded in `/evidence`, is turned into a regression test: the same input, with Python's answer as the expected result. The same case is added to the shared golden test set, so the contract itself learns from live traffic. Run against Java 1.0, the test fails, which confirms it describes the bug. Java's rounding is then corrected, and in Java 1.1 the test passes.
 
-v2.1 goes back into the shadow slot. Thousands of answers now match in a row and the gate passes. The evidence that found the bug is now part of the build, so the bug can't quietly return. Java has proven it gives the same answers, but it hasn't served a real customer yet.
+Java 1.1 goes back into the shadow slot. Thousands of answers now match in a row and the gate passes. The evidence that found the bug is now part of the build, so the bug can't quietly return. Java has proven it gives the same answers, but it hasn't served a real customer yet.
 
 ## Stage 2: Canary
 

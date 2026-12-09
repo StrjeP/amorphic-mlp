@@ -62,11 +62,11 @@ services:
 
   java-pricing:
     # Built by ./demo: the core from the git tag pricing-calc-java/<version>, the service shell from HEAD.
-    image: amorphic/pricing-calc-java:${JAVA_VERSION:-v2.1}
+    image: amorphic/pricing-calc-java:${JAVA_VERSION:-v1.1}
     ports: ["8090:8080"]
     environment:
       # Its identity as declared in instances.yaml: one per version deployed behind this URL.
-      AMORPHIC_INSTANCE: java-pricing-${JAVA_VERSION:-v2.1}
+      AMORPHIC_INSTANCE: java-pricing-${JAVA_VERSION:-v1.1}
 
   inventory:
     image: amorphic/inventory-service:0.1

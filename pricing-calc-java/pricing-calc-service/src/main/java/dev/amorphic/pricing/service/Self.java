@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 /**
  * Who this service is (spec 03, section 5). The identity is the one it was declared with, passed in by whoever
  * deployed it ({@code AMORPHIC_INSTANCE}); what it realises comes from the code itself, the core's own version, so
- * a lingering 2.0 can't claim to be 2.1 even if it is mislabelled. With no declared identity it says nothing,
+ * a lingering 1.0 can't claim to be 1.1 even if it is mislabelled. With no declared identity it says nothing,
  * rather than make one up.
  */
 @Component

@@ -16,7 +16,7 @@ class HttpSourcesTest {
                  "champion": {"address": "pkg:amorphic/pricing-calc@1.0?lang=python",
                               "binding": {"type": "remote", "url": "http://py-pricing:8000"}, "weight": null},
                  "shadow": null,
-                 "canary": {"address": "pkg:amorphic/pricing-calc@2.1?lang=java",
+                 "canary": {"address": "pkg:amorphic/pricing-calc@1.1?lang=java",
                             "binding": {"type": "remote", "url": "http://java-pricing:8080"}, "weight": 10}},
                "governor": {
                  "champion": {"address": "pkg:amorphic/governor@0.1?lang=java", "binding": {"type": "local", "url": null}}}}}}
@@ -25,9 +25,9 @@ class HttpSourcesTest {
     static final String EVIDENCE = """
             {"generation": 4,
              "served": [{"address": "pkg:amorphic/pricing-calc@1.0?lang=python", "binding": "remote", "total": 120}],
-             "comparisons": [{"served": "pkg:amorphic/pricing-calc@2.1?lang=java",
+             "comparisons": [{"served": "pkg:amorphic/pricing-calc@1.1?lang=java",
                               "shadow": "pkg:amorphic/pricing-calc@1.0?lang=python",
-                              "instances": {"served": "java-pricing-v2.1", "shadow": "py-pricing-v1.0"},
+                              "instances": {"served": "java-pricing-v1.1", "shadow": "py-pricing-v1.0"},
                               "topology": "pkg:topology/quote?hash=abc123",
                               "total": 12, "matches": 11, "mismatches": 1, "consecutiveMatches": 4,
                               "lastMismatch": {"requestId": "r-1"}}],
@@ -42,7 +42,7 @@ class HttpSourcesTest {
             assertThat(table).isEqualTo(new RoutingView(4, "stage-2.yaml", List.of(
                     new RoutingView.Role("pricing-calc", "champion", "pkg:amorphic/pricing-calc@1.0?lang=python",
                             "remote", "http://py-pricing:8000", null),
-                    new RoutingView.Role("pricing-calc", "canary", "pkg:amorphic/pricing-calc@2.1?lang=java",
+                    new RoutingView.Role("pricing-calc", "canary", "pkg:amorphic/pricing-calc@1.1?lang=java",
                             "remote", "http://java-pricing:8080", 10),
                     new RoutingView.Role("governor", "champion", "pkg:amorphic/governor@0.1?lang=java", "local",
                             null, null))));
@@ -51,9 +51,9 @@ class HttpSourcesTest {
             assertThat(ev.servedTotal()).isEqualTo(120);
             EvidenceView.Comparison c = ev.comparisons().get(0);
             assertThat(c.consecutiveMatches()).isEqualTo(4);
-            assertThat(c.instances()).isEqualTo(new EvidenceView.Instances("java-pricing-v2.1", "py-pricing-v1.0"));
+            assertThat(c.instances()).isEqualTo(new EvidenceView.Instances("java-pricing-v1.1", "py-pricing-v1.0"));
             assertThat(c.topology()).isEqualTo("pkg:topology/quote?hash=abc123");
-            assertThat(c.describe()).isEqualTo("java-pricing-v2.1 (pkg:amorphic/pricing-calc@2.1?lang=java) vs "
+            assertThat(c.describe()).isEqualTo("java-pricing-v1.1 (pkg:amorphic/pricing-calc@1.1?lang=java) vs "
                     + "py-pricing-v1.0 (pkg:amorphic/pricing-calc@1.0?lang=python)");
             assertThat(ev.outcomes()).containsExactly(
                     new EvidenceView.Outcome("pkg:outcome/account-value@1.0", 3, 2, 1));

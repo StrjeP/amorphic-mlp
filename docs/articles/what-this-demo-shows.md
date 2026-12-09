@@ -18,9 +18,9 @@ For the build itself, see the [plan](../amorphic-mlp-plan.md), the [story of the
 
 ## Beyond the demo
 
-The demo stops at one fold-in and one better recipe, but the same moves keep going. A V3 can be deployed as a service and shadowed against the folded-in V2. When V3 proves itself, V2 is folded back out and V3 is folded in.
+The demo stops at one fold-in and one better recipe, but the same moves keep going. A 2.0 can be deployed as a service and shadowed against the folded-in 1.1. When 2.0 proves itself, 1.1 is folded back out and 2.0 is folded in.
 
-The shape also doesn't have to settle on a single location. If other applications later want the functionality, V3 can be offered as a REST service for them while staying folded in locally for the original app. The code then has locations, plural, co-existing under one address: one for performance, one for reuse.
+The shape also doesn't have to settle on a single location. If other applications later want the functionality, 2.0 can be offered as a REST service for them while staying folded in locally for the original app. The code then has locations, plural, co-existing under one address: one for performance, one for reuse.
 
 We don't dictate the shape. Demand creates the shape.
 
@@ -36,17 +36,17 @@ Each panel shows one stage: what the app calls, which address serves the answer,
 
 The app calls one remote address, and Python serves every answer.
 
-#### Stage 1 · Shadow (v2.0)
+#### Stage 1 · Shadow (Java 1.0)
 
-![Stage 1: Java v2.0 is shadowed and caught disagreeing on rounding](images/storyboard/stage-1-shadow.svg)
+![Stage 1: Java 1.0 is shadowed and caught disagreeing on rounding](images/storyboard/stage-1-shadow.svg)
 
 Callers still get Python's answer, while every call is also sent to Java and compared, and the half-penny cases expose the rounding bug.
 
-#### Stage 1b · Shadow (v2.1)
+#### Stage 1b · Shadow (Java 1.1)
 
-![Stage 1b: Java v2.1 earns evidence in shadow](images/storyboard/stage-1b-fix.svg)
+![Stage 1b: Java 1.1 earns evidence in shadow](images/storyboard/stage-1b-fix.svg)
 
-The fix is a new address, `@2.1`, so its evidence starts from zero rather than inheriting the failure recorded against `@2.0`.
+The fix is a new address, `@1.1`, so its evidence starts from zero rather than inheriting the failure recorded against Java's `@1.0`. Python and Java share version numbers because they implement the same behaviour: the bug is two implementations of 1.0 disagreeing.
 
 #### Stage 2 · Canary
 
@@ -100,21 +100,21 @@ The plan becomes a recipe in a private workshop catalogue, where no customer can
 
 The governor proposes running the planner's recipe beside the published one. Every report is valued twice: the customer gets the published total, and the evidence counts whether the planner's total matched and how many calls each made. In the recorded tour, all 186 reports matched, at 3 calls a report against 11.5 on average. The governor would hold a recipe whose totals differed, or one that made more calls, however well it matched. With enough matching totals, it proposes publishing the recipe, and from then on it values every account.
 
-### Beyond 1 · V3 shadowed against the folded-in V2
+### Beyond 1 · 2.0 shadowed against the folded-in 1.1
 
-![Beyond 1: V3 is shadowed against the folded-in V2](images/storyboard/beyond-1-v3-shadowed.svg)
+![Beyond 1: 2.0 is shadowed against the folded-in 1.1](images/storyboard/beyond-1-v3-shadowed.svg)
 
-The moves repeat with the roles reversed: the in-process V2 is now the incumbent, and V3 earns its evidence as a remote service.
+The moves repeat with the roles reversed: the in-process 1.1 is now the incumbent, and 2.0 earns its evidence as a remote service.
 
-### Beyond 2 · V3 folded in, V2 folded back out
+### Beyond 2 · 2.0 folded in, 1.1 folded back out
 
-![Beyond 2: V3 is folded in and V2 is folded back out](images/storyboard/beyond-2-swap.svg)
+![Beyond 2: 2.0 is folded in and 1.1 is folded back out](images/storyboard/beyond-2-swap.svg)
 
 The challenger joins the app and the incumbent leaves it, mirroring the original move.
 
-Open question: once V2 is folded out, what calls it (other consumers, a fallback, a shadow for V3), or is it simply retired?
+Open question: once 1.1 is folded out, what calls it (other consumers, a fallback, a shadow for 2.0), or is it simply retired?
 
-### Beyond 3 · V3 in two locations
+### Beyond 3 · 2.0 in two locations
 
 ![Beyond 3: one address, two locations](images/storyboard/beyond-3-two-locations.svg)
 

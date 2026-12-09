@@ -29,8 +29,8 @@ class RuleGovernorTest {
 
     static final Path ENV = Path.of("../../amorphic-demo-env");
     static final String PY = "pkg:amorphic/pricing-calc@1.0?lang=python";
-    static final String J20 = "pkg:amorphic/pricing-calc@2.0?lang=java";
-    static final String J21 = "pkg:amorphic/pricing-calc@2.1?lang=java";
+    static final String J10 = "pkg:amorphic/pricing-calc@1.0?lang=java";
+    static final String J11 = "pkg:amorphic/pricing-calc@1.1?lang=java";
     static final Duration T = Duration.ofSeconds(2);
 
     final AtomicReference<RoutingView> table = new AtomicReference<>();
@@ -98,28 +98,28 @@ class RuleGovernorTest {
     @Test
     void stage1ReplacesTheWithdrawnShadowBeforeHoldingOnItsMismatches() throws Exception {
         table.set(stage(stageFile("1"), 2));
-        evidence.set(compared(2, PY, J20, 1, 340));
+        evidence.set(compared(2, PY, J10, 1, 340));
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("replace-withdrawn-shadow");
         assertThat(p.toTable()).isEqualTo(stageFile("1b"));
-        assertThat(p.seen()).containsExactly(PY + " vs " + J20 + ": 340 mismatches in 341 calls");
+        assertThat(p.seen()).containsExactly(PY + " vs " + J10 + ": 340 mismatches in 341 calls");
     }
 
     @Test
     void stage1bWithEnoughMatchesProposesTheTenPercentCanaryWhichIsStage2() throws Exception {
         table.set(stage(stageFile("1b"), 3));
-        evidence.set(compared(3, PY, J21, 1200, 0));
+        evidence.set(compared(3, PY, J11, 1200, 0));
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("shadow-to-canary");
         assertThat(p.toTable()).isEqualTo(stageFile("2"));
         assertThat(p.gate()).isEqualTo("1200 consecutive matches, 0 mismatches (rule needs 1000), comparing "
-                + PY + " vs " + J21);
+                + PY + " vs " + J11);
     }
 
     @Test
     void stage1bWaitsUntilTheGateIsMet() throws Exception {
         table.set(stage(stageFile("1b"), 3));
-        evidence.set(compared(3, PY, J21, 500, 0));
+        evidence.set(compared(3, PY, J11, 500, 0));
         assertThat(governor().propose(T)).isEqualTo(new Governor.Waiting(
                 List.of("rule shadow-to-canary needs 1000 consecutive matches; 500 so far")));
     }
@@ -127,7 +127,7 @@ class RuleGovernorTest {
     @Test
     void holdsWhenAVersionThatIsNotWithdrawnDisagrees() throws Exception {
         table.set(stage(stageFile("1b"), 3));
-        evidence.set(compared(3, PY, J21, 4, 12));
+        evidence.set(compared(3, PY, J11, 4, 12));
         assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.Holding.class, h -> {
             assertThat(h.rule()).isEqualTo("hold-on-mismatch");
             assertThat(h.details()).singleElement().asString().contains("12 mismatches");
@@ -140,14 +140,14 @@ class RuleGovernorTest {
         String topology = "pkg:topology/account-value?hash=abc123";
         var json = new com.fasterxml.jackson.databind.ObjectMapper();
         evidence.set(new EvidenceView(3, List.of(new EvidenceView.Served(PY, "remote", 200)),
-                List.of(new EvidenceView.Comparison(PY, J21, new EvidenceView.Instances("py-1", "java-2"), topology,
+                List.of(new EvidenceView.Comparison(PY, J11, new EvidenceView.Instances("py-1", "java-2"), topology,
                         16, 4, 12, 4)),
                 List.of(new EvidenceView.Outcome("pkg:outcome/account-value@1.0", 3, 2, 1,
                         new EvidenceView.OutcomeMismatch(json.readTree("{\"total\":\"10.00\"}"),
                                 json.readTree("{\"total\":\"10.01\"}"), null, topology)))));
         assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.Holding.class, h -> assertThat(h.details())
                 .containsExactly(
-                        "py-1 (" + PY + ") vs java-2 (" + J21 + "): 12 mismatches in 16 calls, last seen on " + topology,
+                        "py-1 (" + PY + ") vs java-2 (" + J11 + "): 12 mismatches in 16 calls, last seen on " + topology,
                         "outcome pkg:outcome/account-value@1.0: the shadow's result differed in 1 of 3; last served "
                                 + "{\"total\":\"10.00\"}, shadow {\"total\":\"10.01\"}, on " + topology));
     }
@@ -157,18 +157,18 @@ class RuleGovernorTest {
         table.set(stage(stageFile("1b"), 3));
         String plan = "pkg:plan/quote?hash=def456";
         evidence.set(new EvidenceView(3, List.of(new EvidenceView.Served(PY, "remote", 200)),
-                List.of(new EvidenceView.Comparison(PY, J21, 16, 4, 12, 4)), List.of(),
-                List.of(new EvidenceView.Departure(plan, "pkg:outcome/quote@1.0", "convert", J20, J21, "champion", 2,
+                List.of(new EvidenceView.Comparison(PY, J11, 16, 4, 12, 4)), List.of(),
+                List.of(new EvidenceView.Departure(plan, "pkg:outcome/quote@1.0", "convert", J10, J11, "champion", 2,
                         "pkg:topology/quote?hash=abc123"))));
         assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.Holding.class, h -> assertThat(h.details())
-                .contains("plan " + plan + " (pkg:outcome/quote@1.0): step convert was served by " + J21
-                        + " as champion, not the planned " + J20 + ", in 2 runs, last on pkg:topology/quote?hash=abc123"));
+                .contains("plan " + plan + " (pkg:outcome/quote@1.0): step convert was served by " + J11
+                        + " as champion, not the planned " + J10 + ", in 2 runs, last on pkg:topology/quote?hash=abc123"));
     }
 
     @Test
     void stage2AtTenPercentRaisesTheCanaryToFifty() throws Exception {
         table.set(stage(stageFile("2"), 4));
-        evidence.set(compared(4, J21, PY, 150, 0));
+        evidence.set(compared(4, J11, PY, 150, 0));
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("raise-canary");
         assertThat(p.toTable()).isEqualTo(stageFile("2").replace("weight: 10", "weight: 50"));
@@ -177,7 +177,7 @@ class RuleGovernorTest {
     @Test
     void stage2AtFiftyPercentPromotesWhichIsStage3() throws Exception {
         table.set(stage(stageFile("2").replace("weight: 10", "weight: 50"), 5));
-        evidence.set(compared(5, J21, PY, 1238, 0));
+        evidence.set(compared(5, J11, PY, 1238, 0));
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("promote");
         assertThat(p.toTable()).isEqualTo(stageFile("3"));
@@ -186,7 +186,7 @@ class RuleGovernorTest {
     @Test
     void stage3DeprecatesTheOldVersionWhichIsStage3b() throws Exception {
         table.set(stage(stageFile("3"), 6));
-        evidence.set(compared(6, J21, PY, 1200, 0));
+        evidence.set(compared(6, J11, PY, 1200, 0));
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("deprecate");
         assertThat(p.toTable()).isEqualTo(stageFile("3b"));
@@ -195,7 +195,7 @@ class RuleGovernorTest {
     @Test
     void stage3bProposesShadowingInProcessWhichIsStage4aAndNeedsARebuild() throws Exception {
         table.set(stage(stageFile("3b"), 7));
-        evidence.set(servedOnly(7, J21, 200));
+        evidence.set(servedOnly(7, J11, 200));
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("shadow-in-process");
         assertThat(p.toTable()).isEqualTo(stageFile("4a"));
@@ -205,7 +205,7 @@ class RuleGovernorTest {
     @Test
     void stage4aWithEnoughMatchesProposesTheInProcessCanaryWhichIsStage4b() throws Exception {
         table.set(stage(stageFile("4a"), 8));
-        evidence.set(compared(8, J21, J21, 1200, 0));
+        evidence.set(compared(8, J11, J11, 1200, 0));
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("in-process-to-canary");
         assertThat(p.toTable()).isEqualTo(stageFile("4b"));
@@ -215,7 +215,7 @@ class RuleGovernorTest {
     @Test
     void stage4aHoldsWhenTheModuleDisagreesWithTheService() throws Exception {
         table.set(stage(stageFile("4a"), 8));
-        evidence.set(compared(8, J21, J21, 3, 2));
+        evidence.set(compared(8, J11, J11, 3, 2));
         assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.Holding.class,
                 h -> assertThat(h.rule()).isEqualTo("hold-on-mismatch"));
     }
@@ -223,13 +223,13 @@ class RuleGovernorTest {
     @Test
     void stage4bRaisesThenPromotesTheModuleWhichIsStage4c() throws Exception {
         table.set(stage(stageFile("4b"), 9));
-        evidence.set(compared(9, J21, J21, 150, 0));
+        evidence.set(compared(9, J11, J11, 150, 0));
         Proposal raise = proposed(governor().propose(T));
         assertThat(raise.rule()).isEqualTo("raise-canary");
         assertThat(raise.toTable()).isEqualTo(stageFile("4b").replace("weight: 10", "weight: 50"));
 
         table.set(stage(stageFile("4b").replace("weight: 10", "weight: 50"), 10));
-        evidence.set(compared(10, J21, J21, 1200, 0));
+        evidence.set(compared(10, J11, J11, 1200, 0));
         Proposal promote = proposed(governor().propose(T));
         assertThat(promote.rule()).isEqualTo("promote");
         assertThat(promote.toTable()).isEqualTo(stageFile("4c"));
@@ -238,7 +238,7 @@ class RuleGovernorTest {
     @Test
     void stage4cRetiresTheServiceWhichIsStage4() throws Exception {
         table.set(stage(stageFile("4c"), 11));
-        evidence.set(compared(11, J21, J21, 1200, 0));
+        evidence.set(compared(11, J11, J11, 1200, 0));
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("retire-service");
         assertThat(p.toTable()).isEqualTo(stageFile("4"));
@@ -248,7 +248,7 @@ class RuleGovernorTest {
     @Test
     void stage4HasNothingFurtherToPropose() throws Exception {
         table.set(stage(stageFile("4"), 1));
-        evidence.set(new EvidenceView(1, List.of(new EvidenceView.Served(J21, "local", 200)), List.of()));
+        evidence.set(new EvidenceView(1, List.of(new EvidenceView.Served(J11, "local", 200)), List.of()));
         assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.NoChange.class,
                 n -> assertThat(n.reason()).contains("folded in"));
     }
@@ -264,7 +264,7 @@ class RuleGovernorTest {
     @Test
     void approvalAppliesTheProposalOnceAndOnlyOnce() throws Exception {
         table.set(stage(stageFile("1b"), 3));
-        evidence.set(compared(3, PY, J21, 1200, 0));
+        evidence.set(compared(3, PY, J11, 1200, 0));
         RuleGovernor g = governor();
         Proposal p = proposed(g.propose(T));
 
@@ -276,7 +276,7 @@ class RuleGovernorTest {
     @Test
     void anApprovalIsRecordedWithWhoApprovedItAndTheEvidence() throws Exception {
         table.set(stage(stageFile("1b"), 3));
-        evidence.set(compared(3, PY, J21, 1200, 0));
+        evidence.set(compared(3, PY, J11, 1200, 0));
         DecisionLog log = new DecisionLog(Files.createTempDirectory("decisions").resolve("decisions.jsonl"));
         RuleGovernor g = governor().recording(log);
         Proposal p = proposed(g.propose(T));
@@ -296,7 +296,7 @@ class RuleGovernorTest {
     @Test
     void approvalIsRejectedIfTheTableMovedOnSinceTheProposal() throws Exception {
         table.set(stage(stageFile("1b"), 3));
-        evidence.set(compared(3, PY, J21, 1200, 0));
+        evidence.set(compared(3, PY, J11, 1200, 0));
         RuleGovernor g = governor();
         Proposal p = proposed(g.propose(T));
 
@@ -309,7 +309,7 @@ class RuleGovernorTest {
     @Test
     void bringingTheModuleInAsksForARebuildAndAppliesNothing() throws Exception {
         table.set(stage(stageFile("3b"), 7));
-        evidence.set(servedOnly(7, J21, 200));
+        evidence.set(servedOnly(7, J11, 200));
         RuleGovernor g = governor();
         Proposal p = proposed(g.propose(T));
         assertThat(g.approve(p.id(), T)).isInstanceOf(Governor.NeedsRebuild.class);
@@ -319,7 +319,7 @@ class RuleGovernorTest {
     @Test
     void approvalReportsWhenTheAppRefusesTheTable() throws Exception {
         table.set(stage(stageFile("1b"), 3));
-        evidence.set(compared(3, PY, J21, 1200, 0));
+        evidence.set(compared(3, PY, J11, 1200, 0));
         sink = (yaml, source) -> new TableSink.Refused("no such binding");
         RuleGovernor g = governor();
         Proposal p = proposed(g.propose(T));
@@ -346,7 +346,7 @@ class RuleGovernorTest {
                       binding: { type: local }
                 """;
         table.set(stage(withTooling, 3));
-        evidence.set(compared(3, PY, J21, 1200, 0));
+        evidence.set(compared(3, PY, J11, 1200, 0));
         Proposal p = proposed(governor().propose(T));
         assertThat(p.capability()).isEqualTo("pricing-calc");
         assertThat(p.toTable()).isEqualTo(stageFile("2") + withTooling.substring(stageFile("1b").length()));
@@ -385,10 +385,10 @@ class RuleGovernorTest {
                       input: pkg:schema/quote-request@1.0
                       steps:
                         - name: convert
-                          capability: pkg:amorphic/pricing-calc@2.*?lang=java
+                          capability: pkg:amorphic/pricing-calc@1.*?lang=java
                           schema: pkg:schema/pricing-calc-convert-request@1.0
                           with: { amount: input.amount, from: input.from, to: input.to }
-                          planned: pkg:amorphic/pricing-calc@2.1?lang=java
+                          planned: pkg:amorphic/pricing-calc@1.1?lang=java
                     visibility: %s
                     plan: { address: "pkg:plan/quote?hash=abc", catalogue: "32" }
                 """.formatted(stage));
@@ -409,7 +409,7 @@ class RuleGovernorTest {
     }
 
     static EvidenceView stage4With(EvidenceView.Outcome... outcomes) {
-        return new EvidenceView(1, List.of(new EvidenceView.Served(J21, "local", 200)), List.of(), List.of(outcomes));
+        return new EvidenceView(1, List.of(new EvidenceView.Served(J11, "local", 200)), List.of(), List.of(outcomes));
     }
 
     @Test

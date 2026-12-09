@@ -32,7 +32,7 @@ public final class Aspects {
     public enum Sort {
         /** A name with no version: {@code pkg:amorphic/pricing-calc}. */
         CAPABILITY,
-        /** A capability's version, with qualifiers: {@code pkg:amorphic/pricing-calc@2.1?lang=java}. */
+        /** A capability's version, with qualifiers: {@code pkg:amorphic/pricing-calc@1.1?lang=java}. */
         VERSION,
         /** {@code pkg:outcome/<name>@<version>}. */
         OUTCOME,
