@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# demo: drive the data pipeline demo (docs/data-pipeline-demo-plan.md).
+# Run ./demo help for usage.
+set -euo pipefail
+
+ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(git -C "$ENV_DIR" rev-parse --show-toplevel)"
+RUN_DIR="$ENV_DIR/.run"
+APP_PORT="${APP_PORT:-8200}"
+APP_URL="${APP_URL:-http://localhost:$APP_PORT}"
+DEFAULT_NIGHT="2026-12-10"
+
+die() { echo "demo: $*" >&2; exit 1; }
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+
+need() { command -v "$1" >/dev/null || die "needs $1 on the PATH"; }
+
+app_up() { curl -fsS "$APP_URL/actuator/health" >/dev/null 2>&1; }
+
+# Builds the app and starts it in the background, then waits until it answers.
+cmd_up() {
+  if app_up; then
+    echo "The app is already up at $APP_URL."
+    return
+  fi
+  need java
+  mkdir -p "$RUN_DIR/records"
+  say "Building the app"
+  (cd "$REPO_ROOT" && ./gradlew -q :pipeline-demo-app:bootJar)
+  local jar
+  jar="$(ls "$REPO_ROOT"/pipeline-demo-app/build/libs/pipeline-demo-app-*.jar | grep -v plain | head -1)"
+  say "Starting the app on $APP_URL"
+  APP_PORT="$APP_PORT" nohup java -jar "$jar" \
+    --pipeline.env="$ENV_DIR" \
+    --pipeline.records="$RUN_DIR/records" \
+    --pipeline.instance=pipeline-app \
+    >"$RUN_DIR/app.log" 2>&1 &
+  echo $! >"$RUN_DIR/app.pid"
+  for _ in $(seq 1 60); do
+    if app_up; then
+      echo "Up. Its log is $RUN_DIR/app.log."
+      return
+    fi
+    kill -0 "$(cat "$RUN_DIR/app.pid")" 2>/dev/null || die "the app stopped while starting; see $RUN_DIR/app.log"
+    sleep 1
+  done
+  die "the app didn't answer within a minute; see $RUN_DIR/app.log"
+}
+
+# Runs the daily sales report for a night and says, team by team, what each step did and cost.
+cmd_run() {
+  need jq
+  local night="${1:-$DEFAULT_NIGHT}"
+  app_up || cmd_up
+  local out
+  out="$(curl -sS -X POST "$APP_URL/runs?night=$night")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  say "Night $night: the daily sales report, by the pipeline the teams run today"
+  echo "Recipe $(jq -r '.outcome' <<<"$out"), written by hand: each team's steps, one after another."
+  echo
+  jq -r '
+    def plural(n; one; many): "\(n) \(if n == 1 then one else many end)";
+    (["team", "step", "passes", "copies", "rows read", "staged"] | @tsv),
+    (.steps[] | [ .owner, .step, (.passes | tostring), (if .copies > 0 then (.copies | tostring) else "-" end),
+                  (.rowsRead | tostring), (.staged // "") ] | @tsv)
+  ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  echo
+  if jq -e '.failure' <<<"$out" >/dev/null; then
+    echo "The run stopped: $(jq -r '.failure' <<<"$out")"
+  else
+    local report
+    report="$(jq -r '.report' <<<"$out")"
+    echo "The report, $report:"
+    echo
+    column -t -s, "$RUN_DIR/records/store/$report" | sed 's/^/  /'
+  fi
+  echo
+  jq -r 'def plural(n; one; many): "\(n) \(if n == 1 then one else many end)";
+         "\(plural(.passes; "pass"; "passes")), \(plural(.copies; "copy"; "copies"))."' <<<"$out"
+}
+
+# Lists every run recorded since ./demo up.
+cmd_runs() {
+  need jq
+  app_up || die "the app isn't up (./demo up)"
+  curl -fsS "$APP_URL/runs" | jq -r '
+    def plural(n; one; many): "\(n) \(if n == 1 then one else many end)";
+    .[] | "\(.night)  \(.outcome)  \(plural(.passes; "pass"; "passes")), \(plural(.copies; "copy"; "copies"))"
+          + (if .failure then "  stopped: \(.failure)" else "" end)'
+}
+
+cmd_down() {
+  if [[ -f "$RUN_DIR/app.pid" ]]; then
+    kill "$(cat "$RUN_DIR/app.pid")" 2>/dev/null || true
+  fi
+  rm -rf "$RUN_DIR"
+  echo "Stopped, and the run's records removed."
+}
+
+usage() {
+  cat <<EOF
+Usage: ./demo <command>
+
+  up            build the app and start it ($APP_URL; APP_PORT moves it)
+  run [night]   run the daily sales report for a night (default $DEFAULT_NIGHT), starting the app if
+                needed, and show what each team's step did and cost
+  runs          every run recorded since up
+  down          stop the app and remove what it wrote (.run/)
+EOF
+}
+
+cmd="${1:-help}"
+[[ $# -gt 0 ]] && shift
+case "$cmd" in
+  up)    cmd_up ;;
+  run)   cmd_run "$@" ;;
+  runs)  cmd_runs ;;
+  down)  cmd_down ;;
+  help|-h|--help) usage ;;
+  *) usage; exit 1 ;;
+esac
