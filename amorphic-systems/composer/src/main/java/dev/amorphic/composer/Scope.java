@@ -10,15 +10,23 @@ import java.util.Set;
  * input), {@code item} (the current item, in a fan-out step) or the name of an earlier step (its output), for
  * example {@code input.currency}, {@code item.amount} or {@code positions.positions}. Nothing else: no operators,
  * no literals.
+ *
+ * <p>{@code facts} are the quality facts the run's steps have reported so far ({@link dev.amorphic.envelope.Quality}).
  */
-record Scope(JsonNode input, Map<String, JsonNode> outputs, JsonNode item) {
+record Scope(JsonNode input, Map<String, JsonNode> outputs, JsonNode item,
+        java.util.List<dev.amorphic.envelope.Quality.Fact> facts) {
+
+    /** A run's scope: its input, the outputs of steps as they answer, and the quality facts they report. */
+    static Scope of(JsonNode input, Map<String, JsonNode> outputs) {
+        return new Scope(input, outputs, null, new java.util.concurrent.CopyOnWriteArrayList<>());
+    }
 
     static final String INPUT = "input";
     static final String ITEM = "item";
     static final Set<String> RESERVED = Set.of(INPUT, ITEM);
 
     Scope withItem(JsonNode i) {
-        return new Scope(input, outputs, i);
+        return new Scope(input, outputs, i, facts);
     }
 
     /** The value at {@code expression}. A path that isn't there is an error naming it. */

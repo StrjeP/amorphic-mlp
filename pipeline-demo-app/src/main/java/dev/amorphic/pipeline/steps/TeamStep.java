@@ -1,5 +1,8 @@
 package dev.amorphic.pipeline.steps;
 
+import dev.amorphic.envelope.Quality;
+import java.util.List;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.access.Handler;
@@ -23,8 +26,11 @@ abstract class TeamStep implements Handler {
         this.store = store;
     }
 
-    /** Does the step's work on the request body; fills {@code reply} and returns the work done. */
-    abstract Work run(JsonNode request, ObjectNode reply);
+    /**
+     * Does the step's work on the request body; fills {@code reply}, adds to {@code facts} what it measured on the data
+     * (slice 5: each step checks at run time what it ensures), and returns the work done.
+     */
+    abstract Work run(JsonNode request, ObjectNode reply, List<Quality.Fact> facts);
 
     /** The schema of the reply's primary aspect. */
     Address replySchema() {
@@ -34,12 +40,14 @@ abstract class TeamStep implements Handler {
     @Override
     public final Envelope handle(Envelope request) {
         ObjectNode reply = Envelope.body();
+        List<Quality.Fact> facts = new java.util.ArrayList<>();
         try {
-            Work work = run(request.primary().body(), reply);
+            Work work = run(request.primary().body(), reply, facts);
             reply.set(Work.FIELD, work.json());
-            return Envelope.reply(request, new Aspect(replySchema(), reply));
+            return new Quality(facts).on(Envelope.reply(request, new Aspect(replySchema(), reply)));
         } catch (Refused e) {
-            return Envelope.error(request, e.getMessage());
+            // A check that fails says what it measured: the run carries it.
+            return new Quality(facts).on(Envelope.error(request, e.getMessage()));
         } catch (RuntimeException e) {
             return Envelope.error(request, e.getMessage() == null ? e.toString() : e.getMessage());
         }

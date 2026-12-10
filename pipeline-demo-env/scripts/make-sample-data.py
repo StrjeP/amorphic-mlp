@@ -8,6 +8,11 @@ Only the standard library. Run from anywhere:
 
 Each night every shop sends one file of its orders. One shop also re-sends part of its file, as happens when an
 upload is retried: those orders arrive twice, which is what the duplicate checks and Cleaning's dedupe are for.
+
+With --till-fault before a night, one shop's till leaves the amount off a few orders that night, so Intake's
+field check fails and the run stops:
+
+    python3 -I pipeline-demo-env/scripts/make-sample-data.py --till-fault 2026-12-11
 """
 import random
 import sys
@@ -20,6 +25,7 @@ REGIONS = ["North", "South West", "Wales", "Scotland", "East"]
 CUSTOMERS = 400
 ORDERS_PER_SHOP = (300, 380)
 RESENT = 60
+FAULTY_ROWS = 3
 
 
 def customers() -> list[tuple[str, str]]:
@@ -32,12 +38,13 @@ def write_customers() -> None:
     (DATA / "customers.csv").write_text("\n".join(lines) + "\n")
 
 
-def write_night(night: date) -> None:
+def write_night(night: date, till_fault: bool = False) -> None:
     rng = random.Random(night.toordinal())
     folder = DATA / "shops" / night.isoformat()
     folder.mkdir(parents=True, exist_ok=True)
     header = "order_id,shop,customer_id,ordered_on,amount"
     resender = SHOPS[rng.randrange(len(SHOPS))]
+    faulty = SHOPS[rng.randrange(len(SHOPS))] if till_fault else None
     for shop in SHOPS:
         rows = []
         for n in range(1, rng.randint(*ORDERS_PER_SHOP) + 1):
@@ -45,6 +52,9 @@ def write_night(night: date) -> None:
             pence = rng.randint(250, 12000)
             rows.append(f"{shop[:3].upper()}-{night:%Y%m%d}-{n:04d},{shop},{customer},{night.isoformat()},"
                         f"{pence // 100}.{pence % 100:02d}")
+        if shop == faulty:
+            for i in sorted(rng.sample(range(len(rows)), FAULTY_ROWS)):
+                rows[i] = rows[i][:rows[i].rindex(",") + 1]
         (folder / f"{shop}.csv").write_text("\n".join([header] + rows) + "\n")
         if shop == resender:
             start = rng.randrange(len(rows) - RESENT)
@@ -53,11 +63,16 @@ def write_night(night: date) -> None:
 
 def main() -> None:
     if len(sys.argv) < 2:
-        sys.exit("usage: make-sample-data.py <night as YYYY-MM-DD>...")
+        sys.exit("usage: make-sample-data.py [--till-fault] <night as YYYY-MM-DD>...")
     DATA.mkdir(exist_ok=True)
     write_customers()
+    till_fault = False
     for arg in sys.argv[1:]:
-        write_night(date.fromisoformat(arg))
+        if arg == "--till-fault":
+            till_fault = True
+            continue
+        write_night(date.fromisoformat(arg), till_fault)
+        till_fault = False
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 package dev.amorphic.pipeline.steps;
 
+import dev.amorphic.envelope.Quality;
+
 import dev.amorphic.pipeline.data.Table;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -17,10 +19,27 @@ final class OrderChecks {
     private OrderChecks() {}
 
     /** Every row has the expected fields, each filled in, with a date and an amount in pounds and pence. */
-    static void fields(Table orders, String where) {
+    /** What a check measured: rows checked, rows that failed it, and the first failure in words (null if none). */
+    record Measured(long checked, long rejected, String problem) {
+
+        /** The fact this measure is: {@code condition} held on {@code dataset} if no row failed. */
+        Quality.Fact fact(String dataset, String condition) {
+            return Quality.Fact.of(dataset, condition, rejected == 0,
+                    java.util.Map.of("rows_checked", checked, "rows_rejected", rejected));
+        }
+
+        /** Stops the step if a row failed. */
+        void orRefuse() {
+            if (problem != null) {
+                throw new TeamStep.Refused(problem);
+            }
+        }
+    }
+
+    static Measured fields(Table orders, String where) {
         for (String f : FIELDS) {
             if (!orders.columns().contains(f)) {
-                throw new TeamStep.Refused(where + " has no '" + f + "' column");
+                return new Measured(orders.size(), orders.size(), where + " has no '" + f + "' column");
             }
         }
         int date = orders.column("ordered_on");
@@ -48,18 +67,15 @@ final class OrderChecks {
                 }
             }
         }
-        if (bad > 0) {
-            throw new TeamStep.Refused(bad + " row(s) of " + where + " fail the field check; the first, " + first);
-        }
+        return new Measured(orders.size(), bad,
+                bad == 0 ? null : bad + " row(s) of " + where + " fail the field check; the first, " + first);
     }
 
     /** No order appears twice. */
-    static void noDuplicates(Table orders, String where) {
+    static Measured noDuplicates(Table orders, String where) {
         int id = orders.column("order_id");
         Set<String> seen = new HashSet<>();
         long dup = orders.rows().stream().filter(r -> !seen.add(r.get(id))).count();
-        if (dup > 0) {
-            throw new TeamStep.Refused(dup + " order(s) of " + where + " appear more than once");
-        }
+        return new Measured(orders.size(), dup, dup == 0 ? null : dup + " order(s) of " + where + " appear more than once");
     }
 }

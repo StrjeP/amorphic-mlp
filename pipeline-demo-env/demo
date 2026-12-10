@@ -98,6 +98,20 @@ show_run() {
     column -t -s, "$RUN_DIR/records/store/$report" | sed 's/^/  /'
   fi
   echo
+  if jq -e '.quality | length > 0' <<<"$out" >/dev/null; then
+    if jq -e '.failure' <<<"$out" >/dev/null; then
+      echo "What the run carries: what each step measured, on which data, before it stopped."
+    else
+      echo "What the report carries: what each step measured, on which data. Every fact travelled with the data."
+    fi
+    echo
+    jq -r '
+      (["step", "condition", "held", "measured", "on"] | @tsv),
+      (.quality[] | [ .step, .condition, (if .held then "yes" else "NO" end),
+         (.measured | to_entries | map("\(.key | gsub("_"; " ")) \(.value)") | join(", ")), .dataset ] | @tsv)
+    ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+    echo
+  fi
   jq -r '.waves[] | select(length > 1) | "Side by side: \(join(" and ")), since neither takes from the other."' <<<"$out"
   jq -r 'def words: if length < 2 then join("") else (.[:-1] | join(", ")) + " and " + .[-1] end;
          .bundles[] | "One pass: \(.parts | words) read the orders once, staging nothing between them."' <<<"$out" \
@@ -214,7 +228,8 @@ Usage: ./demo <command>
 
   up            build the app and start it ($APP_URL; APP_PORT moves it)
   run [night]   run the daily sales report for a night (default $DEFAULT_NIGHT), starting the app if
-                needed, and show what each team's step did and cost
+                needed, and show what each team's step did and cost, and the quality facts the report carries
+                (2026-12-11 is a night a till left amounts off: Intake's check stops it)
   explain       read the report's recipe against its steps' contracts: which checks add nothing, and who
                 made each fact true first
   plan          the planner's plan for the report, weighed by passes then copies, beside the teams' recipe, the

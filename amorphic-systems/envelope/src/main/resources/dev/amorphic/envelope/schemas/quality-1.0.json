@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/quality@1.0",
+  "title": "Facts about data, carried with it: for each, the dataset it was measured on, the condition, whether it held, what was measured, and the step and instance that measured it",
+  "type": "object",
+  "required": ["facts"],
+  "additionalProperties": false,
+  "properties": {
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["dataset", "condition", "held"],
+        "additionalProperties": false,
+        "properties": {
+          "dataset": { "type": "string", "minLength": 1 },
+          "condition": { "type": "string", "minLength": 1 },
+          "held": { "type": "boolean" },
+          "measured": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+          "step": { "type": "string" },
+          "instance": { "type": "string" }
+        }
+      }
+    }
+  }
+}

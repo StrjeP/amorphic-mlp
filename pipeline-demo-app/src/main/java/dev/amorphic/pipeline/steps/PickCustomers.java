@@ -1,5 +1,8 @@
 package dev.amorphic.pipeline.steps;
 
+import dev.amorphic.envelope.Quality;
+import java.util.List;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.pipeline.data.DatasetStore;
@@ -18,7 +21,7 @@ final class PickCustomers extends TeamStep {
     }
 
     @Override
-    Work run(JsonNode request, ObjectNode reply) {
+    Work run(JsonNode request, ObjectNode reply, List<Quality.Fact> facts) {
         text(request, "night");
         Table customers = store.reference(LIST);
         customers.column("customer_id");

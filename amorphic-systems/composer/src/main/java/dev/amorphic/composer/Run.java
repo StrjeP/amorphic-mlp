@@ -30,6 +30,11 @@ public record Run(Envelope request, Recipe recipe, long generation, Envelope rep
         return failure != null;
     }
 
+    /** The quality facts the steps reported, each stamped with who measured it; the reply carries them. */
+    public dev.amorphic.envelope.Quality quality() {
+        return dev.amorphic.envelope.Quality.from(reply).orElse(dev.amorphic.envelope.Quality.NONE);
+    }
+
     /** The outcome's result: the last step's output. */
     public JsonNode result() {
         return reply.primary().body();

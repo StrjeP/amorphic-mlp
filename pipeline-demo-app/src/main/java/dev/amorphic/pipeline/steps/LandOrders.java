@@ -1,5 +1,7 @@
 package dev.amorphic.pipeline.steps;
 
+import dev.amorphic.envelope.Quality;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.pipeline.data.DatasetStore;
@@ -15,7 +17,7 @@ final class LandOrders extends TeamStep {
     }
 
     @Override
-    Work run(JsonNode request, ObjectNode reply) {
+    Work run(JsonNode request, ObjectNode reply, List<Quality.Fact> facts) {
         String night = text(request, "night");
         List<DatasetStore.Landed> files = store.landed("shops/" + night);
         if (files.isEmpty()) {
@@ -25,7 +27,11 @@ final class LandOrders extends TeamStep {
         List<List<String>> rows = new ArrayList<>();
         long bytes = 0;
         for (DatasetStore.Landed f : files) {
-            OrderChecks.fields(f.table(), f.name());
+            OrderChecks.Measured m = OrderChecks.fields(f.table(), f.name());
+            if (m.problem() != null) {
+                facts.add(m.fact("shops/" + night + "/" + f.name(), "complete"));
+                m.orRefuse();
+            }
             if (!f.table().columns().equals(columns)) {
                 throw new Refused(f.name() + " has the columns " + f.table().columns() + ", not " + columns);
             }
@@ -35,6 +41,8 @@ final class LandOrders extends TeamStep {
         Table orders = Table.of(columns, rows);
         String staged = staging("intake", night);
         long written = store.write(staged, orders);
+        facts.add(Quality.Fact.of(staged, "complete", true, java.util.Map.of("rows_checked", (long) rows.size(),
+                "rows_rejected", 0L)));
         reply.put("orders", staged);
         return new Work(1, 1, rows.size(), rows.size(), bytes, written, staged);
     }
