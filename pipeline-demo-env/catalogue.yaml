@@ -113,3 +113,58 @@ changes:
           capability: pkg:pipeline/reporting-sum-by-region
           schema: pkg:schema/orders@1.0
           with: { orders: reporting-check-duplicates.orders, night: input.night }
+
+  # Every team's step says what it needs and what it guarantees (slice 1), so the planner can read the pipeline.
+  # A check passes the orders through untouched (or stops the run) and ensures something about them; a transform
+  # makes new data, holding only what it ensures and what it keeps from its inputs. The orders are rows of
+  # order-rows@1.0 until Enrichment adds each customer's region (regional-order-rows@1.0).
+  - entry: pkg:pipeline/intake-land-orders@1.0?lang=java
+    note: "Lands the shops' files and stages them, refusing any row without the expected fields."
+    contract:
+      request: pkg:schema/night@1.0
+      requires: { night: pkg:schema/date@1.0 }
+      ensures: { orders: pkg:schema/order-rows@1.0 is complete }
+  - entry: pkg:pipeline/cleaning-check-fields@1.0?lang=java
+    contract:
+      request: pkg:schema/orders@1.0
+      kind: check
+      requires: { orders: pkg:schema/order-rows@1.0 }
+      ensures: { orders: pkg:schema/order-rows@1.0 is complete }
+  - entry: pkg:pipeline/cleaning-dedupe@1.0?lang=java
+    note: "Removing rows leaves every remaining row complete."
+    contract:
+      request: pkg:schema/orders@1.0
+      requires: { orders: pkg:schema/order-rows@1.0 is complete, night: pkg:schema/date@1.0 }
+      ensures: { orders: pkg:schema/order-rows@1.0 is deduplicated }
+      keeps: { orders: { from: [orders], conditions: [complete] } }
+  - entry: pkg:pipeline/enrichment-check-duplicates@1.0?lang=java
+    contract:
+      request: pkg:schema/orders@1.0
+      kind: check
+      requires: { orders: pkg:schema/order-rows@1.0 }
+      ensures: { orders: pkg:schema/order-rows@1.0 is deduplicated }
+  - entry: pkg:pipeline/enrichment-join-customers@1.0?lang=java
+    note: "Adds a column to each row: no row is added or lost, and none is changed but for its region."
+    contract:
+      request: pkg:schema/orders@1.0
+      requires: { orders: pkg:schema/order-rows@1.0, night: pkg:schema/date@1.0 }
+      ensures: { orders: pkg:schema/regional-order-rows@1.0 }
+      keeps: { orders: { from: [orders], conditions: [complete, deduplicated] } }
+  - entry: pkg:pipeline/reporting-check-fields@1.0?lang=java
+    contract:
+      request: pkg:schema/orders@1.0
+      kind: check
+      requires: { orders: pkg:schema/regional-order-rows@1.0 }
+      ensures: { orders: pkg:schema/regional-order-rows@1.0 is complete }
+  - entry: pkg:pipeline/reporting-check-duplicates@1.0?lang=java
+    contract:
+      request: pkg:schema/orders@1.0
+      kind: check
+      requires: { orders: pkg:schema/regional-order-rows@1.0 }
+      ensures: { orders: pkg:schema/regional-order-rows@1.0 is deduplicated }
+  - entry: pkg:pipeline/reporting-sum-by-region@1.0?lang=java
+    note: "The report counts each order once only if the orders are complete and deduplicated."
+    contract:
+      request: pkg:schema/orders@1.0
+      requires: { orders: "pkg:schema/regional-order-rows@1.0 is complete, deduplicated", night: pkg:schema/date@1.0 }
+      ensures: { report: pkg:schema/daily-sales-report@1.0 }

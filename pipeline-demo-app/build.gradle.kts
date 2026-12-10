@@ -17,6 +17,8 @@ dependencies {
     implementation(project(":topology"))
     implementation(project(":composer"))
     implementation(project(":catalogue"))
+    // Reads the report's recipe against its steps' contracts (slice 1).
+    implementation(project(":planner"))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
 

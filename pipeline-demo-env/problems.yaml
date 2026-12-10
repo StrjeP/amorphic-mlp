@@ -1,0 +1,14 @@
+# What the planner can be asked about: each problem says what is held at the start (have: input field -> clause)
+# and what is wanted (want: clauses), in the terms of the contracts in catalogue.yaml, and the outcome it is for.
+# A clause is `<schema> [is <condition>, ...]`: `pkg:schema/order-rows@1.0 is complete, deduplicated` is orders
+# that are both.
+
+problems:
+  daily-sales-report:
+    outcome: pkg:outcome/daily-sales-report
+    input: pkg:schema/night@1.0
+    description: The night's sales by region, for the board.
+    have:
+      night: pkg:schema/date@1.0
+    want:
+      - pkg:schema/daily-sales-report@1.0

@@ -81,6 +81,30 @@ cmd_run() {
          "\(plural(.passes; "pass"; "passes")), \(plural(.copies; "copy"; "copies"))."' <<<"$out"
 }
 
+# Reads the report's recipe against its steps' contracts, and names each check that adds nothing.
+cmd_explain() {
+  need jq
+  app_up || cmd_up
+  local out
+  out="$(curl -sS "$APP_URL/explain")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  say "The pipeline the teams run today, read against its steps' contracts"
+  echo "Recipe $(jq -r '.outcome' <<<"$out"). Each step says what it needs and what it guarantees: a check"
+  echo "passes the orders through and guarantees something about them; a transform makes new data."
+  echo
+  jq -r '
+    (["team", "step", "kind", ""] | @tsv),
+    (.steps[] | [ .owner, .step, .kind, (if .redundant then "adds nothing" elif .fault then "can'"'"'t say: \(.fault)" else "" end) ] | @tsv)
+  ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  echo
+  jq -r '.steps[] | select(.redundant) | "\(.owner | (.[:1] | ascii_upcase) + .[1:])'"'"'s \(.step) ensures nothing new: \(.why)."' <<<"$out" \
+    | while IFS= read -r line; do fold -s -w 104 <<<"$line" | sed -e '1s/^/  /' -e '2,$s/^/    /' -e 's/ *$//'; done
+  echo
+  jq -r '.summary' <<<"$out"
+}
+
 # Lists every run recorded since ./demo up.
 cmd_runs() {
   need jq
@@ -106,6 +130,8 @@ Usage: ./demo <command>
   up            build the app and start it ($APP_URL; APP_PORT moves it)
   run [night]   run the daily sales report for a night (default $DEFAULT_NIGHT), starting the app if
                 needed, and show what each team's step did and cost
+  explain       read the report's recipe against its steps' contracts: which checks add nothing, and who
+                made each fact true first
   runs          every run recorded since up
   down          stop the app and remove what it wrote (.run/)
 EOF
@@ -116,6 +142,7 @@ cmd="${1:-help}"
 case "$cmd" in
   up)    cmd_up ;;
   run)   cmd_run "$@" ;;
+  explain) cmd_explain ;;
   runs)  cmd_runs ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;

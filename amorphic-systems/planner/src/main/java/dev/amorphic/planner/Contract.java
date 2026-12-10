@@ -1,13 +1,18 @@
 package dev.amorphic.planner;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import dev.amorphic.addressing.Address;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
-import java.util.Map;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.SortedSet;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * An action's contract, after Bertrand Meyer, with the data named so a plan can become a recipe.
@@ -18,10 +23,61 @@ import java.util.TreeMap;
  *       must not schedule the action unless every one holds.</li>
  *   <li>{@code ensures}: each field of the reply and the clause its value then satisfies. If one doesn't, the action
  *       is at fault.</li>
+ *   <li>{@code kind}: a {@link Kind#CHECK check} passes its data through untouched (or stops the run), so each field it
+ *       ensures is the very dataset it was sent in the field of that name, now holding more; a
+ *       {@link Kind#TRANSFORM transform} (the default) makes new data, holding only what it ensures and keeps.</li>
+ *   <li>{@code keeps}: for a transform, the conditions an output keeps from its inputs (Meyer's frame rule): a kept
+ *       condition holds on the output when every input named holds it. A merge of two deduplicated lists keeps
+ *       nothing about duplicates, since the same row can come from both, so its contract doesn't say it keeps that.</li>
  * </ul>
- * The invariant is the framework's: facts held stay held.
+ * The invariant is the framework's: facts held stay held. A transform never changes the data it was sent.
  */
-public record Contract(Address request, Map<String, Clause> requires, Map<String, Clause> ensures) {
+public record Contract(Address request, Map<String, Clause> requires, Map<String, Clause> ensures, Kind kind,
+        Map<String, Keep> keeps) {
+
+    /** Whether an action passes its data through or makes new data. */
+    public enum Kind {
+        CHECK, TRANSFORM;
+
+        @JsonCreator
+        public static Kind of(String text) {
+            try {
+                return valueOf(text.strip().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("a contract's kind is check or transform, not '" + text + "'");
+            }
+        }
+
+        @JsonValue
+        public String text() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /**
+     * What a transform's output keeps from its inputs: each condition named holds on the output when every field
+     * in {@code from} held it.
+     */
+    public record Keep(List<String> from, SortedSet<String> conditions) {
+        public Keep {
+            if (from == null || from.isEmpty()) {
+                throw new IllegalArgumentException("a keep names the fields it keeps from");
+            }
+            from = List.copyOf(new TreeSet<>(from));
+            if (conditions == null || conditions.isEmpty()) {
+                throw new IllegalArgumentException("a keep names the conditions it keeps");
+            }
+            conditions = Collections.unmodifiableSortedSet(new TreeSet<>(conditions));
+        }
+
+        public static Keep of(List<String> from, Collection<String> conditions) {
+            return new Keep(from, new TreeSet<>(conditions));
+        }
+    }
+
+    public Contract(Address request, Map<String, Clause> requires, Map<String, Clause> ensures) {
+        this(request, requires, ensures, Kind.TRANSFORM, Map.of());
+    }
 
     public Contract {
         Objects.requireNonNull(request, "a contract names the request schema the action is sent");
@@ -32,6 +88,32 @@ public record Contract(Address request, Map<String, Clause> requires, Map<String
         ensures = fields(ensures, "ensures");
         if (ensures.isEmpty()) {
             throw new IllegalArgumentException("a contract must ensure something");
+        }
+        kind = kind == null ? Kind.TRANSFORM : kind;
+        keeps = Collections.unmodifiableMap(new TreeMap<>(keeps == null ? Map.of() : keeps));
+        if (kind == Kind.CHECK) {
+            for (Map.Entry<String, Clause> e : ensures.entrySet()) {
+                Clause sent = requires.get(e.getKey());
+                if (sent == null || !sent.schema().equals(e.getValue().schema())) {
+                    throw new IllegalArgumentException("a check passes its data through, so it ensures only fields it"
+                            + " is sent, of the same schema; '" + e.getKey() + "' isn't one");
+                }
+            }
+            if (!keeps.isEmpty()) {
+                throw new IllegalArgumentException("a check keeps everything its data held; only a transform says"
+                        + " what it keeps");
+            }
+        }
+        for (Map.Entry<String, Keep> e : keeps.entrySet()) {
+            if (!ensures.containsKey(e.getKey())) {
+                throw new IllegalArgumentException("keeps: '" + e.getKey() + "' isn't a field the contract ensures");
+            }
+            for (String f : e.getValue().from()) {
+                if (!requires.containsKey(f)) {
+                    throw new IllegalArgumentException("keeps: '" + e.getKey() + "' keeps from '" + f
+                            + "', which the contract doesn't require");
+                }
+            }
         }
     }
 
@@ -54,14 +136,22 @@ public record Contract(Address request, Map<String, Clause> requires, Map<String
         return ensures.values();
     }
 
+    public boolean isCheck() {
+        return kind == Kind.CHECK;
+    }
+
     /**
      * Meyer's subcontracting rule: this contract may stand in for {@code earlier} only if it is sent the same request,
-     * requires no more and ensures no less, field by field. No faults means it may.
+     * is the same kind, requires no more and ensures no less, field by field, and keeps no less. No faults means it
+     * may.
      */
     public List<String> substitutionFaults(Contract earlier) {
         List<String> faults = new ArrayList<>();
         if (!request.equals(earlier.request)) {
             faults.add("is sent " + request + " instead of " + earlier.request);
+        }
+        if (kind != earlier.kind) {
+            faults.add("is a " + kind.text() + " instead of a " + earlier.kind.text());
         }
         List<String> more = new ArrayList<>();
         requires.forEach((field, clause) -> {
@@ -82,6 +172,17 @@ public record Contract(Address request, Map<String, Clause> requires, Map<String
         });
         if (!less.isEmpty()) {
             faults.add("ensures less: " + String.join(", ", less));
+        }
+        List<String> keepsLess = new ArrayList<>();
+        earlier.keeps.forEach((field, keep) -> {
+            Keep now = keeps.get(field);
+            if (now == null || !keep.from().containsAll(now.from()) || !now.conditions().containsAll(keep.conditions())) {
+                keepsLess.add(field + " (" + String.join(", ", keep.conditions()) + " from "
+                        + String.join(", ", keep.from()) + ")");
+            }
+        });
+        if (!keepsLess.isEmpty()) {
+            faults.add("keeps less: " + String.join(", ", keepsLess));
         }
         return faults;
     }

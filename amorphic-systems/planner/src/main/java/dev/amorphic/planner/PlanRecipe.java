@@ -11,10 +11,10 @@ import java.util.Map;
 /**
  * Turns a plan into a recipe the composer runs (spec 04). Each step is one of the plan's actions: it asks for the
  * action's major version ({@code bake@1.*}), keeps the plan's exact choice as {@code planned} ({@code bake@1.0}), and
- * is sent its contract's request schema. Each field the action requires is taken from where a fact satisfying
- * its clause was last ensured: a field of the input ({@code input.flour}) or of an earlier step's reply
- * ({@code prove.dough}). The latest source wins, so a step gets the most worked-on value (proved dough rather than
- * the dough it was proved from).
+ * is sent its contract's request schema. Each field the action requires is taken from the dataset the plan gives it:
+ * a field of the input ({@code input.flour}) or of an earlier step's reply ({@code prove.dough}). Unless the planner
+ * chose otherwise, that is the latest dataset that satisfies the field, so a step gets the most worked-on value
+ * (proved dough rather than the dough it was proved from).
  *
  * <p>A recipe's result is its last step's output, so every want must be ensured by the last step. The recipe names the
  * plan's address, so every call it makes is recorded with the plan it came from.
@@ -44,42 +44,32 @@ public final class PlanRecipe {
             throw new IllegalArgumentException("the plan doesn't check out: " + String.join("; ", faults));
         }
 
-        // Where each fact came from, latest last.
-        List<Source> sources = new ArrayList<>();
-        problem.have().forEach((field, clause) -> sources.add(new Source(clause, "input." + field)));
-
-        // Each step is named after its action. An action never runs twice in a plan: the second time it would
-        // ensure nothing new.
+        // Each step asks for its action's major, is sent its contract's request, and takes each field from the
+        // dataset the plan gives it, named as a recipe names it (input.<field> or <step>.<field>).
+        List<String> names = plan.names();
         List<Recipe.Step> steps = new ArrayList<>();
-        for (Action action : plan.steps()) {
-            String name = action.name();
-            Map<String, String> with = new LinkedHashMap<>();
-            action.contract().requires().forEach((field, clause) -> with.put(field, latest(sources, clause, name, field)));
+        for (int i = 0; i < plan.steps().size(); i++) {
+            Action action = plan.steps().get(i);
+            Map<String, String> with = new LinkedHashMap<>(new java.util.TreeMap<>(plan.with().get(i)));
             // Ask for the major: every version in it keeps the contract, so the routing may serve, shadow or canary
             // any of them. The plan's own choice is kept as planned, so serving another is seen as a departure.
             Address major = action.address().at(action.major() + ".*");
-            steps.add(new Recipe.Step(name, major, action.contract().request(), null, null, with, action.address()));
-            action.contract().ensures().forEach((field, clause) -> sources.add(new Source(clause, name + "." + field)));
+            steps.add(new Recipe.Step(names.get(i), major, action.contract().request(), null, null, with,
+                    action.address()));
         }
 
-        Action last = plan.steps().get(plan.steps().size() - 1);
-        List<Clause> notInResult = Facts.of(last.contract().ensured()).unsatisfied(problem.want());
+        // The result is the last step's output: what it ensured, on the datasets it gave back.
+        int lastIndex = plan.steps().size() - 1;
+        Action last = plan.steps().get(lastIndex);
+        Datasets held = plan.held();
+        List<Clause> outputs = new ArrayList<>();
+        last.contract().ensures().keySet().forEach(field -> held.get(last.contract().isCheck()
+                ? plan.with().get(lastIndex).get(field) : names.get(lastIndex) + "." + field).ifPresent(outputs::add));
+        List<Clause> notInResult = Facts.of(outputs).unsatisfied(problem.want());
         if (!notInResult.isEmpty()) {
             throw new IllegalArgumentException("a recipe's result is its last step's output, but " + last
                     + " doesn't ensure " + Facts.text(notInResult) + " (it comes from an earlier step)");
         }
         return new Recipe(outcome, input, description, steps, plan.address(), Visibility.privateTo(PLANNER));
-    }
-
-    private record Source(Clause fact, String expression) {}
-
-    private static String latest(List<Source> sources, Clause wanted, String step, String field) {
-        for (int i = sources.size() - 1; i >= 0; i--) {
-            if (Facts.of(List.of(sources.get(i).fact())).satisfy(wanted)) {
-                return sources.get(i).expression();
-            }
-        }
-        // Plan.faults has already checked every requirement holds, so this means a broken invariant.
-        throw new IllegalStateException(step + "." + field + ": nothing earlier ensures " + wanted);
     }
 }

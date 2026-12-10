@@ -1,0 +1,21 @@
+# A clause can name several conditions, all of which must hold on one dataset. Chopping keeps the vegetable washed;
+# a casserole needs vegetables that are both.
+have: { carrot: pkg:schema/vegetable@1.0 }
+want: [pkg:schema/casserole@1.0]
+actions:
+  - address: pkg:amorphic/wash@1.0
+    request: pkg:schema/wash-request@1.0
+    kind: check
+    requires: { food: pkg:schema/vegetable@1.0 }
+    ensures: { food: pkg:schema/vegetable@1.0 is washed }
+  - address: pkg:amorphic/chop@1.0
+    request: pkg:schema/chop-request@1.0
+    requires: { food: pkg:schema/vegetable@1.0 }
+    ensures: { food: pkg:schema/vegetable@1.0 is chopped }
+    keeps: { food: { from: [food], conditions: [washed] } }
+  - address: pkg:amorphic/stew@1.0
+    request: pkg:schema/stew-request@1.0
+    requires: { food: "pkg:schema/vegetable@1.0 is chopped, washed" }
+    ensures: { casserole: pkg:schema/casserole@1.0 }
+expect:
+  plan: [pkg:amorphic/wash@1.0, pkg:amorphic/chop@1.0, pkg:amorphic/stew@1.0]
