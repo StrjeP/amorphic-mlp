@@ -2,6 +2,7 @@ package dev.amorphic.composer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.amorphic.envelope.Aspect;
+import dev.amorphic.envelope.Quality;
 import java.util.stream.Stream;
 
 /**
@@ -31,5 +32,10 @@ public interface Fusible {
 
         /** What it would have replied on its own, once the pass is over: its primary aspect. */
         Aspect reply();
+
+        /** What it measured on the data, once the pass is over (asked after {@link #reply}), or as far as it got. */
+        default Quality quality() {
+            return Quality.NONE;
+        }
     }
 }

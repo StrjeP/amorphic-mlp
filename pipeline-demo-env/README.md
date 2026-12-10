@@ -5,10 +5,11 @@ and its decisions are in [`docs/data-pipeline-demo-plan.md`](../docs/data-pipeli
 
 Four teams run a nightly pipeline, one after another, that turns a day's orders from the shops into a daily sales
 report. Each team checks what it is handed before trusting it, and keeps its own staging copy so it can rerun its
-part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 4
+part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 5
 show the pipeline as it is today, which of its checks add nothing, and a cheaper plan the planner finds from the
 contracts and costs, run as a graph with the orders and the customers side by side and three teams' steps fused
-into one pass; later slices have the governor prove it in shadow.
+into one pass, with the quality facts each step measures carried with the data to the report; later slices have
+the governor prove it in shadow.
 
 ## Run it
 
@@ -19,7 +20,7 @@ You need Java 21 and `jq`. No Docker: the whole pipeline runs in one app.
 ```
 
 It builds and starts the app (port 8200; `APP_PORT` moves it), runs the report for the sample night, and shows
-what each team's step did:
+what each team's step did, and the quality facts the report carries:
 
 ```
 Night 2026-12-10: the daily sales report, by the pipeline the teams run today
@@ -44,6 +45,17 @@ The report, reports/daily-sales/2026-12-10.csv:
   2026-12-10  Scotland    410     25211.77
   2026-12-10  South West  422     25946.75
   2026-12-10  Wales       351     21593.86
+
+What the report carries: what each step measured, on which data. Every fact travelled with the data.
+
+  step                        condition     held  measured                                  on
+  intake                      complete      yes   rows checked 2054, rows rejected 0        staging/intake/2026-12-10/orders.csv
+  cleaning-check              complete      yes   rows checked 2054, rows rejected 0        staging/intake/2026-12-10/orders.csv
+  cleaning-dedupe             deduplicated  yes   duplicates removed 60, rows checked 2054  staging/cleaning/2026-12-10/orders.csv
+  enrichment-check            deduplicated  yes   rows checked 1994, rows rejected 0        staging/cleaning/2026-12-10/orders.csv
+  reporting-check-fields      complete      yes   rows checked 1994, rows rejected 0        staging/enrichment/2026-12-10/orders.csv
+  reporting-check-duplicates  deduplicated  yes   rows checked 1994, rows rejected 0        staging/enrichment/2026-12-10/orders.csv
+  reporting-sum               complete      yes   orders counted 1994, rows checked 1994    reports/daily-sales/2026-12-10.csv
 
 Side by side: intake and enrichment-customers, since neither takes from the other.
 8 passes, 3 copies.
@@ -195,10 +207,59 @@ The report, reports/daily-sales/2026-12-10.csv:
   2026-12-10  South West  422     25946.75
   2026-12-10  Wales       351     21593.86
 
+What the report carries: what each step measured, on which data. Every fact travelled with the data.
+
+  step                     condition     held  measured                                  on
+  intake-land-orders       complete      yes   rows checked 2054, rows rejected 0        staging/intake/2026-12-10/orders.csv
+  cleaning-dedupe          deduplicated  yes   duplicates removed 60, rows checked 2054  pass:cleaning/2026-12-10/orders
+  reporting-sum-by-region  complete      yes   orders counted 1994, rows checked 1994    reports/daily-sales/2026-12-10.csv
+
 Side by side: enrichment-pick-customers and intake-land-orders, since neither takes from the other.
 One pass: cleaning-dedupe, enrichment-join-customers and reporting-sum-by-region read the orders once,
 staging nothing between them.
 2 passes, 1 copy.
+```
+
+## Quality travels with the data
+
+Each step checks at run time what it ensures, and says what it measured: rows checked and rows rejected, or
+duplicates removed, on the dataset it measured. The fact goes in a `quality` aspect of its reply. The composer
+stamps each fact with the step and the instance that measured it, sends each step the facts about the data it is
+sent, and the outcome's reply carries them all: the report's facts, shown under it by `./demo run` above.
+
+A check that fails says so too. On 2026-12-11 a till in Norwich left the amount off three orders
+(`scripts/make-sample-data.py --till-fault`), and the run stops at Intake's check with the fact that failed:
+
+```bash
+./demo run 2026-12-11
+```
+
+```
+Night 2026-12-11: the daily sales report, by the pipeline the teams run today
+Recipe pkg:outcome/daily-sales-report@1.1, written by hand: each team's steps, the orders and the customers.
+
+  team        step                  passes  copies  rows read  staged
+  enrichment  enrichment-customers  0       -       400
+
+The run stopped: step 'intake': 3 row(s) of norwich.csv fail the field check; the first, row 82: a field is missing
+
+What the run carries: what each step measured, on which data, before it stopped.
+
+  step    condition  held  measured                           on
+  intake  complete   NO    rows checked 376, rows rejected 3  shops/2026-12-11/norwich.csv
+
+Side by side: intake and enrichment-customers, since neither takes from the other.
+0 passes, 0 copies.
+```
+
+The planner's plan has no checks of its own, so its report carries fewer facts, each measured by the step that
+makes it so, one of them inside the pass (`./demo run-plan`):
+
+```
+  step                     condition     held  measured                                  on
+  intake-land-orders       complete      yes   rows checked 2054, rows rejected 0        staging/intake/2026-12-10/orders.csv
+  cleaning-dedupe          deduplicated  yes   duplicates removed 60, rows checked 2054  pass:cleaning/2026-12-10/orders
+  reporting-sum-by-region  complete      yes   orders counted 1994, rows checked 1994    reports/daily-sales/2026-12-10.csv
 ```
 
 `./demo runs` lists every run since the app started; `./demo down` stops it and removes what it wrote.
@@ -210,7 +271,7 @@ staging nothing between them.
 | `catalogue.yaml` | The demo's catalogue, a log of changes: an `owner` aspect added with no new code (a schema and a later capability model), every team's step with its owner, contract and cost (a `cost` aspect added the same way), and the report's recipe as the teams run it |
 | `problems.yaml` | What the report starts from and must reach, in the terms of the contracts, and which costs matter, in order |
 | `schemas/` | The schemas the catalogue names |
-| `data/` | The shops' files for the sample night and the customers. Made by `scripts/make-sample-data.py <night>`, deterministic, committed |
+| `data/` | The shops' files for the sample night (2026-12-10), a night with a till fault (2026-12-11), and the customers. Made by `scripts/make-sample-data.py 2026-12-10 --till-fault 2026-12-11`, deterministic, committed |
 | `demo` | Starts the app, runs nights by the teams' recipe or the plan, explains the recipe, plans the report (with the steps it fuses into one pass) and shows the evidence |
 | `.run/` | What a running demo writes: the store (staging copies and reports), `records/runs.jsonl` (one line per run, with each step's passes and copies) and `records/topology.jsonl`. Removed by `./demo down` |
 

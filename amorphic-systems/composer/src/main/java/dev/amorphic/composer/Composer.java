@@ -11,6 +11,7 @@ import dev.amorphic.addressing.Visibility;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
 import dev.amorphic.envelope.InstanceRef;
+import dev.amorphic.envelope.Quality;
 import dev.amorphic.topology.Topology;
 import dev.amorphic.topology.TopologyLog;
 import java.time.Clock;
@@ -114,17 +115,19 @@ public final class Composer {
 
         long start = System.nanoTime();
         Map<String, JsonNode> outputs = new java.util.concurrent.ConcurrentHashMap<>();
-        Scope scope = new Scope(request.primary().body(), outputs, null);
+        Scope scope = Scope.of(request.primary().body(), outputs);
         Ran steps = runSteps(recipe, routing, routes, scope, request.id(), true);
         List<Run.StepRun> ran = steps.ran();
         if (steps.failure() != null) {
             Run.Failure f = steps.failure();
-            Envelope error = Envelope.error(request, "step '" + f.step() + "'"
-                    + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason());
+            // The error carries the facts the steps reported, the failing check's among them.
+            Envelope error = new Quality(scope.facts()).on(Envelope.error(request, "step '" + f.step() + "'"
+                    + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason()));
             return new Run(request, recipe, routing.generation(), error, f, ran,
                     CompletableFuture.completedFuture(new Run.Completed(null, null, null, List.of())), since(start));
         }
-        Envelope reply = Envelope.reply(request, result(recipe, ran, scope));
+        // The reply carries every quality fact the steps reported: the result's lineage is the whole run.
+        Envelope reply = new Quality(scope.facts()).on(Envelope.reply(request, result(recipe, ran, scope)));
         List<CompletableFuture<?>> pending = new ArrayList<>(ran.stream().flatMap(s -> s.calls().stream())
                 .map(Run.Call::compared).filter(Objects::nonNull).toList());
         Run run = new Run(request, recipe, routing.generation(), reply, null, List.copyOf(ran), new CompletableFuture<>(),
@@ -177,14 +180,14 @@ public final class Composer {
             }
             long start = System.nanoTime();
             Map<String, JsonNode> outputs = new java.util.concurrent.ConcurrentHashMap<>();
-            Scope scope = new Scope(request.primary().body(), outputs, null);
+            Scope scope = Scope.of(request.primary().body(), outputs);
             Ran steps = runSteps(recipe, routing, routes, scope, request.id(), false);
             if (steps.failure() != null) {
                 Run.Failure f = steps.failure();
                 return new Run.RecipeShadow(recipe, null, null, "step '" + f.step() + "'"
                         + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason(), null);
             }
-            Envelope reply = Envelope.reply(request, result(recipe, steps.ran(), scope));
+            Envelope reply = new Quality(scope.facts()).on(Envelope.reply(request, result(recipe, steps.ran(), scope)));
             Run run = new Run(request, recipe, routing.generation(), reply, null, steps.ran(),
                     new CompletableFuture<>(), since(start));
             Run.Completed completed = new Run.Completed(record(run, List.of()), null, null, List.of(), departures(run));
@@ -254,6 +257,10 @@ public final class Composer {
         } catch (CompositionException e) {
             throw e;
         } catch (RuntimeException e) {
+            for (int k = 0; k < opened.size(); k++) {
+                Router.Leg served = routes.get(parts.get(k).name()).served();
+                report(scope, parts.get(k), served.expected(), opened.get(k).quality());
+            }
             return new Done(List.of(), new Run.Failure(String.join(" + ", names), -1,
                     e.getMessage() == null ? e.toString() : e.getMessage()));
         }
@@ -262,7 +269,10 @@ public final class Composer {
         for (int k = 0; k < parts.size(); k++) {
             Recipe.Step step = parts.get(k);
             Router.Leg served = routes.get(step.name()).served();
-            Reply reply = new Reply(Envelope.reply(requests.get(k), opened.get(k).reply()), timing);
+            Aspect primary = opened.get(k).reply();
+            Quality reported = opened.get(k).quality();
+            Reply reply = new Reply(reported.on(Envelope.reply(requests.get(k), primary)), timing);
+            report(scope, step, answered(served, reply), reported);
             Run.Call call = new Run.Call(step, -1, requests.get(k), reply, answered(served, reply), null);
             runs.add(new Run.StepRun(step, Router.Route.of(served), body(reply), null, List.of(call)));
         }
@@ -400,7 +410,9 @@ public final class Composer {
             boolean compare) {
         ObjectNode primary = Envelope.body();
         step.with().forEach((field, expression) -> primary.set(field, eval(step, scope, expression)));
-        Envelope request = Envelope.request(new Aspect(step.schema(), primary), causedBy);
+        // The step is sent the facts measured so far on the data it is sent.
+        Envelope request = new Quality(scope.facts()).about(references(primary))
+                .on(Envelope.request(new Aspect(step.schema(), primary), causedBy));
         Router.Leg served = route.served();
         Reply reply;
         try {
@@ -409,10 +421,27 @@ public final class Composer {
             throw new CompositionException("step '" + step.name() + "' can't reach " + served.resolved() + ": "
                     + e.getMessage(), e);
         }
+        report(scope, step, answered(served, reply), Quality.from(reply.envelope()).orElse(Quality.NONE));
         CompletableFuture<Run.Compared> compared = compare && route.compared() != null
                 ? CompletableFuture.supplyAsync(() -> compare(route.compared(), request), background)
                 : null;
         return new Run.Call(step, item, request, reply, answered(served, reply), compared);
+    }
+
+    /** Adds what a step reported to the run's facts, each stamped with the step and the instance that answered. */
+    private static void report(Scope scope, Recipe.Step step, InstanceRef answered, Quality reported) {
+        reported.facts().forEach(f -> scope.facts().add(f.by(step.name(), answered == null ? null : answered.identity())));
+    }
+
+    /** The text values of a request's primary aspect: the references to the data it is sent. */
+    private static Set<String> references(ObjectNode primary) {
+        Set<String> refs = new java.util.HashSet<>();
+        primary.properties().forEach(e -> {
+            if (e.getValue().isTextual()) {
+                refs.add(e.getValue().asText());
+            }
+        });
+        return refs;
     }
 
     private static Run.Compared compare(Router.Leg leg, Envelope request) {
@@ -450,7 +479,7 @@ public final class Composer {
     /** Every comparison is in: work out the shadow result, then record the topology and the calls. */
     private Run.Completed complete(Run run, Map<String, Router.Route> routes) {
         Map<String, JsonNode> shadow = new LinkedHashMap<>();
-        Scope scope = new Scope(run.request().primary().body(), shadow, null);
+        Scope scope = Scope.of(run.request().primary().body(), shadow);
         List<Run.Call> shadowCalls = new ArrayList<>();
         boolean active = false;
         String error = null;

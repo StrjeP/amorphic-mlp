@@ -12,6 +12,7 @@ import dev.amorphic.composer.Recipe;
 import dev.amorphic.composer.Run;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
+import dev.amorphic.envelope.Quality;
 import dev.amorphic.pipeline.steps.Work;
 import dev.amorphic.planner.Action;
 import dev.amorphic.planner.Bundle;
@@ -118,14 +119,17 @@ public final class NightlyRuns {
      * @param failure what stopped the run, or null
      * @param waves   the steps by wave: the steps of a wave ran side by side
      * @param bundles the steps that ran as one pass
+     * @param quality the facts the report carries (slice 5): what each step measured on the data, and who measured
+     *                it; on a failed run, the failing check's among them
      */
     public record RunRecord(String night, String outcome, String plan, Instant at, long tookMs, String report,
             int regions, String failure, int passes, int copies, List<StepRecord> steps, List<List<String>> waves,
-            List<BundleRecord> bundles) {
+            List<BundleRecord> bundles, List<Quality.Fact> quality) {
 
         public RunRecord {
             waves = waves == null ? List.of() : waves.stream().map(List::copyOf).toList();
             bundles = bundles == null ? List.of() : List.copyOf(bundles);
+            quality = quality == null ? List.of() : List.copyOf(quality);
         }
     }
 
@@ -181,7 +185,7 @@ public final class NightlyRuns {
                 result == null ? 0 : result.path("regions").asInt(),
                 run.failure() == null ? null : "step '" + run.failure().step() + "': " + run.failure().reason(),
                 steps.stream().mapToInt(StepRecord::passes).sum(), steps.stream().mapToInt(StepRecord::copies).sum(),
-                List.copyOf(steps), run.recipe().waves(), bundles);
+                List.copyOf(steps), run.recipe().waves(), bundles, run.quality().facts());
         record(r);
         return r;
     }

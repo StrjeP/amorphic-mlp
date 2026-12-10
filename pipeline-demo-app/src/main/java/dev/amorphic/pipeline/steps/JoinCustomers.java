@@ -1,5 +1,7 @@
 package dev.amorphic.pipeline.steps;
 
+import dev.amorphic.envelope.Quality;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.composer.Fusible;
@@ -24,7 +26,7 @@ final class JoinCustomers extends TeamStep implements Fusible {
     }
 
     @Override
-    Work run(JsonNode request, ObjectNode reply) {
+    Work run(JsonNode request, ObjectNode reply, List<Quality.Fact> facts) {
         String ref = text(request, "orders");
         String night = text(request, "night");
         Map<String, String> regions = regions(request);

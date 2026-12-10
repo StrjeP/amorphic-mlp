@@ -6,6 +6,7 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.composer.Fusible;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
+import dev.amorphic.envelope.Quality;
 import dev.amorphic.pipeline.data.DatasetStore;
 import dev.amorphic.pipeline.data.Table;
 import java.util.List;
@@ -30,6 +31,7 @@ abstract class InPass implements Fusible.Part {
     protected int copies;
     private String staged;
     private List<String> columns = List.of();
+    private final List<Quality.Fact> facts = new java.util.ArrayList<>();
 
     InPass(DatasetStore store, JsonNode request, Address schema, String team) {
         this.store = store;
@@ -43,6 +45,21 @@ abstract class InPass implements Fusible.Part {
 
     /** The fields of its reply other than the orders and its work. */
     void fields(ObjectNode reply) {}
+
+    /** Adds what it measured. */
+    void fact(Quality.Fact fact) {
+        facts.add(fact);
+    }
+
+    /** The rows as they are inside the pass, after this step: a dataset nothing stores, named for what it measured. */
+    String inPass() {
+        return "pass:" + team + "/" + TeamStep.text(request, "night") + "/orders";
+    }
+
+    @Override
+    public Quality quality() {
+        return new Quality(facts);
+    }
 
     @Override
     public Stream<?> read() {

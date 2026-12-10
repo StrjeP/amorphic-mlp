@@ -1,5 +1,7 @@
 package dev.amorphic.pipeline.steps;
 
+import dev.amorphic.envelope.Quality;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
@@ -28,7 +30,7 @@ final class SumByRegion extends TeamStep implements Fusible {
     }
 
     @Override
-    Work run(JsonNode request, ObjectNode reply) {
+    Work run(JsonNode request, ObjectNode reply, List<Quality.Fact> facts) {
         String ref = text(request, "orders");
         String night = text(request, "night");
         DatasetStore.Read read = store.read(ref);
@@ -41,6 +43,7 @@ final class SumByRegion extends TeamStep implements Fusible {
         String report = report(night);
         long written = store.write(report, Table.of(COLUMNS, rows));
         reply.put("report", report).put("regions", rows.size());
+        facts.add(sums.counted(report, in.size()));
         return new Work(1, 0, in.size(), rows.size(), read.bytes(), written, null);
     }
 
@@ -58,6 +61,13 @@ final class SumByRegion extends TeamStep implements Fusible {
         void add(String region, String amount) {
             sales.merge(region, new BigDecimal(amount), BigDecimal::add);
             orders.merge(region, 1, Integer::sum);
+        }
+
+        /** The report counts every order it was sent, once: the orders by region add up to the rows read. */
+        Quality.Fact counted(String report, long rows) {
+            long counted = orders.values().stream().mapToLong(Integer::longValue).sum();
+            return Quality.Fact.of(report, "complete", counted == rows, java.util.Map.of("rows_checked", rows,
+                    "orders_counted", counted));
         }
 
         List<List<String>> rows(String night) {
@@ -87,6 +97,7 @@ final class SumByRegion extends TeamStep implements Fusible {
                 report = report(night);
                 bytesWritten = store.write(report, Table.of(COLUMNS, out));
                 regions = out.size();
+                fact(sums.counted(report, rowsIn));
                 rowsOut = regions;
             }
 
