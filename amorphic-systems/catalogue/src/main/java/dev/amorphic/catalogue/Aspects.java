@@ -31,6 +31,11 @@ public final class Aspects {
      * pass 4), and readers take it from any version that has one.
      */
     public static final String COST = "cost";
+    /**
+     * How a version can run inside one pass with others ({@code { over: orders, as: row-by-row, cost: {...} }}). Like
+     * {@link #COST}, the root's models don't name it: a catalogue that wants fusion adds a schema and a version model.
+     */
+    public static final String FUSION = "fusion";
 
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]*");
 

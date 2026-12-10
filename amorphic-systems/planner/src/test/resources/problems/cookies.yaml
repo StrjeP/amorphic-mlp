@@ -1,0 +1,30 @@
+# A tray of cookies, glazed, iced and boxed. Each step goes over the whole tray once (a trip), so done one by one
+# they take three trips, and the tray waits on the side between them (a tray). Each says it works cookie by cookie
+# (glaze and ice) or gathers them (box), so, in-process, the planner fuses them: one trip, nothing set aside.
+have: { cookies: pkg:schema/cookies@1.0, icing: pkg:schema/icing@1.0 }
+want: [pkg:schema/box@1.0]
+weigh: [trips, trays]
+in-process: all
+actions:
+  - address: pkg:amorphic/glaze@1.0
+    request: pkg:schema/tray@1.0
+    requires: { cookies: pkg:schema/cookies@1.0 }
+    ensures: { cookies: pkg:schema/cookies@1.0 is glazed }
+    cost: { trips: 1, trays: 1 }
+    fusion: { over: cookies, as: row-by-row, cost: { trips: 1 } }
+  - address: pkg:amorphic/ice@1.0
+    request: pkg:schema/tray@1.0
+    requires: { cookies: pkg:schema/cookies@1.0 is glazed, icing: pkg:schema/icing@1.0 }
+    ensures: { cookies: pkg:schema/cookies@1.0 is iced }
+    keeps: { cookies: { from: [cookies], conditions: [glazed] } }
+    cost: { trips: 1, trays: 1 }
+    fusion: { over: cookies, as: row-by-row, cost: { trips: 1 } }
+  - address: pkg:amorphic/box@1.0
+    request: pkg:schema/tray@1.0
+    requires: { cookies: "pkg:schema/cookies@1.0 is glazed, iced" }
+    ensures: { box: pkg:schema/box@1.0 }
+    keeps: { box: { from: [cookies], conditions: [glazed, iced] } }
+    cost: { trips: 1 }
+    fusion: { over: cookies, as: aggregate, cost: { trips: 1 } }
+expect:
+  plan: [pkg:amorphic/glaze@1.0, pkg:amorphic/ice@1.0, pkg:amorphic/box@1.0]

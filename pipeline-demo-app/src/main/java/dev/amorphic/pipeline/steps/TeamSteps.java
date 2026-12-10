@@ -5,6 +5,7 @@ import dev.amorphic.access.LocalBinding;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Instance;
 import dev.amorphic.composer.CompositionException;
+import dev.amorphic.composer.Fusible;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.composer.Router;
 import dev.amorphic.envelope.InstanceRef;
@@ -12,6 +13,7 @@ import dev.amorphic.pipeline.data.DatasetStore;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Every team's step, each a part of the app's own instance (spec 01: the host's identity plus the part's name),
@@ -26,7 +28,7 @@ public final class TeamSteps implements Router {
 
     public static final String KIND = "pipeline";
 
-    private record Local(Address address, Router.Leg leg) {}
+    private record Local(Address address, Router.Leg leg, Handler handler) {}
 
     private final List<Local> locals;
 
@@ -53,7 +55,7 @@ public final class TeamSteps implements Router {
         String name = major.equals("1") ? address.name() : address.name() + "-" + major;
         InstanceRef part = InstanceRef.of(Instance.part(self, name, address));
         return new Local(address, new Router.Leg("champion", address, "local", null, part, false,
-                new LocalBinding(handler)));
+                new LocalBinding(handler)), handler);
     }
 
     /** The addresses running here. */
@@ -74,6 +76,13 @@ public final class TeamSteps implements Router {
                 return locals.stream().filter(l -> step.capability().matches(l.address())).findFirst()
                         .map(l -> Route.of(l.leg()))
                         .orElseThrow(() -> new CompositionException("nothing in the app serves " + step.capability()));
+            }
+
+            // Every step runs in the app, so any that works row by row can share a pass (decision 11).
+            @Override
+            public Optional<Fusible> fusible(Router.Leg served) {
+                return locals.stream().filter(l -> l.address().equals(served.resolved())).findFirst()
+                        .map(Local::handler).filter(Fusible.class::isInstance).map(Fusible.class::cast);
             }
         };
     }

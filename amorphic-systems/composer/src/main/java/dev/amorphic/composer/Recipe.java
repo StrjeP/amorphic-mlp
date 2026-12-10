@@ -43,9 +43,19 @@ public record Recipe(Address address, Address input, String description, List<St
      * {@code capability} (the plan's major, which every version in it keeps the contract of), so the routing may
      * serve, shadow or canary any version within it; serving another than {@code planned} is a departure from the
      * plan, recorded as evidence. Null in a recipe written by hand.
+     *
+     * <p>{@code bundle}, in a recipe made from a fused plan, names the bundle the step is a part of
+     * ({@code pkg:bundle/...}): its parts run as one pass over their data where each can ({@link Fusible}), and one
+     * by one otherwise.
      */
     public record Step(String name, Address capability, Address schema, String each,
-            @JsonProperty("pass-through") PassThrough passThrough, Map<String, String> with, Address planned) {
+            @JsonProperty("pass-through") PassThrough passThrough, Map<String, String> with, Address planned,
+            Address bundle) {
+
+        public Step(String name, Address capability, Address schema, String each, PassThrough passThrough,
+                Map<String, String> with, Address planned) {
+            this(name, capability, schema, each, passThrough, with, planned, null);
+        }
 
         public Step(String name, Address capability, Address schema, String each, PassThrough passThrough,
                 Map<String, String> with) {
@@ -162,6 +172,69 @@ public record Recipe(Address address, Address input, String description, List<St
             throw new IllegalArgumentException("the recipe for " + address
                     + ": the last step gives the result, so it can't fan out (add a step that combines them)");
         }
+        checkBundles(address, steps, result);
+    }
+
+    /**
+     * A bundle's parts form a chain: two or more, none fanning out, each after the first taking from the one before
+     * and from no other part, and only the last taken from outside the bundle (by a step or the result), since the
+     * rest give their rows to the next part and nothing else.
+     */
+    private static void checkBundles(Address address, List<Step> steps, Result result) {
+        Map<Address, List<String>> bundles = bundles(steps);
+        Map<String, Address> partOf = new LinkedHashMap<>();
+        bundles.forEach((b, parts) -> parts.forEach(p -> partOf.put(p, b)));
+        Map<String, Step> byName = new LinkedHashMap<>();
+        steps.forEach(s -> byName.put(s.name(), s));
+        bundles.forEach((b, parts) -> {
+            String where = "the recipe for " + address + ", bundle " + b;
+            if (parts.size() < 2) {
+                throw new IllegalArgumentException(where + ": a bundle has two parts or more");
+            }
+            for (int i = 0; i < parts.size(); i++) {
+                Step s = byName.get(parts.get(i));
+                if (s.fansOut()) {
+                    throw new IllegalArgumentException(where + ": '" + s.name() + "' fans out, so it can't share a pass");
+                }
+                Set<String> fromParts = new HashSet<>(s.takesFrom());
+                fromParts.retainAll(parts);
+                Set<String> expected = i == 0 ? Set.of() : Set.of(parts.get(i - 1));
+                if (!fromParts.equals(expected)) {
+                    throw new IllegalArgumentException(where + ": '" + s.name() + "' must take "
+                            + (i == 0 ? "from no other part" : "from '" + parts.get(i - 1) + "', and no other part"));
+                }
+            }
+        });
+        List<Set<String>> takers = new ArrayList<>();
+        steps.forEach(s -> takers.add(s.takesFrom().stream()
+                .filter(t -> partOf.containsKey(t) && !partOf.get(t).equals(s.bundle()))
+                .collect(java.util.stream.Collectors.toSet())));
+        if (result != null) {
+            Set<String> heads = new HashSet<>();
+            result.with().values().forEach(e -> heads.add(e.split("\\.")[0]));
+            takers.add(heads);
+        }
+        for (Set<String> taken : takers) {
+            for (String t : taken) {
+                Address b = partOf.get(t);
+                if (b != null && !bundles.get(b).get(bundles.get(b).size() - 1).equals(t)) {
+                    throw new IllegalArgumentException("the recipe for " + address + ": '" + t + "' is inside bundle "
+                            + b + ", so only the next part may take from it");
+                }
+            }
+        }
+    }
+
+    private static Map<Address, List<String>> bundles(List<Step> steps) {
+        Map<Address, List<String>> m = new LinkedHashMap<>();
+        steps.stream().filter(s -> s.bundle() != null)
+                .forEach(s -> m.computeIfAbsent(s.bundle(), b -> new ArrayList<>()).add(s.name()));
+        return m;
+    }
+
+    /** Each bundle and its parts, in step order: the steps that run as one pass where they can. */
+    public Map<Address, List<String>> bundles() {
+        return bundles(steps);
     }
 
     public String name() {

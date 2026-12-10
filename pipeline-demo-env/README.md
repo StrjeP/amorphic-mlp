@@ -5,10 +5,10 @@ and its decisions are in [`docs/data-pipeline-demo-plan.md`](../docs/data-pipeli
 
 Four teams run a nightly pipeline, one after another, that turns a day's orders from the shops into a daily sales
 report. Each team checks what it is handed before trusting it, and keeps its own staging copy so it can rerun its
-part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 3
+part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 4
 show the pipeline as it is today, which of its checks add nothing, and a cheaper plan the planner finds from the
-contracts and costs, run as a graph with the orders and the customers side by side; later slices bundle it into
-fewer passes and have the governor prove it in shadow.
+contracts and costs, run as a graph with the orders and the customers side by side and three teams' steps fused
+into one pass; later slices have the governor prove it in shadow.
 
 ## Run it
 
@@ -102,12 +102,13 @@ fewer copies:
 
 ```
   The plan:
-    team        step                       kind       passes  copies
-    enrichment  enrichment-pick-customers  transform  0       0
-    intake      intake-land-orders         transform  1       1
-    cleaning    cleaning-dedupe            transform  1       1
-    enrichment  enrichment-join-customers  transform  1       1
-    reporting   reporting-sum-by-region    transform  1       0
+    team        step                         kind       passes  copies
+    enrichment  enrichment-pick-customers    transform  0       0
+    intake      intake-land-orders           transform  1       1
+    3 teams     one pass:                    bundle     1       0
+    cleaning      cleaning-dedupe            transform  -       -
+    enrichment    enrichment-join-customers  transform  -       -
+    reporting     reporting-sum-by-region    transform  -       -
 
   The recipe the teams run:
     team        step                        kind       passes  copies
@@ -127,7 +128,15 @@ fewer copies:
     enrichment-join-customers <- cleaning-dedupe + enrichment-pick-customers
     reporting-sum-by-region <- enrichment-join-customers
 
-The planner's plan: 4 passes and 3 copies, in 5 steps. The recipe the teams run: 8 passes and 3 copies, in 9 steps.
+  One pass: cleaning-dedupe, enrichment-join-customers and reporting-sum-by-region each work a row at a time,
+  one after another in the app, so the planner fuses them: the orders are read once and nothing is staged
+  between them. Nobody wrote the bundle; what it needs is what its parts need from outside it (customers, night
+  and orders), and it gives the report.
+  It is pkg:bundle/cleaning-dedupe-to-reporting-sum-by-region@1.0?hash=2cb30bee967ff6e59d416be41df0d104775ad8d8ce0db6dcf6e1d2564ddd70e9.
+
+The planner's plan: 2 passes and 1 copy, in 5 steps, three of them in one pass. The recipe the teams run: 8 passes and 3 copies, in 9 steps.
+A check only finds what's true of the data; the plan leaves them out, since each confirms what an earlier
+step already makes so, and none can stand in for a step that makes it so without evidence that it passes.
 ```
 
 A check only finds out what is true of the data: it passes the orders on or stops the run. So the planner never
@@ -145,12 +154,11 @@ shows up:
 ```
   recipe                              runs  catalogued          measured
   pkg:outcome/daily-sales-report@1.1  1     8 passes, 3 copies  8 passes, 3 copies
-  the planner's plan                  1     4 passes, 3 copies  4 passes, 3 copies
+  the planner's plan                  1     2 passes, 1 copy    2 passes, 1 copy
 ```
 
 `./demo run-plan` runs the planner's recipe (private to the planner, outcome 1.2) on the same steps: it delivers
-the same report in 4 passes and 3 copies. Later slices run it beside the teams' recipe as a shadow, and bundle its
-steps into fewer passes.
+the same report in 2 passes and 1 copy. A later slice runs it beside the teams' recipe as a shadow.
 
 ## Two branches, side by side
 
@@ -159,6 +167,39 @@ a step of Enrichment's own that picks the night's list, and 1.0 is withdrawn (ca
 customers are now a branch of the pipeline beside the orders, and a recipe is a graph: each step takes from the
 input or from earlier steps, and steps that don't take from each other run at the same time. `./demo plan` draws
 the plan as a graph, and both `./demo run` and `./demo run-plan` say what ran side by side.
+
+## One pass, three teams
+
+Removing duplicates keeps the first of each order as it comes, the join adds each row's region, and the sum adds
+each row to its region's total: each works a row at a time. Their catalogue entries say so (a `fusion` aspect,
+added with a schema and a later version model, changes 47 to 51), with what each costs inside a pass. Where the
+plan puts such steps one after another in the one app, the planner fuses them into a bundle, and the composer runs
+it as one pass over the orders: the first part reads them, each row goes through all three in turn, and the sum
+writes the report. Nothing is staged between them. Nobody wrote the bundle: its contract is derived from its
+parts, and it has an address of its own. `./demo run-plan` shows it:
+
+```
+  team        step                       passes  copies  rows read  staged
+  enrichment  enrichment-pick-customers  0       -       400
+  intake      intake-land-orders         1       1       2054       staging/intake/2026-12-10/orders.csv
+  cleaning    cleaning-dedupe            1       -       2054
+  enrichment  enrichment-join-customers  0       -       1994
+  reporting   reporting-sum-by-region    0       -       1994
+
+The report, reports/daily-sales/2026-12-10.csv:
+
+  day         region      orders  sales
+  2026-12-10  East        426     26523.05
+  2026-12-10  North       385     23049.75
+  2026-12-10  Scotland    410     25211.77
+  2026-12-10  South West  422     25946.75
+  2026-12-10  Wales       351     21593.86
+
+Side by side: enrichment-pick-customers and intake-land-orders, since neither takes from the other.
+One pass: cleaning-dedupe, enrichment-join-customers and reporting-sum-by-region read the orders once,
+staging nothing between them.
+2 passes, 1 copy.
+```
 
 `./demo runs` lists every run since the app started; `./demo down` stops it and removes what it wrote.
 
@@ -170,7 +211,7 @@ the plan as a graph, and both `./demo run` and `./demo run-plan` say what ran si
 | `problems.yaml` | What the report starts from and must reach, in the terms of the contracts, and which costs matter, in order |
 | `schemas/` | The schemas the catalogue names |
 | `data/` | The shops' files for the sample night and the customers. Made by `scripts/make-sample-data.py <night>`, deterministic, committed |
-| `demo` | Starts the app, runs nights by the teams' recipe or the plan, explains the recipe, plans the report and shows the evidence |
+| `demo` | Starts the app, runs nights by the teams' recipe or the plan, explains the recipe, plans the report (with the steps it fuses into one pass) and shows the evidence |
 | `.run/` | What a running demo writes: the store (staging copies and reports), `records/runs.jsonl` (one line per run, with each step's passes and copies) and `records/topology.jsonl`. Removed by `./demo down` |
 
 The app is `pipeline-demo-app/` (Gradle project `:pipeline-demo-app`). It depends on the framework only; the

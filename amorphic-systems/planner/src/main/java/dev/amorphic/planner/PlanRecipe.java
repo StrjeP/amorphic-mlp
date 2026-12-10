@@ -57,8 +57,10 @@ public final class PlanRecipe {
             // Ask for the major: every version in it keeps the contract, so the routing may serve, shadow or canary
             // any of them. The plan's own choice is kept as planned, so serving another is seen as a departure.
             Address major = action.address().at(action.major() + ".*");
+            // A part of a bundle says so: the composer runs the bundle's parts as one pass where it can.
+            Address bundle = plan.bundleOf(names.get(i)).map(Bundle::address).orElse(null);
             steps.add(new Recipe.Step(names.get(i), major, action.contract().request(), null, null, with,
-                    action.address()));
+                    action.address(), bundle));
         }
 
         // The result is the last step's output, if that holds every want: what it ensured, on the datasets it gave back.

@@ -50,6 +50,7 @@ public final class Entries {
                     nest(e, Aspects.ACCESS, v);
                     nest(e, Aspects.CONTRACT, v);
                     nest(e, Aspects.COST, v);
+                    nest(e, Aspects.FUSION, v);
                     nest(e, Aspects.VISIBILITY, v);
                     flatten(e, Aspects.LIFECYCLE, v);
                     ((ArrayNode) capability(caps, Address.of(e.address().kind(), e.address().name())).get("versions"))

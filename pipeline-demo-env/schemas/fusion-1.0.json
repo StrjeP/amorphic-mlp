@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/fusion@1.0",
+  "title": "How a version can share one pass over its data with others: the field holding the rows, how it works on them, and what it costs inside a pass",
+  "type": "object",
+  "required": ["over", "as"],
+  "additionalProperties": false,
+  "properties": {
+    "over": { "type": "string", "minLength": 1 },
+    "as": { "enum": ["row-by-row", "aggregate"] },
+    "cost": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+  }
+}

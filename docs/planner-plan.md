@@ -253,6 +253,18 @@ Built for the data pipeline demo's slice 3. A plan was always a graph in its dat
 - **A result may be gathered from several steps** (`Recipe.Result`: a schema and a field expression per field). `PlanRecipe` gathers the wants when the last step doesn't hold them all, each from the latest dataset holding it, under `pkg:schema/<outcome>-result@1.0`, so a plan whose wants end on separate branches (breakfast: bread and tea) is a recipe.
 - The plan stays a sequence: the search doesn't change, and the plan's address doesn't either.
 
+## Bundles (10 December 2026)
+
+Built for the data pipeline demo's slice 4: composed actions, for steps that share one pass over their data.
+
+- **A version says how it shares a pass** (`Fusion`, from a `fusion` aspect a catalogue adds with its own schema): the request field holding the rows (`over`), whether it works `row-by-row` or is an `aggregate` (which can only end a pass), and what it costs inside a pass.
+- **The planner fuses the plan it finds** (`Plan.fused`). A bundle is the longest run of fusible steps that run in-process (`Problem.inProcess`, the inventory's word), each sent the rows the one before gives back, those rows going nowhere else (no other step, not the result). Checks aren't fused: they pass their data through.
+- **Its contract is derived from its parts**: it requires what they take from outside the bundle, and ensures what comes out of the pass with every condition the parts made true on the way (the frame rule's conditions included). Only what comes out is ensured: the rows between parts never leave the pass.
+- **It has its own address**, `pkg:bundle/<first>-to-<last>@1.0?hash=<parts' versions>`, and **its own cost**: for now, measure by measure, its costliest part's cost inside a pass, since the parts share one.
+- **A fused plan is a plan of its own**: its bundles are part of its content, so its address differs from the same steps unfused. `Plan.faults` refuses a bundle its steps can't make.
+- **The recipe marks the parts** (`Recipe.Step.bundle`), and the composer runs them as one pass where the router gives each a `Fusible`, one by one otherwise. Each part is still a call on its own leg, so topologies, departures and evidence read as before; a fused part isn't compared step by step.
+- **Not yet**: the search doesn't weigh fusion (a plan that would fuse better isn't preferred), and a bundle isn't catalogued. Both come with composed actions proper.
+
 ## Later
 
 - Costs (iteration 2): built (above), from catalogued costs. Still to come: an estimate of what's left, observed costs, and `Passed` evidence drawn from runs. Then composed actions (iteration 3).

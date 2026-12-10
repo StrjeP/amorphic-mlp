@@ -25,6 +25,11 @@ public interface Router {
          * {@link CompositionException} if nothing can serve it.
          */
         Route route(Recipe.Step step);
+
+        /** The step a leg serves, as a part of a pass ({@link Fusible}), where it runs in-process; empty otherwise. */
+        default java.util.Optional<Fusible> fusible(Leg served) {
+            return java.util.Optional.empty();
+        }
     }
 
     /**
