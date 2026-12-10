@@ -105,6 +105,51 @@ cmd_explain() {
   jq -r '.summary' <<<"$out"
 }
 
+# Has the planner plan the report from the steps' contracts and the catalogue's costs, beside the teams' recipe.
+cmd_plan() {
+  need jq
+  app_up || cmd_up
+  local out
+  out="$(curl -sS "$APP_URL/plan")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  say "The planner's way to the report, from the contracts and the catalogue's costs"
+  echo "Weighed in order: $(jq -r '.weigh | join(", then ")' <<<"$out"). Nobody wrote this plan; it is $(jq -r '.plan.address // "none"' <<<"$out")."
+  echo
+  local way
+  for way in plan recipe; do
+    if [[ "$way" == plan ]]; then echo "  The plan:"; else echo; echo "  The recipe the teams run:"; fi
+    jq -r --arg w "$way" '
+      (["team", "step", "kind", "passes", "copies"] | @tsv),
+      (.[$w].steps[] | [ .owner, .step, .kind, (.cost.passes // 0), (.cost.copies // 0) ] | @tsv)
+    ' <<<"$out" | column -t -s $'\t' | sed 's/^/    /'
+  done
+  echo
+  jq -r '.summary' <<<"$out"
+  echo "A check only finds what's true of the data; the plan leaves them out, since each confirms what an earlier"
+  echo "step already makes so, and none can stand in for a step that makes it so without evidence that it passes."
+}
+
+# What the runs did, beside what the catalogue says they cost, and the planner's plan.
+cmd_evidence() {
+  need jq
+  app_up || cmd_up
+  local out
+  out="$(curl -sS "$APP_URL/evidence")" || die "the app didn't answer"
+  say "What the runs did, and what the catalogue says"
+  jq -r '
+    (["recipe", "runs", "catalogued", "measured"] | @tsv),
+    (.recipes[] | [ .outcome, .runs,
+       "\(.catalogued.passes // 0) passes, \(.catalogued.copies // 0) copies",
+       "\(.measured.passes | tostring | sub("\\.0$"; "")) passes, \(.measured.copies | tostring | sub("\\.0$"; "")) copies" ] | @tsv),
+    (.planned // empty | [ "the plan", .runs, "\(.catalogued.passes // 0) passes, \(.catalogued.copies // 0) copies", "not run yet" ] | @tsv)
+  ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  jq -r '.recipes[].disagreements[] | "  \(.step) did \(.passes) passes and \(.copies) copies; the catalogue says \(.catalogued)."' <<<"$out"
+  echo
+  jq -r '.summary' <<<"$out" | fold -s -w 110 | sed 's/ *$//'
+}
+
 # Lists every run recorded since ./demo up.
 cmd_runs() {
   need jq
@@ -132,6 +177,8 @@ Usage: ./demo <command>
                 needed, and show what each team's step did and cost
   explain       read the report's recipe against its steps' contracts: which checks add nothing, and who
                 made each fact true first
+  plan          the planner's plan for the report, weighed by passes then copies, beside the teams' recipe
+  evidence      what the runs did, beside what the catalogue says they cost, and the plan's cost
   runs          every run recorded since up
   down          stop the app and remove what it wrote (.run/)
 EOF
@@ -143,6 +190,8 @@ case "$cmd" in
   up)    cmd_up ;;
   run)   cmd_run "$@" ;;
   explain) cmd_explain ;;
+  plan)  cmd_plan ;;
+  evidence) cmd_evidence ;;
   runs)  cmd_runs ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;

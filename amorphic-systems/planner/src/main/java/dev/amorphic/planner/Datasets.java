@@ -17,21 +17,30 @@ import java.util.TreeSet;
  * same expressions a recipe uses. Facts belong to a dataset, not to a schema: washing one pan doesn't wash the other.
  *
  * <p>Datasets are kept in the order they appeared, so the latest (the most worked-on) can be preferred. Nothing is
- * ever taken away: a check adds conditions to the dataset it was sent, a transform adds a new dataset. Each
- * condition also remembers where it came from, for explanations; that takes no part in equality.
+ * ever taken away: a check or an update adds conditions to the dataset it was sent, a transform adds a new dataset.
+ * Each condition also remembers where it came from, and whether a check found it or a step claimed it, for
+ * explanations; that takes no part in equality.
  */
 public final class Datasets {
 
-    /** Where a condition held on a dataset came from: the step that ensured it, and the transforms that kept it since. */
-    public record Origin(String ensuredBy, List<String> keptBy) {
+    /**
+     * Where a condition held on a dataset came from: the step that ensured it, the transforms that kept it since, and
+     * whether it was {@code found} by a check (it holds on runs where the check passed) rather than claimed by a step
+     * that makes it so (it holds on every run).
+     */
+    public record Origin(String ensuredBy, List<String> keptBy, boolean found) {
         public Origin {
             keptBy = List.copyOf(keptBy);
+        }
+
+        public Origin(String ensuredBy, List<String> keptBy) {
+            this(ensuredBy, keptBy, false);
         }
 
         Origin keptBy(String step) {
             List<String> more = new ArrayList<>(keptBy);
             more.add(step);
-            return new Origin(ensuredBy, more);
+            return new Origin(ensuredBy, more, found);
         }
     }
 
@@ -147,9 +156,15 @@ public final class Datasets {
         }
     }
 
-    /** What running a step gives: what is held after it, and what it ensured that was already held. */
+    /**
+     * What running a step gives: what is held after it, what it ensured that was already held, and what a check
+     * found that nothing had claimed ({@code found}).
+     */
     public record Applied(Datasets after, boolean newSomething, Map<String, Clause> outputs,
-            List<AlreadyHeld> alreadyHeld) {}
+            List<AlreadyHeld> alreadyHeld, List<Found> found) {}
+
+    /** A condition a check found on a dataset where nothing had claimed it; {@code before} is what the dataset held. */
+    public record Found(String source, String condition, Clause before) {}
 
     /** A condition a step ensured on a dataset that already held it, and where it had come from. */
     public record AlreadyHeld(String source, String condition, Origin origin) {}
@@ -178,11 +193,12 @@ public final class Datasets {
         Map<String, String> nextAliases = new LinkedHashMap<>(aliases);
         Map<String, Clause> outputs = new LinkedHashMap<>();
         List<AlreadyHeld> already = new ArrayList<>();
+        List<Found> found = new ArrayList<>();
         boolean added = false;
 
         for (Map.Entry<String, Clause> e : c.ensures().entrySet()) {
             Clause ensured = e.getValue();
-            if (c.isCheck()) {
+            if (c.passesThrough()) {
                 String source = with.get(e.getKey());
                 Clause before = next.get(source);
                 Map<String, Origin> o = nextOrigins.computeIfAbsent(source, k -> new LinkedHashMap<>());
@@ -190,7 +206,10 @@ public final class Datasets {
                     if (before.conditions().contains(condition)) {
                         already.add(new AlreadyHeld(source, condition, o.get(condition)));
                     } else {
-                        o.put(condition, new Origin(step, List.of()));
+                        o.put(condition, new Origin(step, List.of(), c.isCheck()));
+                        if (c.isCheck()) {
+                            found.add(new Found(source, condition, before));
+                        }
                         added = true;
                     }
                 }
@@ -223,7 +242,8 @@ public final class Datasets {
                 outputs.put(e.getKey(), out);
             }
         }
-        return new Applied(new Datasets(next, nextOrigins, Map.copyOf(nextAliases)), added, outputs, already);
+        return new Applied(new Datasets(next, nextOrigins, Map.copyOf(nextAliases)), added, outputs, already,
+                List.copyOf(found));
     }
 
     /** A step name for {@code action} not used yet among {@code taken}: its name, else its name with -2, -3... */

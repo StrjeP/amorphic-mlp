@@ -18,7 +18,9 @@ class PlannerTest {
 
     static Stream<ProblemYaml> cases() {
         return Stream.of("bread.yaml", "proved-dough.yaml", "shortest.yaml", "breakfast.yaml", "no-yeast.yaml",
-                "versions.yaml", "oven-not-running.yaml", "salad.yaml", "salad-kept.yaml", "several-conditions.yaml")
+                "versions.yaml", "oven-not-running.yaml", "salad.yaml", "salad-kept.yaml", "several-conditions.yaml",
+                "cheapest.yaml", "quickest.yaml", "taste.yaml",
+                "taste-passed.yaml")
                 .map(ProblemYaml::load);
     }
 

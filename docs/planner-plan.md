@@ -236,9 +236,18 @@ Built for the data pipeline demo's slice 1 (`docs/data-pipeline-demo-plan.md`, d
 
 The catalogue's contract aspect gains `kind` and `keeps` (optional, so every contract written before still reads).
 
+## Costs, and facts claimed or found (10 December 2026)
+
+Built for the data pipeline demo's slice 2 (decisions 13 and 17, amended).
+
+- **A `Cost` is named measures** (`{ passes: 1, copies: 1 }`), with no meaning given to the names. An `Action` has one (`Cost.NONE` when the catalogue says nothing), from a version's `cost` aspect. The root's models don't name `cost`: a catalogue that wants costs adds a schema and a later version model, as the pipeline demo does.
+- **A problem says which measures matter, in order** (`Problem.weigh`): the first decides, the next breaks a tie, then fewest steps. No weights to tune. Empty means fewest steps, so every plan made before is unchanged. The search is cheapest-path (A* with no estimate yet). `Plan.cost()` and `Replay.cost()` add up the catalogue's costs.
+- **Facts are claimed or found.** A check passes its data through or stops the run, so what it ensures is found: true on runs where it passes. A transform, or an `update` (the same dataset passed through, changed: washing a pan), claims what it ensures: true on every run. `Datasets.Origin.found` says which, and `Applied.found` lists what a check found that nothing earlier claimed.
+- **A plan rests on a check finding something only with evidence** (`Passed`: the check passed on data holding a clause; `Problem.passed`). Otherwise a cheap check could stand in for the step that makes the fact true, and the plan would stop on any data not already that way. `Plan.faults` names such a step. Where a fact is claimed upstream, the check is redundant at plan time (`Replay` says so) and its run-time evidence is that the claim was kept.
+
 ## Later
 
-- Costs (iteration 2): story 2 made cost evidence (calls per run, judged by the governor). What's left is the planner searching by cost, from catalogued or observed costs, instead of fewest steps. Then composed actions (iteration 3).
+- Costs (iteration 2): built (above), from catalogued costs. Still to come: an estimate of what's left, observed costs, and `Passed` evidence drawn from runs. Then composed actions (iteration 3).
 - Conditions as expressions, still evaluated through `Clause.evaluate`.
 - Plans that build a topology (above), and plans of plans.
 - Run-time checking of requires and ensures, as evidence.

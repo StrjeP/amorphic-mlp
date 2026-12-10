@@ -12,6 +12,8 @@ import dev.amorphic.composer.Run;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
 import dev.amorphic.pipeline.steps.Work;
+import dev.amorphic.planner.Action;
+import dev.amorphic.planner.Cost;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +26,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -56,9 +59,25 @@ public final class NightlyRuns {
         }
     }
 
-    /** One step of a run: who owns it, what served it (canonical address text), and what it cost. */
+    /**
+     * One step of a run: who owns it, what served it (canonical address text), what it cost, and what the catalogue
+     * says it costs ({@code catalogued}: measure to amount, empty when the catalogue says nothing).
+     */
     public record StepRecord(String step, String owner, String served, int passes, int copies, long rowsRead,
-            long rowsWritten, long bytesRead, long bytesWritten, String staged) {}
+            long rowsWritten, long bytesRead, long bytesWritten, String staged, Map<String, Long> catalogued) {
+
+        public StepRecord {
+            catalogued = catalogued == null ? Map.of() : Map.copyOf(catalogued);
+        }
+
+        /** Whether what the step did agrees with what the catalogue says it costs, measure by measure. */
+        public boolean asCatalogued() {
+            return catalogued.getOrDefault(PASSES, 0L) == passes && catalogued.getOrDefault(COPIES, 0L) == copies;
+        }
+    }
+
+    static final String PASSES = "passes";
+    static final String COPIES = "copies";
 
     /**
      * One night's run.
@@ -85,7 +104,8 @@ public final class NightlyRuns {
             Work w = Work.from(s.output());
             Address served = s.route().served().resolved();
             steps.add(new StepRecord(s.step().name(), owner(copy, served), served.toString(), w.passes(), w.copies(),
-                    w.rowsRead(), w.rowsWritten(), w.bytesRead(), w.bytesWritten(), w.staged()));
+                    w.rowsRead(), w.rowsWritten(), w.bytesRead(), w.bytesWritten(), w.staged(),
+                    catalogued(copy, served).measures()));
         }
         JsonNode result = run.failed() ? null : run.result();
         RunRecord r = new RunRecord(night, run.recipe().address().toString(),
@@ -102,6 +122,12 @@ public final class NightlyRuns {
     /** Every run recorded, oldest first. */
     public synchronized List<RunRecord> runs() {
         return List.copyOf(held);
+    }
+
+    /** What the catalogue says one step of {@code served} costs. */
+    static Cost catalogued(CatalogueCopy copy, Address served) {
+        return copy.catalogue().actions().stream().filter(a -> a.address().equals(served)).findFirst()
+                .map(Action::cost).orElse(Cost.NONE);
     }
 
     /** The owner the catalogue names for the capability {@code served} realises, or null if it names none. */

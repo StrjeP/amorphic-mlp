@@ -13,17 +13,33 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * {@code POST /runs?night=} runs the daily sales report for a night; {@code GET /runs} lists every run;
- * {@code GET /explain} reads the report's recipe against its steps' contracts.
+ * {@code GET /explain} reads the report's recipe against its steps' contracts; {@code GET /plan} has the planner plan
+ * the report by the catalogue's costs, beside the recipe's cost; {@code GET /evidence} compares what runs did with
+ * what the catalogue says they cost.
  */
 @RestController
 class RunController {
 
     private final NightlyRuns runs;
     private final Explanation explanation;
+    private final Planning planning;
+    private final Evidence evidence;
 
-    RunController(NightlyRuns runs, Explanation explanation) {
+    RunController(NightlyRuns runs, Explanation explanation, Planning planning, Evidence evidence) {
         this.runs = runs;
         this.explanation = explanation;
+        this.planning = planning;
+        this.evidence = evidence;
+    }
+
+    @GetMapping("/plan")
+    Planning.View plan() {
+        return planning.plan();
+    }
+
+    @GetMapping("/evidence")
+    Evidence.View evidence() {
+        return evidence.view();
     }
 
     @GetMapping("/explain")

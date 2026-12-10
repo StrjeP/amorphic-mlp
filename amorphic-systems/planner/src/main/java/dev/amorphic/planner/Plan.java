@@ -68,6 +68,11 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
         return new Plan(problem.name(), problem.have(), problem.want(), steps, problem.catalogueVersion());
     }
 
+    /** What the plan costs by the catalogue: every step's cost, added up. */
+    public Cost cost() {
+        return steps.stream().map(Action::cost).reduce(Cost.NONE, Cost::plus);
+    }
+
     public List<String> addresses() {
         return steps.stream().map(Action::toString).toList();
     }
@@ -140,6 +145,13 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
         }
         Walk walk = walk(have, steps, with);
         walk.fault().ifPresent(faults::add);
+        for (Rested r : walk.rested()) {
+            if (!problem.mayRelyOn(r.check(), r.found())) {
+                faults.add("step " + (r.index() + 1) + ", " + r.check() + ", rests on finding " + r.found().source()
+                        + " " + r.found().condition() + ": nothing earlier makes it so, and no run shows the check"
+                        + " passes on such data");
+            }
+        }
         if (walk.fault().isEmpty()) {
             List<Clause> notReached = walk.held().facts().unsatisfied(problem.want());
             if (!notReached.isEmpty()) {
@@ -154,7 +166,10 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
      * choice at that point, and what is held after. Stops at the first step that can't run, naming it.
      */
     private record Walk(List<String> names, List<Map<String, String>> with, List<Map<String, String>> usual,
-            Datasets held, Optional<String> fault) {}
+            Datasets held, Optional<String> fault, List<Rested> rested) {}
+
+    /** Step {@code index} (from 0), a check, found a fact nothing earlier claimed. */
+    private record Rested(int index, Action check, Datasets.Found found) {}
 
     private static Walk walk(Map<String, Clause> have, List<Action> steps, List<Map<String, String>> given) {
         Datasets held = Datasets.of(have);
@@ -162,6 +177,7 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
         List<Map<String, String>> with = new ArrayList<>();
         List<Map<String, String>> usual = new ArrayList<>();
         Optional<String> fault = Optional.empty();
+        List<Rested> rested = new ArrayList<>();
         for (int i = 0; i < steps.size(); i++) {
             Action step = steps.get(i);
             String name = Datasets.stepName(step, names);
@@ -186,8 +202,12 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
                         : "requires " + Facts.text(lacking) + ", which nothing earlier ensures"));
                 continue;
             }
-            held = held.apply(name, step, g).after();
+            Datasets.Applied applied = held.apply(name, step, g);
+            for (Datasets.Found f : applied.found()) {
+                rested.add(new Rested(i, step, f));
+            }
+            held = applied.after();
         }
-        return new Walk(names, with, usual, held, fault);
+        return new Walk(names, with, usual, held, fault, List.copyOf(rested));
     }
 }
