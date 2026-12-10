@@ -1,0 +1,73 @@
+package dev.amorphic.pipeline.steps;
+
+import dev.amorphic.access.Handler;
+import dev.amorphic.access.LocalBinding;
+import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.Instance;
+import dev.amorphic.composer.CompositionException;
+import dev.amorphic.composer.Recipe;
+import dev.amorphic.composer.Router;
+import dev.amorphic.envelope.InstanceRef;
+import dev.amorphic.pipeline.data.DatasetStore;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Every team's step, each a part of the app's own instance (spec 01: the host's identity plus the part's name),
+ * reached by a local binding. The teams' code runs in one app (decision 12): a real estate would start with each
+ * team's step as its own service and fold them in first, as the pricing tour's act 2 does; the demo starts after.
+ *
+ * <p>Also the composer's router: every step is served by the local capability its address matches. There is one
+ * routing generation, since nothing moves yet.
+ */
+public final class TeamSteps implements Router {
+
+    public static final String KIND = "pipeline";
+
+    private record Local(Address address, Router.Leg leg) {}
+
+    private final List<Local> locals;
+
+    public TeamSteps(Instance self, DatasetStore store) {
+        Map<String, Handler> handlers = new LinkedHashMap<>();
+        handlers.put("intake-land-orders", new LandOrders(store));
+        handlers.put("cleaning-check-fields", new CheckFields(store));
+        handlers.put("cleaning-dedupe", new Dedupe(store));
+        handlers.put("enrichment-check-duplicates", new CheckDuplicates(store));
+        handlers.put("enrichment-join-customers", new JoinCustomers(store));
+        handlers.put("reporting-check-fields", new CheckFields(store));
+        handlers.put("reporting-check-duplicates", new CheckDuplicates(store));
+        handlers.put("reporting-sum-by-region", new SumByRegion(store));
+        this.locals = handlers.entrySet().stream().map(e -> local(self, e.getKey(), e.getValue())).toList();
+    }
+
+    private static Local local(Instance self, String name, Handler handler) {
+        Address address = Address.parse("pkg:" + KIND + "/" + name + "@1.0?lang=java");
+        InstanceRef part = InstanceRef.of(Instance.part(self, name, address));
+        return new Local(address, new Router.Leg("champion", address, "local", null, part, false,
+                new LocalBinding(handler)));
+    }
+
+    /** The addresses running here. */
+    public List<Address> running() {
+        return locals.stream().map(Local::address).toList();
+    }
+
+    @Override
+    public Routing begin() {
+        return new Routing() {
+            @Override
+            public long generation() {
+                return 1;
+            }
+
+            @Override
+            public Route route(Recipe.Step step) {
+                return locals.stream().filter(l -> step.capability().matches(l.address())).findFirst()
+                        .map(l -> Route.of(l.leg()))
+                        .orElseThrow(() -> new CompositionException("nothing in the app serves " + step.capability()));
+            }
+        };
+    }
+}

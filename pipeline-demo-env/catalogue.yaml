@@ -1,0 +1,115 @@
+# The data pipeline demo's catalogue (spec 05): every team's step, who owns it, and the outcome they deliver
+# together, the daily sales report, with the recipe the teams run today.
+#
+# A log of changes, as the pricing demo's catalogue.yaml is: add a change at the end, never edit or remove an
+# earlier one. See amorphic-demo-env/catalogue.yaml for what each sort of entry and aspect means.
+#
+# Owners are an aspect the catalogue's root doesn't have. The first changes add one with no new code: a schema
+# for it, then a later capability model that keeps `about` and names `owner` (spec 05, pass 4).
+changes:
+  - policy: { accept-undeclared: false }
+
+  - entry: pkg:schema/owner@1.0
+    content: { file: schemas/owner-1.0.json }
+  - entry: pkg:model/capability@1.1
+    note: "Capabilities say who owns them: a plain name, as a caller is (decision 6). Here, the team."
+    aspects:
+      about: { schema: pkg:schema/catalogue-capability-about@1.0 }
+      owner: { schema: pkg:schema/owner@1.0 }
+
+  - entry: pkg:schema/night@1.0
+    content: { file: schemas/night-1.0.json }
+  - entry: pkg:schema/orders@1.0
+    content: { file: schemas/orders-1.0.json }
+  - entry: pkg:schema/daily-sales-report@1.0
+    content: { file: schemas/daily-sales-report-1.0.json }
+
+  # Intake lands the shops' files, checks every row has the expected fields, and stages the orders.
+  - entry: pkg:pipeline/intake-land-orders
+    about: { kind: capability, description: "Lands the night's order files from the shops, checks every row has the expected fields, and stages the orders." }
+    owner: { name: intake }
+  - entry: pkg:pipeline/intake-land-orders@1.0?lang=java
+    placement: { locations: [local] }
+
+  # Cleaning checks the fields again (it doesn't trust Intake's staging), removes duplicate orders, and stages them.
+  - entry: pkg:pipeline/cleaning-check-fields
+    about: { kind: capability, description: "Checks every order has the expected fields." }
+    owner: { name: cleaning }
+  - entry: pkg:pipeline/cleaning-check-fields@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:pipeline/cleaning-dedupe
+    about: { kind: capability, description: "Removes duplicate orders, keeping the first of each, and stages the result." }
+    owner: { name: cleaning }
+  - entry: pkg:pipeline/cleaning-dedupe@1.0?lang=java
+    placement: { locations: [local] }
+
+  # Enrichment checks for duplicates again (it doesn't trust Cleaning), joins each order to its customer's region,
+  # and stages the result.
+  - entry: pkg:pipeline/enrichment-check-duplicates
+    about: { kind: capability, description: "Checks no order appears twice." }
+    owner: { name: enrichment }
+  - entry: pkg:pipeline/enrichment-check-duplicates@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:pipeline/enrichment-join-customers
+    about: { kind: capability, description: "Joins each order to its customer's region, and stages the result." }
+    owner: { name: enrichment }
+  - entry: pkg:pipeline/enrichment-join-customers@1.0?lang=java
+    placement: { locations: [local] }
+
+  # Reporting checks fields and duplicates once more (its report goes to the board), sums sales by region, and
+  # publishes the report.
+  - entry: pkg:pipeline/reporting-check-fields
+    about: { kind: capability, description: "Checks every order has the expected fields." }
+    owner: { name: reporting }
+  - entry: pkg:pipeline/reporting-check-fields@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:pipeline/reporting-check-duplicates
+    about: { kind: capability, description: "Checks no order appears twice." }
+    owner: { name: reporting }
+  - entry: pkg:pipeline/reporting-check-duplicates@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:pipeline/reporting-sum-by-region
+    about: { kind: capability, description: "Sums the night's sales by region and publishes the daily sales report." }
+    owner: { name: reporting }
+  - entry: pkg:pipeline/reporting-sum-by-region@1.0?lang=java
+    placement: { locations: [local] }
+
+  # The pipeline as the teams run it today, written by hand: each team's steps, one after another.
+  - entry: pkg:outcome/daily-sales-report@1.0
+    note: "The current pipeline: the shape of the org chart. Eight passes over the orders and three staged copies."
+    about: { description: "The night's sales by region, for the board." }
+    recipe:
+      input: pkg:schema/night@1.0
+      steps:
+        - name: intake
+          capability: pkg:pipeline/intake-land-orders
+          schema: pkg:schema/night@1.0
+          with: { night: input.night }
+        - name: cleaning-check
+          capability: pkg:pipeline/cleaning-check-fields
+          schema: pkg:schema/orders@1.0
+          with: { orders: intake.orders }
+        - name: cleaning-dedupe
+          capability: pkg:pipeline/cleaning-dedupe
+          schema: pkg:schema/orders@1.0
+          with: { orders: cleaning-check.orders, night: input.night }
+        - name: enrichment-check
+          capability: pkg:pipeline/enrichment-check-duplicates
+          schema: pkg:schema/orders@1.0
+          with: { orders: cleaning-dedupe.orders }
+        - name: enrichment-join
+          capability: pkg:pipeline/enrichment-join-customers
+          schema: pkg:schema/orders@1.0
+          with: { orders: enrichment-check.orders, night: input.night }
+        - name: reporting-check-fields
+          capability: pkg:pipeline/reporting-check-fields
+          schema: pkg:schema/orders@1.0
+          with: { orders: enrichment-join.orders }
+        - name: reporting-check-duplicates
+          capability: pkg:pipeline/reporting-check-duplicates
+          schema: pkg:schema/orders@1.0
+          with: { orders: reporting-check-fields.orders }
+        - name: reporting-sum
+          capability: pkg:pipeline/reporting-sum-by-region
+          schema: pkg:schema/orders@1.0
+          with: { orders: reporting-check-duplicates.orders, night: input.night }

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/daily-sales-report@1.0",
+  "title": "The daily sales report, by reference: sales by region for one night",
+  "type": "object",
+  "required": ["report"],
+  "properties": {
+    "report": { "type": "string", "description": "the report's place in the store" },
+    "regions": { "type": "integer" }
+  }
+}

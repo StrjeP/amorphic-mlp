@@ -1,0 +1,401 @@
+customer_id,region
+C0001,South West
+C0002,North
+C0003,East
+C0004,Scotland
+C0005,North
+C0006,South West
+C0007,South West
+C0008,Wales
+C0009,Wales
+C0010,East
+C0011,North
+C0012,South West
+C0013,North
+C0014,Wales
+C0015,Wales
+C0016,North
+C0017,East
+C0018,Scotland
+C0019,Wales
+C0020,North
+C0021,North
+C0022,North
+C0023,East
+C0024,Wales
+C0025,Scotland
+C0026,East
+C0027,South West
+C0028,South West
+C0029,South West
+C0030,South West
+C0031,North
+C0032,Scotland
+C0033,Scotland
+C0034,North
+C0035,Wales
+C0036,Scotland
+C0037,Scotland
+C0038,North
+C0039,South West
+C0040,Scotland
+C0041,East
+C0042,North
+C0043,South West
+C0044,South West
+C0045,East
+C0046,Wales
+C0047,East
+C0048,East
+C0049,Scotland
+C0050,North
+C0051,East
+C0052,East
+C0053,North
+C0054,Scotland
+C0055,North
+C0056,South West
+C0057,South West
+C0058,South West
+C0059,North
+C0060,South West
+C0061,East
+C0062,East
+C0063,Scotland
+C0064,North
+C0065,Wales
+C0066,East
+C0067,East
+C0068,Scotland
+C0069,Scotland
+C0070,North
+C0071,South West
+C0072,Wales
+C0073,Wales
+C0074,East
+C0075,Wales
+C0076,East
+C0077,Scotland
+C0078,South West
+C0079,Scotland
+C0080,Scotland
+C0081,Wales
+C0082,East
+C0083,Wales
+C0084,East
+C0085,North
+C0086,East
+C0087,Wales
+C0088,North
+C0089,East
+C0090,South West
+C0091,East
+C0092,South West
+C0093,Scotland
+C0094,Wales
+C0095,East
+C0096,Scotland
+C0097,East
+C0098,South West
+C0099,Scotland
+C0100,South West
+C0101,Wales
+C0102,North
+C0103,Scotland
+C0104,East
+C0105,East
+C0106,South West
+C0107,South West
+C0108,Wales
+C0109,East
+C0110,Scotland
+C0111,East
+C0112,North
+C0113,Scotland
+C0114,South West
+C0115,Scotland
+C0116,Wales
+C0117,North
+C0118,East
+C0119,Wales
+C0120,Wales
+C0121,East
+C0122,South West
+C0123,East
+C0124,North
+C0125,Wales
+C0126,Wales
+C0127,Scotland
+C0128,North
+C0129,East
+C0130,Scotland
+C0131,Wales
+C0132,Wales
+C0133,Wales
+C0134,North
+C0135,South West
+C0136,East
+C0137,North
+C0138,North
+C0139,East
+C0140,South West
+C0141,Scotland
+C0142,North
+C0143,South West
+C0144,East
+C0145,North
+C0146,Wales
+C0147,East
+C0148,Scotland
+C0149,North
+C0150,East
+C0151,Wales
+C0152,Wales
+C0153,Wales
+C0154,East
+C0155,South West
+C0156,South West
+C0157,Scotland
+C0158,East
+C0159,East
+C0160,Scotland
+C0161,East
+C0162,South West
+C0163,East
+C0164,North
+C0165,North
+C0166,South West
+C0167,Wales
+C0168,East
+C0169,North
+C0170,South West
+C0171,South West
+C0172,Scotland
+C0173,East
+C0174,South West
+C0175,South West
+C0176,Wales
+C0177,Scotland
+C0178,North
+C0179,East
+C0180,Scotland
+C0181,Scotland
+C0182,Scotland
+C0183,Wales
+C0184,North
+C0185,South West
+C0186,Scotland
+C0187,South West
+C0188,South West
+C0189,Scotland
+C0190,East
+C0191,Wales
+C0192,East
+C0193,East
+C0194,North
+C0195,Wales
+C0196,Wales
+C0197,Wales
+C0198,East
+C0199,Wales
+C0200,North
+C0201,North
+C0202,Scotland
+C0203,North
+C0204,Scotland
+C0205,Scotland
+C0206,North
+C0207,North
+C0208,Wales
+C0209,Scotland
+C0210,North
+C0211,North
+C0212,Scotland
+C0213,South West
+C0214,South West
+C0215,Scotland
+C0216,Wales
+C0217,East
+C0218,South West
+C0219,East
+C0220,Scotland
+C0221,South West
+C0222,South West
+C0223,East
+C0224,South West
+C0225,Wales
+C0226,Wales
+C0227,South West
+C0228,Scotland
+C0229,East
+C0230,Scotland
+C0231,Wales
+C0232,South West
+C0233,North
+C0234,North
+C0235,South West
+C0236,South West
+C0237,Scotland
+C0238,Wales
+C0239,North
+C0240,South West
+C0241,North
+C0242,Wales
+C0243,North
+C0244,South West
+C0245,East
+C0246,South West
+C0247,East
+C0248,South West
+C0249,East
+C0250,East
+C0251,North
+C0252,East
+C0253,Scotland
+C0254,Wales
+C0255,Scotland
+C0256,South West
+C0257,Scotland
+C0258,South West
+C0259,Scotland
+C0260,North
+C0261,East
+C0262,Wales
+C0263,South West
+C0264,South West
+C0265,North
+C0266,Wales
+C0267,East
+C0268,South West
+C0269,Scotland
+C0270,South West
+C0271,South West
+C0272,North
+C0273,Wales
+C0274,Wales
+C0275,South West
+C0276,Wales
+C0277,East
+C0278,South West
+C0279,North
+C0280,East
+C0281,South West
+C0282,East
+C0283,North
+C0284,East
+C0285,North
+C0286,North
+C0287,Wales
+C0288,Scotland
+C0289,South West
+C0290,Scotland
+C0291,South West
+C0292,North
+C0293,Scotland
+C0294,Scotland
+C0295,North
+C0296,Scotland
+C0297,North
+C0298,Scotland
+C0299,North
+C0300,North
+C0301,North
+C0302,Scotland
+C0303,Scotland
+C0304,Scotland
+C0305,East
+C0306,East
+C0307,Scotland
+C0308,North
+C0309,East
+C0310,Wales
+C0311,Scotland
+C0312,Scotland
+C0313,Scotland
+C0314,East
+C0315,East
+C0316,North
+C0317,East
+C0318,East
+C0319,Wales
+C0320,South West
+C0321,North
+C0322,South West
+C0323,Wales
+C0324,North
+C0325,East
+C0326,Scotland
+C0327,South West
+C0328,Wales
+C0329,Scotland
+C0330,Scotland
+C0331,North
+C0332,Scotland
+C0333,Scotland
+C0334,South West
+C0335,South West
+C0336,Wales
+C0337,North
+C0338,Scotland
+C0339,Scotland
+C0340,Scotland
+C0341,North
+C0342,South West
+C0343,Scotland
+C0344,Scotland
+C0345,East
+C0346,North
+C0347,East
+C0348,Wales
+C0349,Scotland
+C0350,South West
+C0351,South West
+C0352,North
+C0353,Scotland
+C0354,North
+C0355,Scotland
+C0356,North
+C0357,Scotland
+C0358,Wales
+C0359,South West
+C0360,Wales
+C0361,East
+C0362,South West
+C0363,East
+C0364,Scotland
+C0365,Wales
+C0366,Wales
+C0367,North
+C0368,Wales
+C0369,North
+C0370,Wales
+C0371,South West
+C0372,South West
+C0373,Scotland
+C0374,East
+C0375,Scotland
+C0376,South West
+C0377,Wales
+C0378,Wales
+C0379,South West
+C0380,Scotland
+C0381,East
+C0382,East
+C0383,Scotland
+C0384,East
+C0385,South West
+C0386,South West
+C0387,East
+C0388,Scotland
+C0389,East
+C0390,East
+C0391,Wales
+C0392,Wales
+C0393,South West
+C0394,South West
+C0395,East
+C0396,North
+C0397,East
+C0398,Wales
+C0399,South West
+C0400,South West

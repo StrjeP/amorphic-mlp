@@ -1,0 +1,67 @@
+package dev.amorphic.pipeline;
+
+import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.Instance;
+import dev.amorphic.catalogue.CatalogueCopy;
+import dev.amorphic.catalogue.CatalogueLog;
+import dev.amorphic.composer.Composer;
+import dev.amorphic.composer.Recipes;
+import dev.amorphic.envelope.InstanceRef;
+import dev.amorphic.pipeline.data.DatasetStore;
+import dev.amorphic.pipeline.steps.TeamSteps;
+import dev.amorphic.topology.TopologyLog;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Wires the app: the demo's catalogue (read once at start; it changes only by decision, and slice 0 makes none),
+ * the store, the teams' steps, and the composer that runs the report's recipe from the catalogue.
+ */
+@Configuration
+class PipelineConfig {
+
+    static final Address APP = Address.parse("pkg:pipeline/pipeline-demo-app@0.1?lang=java");
+    static final Address CATALOGUE = Address.parse("pkg:catalogue/pipeline");
+
+    @Bean
+    Instance self(@Value("${pipeline.instance}") String identity) {
+        return Instance.deployed(APP, identity, null);
+    }
+
+    @Bean
+    CatalogueCopy catalogue(@Value("${pipeline.env}") Path env) {
+        return CatalogueLog.read(env.resolve("catalogue.yaml")).fold(CATALOGUE);
+    }
+
+    @Bean
+    DatasetStore store(@Value("${pipeline.env}") Path env, @Value("${pipeline.records}") Path records) {
+        return new DatasetStore(env.resolve("data"), records.resolve("store"));
+    }
+
+    @Bean
+    TeamSteps teamSteps(Instance self, DatasetStore store) {
+        return new TeamSteps(self, store);
+    }
+
+    @Bean(destroyMethod = "shutdown")
+    java.util.concurrent.ExecutorService background() {
+        return Executors.newFixedThreadPool(2);
+    }
+
+    @Bean
+    Composer composer(CatalogueCopy catalogue, TeamSteps steps, Executor background, Instance self,
+            @Value("${pipeline.records}") Path records) {
+        return new Composer(Recipes.among(() -> catalogue.catalogue().outcomes()), steps, background,
+                new TopologyLog(records.resolve("topology.jsonl")), InstanceRef.of(self), Clock.systemUTC());
+    }
+
+    @Bean
+    NightlyRuns nightlyRuns(Composer composer, CatalogueCopy catalogue, @Value("${pipeline.records}") Path records) {
+        return new NightlyRuns(composer, () -> catalogue, records.resolve("runs.jsonl"), Clock.systemUTC());
+    }
+}

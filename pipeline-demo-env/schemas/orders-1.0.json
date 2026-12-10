@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/orders@1.0",
+  "title": "A night's orders, by reference: where the dataset is held, not its rows",
+  "type": "object",
+  "required": ["orders"],
+  "properties": {
+    "orders": { "type": "string", "description": "the dataset's place in the store" },
+    "night": { "type": "string", "format": "date" }
+  }
+}

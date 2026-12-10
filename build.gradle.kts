@@ -29,39 +29,51 @@ subprojects {
     }
 }
 
-// Dependencies go one way: the demo may depend on the framework, never the reverse.
-// A framework project is any project whose directory is under amorphic-systems/.
+// Dependencies go one way: a demo may depend on the framework, never the reverse, and the two demos never depend
+// on each other. A framework project is any project whose directory is under amorphic-systems/; a project whose
+// directory starts with pipeline-demo- belongs to the data pipeline demo; every other project to the pricing demo.
 val frameworkDir = rootProject.file("amorphic-systems").toPath()
 fun isFramework(p: Project) = p.projectDir.toPath().startsWith(frameworkDir)
+fun demoOf(p: Project): String? = when {
+    isFramework(p) -> null
+    rootProject.projectDir.toPath().relativize(p.projectDir.toPath()).toString().startsWith("pipeline-demo-") -> "pipeline"
+    else -> "pricing"
+}
 
 val frameworkDependencyViolations = provider {
-    subprojects.filter(::isFramework).flatMap { p ->
+    subprojects.flatMap { p ->
         p.configurations.flatMap { c ->
             c.dependencies.withType<ProjectDependency>()
                 .map { rootProject.project(it.path) }
-                .filterNot(::isFramework)
-                .map { "${p.path} depends on demo project ${it.path} (configuration '${c.name}')" }
+                .mapNotNull { d ->
+                    when {
+                        isFramework(p) && !isFramework(d) ->
+                            "${p.path} depends on demo project ${d.path} (configuration '${c.name}')"
+                        demoOf(p) != null && demoOf(d) != null && demoOf(p) != demoOf(d) ->
+                            "${p.path} (the ${demoOf(p)} demo) depends on ${d.path} (the ${demoOf(d)} demo)" +
+                                " (configuration '${c.name}')"
+                        else -> null
+                    }
+                }
         }
     }.distinct().sorted()
 }
 
 val checkFrameworkDependencies by tasks.registering {
     group = "verification"
-    description = "Fails if a project under amorphic-systems/ depends on a project outside it."
+    description = "Fails if a project under amorphic-systems/ depends on a demo, or one demo depends on the other."
     val violations = frameworkDependencyViolations
     doLast {
         val found = violations.get()
         if (found.isNotEmpty()) {
             throw GradleException(
-                "Framework projects (under amorphic-systems/) must not depend on demo projects:\n" +
-                    found.joinToString("\n") { "  - $it" })
+                "Dependencies go one way: the framework (under amorphic-systems/) depends on no demo, and the demos" +
+                    " don't depend on each other:\n" + found.joinToString("\n") { "  - $it" })
         }
-        logger.lifecycle("Framework dependencies OK: nothing under amorphic-systems/ depends on the demo.")
+        logger.lifecycle("Dependencies OK: nothing under amorphic-systems/ depends on a demo, and the demos are apart.")
     }
 }
 
 subprojects {
-    if (isFramework(this)) {
-        tasks.named("check") { dependsOn(checkFrameworkDependencies) }
-    }
+    tasks.named("check") { dependsOn(checkFrameworkDependencies) }
 }

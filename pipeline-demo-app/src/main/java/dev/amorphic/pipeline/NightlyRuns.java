@@ -1,0 +1,140 @@
+package dev.amorphic.pipeline;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import dev.amorphic.addressing.Address;
+import dev.amorphic.catalogue.CatalogueCopy;
+import dev.amorphic.catalogue.Entry;
+import dev.amorphic.composer.Composer;
+import dev.amorphic.composer.Run;
+import dev.amorphic.envelope.Aspect;
+import dev.amorphic.envelope.Envelope;
+import dev.amorphic.pipeline.steps.Work;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+/**
+ * Runs the daily sales report for a night, and records what each run cost: the passes it made over the orders
+ * and the copies it staged, step by step, with the team that owns each step. One JSON line per run, appended and
+ * never changed.
+ */
+public final class NightlyRuns {
+
+    public static final Address OUTCOME = Address.parse("pkg:outcome/daily-sales-report@1.*");
+    static final Address NIGHT = Address.parse("pkg:schema/night@1.0");
+
+    private static final ObjectMapper JSON = new ObjectMapper().registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
+    private final Composer composer;
+    private final Supplier<CatalogueCopy> catalogue;
+    private final Path records;
+    private final Clock clock;
+    private final List<RunRecord> held = new ArrayList<>();
+
+    /** @param records where each run is appended as a JSON line, or null to keep them in memory only */
+    public NightlyRuns(Composer composer, Supplier<CatalogueCopy> catalogue, Path records, Clock clock) {
+        this.composer = composer;
+        this.catalogue = catalogue;
+        this.records = records;
+        this.clock = clock;
+        if (records != null && Files.exists(records)) {
+            readBack();
+        }
+    }
+
+    /** One step of a run: who owns it, what served it (canonical address text), and what it cost. */
+    public record StepRecord(String step, String owner, String served, int passes, int copies, long rowsRead,
+            long rowsWritten, long bytesRead, long bytesWritten, String staged) {}
+
+    /**
+     * One night's run.
+     *
+     * @param report  where the report was published, or null if the run failed
+     * @param failure what stopped the run, or null
+     */
+    public record RunRecord(String night, String outcome, String plan, Instant at, long tookMs, String report,
+            int regions, String failure, int passes, int copies, List<StepRecord> steps) {}
+
+    /** Runs the report for {@code night} and records the run, whether it delivered or failed. */
+    public RunRecord run(String night) {
+        try {
+            LocalDate.parse(night);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("'" + night + "' isn't a night: give a date, such as 2026-12-10");
+        }
+        Instant at = clock.instant();
+        Envelope request = Envelope.request(new Aspect(NIGHT, Envelope.body().put("night", night)));
+        Run run = composer.run(OUTCOME, request);
+        CatalogueCopy copy = catalogue.get();
+        List<StepRecord> steps = new ArrayList<>();
+        for (Run.StepRun s : run.steps()) {
+            Work w = Work.from(s.output());
+            Address served = s.route().served().resolved();
+            steps.add(new StepRecord(s.step().name(), owner(copy, served), served.toString(), w.passes(), w.copies(),
+                    w.rowsRead(), w.rowsWritten(), w.bytesRead(), w.bytesWritten(), w.staged()));
+        }
+        JsonNode result = run.failed() ? null : run.result();
+        RunRecord r = new RunRecord(night, run.recipe().address().toString(),
+                run.recipe().plan() == null ? null : run.recipe().plan().toString(), at,
+                run.took().toMillis(), result == null ? null : result.path("report").asText(null),
+                result == null ? 0 : result.path("regions").asInt(),
+                run.failure() == null ? null : "step '" + run.failure().step() + "': " + run.failure().reason(),
+                steps.stream().mapToInt(StepRecord::passes).sum(), steps.stream().mapToInt(StepRecord::copies).sum(),
+                List.copyOf(steps));
+        record(r);
+        return r;
+    }
+
+    /** Every run recorded, oldest first. */
+    public synchronized List<RunRecord> runs() {
+        return List.copyOf(held);
+    }
+
+    /** The owner the catalogue names for the capability {@code served} realises, or null if it names none. */
+    static String owner(CatalogueCopy copy, Address served) {
+        Address capability = Address.of(served.kind(), served.name());
+        return copy.entries().stream().filter(e -> e.address().equals(capability)).findFirst()
+                .map(Entry::aspects).map(a -> a.get("owner"))
+                .map(a -> a.body().path("name").asText(null)).orElse(null);
+    }
+
+    private synchronized void record(RunRecord r) {
+        held.add(r);
+        if (records == null) {
+            return;
+        }
+        try {
+            Files.createDirectories(records.getParent());
+            Files.writeString(records, JSON.writeValueAsString(r) + "\n", StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            throw new UncheckedIOException("can't record the run in " + records, e);
+        }
+    }
+
+    private void readBack() {
+        try {
+            for (String line : Files.readAllLines(records, StandardCharsets.UTF_8)) {
+                if (!line.isBlank()) {
+                    held.add(JSON.readValue(line, RunRecord.class));
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("can't read the runs back from " + records, e);
+        }
+    }
+}

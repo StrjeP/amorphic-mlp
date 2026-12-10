@@ -18,3 +18,4 @@ __pycache__/
 *.egg-info/
 dist/
 amorphic-demo-env/.run/
+pipeline-demo-env/.run/
