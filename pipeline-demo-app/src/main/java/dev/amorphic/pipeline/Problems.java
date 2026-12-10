@@ -1,0 +1,67 @@
+package dev.amorphic.pipeline;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+import dev.amorphic.addressing.Address;
+import dev.amorphic.catalogue.CatalogueCopy;
+import dev.amorphic.planner.Action;
+import dev.amorphic.planner.Clause;
+import dev.amorphic.planner.Problem;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/** What the planner can be asked about, from {@code problems.yaml}: what an outcome starts from and must reach. */
+public final class Problems {
+
+    private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
+
+    private final Path file;
+
+    public Problems(Path file) {
+        this.file = file;
+    }
+
+    /** One problem as written: what is held at the start, what is wanted, and the costs that matter, in order. */
+    public record Spec(String name, Map<String, Clause> have, Set<Clause> want, List<String> weigh) {
+
+        /**
+         * The problem over {@code catalogue}'s actions. Every step runs in this one app, so every catalogued version
+         * is available; the planner still leaves out what is withdrawn or planned.
+         */
+        public Problem over(CatalogueCopy catalogue) {
+            List<Action> actions = catalogue.catalogue().actions();
+            Set<Address> available = actions.stream().map(Action::address).collect(Collectors.toSet());
+            return new Problem(name, have, want, actions, available, catalogue.version(), weigh);
+        }
+    }
+
+    /** The problem named {@code name}: an outcome's name, such as {@code daily-sales-report}. */
+    public Spec get(String name) {
+        JsonNode p;
+        try {
+            p = YAML.readTree(Files.readString(file)).path("problems").path(name);
+        } catch (IOException e) {
+            throw new UncheckedIOException("can't read " + file, e);
+        }
+        if (p.isMissingNode()) {
+            throw new IllegalArgumentException("problems.yaml says nothing about " + name);
+        }
+        Map<String, Clause> have = new LinkedHashMap<>();
+        p.path("have").properties().forEach(e -> have.put(e.getKey(), Clause.parse(e.getValue().asText())));
+        Set<Clause> want = new LinkedHashSet<>();
+        p.path("want").forEach(w -> want.add(Clause.parse(w.asText())));
+        List<String> weigh = new ArrayList<>();
+        p.path("weigh").forEach(w -> weigh.add(w.asText()));
+        return new Spec(name, have, want, weigh);
+    }
+}

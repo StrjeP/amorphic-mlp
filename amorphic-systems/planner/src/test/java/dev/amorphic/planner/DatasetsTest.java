@@ -21,7 +21,7 @@ class DatasetsTest {
     @Test
     void aCheckAddsToTheDatasetItIsSentAndATransformMakesANewOne() {
         Contract wash = new Contract(REQUEST, Map.of("food", clause("pkg:schema/vegetable@1.0")),
-                Map.of("food", clause("pkg:schema/vegetable@1.0 is washed")), Contract.Kind.CHECK, Map.of());
+                Map.of("food", clause("pkg:schema/vegetable@1.0 is washed")), Contract.Kind.UPDATE, Map.of());
         Contract chop = new Contract(REQUEST, Map.of("food", clause("pkg:schema/vegetable@1.0")),
                 Map.of("food", clause("pkg:schema/vegetable@1.0 is chopped")));
         Datasets held = Datasets.of(Map.of("carrot", clause("pkg:schema/vegetable@1.0")));
@@ -47,7 +47,7 @@ class DatasetsTest {
     @Test
     void aKeptConditionRemembersWhoEnsuredItAndWhoKeptIt() {
         Contract wash = new Contract(REQUEST, Map.of("food", clause("pkg:schema/vegetable@1.0")),
-                Map.of("food", clause("pkg:schema/vegetable@1.0 is washed")), Contract.Kind.CHECK, Map.of());
+                Map.of("food", clause("pkg:schema/vegetable@1.0 is washed")), Contract.Kind.UPDATE, Map.of());
         Contract chop = new Contract(REQUEST, Map.of("food", clause("pkg:schema/vegetable@1.0")),
                 Map.of("food", clause("pkg:schema/vegetable@1.0 is chopped")), Contract.Kind.TRANSFORM,
                 Map.of("food", Contract.Keep.of(List.of("food"), List.of("washed"))));
@@ -132,5 +132,28 @@ class DatasetsTest {
                 List.of(Map.of("food", "input.lettuce"), Map.of("food", "input.lettuce")));
 
         assertThat(bad.faults(salad.problem())).anyMatch(f -> f.contains("step 3") && f.contains("toss"));
+    }
+
+    @Test
+    void aCheckFindsWhatItEnsuresAndAPlanRestingOnItWithoutEvidenceIsAFault() {
+        ProblemYaml soup = ProblemYaml.load("taste.yaml");
+        Action taste = soup.problem().action("pkg:amorphic/taste@1.0").orElseThrow();
+
+        Datasets.Applied tasted = Datasets.of(soup.problem().have()).apply("taste", taste, Map.of("soup", "input.soup"));
+        assertThat(tasted.found()).singleElement().satisfies(f -> {
+            assertThat(f.source()).isEqualTo("input.soup");
+            assertThat(f.condition()).isEqualTo("seasoned");
+        });
+        assertThat(tasted.after().origin("input.soup", "seasoned").orElseThrow().found()).isTrue();
+
+        Plan tasting = Plan.of(soup.problem(), List.of(taste));
+        assertThat(tasting.faults(soup.problem())).singleElement().asString()
+                .contains("step 1").contains("rests on finding input.soup seasoned");
+        assertThat(tasting.faults(ProblemYaml.load("taste-passed.yaml").problem())).isEmpty();
+
+        Action season = soup.problem().action("pkg:amorphic/season@1.0").orElseThrow();
+        Datasets.Applied seasoned = Datasets.of(soup.problem().have()).apply("season", season, Map.of("soup", "input.soup"));
+        assertThat(seasoned.found()).as("an update claims what it ensures").isEmpty();
+        assertThat(seasoned.after().origin("input.soup", "seasoned").orElseThrow().found()).isFalse();
     }
 }

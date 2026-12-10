@@ -5,7 +5,7 @@ want: [pkg:schema/casserole@1.0]
 actions:
   - address: pkg:amorphic/wash@1.0
     request: pkg:schema/wash-request@1.0
-    kind: check
+    kind: update
     requires: { food: pkg:schema/vegetable@1.0 }
     ensures: { food: pkg:schema/vegetable@1.0 is washed }
   - address: pkg:amorphic/chop@1.0

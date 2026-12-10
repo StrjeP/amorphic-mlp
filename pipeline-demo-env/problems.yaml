@@ -2,6 +2,9 @@
 # and what is wanted (want: clauses), in the terms of the contracts in catalogue.yaml, and the outcome it is for.
 # A clause is `<schema> [is <condition>, ...]`: `pkg:schema/order-rows@1.0 is complete, deduplicated` is orders
 # that are both.
+#
+# weigh names the costs that matter, in order (decision 13): the plan with fewer passes over the orders wins, and
+# between equal passes, the one with fewer copies. No weights to tune.
 
 problems:
   daily-sales-report:
@@ -12,3 +15,4 @@ problems:
       night: pkg:schema/date@1.0
     want:
       - pkg:schema/daily-sales-report@1.0
+    weigh: [passes, copies]

@@ -23,9 +23,12 @@ import java.util.TreeSet;
  *       must not schedule the action unless every one holds.</li>
  *   <li>{@code ensures}: each field of the reply and the clause its value then satisfies. If one doesn't, the action
  *       is at fault.</li>
- *   <li>{@code kind}: a {@link Kind#CHECK check} passes its data through untouched (or stops the run), so each field it
- *       ensures is the very dataset it was sent in the field of that name, now holding more; a
- *       {@link Kind#TRANSFORM transform} (the default) makes new data, holding only what it ensures and keeps.</li>
+ *   <li>{@code kind}: a {@link Kind#CHECK check} passes its data through untouched or stops the run, so each field it
+ *       ensures is the very dataset it was sent in the field of that name, now known to hold more: what it ensures
+ *       is <em>found</em> on the data, not made so. An {@link Kind#UPDATE update} also passes the same dataset
+ *       through, but changes it to make what it ensures true (washing a pan). A {@link Kind#TRANSFORM transform}
+ *       (the default) makes new data, holding only what it ensures and keeps. What an update or a transform ensures
+ *       is <em>claimed</em>: it holds on every run.</li>
  *   <li>{@code keeps}: for a transform, the conditions an output keeps from its inputs (Meyer's frame rule): a kept
  *       condition holds on the output when every input named holds it. A merge of two deduplicated lists keeps
  *       nothing about duplicates, since the same row can come from both, so its contract doesn't say it keeps that.</li>
@@ -35,9 +38,14 @@ import java.util.TreeSet;
 public record Contract(Address request, Map<String, Clause> requires, Map<String, Clause> ensures, Kind kind,
         Map<String, Keep> keeps) {
 
-    /** Whether an action passes its data through or makes new data. */
+    /** Whether an action confirms its data, changes it in place, or makes new data. */
     public enum Kind {
-        CHECK, TRANSFORM;
+        CHECK, UPDATE, TRANSFORM;
+
+        /** "a check", "an update", "a transform". */
+        public String article() {
+            return (this == UPDATE ? "an " : "a ") + text();
+        }
 
         @JsonCreator
         public static Kind of(String text) {
@@ -91,16 +99,17 @@ public record Contract(Address request, Map<String, Clause> requires, Map<String
         }
         kind = kind == null ? Kind.TRANSFORM : kind;
         keeps = Collections.unmodifiableMap(new TreeMap<>(keeps == null ? Map.of() : keeps));
-        if (kind == Kind.CHECK) {
+        if (kind != Kind.TRANSFORM) {
+            String a = kind == Kind.CHECK ? "a check" : "an update";
             for (Map.Entry<String, Clause> e : ensures.entrySet()) {
                 Clause sent = requires.get(e.getKey());
                 if (sent == null || !sent.schema().equals(e.getValue().schema())) {
-                    throw new IllegalArgumentException("a check passes its data through, so it ensures only fields it"
+                    throw new IllegalArgumentException(a + " passes its data through, so it ensures only fields it"
                             + " is sent, of the same schema; '" + e.getKey() + "' isn't one");
                 }
             }
             if (!keeps.isEmpty()) {
-                throw new IllegalArgumentException("a check keeps everything its data held; only a transform says"
+                throw new IllegalArgumentException(a + " keeps everything its data held; only a transform says"
                         + " what it keeps");
             }
         }
@@ -136,8 +145,14 @@ public record Contract(Address request, Map<String, Clause> requires, Map<String
         return ensures.values();
     }
 
+    /** Whether the action only confirms its data: passes it through untouched or stops the run. */
     public boolean isCheck() {
         return kind == Kind.CHECK;
+    }
+
+    /** Whether each field the action ensures is the dataset it was sent: a check or an update. */
+    public boolean passesThrough() {
+        return kind != Kind.TRANSFORM;
     }
 
     /**
@@ -151,7 +166,7 @@ public record Contract(Address request, Map<String, Clause> requires, Map<String
             faults.add("is sent " + request + " instead of " + earlier.request);
         }
         if (kind != earlier.kind) {
-            faults.add("is a " + kind.text() + " instead of a " + earlier.kind.text());
+            faults.add("is " + kind.article() + " instead of " + earlier.kind.article());
         }
         List<String> more = new ArrayList<>();
         requires.forEach((field, clause) -> {

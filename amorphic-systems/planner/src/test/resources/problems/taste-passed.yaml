@@ -1,0 +1,22 @@
+# As taste.yaml, but runs show tasting has always passed on this soup (it comes seasoned), so the plan rests on
+# tasting, the quicker step.
+have: { soup: pkg:schema/soup@1.0 }
+want: [pkg:schema/soup@1.0 is seasoned]
+weigh: [minutes]
+passed:
+  - { check: pkg:amorphic/taste@1.0, on: pkg:schema/soup@1.0 }
+actions:
+  - address: pkg:amorphic/season@1.0
+    request: pkg:schema/season-request@1.0
+    kind: update
+    requires: { soup: pkg:schema/soup@1.0 }
+    ensures: { soup: pkg:schema/soup@1.0 is seasoned }
+    cost: { minutes: 10 }
+  - address: pkg:amorphic/taste@1.0
+    request: pkg:schema/taste-request@1.0
+    kind: check
+    requires: { soup: pkg:schema/soup@1.0 }
+    ensures: { soup: pkg:schema/soup@1.0 is seasoned }
+    cost: { minutes: 1 }
+expect:
+  plan: [pkg:amorphic/taste@1.0]

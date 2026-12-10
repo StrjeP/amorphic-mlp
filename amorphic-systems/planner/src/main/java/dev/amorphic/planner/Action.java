@@ -6,16 +6,22 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * One version of an action, as the catalogue lists it: its address, its contract, and its standing.
- * {@code withdrawn} holds a human's reason; {@code planned} means not built.
+ * One version of an action, as the catalogue lists it: its address, its contract, its standing and what it costs.
+ * {@code withdrawn} holds a human's reason; {@code planned} means not built; {@code cost} is what one step of it
+ * costs, as the catalogue says ({@link Cost#NONE} when it doesn't).
  *
  * <p>An action is not a kind of its own: any catalogued version with a contract is one, so a capability such as
  * {@code pkg:amorphic/greeter@1.0?lang=java} is an action as soon as its contract is written down.
  */
-public record Action(Address address, Contract contract, Optional<String> withdrawn, boolean planned)
+public record Action(Address address, Contract contract, Optional<String> withdrawn, boolean planned, Cost cost)
         implements Candidate {
 
+    public Action(Address address, Contract contract, Optional<String> withdrawn, boolean planned) {
+        this(address, contract, withdrawn, planned, Cost.NONE);
+    }
+
     public Action {
+        cost = cost == null ? Cost.NONE : cost;
         Objects.requireNonNull(address, "address");
         Objects.requireNonNull(contract, "contract");
         if (!address.isPinned()) {

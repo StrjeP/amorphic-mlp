@@ -28,15 +28,24 @@ public final class Replay {
      *                    version its capability matches; null if none has a contract
      * @param with        the dataset given to each field the contract requires
      * @param alreadyHeld what the step ensured that was held already, and where each had come from
+     * @param found       what a check found that nothing earlier claimed: the recipe rests on the check passing
      * @param addsNothing whether everything the step ensures was held already
      * @param fault       why the step couldn't be replayed, or null; no later step is replayed after one
      */
     public record Step(String name, Action action, Map<String, String> with, List<Datasets.AlreadyHeld> alreadyHeld,
-            boolean addsNothing, String fault) {
+            List<Datasets.Found> found, boolean addsNothing, String fault) {
 
-        /** A check that ensures nothing new: the recipe would be the same without it, if every step keeps its word. */
+        public Step {
+            alreadyHeld = List.copyOf(alreadyHeld);
+            found = List.copyOf(found);
+        }
+
+        /**
+         * A step that passes its data through (a check or an update) and ensures nothing new: the recipe would be the
+         * same without it, if every step keeps its word.
+         */
         public boolean redundant() {
-            return fault == null && action != null && action.contract().isCheck() && addsNothing;
+            return fault == null && action != null && action.contract().passesThrough() && addsNothing;
         }
     }
 
@@ -58,12 +67,12 @@ public final class Replay {
         for (Recipe.Step step : recipe.steps()) {
             Optional<Action> action = action(step, actions);
             if (action.isEmpty()) {
-                out.add(new Step(step.name(), null, Map.of(), List.of(), false, "no catalogued version of "
+                out.add(new Step(step.name(), null, Map.of(), List.of(), List.of(), false, "no catalogued version of "
                         + step.capability() + " has a contract, so nothing can be said about it"));
                 break;
             }
             if (step.fansOut()) {
-                out.add(new Step(step.name(), action.get(), Map.of(), List.of(), false,
+                out.add(new Step(step.name(), action.get(), Map.of(), List.of(), List.of(), false,
                         "it runs once per item, which a replay doesn't follow yet"));
                 break;
             }
@@ -88,11 +97,11 @@ public final class Replay {
                 with.put(r.getKey(), expression);
             }
             if (fault != null) {
-                out.add(new Step(step.name(), action.get(), with, List.of(), false, fault));
+                out.add(new Step(step.name(), action.get(), with, List.of(), List.of(), false, fault));
                 break;
             }
             Datasets.Applied applied = held.apply(step.name(), action.get(), with);
-            out.add(new Step(step.name(), action.get(), with, applied.alreadyHeld(), !applied.newSomething(), null));
+            out.add(new Step(step.name(), action.get(), with, applied.alreadyHeld(), applied.found(), !applied.newSomething(), null));
             held = applied.after();
         }
         return new Replay(out, held);
@@ -122,6 +131,11 @@ public final class Replay {
     /** What is held once the replay ends. */
     public Datasets held() {
         return held;
+    }
+
+    /** What the recipe costs by the catalogue: every replayed step's cost, added up, the redundant ones too. */
+    public Cost cost() {
+        return steps.stream().filter(s -> s.action() != null).map(s -> s.action().cost()).reduce(Cost.NONE, Cost::plus);
     }
 
     /** Whether every step was replayed. */

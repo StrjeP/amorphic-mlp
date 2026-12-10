@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/cost@1.0",
+  "title": "What one step of a version costs: named measures, each a whole number, none negative",
+  "type": "object",
+  "additionalProperties": { "type": "integer", "minimum": 0 }
+}

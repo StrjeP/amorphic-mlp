@@ -1,0 +1,21 @@
+# The soup may already be seasoned. Tasting is quicker than seasoning, but tasting only finds out: it passes the soup
+# on or stops. Nothing claims the soup is seasoned and no run shows tasting passes on it, so the plan seasons.
+have: { soup: pkg:schema/soup@1.0 }
+want: [pkg:schema/soup@1.0 is seasoned]
+weigh: [minutes]
+
+actions:
+  - address: pkg:amorphic/season@1.0
+    request: pkg:schema/season-request@1.0
+    kind: update
+    requires: { soup: pkg:schema/soup@1.0 }
+    ensures: { soup: pkg:schema/soup@1.0 is seasoned }
+    cost: { minutes: 10 }
+  - address: pkg:amorphic/taste@1.0
+    request: pkg:schema/taste-request@1.0
+    kind: check
+    requires: { soup: pkg:schema/soup@1.0 }
+    ensures: { soup: pkg:schema/soup@1.0 is seasoned }
+    cost: { minutes: 1 }
+expect:
+  plan: [pkg:amorphic/season@1.0]

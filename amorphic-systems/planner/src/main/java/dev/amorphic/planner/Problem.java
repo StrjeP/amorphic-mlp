@@ -18,11 +18,29 @@ import java.util.Set;
  * for a plan that becomes a recipe, the outcome's name. {@code have} names each field of the input and the clause it satisfies; {@code want} is the
  * clauses the result must satisfy, read like a postcondition the whole plan must ensure. {@code catalogued} is every action version the catalogue lists, {@code available} the
  * versions the inventory sees ready, and {@code catalogueVersion} names the catalogue they came from.
+ *
+ * <p>{@code weigh} names the cost measures that matter, in order ({@link Cost#weighed}): a plan is cheaper when the
+ * first is smaller, the next breaks a tie, and fewest steps breaks the last. Empty means fewest steps alone.
+ *
+ * <p>{@code passed} is the evidence that checks pass ({@link Passed}): a plan may rest on a check to find a fact
+ * nothing earlier claims only where this evidence covers it.
  */
 public record Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued, Set<Address> available,
-        String catalogueVersion) {
+        String catalogueVersion, List<String> weigh, List<Passed> passed) {
+
+    public Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued,
+            Set<Address> available, String catalogueVersion) {
+        this(name, have, want, catalogued, available, catalogueVersion, List.of());
+    }
+
+    public Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued,
+            Set<Address> available, String catalogueVersion, List<String> weigh) {
+        this(name, have, want, catalogued, available, catalogueVersion, weigh, List.of());
+    }
 
     public Problem {
+        weigh = List.copyOf(weigh == null ? List.of() : weigh);
+        passed = List.copyOf(passed == null ? List.of() : passed);
         Address.of(Plan.KIND, name); // a bad name fails here
         have = Map.copyOf(have);
         want = Set.copyOf(want);
@@ -72,6 +90,11 @@ public record Problem(String name, Map<String, Clause> have, Set<Clause> want, L
      * The versions the planner may use: per action, major and implementation, the highest that is available, not
      * withdrawn and built.
      */
+    /** Whether a plan may rest on {@code found}: a check that found it, with evidence that it passes on such data. */
+    public boolean mayRelyOn(Action check, Datasets.Found found) {
+        return passed.stream().anyMatch(p -> p.covers(check, found.before()));
+    }
+
     public List<Action> usable() {
         return chosen(catalogued.stream().filter(a -> available.contains(a.address())).toList());
     }

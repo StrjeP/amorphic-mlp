@@ -1,18 +1,10 @@
 package dev.amorphic.pipeline;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.composer.Recipe;
-import dev.amorphic.planner.Clause;
 import dev.amorphic.planner.Datasets;
 import dev.amorphic.planner.Replay;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,13 +17,11 @@ import java.util.Map;
  */
 public final class Explanation {
 
-    private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
-
     private final Composer composer;
     private final CatalogueCopy catalogue;
-    private final Path problems;
+    private final Problems problems;
 
-    public Explanation(Composer composer, CatalogueCopy catalogue, Path problems) {
+    public Explanation(Composer composer, CatalogueCopy catalogue, Problems problems) {
         this.composer = composer;
         this.catalogue = catalogue;
         this.problems = problems;
@@ -46,7 +36,7 @@ public final class Explanation {
     /** The recipe that serves the report now, replayed. */
     public View explain() {
         Recipe recipe = composer.recipe(NightlyRuns.OUTCOME);
-        Replay replay = Replay.of(recipe, have(recipe.name()), catalogue.catalogue().actions());
+        Replay replay = Replay.of(recipe, problems.get(recipe.name()).have(), catalogue.catalogue().actions());
         Map<String, String> owners = new LinkedHashMap<>();
         replay.steps().forEach(s -> owners.put(s.name(),
                 s.action() == null ? null : NightlyRuns.owner(catalogue, s.action().address())));
@@ -82,20 +72,5 @@ public final class Explanation {
 
     private static String team(String owner) {
         return owner == null ? "an unowned" : Character.toUpperCase(owner.charAt(0)) + owner.substring(1);
-    }
-
-    /** What the outcome starts from, from problems.yaml. */
-    Map<String, Clause> have(String outcome) {
-        try {
-            JsonNode p = YAML.readTree(Files.readString(problems)).path("problems").path(outcome);
-            if (p.isMissingNode()) {
-                throw new IllegalArgumentException("problems.yaml says nothing about " + outcome);
-            }
-            Map<String, Clause> have = new LinkedHashMap<>();
-            p.path("have").properties().forEach(e -> have.put(e.getKey(), Clause.parse(e.getValue().asText())));
-            return have;
-        } catch (IOException e) {
-            throw new UncheckedIOException("can't read " + problems, e);
-        }
     }
 }

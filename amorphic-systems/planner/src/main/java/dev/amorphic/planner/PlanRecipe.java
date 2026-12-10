@@ -63,7 +63,7 @@ public final class PlanRecipe {
         Action last = plan.steps().get(lastIndex);
         Datasets held = plan.held();
         List<Clause> outputs = new ArrayList<>();
-        last.contract().ensures().keySet().forEach(field -> held.get(last.contract().isCheck()
+        last.contract().ensures().keySet().forEach(field -> held.get(last.contract().passesThrough()
                 ? plan.with().get(lastIndex).get(field) : names.get(lastIndex) + "." + field).ifPresent(outputs::add));
         List<Clause> notInResult = Facts.of(outputs).unsatisfied(problem.want());
         if (!notInResult.isEmpty()) {

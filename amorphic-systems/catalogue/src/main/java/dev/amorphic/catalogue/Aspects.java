@@ -25,6 +25,12 @@ public final class Aspects {
     public static final String LINK = "link";
     /** On an outcome the planner made: the plan it came from (spec 05, section 38). */
     public static final String PLAN = "plan";
+    /**
+     * What one step of a version costs, as named measures ({@code { passes: 1, copies: 1 }}). The root's models
+     * don't name it: a catalogue that wants costs adds a schema and a later version model that names it (spec 05,
+     * pass 4), and readers take it from any version that has one.
+     */
+    public static final String COST = "cost";
 
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]*");
 

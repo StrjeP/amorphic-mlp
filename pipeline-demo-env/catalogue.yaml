@@ -168,3 +168,36 @@ changes:
       request: pkg:schema/orders@1.0
       requires: { orders: "pkg:schema/regional-order-rows@1.0 is complete, deduplicated", night: pkg:schema/date@1.0 }
       ensures: { report: pkg:schema/daily-sales-report@1.0 }
+
+  # Costs (slice 2). Another aspect the root doesn't have, added the same way as owners: a schema, then a later
+  # version model that keeps every aspect of the first and names `cost`. A cost isn't fixed: the evidence of runs
+  # may show a catalogued cost is wrong, and it can be put right.
+  - entry: pkg:schema/cost@1.0
+    content: { file: schemas/cost-1.0.json }
+  - entry: pkg:model/version@1.1
+    note: "Versions say what one step costs, as named measures. Here, passes over the orders and copies staged."
+    aspects:
+      placement: { schema: pkg:schema/catalogue-placement@1.0 }
+      access: { schema: pkg:schema/catalogue-access@1.0 }
+      contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      cost: { schema: pkg:schema/cost@1.0 }
+
+  # Every step reads the orders once. Those that make new data stage a copy of it; checks and the report don't.
+  - entry: pkg:pipeline/intake-land-orders@1.0?lang=java
+    cost: { passes: 1, copies: 1 }
+  - entry: pkg:pipeline/cleaning-check-fields@1.0?lang=java
+    cost: { passes: 1, copies: 0 }
+  - entry: pkg:pipeline/cleaning-dedupe@1.0?lang=java
+    cost: { passes: 1, copies: 1 }
+  - entry: pkg:pipeline/enrichment-check-duplicates@1.0?lang=java
+    cost: { passes: 1, copies: 0 }
+  - entry: pkg:pipeline/enrichment-join-customers@1.0?lang=java
+    cost: { passes: 1, copies: 1 }
+  - entry: pkg:pipeline/reporting-check-fields@1.0?lang=java
+    cost: { passes: 1, copies: 0 }
+  - entry: pkg:pipeline/reporting-check-duplicates@1.0?lang=java
+    cost: { passes: 1, copies: 0 }
+  - entry: pkg:pipeline/reporting-sum-by-region@1.0?lang=java
+    cost: { passes: 1, copies: 0 }

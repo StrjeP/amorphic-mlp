@@ -5,9 +5,9 @@ and its decisions are in [`docs/data-pipeline-demo-plan.md`](../docs/data-pipeli
 
 Four teams run a nightly pipeline, one after another, that turns a day's orders from the shops into a daily sales
 report. Each team checks what it is handed before trusting it, and keeps its own staging copy so it can rerun its
-part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 and 1
-show the pipeline as it is today and which of its checks add nothing; later slices have the planner find a
-shorter path and the governor prove it in shadow.
+part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 2
+show the pipeline as it is today, which of its checks add nothing, and a cheaper plan the planner finds from the
+contracts and costs; later slices bundle it into fewer passes and have the governor prove it in shadow.
 
 ## Run it
 
@@ -86,17 +86,65 @@ pipeline repeats itself:
 This is what the contracts claim, if every step keeps its word. Whether they do is for the evidence of runs to
 show, in later slices.
 
+## A plan nobody wrote
+
+Each step's catalogue entry also says what one run of it costs: passes over the orders, and copies staged. The
+planner reads the contracts and the costs, and plans the report, preferring fewer passes and, between equal passes,
+fewer copies:
+
+```bash
+./demo plan
+```
+
+```
+  The plan:
+    team        step                       kind       passes  copies
+    intake      intake-land-orders         transform  1       1
+    cleaning    cleaning-dedupe            transform  1       1
+    enrichment  enrichment-join-customers  transform  1       1
+    reporting   reporting-sum-by-region    transform  1       0
+
+  The recipe the teams run:
+    team        step                        kind       passes  copies
+    intake      intake                      transform  1       1
+    cleaning    cleaning-check              check      1       0
+    ...
+    reporting   reporting-sum               transform  1       0
+
+The planner's plan: 4 passes and 3 copies, in 4 steps. The recipe the teams run: 8 passes and 3 copies, in 8 steps.
+```
+
+A check only finds out what is true of the data: it passes the orders on or stops the run. So the planner never
+lets a check stand in for a step that makes a fact true, unless the evidence of runs shows the check passes on
+that data. Without that rule, Enrichment's duplicate check looks like a cheap way to deduplicated orders, and the
+plan would stop on the first night with duplicates.
+
+Every run records what each step did beside what the catalogue says it costs, so a catalogued cost that's wrong
+shows up:
+
+```bash
+./demo run && ./demo evidence
+```
+
+```
+  recipe                              runs  catalogued          measured
+  pkg:outcome/daily-sales-report@1.0  1     8 passes, 3 copies  8 passes, 3 copies
+  the plan                            0     4 passes, 3 copies  not run yet
+```
+
+The plan hasn't run: later slices run it beside the teams' recipe, and bundle its steps into fewer passes.
+
 `./demo runs` lists every run since the app started; `./demo down` stops it and removes what it wrote.
 
 ## What is here
 
 | | |
 |---|---|
-| `catalogue.yaml` | The demo's catalogue, a log of changes: an `owner` aspect added with no new code (a schema and a later capability model), every team's step with its owner and contract, and the report's recipe as the teams run it |
-| `problems.yaml` | What the report starts from and must reach, in the terms of the contracts |
+| `catalogue.yaml` | The demo's catalogue, a log of changes: an `owner` aspect added with no new code (a schema and a later capability model), every team's step with its owner, contract and cost (a `cost` aspect added the same way), and the report's recipe as the teams run it |
+| `problems.yaml` | What the report starts from and must reach, in the terms of the contracts, and which costs matter, in order |
 | `schemas/` | The schemas the catalogue names |
 | `data/` | The shops' files for the sample night and the customers. Made by `scripts/make-sample-data.py <night>`, deterministic, committed |
-| `demo` | Starts the app, runs nights and explains the recipe |
+| `demo` | Starts the app, runs nights, explains the recipe, plans the report and shows the evidence |
 | `.run/` | What a running demo writes: the store (staging copies and reports), `records/runs.jsonl` (one line per run, with each step's passes and copies) and `records/topology.jsonl`. Removed by `./demo down` |
 
 The app is `pipeline-demo-app/` (Gradle project `:pipeline-demo-app`). It depends on the framework only; the

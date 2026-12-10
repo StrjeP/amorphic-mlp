@@ -1,0 +1,27 @@
+# Weighed by minutes first: the bakery takes 10 minutes against baking's 105, so the plan buys.
+have: { flour: pkg:schema/flour@1.0, water: pkg:schema/water@1.0, yeast: pkg:schema/yeast@1.0, purse: pkg:schema/purse@1.0 }
+want: [pkg:schema/bread@1.0]
+weigh: [minutes, pence]
+actions:
+  - address: pkg:amorphic/buy@1.0
+    request: pkg:schema/buy-request@1.0
+    requires: { purse: pkg:schema/purse@1.0 }
+    ensures: { bread: pkg:schema/bread@1.0 }
+    cost: { pence: 300, minutes: 10 }
+  - address: pkg:amorphic/mix@1.0
+    request: pkg:schema/mix-request@1.0
+    requires: { flour: pkg:schema/flour@1.0, water: pkg:schema/water@1.0, yeast: pkg:schema/yeast@1.0 }
+    ensures: { dough: pkg:schema/dough@1.0 }
+    cost: { pence: 20, minutes: 5 }
+  - address: pkg:amorphic/prove@1.0
+    request: pkg:schema/prove-request@1.0
+    requires: { dough: pkg:schema/dough@1.0 }
+    ensures: { dough: pkg:schema/dough@1.0 is proved }
+    cost: { pence: 20, minutes: 60 }
+  - address: pkg:amorphic/bake@1.0
+    request: pkg:schema/bake-request@1.0
+    requires: { dough: pkg:schema/dough@1.0 is proved }
+    ensures: { bread: pkg:schema/bread@1.0 }
+    cost: { pence: 20, minutes: 40 }
+expect:
+  plan: [pkg:amorphic/buy@1.0]

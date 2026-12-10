@@ -61,12 +61,27 @@ class PipelineConfig {
     }
 
     @Bean
-    Explanation explanation(Composer composer, CatalogueCopy catalogue, @Value("${pipeline.env}") Path env) {
-        return new Explanation(composer, catalogue, env.resolve("problems.yaml"));
+    Problems problems(@Value("${pipeline.env}") Path env) {
+        return new Problems(env.resolve("problems.yaml"));
+    }
+
+    @Bean
+    Explanation explanation(Composer composer, CatalogueCopy catalogue, Problems problems) {
+        return new Explanation(composer, catalogue, problems);
+    }
+
+    @Bean
+    Planning planning(Composer composer, CatalogueCopy catalogue, Problems problems) {
+        return new Planning(composer, catalogue, problems);
     }
 
     @Bean
     NightlyRuns nightlyRuns(Composer composer, CatalogueCopy catalogue, @Value("${pipeline.records}") Path records) {
         return new NightlyRuns(composer, () -> catalogue, records.resolve("runs.jsonl"), Clock.systemUTC());
+    }
+
+    @Bean
+    Evidence evidence(NightlyRuns runs, Planning planning) {
+        return new Evidence(runs, planning);
     }
 }

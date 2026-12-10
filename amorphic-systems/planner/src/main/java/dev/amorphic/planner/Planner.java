@@ -14,19 +14,27 @@ import java.util.PriorityQueue;
 import java.util.Set;
 
 /**
- * Finds a plan by A* search. A state is the facts held; running an action adds what it ensures.
+ * Finds a plan by A* search. A state is what is held, dataset by dataset; running an action adds what it ensures.
  *
  * <p>Only {@link Problem#usable() usable} versions are on offer: available, not withdrawn, built, the highest of
- * each major. Every action costs one step and there is no estimate of what's left (zero), so this finds a plan
- * with the fewest steps; iteration 2 changes only {@link #stepCost} and {@link #estimate}. Ties go to the
- * version listed first, so the same problem always gets the same plan.
+ * each major. A path costs what its actions cost, added up and weighed in the order the problem names
+ * ({@link Problem#weigh()}), then its number of steps; with nothing to weigh, that is the fewest steps. There is no
+ * estimate of what's left yet ({@link #estimate}), so this is a plain cheapest-path search. Ties go to the version
+ * listed first, so the same problem always gets the same plan.
  */
 public final class Planner {
 
     private Planner() {}
 
-    private record Node(Datasets held, Node parent, Action via, String name, Map<String, String> with, int cost,
-            int priority, long order) {}
+    /** What a path has cost so far: the actions' costs added up, and its steps. */
+    private record Spent(Cost cost, int steps) {
+        Spent plus(Action action) {
+            return new Spent(cost.plus(action.cost()), steps + 1);
+        }
+    }
+
+    private record Node(Datasets held, Node parent, Action via, String name, Map<String, String> with, Spent cost,
+            Spent priority, long order) {}
 
     /** One step of a plan as found: the action, the step's name, and the dataset given to each field. */
     record Found(Action action, String name, Map<String, String> with) {}
@@ -42,16 +50,19 @@ public final class Planner {
 
     private static Optional<List<Found>> search(Problem problem, List<Action> actions) {
         Datasets start = Datasets.of(problem.have());
+        Comparator<Spent> cheaper = Comparator.comparing(Spent::cost, Cost.weighed(problem.weigh()))
+                .thenComparingInt(Spent::steps);
         PriorityQueue<Node> frontier = new PriorityQueue<>(
-                Comparator.comparingInt(Node::priority).thenComparingLong(Node::order));
-        Map<Datasets, Integer> cheapest = new HashMap<>();
+                Comparator.comparing(Node::priority, cheaper).thenComparingLong(Node::order));
+        Map<Datasets, Spent> cheapest = new HashMap<>();
         long order = 0;
-        frontier.add(new Node(start, null, null, null, null, 0, estimate(start, problem), order++));
-        cheapest.put(start, 0);
+        Spent nothing = new Spent(Cost.NONE, 0);
+        frontier.add(new Node(start, null, null, null, null, nothing, estimate(nothing, start, problem), order++));
+        cheapest.put(start, nothing);
 
         while (!frontier.isEmpty()) {
             Node node = frontier.poll();
-            if (node.cost() > cheapest.get(node.held())) {
+            if (cheaper.compare(node.cost(), cheapest.get(node.held())) > 0) {
                 continue; // reached this state more cheaply since
             }
             if (node.held().facts().satisfyAll(problem.want())) {
@@ -65,14 +76,17 @@ public final class Planner {
                     if (!applied.newSomething()) {
                         continue; // would ensure nothing new
                     }
+                    if (!applied.found().stream().allMatch(f -> problem.mayRelyOn(action, f))) {
+                        continue; // would rest on a check finding what nothing claims, with no evidence it passes
+                    }
                     Datasets next = applied.after();
-                    int cost = node.cost() + stepCost(action);
-                    Integer known = cheapest.get(next);
-                    if (known != null && known <= cost) {
+                    Spent cost = node.cost().plus(action);
+                    Spent known = cheapest.get(next);
+                    if (known != null && cheaper.compare(known, cost) <= 0) {
                         continue;
                     }
                     cheapest.put(next, cost);
-                    frontier.add(new Node(next, node, action, name, with, cost, cost + estimate(next, problem), order++));
+                    frontier.add(new Node(next, node, action, name, with, cost, estimate(cost, next, problem), order++));
                 }
             }
         }
@@ -87,13 +101,12 @@ public final class Planner {
         return out;
     }
 
-    private static int stepCost(Action action) {
-        return 1;
-    }
-
-    /** A lower bound on the cost still to pay. Zero for now, which turns A* into a plain shortest-path search. */
-    private static int estimate(Datasets held, Problem problem) {
-        return 0;
+    /**
+     * A lower bound on the whole path's cost, given what it has spent: for now what it has spent (no estimate of
+     * what's left), which turns A* into a plain cheapest-path search.
+     */
+    private static Spent estimate(Spent spent, Datasets held, Problem problem) {
+        return spent;
     }
 
     private static Facts merged(Map<Address, Set<String>> merged) {

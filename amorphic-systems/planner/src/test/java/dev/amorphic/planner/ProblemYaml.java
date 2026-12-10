@@ -40,14 +40,16 @@ record ProblemYaml(String name, Problem problem, JsonNode expect) {
                         named(a.path("ensures")),
                         a.has("kind") ? Contract.Kind.of(a.path("kind").asText()) : Contract.Kind.TRANSFORM, keeps);
                 Optional<String> withdrawn = a.has("withdrawn") ? Optional.of(a.path("withdrawn").asText()) : Optional.empty();
+                Map<String, Long> cost = new LinkedHashMap<>();
+                a.path("cost").properties().forEach(e -> cost.put(e.getKey(), e.getValue().asLong()));
                 actions.add(new Action(Address.parse(a.path("address").asText()), contract, withdrawn,
-                        a.path("planned").asBoolean(false)));
+                        a.path("planned").asBoolean(false), Cost.of(cost)));
             }
             Set<Address> available = tree.has("available")
                     ? addresses(tree.path("available"))
                     : new LinkedHashSet<>(actions.stream().filter(a -> !a.isPlanned()).map(Action::address).toList());
             Problem problem = new Problem(name.replace(".yaml", ""), named(tree.path("have")), clauses(tree.path("want")), actions, available,
-                    "test:" + name);
+                    "test:" + name, texts(tree.path("weigh")), passed(tree.path("passed")));
             return new ProblemYaml(name, problem, tree.path("expect"));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -82,5 +84,11 @@ record ProblemYaml(String name, Problem problem, JsonNode expect) {
     @Override
     public String toString() {
         return name;
+    }
+
+    private static List<Passed> passed(JsonNode node) {
+        List<Passed> out = new ArrayList<>();
+        node.forEach(p -> out.add(new Passed(Address.parse(p.path("check").asText()), Clause.parse(p.path("on").asText()))));
+        return out;
     }
 }

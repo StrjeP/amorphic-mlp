@@ -20,6 +20,7 @@ import dev.amorphic.envelope.Schemas;
 import dev.amorphic.planner.Action;
 import dev.amorphic.planner.Clause;
 import dev.amorphic.planner.Contract;
+import dev.amorphic.planner.Cost;
 import dev.amorphic.planner.Problem;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -85,10 +86,16 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
      * {@code callers}); a version that doesn't say is for everyone.
      */
     public record Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
-            Access access, Contract contract, Visibility visibility) implements Candidate {
+            Access access, Contract contract, Visibility visibility, Cost cost) implements Candidate {
 
         public Version {
             visibility = visibility == null ? Visibility.EVERYONE : visibility;
+            cost = cost == null ? Cost.NONE : cost;
+        }
+
+        public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
+                Access access, Contract contract, Visibility visibility) {
+            this(address, locations, service, withdrawn, planned, access, contract, visibility, null);
         }
 
         public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
@@ -109,7 +116,7 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         public Optional<Action> action() {
             return contract == null ? Optional.empty()
                     : Optional.of(new Action(address, contract, Optional.ofNullable(isWithdrawn() ? withdrawn : null),
-                            isPlanned()));
+                            isPlanned(), cost));
         }
 
         @Override
