@@ -11,14 +11,24 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code POST /runs?night=} runs the daily sales report for a night; {@code GET /runs} lists every run. */
+/**
+ * {@code POST /runs?night=} runs the daily sales report for a night; {@code GET /runs} lists every run;
+ * {@code GET /explain} reads the report's recipe against its steps' contracts.
+ */
 @RestController
 class RunController {
 
     private final NightlyRuns runs;
+    private final Explanation explanation;
 
-    RunController(NightlyRuns runs) {
+    RunController(NightlyRuns runs, Explanation explanation) {
         this.runs = runs;
+        this.explanation = explanation;
+    }
+
+    @GetMapping("/explain")
+    Explanation.View explain() {
+        return explanation.explain();
     }
 
     @PostMapping("/runs")

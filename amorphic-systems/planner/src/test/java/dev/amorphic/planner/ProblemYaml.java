@@ -33,8 +33,12 @@ record ProblemYaml(String name, Problem problem, JsonNode expect) {
             JsonNode tree = YAML.readTree(in);
             List<Action> actions = new ArrayList<>();
             for (JsonNode a : tree.path("actions")) {
+                Map<String, Contract.Keep> keeps = new LinkedHashMap<>();
+                a.path("keeps").properties().forEach(e -> keeps.put(e.getKey(),
+                        Contract.Keep.of(texts(e.getValue().path("from")), texts(e.getValue().path("conditions")))));
                 Contract contract = new Contract(Address.parse(a.path("request").asText()), named(a.path("requires")),
-                        named(a.path("ensures")));
+                        named(a.path("ensures")),
+                        a.has("kind") ? Contract.Kind.of(a.path("kind").asText()) : Contract.Kind.TRANSFORM, keeps);
                 Optional<String> withdrawn = a.has("withdrawn") ? Optional.of(a.path("withdrawn").asText()) : Optional.empty();
                 actions.add(new Action(Address.parse(a.path("address").asText()), contract, withdrawn,
                         a.path("planned").asBoolean(false)));

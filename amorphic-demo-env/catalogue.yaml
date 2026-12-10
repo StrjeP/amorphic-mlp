@@ -26,7 +26,8 @@
 #                 remote, the compose service and URL it is reachable at
 #     access      how a remote version is reached. via: envelope means it speaks the envelope (POST /invoke);
 #                 via: adapter means the app wraps its plain API, as the adapter says
-#     contract    what it requires and ensures, for the planner. Fixed once given: publish a new version instead
+#     contract    what it requires and ensures, for the planner, whether it is a check (passes its data through)
+#                 or a transform (the default), and what a transform keeps. Fixed once given: publish a new version
 #     visibility  who may have it, and for what: { stage: private|shadow|canary|everyone, callers: [...] }.
 #                 None given means everyone (as every version here is)
 #     lifecycle   withdrawn: set by a human, with the reason, to stop a version being proposed again;

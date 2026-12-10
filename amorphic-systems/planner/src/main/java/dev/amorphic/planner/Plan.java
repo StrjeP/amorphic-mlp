@@ -13,40 +13,73 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
  * A plan: what it is for ({@code name}), what it starts from and must reach, the pinned action versions in the order
- * they run, and the catalogue they were chosen from.
+ * they run, the dataset each step is given in each field, and the catalogue they were chosen from.
+ *
+ * <p>Each step is named after its action ({@code prove}), with {@code -2}, {@code -3} when an action runs again on
+ * other data (washing a second pan). A dataset is named by where it comes from, {@code input.<field>} or
+ * {@code <step>.<field>}. Where {@code with} doesn't say, or a step's entry is empty, the step is given the usual
+ * choice: for each field, the latest dataset that satisfies it (the most worked-on), no dataset twice.
  *
  * <p>A plan is addressed like a topology: {@code pkg:plan/<name>?hash=<sha-256 of its content>}, so the same plan
- * always has the same address. The content is the name, have, want and steps. The catalogue version is recorded but
- * is not part of it: a pinned version's contract never changes (the catalogue refuses that), so the steps already fix
- * every contract, and an unrelated catalogue edit doesn't make a new plan.
+ * always has the same address. The content is the name, have, want and steps, plus the datasets given wherever they
+ * aren't the usual choice. The catalogue version is recorded but is not part of it: a pinned version's contract never
+ * changes (the catalogue refuses that), so the steps already fix every contract, and an unrelated catalogue edit
+ * doesn't make a new plan.
  */
 public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List<Action> steps,
-        String catalogueVersion) {
+        String catalogueVersion, List<Map<String, String>> with) {
 
     public static final String KIND = "plan";
 
     private static final ObjectMapper CANONICAL = new ObjectMapper()
             .configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
 
+    public Plan(String name, Map<String, Clause> have, Set<Clause> want, List<Action> steps, String catalogueVersion) {
+        this(name, have, want, steps, catalogueVersion, List.of());
+    }
+
     public Plan {
         Address.of(KIND, name); // a bad name fails here
         have = Map.copyOf(have);
         want = Set.copyOf(want);
         steps = List.copyOf(steps);
+        List<Map<String, String>> given = with == null ? List.of() : with;
+        if (given.size() > steps.size()) {
+            throw new IllegalArgumentException("the plan gives datasets for more steps than it has");
+        }
+        with = walk(have, steps, given).with().stream().map(m -> Map.copyOf(new TreeMap<>(m))).toList();
     }
 
-    /** The plan for {@code problem} with these steps. */
+    /** The plan for {@code problem} with these steps, as the planner found them. */
+    static Plan found(Problem problem, List<Planner.Found> found) {
+        return new Plan(problem.name(), problem.have(), problem.want(), found.stream().map(Planner.Found::action).toList(),
+                problem.catalogueVersion(), found.stream().map(Planner.Found::with).toList());
+    }
+
+    /** The plan for {@code problem} with these steps, each given the usual choice of datasets. */
     public static Plan of(Problem problem, List<Action> steps) {
         return new Plan(problem.name(), problem.have(), problem.want(), steps, problem.catalogueVersion());
     }
 
     public List<String> addresses() {
         return steps.stream().map(Action::toString).toList();
+    }
+
+    /** Each step's name, in order. */
+    public List<String> names() {
+        return walk(have, steps, with).names();
+    }
+
+    /** What is held once every step has run, or as far as the plan gets. */
+    public Datasets held() {
+        return walk(have, steps, with).held();
     }
 
     /** The plan's content, in a canonical form: clauses as text, want sorted, steps in order. */
@@ -59,6 +92,17 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
         new TreeSet<>(want).forEach(c -> w.add(c.toString()));
         ArrayNode s = o.putArray("steps");
         steps.forEach(a -> s.add(a.address().toString()));
+        // Only an unusual choice of datasets is part of the content, so a plan that makes none keeps its address.
+        Walk walk = walk(have, steps, with);
+        if (!walk.usual().equals(walk.with())) {
+            ArrayNode ws = o.putArray("with");
+            for (int i = 0; i < steps.size(); i++) {
+                ObjectNode step = ws.addObject();
+                if (!walk.with().get(i).equals(walk.usual().get(i))) {
+                    new TreeMap<>(walk.with().get(i)).forEach(step::put);
+                }
+            }
+        }
         return o;
     }
 
@@ -79,8 +123,8 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
 
     /**
      * Checks the plan against the problem, whoever made it: it starts from what the problem has and reaches what it
-     * wants, each step is a version the planner may use, each step's requires hold when it runs, and at the end every
-     * want holds. No faults means the plan works.
+     * wants, each step is a version the planner may use, each step is given datasets that hold what it requires, and
+     * at the end every want holds. No faults means the plan works.
      */
     public List<String> faults(Problem problem) {
         List<String> faults = new ArrayList<>();
@@ -88,25 +132,62 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
             faults.add("the plan is for a different have or want than the problem");
         }
         List<Action> usable = problem.usable();
-        Facts held = Facts.of(problem.have().values());
         for (int i = 0; i < steps.size(); i++) {
-            Action step = steps.get(i);
-            String at = "step " + (i + 1) + ", " + step + ", ";
-            if (!usable.contains(step)) {
-                faults.add(at + "is not a version the planner may use (not catalogued, withdrawn, planned,"
-                        + " not available, or not the highest of its major)");
-                continue;
+            if (!usable.contains(steps.get(i))) {
+                faults.add("step " + (i + 1) + ", " + steps.get(i) + ", is not a version the planner may use (not"
+                        + " catalogued, withdrawn, planned, not available, or not the highest of its major)");
             }
-            List<Clause> lacking = held.unsatisfied(step.contract().required());
-            if (!lacking.isEmpty()) {
-                faults.add(at + "requires " + Facts.text(lacking) + ", which nothing earlier ensures");
-            }
-            held = held.with(step.contract().ensured());
         }
-        List<Clause> notReached = held.unsatisfied(problem.want());
-        if (!notReached.isEmpty()) {
-            faults.add("the plan ends without " + Facts.text(notReached));
+        Walk walk = walk(have, steps, with);
+        walk.fault().ifPresent(faults::add);
+        if (walk.fault().isEmpty()) {
+            List<Clause> notReached = walk.held().facts().unsatisfied(problem.want());
+            if (!notReached.isEmpty()) {
+                faults.add("the plan ends without " + Facts.text(notReached));
+            }
         }
         return faults;
+    }
+
+    /**
+     * The plan run on paper: each step's name, the datasets it was given (as recorded, or the usual choice), the usual
+     * choice at that point, and what is held after. Stops at the first step that can't run, naming it.
+     */
+    private record Walk(List<String> names, List<Map<String, String>> with, List<Map<String, String>> usual,
+            Datasets held, Optional<String> fault) {}
+
+    private static Walk walk(Map<String, Clause> have, List<Action> steps, List<Map<String, String>> given) {
+        Datasets held = Datasets.of(have);
+        List<String> names = new ArrayList<>();
+        List<Map<String, String>> with = new ArrayList<>();
+        List<Map<String, String>> usual = new ArrayList<>();
+        Optional<String> fault = Optional.empty();
+        for (int i = 0; i < steps.size(); i++) {
+            Action step = steps.get(i);
+            String name = Datasets.stepName(step, names);
+            names.add(name);
+            Map<String, String> u = held.usual(step).orElse(Map.of());
+            Map<String, String> g = i < given.size() && !given.get(i).isEmpty() ? given.get(i) : u;
+            usual.add(u);
+            with.add(g);
+            if (fault.isPresent()) {
+                continue;
+            }
+            List<Clause> lacking = new ArrayList<>();
+            for (Map.Entry<String, Clause> r : step.contract().requires().entrySet()) {
+                String source = g.get(r.getKey());
+                if (source == null || held.get(source).filter(r.getValue()::heldBy).isEmpty()) {
+                    lacking.add(r.getValue());
+                }
+            }
+            if (!lacking.isEmpty() || g.values().stream().distinct().count() < g.size()) {
+                fault = Optional.of("step " + (i + 1) + ", " + step + ", " + (lacking.isEmpty()
+                        ? "is given the same dataset in two fields"
+                        : "requires " + Facts.text(lacking) + ", which nothing earlier ensures"));
+                continue;
+            }
+            held = held.apply(name, step, g).after();
+        }
+        return new Walk(names, with, usual, held, fault);
     }
 }

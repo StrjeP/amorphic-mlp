@@ -1,0 +1,22 @@
+# The same salad, but tossing keeps what both vegetables held (Meyer's frame rule): a salad of washed vegetables
+# is washed, so rinsing it would add nothing.
+have: { lettuce: pkg:schema/vegetable@1.0, tomato: pkg:schema/vegetable@1.0 }
+want: [pkg:schema/salad@1.0 is washed]
+actions:
+  - address: pkg:amorphic/wash@1.0
+    request: pkg:schema/wash-request@1.0
+    kind: check
+    requires: { food: pkg:schema/vegetable@1.0 }
+    ensures: { food: pkg:schema/vegetable@1.0 is washed }
+  - address: pkg:amorphic/toss@1.0
+    request: pkg:schema/toss-request@1.0
+    requires: { first: pkg:schema/vegetable@1.0 is washed, second: pkg:schema/vegetable@1.0 is washed }
+    ensures: { salad: pkg:schema/salad@1.0 }
+    keeps: { salad: { from: [first, second], conditions: [washed] } }
+  - address: pkg:amorphic/rinse@1.0
+    request: pkg:schema/rinse-request@1.0
+    kind: check
+    requires: { salad: pkg:schema/salad@1.0 }
+    ensures: { salad: pkg:schema/salad@1.0 is washed }
+expect:
+  plan: [pkg:amorphic/wash@1.0, pkg:amorphic/wash@1.0, pkg:amorphic/toss@1.0]

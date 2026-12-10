@@ -1,0 +1,22 @@
+# Facts belong to a dataset, not a schema: washing the lettuce doesn't wash the tomato. Tossing needs two washed
+# vegetables, so washing runs twice, once on each (the second time as wash-2). Tossing makes new food, a salad,
+# and its contract doesn't say it keeps anything, so the salad isn't washed until it is washed itself.
+have: { lettuce: pkg:schema/vegetable@1.0, tomato: pkg:schema/vegetable@1.0 }
+want: [pkg:schema/salad@1.0 is washed]
+actions:
+  - address: pkg:amorphic/wash@1.0
+    request: pkg:schema/wash-request@1.0
+    kind: check
+    requires: { food: pkg:schema/vegetable@1.0 }
+    ensures: { food: pkg:schema/vegetable@1.0 is washed }
+  - address: pkg:amorphic/toss@1.0
+    request: pkg:schema/toss-request@1.0
+    requires: { first: pkg:schema/vegetable@1.0 is washed, second: pkg:schema/vegetable@1.0 is washed }
+    ensures: { salad: pkg:schema/salad@1.0 }
+  - address: pkg:amorphic/rinse@1.0
+    request: pkg:schema/rinse-request@1.0
+    kind: check
+    requires: { salad: pkg:schema/salad@1.0 }
+    ensures: { salad: pkg:schema/salad@1.0 is washed }
+expect:
+  plan: [pkg:amorphic/wash@1.0, pkg:amorphic/wash@1.0, pkg:amorphic/toss@1.0, pkg:amorphic/rinse@1.0]

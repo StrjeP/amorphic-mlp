@@ -18,7 +18,8 @@ class PlannerTest {
 
     static Stream<ProblemYaml> cases() {
         return Stream.of("bread.yaml", "proved-dough.yaml", "shortest.yaml", "breakfast.yaml", "no-yeast.yaml",
-                "versions.yaml", "oven-not-running.yaml").map(ProblemYaml::load);
+                "versions.yaml", "oven-not-running.yaml", "salad.yaml", "salad-kept.yaml", "several-conditions.yaml")
+                .map(ProblemYaml::load);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -138,7 +139,9 @@ class PlannerTest {
     @Test
     void clausesReadAndPrintTheSame() {
         assertThat(Clause.parse("pkg:schema/dough@1.0 is proved")).hasToString("pkg:schema/dough@1.0 is proved");
-        assertThat(Clause.parse("pkg:schema/dough@1.0").condition()).isEmpty();
+        assertThat(Clause.parse("pkg:schema/dough@1.0").conditions()).isEmpty();
+        assertThat(Clause.parse("pkg:schema/orders@1.0 is deduplicated,complete"))
+                .hasToString("pkg:schema/orders@1.0 is complete, deduplicated");
     }
 
     // Meyer's subcontracting rule: a later version requires no more and ensures no less.

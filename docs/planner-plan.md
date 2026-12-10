@@ -223,6 +223,19 @@ Built (5 December 2026, spec 05 pass 6), with the workshop: the planner adds its
 5. ~~What visibility is~~: by caller and by stage (above).
 6. ~~Who writes the catalogue~~: the planner adds directly, at the narrowest visibility (above).
 
+## Facts per dataset, checks and transforms (10 December 2026)
+
+Built for the data pipeline demo's slice 1 (`docs/data-pipeline-demo-plan.md`, decisions 9, 17 and 18), in the framework and tested with the kitchen.
+
+- **A clause names a set of conditions,** all of which must hold: `pkg:schema/orders@1.0 is complete, deduplicated`. Still evaluated only through `Clause.evaluate`, so conditions can become expressions later.
+- **A contract is a `check` or a `transform`** (`Contract.Kind`; transform when it doesn't say). A check passes its data through: each field it ensures is the dataset it was sent in that field, now holding more. A transform makes new data, holding only what it ensures and what it **`keeps`**: `keeps: { salad: { from: [first, second], conditions: [washed] } }` says the output keeps each condition named when every input named held it (Meyer's frame rule). A later version in a major must be the same kind and keep no less.
+- **Facts belong to a dataset** (`Datasets`). A dataset is known by where it comes from, `input.<field>` or `<step>.<field>`, the names a recipe uses; a check's output is another name for what it was sent. The planner chooses a held dataset for each field a step requires (never one dataset for two fields), so washing the lettuce doesn't wash the tomato, and an action may run twice on different data (`wash`, `wash-2`). It still never schedules a step that adds nothing.
+- **A plan records the datasets each step takes** (`Plan.with`, `Plan.names`), and its recipe takes them. Where a step takes the usual choice (for each field, the latest dataset that satisfies it), that isn't part of the plan's content, so every plan made before keeps its address.
+- **`Replay`** runs any recipe, whoever wrote it, against its steps' contracts, and names each check that ensures nothing new, with the step that first made each fact true and the transforms that kept it since (`Datasets.Origin`). That is the plan-time claim; whether the steps kept their word is for run-time evidence.
+- When there is no plan, what can never be reached is worked out generously (every condition ever ensured on a schema counted as held together), so what it calls unreachable truly is.
+
+The catalogue's contract aspect gains `kind` and `keeps` (optional, so every contract written before still reads).
+
 ## Later
 
 - Costs (iteration 2): story 2 made cost evidence (calls per run, judged by the governor). What's left is the planner searching by cost, from catalogued or observed costs, instead of fewest steps. Then composed actions (iteration 3).
