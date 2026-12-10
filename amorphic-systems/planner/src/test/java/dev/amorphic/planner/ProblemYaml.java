@@ -18,7 +18,8 @@ import java.util.Set;
 
 /**
  * Reads a test case: a problem, with its own small catalogue, plus what the planner should answer.
- * {@code available} defaults to every catalogued version that is built.
+ * {@code available} defaults to every catalogued version that is built; {@code in-process} to none ({@code all}: every
+ * available version).
  */
 record ProblemYaml(String name, Problem problem, JsonNode expect) {
 
@@ -42,14 +43,22 @@ record ProblemYaml(String name, Problem problem, JsonNode expect) {
                 Optional<String> withdrawn = a.has("withdrawn") ? Optional.of(a.path("withdrawn").asText()) : Optional.empty();
                 Map<String, Long> cost = new LinkedHashMap<>();
                 a.path("cost").properties().forEach(e -> cost.put(e.getKey(), e.getValue().asLong()));
+                Fusion fusion = null;
+                if (a.has("fusion")) {
+                    Map<String, Long> fused = new LinkedHashMap<>();
+                    a.path("fusion").path("cost").properties().forEach(e -> fused.put(e.getKey(), e.getValue().asLong()));
+                    fusion = new Fusion(a.path("fusion").path("over").asText(),
+                            Fusion.As.of(a.path("fusion").path("as").asText()), Cost.of(fused));
+                }
                 actions.add(new Action(Address.parse(a.path("address").asText()), contract, withdrawn,
-                        a.path("planned").asBoolean(false), Cost.of(cost)));
+                        a.path("planned").asBoolean(false), Cost.of(cost), fusion));
             }
             Set<Address> available = tree.has("available")
                     ? addresses(tree.path("available"))
                     : new LinkedHashSet<>(actions.stream().filter(a -> !a.isPlanned()).map(Action::address).toList());
             Problem problem = new Problem(name.replace(".yaml", ""), named(tree.path("have")), clauses(tree.path("want")), actions, available,
-                    "test:" + name, texts(tree.path("weigh")), passed(tree.path("passed")));
+                    "test:" + name, texts(tree.path("weigh")), passed(tree.path("passed")),
+                    tree.path("in-process").asText().equals("all") ? available : addresses(tree.path("in-process")));
             return new ProblemYaml(name, problem, tree.path("expect"));
         } catch (IOException e) {
             throw new UncheckedIOException(e);

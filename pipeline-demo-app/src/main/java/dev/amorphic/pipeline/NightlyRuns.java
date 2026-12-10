@@ -14,6 +14,7 @@ import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
 import dev.amorphic.pipeline.steps.Work;
 import dev.amorphic.planner.Action;
+import dev.amorphic.planner.Bundle;
 import dev.amorphic.planner.Cost;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -74,16 +75,34 @@ public final class NightlyRuns {
 
     /**
      * One step of a run: who owns it, what served it (canonical address text), what it cost, and what the catalogue
-     * says it costs ({@code catalogued}: measure to amount, empty when the catalogue says nothing).
+     * says it costs ({@code catalogued}: measure to amount, empty when the catalogue says nothing). A part of a bundle
+     * names it ({@code bundle}); its catalogued cost is the bundle's ({@link BundleRecord}), so it has none of its own.
      */
     public record StepRecord(String step, String owner, String served, int passes, int copies, long rowsRead,
-            long rowsWritten, long bytesRead, long bytesWritten, String staged, Map<String, Long> catalogued) {
+            long rowsWritten, long bytesRead, long bytesWritten, String staged, Map<String, Long> catalogued,
+            String bundle) {
 
         public StepRecord {
             catalogued = catalogued == null ? Map.of() : Map.copyOf(catalogued);
         }
 
         /** Whether what the step did agrees with what the catalogue says it costs, measure by measure. */
+        public boolean asCatalogued() {
+            return catalogued.getOrDefault(PASSES, 0L) == passes && catalogued.getOrDefault(COPIES, 0L) == copies;
+        }
+    }
+
+    /**
+     * A bundle's parts as one pass in a run: its address, its parts, what they did together and what the catalogue
+     * says they cost sharing a pass ({@link Bundle#cost}).
+     */
+    public record BundleRecord(String bundle, List<String> parts, int passes, int copies, Map<String, Long> catalogued) {
+
+        public BundleRecord {
+            parts = List.copyOf(parts);
+            catalogued = catalogued == null ? Map.of() : Map.copyOf(catalogued);
+        }
+
         public boolean asCatalogued() {
             return catalogued.getOrDefault(PASSES, 0L) == passes && catalogued.getOrDefault(COPIES, 0L) == copies;
         }
@@ -98,12 +117,15 @@ public final class NightlyRuns {
      * @param report  where the report was published, or null if the run failed
      * @param failure what stopped the run, or null
      * @param waves   the steps by wave: the steps of a wave ran side by side
+     * @param bundles the steps that ran as one pass
      */
     public record RunRecord(String night, String outcome, String plan, Instant at, long tookMs, String report,
-            int regions, String failure, int passes, int copies, List<StepRecord> steps, List<List<String>> waves) {
+            int regions, String failure, int passes, int copies, List<StepRecord> steps, List<List<String>> waves,
+            List<BundleRecord> bundles) {
 
         public RunRecord {
             waves = waves == null ? List.of() : waves.stream().map(List::copyOf).toList();
+            bundles = bundles == null ? List.of() : List.copyOf(bundles);
         }
     }
 
@@ -137,10 +159,21 @@ public final class NightlyRuns {
         for (Run.StepRun s : run.steps()) {
             Work w = Work.from(s.output());
             Address served = s.route().served().resolved();
+            Address bundle = s.step().bundle();
             steps.add(new StepRecord(s.step().name(), owner(copy, served), served.toString(), w.passes(), w.copies(),
                     w.rowsRead(), w.rowsWritten(), w.bytesRead(), w.bytesWritten(), w.staged(),
-                    catalogued(copy, served).measures()));
+                    bundle == null ? catalogued(copy, served).measures() : Map.of(),
+                    bundle == null ? null : bundle.toString()));
         }
+        List<BundleRecord> bundles = new ArrayList<>();
+        run.recipe().bundles().forEach((bundle, parts) -> {
+            List<StepRecord> ran = steps.stream().filter(s -> parts.contains(s.step())).toList();
+            if (ran.size() == parts.size()) {
+                List<Action> actions = ran.stream().map(s -> action(copy, Address.parse(s.served()))).toList();
+                bundles.add(new BundleRecord(bundle.toString(), parts, ran.stream().mapToInt(StepRecord::passes).sum(),
+                        ran.stream().mapToInt(StepRecord::copies).sum(), Bundle.cost(actions).measures()));
+            }
+        });
         JsonNode result = run.failed() ? null : run.result();
         RunRecord r = new RunRecord(night, run.recipe().address().toString(),
                 run.recipe().plan() == null ? null : run.recipe().plan().toString(), at,
@@ -148,7 +181,7 @@ public final class NightlyRuns {
                 result == null ? 0 : result.path("regions").asInt(),
                 run.failure() == null ? null : "step '" + run.failure().step() + "': " + run.failure().reason(),
                 steps.stream().mapToInt(StepRecord::passes).sum(), steps.stream().mapToInt(StepRecord::copies).sum(),
-                List.copyOf(steps), run.recipe().waves());
+                List.copyOf(steps), run.recipe().waves(), bundles);
         record(r);
         return r;
     }
@@ -160,8 +193,12 @@ public final class NightlyRuns {
 
     /** What the catalogue says one step of {@code served} costs. */
     static Cost catalogued(CatalogueCopy copy, Address served) {
-        return copy.catalogue().actions().stream().filter(a -> a.address().equals(served)).findFirst()
-                .map(Action::cost).orElse(Cost.NONE);
+        Action a = action(copy, served);
+        return a == null ? Cost.NONE : a.cost();
+    }
+
+    private static Action action(CatalogueCopy copy, Address served) {
+        return copy.catalogue().actions().stream().filter(a -> a.address().equals(served)).findFirst().orElse(null);
     }
 
     /** The owner the catalogue names for the capability {@code served} realises, or null if it names none. */

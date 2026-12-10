@@ -21,6 +21,7 @@ import dev.amorphic.planner.Action;
 import dev.amorphic.planner.Clause;
 import dev.amorphic.planner.Contract;
 import dev.amorphic.planner.Cost;
+import dev.amorphic.planner.Fusion;
 import dev.amorphic.planner.Problem;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -83,10 +84,16 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
      * remote version is reached: it speaks the envelope, or it is wrapped by an adapter. {@code contract}, when
      * written, says what the version requires and ensures; a version with one is an action the planner can use.
      * {@code visibility} says who may have it and for what ({@code stage}: private, shadow, canary or everyone, and
-     * {@code callers}); a version that doesn't say is for everyone.
+     * {@code callers}); a version that doesn't say is for everyone. {@code cost} and {@code fusion}, where a catalogue
+     * adds those aspects, say what one step costs and how it can share a pass with others ({@link Fusion}).
      */
     public record Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
-            Access access, Contract contract, Visibility visibility, Cost cost) implements Candidate {
+            Access access, Contract contract, Visibility visibility, Cost cost, Fusion fusion) implements Candidate {
+
+        public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
+                Access access, Contract contract, Visibility visibility, Cost cost) {
+            this(address, locations, service, withdrawn, planned, access, contract, visibility, cost, null);
+        }
 
         public Version {
             visibility = visibility == null ? Visibility.EVERYONE : visibility;
@@ -116,7 +123,7 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         public Optional<Action> action() {
             return contract == null ? Optional.empty()
                     : Optional.of(new Action(address, contract, Optional.ofNullable(isWithdrawn() ? withdrawn : null),
-                            isPlanned(), cost));
+                            isPlanned(), cost, fusion));
         }
 
         @Override

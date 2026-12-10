@@ -34,7 +34,7 @@ import java.util.TreeSet;
  * doesn't make a new plan.
  */
 public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List<Action> steps,
-        String catalogueVersion, List<Map<String, String>> with) {
+        String catalogueVersion, List<Map<String, String>> with, List<Bundle> bundles) {
 
     public static final String KIND = "plan";
 
@@ -43,6 +43,11 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
 
     public Plan(String name, Map<String, Clause> have, Set<Clause> want, List<Action> steps, String catalogueVersion) {
         this(name, have, want, steps, catalogueVersion, List.of());
+    }
+
+    public Plan(String name, Map<String, Clause> have, Set<Clause> want, List<Action> steps, String catalogueVersion,
+            List<Map<String, String>> with) {
+        this(name, have, want, steps, catalogueVersion, with, List.of());
     }
 
     public Plan {
@@ -54,13 +59,24 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
         if (given.size() > steps.size()) {
             throw new IllegalArgumentException("the plan gives datasets for more steps than it has");
         }
-        with = walk(have, steps, given).with().stream().map(m -> Map.copyOf(new TreeMap<>(m))).toList();
+        Walk walk = walk(have, steps, given);
+        with = walk.with().stream().map(m -> Map.copyOf(new TreeMap<>(m))).toList();
+        bundles = bundles == null ? List.of() : List.copyOf(bundles);
+        Set<String> inBundles = new java.util.HashSet<>();
+        for (Bundle b : bundles) {
+            for (String part : b.parts()) {
+                if (!walk.names().contains(part) || !inBundles.add(part)) {
+                    throw new IllegalArgumentException("bundle " + b.address() + " names " + part
+                            + ", which is not a step of the plan or is in another bundle");
+                }
+            }
+        }
     }
 
     /** The plan for {@code problem} with these steps, as the planner found them. */
     static Plan found(Problem problem, List<Planner.Found> found) {
         return new Plan(problem.name(), problem.have(), problem.want(), found.stream().map(Planner.Found::action).toList(),
-                problem.catalogueVersion(), found.stream().map(Planner.Found::with).toList());
+                problem.catalogueVersion(), found.stream().map(Planner.Found::with).toList()).fused(problem);
     }
 
     /** The plan for {@code problem} with these steps, each given the usual choice of datasets. */
@@ -68,9 +84,30 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
         return new Plan(problem.name(), problem.have(), problem.want(), steps, problem.catalogueVersion());
     }
 
-    /** What the plan costs by the catalogue: every step's cost, added up. */
+    /**
+     * This plan with its steps fused wherever they can share a pass ({@link Bundle}): the same steps, run as fewer
+     * passes. The planner gives back plans fused.
+     */
+    public Plan fused(Problem problem) {
+        Plan plain = new Plan(name, have, want, steps, catalogueVersion, with);
+        return new Plan(name, have, want, steps, catalogueVersion, with, Bundle.find(plain, problem));
+    }
+
+    /** The bundle step {@code name} is a part of, if any. */
+    public Optional<Bundle> bundleOf(String name) {
+        return bundles.stream().filter(b -> b.parts().contains(name)).findFirst();
+    }
+
+    /** What the plan costs by the catalogue: every step's cost, added up, each bundle costing what it does in place of its parts. */
     public Cost cost() {
-        return steps.stream().map(Action::cost).reduce(Cost.NONE, Cost::plus);
+        List<String> names = names();
+        Cost cost = bundles.stream().map(Bundle::cost).reduce(Cost.NONE, Cost::plus);
+        for (int i = 0; i < steps.size(); i++) {
+            if (bundleOf(names.get(i)).isEmpty()) {
+                cost = cost.plus(steps.get(i).cost());
+            }
+        }
+        return cost;
     }
 
     public List<String> addresses() {
@@ -97,6 +134,11 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
         new TreeSet<>(want).forEach(c -> w.add(c.toString()));
         ArrayNode s = o.putArray("steps");
         steps.forEach(a -> s.add(a.address().toString()));
+        // Only a fused plan names its bundles, so a plan with none keeps its address.
+        if (!bundles.isEmpty()) {
+            ArrayNode bs = o.putArray("bundles");
+            bundles.forEach(b -> b.parts().forEach(bs.addArray()::add));
+        }
         // Only an unusual choice of datasets is part of the content, so a plan that makes none keeps its address.
         Walk walk = walk(have, steps, with);
         if (!walk.usual().equals(walk.with())) {
@@ -150,6 +192,16 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
                 faults.add("step " + (r.index() + 1) + ", " + r.check() + ", rests on finding " + r.found().source()
                         + " " + r.found().condition() + ": nothing earlier makes it so, and no run shows the check"
                         + " passes on such data");
+            }
+        }
+        if (!bundles.isEmpty()) {
+            List<Bundle> possible = Bundle.find(new Plan(name, have, want, steps, catalogueVersion, with), problem);
+            for (Bundle b : bundles) {
+                if (!possible.contains(b)) {
+                    faults.add("the steps " + String.join(", ", b.parts()) + " can't share a pass: each must say it"
+                            + " can (fusion), run in-process, and take the rows the one before gives back, which go"
+                            + " nowhere else");
+                }
             }
         }
         if (walk.fault().isEmpty()) {

@@ -41,7 +41,8 @@ public final class Problems {
         public Problem over(CatalogueCopy catalogue) {
             List<Action> actions = catalogue.catalogue().actions();
             Set<Address> available = actions.stream().map(Action::address).collect(Collectors.toSet());
-            return new Problem(name, have, want, actions, available, catalogue.version(), weigh);
+            // Every step runs in the app, so all of them are in-process: steps that work row by row can share a pass.
+            return new Problem(name, have, want, actions, available, catalogue.version(), weigh, List.of(), available);
         }
     }
 

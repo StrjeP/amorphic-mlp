@@ -166,4 +166,21 @@ class CatalogueAppendTest {
         assertThat(recipe.result().schema()).hasToString("pkg:schema/loaf-result@1.0");
         assertThat(recipe.result().with()).containsEntry("loaf", "prove.dough").containsEntry("note", "input.note");
     }
+
+    @Test
+    void aRecipesStepsMayNameTheBundleTheyShareAPassIn() throws IOException {
+        Files.writeString(store, Files.readString(store) + """
+                  - entry: pkg:outcome/loaf@1.4
+                    recipe:
+                      input: pkg:schema/loaf-request@1.0
+                      steps:
+                        - { name: mix, capability: pkg:amorphic/mix, schema: pkg:schema/mix-request@1.0, with: { dough: input.dough }, bundle: "pkg:bundle/mix-to-prove@1.0?hash=abc" }
+                        - { name: prove, capability: pkg:amorphic/prove, schema: pkg:schema/prove-request@1.0, with: { dough: mix.dough }, bundle: "pkg:bundle/mix-to-prove@1.0?hash=abc" }
+                """);
+        workshop.check();
+        var recipe = workshop.current().catalogue().outcomes().getFirst();
+        assertThat(recipe.bundles()).containsOnlyKeys(dev.amorphic.addressing.Address.parse(
+                "pkg:bundle/mix-to-prove@1.0?hash=abc"));
+        assertThat(recipe.bundles().values()).containsExactly(java.util.List.of("mix", "prove"));
+    }
 }

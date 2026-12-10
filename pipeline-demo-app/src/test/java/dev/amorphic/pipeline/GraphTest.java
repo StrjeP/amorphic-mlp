@@ -49,14 +49,14 @@ class GraphTest {
         assertThat(run.plan()).startsWith("pkg:plan/daily-sales-report?hash=");
         assertThat(run.outcome()).isEqualTo("pkg:outcome/daily-sales-report@1.2");
         assertThat(run.waves().get(0)).containsExactlyInAnyOrder("intake-land-orders", "enrichment-pick-customers");
-        assertThat(run.passes()).isEqualTo(4);
-        assertThat(run.copies()).isEqualTo(3);
+        assertThat(run.passes()).isEqualTo(2);
+        assertThat(run.copies()).isEqualTo(1);
         assertThat(run.report()).isNotNull();
 
         assertThat(evidence.view().planned().runs()).isEqualTo(1);
         assertThat(evidence.view().recipes()).filteredOn(r -> r.plan() != null).singleElement()
                 .satisfies(r -> assertThat(r.disagreements()).isEmpty());
         assertThat(List.of(evidence.view().summary())).singleElement().asString()
-                .contains("1 run of the planner's plan: 4 passes and 3 copies a run, as the catalogue says.");
+                .contains("1 run of the planner's plan: 2 passes and 1 copy a run, as the catalogue says.");
     }
 }

@@ -24,9 +24,17 @@ import java.util.Set;
  *
  * <p>{@code passed} is the evidence that checks pass ({@link Passed}): a plan may rest on a check to find a fact
  * nothing earlier claims only where this evidence covers it.
+ *
+ * <p>{@code inProcess} names the available versions that run in the caller's own process (the inventory's word): only
+ * those can share a pass ({@link Bundle}).
  */
 public record Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued, Set<Address> available,
-        String catalogueVersion, List<String> weigh, List<Passed> passed) {
+        String catalogueVersion, List<String> weigh, List<Passed> passed, Set<Address> inProcess) {
+
+    public Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued,
+            Set<Address> available, String catalogueVersion, List<String> weigh, List<Passed> passed) {
+        this(name, have, want, catalogued, available, catalogueVersion, weigh, passed, Set.of());
+    }
 
     public Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued,
             Set<Address> available, String catalogueVersion) {
@@ -41,6 +49,7 @@ public record Problem(String name, Map<String, Clause> have, Set<Clause> want, L
     public Problem {
         weigh = List.copyOf(weigh == null ? List.of() : weigh);
         passed = List.copyOf(passed == null ? List.of() : passed);
+        inProcess = Set.copyOf(inProcess == null ? Set.of() : inProcess);
         Address.of(Plan.KIND, name); // a bad name fails here
         have = Map.copyOf(have);
         want = Set.copyOf(want);

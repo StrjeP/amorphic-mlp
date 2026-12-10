@@ -115,7 +115,7 @@ public final class Composer {
         long start = System.nanoTime();
         Map<String, JsonNode> outputs = new java.util.concurrent.ConcurrentHashMap<>();
         Scope scope = new Scope(request.primary().body(), outputs, null);
-        Ran steps = runSteps(recipe, routes, scope, request.id(), true);
+        Ran steps = runSteps(recipe, routing, routes, scope, request.id(), true);
         List<Run.StepRun> ran = steps.ran();
         if (steps.failure() != null) {
             Run.Failure f = steps.failure();
@@ -178,7 +178,7 @@ public final class Composer {
             long start = System.nanoTime();
             Map<String, JsonNode> outputs = new java.util.concurrent.ConcurrentHashMap<>();
             Scope scope = new Scope(request.primary().body(), outputs, null);
-            Ran steps = runSteps(recipe, routes, scope, request.id(), false);
+            Ran steps = runSteps(recipe, routing, routes, scope, request.id(), false);
             if (steps.failure() != null) {
                 Run.Failure f = steps.failure();
                 return new Run.RecipeShadow(recipe, null, null, "step '" + f.step() + "'"
@@ -214,6 +214,61 @@ public final class Composer {
 
     private record Ran(List<Run.StepRun> ran, Run.Failure failure) {}
 
+    /** What one unit of a wave did: a step, or a bundle's parts run as one pass. */
+    private record Done(List<Run.StepRun> runs, Run.Failure failure) {
+        static Done of(String name, StepResult r) {
+            return new Done(r.run() == null ? List.of() : List.of(r.run()), r.failure());
+        }
+    }
+
+    /**
+     * A bundle's parts as one pass: each opened with its request (less the rows the part before hands on), the
+     * first reading its rows, each handing them on row by row, the last ending the pass. Each part is recorded as a
+     * call on its served leg, with the reply it gave, so topologies and departures read as they do for any step;
+     * its rows aren't compared step by step.
+     */
+    private Done runPass(Recipe recipe, List<String> names, Map<String, Fusible> fusible,
+            Map<String, Router.Route> routes, Scope scope, String causedBy) {
+        List<Recipe.Step> parts = names.stream().map(recipe::step).toList();
+        List<Envelope> requests = new ArrayList<>();
+        List<Fusible.Part> opened = new ArrayList<>();
+        long start = System.nanoTime();
+        try {
+            for (int k = 0; k < parts.size(); k++) {
+                Recipe.Step step = parts.get(k);
+                String before = k == 0 ? null : parts.get(k - 1).name();
+                ObjectNode primary = Envelope.body();
+                step.with().forEach((field, expression) -> {
+                    if (!expression.split("\\.")[0].equals(before)) {
+                        primary.set(field, eval(step, scope, expression));
+                    }
+                });
+                requests.add(Envelope.request(new Aspect(step.schema(), primary), causedBy));
+                opened.add(fusible.get(step.name()).open(primary));
+            }
+            java.util.stream.Stream<?> rows = opened.get(0).read();
+            for (int k = 0; k < opened.size() - 1; k++) {
+                rows = opened.get(k).through(rows);
+            }
+            opened.get(opened.size() - 1).end(rows);
+        } catch (CompositionException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            return new Done(List.of(), new Run.Failure(String.join(" + ", names), -1,
+                    e.getMessage() == null ? e.toString() : e.getMessage()));
+        }
+        dev.amorphic.access.Timing timing = dev.amorphic.access.Timing.of(start);
+        List<Run.StepRun> runs = new ArrayList<>();
+        for (int k = 0; k < parts.size(); k++) {
+            Recipe.Step step = parts.get(k);
+            Router.Leg served = routes.get(step.name()).served();
+            Reply reply = new Reply(Envelope.reply(requests.get(k), opened.get(k).reply()), timing);
+            Run.Call call = new Run.Call(step, -1, requests.get(k), reply, answered(served, reply), null);
+            runs.add(new Run.StepRun(step, Router.Route.of(served), body(reply), null, List.of(call)));
+        }
+        return new Done(List.copyOf(runs), null);
+    }
+
     /** Runs a wave's steps side by side: each on a thread of its own, since a step mostly waits on its call. */
     private static final Executor SIDE_BY_SIDE = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
 
@@ -221,21 +276,36 @@ public final class Composer {
      * Runs the recipe's steps wave by wave, the steps of a wave at the same time, each step's output put in the scope
      * once its wave is done. Stops after the wave where a step fails, naming the first failure in step order.
      */
-    private Ran runSteps(Recipe recipe, Map<String, Router.Route> routes, Scope scope, String causedBy,
-            boolean compare) {
+    private Ran runSteps(Recipe recipe, Router.Routing routing, Map<String, Router.Route> routes, Scope scope,
+            String causedBy, boolean compare) {
+        // A bundle whose every part can share a pass runs as one, when its last part's wave comes: by then everything
+        // any part takes from outside the bundle is done. Otherwise its parts run one by one, as usual.
+        Map<String, List<String>> passes = new java.util.HashMap<>();
+        Map<String, Fusible> fusible = new java.util.HashMap<>();
+        Set<String> inside = new java.util.HashSet<>();
+        recipe.bundles().forEach((bundle, parts) -> {
+            Map<String, Fusible> found = new java.util.HashMap<>();
+            parts.forEach(p -> routing.fusible(routes.get(p).served()).ifPresent(f -> found.put(p, f)));
+            if (found.size() == parts.size()) {
+                fusible.putAll(found);
+                passes.put(parts.get(parts.size() - 1), parts);
+                inside.addAll(parts.subList(0, parts.size() - 1));
+            }
+        });
         Map<String, Run.StepRun> done = new java.util.HashMap<>();
         Run.Failure failure = null;
         for (List<String> wave : recipe.waves()) {
-            List<StepResult> results = new ArrayList<>();
-            if (wave.size() == 1) {
-                Recipe.Step step = recipe.step(wave.get(0));
-                results.add(runStep(step, routes.get(step.name()), scope, causedBy, compare));
+            List<String> units = wave.stream().filter(n -> !inside.contains(n)).toList();
+            java.util.function.Function<String, Done> unit = name -> passes.containsKey(name)
+                    ? runPass(recipe, passes.get(name), fusible, routes, scope, causedBy)
+                    : Done.of(name, runStep(recipe.step(name), routes.get(name), scope, causedBy, compare));
+            List<Done> results = new ArrayList<>();
+            if (units.size() == 1) {
+                results.add(unit.apply(units.get(0)));
             } else {
-                List<CompletableFuture<StepResult>> running = wave.stream().map(recipe::step)
-                        .map(step -> CompletableFuture.supplyAsync(
-                                () -> runStep(step, routes.get(step.name()), scope, causedBy, compare), SIDE_BY_SIDE))
-                        .toList();
-                for (CompletableFuture<StepResult> r : running) {
+                List<CompletableFuture<Done>> running = units.stream()
+                        .map(name -> CompletableFuture.supplyAsync(() -> unit.apply(name), SIDE_BY_SIDE)).toList();
+                for (CompletableFuture<Done> r : running) {
                     try {
                         results.add(r.join());
                     } catch (java.util.concurrent.CompletionException e) {
@@ -243,13 +313,14 @@ public final class Composer {
                     }
                 }
             }
-            for (int i = 0; i < wave.size(); i++) {
-                StepResult r = results.get(i);
+            for (Done r : results) {
                 if (r.failure() != null) {
                     failure = failure == null ? r.failure() : failure;
                 } else {
-                    done.put(wave.get(i), r.run());
-                    scope.outputs().put(wave.get(i), r.run().output());
+                    for (Run.StepRun s : r.runs()) {
+                        done.put(s.step().name(), s);
+                        scope.outputs().put(s.step().name(), s.output());
+                    }
                 }
             }
             if (failure != null) {

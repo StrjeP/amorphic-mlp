@@ -45,13 +45,20 @@ public final class Evidence {
             NightlyRuns.RunRecord last = list.get(list.size() - 1);
             Map<String, Long> catalogued = new LinkedHashMap<>();
             last.steps().forEach(s -> s.catalogued().forEach((m, n) -> catalogued.merge(m, n, Long::sum)));
+            last.bundles().forEach(b -> b.catalogued().forEach((m, n) -> catalogued.merge(m, n, Long::sum)));
             Map<String, Double> measured = new LinkedHashMap<>();
             measured.put(NightlyRuns.PASSES, list.stream().mapToInt(NightlyRuns.RunRecord::passes).average().orElse(0));
             measured.put(NightlyRuns.COPIES, list.stream().mapToInt(NightlyRuns.RunRecord::copies).average().orElse(0));
             Map<String, Disagreement> disagreements = new LinkedHashMap<>();
-            list.forEach(r -> r.steps().stream().filter(s -> !s.asCatalogued()).forEach(s -> disagreements.putIfAbsent(
-                    s.step() + " " + s.passes() + " " + s.copies(),
-                    new Disagreement(s.step(), s.served(), s.passes(), s.copies(), s.catalogued()))));
+            list.forEach(r -> r.steps().stream().filter(s -> s.bundle() == null && !s.asCatalogued())
+                    .forEach(s -> disagreements.putIfAbsent(s.step() + " " + s.passes() + " " + s.copies(),
+                            new Disagreement(s.step(), s.served(), s.passes(), s.copies(), s.catalogued()))));
+            // A bundle's parts are weighed together, against what the catalogue says they cost sharing a pass.
+            list.forEach(r -> r.bundles().stream().filter(b -> !b.asCatalogued()).forEach(b -> {
+                String parts = String.join(" + ", b.parts());
+                disagreements.putIfAbsent(parts + " " + b.passes() + " " + b.copies(),
+                        new Disagreement(parts, b.bundle(), b.passes(), b.copies(), b.catalogued()));
+            }));
             recipes.add(new RecipeRuns(last.outcome(), last.plan(), list.size(), catalogued, measured,
                     List.copyOf(disagreements.values())));
         });
@@ -67,18 +74,24 @@ public final class Evidence {
         for (RecipeRuns r : recipes) {
             summary.append(r.runs()).append(r.runs() == 1 ? " run" : " runs").append(" of ")
                     .append(r.plan() == null ? r.outcome() : "the planner's plan")
-                    .append(": ").append(fmt(r.measured().get(NightlyRuns.PASSES))).append(" passes and ")
-                    .append(fmt(r.measured().get(NightlyRuns.COPIES))).append(" copies a run, ")
+                    .append(": ").append(count(r.measured().get(NightlyRuns.PASSES), "pass", "passes")).append(" and ")
+                    .append(count(r.measured().get(NightlyRuns.COPIES), "copy", "copies")).append(" a run, ")
                     .append(r.disagreements().isEmpty() ? "as the catalogue says." : "not as the catalogue says.")
                     .append(" ");
         }
         if (planned != null && planned.runs() == 0) {
             summary.append("By the catalogue the planner's plan makes ")
-                    .append(planned.catalogued().getOrDefault(NightlyRuns.PASSES, 0L)).append(" passes and ")
-                    .append(planned.catalogued().getOrDefault(NightlyRuns.COPIES, 0L)).append(" copies")
+                    .append(count(planned.catalogued().getOrDefault(NightlyRuns.PASSES, 0L), "pass", "passes"))
+                    .append(" and ")
+                    .append(count(planned.catalogued().getOrDefault(NightlyRuns.COPIES, 0L), "copy", "copies"))
                     .append("; it hasn't run yet.");
         }
         return new View(recipes, planned, summary.toString().trim());
+    }
+
+    /** "1 copy", "3 copies", "2.5 copies". */
+    private static String count(double n, String one, String many) {
+        return fmt(n) + " " + (n == 1 ? one : many);
     }
 
     private static String fmt(double d) {

@@ -5,7 +5,7 @@ set -euo pipefail
 
 ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "$ENV_DIR" rev-parse --show-toplevel)"
-RUN_DIR="$ENV_DIR/.run"
+RUN_DIR="${RUN_DIR:-$ENV_DIR/.run}"
 APP_PORT="${APP_PORT:-8200}"
 APP_URL="${APP_URL:-http://localhost:$APP_PORT}"
 DEFAULT_NIGHT="2026-12-10"
@@ -99,6 +99,9 @@ show_run() {
   fi
   echo
   jq -r '.waves[] | select(length > 1) | "Side by side: \(join(" and ")), since neither takes from the other."' <<<"$out"
+  jq -r 'def words: if length < 2 then join("") else (.[:-1] | join(", ")) + " and " + .[-1] end;
+         .bundles[] | "One pass: \(.parts | words) read the orders once, staging nothing between them."' <<<"$out" \
+    | fold -s -w 110 | sed 's/ *$//'
   jq -r 'def plural(n; one; many): "\(n) \(if n == 1 then one else many end)";
          "\(plural(.passes; "pass"; "passes")), \(plural(.copies; "copy"; "copies"))."' <<<"$out"
 }
@@ -142,14 +145,26 @@ cmd_plan() {
   local way
   for way in plan recipe; do
     if [[ "$way" == plan ]]; then echo "  The plan:"; else echo; echo "  The recipe the teams run:"; fi
+    # A bundle shows as one row with what it costs, its parts under it.
     jq -r --arg w "$way" '
+      (.[$w].bundles // []) as $bs |
       (["team", "step", "kind", "passes", "copies"] | @tsv),
-      (.[$w].steps[] | [ .owner, .step, .kind, (.cost.passes // 0), (.cost.copies // 0) ] | @tsv)
+      (.[$w].steps[] | . as $s | ($bs | map(select(.parts | index($s.step))) | first) as $b |
+        if $b == null then [ .owner, .step, .kind, (.cost.passes // 0), (.cost.copies // 0) ] | @tsv
+        else (if $b.parts[0] == .step then ([ "\($b.parts | length) teams", "one pass:", "bundle", ($b.cost.passes // 0), ($b.cost.copies // 0) ] | @tsv) else empty end),
+             ([ .owner, "  " + .step, .kind, "-", "-" ] | @tsv)
+        end)
     ' <<<"$out" | column -t -s $'\t' | sed 's/^/    /'
   done
   echo
   echo "  The plan as a graph: each step and what it takes from. Steps on one line run side by side."
   jq -r '.plan as $p | $p.waves[] | map(. as $s | "\($s) <- \(($p.feeds[$s] | if length == 0 then ["the night"] else . end) | join(" + "))") | join("    ")' <<<"$out" | sed 's/^/    /'
+  echo
+  jq -r 'def words: if length < 2 then join("") else (.[:-1] | join(", ")) + " and " + .[-1] end;
+    .plan.bundles[]? |
+    "One pass: \(.parts | words) each work a row at a time, one after another in the app, so the planner fuses them: the orders are read once and nothing is staged between them. Nobody wrote the bundle; what it needs is what its parts need from outside it (\(.requires | keys | words)), and it gives the \(.ensures | keys | words)."' <<<"$out" \
+    | fold -s -w 110 | sed 's/ *$//; s/^/  /'
+  jq -r '.plan.bundles[]? | "  It is \(.address)."' <<<"$out"
   echo
   jq -r '.summary' <<<"$out"
   echo "A check only finds what's true of the data; the plan leaves them out, since each confirms what an earlier"
@@ -164,11 +179,11 @@ cmd_evidence() {
   out="$(curl -sS "$APP_URL/evidence")" || die "the app didn't answer"
   say "What the runs did, and what the catalogue says"
   jq -r '
+    def n: tostring | sub("\\.0$"; "");
+    def cost: "\(.passes // 0 | n) \(if (.passes // 0) == 1 then "pass" else "passes" end), \(.copies // 0 | n) \(if (.copies // 0) == 1 then "copy" else "copies" end)";
     (["recipe", "runs", "catalogued", "measured"] | @tsv),
-    (.recipes[] | [ (if .plan then "the planner'"'"'s plan" else .outcome end), .runs,
-       "\(.catalogued.passes // 0) passes, \(.catalogued.copies // 0) copies",
-       "\(.measured.passes | tostring | sub("\\.0$"; "")) passes, \(.measured.copies | tostring | sub("\\.0$"; "")) copies" ] | @tsv),
-    (.planned // empty | select(.runs == 0) | [ "the planner'"'"'s plan", .runs, "\(.catalogued.passes // 0) passes, \(.catalogued.copies // 0) copies", "not run yet" ] | @tsv)
+    (.recipes[] | [ (if .plan then "the planner'"'"'s plan" else .outcome end), .runs, (.catalogued | cost), (.measured | cost) ] | @tsv),
+    (.planned // empty | select(.runs == 0) | [ "the planner'"'"'s plan", .runs, (.catalogued | cost), "not run yet" ] | @tsv)
   ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   jq -r '.recipes[].disagreements[] | "  \(.step) did \(.passes) passes and \(.copies) copies; the catalogue says \(.catalogued)."' <<<"$out"
   echo
@@ -202,8 +217,8 @@ Usage: ./demo <command>
                 needed, and show what each team's step did and cost
   explain       read the report's recipe against its steps' contracts: which checks add nothing, and who
                 made each fact true first
-  plan          the planner's plan for the report, weighed by passes then copies, beside the teams' recipe, and
-                the plan as a graph
+  plan          the planner's plan for the report, weighed by passes then copies, beside the teams' recipe, the
+                plan as a graph, and the steps it fuses into one pass
   run-plan [night]  run the planner's plan for a night (default the sample night), recorded like any run
   evidence      what the runs did, beside what the catalogue says they cost, and the plan's cost
   runs          every run recorded since up

@@ -54,6 +54,13 @@ public record Cost(Map<String, Long> measures) {
         return new Cost(m);
     }
 
+    /** Measure by measure, the larger of the two: what steps sharing one pass cost together, for now. */
+    public Cost max(Cost other) {
+        TreeMap<String, Long> m = new TreeMap<>(measures);
+        other.measures.forEach((name, n) -> m.merge(name, n, Math::max));
+        return new Cost(m);
+    }
+
     public boolean isNone() {
         return measures.isEmpty();
     }

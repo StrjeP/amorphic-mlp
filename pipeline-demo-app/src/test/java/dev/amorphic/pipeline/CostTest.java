@@ -33,7 +33,7 @@ class CostTest {
     Evidence evidence;
 
     @Test
-    void thePlannersPlanMakesHalfThePassesOfTheRecipeTheTeamsRun() {
+    void thePlannersPlanMakesAQuarterOfThePassesOfTheRecipeTheTeamsRun() {
         Planning.View view = planning.plan();
 
         assertThat(view.weigh()).containsExactly("passes", "copies");
@@ -42,10 +42,11 @@ class CostTest {
                 "reporting-sum-by-region");
         assertThat(view.plan().steps()).extracting(Planning.StepView::kind)
                 .containsOnly("transform");
-        assertThat(view.plan().cost()).isEqualTo(Map.of("passes", 4L, "copies", 3L));
+        assertThat(view.plan().cost()).isEqualTo(Map.of("passes", 2L, "copies", 1L));
         assertThat(view.recipe().cost()).isEqualTo(Map.of("passes", 8L, "copies", 3L));
         assertThat(view.cheaper()).isTrue();
-        assertThat(view.summary()).isEqualTo("The planner's plan: 4 passes and 3 copies, in 5 steps."
+        assertThat(view.summary()).isEqualTo("The planner's plan: 2 passes and 1 copy, in 5 steps, three of them in"
+                + " one pass."
                 + " The recipe the teams run: 8 passes and 3 copies, in 9 steps.");
     }
 
@@ -62,10 +63,10 @@ class CostTest {
             assertThat(r.measured()).isEqualTo(Map.of("passes", 8.0, "copies", 3.0));
             assertThat(r.disagreements()).isEmpty();
         });
-        assertThat(view.planned().catalogued()).isEqualTo(Map.of("passes", 4L, "copies", 3L));
+        assertThat(view.planned().catalogued()).isEqualTo(Map.of("passes", 2L, "copies", 1L));
         assertThat(view.planned().runs()).isZero();
         assertThat(view.summary()).isEqualTo("1 run of pkg:outcome/daily-sales-report@1.1: 8 passes and 3 copies a"
-                + " run, as the catalogue says. By the catalogue the planner's plan makes 4 passes and 3 copies;"
+                + " run, as the catalogue says. By the catalogue the planner's plan makes 2 passes and 1 copy;"
                 + " it hasn't run yet.");
     }
 }

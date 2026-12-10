@@ -103,6 +103,9 @@ public final class PlannedRecipes {
             if (s.planned() != null) {
                 step.put("planned", s.planned().toString());
             }
+            if (s.bundle() != null) {
+                step.put("bundle", s.bundle().toString());
+            }
         }
         if (recipe.result() != null) {
             ObjectNode result = body.putObject("result").put("schema", recipe.result().schema().toString());

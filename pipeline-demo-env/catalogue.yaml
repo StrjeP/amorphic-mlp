@@ -271,3 +271,26 @@ changes:
           capability: pkg:pipeline/reporting-sum-by-region
           schema: pkg:schema/orders@1.0
           with: { orders: reporting-check-duplicates.orders, night: input.night }
+
+  # Some steps work a row at a time: removing duplicates keeps the first of each order as it comes, the join adds each
+  # row's region, and the sum adds each row to its region's total. Steps like these, one after another in the one
+  # app, can share a single pass over the orders, staging nothing between them (decision 11). Each says so, and what
+  # it costs inside a pass: the pass itself, and no copy.
+  - entry: pkg:schema/fusion@1.0
+    content: { file: schemas/fusion-1.0.json }
+  - entry: pkg:model/version@1.2
+    note: "Versions may say how they share a pass over their data with others."
+    aspects:
+      placement: { schema: pkg:schema/catalogue-placement@1.0 }
+      access: { schema: pkg:schema/catalogue-access@1.0 }
+      contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      cost: { schema: pkg:schema/cost@1.0 }
+      fusion: { schema: pkg:schema/fusion@1.0 }
+  - entry: pkg:pipeline/cleaning-dedupe@1.0?lang=java
+    fusion: { over: orders, as: row-by-row, cost: { passes: 1, copies: 0 } }
+  - entry: pkg:pipeline/enrichment-join-customers@2.0?lang=java
+    fusion: { over: orders, as: row-by-row, cost: { passes: 1, copies: 0 } }
+  - entry: pkg:pipeline/reporting-sum-by-region@1.0?lang=java
+    fusion: { over: orders, as: aggregate, cost: { passes: 1, copies: 0 } }
