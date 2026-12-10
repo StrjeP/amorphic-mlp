@@ -8,6 +8,7 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.Entry;
 import dev.amorphic.composer.Composer;
+import dev.amorphic.composer.Recipe;
 import dev.amorphic.composer.Run;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
@@ -27,6 +28,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -43,6 +45,7 @@ public final class NightlyRuns {
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     private final Composer composer;
+    private final Function<Recipe, Composer> composerFor;
     private final Supplier<CatalogueCopy> catalogue;
     private final Path records;
     private final Clock clock;
@@ -50,7 +53,17 @@ public final class NightlyRuns {
 
     /** @param records where each run is appended as a JSON line, or null to keep them in memory only */
     public NightlyRuns(Composer composer, Supplier<CatalogueCopy> catalogue, Path records, Clock clock) {
+        this(composer, null, catalogue, records, clock);
+    }
+
+    /**
+     * @param composerFor a composer that runs just the recipe given, on the same steps, for a recipe that isn't in
+     *                    the catalogue (the planner's, before it is added); null if there is none
+     */
+    public NightlyRuns(Composer composer, Function<Recipe, Composer> composerFor, Supplier<CatalogueCopy> catalogue,
+            Path records, Clock clock) {
         this.composer = composer;
+        this.composerFor = composerFor;
         this.catalogue = catalogue;
         this.records = records;
         this.clock = clock;
@@ -84,12 +97,33 @@ public final class NightlyRuns {
      *
      * @param report  where the report was published, or null if the run failed
      * @param failure what stopped the run, or null
+     * @param waves   the steps by wave: the steps of a wave ran side by side
      */
     public record RunRecord(String night, String outcome, String plan, Instant at, long tookMs, String report,
-            int regions, String failure, int passes, int copies, List<StepRecord> steps) {}
+            int regions, String failure, int passes, int copies, List<StepRecord> steps, List<List<String>> waves) {
+
+        public RunRecord {
+            waves = waves == null ? List.of() : waves.stream().map(List::copyOf).toList();
+        }
+    }
 
     /** Runs the report for {@code night} and records the run, whether it delivered or failed. */
     public RunRecord run(String night) {
+        return run(night, composer, OUTCOME, null);
+    }
+
+    /**
+     * Runs {@code recipe}, one that isn't in the catalogue yet, for {@code night}, as {@code caller} (the recipe may be
+     * private to them), and records the run like any other.
+     */
+    public RunRecord run(String night, Recipe recipe, String caller) {
+        if (composerFor == null) {
+            throw new IllegalStateException("this app can only run the catalogue's recipes");
+        }
+        return run(night, composerFor.apply(recipe), recipe.address(), caller);
+    }
+
+    private RunRecord run(String night, Composer composer, Address outcome, String caller) {
         try {
             LocalDate.parse(night);
         } catch (DateTimeParseException e) {
@@ -97,7 +131,7 @@ public final class NightlyRuns {
         }
         Instant at = clock.instant();
         Envelope request = Envelope.request(new Aspect(NIGHT, Envelope.body().put("night", night)));
-        Run run = composer.run(OUTCOME, request);
+        Run run = composer.run(outcome, request, caller);
         CatalogueCopy copy = catalogue.get();
         List<StepRecord> steps = new ArrayList<>();
         for (Run.StepRun s : run.steps()) {
@@ -114,7 +148,7 @@ public final class NightlyRuns {
                 result == null ? 0 : result.path("regions").asInt(),
                 run.failure() == null ? null : "step '" + run.failure().step() + "': " + run.failure().reason(),
                 steps.stream().mapToInt(StepRecord::passes).sum(), steps.stream().mapToInt(StepRecord::copies).sum(),
-                List.copyOf(steps));
+                List.copyOf(steps), run.recipe().waves());
         record(r);
         return r;
     }

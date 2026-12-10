@@ -150,4 +150,20 @@ class CatalogueAppendTest {
         assertThat(PlannedRecipes.next(Address.parse("pkg:outcome/roll"), workshop.current().catalogue()))
                 .hasToString("pkg:outcome/roll@1.0");
     }
+
+    @Test
+    void aRecipeMayGatherItsResultFromSeveralSteps() throws IOException {
+        Files.writeString(store, Files.readString(store) + """
+                  - entry: pkg:outcome/loaf@1.4
+                    recipe:
+                      input: pkg:schema/loaf-request@1.0
+                      steps:
+                        - { name: prove, capability: pkg:amorphic/prove, schema: pkg:schema/prove-request@1.0, with: { dough: input.dough } }
+                      result: { schema: pkg:schema/loaf-result@1.0, with: { loaf: prove.dough, note: input.note } }
+                """);
+        workshop.check();
+        var recipe = workshop.current().catalogue().outcomes().getFirst();
+        assertThat(recipe.result().schema()).hasToString("pkg:schema/loaf-result@1.0");
+        assertThat(recipe.result().with()).containsEntry("loaf", "prove.dough").containsEntry("note", "input.note");
+    }
 }

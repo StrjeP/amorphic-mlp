@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Candidate;
 import dev.amorphic.addressing.Visibility;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,8 +12,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * How to reach an outcome (spec 04, section 4): an ordered list of steps. The outcome's result is the last step's
- * output. Pass 1 has one recipe per outcome version, kept in the catalogue beside the outcome.
+ * How to reach an outcome (spec 04, section 4): a list of steps, each taking from the input or from earlier steps, so
+ * the steps form a graph ({@link #feeds()}): steps that don't depend on each other may run at the same time
+ * ({@link #waves()}). The outcome's result is the last step's output, or, with {@code result}, gathered from
+ * several steps. Pass 1 has one recipe per outcome version, kept in the catalogue beside the outcome.
  *
  * @param address     the outcome, under its own kind: {@code pkg:outcome/<name>@<version>}
  * @param input       the schema of the outcome's input
@@ -21,9 +24,10 @@ import java.util.Set;
  *                    by hand. Every call a run makes is recorded with it, so evidence ties back to the plan.
  * @param visibility  who may have this recipe, and for what (stage and callers); everyone when it doesn't say. A
  *                    recipe the planner makes starts private to the planner.
+ * @param result      how the result is gathered from several steps, or null when it is the last step's output
  */
 public record Recipe(Address address, Address input, String description, List<Step> steps, Address plan,
-        Visibility visibility) implements Candidate {
+        Visibility visibility, Result result) implements Candidate {
 
     public static final String KIND = "outcome";
 
@@ -59,6 +63,37 @@ public record Recipe(Address address, Address input, String description, List<St
         public boolean fansOut() {
             return each != null;
         }
+
+        /** The earlier steps this one takes from: the heads of its expressions, other than the input and the item. */
+        public Set<String> takesFrom() {
+            Set<String> out = new java.util.TreeSet<>();
+            List<String> expressions = new ArrayList<>(with.values());
+            if (each != null) {
+                expressions.add(each);
+            }
+            if (passThrough != null) {
+                expressions.add(passThrough.when());
+                expressions.add(passThrough.equals());
+            }
+            expressions.forEach(e -> {
+                String head = e.split("\\.")[0];
+                if (!Scope.RESERVED.contains(head)) {
+                    out.add(head);
+                }
+            });
+            return out;
+        }
+    }
+
+    /**
+     * The result gathered from several steps: an object of the schema given, each field taken by an expression over
+     * the input and the steps ({@code { bread: bake.bread, salad: toss.salad }}). The composer only gathers it;
+     * it computes nothing.
+     */
+    public record Result(Address schema, Map<String, String> with) {
+        public Result {
+            with = with == null ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(with));
+        }
     }
 
     /** Items whose {@code when} equals {@code equals} need no call (both are expressions, see {@link Scope}). */
@@ -70,6 +105,11 @@ public record Recipe(Address address, Address input, String description, List<St
 
     public Recipe(Address address, Address input, String description, List<Step> steps, Address plan) {
         this(address, input, description, steps, plan, null);
+    }
+
+    public Recipe(Address address, Address input, String description, List<Step> steps, Address plan,
+            Visibility visibility) {
+        this(address, input, description, steps, plan, visibility, null);
     }
 
     public Recipe {
@@ -112,7 +152,13 @@ public record Recipe(Address address, Address input, String description, List<St
             }
             s.with().values().forEach(e -> Scope.check(e, known, s.fansOut(), where));
         }
-        if (steps.get(steps.size() - 1).fansOut()) {
+        if (result != null) {
+            String where = "the recipe for " + address + ", its result";
+            if (result.schema() == null || result.with().isEmpty()) {
+                throw new IllegalArgumentException(where + ": needs a schema and at least one field");
+            }
+            result.with().values().forEach(e -> Scope.check(e, earlier, false, where));
+        } else if (steps.get(steps.size() - 1).fansOut()) {
             throw new IllegalArgumentException("the recipe for " + address
                     + ": the last step gives the result, so it can't fan out (add a step that combines them)");
         }
@@ -126,6 +172,31 @@ public record Recipe(Address address, Address input, String description, List<St
     public Step step(String name) {
         return steps.stream().filter(s -> s.name().equals(name)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(address + " has no step '" + name + "'"));
+    }
+
+    /** Which steps each step takes from, in step order: the recipe as a graph. */
+    public Map<String, Set<String>> feeds() {
+        Map<String, Set<String>> m = new LinkedHashMap<>();
+        steps.forEach(s -> m.put(s.name(), s.takesFrom()));
+        return m;
+    }
+
+    /**
+     * The steps in waves: each wave's steps take only from the input and earlier waves, so they may run at the same
+     * time. A recipe whose every step takes from the one before has one step per wave.
+     */
+    public List<List<String>> waves() {
+        Map<String, Integer> wave = new LinkedHashMap<>();
+        List<List<String>> out = new ArrayList<>();
+        for (Step s : steps) {
+            int w = s.takesFrom().stream().mapToInt(wave::get).max().orElse(-1) + 1;
+            wave.put(s.name(), w);
+            while (out.size() <= w) {
+                out.add(new ArrayList<>());
+            }
+            out.get(w).add(s.name());
+        }
+        return out.stream().map(List::copyOf).toList();
     }
 
     /** The order of the steps by name, for messages. */

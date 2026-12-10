@@ -52,10 +52,20 @@ class PlanRecipeTest {
     }
 
     @Test
-    void theResultMustComeFromTheLastStep() {
-        assertThatThrownBy(() -> recipeFor("breakfast.yaml"))
-                .hasMessageContaining("a recipe's result is its last step's output")
-                .hasMessageContaining("it comes from an earlier step");
+    void wantsFromSeveralStepsAreGatheredAndIndependentStepsShareAWave() {
+        Recipe recipe = recipeFor("breakfast.yaml");
+
+        assertThat(recipe.result()).isNotNull();
+        assertThat(recipe.result().schema()).hasToString("pkg:schema/" + OUTCOME.name() + "-result@1.0");
+        assertThat(recipe.result().with()).isEqualTo(Map.of("bread", "bake.bread", "tea", "brew.tea"));
+        assertThat(recipe.waves()).hasSize(3);
+        assertThat(recipe.waves().get(0)).containsExactlyInAnyOrder("mix", "boil");
+        assertThat(recipe.feeds().get("brew")).containsExactly("boil");
+    }
+
+    @Test
+    void aResultFromTheLastStepIsNotGathered() {
+        assertThat(recipeFor("bread.yaml").result()).isNull();
     }
 
     @Test

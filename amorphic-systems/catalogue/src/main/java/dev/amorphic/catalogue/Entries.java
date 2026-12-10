@@ -63,7 +63,7 @@ public final class Entries {
                         if (about != null) {
                             copy(about, o, "description");
                         }
-                        copy(recipe, o, "input", "steps");
+                        copy(recipe, o, "input", "steps", "result");
                         nest(e, Aspects.VISIBILITY, o);
                         JsonNode plan = body(e, Aspects.PLAN);
                         if (plan != null) {

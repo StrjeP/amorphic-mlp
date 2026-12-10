@@ -201,3 +201,73 @@ changes:
     cost: { passes: 1, copies: 0 }
   - entry: pkg:pipeline/reporting-sum-by-region@1.0?lang=java
     cost: { passes: 1, copies: 0 }
+
+  # Graph-shaped plans (slice 3). Enrichment's join read the customer list behind its contract's back. Join 2.0 takes
+  # it as an input, from a step of Enrichment's own that picks the night's list, so the customers are a branch of the
+  # pipeline beside the orders. 1.0 is withdrawn: withdrawing is how a contract that hid an input is put right.
+  - entry: pkg:pipeline/enrichment-pick-customers
+    about: { kind: capability, description: "Picks the customer list to join the night's orders to." }
+    owner: { name: enrichment }
+  - entry: pkg:pipeline/enrichment-pick-customers@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/night@1.0
+      requires: { night: pkg:schema/date@1.0 }
+      ensures: { customers: pkg:schema/customer-rows@1.0 }
+    note: "Names the list where it landed: it reads no orders and stages nothing."
+    cost: { passes: 0, copies: 0 }
+  - entry: pkg:pipeline/enrichment-join-customers@2.0?lang=java
+    placement: { locations: [local] }
+    note: "As 1.0, but the customer list is an input of its own, not read behind the contract's back."
+    contract:
+      request: pkg:schema/orders@1.0
+      requires: { orders: pkg:schema/order-rows@1.0, customers: pkg:schema/customer-rows@1.0, night: pkg:schema/date@1.0 }
+      ensures: { orders: pkg:schema/regional-order-rows@1.0 }
+      keeps: { orders: { from: [orders], conditions: [complete, deduplicated] } }
+    cost: { passes: 1, copies: 1 }
+  - entry: pkg:pipeline/enrichment-join-customers@1.0?lang=java
+    lifecycle: { withdrawn: "Reads the customer list without its contract saying so. Replaced by 2.0, which takes it as an input." }
+
+  # The teams' recipe, as it runs once Enrichment picks the customer list: the same steps, the customers a branch of
+  # their own. Picking the customers takes only the night, so it runs beside Intake.
+  - entry: pkg:outcome/daily-sales-report@1.1
+    about: { description: "The night's sales by region, for the board." }
+    recipe:
+      input: pkg:schema/night@1.0
+      steps:
+        - name: intake
+          capability: pkg:pipeline/intake-land-orders
+          schema: pkg:schema/night@1.0
+          with: { night: input.night }
+        - name: enrichment-customers
+          capability: pkg:pipeline/enrichment-pick-customers
+          schema: pkg:schema/night@1.0
+          with: { night: input.night }
+        - name: cleaning-check
+          capability: pkg:pipeline/cleaning-check-fields
+          schema: pkg:schema/orders@1.0
+          with: { orders: intake.orders }
+        - name: cleaning-dedupe
+          capability: pkg:pipeline/cleaning-dedupe
+          schema: pkg:schema/orders@1.0
+          with: { orders: cleaning-check.orders, night: input.night }
+        - name: enrichment-check
+          capability: pkg:pipeline/enrichment-check-duplicates
+          schema: pkg:schema/orders@1.0
+          with: { orders: cleaning-dedupe.orders }
+        - name: enrichment-join
+          capability: pkg:pipeline/enrichment-join-customers@2.*
+          schema: pkg:schema/orders@1.0
+          with: { orders: enrichment-check.orders, customers: enrichment-customers.customers, night: input.night }
+        - name: reporting-check-fields
+          capability: pkg:pipeline/reporting-check-fields
+          schema: pkg:schema/orders@1.0
+          with: { orders: enrichment-join.orders }
+        - name: reporting-check-duplicates
+          capability: pkg:pipeline/reporting-check-duplicates
+          schema: pkg:schema/orders@1.0
+          with: { orders: reporting-check-fields.orders }
+        - name: reporting-sum
+          capability: pkg:pipeline/reporting-sum-by-region
+          schema: pkg:schema/orders@1.0
+          with: { orders: reporting-check-duplicates.orders, night: input.night }

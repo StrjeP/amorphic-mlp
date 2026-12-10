@@ -35,14 +35,15 @@ class ExplanationTest {
                 .containsExactly("cleaning-check", "enrichment-check", "reporting-check-fields",
                         "reporting-check-duplicates");
         assertThat(view.steps()).extracting(Explanation.StepView::kind).containsExactly(
-                "transform", "check", "transform", "check", "transform", "check", "check", "transform");
-        assertThat(view.steps().get(1).why())
+                "transform", "transform", "check", "transform", "check", "transform", "check", "check", "transform");
+        assertThat(view.summary()).startsWith("4 of 9 steps add nothing");
+        assertThat(view.steps().get(2).why())
                 .isEqualTo("intake.orders is already complete, made so by Intake's intake");
-        assertThat(view.steps().get(3).why())
+        assertThat(view.steps().get(4).why())
                 .isEqualTo("cleaning-dedupe.orders is already deduplicated, made so by Cleaning's cleaning-dedupe");
-        assertThat(view.steps().get(5).why()).isEqualTo("enrichment-join.orders is already complete, made so by"
+        assertThat(view.steps().get(6).why()).isEqualTo("enrichment-join.orders is already complete, made so by"
                 + " Intake's intake, and kept so by cleaning-dedupe and enrichment-join");
-        assertThat(view.steps().get(6).why()).isEqualTo("enrichment-join.orders is already deduplicated, made so by"
+        assertThat(view.steps().get(7).why()).isEqualTo("enrichment-join.orders is already deduplicated, made so by"
                 + " Cleaning's cleaning-dedupe, and kept so by enrichment-join");
     }
 }

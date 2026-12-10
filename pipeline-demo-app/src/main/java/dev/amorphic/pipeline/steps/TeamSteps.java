@@ -18,7 +18,8 @@ import java.util.Map;
  * reached by a local binding. The teams' code runs in one app (decision 12): a real estate would start with each
  * team's step as its own service and fold them in first, as the pricing tour's act 2 does; the demo starts after.
  *
- * <p>Also the composer's router: every step is served by the local capability its address matches. There is one
+ * <p>Also the composer's router: every step is served by the first local capability its address matches (where two
+ * versions of a name run, the higher is listed first, so a step that names no version gets it). There is one
  * routing generation, since nothing moves yet.
  */
 public final class TeamSteps implements Router {
@@ -31,19 +32,25 @@ public final class TeamSteps implements Router {
 
     public TeamSteps(Instance self, DatasetStore store) {
         Map<String, Handler> handlers = new LinkedHashMap<>();
-        handlers.put("intake-land-orders", new LandOrders(store));
-        handlers.put("cleaning-check-fields", new CheckFields(store));
-        handlers.put("cleaning-dedupe", new Dedupe(store));
-        handlers.put("enrichment-check-duplicates", new CheckDuplicates(store));
-        handlers.put("enrichment-join-customers", new JoinCustomers(store));
-        handlers.put("reporting-check-fields", new CheckFields(store));
-        handlers.put("reporting-check-duplicates", new CheckDuplicates(store));
-        handlers.put("reporting-sum-by-region", new SumByRegion(store));
+        handlers.put("intake-land-orders@1.0", new LandOrders(store));
+        handlers.put("cleaning-check-fields@1.0", new CheckFields(store));
+        handlers.put("cleaning-dedupe@1.0", new Dedupe(store));
+        handlers.put("enrichment-check-duplicates@1.0", new CheckDuplicates(store));
+        handlers.put("enrichment-pick-customers@1.0", new PickCustomers(store));
+        handlers.put("enrichment-join-customers@2.0", new JoinCustomers(store));
+        handlers.put("enrichment-join-customers@1.0", new JoinCustomers(store));
+        handlers.put("reporting-check-fields@1.0", new CheckFields(store));
+        handlers.put("reporting-check-duplicates@1.0", new CheckDuplicates(store));
+        handlers.put("reporting-sum-by-region@1.0", new SumByRegion(store));
         this.locals = handlers.entrySet().stream().map(e -> local(self, e.getKey(), e.getValue())).toList();
     }
 
-    private static Local local(Instance self, String name, Handler handler) {
-        Address address = Address.parse("pkg:" + KIND + "/" + name + "@1.0?lang=java");
+    /** {@code nameAndVersion} is {@code <name>@<version>}; where two versions of a name run, the higher is listed first. */
+    private static Local local(Instance self, String nameAndVersion, Handler handler) {
+        Address address = Address.parse("pkg:" + KIND + "/" + nameAndVersion + "?lang=java");
+        // Each part has an identity of its own: a second major of a name is a part of its own.
+        String major = address.version().orElseThrow().toString().split("\\.")[0];
+        String name = major.equals("1") ? address.name() : address.name() + "-" + major;
         InstanceRef part = InstanceRef.of(Instance.part(self, name, address));
         return new Local(address, new Router.Leg("champion", address, "local", null, part, false,
                 new LocalBinding(handler)));

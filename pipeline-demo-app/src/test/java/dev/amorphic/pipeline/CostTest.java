@@ -37,15 +37,16 @@ class CostTest {
         Planning.View view = planning.plan();
 
         assertThat(view.weigh()).containsExactly("passes", "copies");
-        assertThat(view.plan().steps()).extracting(Planning.StepView::owner)
-                .containsExactly("intake", "cleaning", "enrichment", "reporting");
+        assertThat(view.plan().steps()).extracting(Planning.StepView::step).containsExactlyInAnyOrder(
+                "intake-land-orders", "enrichment-pick-customers", "cleaning-dedupe", "enrichment-join-customers",
+                "reporting-sum-by-region");
         assertThat(view.plan().steps()).extracting(Planning.StepView::kind)
                 .containsOnly("transform");
         assertThat(view.plan().cost()).isEqualTo(Map.of("passes", 4L, "copies", 3L));
         assertThat(view.recipe().cost()).isEqualTo(Map.of("passes", 8L, "copies", 3L));
         assertThat(view.cheaper()).isTrue();
-        assertThat(view.summary()).isEqualTo("The planner's plan: 4 passes and 3 copies, in 4 steps."
-                + " The recipe the teams run: 8 passes and 3 copies, in 8 steps.");
+        assertThat(view.summary()).isEqualTo("The planner's plan: 4 passes and 3 copies, in 5 steps."
+                + " The recipe the teams run: 8 passes and 3 copies, in 9 steps.");
     }
 
     @Test
@@ -55,7 +56,7 @@ class CostTest {
 
         Evidence.View view = evidence.view();
         assertThat(view.recipes()).singleElement().satisfies(r -> {
-            assertThat(r.outcome()).isEqualTo("pkg:outcome/daily-sales-report@1.0");
+            assertThat(r.outcome()).isEqualTo("pkg:outcome/daily-sales-report@1.1");
             assertThat(r.runs()).isEqualTo(1);
             assertThat(r.catalogued()).isEqualTo(Map.of("passes", 8L, "copies", 3L));
             assertThat(r.measured()).isEqualTo(Map.of("passes", 8.0, "copies", 3.0));
@@ -63,8 +64,8 @@ class CostTest {
         });
         assertThat(view.planned().catalogued()).isEqualTo(Map.of("passes", 4L, "copies", 3L));
         assertThat(view.planned().runs()).isZero();
-        assertThat(view.summary()).isEqualTo("1 run of pkg:outcome/daily-sales-report@1.0: 8 passes and 3 copies a"
-                + " run, as the catalogue says. The planner's plan would make 4 passes and 3 copies by the catalogue;"
+        assertThat(view.summary()).isEqualTo("1 run of pkg:outcome/daily-sales-report@1.1: 8 passes and 3 copies a"
+                + " run, as the catalogue says. By the catalogue the planner's plan makes 4 passes and 3 copies;"
                 + " it hasn't run yet.");
     }
 }

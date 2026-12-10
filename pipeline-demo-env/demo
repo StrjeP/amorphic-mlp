@@ -57,8 +57,29 @@ cmd_run() {
   if jq -e '.error' <<<"$out" >/dev/null; then
     die "$(jq -r '.error' <<<"$out")"
   fi
-  say "Night $night: the daily sales report, by the pipeline the teams run today"
-  echo "Recipe $(jq -r '.outcome' <<<"$out"), written by hand: each team's steps, one after another."
+  show_run "$out" "Night $night: the daily sales report, by the pipeline the teams run today" \
+    "Recipe $(jq -r '.outcome' <<<"$out"), written by hand: each team's steps, the orders and the customers."
+}
+
+# Runs the planner's recipe for a night (the plan from ./demo plan), recorded like any other run.
+cmd_run_plan() {
+  need jq
+  local night="${1:-$DEFAULT_NIGHT}"
+  app_up || cmd_up
+  local out
+  out="$(curl -sS -X POST "$APP_URL/plan/runs?night=$night")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  show_run "$out" "Night $night: the daily sales report, by the planner's plan" \
+    "Recipe $(jq -r '.outcome' <<<"$out"), made from $(jq -r '.plan' <<<"$out"), private to the planner."
+}
+
+# Prints a run: its steps, what ran side by side, the report and what it cost.
+show_run() {
+  local out="$1"
+  say "$2"
+  echo "$3"
   echo
   jq -r '
     def plural(n; one; many): "\(n) \(if n == 1 then one else many end)";
@@ -77,6 +98,7 @@ cmd_run() {
     column -t -s, "$RUN_DIR/records/store/$report" | sed 's/^/  /'
   fi
   echo
+  jq -r '.waves[] | select(length > 1) | "Side by side: \(join(" and ")), since neither takes from the other."' <<<"$out"
   jq -r 'def plural(n; one; many): "\(n) \(if n == 1 then one else many end)";
          "\(plural(.passes; "pass"; "passes")), \(plural(.copies; "copy"; "copies"))."' <<<"$out"
 }
@@ -126,6 +148,9 @@ cmd_plan() {
     ' <<<"$out" | column -t -s $'\t' | sed 's/^/    /'
   done
   echo
+  echo "  The plan as a graph: each step and what it takes from. Steps on one line run side by side."
+  jq -r '.plan as $p | $p.waves[] | map(. as $s | "\($s) <- \(($p.feeds[$s] | if length == 0 then ["the night"] else . end) | join(" + "))") | join("    ")' <<<"$out" | sed 's/^/    /'
+  echo
   jq -r '.summary' <<<"$out"
   echo "A check only finds what's true of the data; the plan leaves them out, since each confirms what an earlier"
   echo "step already makes so, and none can stand in for a step that makes it so without evidence that it passes."
@@ -140,10 +165,10 @@ cmd_evidence() {
   say "What the runs did, and what the catalogue says"
   jq -r '
     (["recipe", "runs", "catalogued", "measured"] | @tsv),
-    (.recipes[] | [ .outcome, .runs,
+    (.recipes[] | [ (if .plan then "the planner'"'"'s plan" else .outcome end), .runs,
        "\(.catalogued.passes // 0) passes, \(.catalogued.copies // 0) copies",
        "\(.measured.passes | tostring | sub("\\.0$"; "")) passes, \(.measured.copies | tostring | sub("\\.0$"; "")) copies" ] | @tsv),
-    (.planned // empty | [ "the plan", .runs, "\(.catalogued.passes // 0) passes, \(.catalogued.copies // 0) copies", "not run yet" ] | @tsv)
+    (.planned // empty | select(.runs == 0) | [ "the planner'"'"'s plan", .runs, "\(.catalogued.passes // 0) passes, \(.catalogued.copies // 0) copies", "not run yet" ] | @tsv)
   ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   jq -r '.recipes[].disagreements[] | "  \(.step) did \(.passes) passes and \(.copies) copies; the catalogue says \(.catalogued)."' <<<"$out"
   echo
@@ -177,7 +202,9 @@ Usage: ./demo <command>
                 needed, and show what each team's step did and cost
   explain       read the report's recipe against its steps' contracts: which checks add nothing, and who
                 made each fact true first
-  plan          the planner's plan for the report, weighed by passes then copies, beside the teams' recipe
+  plan          the planner's plan for the report, weighed by passes then copies, beside the teams' recipe, and
+                the plan as a graph
+  run-plan [night]  run the planner's plan for a night (default the sample night), recorded like any run
   evidence      what the runs did, beside what the catalogue says they cost, and the plan's cost
   runs          every run recorded since up
   down          stop the app and remove what it wrote (.run/)
@@ -189,6 +216,7 @@ cmd="${1:-help}"
 case "$cmd" in
   up)    cmd_up ;;
   run)   cmd_run "$@" ;;
+  run-plan) cmd_run_plan "$@" ;;
   explain) cmd_explain ;;
   plan)  cmd_plan ;;
   evidence) cmd_evidence ;;

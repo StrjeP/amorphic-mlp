@@ -31,8 +31,9 @@ import java.util.function.Supplier;
  * <ol>
  *   <li>Finds the outcome's recipe, by best match among the recipes it is given (spec 01).</li>
  *   <li>Chooses every step's route once, from one snapshot of the routing (section 5).</li>
- *   <li>Runs the steps in order, one {@code invoke} per call, each caused by the outcome request (section 6). A
- *       compared leg is called in the background with the same request.</li>
+ *   <li>Runs the steps wave by wave ({@link Recipe#waves()}): steps that don't take from each other run at the same
+ *       time. One {@code invoke} per call, each caused by the outcome request (section 6). A compared leg is called
+ *       in the background with the same request.</li>
  *   <li>Once every comparison is in, finishes the plan on the compared answers to give the shadow result (section
  *       8), and records the plan's topology and every call (section 7).</li>
  * </ol>
@@ -112,25 +113,18 @@ public final class Composer {
         }
 
         long start = System.nanoTime();
-        Map<String, JsonNode> outputs = new LinkedHashMap<>();
+        Map<String, JsonNode> outputs = new java.util.concurrent.ConcurrentHashMap<>();
         Scope scope = new Scope(request.primary().body(), outputs, null);
-        List<Run.StepRun> ran = new ArrayList<>();
-        for (Recipe.Step step : recipe.steps()) {
-            StepResult r = runStep(step, routes.get(step.name()), scope, request.id(), true);
-            if (r.failure() != null) {
-                Run.Failure f = r.failure();
-                Envelope error = Envelope.error(request, "step '" + f.step() + "'"
-                        + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason());
-                return new Run(request, recipe, routing.generation(), error, f, List.copyOf(ran),
-                        CompletableFuture.completedFuture(new Run.Completed(null, null, null, List.of())), since(start));
-            }
-            ran.add(r.run());
-            outputs.put(step.name(), r.run().output());
+        Ran steps = runSteps(recipe, routes, scope, request.id(), true);
+        List<Run.StepRun> ran = steps.ran();
+        if (steps.failure() != null) {
+            Run.Failure f = steps.failure();
+            Envelope error = Envelope.error(request, "step '" + f.step() + "'"
+                    + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason());
+            return new Run(request, recipe, routing.generation(), error, f, ran,
+                    CompletableFuture.completedFuture(new Run.Completed(null, null, null, List.of())), since(start));
         }
-
-        Run.StepRun last = ran.get(ran.size() - 1);
-        Envelope reply = Envelope.reply(request, new Aspect(last.calls().get(0).reply().envelope().primary().schema(),
-                last.output()));
+        Envelope reply = Envelope.reply(request, result(recipe, ran, scope));
         List<CompletableFuture<?>> pending = new ArrayList<>(ran.stream().flatMap(s -> s.calls().stream())
                 .map(Run.Call::compared).filter(Objects::nonNull).toList());
         Run run = new Run(request, recipe, routing.generation(), reply, null, List.copyOf(ran), new CompletableFuture<>(),
@@ -182,27 +176,20 @@ public final class Composer {
                 routes.put(step.name(), new Router.Route(checked(step, routing.route(step)).served(), null));
             }
             long start = System.nanoTime();
-            Map<String, JsonNode> outputs = new LinkedHashMap<>();
+            Map<String, JsonNode> outputs = new java.util.concurrent.ConcurrentHashMap<>();
             Scope scope = new Scope(request.primary().body(), outputs, null);
-            List<Run.StepRun> ran = new ArrayList<>();
-            for (Recipe.Step step : recipe.steps()) {
-                StepResult r = runStep(step, routes.get(step.name()), scope, request.id(), false);
-                if (r.failure() != null) {
-                    Run.Failure f = r.failure();
-                    return new Run.RecipeShadow(recipe, null, null, "step '" + f.step() + "'"
-                            + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason(), null);
-                }
-                ran.add(r.run());
-                outputs.put(step.name(), r.run().output());
+            Ran steps = runSteps(recipe, routes, scope, request.id(), false);
+            if (steps.failure() != null) {
+                Run.Failure f = steps.failure();
+                return new Run.RecipeShadow(recipe, null, null, "step '" + f.step() + "'"
+                        + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason(), null);
             }
-            Run.StepRun last = ran.get(ran.size() - 1);
-            Envelope reply = Envelope.reply(request, new Aspect(
-                    last.calls().get(0).reply().envelope().primary().schema(), last.output()));
-            Run run = new Run(request, recipe, routing.generation(), reply, null, List.copyOf(ran),
+            Envelope reply = Envelope.reply(request, result(recipe, steps.ran(), scope));
+            Run run = new Run(request, recipe, routing.generation(), reply, null, steps.ran(),
                     new CompletableFuture<>(), since(start));
             Run.Completed completed = new Run.Completed(record(run, List.of()), null, null, List.of(), departures(run));
             run.completed().complete(completed);
-            return new Run.RecipeShadow(recipe, run, last.output(), null, completed);
+            return new Run.RecipeShadow(recipe, run, reply.primary().body(), null, completed);
         } catch (RuntimeException e) {
             return new Run.RecipeShadow(recipe, null, null, e.getMessage(), null);
         }
@@ -224,6 +211,81 @@ public final class Composer {
     }
 
     private record StepResult(Run.StepRun run, Run.Failure failure) {}
+
+    private record Ran(List<Run.StepRun> ran, Run.Failure failure) {}
+
+    /** Runs a wave's steps side by side: each on a thread of its own, since a step mostly waits on its call. */
+    private static final Executor SIDE_BY_SIDE = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+
+    /**
+     * Runs the recipe's steps wave by wave, the steps of a wave at the same time, each step's output put in the scope
+     * once its wave is done. Stops after the wave where a step fails, naming the first failure in step order.
+     */
+    private Ran runSteps(Recipe recipe, Map<String, Router.Route> routes, Scope scope, String causedBy,
+            boolean compare) {
+        Map<String, Run.StepRun> done = new java.util.HashMap<>();
+        Run.Failure failure = null;
+        for (List<String> wave : recipe.waves()) {
+            List<StepResult> results = new ArrayList<>();
+            if (wave.size() == 1) {
+                Recipe.Step step = recipe.step(wave.get(0));
+                results.add(runStep(step, routes.get(step.name()), scope, causedBy, compare));
+            } else {
+                List<CompletableFuture<StepResult>> running = wave.stream().map(recipe::step)
+                        .map(step -> CompletableFuture.supplyAsync(
+                                () -> runStep(step, routes.get(step.name()), scope, causedBy, compare), SIDE_BY_SIDE))
+                        .toList();
+                for (CompletableFuture<StepResult> r : running) {
+                    try {
+                        results.add(r.join());
+                    } catch (java.util.concurrent.CompletionException e) {
+                        throw e.getCause() instanceof RuntimeException re ? re : e;
+                    }
+                }
+            }
+            for (int i = 0; i < wave.size(); i++) {
+                StepResult r = results.get(i);
+                if (r.failure() != null) {
+                    failure = failure == null ? r.failure() : failure;
+                } else {
+                    done.put(wave.get(i), r.run());
+                    scope.outputs().put(wave.get(i), r.run().output());
+                }
+            }
+            if (failure != null) {
+                break;
+            }
+        }
+        List<Run.StepRun> ran = recipe.steps().stream().map(s -> done.get(s.name())).filter(Objects::nonNull).toList();
+        return new Ran(ran, failure);
+    }
+
+    /**
+     * The outcome's result: the last step's output, under the schema it replied with; or, where the recipe gathers it
+     * ({@link Recipe#result()}), an object of the result's schema, each field taken from where the recipe says.
+     */
+    private static Aspect result(Recipe recipe, List<Run.StepRun> ran, Scope scope) {
+        if (recipe.result() == null) {
+            Run.StepRun last = ran.get(ran.size() - 1);
+            return new Aspect(last.calls().get(0).reply().envelope().primary().schema(), last.output());
+        }
+        return new Aspect(recipe.result().schema(), gather(recipe, scope));
+    }
+
+    private static JsonNode gather(Recipe recipe, Scope scope) {
+        if (recipe.result() == null) {
+            return scope.outputs().get(recipe.steps().get(recipe.steps().size() - 1).name());
+        }
+        ObjectNode out = Envelope.body();
+        recipe.result().with().forEach((field, expression) -> {
+            try {
+                out.set(field, scope.eval(expression));
+            } catch (IllegalArgumentException e) {
+                throw new CompositionException("the result of " + recipe.address() + ": " + e.getMessage(), e);
+            }
+        });
+        return out;
+    }
 
     private StepResult runStep(Recipe.Step step, Router.Route route, Scope scope, String causedBy, boolean compare) {
         List<Run.Call> calls = new ArrayList<>();
@@ -350,7 +412,14 @@ public final class Composer {
             }
             shadow.put(s.step().name(), out);
         }
-        JsonNode result = active && error == null ? shadow.get(run.recipe().steps().get(run.recipe().steps().size() - 1).name()) : null;
+        JsonNode result = null;
+        if (active && error == null) {
+            try {
+                result = gather(run.recipe(), scope);
+            } catch (CompositionException e) {
+                error = e.getMessage();
+            }
+        }
         Address topology = record(run, shadowCalls);
         return new Run.Completed(topology, result, active ? error : null, List.copyOf(shadowCalls), departures(run));
     }

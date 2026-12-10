@@ -245,6 +245,14 @@ Built for the data pipeline demo's slice 2 (decisions 13 and 17, amended).
 - **Facts are claimed or found.** A check passes its data through or stops the run, so what it ensures is found: true on runs where it passes. A transform, or an `update` (the same dataset passed through, changed: washing a pan), claims what it ensures: true on every run. `Datasets.Origin.found` says which, and `Applied.found` lists what a check found that nothing earlier claimed.
 - **A plan rests on a check finding something only with evidence** (`Passed`: the check passed on data holding a clause; `Problem.passed`). Otherwise a cheap check could stand in for the step that makes the fact true, and the plan would stop on any data not already that way. `Plan.faults` names such a step. Where a fact is claimed upstream, the check is redundant at plan time (`Replay` says so) and its run-time evidence is that the claim was kept.
 
+## Plans as graphs (10 December 2026)
+
+Built for the data pipeline demo's slice 3. A plan was always a graph in its datasets (`Plan.with`); its recipe now shows it and runs it so.
+
+- **A recipe knows which step takes from which** (`Recipe.feeds()`, from each step's expressions) and groups its steps in **waves** (`Recipe.waves()`): a wave's steps take only from the input and earlier waves. The composer runs each wave's steps side by side; a run records its waves.
+- **A result may be gathered from several steps** (`Recipe.Result`: a schema and a field expression per field). `PlanRecipe` gathers the wants when the last step doesn't hold them all, each from the latest dataset holding it, under `pkg:schema/<outcome>-result@1.0`, so a plan whose wants end on separate branches (breakfast: bread and tea) is a recipe.
+- The plan stays a sequence: the search doesn't change, and the plan's address doesn't either.
+
 ## Later
 
 - Costs (iteration 2): built (above), from catalogued costs. Still to come: an estimate of what's left, observed costs, and `Passed` evidence drawn from runs. Then composed actions (iteration 3).
