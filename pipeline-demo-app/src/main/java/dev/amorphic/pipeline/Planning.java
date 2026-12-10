@@ -1,11 +1,14 @@
 package dev.amorphic.pipeline;
 
+import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.CatalogueCopy;
+import dev.amorphic.catalogue.PlannedRecipes;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.planner.Action;
 import dev.amorphic.planner.Cost;
 import dev.amorphic.planner.Plan;
+import dev.amorphic.planner.PlanRecipe;
 import dev.amorphic.planner.PlanResult;
 import dev.amorphic.planner.Planner;
 import dev.amorphic.planner.Problem;
@@ -13,30 +16,38 @@ import dev.amorphic.planner.Replay;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * What the planner makes of the report (slice 2): the cheapest plan by the catalogue's costs, weighed in the order
- * {@code problems.yaml} names (passes, then copies), beside what the recipe the teams run costs by the same measure.
- * Planning only: nothing is added to the catalogue or run.
+ * What the planner makes of the report: the cheapest plan by the catalogue's costs, weighed in the order
+ * {@code problems.yaml} names (passes, then copies, slice 2), beside what the recipe the teams run costs by the same
+ * measure; each as a graph, which step takes from which, and the waves of steps that run side by side (slice 3).
+ * The plan's recipe can be run ({@link #run}); nothing is added to the catalogue.
  */
 public final class Planning {
 
     private final Composer composer;
     private final CatalogueCopy catalogue;
     private final Problems problems;
+    private final NightlyRuns runs;
 
-    public Planning(Composer composer, CatalogueCopy catalogue, Problems problems) {
+    public Planning(Composer composer, CatalogueCopy catalogue, Problems problems, NightlyRuns runs) {
         this.composer = composer;
         this.catalogue = catalogue;
         this.problems = problems;
+        this.runs = runs;
     }
 
     /** One step: its name, its team, the version it runs, whether it checks or transforms, and its cost. */
     public record StepView(String step, String owner, String action, String kind, Map<String, Long> cost) {}
 
-    /** A way to the report, planned or written by hand: its address, its steps and what they cost in all. */
-    public record Way(String address, List<StepView> steps, Map<String, Long> cost) {}
+    /**
+     * A way to the report, planned or written by hand: its address, its steps, what they cost in all, which steps each
+     * step takes from ({@code feeds}), and the steps in waves, each wave's steps running side by side.
+     */
+    public record Way(String address, List<StepView> steps, Map<String, Long> cost, Map<String, Set<String>> feeds,
+            List<List<String>> waves) {}
 
     /**
      * @param weigh    the costs that matter, in order
@@ -55,7 +66,8 @@ public final class Planning {
         Replay replay = Replay.of(recipe, spec.have(), catalogue.catalogue().actions());
         List<StepView> recipeSteps = new ArrayList<>();
         replay.steps().forEach(s -> recipeSteps.add(step(s.name(), s.action())));
-        Way current = new Way(recipe.address().toString(), recipeSteps, replay.cost().measures());
+        Way current = new Way(recipe.address().toString(), recipeSteps, replay.cost().measures(), recipe.feeds(),
+                recipe.waves());
 
         PlanResult result = Planner.plan(problem);
         if (result instanceof PlanResult.NoPlan none) {
@@ -67,12 +79,30 @@ public final class Planning {
         for (int i = 0; i < plan.steps().size(); i++) {
             planSteps.add(step(plan.names().get(i), plan.steps().get(i)));
         }
-        Way planned = new Way(plan.address().toString(), planSteps, plan.cost().measures());
+        Recipe planRecipe = recipe(recipe, problem, plan);
+        Way planned = new Way(plan.address().toString(), planSteps, plan.cost().measures(), planRecipe.feeds(),
+                planRecipe.waves());
         boolean cheaper = Cost.weighed(spec.weigh()).compare(plan.cost(), replay.cost()) < 0;
         return new View(spec.name(), spec.weigh(), planned, null, current, cheaper,
                 "The planner's plan: " + words(plan.cost(), spec.weigh()) + ", in " + planSteps.size()
                         + " steps. The recipe the teams run: " + words(replay.cost(), spec.weigh()) + ", in "
                         + recipeSteps.size() + " steps.");
+    }
+
+    /** Runs the plan's recipe for {@code night}, as the planner (the recipe is private to it), and records the run. */
+    public NightlyRuns.RunRecord run(String night) {
+        Recipe recipe = composer.recipe(NightlyRuns.OUTCOME);
+        Problem problem = problems.get(recipe.name()).over(catalogue);
+        if (!(Planner.plan(problem) instanceof PlanResult.Found found)) {
+            throw new IllegalArgumentException("the planner found no way to the report");
+        }
+        return runs.run(night, recipe(recipe, problem, found.plan()), PlanRecipe.PLANNER);
+    }
+
+    /** The plan as a recipe for the outcome's next version, private to the planner. */
+    private Recipe recipe(Recipe current, Problem problem, Plan plan) {
+        Address next = PlannedRecipes.next(Address.of(current.address().kind(), current.name()), catalogue.catalogue());
+        return PlanRecipe.of(next, current.input(), current.description(), problem, plan);
     }
 
     private StepView step(String name, Action action) {

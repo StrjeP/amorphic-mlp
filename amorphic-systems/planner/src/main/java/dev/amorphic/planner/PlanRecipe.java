@@ -16,8 +16,11 @@ import java.util.Map;
  * chose otherwise, that is the latest dataset that satisfies the field, so a step gets the most worked-on value
  * (proved dough rather than the dough it was proved from).
  *
- * <p>A recipe's result is its last step's output, so every want must be ensured by the last step. The recipe names the
- * plan's address, so every call it makes is recorded with the plan it came from.
+ * <p>A recipe's result is its last step's output when the last step ensures every want. Otherwise the result is
+ * gathered ({@link Recipe.Result}): one field per want, taken from the latest dataset that holds it, under the schema
+ * {@code pkg:schema/<outcome>-result@1.0}. The recipe's steps form a graph, as the plan's datasets do, so steps that
+ * don't take from each other run at the same time. The recipe names the plan's address, so every call it makes is
+ * recorded with the plan it came from.
  *
  * <p>A recipe made from a plan starts private to the planner ({@link #PLANNER}): no other caller can have it until
  * its visibility is widened, each step earned by evidence and approved.
@@ -58,18 +61,25 @@ public final class PlanRecipe {
                     action.address()));
         }
 
-        // The result is the last step's output: what it ensured, on the datasets it gave back.
+        // The result is the last step's output, if that holds every want: what it ensured, on the datasets it gave back.
         int lastIndex = plan.steps().size() - 1;
         Action last = plan.steps().get(lastIndex);
         Datasets held = plan.held();
         List<Clause> outputs = new ArrayList<>();
         last.contract().ensures().keySet().forEach(field -> held.get(last.contract().passesThrough()
                 ? plan.with().get(lastIndex).get(field) : names.get(lastIndex) + "." + field).ifPresent(outputs::add));
-        List<Clause> notInResult = Facts.of(outputs).unsatisfied(problem.want());
-        if (!notInResult.isEmpty()) {
-            throw new IllegalArgumentException("a recipe's result is its last step's output, but " + last
-                    + " doesn't ensure " + Facts.text(notInResult) + " (it comes from an earlier step)");
+        Recipe.Result result = null;
+        if (!Facts.of(outputs).unsatisfied(problem.want()).isEmpty()) {
+            // Gathered instead: each want from the latest dataset holding it, named by its field.
+            Map<String, String> gather = new java.util.TreeMap<>();
+            for (Clause want : problem.want().stream().sorted(java.util.Comparator.comparing(Clause::toString))
+                    .toList()) {
+                String source = held.candidates(want).get(0);
+                String field = source.substring(source.indexOf('.') + 1);
+                gather.put(gather.containsKey(field) ? source.replace('.', '-') : field, source);
+            }
+            result = new Recipe.Result(Address.of("schema", outcome.name() + "-result").at("1.0"), gather);
         }
-        return new Recipe(outcome, input, description, steps, plan.address(), Visibility.privateTo(PLANNER));
+        return new Recipe(outcome, input, description, steps, plan.address(), Visibility.privateTo(PLANNER), result);
     }
 }

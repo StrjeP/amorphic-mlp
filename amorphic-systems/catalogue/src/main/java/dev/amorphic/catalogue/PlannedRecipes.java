@@ -64,7 +64,7 @@ public final class PlannedRecipes {
     }
 
     /** The next minor version of {@code outcome} after the highest in {@code seen}; 1.0 if there is none. */
-    static Address next(Address outcome, Catalogue seen) {
+    public static Address next(Address outcome, Catalogue seen) {
         Version highest = null;
         for (Recipe r : seen.outcomes()) {
             if (r.address().kind().equals(outcome.kind()) && r.address().name().equals(outcome.name())) {
@@ -103,6 +103,11 @@ public final class PlannedRecipes {
             if (s.planned() != null) {
                 step.put("planned", s.planned().toString());
             }
+        }
+        if (recipe.result() != null) {
+            ObjectNode result = body.putObject("result").put("schema", recipe.result().schema().toString());
+            ObjectNode with = result.putObject("with");
+            recipe.result().with().forEach(with::put);
         }
         aspects.put(Aspects.RECIPE, body);
         Visibility v = recipe.visibility();

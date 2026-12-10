@@ -7,7 +7,10 @@ import dev.amorphic.pipeline.data.Table;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Enrichment: joins each order to its customer's region, and stages the result. */
+/**
+ * Enrichment: joins each order to its customer's region, and stages the result. Version 2.0 is given the customer
+ * list ({@code customers}); 1.0, withdrawn, read it without its contract saying so.
+ */
 final class JoinCustomers extends TeamStep {
 
     static final String UNKNOWN = "Unknown";
@@ -20,7 +23,9 @@ final class JoinCustomers extends TeamStep {
     Work run(JsonNode request, ObjectNode reply) {
         String ref = text(request, "orders");
         String night = text(request, "night");
-        Table customers = store.reference("customers.csv");
+        // 1.0 read the list behind its contract's back; 2.0 is given it.
+        Table customers = store.reference(request.hasNonNull("customers") ? text(request, "customers")
+                : PickCustomers.LIST);
         int cid = customers.column("customer_id");
         int region = customers.column("region");
         Map<String, String> regions = new HashMap<>();

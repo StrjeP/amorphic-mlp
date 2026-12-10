@@ -65,16 +65,18 @@ public final class Evidence {
             summary.append("No runs yet.");
         }
         for (RecipeRuns r : recipes) {
-            summary.append(r.runs()).append(r.runs() == 1 ? " run" : " runs").append(" of ").append(r.outcome())
+            summary.append(r.runs()).append(r.runs() == 1 ? " run" : " runs").append(" of ")
+                    .append(r.plan() == null ? r.outcome() : "the planner's plan")
                     .append(": ").append(fmt(r.measured().get(NightlyRuns.PASSES))).append(" passes and ")
                     .append(fmt(r.measured().get(NightlyRuns.COPIES))).append(" copies a run, ")
                     .append(r.disagreements().isEmpty() ? "as the catalogue says." : "not as the catalogue says.")
                     .append(" ");
         }
-        if (planned != null) {
-            summary.append("The planner's plan would make ").append(planned.catalogued().getOrDefault(NightlyRuns.PASSES, 0L))
-                    .append(" passes and ").append(planned.catalogued().getOrDefault(NightlyRuns.COPIES, 0L))
-                    .append(" copies by the catalogue").append(planned.runs() == 0 ? "; it hasn't run yet." : ".");
+        if (planned != null && planned.runs() == 0) {
+            summary.append("By the catalogue the planner's plan makes ")
+                    .append(planned.catalogued().getOrDefault(NightlyRuns.PASSES, 0L)).append(" passes and ")
+                    .append(planned.catalogued().getOrDefault(NightlyRuns.COPIES, 0L)).append(" copies")
+                    .append("; it hasn't run yet.");
         }
         return new View(recipes, planned, summary.toString().trim());
     }

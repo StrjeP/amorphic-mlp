@@ -43,12 +43,15 @@ class NightlyRunsTest {
         NightlyRuns.RunRecord run = runs.run(NIGHT);
 
         assertThat(run.failure()).isNull();
-        assertThat(run.outcome()).isEqualTo("pkg:outcome/daily-sales-report@1.0");
+        assertThat(run.outcome()).isEqualTo("pkg:outcome/daily-sales-report@1.1");
         assertThat(run.plan()).as("written by hand, not planned").isNull();
         assertThat(run.passes()).isEqualTo(8);
         assertThat(run.copies()).isEqualTo(3);
         assertThat(run.steps()).extracting(NightlyRuns.StepRecord::owner).containsExactly(
-                "intake", "cleaning", "cleaning", "enrichment", "enrichment", "reporting", "reporting", "reporting");
+                "intake", "enrichment", "cleaning", "cleaning", "enrichment", "enrichment", "reporting", "reporting",
+                "reporting");
+        assertThat(run.waves().get(0)).as("the customers are picked beside the orders landing")
+                .containsExactly("intake", "enrichment-customers");
         assertThat(run.steps()).filteredOn(s -> s.copies() == 1).extracting(NightlyRuns.StepRecord::staged)
                 .containsExactly("staging/intake/2026-12-10/orders.csv", "staging/cleaning/2026-12-10/orders.csv",
                         "staging/enrichment/2026-12-10/orders.csv");
@@ -80,7 +83,8 @@ class NightlyRunsTest {
         assertThat(reported).isEqualTo(expected);
         assertThat(run.regions()).isEqualTo(expected.size());
 
-        NightlyRuns.StepRecord dedupe = run.steps().get(2);
+        NightlyRuns.StepRecord dedupe = run.steps().stream().filter(s -> s.step().equals("cleaning-dedupe"))
+                .findFirst().orElseThrow();
         assertThat(dedupe.rowsRead() - dedupe.rowsWritten()).as("the re-sent orders removed").isEqualTo(60);
     }
 

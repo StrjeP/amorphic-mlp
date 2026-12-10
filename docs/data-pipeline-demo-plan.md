@@ -1,6 +1,6 @@
 # Data Pipeline Demo — Plan
 
-**Status: building.** Every question is decided (see "Decided"); slices 0 to 2 are built, slice 3 is next. 9 December 2026; outcomes, locations, virtual environments and expectations added 10 December 2026.
+**Status: building.** Every question is decided (see "Decided"); slices 0 to 3 are built, slice 4 is next. 9 December 2026; outcomes, locations, virtual environments and expectations added 10 December 2026.
 
 A second demo in this repo, apart from the pricing tour. It builds on the same framework (`amorphic-systems/`) and has its own app, its own environment and its own storyboard. Read with `docs/planner-plan.md`, since most of the framework work here is the planner's next iterations.
 
@@ -300,4 +300,5 @@ Question 1 of the first draft (where the data lives) is settled: by reference, i
 | 0 | Built 10 December 2026: `pipeline-demo-env/demo run` delivers the report and says "8 passes, 3 copies". The app runs without Docker (`java -jar`), since it is one app. Passes and copies are the demo's own `work` in each step's reply until slice 2 |
 | 1 | Built 10 December 2026: clauses with several conditions, `check` or `transform`, `keeps`, facts per dataset and `Replay` in the planner (kitchen: `salad`, `salad-kept`, `several-conditions`); contracts for every team step; `demo explain` names the four checks that add nothing. Existing plans keep their addresses |
 | 2 | Built 10 December 2026: `Cost` (named measures) on actions, a problem's `weigh` order, and a cheapest-path search (kitchen: `cheapest`, `quickest`); a `cost` aspect added by the demo's catalogue (schema and `pkg:model/version@1.1`); facts claimed or found, with `Passed` evidence before a plan rests on a check (decision 17 amended; kitchen: `taste`, `taste-passed`). `demo plan` gives intake, dedupe, join, sum: 4 passes and 3 copies against the recipe's 8 and 3; runs record each step's catalogued cost beside what it did, and `demo evidence` shows both |
-| 3 to 10 | Not started. Slice 3 next |
+| 3 | Built 10 December 2026: a recipe is a graph (`Recipe.feeds`, `Recipe.waves`), the composer runs each wave's steps side by side, and a result may be gathered from several steps (`Recipe.Result`; plan recipes gather wants from several steps). In the demo Enrichment picks the customer list and join 2.0 takes it as an input (1.0 withdrawn for reading it behind its contract), so `demo plan` shows the orders and customers as two branches and `demo run-plan` runs the plan's recipe with them side by side: 4 passes and 3 copies |
+| 4 to 10 | Not started. Slice 4 next |

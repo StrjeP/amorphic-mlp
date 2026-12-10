@@ -12,6 +12,7 @@ import dev.amorphic.pipeline.steps.TeamSteps;
 import dev.amorphic.topology.TopologyLog;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import org.springframework.beans.factory.annotation.Value;
@@ -54,10 +55,15 @@ class PipelineConfig {
     }
 
     @Bean
+    TopologyLog topologies(@Value("${pipeline.records}") Path records) {
+        return new TopologyLog(records.resolve("topology.jsonl"));
+    }
+
+    @Bean
     Composer composer(CatalogueCopy catalogue, TeamSteps steps, Executor background, Instance self,
-            @Value("${pipeline.records}") Path records) {
-        return new Composer(Recipes.among(() -> catalogue.catalogue().outcomes()), steps, background,
-                new TopologyLog(records.resolve("topology.jsonl")), InstanceRef.of(self), Clock.systemUTC());
+            TopologyLog topologies) {
+        return new Composer(Recipes.among(() -> catalogue.catalogue().outcomes()), steps, background, topologies,
+                InstanceRef.of(self), Clock.systemUTC());
     }
 
     @Bean
@@ -71,13 +77,18 @@ class PipelineConfig {
     }
 
     @Bean
-    Planning planning(Composer composer, CatalogueCopy catalogue, Problems problems) {
-        return new Planning(composer, catalogue, problems);
+    Planning planning(Composer composer, CatalogueCopy catalogue, Problems problems, NightlyRuns runs) {
+        return new Planning(composer, catalogue, problems, runs);
     }
 
     @Bean
-    NightlyRuns nightlyRuns(Composer composer, CatalogueCopy catalogue, @Value("${pipeline.records}") Path records) {
-        return new NightlyRuns(composer, () -> catalogue, records.resolve("runs.jsonl"), Clock.systemUTC());
+    NightlyRuns nightlyRuns(Composer composer, CatalogueCopy catalogue, TeamSteps steps, Executor background,
+            Instance self, TopologyLog topologies, @Value("${pipeline.records}") Path records) {
+        // The planner's recipe isn't in the catalogue: a composer of its own runs it, on the same steps.
+        return new NightlyRuns(composer,
+                recipe -> new Composer(Recipes.among(() -> List.of(recipe)), steps, background, topologies,
+                        InstanceRef.of(self), Clock.systemUTC()),
+                () -> catalogue, records.resolve("runs.jsonl"), Clock.systemUTC());
     }
 
     @Bean
