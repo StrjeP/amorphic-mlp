@@ -54,6 +54,8 @@ The words are in order of how much trouble they cause, worst first.
 
 ## 5. Instance, implementation and manifestation
 
+**Decided, 11 December 2026: follow spec 01,** as suggested below. The agent plan's decision 8 now says so.
+
 | Meaning today | Where |
 |---|---|
 | **Implementation:** the lowest logical rung, a version plus qualifiers (`pricing-calc@1.1?lang=java`), in the catalogue | Spec 01 §3 |
