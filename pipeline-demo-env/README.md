@@ -5,17 +5,22 @@ and its decisions are in [`docs/data-pipeline-demo-plan.md`](../docs/data-pipeli
 
 Four teams run a nightly pipeline, one after another, that turns a day's orders from the shops into a daily sales
 report. Each team checks what it is handed before trusting it, and keeps its own staging copy so it can rerun its
-part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 8
+part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 9
 show the pipeline as it is today, which of its checks add nothing, and a cheaper plan the planner finds from the
 contracts and costs, run as a graph with the orders and the customers side by side and three teams' steps fused
 into one pass, with the quality facts each step measures carried with the data to the report, and the plan on
 trial in shadow, delivering beside the teams' pipeline against the report's expectation, then published once
 every team agrees and one more night passes, fallen back from and withdrawn, and the old pipeline held as a
-fallback per cycle until it and the staging nothing writes are retired.
+fallback per cycle until it and the staging nothing writes are retired; then a fix that is meant to change the
+figures declares where, is checked against what it declares, and corrects the past nights by moving names.
+
+To see it all in five minutes, in plain words, run `./demo tour` (Enter approves each proposal; `--no-pause` runs
+straight through). To walk through it by hand, follow the [step-by-step guide](../docs/pipeline-guide.md). This
+README is the reference: each section shows what a slice added, with real output.
 
 ## Run it
 
-You need Java 21 and `jq`. No Docker: the whole pipeline runs in one app.
+You need Java 21, `jq` and `python3`. No Docker: the whole pipeline runs in one app.
 
 ```bash
 ./demo run
