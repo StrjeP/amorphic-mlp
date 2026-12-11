@@ -123,7 +123,9 @@ The suggestion as it stood: **use** everywhere: serve, canary, shadow. "Champion
 
 **The clash.** "Requirement" is new and overlaps "want" and "requires". "Requires" already means what a contract needs from its input.
 
-**Suggestion.** Drop **requirement**: the governor proposes a **want** on the outcome. Keep the rest, which are distinct: a contract is made of clauses, a clause names conditions, a want is a clause an outcome asks for, an expectation is how an outcome's runs are judged, and a demand asks for something that doesn't exist.
+**Decided, 11 December 2026.** **Requirement** is dropped: the governor proposes a **want** on the outcome. **Requires** keeps its contract meaning. The agent plan says so.
+
+The suggestion as it stood: drop **requirement**: the governor proposes a **want** on the outcome. Keep the rest, which are distinct: a contract is made of clauses, a clause names conditions, a want is a clause an outcome asks for, an expectation is how an outcome's runs are judged, and a demand asks for something that doesn't exist.
 
 ## 9. Capability, action and step
 
