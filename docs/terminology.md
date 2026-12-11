@@ -31,7 +31,9 @@ The suggestion as it stood: keep **model** for the language model, the everyday 
 
 **The clash.** "Stage shadow" (visibility) and "stage 4a" (story) appear in the same paragraphs of `CLAUDE.md`.
 
-**Suggestion.** **Stage** stays the visibility word (it is in the catalogue and the code). The pricing story's stages become **steps of the story** in prose; the files can keep their names. **Staging** is fine: it is a plain English word for a different thing, and a location's name.
+**Decided, 11 December 2026.** **Stage** is the visibility word only. The pricing story's stages become **steps** throughout the pricing demo: the command becomes `./demo step <id>` (`stage` kept as an alias), its output says "Step 3b", and the README, guide, story, article, tour and `CLAUDE.md` follow; the `stage-*.yaml` files and the dated history in older plans keep their names, with a note. Done in its own pull request after this one, with the tour rerun so the guide's captures are real.
+
+The suggestion as it stood: **stage** stays the visibility word (it is in the catalogue and the code). The pricing story's stages become **steps of the story** in prose; the files can keep their names. **Staging** is fine: it is a plain English word for a different thing, and a location's name.
 
 ## 3. Plan
 
