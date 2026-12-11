@@ -1,6 +1,6 @@
 # Agent Pipeline Demo — Plan
 
-**Status: decided, not built.** 9 December 2026; recorded responses, and permission, anonymising and blocking, decided 11 December 2026, and "What exists" read again after the data pipeline demo; the same day, the story refined so the system proposes new safeguards, and every decision for the user taken (decisions 8 to 15), including a gate built to order. A chat on terminology comes before slice 0's code.
+**Status: decided, not built.** 9 December 2026; recorded responses, and permission, anonymising and blocking, decided 11 December 2026, and "What exists" read again after the data pipeline demo; the same day, the story refined so the system proposes new safeguards, and every decision for the user taken (decisions 8 to 15), including a gate built to order. Terminology settled the same day (`docs/terminology.md`).
 
 A third demo in this repo, apart from the pricing tour and the data pipeline demo (`docs/data-pipeline-demo-plan.md`, built). Its name is **Judging the answer**, the third of the series in the root README: *Moving the work* shows shapes changing safely, *Reshaping the pipeline* shows the system proposing the shape, and this one shows the system adding what the shape lacks, and asking for what does not exist yet. It builds on the same framework (`amorphic-systems/`) and has its own app, its own environment and its own storyboard. Read with `docs/planner-plan.md` and future story 7 in `docs/walking-skeleton-plan.md` (a build earns the specification versions it realises).
 
@@ -135,7 +135,7 @@ On the way, one ticket arrives with a card number the anonymiser can't place (wr
 14. **Layout.** `agent-demo-app/` (`:agent-demo-app`, package `dev.amorphic.agent`), one app with no Docker on port 8300, and `agent-demo-env/` (`catalogue.yaml`, `schemas/`, `instances.yaml`, `policy.md`, `tickets/`, `recordings/`, `governor-rules.yaml`, `demo`, `scripts/`). Records go to `.run/` under it (`RUN_DIR` moves it); `./agent-demo` runs it. Recordings are JSON lines keyed by instance and ticket, each with tokens and price. The recording script is Python with uv, outside the Gradle build. In the framework, tested on greetings: eval runs as evidence, the gate below, comparators named in the catalogue (the judge among them), the permission gate, and demands.
 15. **The gate counts customers.** A candidate and the published version run on the same tickets, so the gate counts, per slice, the tickets **lost** (right before, wrong now) and **gained** (wrong before, right now); tickets both get right or both get wrong can't move it, which cancels most of the noise from which tickets are in the set. It holds when chance would give that many lost against that few gained less than 1 time in 20 (each changed ticket a coin toss: with none gained, 5 lost is enough), which is McNemar's test in its exact form. Some slices allow **no customer worse off**: any lost ticket holds (refund outside window, and hand to a person). Lost tickets that don't hold are noted and join the eval set. **Unsteady** tickets (about ten, three recordings each, which disagree with themselves) count on neither side, and the hold says how many were set aside; this keeps the second kind of noise, a model answering differently on different runs, in view. The 1-in-20 line and the slices that allow no customer worse off are part of the outcome's expectation in the catalogue, so changing them is a recorded change. The tour says lost, gained, unsteady, "chance would do this about 1 time in 256" and "no customer worse off"; it never says p-value, significant or McNemar, and the guide explains the chance test once, with the coin.
 
-Terminology: a chat is due before slice 0's code, as drift may be creeping in (instance, aspect, specification and version, gate and requirement and want and expectation).
+Terminology: settled on 11 December 2026 in `docs/terminology.md`, before slice 0's code. This plan follows it: specification, implementation and instance as spec 01 has them (decision 8), a language model as a catalogue entry of its own, gate for the governor's threshold and check or safeguard for a step that stops harm, want for what an outcome asks for.
 
 ## What exists and what is missing
 
@@ -228,4 +228,4 @@ Each can wait until its slice.
 
 | Slice | State |
 |---|---|
-| 0 to 9 | Not started. Decisions taken; the terminology chat comes before slice 0's code |
+| 0 to 9 | Not started. Decisions taken and terminology settled; ready for slice 0 |

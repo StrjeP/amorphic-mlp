@@ -1,6 +1,6 @@
-# Terminology — Draft for Discussion
+# Terminology
 
-**Status: draft, 11 December 2026.** Written before slice 0 of the agent demo, because drift was suspected. For each word: what it means today and where, where the meanings clash, and a suggested single meaning. Nothing here is decided until we have been through it; once it is, the decided meanings move into the specs (`docs/specs/`) and this page becomes the glossary they share.
+**Status: decided, 11 December 2026.** Written as a draft before slice 0 of the agent demo, because drift was suspected, and gone through item by item the same day; each section says what was decided. This is the glossary the specs (`docs/specs/`) share. Still to do: the pricing demo's words (stage to step, champion to serving) in their own pull request, and the code renames left for a quiet moment (`version` on the catalogue's wire, `champion`, `Aspects.Sort`).
 
 Sources read: specs 01 to 05, `CLAUDE.md`, the three demo plans and the two articles.
 
@@ -152,6 +152,8 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 **Decided, 11 December 2026.** **Aspect** keeps its one meaning, and topologies gain no aspects: each role names the instance that answered, and the instance's own record holds the prompt (§5). As suggested: keep **aspect** to mean exactly that, wherever it is. Then decide whether a topology's roles gain aspects, or the topology names the instance and the instance's own entry holds the prompt. With §5, the second is enough: the topology already names the instance.
 
 ## 11. Smaller ones
+
+**Decided, 11 December 2026, as suggested:** **kind** in words (`Aspects.Sort` renamed at a quiet moment); **withdraw** for the catalogue state and **retire** for taking an instance out of service, the pipeline demo's `retire-<v>` keeping its name since it does both; **pipeline** in prose only; **problem** as it is.
 
 - **Sort and kind.** `pkg:<kind>/…` is spec 01's kind; the catalogue's sort is derived from it (`Aspects.Sort`). Two words for one thing. Suggest **kind**.
 - **Withdraw and retire.** Withdrawn is a lifecycle state; retired is what the pipeline demo calls the decision that sets it, and what the pricing demo calls removing a service. Suggest: **withdraw** for the catalogue state, **retire** for taking an instance out of service.
