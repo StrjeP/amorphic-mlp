@@ -118,13 +118,21 @@ class PipelineConfig {
         return new TopologyLog(records.resolve("topology.jsonl"));
     }
 
+    /**
+     * The published recipes and the workshop's: one there at stage shadow runs beside the published one, a fallback only
+     * on the nights it is still held for.
+     */
     @Bean
-    Composer composer(FileCatalogue published, FileCatalogue workshop, TeamSteps steps, Executor background,
-            Instance self, TopologyLog topologies) {
-        // The published recipes and the workshop's: one there at stage shadow runs beside the published one.
-        return new Composer(Recipes.among(() -> java.util.stream.Stream.concat(published.current().catalogue().outcomes().stream(),
-                workshop.current().catalogue().outcomes().stream()).toList()), steps, background, topologies,
-                InstanceRef.of(self), Clock.systemUTC());
+    FallbackGate recipes(FileCatalogue published, FileCatalogue workshop) {
+        return new FallbackGate(Recipes.among(() -> java.util.stream.Stream.concat(
+                published.current().catalogue().outcomes().stream(),
+                workshop.current().catalogue().outcomes().stream()).toList()));
+    }
+
+    @Bean
+    Composer composer(FallbackGate recipes, TeamSteps steps, Executor background, Instance self,
+            TopologyLog topologies) {
+        return new Composer(recipes, steps, background, topologies, InstanceRef.of(self), Clock.systemUTC());
     }
 
     @Bean
@@ -145,12 +153,14 @@ class PipelineConfig {
 
     @Bean
     NightlyRuns nightlyRuns(Composer composer, FileCatalogue published, TeamSteps steps, Executor background,
-            Instance self, TopologyLog topologies, Deliveries deliveries, @Value("${pipeline.records}") Path records) {
+            Instance self, TopologyLog topologies, Deliveries deliveries, Governance governance, FallbackGate recipes,
+            @Value("${pipeline.records}") Path records) {
         // The planner's recipe isn't in the catalogue: a composer of its own runs it, on the same steps.
         return new NightlyRuns(composer,
                 recipe -> new Composer(Recipes.among(() -> List.of(recipe)), steps, background, topologies,
                         InstanceRef.of(self), Clock.systemUTC()),
-                published::current, records.resolve("runs.jsonl"), Clock.systemUTC()).delivering(deliveries);
+                published::current, records.resolve("runs.jsonl"), Clock.systemUTC()).delivering(deliveries)
+                .governed(governance, recipes);
     }
 
     @Bean

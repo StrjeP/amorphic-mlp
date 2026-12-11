@@ -309,3 +309,27 @@ changes:
       deadline: { chase: "06:00", give-up: "07:00" }
       happy: [deliver]
       unhappy: [tell-owners, hand-to-person]
+
+  # How long a replaced recipe is held as the fallback, per cycle (slice 8, decision 21): the clean runs in a row the
+  # recipe replacing it needs before each cycle's fallback is let go, and a ceiling for each. Shortened for the demo,
+  # so a month of nights proves every cycle: the plan's example asks for four week ends and two month ends.
+  - entry: pkg:outcome/daily-sales-report@1.1
+    expectation:
+      quality: [complete, deduplicated]
+      deadline: { chase: "06:00", give-up: "07:00" }
+      happy: [deliver]
+      unhappy: [tell-owners, hand-to-person]
+      fallback:
+        daily: { clean: 7, ceiling: 30 }
+        weekly: { clean: 2, ceiling: 8 }
+        month-end: { clean: 1, ceiling: 4 }
+        quarter-end: { clean: 1, ceiling: 2 }
+
+  # The teams' staging locations (slice 8): where a step stages a copy for its own reruns. Each is the owning team's,
+  # and is retired once nothing still running writes or reads it.
+  - entry: pkg:location/staging-intake
+    about: { description: "Intake's staged orders, as landed and checked.", owner: intake, environments: [live] }
+  - entry: pkg:location/staging-cleaning
+    about: { description: "Cleaning's staged orders, deduplicated.", owner: cleaning, environments: [live] }
+  - entry: pkg:location/staging-enrichment
+    about: { description: "Enrichment's staged orders, joined to their customers' regions.", owner: enrichment, environments: [live] }

@@ -22,6 +22,22 @@
       "items": { "enum": ["tell-owners", "hold", "withdraw", "fall-back", "hand-to-person"] },
       "uniqueItems": true
     },
+    "fallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "patternProperties": {
+        "^(daily|weekly|month-end|quarter-end)$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["clean", "ceiling"],
+          "properties": {
+            "clean": { "type": "integer", "minimum": 1 },
+            "ceiling": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
     "match": {
       "type": "object",
       "additionalProperties": false,

@@ -21,13 +21,20 @@ import java.util.List;
  *   "happy": ["deliver"], "unhappy": ["tell-owners", "hand-to-person"], "match": { "runs": 7 } }</pre>
  *
  * <p>{@code match} is for a recipe on trial beside the one serving: how many cycles in a row its result must match
- * before its happy path proposes promotion. Null when the expectation is not a trial's.
+ * before its happy path proposes promotion. Null when the expectation is not a trial's. {@code fallback} says how
+ * long this recipe is held as the fallback once another replaces it, per cycle ({@link Fallback}); null if it says
+ * nothing.
  *
  * <p>Every real expectation has a time boundary, and the absence of an arrival is a state to act on: {@link #judge}
  * says where a cycle stands at a moment, whether or not anything has arrived.
  */
 public record Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
-        Match match) {
+        Match match, Fallback fallback) {
+
+    public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
+            Match match) {
+        this(quality, deadline, happy, unhappy, match, null);
+    }
 
     public Expectation {
         quality = quality == null ? List.of() : List.copyOf(quality);
@@ -183,6 +190,9 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         if (match != null) {
             o.putObject("match").put("runs", match.runs());
         }
+        if (fallback != null) {
+            o.set("fallback", fallback.json());
+        }
         return o;
     }
 
@@ -203,6 +213,7 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
             throw new IllegalArgumentException("a deadline's times are like 06:00: " + e.getMessage(), e);
         }
         Match match = n.has("match") ? new Match(n.path("match").path("runs").asInt()) : null;
-        return new Expectation(quality, deadline, happy, unhappy, match);
+        Fallback fallback = n.has("fallback") ? Fallback.read(n.path("fallback")) : null;
+        return new Expectation(quality, deadline, happy, unhappy, match, fallback);
     }
 }

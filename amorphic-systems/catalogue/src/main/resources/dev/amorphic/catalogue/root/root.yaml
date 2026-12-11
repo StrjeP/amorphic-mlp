@@ -91,3 +91,9 @@ changes:
       expectation: { schema: pkg:schema/catalogue-expectation@1.0 }
       delivers: { schema: pkg:schema/catalogue-delivers@1.0 }
       lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+  # A location can be retired, as a version can be withdrawn: a staging location nothing writes or reads any more,
+  # with the reason (data pipeline demo, slice 8). Its datasets and their delivery lines stay.
+  - entry: pkg:model/location@1.1
+    aspects:
+      about: { schema: pkg:schema/catalogue-location-about@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }

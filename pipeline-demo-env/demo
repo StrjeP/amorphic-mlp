@@ -183,18 +183,34 @@ cmd_night() {
     *) die "night takes --shadow-late or --fault-in-pass" ;;
   esac
   app_up || cmd_up
-  local out
+  local out before inventory
+  before="$(curl -sS "$APP_URL/decisions" | jq 'length')" || die "the app didn't answer"
   out="$(curl -sS -X POST "$APP_URL/runs?night=$night$late")" || die "the app didn't answer"
   if jq -e '.error' <<<"$out" >/dev/null; then
     die "$(jq -r '.error' <<<"$out")"
   fi
-  jq -r --arg late "$late" '
+  inventory="$(curl -sS "$APP_URL/inventory")"
+  jq -r --arg late "$late" --argjson inventory "$inventory" '
     def short: if . == null then "nothing" else sub(".*\\?id="; "") end;
     "Night \(.night): live \(.dataset | short) by \(.outcome | sub("pkg:outcome/"; ""))"
     + (if .shadow then ", shadow \(.shadow.dataset | short) by \(.shadow.outcome | sub("pkg:outcome/"; ""))"
          + (if ($late | contains("shadow-starts")) then ", its run started late, at 07:15" else "" end)
          + (if .shadow.report == .report then ": the same report" else ": a different report" end)
+       elif $inventory.fallback then "; the fallback, \($inventory.fallback.recipe | sub("pkg:outcome/"; "")), isn'"'"'t held on this night"
        else "" end) + "."' <<<"$out"
+  curl -sS "$APP_URL/decisions" | jq -c ".[$before:][]" | while read -r d; do
+    show_decision <<<"$d" | sed 's/^/  /'
+  done
+}
+
+# Runs every night from one to another, each as `night` does.
+cmd_nights() {
+  [[ -n "${1:-}" && -n "${2:-}" ]] || die "nights needs the first and the last night, such as 2026-12-14 2026-12-31"
+  local night="$1"
+  while [[ ! "$night" > "$2" ]]; do
+    cmd_night "$night"
+    night="$(python3 -c "import datetime,sys; print(datetime.date.fromisoformat(sys.argv[1]) + datetime.timedelta(days=1))" "$night")"
+  done
 }
 
 # A week of sample nights with the planner's recipe on trial beside the teams', then how they stand.
@@ -246,7 +262,8 @@ cmd_deliveries() {
   jq -r '.shows[] | "The \(.environment) name shows \(.dataset) (night \(.night))."' <<<"$out"
 }
 
-# What the report's location holds, live and shadow, and every recipe for the report.
+# What the report's location holds, live and shadow, every recipe for the report, the fallback held per cycle, and
+# the teams' staging locations.
 cmd_inventory() {
   need jq
   app_up || cmd_up
@@ -264,11 +281,27 @@ cmd_inventory() {
   echo
   jq -r '.recipes[] | [ (.recipe | sub("pkg:outcome/"; "")), .catalogue, .role ] | @tsv' <<<"$out" \
     | column -t -s $'\t' | sed 's/^/  /'
-  jq -r '.recipes[] | select(.withdrawn) | "\n\(.recipe | sub("pkg:outcome/"; "")) was withdrawn: \(.withdrawn)"' <<<"$out" \
+  jq -r '.recipes[] | select(.withdrawn) | "\n\(.recipe | sub("pkg:outcome/"; "")) was \(if (.withdrawn | startswith("Retired")) then "retired" else "withdrawn" end): \(.withdrawn | sub("^Retired: "; ""))"' <<<"$out" \
     | fold -s -w 110 | sed 's/ *$//'
+  if jq -e '.fallback' <<<"$out" >/dev/null; then
+    echo
+    jq -r '.fallback | "The fallback, \(.recipe | sub("pkg:outcome/"; "")), held per cycle since \(.since):"' <<<"$out"
+    echo
+    jq -r '
+      (["cycle", "runs", "clean in a row", "needed", "ceiling", "held"] | @tsv),
+      (.fallback.cycles[] | [ .cycle, .runs, .cleanInARow, .hold.clean, .hold.ceiling,
+         (if .letGo then "let go on \(.letGo)" elif .ceilingReached then "ceiling reached: a person decides" else "yes" end) ] | @tsv)
+    ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  fi
+  echo
+  echo "The teams' staging:"
+  echo
+  jq -r '.staging[] | [ (.location | sub("pkg:location/"; "")), .owner,
+      (if .retired then "retired" elif (.stagedBy | length) > 0 then "staged by " + (.stagedBy | join(", ")) else "nothing still running stages here" end) ] | @tsv' <<<"$out" \
+    | column -t -s $'\t' | sed 's/^/  /'
 }
 
-# What the governor proposes now, with its evidence and the changes approving it makes.
+# What the governor proposes now, with its evidence, who approves it, and the changes approving it makes.
 cmd_propose() {
   need jq
   app_up || cmd_up
@@ -279,38 +312,87 @@ cmd_propose() {
     return
   fi
   jq -r '.[] |
-    "\nProposal \(.id): \(.kind) \(.recipe | sub("pkg:outcome/"; ""))\n\(.why)\n\nEvidence:\n"
+    def short: sub("pkg:outcome/"; "") | sub("pkg:location/"; "");
+    "\nProposal \(.id): \(.kind) \(.subject | short)\n\(.why)\n\nEvidence:\n"
     + (.evidence | map("  - " + .) | join("\n"))
-    + "\n\nApproving it changes the catalogue:\n"
-    + (.changes | map("  - \(.catalogue): \(.entry | sub("pkg:outcome/"; "")), \(.aspects | keys | join(" and ")): \(.note)") | join("\n"))
+    + (if (.owners | length) > 0 then "\n\nOwners:\n"
+       + (.owners | map("  - \(.owner), for \(.concerns | join(", ")): "
+           + (if .approved then "approved \(.approved[0:16] | sub("T"; " ")), on the evidence up to \(.night)"
+              elif .earlier then "approved before the wait stopped; to approve again"
+              else "to approve" end)) | join("\n"))
+       else "" end)
+    + "\n\n\(.state)"
+    + "\n\nWhen it is made, it changes the catalogue:\n"
+    + (.changes | map("  - \(.catalogue): \(.entry | short), \(.aspects | keys | join(" and ")): \(.note)") | join("\n"))
     + (if (.moves | length) > 0 then "\n\nand moves the names, rebuilding nothing:\n"
        + (.moves | map("  - \(.environment) shows \(.dataset | sub(".*\\?id="; "")) (was \(.from | sub(".*\\?id="; "")))") | join("\n"))
        else "" end)
-    + "\n\nApprove with: ./demo approve \(.id)"' <<<"$out" | fold -s -w 110 | sed 's/ *$//'
+    + (if (.owners | length) > 0 and all(.owners[]; .approved) then ""
+       else "\n\nApprove with: ./demo approve \(.id)"
+         + (if (.owners | length) > 1 then " (as each owner in turn), or --as <owner>" elif (.owners | length) == 1 then " (as \(.owners[0].owner))" else "" end) end)' <<<"$out" \
+    | fold -s -w 110 | sed 's/ *$//'
 }
 
 show_decision() {
   jq -r '
-    "\(.at[0:19] | sub("T"; " ")) \(.by): \(.kind) \(.recipe | sub("pkg:outcome/"; "")). \(.why)"
+    def short: sub("pkg:outcome/"; "") | sub("pkg:location/"; "");
+    "\(.at[0:19] | sub("T"; " ")) \(.by): \(.kind) \(if .kind | startswith("approval") or . == "wait-stopped" then .proposal else .subject | short end). \(.why)"
     + (if (.evidence | length) > 0 then "\n  Evidence: " + (.evidence | join("; ")) + "." else "" end)
-    + "\n" + (.changes | map("  Changed: " + .) | join("\n"))
+    + (if (.changes | length) > 0 then "\n" + (.changes | map("  Changed: " + .) | join("\n")) else "" end)
     + (if (.moves | length) > 0 then "\n" + (.moves | map("  Moved: \(.environment) now shows \(.dataset | sub(".*\\?id="; "")) (was \(.from | sub(".*\\?id="; "")))") | join("\n")) else "" end)
-    + "\n  Rebuilt: \(.rebuilt)."' | fold -s -w 110 | sed 's/ *$//'
+    + (if .rebuilt then "\n  Rebuilt: \(.rebuilt)." else "" end)' | fold -s -w 110 | sed 's/ *$//'
 }
 
-# Approves a proposal; DEMO_APPROVER names who approves (default: you).
+# Approves a proposal: as one owner (--as), or as each owner still to approve, in turn. A proposal no owner is named
+# for is approved by DEMO_APPROVER (default: you).
 cmd_approve() {
   need jq
-  local id="${1:-}"
+  local id="${1:-}" as=""
   [[ -n "$id" ]] || die "approve which proposal? ./demo propose lists them"
+  if [[ "${2:-}" == "--as" ]]; then
+    [[ -n "${3:-}" ]] || die "--as needs an owner"
+    as="$3"
+  fi
+  app_up || cmd_up
+  local proposal who out
+  proposal="$(curl -sS "$APP_URL/proposals" | jq --arg id "$id" '.[] | select(.id == $id)')" || die "the app didn't answer"
+  [[ -n "$proposal" ]] || die "nothing proposed as $id now; ./demo propose says what is"
+  if [[ -n "$as" ]]; then
+    who="$as"
+  elif [[ "$(jq '.owners | length' <<<"$proposal")" == "0" ]]; then
+    who="${DEMO_APPROVER:-you}"
+  else
+    who="$(jq -r '.owners[] | select(.approved == null) | .owner' <<<"$proposal")"
+  fi
+  say "Approving $id"
+  local one
+  for one in $who; do
+    out="$(curl -sS -X POST -G "$APP_URL/proposals/$id/approve" --data-urlencode "by=$one")" || die "the app didn't answer"
+    if jq -e 'type == "object" and .error' <<<"$out" >/dev/null; then
+      die "$(jq -r '.error' <<<"$out")"
+    fi
+    jq -c '.[]' <<<"$out" | while read -r d; do
+      echo
+      show_decision <<<"$d"
+    done
+  done
+}
+
+# Withdraws an owner's approval, with its cause: a wait in progress stops.
+cmd_withdraw_approval() {
+  need jq
+  local id="${1:-}"
+  [[ -n "$id" && "${2:-}" == "--as" && -n "${3:-}" ]] || die "withdraw-approval <id> --as <owner> [why]"
   app_up || cmd_up
   local out
-  out="$(curl -sS -X POST "$APP_URL/proposals/$id/approve?by=${DEMO_APPROVER:-you}")" || die "the app didn't answer"
-  if jq -e '.error' <<<"$out" >/dev/null; then
+  out="$(curl -sS -X POST -G "$APP_URL/proposals/$id/withdraw-approval" --data-urlencode "by=$3" \
+    --data-urlencode "why=${4:-}")" || die "the app didn't answer"
+  if jq -e 'type == "object" and .error' <<<"$out" >/dev/null; then
     die "$(jq -r '.error' <<<"$out")"
   fi
-  say "Approved"
-  show_decision <<<"$out"
+  jq -c '.[]' <<<"$out" | while read -r d; do
+    show_decision <<<"$d"
+  done
 }
 
 # Falls back to the recipe held in shadow: no proposal needed, recorded with who did it and why.
@@ -321,11 +403,13 @@ cmd_fallback() {
   local out
   out="$(curl -sS -X POST -G "$APP_URL/fallback" --data-urlencode "by=${DEMO_APPROVER:-you}" \
     --data-urlencode "why=$why")" || die "the app didn't answer"
-  if jq -e '.error' <<<"$out" >/dev/null; then
+  if jq -e 'type == "object" and .error' <<<"$out" >/dev/null; then
     die "$(jq -r '.error' <<<"$out")"
   fi
   say "Fallen back"
-  show_decision <<<"$out"
+  jq -c '.[]' <<<"$out" | while read -r d; do
+    show_decision <<<"$d"
+  done
 }
 
 # Every decision recorded, oldest first.
@@ -339,6 +423,14 @@ cmd_decisions() {
     return
   fi
   say "Decisions"
+  if [[ "${1:-}" == "--short" ]]; then
+    jq -r '.[] | def short: sub("pkg:outcome/"; "") | sub("pkg:location/"; "");
+      "  \(.at[0:16] | sub("T"; " "))  \(.by)  \(.kind) \(if .kind | startswith("approval") or . == "wait-stopped" then .proposal else .subject | short end)"
+      + (if .night then ", on \(.night)" else "" end)
+      + (if (.changes | length) > 0 then ": catalogue " + ([.changes[] | capture("change (?<n>[0-9]+)").n] | join(", ")) else "" end)
+      + (if (.moves | length) > 0 then "; names moved, nothing rebuilt" else "" end)' <<<"$out"
+    return
+  fi
   jq -c '.[]' <<<"$out" | while read -r d; do
     echo
     show_decision <<<"$d"
@@ -466,14 +558,19 @@ Usage: ./demo <command>
                 run beside the published recipe every night and deliver to the shadow name
   night [night] [--shadow-late|--fault-in-pass]  run one night, the recipe in shadow beside the published one;
                 --shadow-late takes the shadow's run to start at 07:15, after its deadline; --fault-in-pass forces
-                a fault in the fused pass, which loses its last order (2026-12-12 and 13 are spare nights)
+                a fault in the fused pass, which loses its last order (2026-12-12 to 31 are spare nights)
+  nights <from> <to>  run every night from one to another, as night does
   week          shadow, then a week of sample nights (2026-12-04 to 2026-12-10), then deliveries
-  inventory     what the report's location holds, live and shadow, and every recipe for the report
-  propose       what the governor proposes: publishing a trial that met its expectation, or withdrawing one
-                whose report was wrong, with the evidence and the changes approving it makes
-  approve <id>  approve a proposal (DEMO_APPROVER names who; default you)
+  inventory     what the report's location holds, live and shadow, every recipe for the report, the fallback
+                held per cycle, and the teams' staging
+  propose       what the governor proposes: publishing a trial that met its expectation, withdrawing one whose
+                report was wrong, retiring a fallback every cycle has proved, or staging nothing writes; with the
+                evidence, the owners who approve, and the changes approving it makes
+  approve <id> [--as <owner>]  approve a proposal as one owner, or as each owner still to approve in turn;
+                one no owner is named for, as DEMO_APPROVER (default you). Publishing then waits for a night
+  withdraw-approval <id> --as <owner> [why]  withdraw an owner's approval, with its cause: the wait stops
   fallback [why]  fall back to the recipe held in shadow, at once; no proposal needed, recorded with who
-  decisions     every decision recorded
+  decisions [--short]  every decision recorded, each with its evidence and changes; --short, one line each
   deliveries [--at <time>]  each night's deliveries, live and shadow, judged against their expectations at a
                 time (default now, or the latest delivery), and what the names show
   down          stop the app and remove what it wrote (.run/)
@@ -492,13 +589,15 @@ case "$cmd" in
   runs)  cmd_runs ;;
   shadow) cmd_shadow ;;
   night) cmd_night "$@" ;;
+  nights) cmd_nights "$@" ;;
   week)  cmd_week ;;
   deliveries) cmd_deliveries "$@" ;;
   inventory) cmd_inventory ;;
   propose) cmd_propose ;;
   approve) cmd_approve "$@" ;;
+  withdraw-approval) cmd_withdraw_approval "$@" ;;
   fallback) cmd_fallback "$@" ;;
-  decisions) cmd_decisions ;;
+  decisions) cmd_decisions "$@" ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;
   *) usage; exit 1 ;;

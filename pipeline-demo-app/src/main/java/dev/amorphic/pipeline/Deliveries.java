@@ -11,6 +11,7 @@ import dev.amorphic.delivery.DeliveryLog;
 import dev.amorphic.envelope.Quality;
 import dev.amorphic.expectation.Action;
 import dev.amorphic.expectation.Expectation;
+import dev.amorphic.expectation.Fallback;
 import dev.amorphic.pipeline.data.DatasetStore;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -133,7 +134,10 @@ public final class Deliveries {
             Side liveSide = side(live, night, l.orElse(null), now, null);
             Match match = l.isPresent() && s.isPresent() && !s.get().at().isAfter(now) ? match(trial, l.get(), s.get())
                     : null;
-            Side shadowSide = trial == null && s.isEmpty() ? null
+            // A fallback that didn't run on a night it is no longer held for has nothing to be judged by.
+            boolean fallback = trialRecipe != null && serving != null
+                    && serving.version().orElseThrow().isNewerThan(trialRecipe.version().orElseThrow());
+            Side shadowSide = (trial == null || fallback) && s.isEmpty() ? null
                     : side(trial != null ? trial : live, night, s.orElse(null), now, match);
             out.add(new Night(night, liveSide, shadowSide, match));
         }
@@ -232,8 +236,43 @@ public final class Deliveries {
     /** A version of the outcome: which catalogue holds it, and its part now (serving, trial, fallback, withdrawn...). */
     public record RecipeState(String recipe, String catalogue, String role, String withdrawn) {}
 
-    /** The inventory of the report's location: what each name holds, and every recipe for it. */
-    public record Inventory(String location, Instant at, List<Holding> names, List<RecipeState> recipes) {}
+    /**
+     * A staging location: whose it is, which steps of a recipe still running stage there (none: nothing writes or reads
+     * it), and why it was retired, if it was.
+     */
+    public record Staging(String location, String owner, List<String> stagedBy, String retired) {
+
+        public boolean unused() {
+            return retired == null && stagedBy.isEmpty();
+        }
+    }
+
+    /**
+     * The fallback held in shadow (slice 8): the recipe, the night the recipe replacing it was published, and where each
+     * cycle stands ({@link Fallback#judge}); released once every cycle is let go.
+     */
+    public record Held(String recipe, String since, List<Fallback.Cycle> cycles, boolean released) {}
+
+    /**
+     * The inventory of the report's location: what each name holds, every recipe for it, the teams' staging locations,
+     * and the fallback held, if one is.
+     */
+    public record Inventory(String location, Instant at, List<Holding> names, List<RecipeState> recipes,
+            List<Staging> staging, Held fallback) {
+
+        Inventory withFallback(Held fallback) {
+            return new Inventory(location, at, names, recipes, staging, fallback);
+        }
+    }
+
+    /** A report's quality facts, condition by condition: held or failed, and how many facts said so. */
+    static List<String> facts(Quality quality) {
+        java.util.Map<String, List<Boolean>> conditions = new java.util.TreeMap<>();
+        quality.facts().forEach(f -> conditions.computeIfAbsent(f.condition(), k -> new ArrayList<>()).add(f.held()));
+        return conditions.entrySet().stream().map(e -> e.getKey() + " "
+                + (e.getValue().stream().allMatch(b -> b) ? "held" : "FAILED") + " (" + e.getValue().size()
+                + (e.getValue().size() == 1 ? " fact)" : " facts)")).toList();
+    }
 
     /** What the location's names hold now, and the recipes for the outcome, read from the delivery log and catalogues. */
     public Inventory inventory() {
@@ -244,12 +283,7 @@ public final class Deliveries {
             Delivery d = log.shows(location, s.environment()).orElseThrow();
             Night night = view.nights().stream().filter(n -> n.night().equals(d.cycle())).findFirst().orElse(null);
             Side side = night == null ? null : s.environment().equals(Delivery.LIVE) ? night.live() : night.shadow();
-            java.util.Map<String, List<Boolean>> conditions = new java.util.TreeMap<>();
-            d.quality().facts().forEach(f -> conditions.computeIfAbsent(f.condition(), k -> new ArrayList<>())
-                    .add(f.held()));
-            List<String> facts = conditions.entrySet().stream().map(e -> e.getKey() + " "
-                    + (e.getValue().stream().allMatch(b -> b) ? "held" : "FAILED") + " (" + e.getValue().size()
-                    + (e.getValue().size() == 1 ? " fact)" : " facts)")).toList();
+            List<String> facts = facts(d.quality());
             names.add(new Holding(s.environment(), s.dataset(), s.hash(), d.cycle(),
                     d.recipe() == null ? null : d.recipe().toString(), d.at(), facts,
                     side == null ? null : side.state()));
@@ -265,7 +299,7 @@ public final class Deliveries {
                 if (!isReport(r.address()) || !seen.add(r.address())) {
                     continue;
                 }
-                String role = r.isWithdrawn() ? "withdrawn"
+                String role = r.isWithdrawn() ? (r.withdrawn().startsWith("Retired") ? "retired" : "withdrawn")
                         : r.address().equals(serving) ? "serving, delivers to live"
                         : r.address().equals(inShadow)
                                 ? (serving != null && r.address().version().orElseThrow()
@@ -276,7 +310,60 @@ public final class Deliveries {
             }
         }
         recipes.sort(Comparator.comparing((RecipeState r) -> Address.parse(r.recipe()).version().orElseThrow()));
-        return new Inventory(location == null ? null : location.toString(), view.at(), names, recipes);
+        return new Inventory(location == null ? null : location.toString(), view.at(), names, recipes, staging(),
+                null);
+    }
+
+    /** The recipes still running for the report: the one serving, and the one in shadow, if any. */
+    List<dev.amorphic.composer.Recipe> running() {
+        Address serving = servingRecipe();
+        Address inShadow = trialRecipe();
+        return recipes().filter(r -> r.address().equals(serving) || r.address().equals(inShadow))
+                .collect(java.util.stream.Collectors.toMap(r -> r.address(), r -> r, (a, b) -> a,
+                        java.util.LinkedHashMap::new)).values().stream().toList();
+    }
+
+    /**
+     * The teams' staging locations, and the steps of the recipes still running that stage there: a step stages when
+     * the catalogue says its capability writes a copy, unless it runs inside a bundle, which stages nothing between its
+     * parts.
+     */
+    public List<Staging> staging() {
+        CatalogueCopy copy = published.get();
+        List<dev.amorphic.composer.Recipe> running = running();
+        List<Staging> out = new ArrayList<>();
+        for (Entry e : copy.entries()) {
+            if (e.sort() != Aspects.Sort.LOCATION || !e.address().name().startsWith("staging-")) {
+                continue;
+            }
+            String owner = e.aspects().get("about").body().path("owner").asText(null);
+            String retired = e.aspects().containsKey("lifecycle")
+                    ? e.aspects().get("lifecycle").body().path("withdrawn").asText(null) : null;
+            List<String> stagedBy = new ArrayList<>();
+            for (dev.amorphic.composer.Recipe r : running) {
+                for (dev.amorphic.composer.Recipe.Step step : r.steps()) {
+                    if (step.bundle() == null && owner != null && owner.equals(owner(copy, step.capability()))
+                            && stages(copy, step.capability())) {
+                        stagedBy.add(r.address().version().orElseThrow() + "'s " + step.name());
+                    }
+                }
+            }
+            out.add(new Staging(e.address().toString(), owner, stagedBy, retired));
+        }
+        return out;
+    }
+
+    /** The owner the catalogue names for {@code capability}'s entry. */
+    static String owner(CatalogueCopy copy, Address capability) {
+        Address bare = Address.of(capability.kind(), capability.name());
+        return copy.entries().stream().filter(e -> e.address().equals(bare)).findFirst()
+                .map(e -> e.aspects().get("owner")).map(a -> a.body().path("name").asText(null)).orElse(null);
+    }
+
+    private static boolean stages(CatalogueCopy copy, Address capability) {
+        return copy.catalogue().actions().stream()
+                .filter(a -> a.address().kind().equals(capability.kind()) && a.address().name().equals(capability.name()))
+                .anyMatch(a -> a.cost().measures().getOrDefault("copies", 0L) > 0);
     }
 
     /** The recipe that serves the outcome: the highest version published to everyone. */

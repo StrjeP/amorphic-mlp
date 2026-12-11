@@ -6,11 +6,15 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.amorphic.addressing.Address;
+import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.Entry;
 import dev.amorphic.catalogue.FileCatalogue;
+import dev.amorphic.composer.Recipe;
 import dev.amorphic.delivery.Delivery;
 import dev.amorphic.delivery.DeliveryLog;
+import dev.amorphic.expectation.Cycles;
 import dev.amorphic.expectation.Expectation;
+import dev.amorphic.expectation.Fallback;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -19,7 +23,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,21 +33,44 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The governor for the report's deliveries (slice 7): it reads how each night stands against the expectations, and
- * proposes what their policies say. A recipe on trial that met its expectation the nights it needs is proposed for
- * publishing (its happy path, {@code promote}); one whose own report was wrong is proposed for withdrawal, with the
- * evidence as its reason (decision 22). A late night only holds: it stops the count, and nothing is proposed.
+ * The governor for the report's deliveries: it reads how each night stands against the expectations, and proposes
+ * what their policies say.
  *
- * <p>A person approves. Approving appends the catalogue changes, as the governor, and moves the names: publishing
- * makes the live name show the report the trial already delivered, and the old recipe swaps into shadow as the
- * fallback; nothing is rebuilt. Falling back is the same change in reverse, allowed without a proposal, and recorded
- * with who did it. Every decision is appended to the decisions log.
+ * <ul>
+ *   <li>A recipe on trial that met its expectation the nights it needs is proposed for publishing (its happy path,
+ *       {@code promote}). Every team owning a step of the recipe it replaces approves, each recorded with the evidence
+ *       it saw; then the proposal waits for the next night's run, and publishes only if that run meets its expectation
+ *       too (decisions 15 and 26). An owner may withdraw its approval meanwhile, with a cause, and a breach stops the
+ *       wait: the approvals are kept, marked as given on earlier evidence, and each owner approves again.</li>
+ *   <li>One whose own report was wrong is proposed for withdrawal, with the evidence as its reason (decision 22); a
+ *       late night only holds.</li>
+ *   <li>Once published, the old recipe is held in shadow as the fallback, per cycle: each cycle the report has is let
+ *       go after the clean runs its expectation asks for, and on a night none of its cycles is held for, the fallback
+ *       doesn't run (decision 21). Once every cycle is let go, retiring it is proposed to its owners.</li>
+ *   <li>A team's staging location that no recipe still running writes is proposed for retirement to its owner.</li>
+ * </ul>
+ *
+ * <p>Publishing moves the names: the live name shows the report the trial already delivered, and the old recipe
+ * swaps into shadow; nothing is rebuilt. Falling back is the same change in reverse, allowed without a proposal and
+ * recorded with who did it. Every decision, approvals included, is appended to the decisions log, and the state of
+ * each proposal is read back from it.
  *
  * <p>For now this lives in the demo; its rules move to the framework's governor once they are settled.
  */
 public final class Governance {
 
     static final String GOVERNOR = "governor";
+
+    static final String APPROVAL = "approval";
+    static final String APPROVAL_WITHDRAWN = "approval-withdrawn";
+    static final String WAIT_STOPPED = "wait-stopped";
+    static final String PUBLISH = "publish";
+    static final String WITHDRAW = "withdraw";
+    static final String FALL_BACK = "fall-back";
+    static final String RETIRE = "retire";
+
+    /** Decisions that close every round of approvals about their subject. */
+    private static final Set<String> CLOSES = Set.of(PUBLISH, WITHDRAW, FALL_BACK, RETIRE);
 
     private static final ObjectMapper JSON = new ObjectMapper().registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -84,42 +113,71 @@ public final class Governance {
     public record Move(String environment, String night, String dataset, String from) {}
 
     /**
-     * What the governor proposes: {@code publish} or {@code withdraw} the recipe in shadow, why, the evidence it rests
-     * on, the catalogue changes approving it makes and the names it moves.
+     * An owner a proposal waits for: the steps or location of theirs it concerns, and when they approved (null if they
+     * haven't), on which night's evidence; or when they approved before the wait stopped, and must approve again.
      */
-    public record Proposal(String id, String kind, String recipe, String why, List<String> evidence,
-            List<Change> changes, List<Move> moves) {}
+    public record Owner(String owner, List<String> concerns, Instant approved, String night, Instant earlier) {}
 
     /**
-     * A decision, as recorded: when, by whom, what and why, the evidence, the catalogue changes made (each named with
-     * its catalogue and change number), the names moved, and what was rebuilt (nothing).
+     * What the governor proposes: its kind ({@code publish}, {@code withdraw} or {@code retire}), its subject (a recipe
+     * or a location), why, the evidence it rests on, the catalogue changes approving it makes, the names it moves, the
+     * owners who approve it (none: any one person may), and where it stands.
      */
-    public record Decision(Instant at, String by, String kind, String recipe, String why, List<String> evidence,
-            List<String> changes, List<Move> moves, String rebuilt) {}
+    public record Proposal(String id, String kind, String subject, String why, List<String> evidence,
+            List<Change> changes, List<Move> moves, List<Owner> owners, String state) {
 
-    /** What approving did: the decision, or why it was refused. */
-    public record Outcome(Decision decision, String refused) {}
+        boolean approvedByAll() {
+            return !owners.isEmpty() && owners.stream().allMatch(o -> o.approved() != null);
+        }
+    }
+
+    /**
+     * A decision, as recorded: when, by whom, its kind, the proposal it is about, its subject, the latest night it was
+     * made on, why, the evidence it relied on, the catalogue changes made (each named with its catalogue and change
+     * number), the names moved, and what was rebuilt (nothing; null for an approval, which changes nothing itself).
+     */
+    public record Decision(Instant at, String by, String kind, String proposal, String subject, String night,
+            String why, List<String> evidence, List<String> changes, List<Move> moves, String rebuilt) {}
+
+    /** What approving did: the decisions recorded, or why it was refused. */
+    public record Outcome(List<Decision> decisions, String refused) {
+
+        static Outcome refused(String why) {
+            return new Outcome(List.of(), why);
+        }
+    }
 
     /** What the governor proposes now. */
-    public List<Proposal> proposals() {
+    public synchronized List<Proposal> proposals() {
         published.check();
         workshop.check();
         Deliveries.View view = deliveries.view(null);
+        List<Proposal> out = new ArrayList<>();
         Deliveries.Trial trial = view.trial();
-        if (trial == null || !"trial".equals(trial.role())) {
-            return List.of();
+        if (trial != null && "trial".equals(trial.role())) {
+            Address recipe = Address.parse(trial.recipe());
+            Optional<Deliveries.Night> last = view.nights().stream().filter(n -> n.shadow() != null
+                    && !"waiting".equals(n.shadow().state()) && !"chasing".equals(n.shadow().state()))
+                    .reduce((a, b) -> b);
+            if (last.isPresent() && "breached".equals(last.get().shadow().state()) && wrong(last.get())) {
+                out.add(withdraw(recipe, last.get()));
+            } else if (trial.ready() || round(recipe.toString(), "publish-" + version(recipe)).stream()
+                    .anyMatch(d -> d.kind().equals(APPROVAL))) {
+                out.add(publish(recipe, trial, view));
+            }
         }
-        Address recipe = Address.parse(trial.recipe());
-        Optional<Deliveries.Night> last = view.nights().stream().filter(n -> n.shadow() != null
-                && !"waiting".equals(n.shadow().state()) && !"chasing".equals(n.shadow().state()))
-                .reduce((a, b) -> b);
-        if (last.isPresent() && "breached".equals(last.get().shadow().state()) && wrong(last.get())) {
-            return List.of(withdraw(recipe, last.get()));
+        if (trial != null && "fallback".equals(trial.role())) {
+            Deliveries.Held fallback = held(view);
+            if (fallback != null && fallback.released()) {
+                out.add(retire(Address.parse(trial.recipe()), fallback));
+            }
         }
-        if (trial.ready()) {
-            return List.of(publish(recipe, trial, view));
+        for (Deliveries.Staging s : deliveries.staging()) {
+            if (s.unused()) {
+                out.add(retire(s));
+            }
         }
-        return List.of();
+        return out;
     }
 
     /** Whether the night's breach was about the trial's own report (wrong, or failing its quality), not lateness. */
@@ -129,15 +187,21 @@ public final class Governance {
 
     private Proposal publish(Address recipe, Deliveries.Trial trial, Deliveries.View view) {
         Address serving = deliveries.servingRecipe();
-        List<Deliveries.Night> matched = view.nights().subList(view.nights().size() - trial.metInARow(),
-                view.nights().size());
-        Deliveries.Night lastNight = matched.get(matched.size() - 1);
+        String id = "publish-" + version(recipe);
         List<String> evidence = new ArrayList<>();
-        evidence.add("met its expectation " + trial.metInARow() + " nights in a row, " + matched.get(0).night()
-                + " to " + lastNight.night() + ", of " + trial.needed() + " needed");
-        evidence.add("each night the same report as live's, by hash, and the quality facts matching");
-        evidence.add("on " + lastNight.night() + " it delivered " + lastNight.shadow().dataset() + ", hash "
-                + lastNight.shadow().hash().substring(0, 12));
+        int metInARow = trial.metInARow();
+        if (metInARow > 0) {
+            List<Deliveries.Night> matched = view.nights().subList(view.nights().size() - metInARow,
+                    view.nights().size());
+            Deliveries.Night last = matched.get(matched.size() - 1);
+            evidence.add("met its expectation " + metInARow + " nights in a row, " + matched.get(0).night() + " to "
+                    + last.night() + ", of " + trial.needed() + " needed");
+            evidence.add("each night the same report as live's, by hash, and the quality facts matching");
+            evidence.add("on " + last.night() + " it delivered " + last.shadow().dataset() + ", hash "
+                    + last.shadow().hash().substring(0, 12) + ", carrying " + String.join(", ", facts(last)));
+        } else {
+            evidence.add("met its expectation " + trial.needed() + " nights in a row before the wait stopped; not since");
+        }
         Map<String, JsonNode> aspects = new LinkedHashMap<>(recipeAspects(recipe));
         aspects.put("visibility", F.objectNode().put("stage", "everyone"));
         Expectation live = deliveries.expectation(serving);
@@ -146,13 +210,16 @@ public final class Governance {
         }
         List<Change> changes = List.of(
                 new Change(PipelineConfig.CATALOGUE.toString(), recipe.toString(), aspects,
-                        "Published: met its expectation " + trial.metInARow() + " nights in a row in shadow."),
+                        "Published: met its expectation in shadow, approved by every owner, and the night after too."),
                 new Change(PipelineConfig.CATALOGUE.toString(), serving.toString(),
                         Map.of("visibility", F.objectNode().put("stage", "shadow")),
-                        "Kept in shadow as the fallback for " + recipe.version().orElseThrow() + "."));
-        return new Proposal("publish-" + recipe.version().orElseThrow(), "publish", recipe.toString(),
-                "Its happy path: promote. Publishing makes the live name show the report it already delivered.",
-                evidence, changes, swap(view));
+                        "Kept in shadow as the fallback for " + version(recipe) + "."));
+        List<Owner> owners = owners(id, recipe.toString(), stepsByOwner(serving));
+        return new Proposal(id, PUBLISH, recipe.toString(),
+                "Its happy path: promote. It replaces the steps of every team below, so each team approves; then it waits"
+                        + " for one more night that meets its expectation. Publishing makes the live name show the"
+                        + " report it already delivered.",
+                evidence, changes, swap(), owners, state(id, recipe.toString(), owners, true));
     }
 
     private Proposal withdraw(Address recipe, Deliveries.Night night) {
@@ -167,12 +234,291 @@ public final class Governance {
         }
         Map<String, JsonNode> aspects = new LinkedHashMap<>();
         aspects.put("lifecycle", F.objectNode().put("withdrawn", reason));
-        return new Proposal("withdraw-" + recipe.version().orElseThrow(), "withdraw", recipe.toString(),
+        return new Proposal("withdraw-" + version(recipe), WITHDRAW, recipe.toString(),
                 "Its own report was wrong, so it is withdrawn with the evidence as its reason; the planner won't offer"
                         + " the same plan again (decision 22).",
                 evidence, holders(recipe).stream().map(c -> new Change(c, recipe.toString(), aspects,
                         "Withdrawn: " + reason)).toList(),
-                List.of());
+                List.of(), List.of(), "Any one person approves: withdrawing protects the report.");
+    }
+
+    /** Retiring the fallback, once every cycle has been let go. */
+    private Proposal retire(Address fallback, Deliveries.Held held) {
+        String id = "retire-" + version(fallback);
+        Address serving = deliveries.servingRecipe();
+        List<String> evidence = new ArrayList<>();
+        evidence.add(version(serving) + " has served since " + held.since());
+        LocalDate lastLetGo = null;
+        for (Fallback.Cycle c : held.cycles()) {
+            evidence.add(c.cycle() + ": let go on " + c.letGo() + ", after " + (c.hold().clean() == 1
+                    ? "a clean " + runs(c.cycle(), 1) : c.hold().clean() + " clean " + runs(c.cycle(), 2) + " in a row"));
+            lastLetGo = lastLetGo == null || c.letGo().isAfter(lastLetGo) ? c.letGo() : lastLetGo;
+        }
+        String reason = "Retired: its fallback period ended on " + lastLetGo + ", every cycle proved without it.";
+        List<Owner> owners = owners(id, fallback.toString(), stepsByOwner(fallback));
+        return new Proposal(id, RETIRE, fallback.toString(),
+                "Its fallback period has ended: every cycle the report has was proved without it, so it stops running"
+                        + " beside " + version(serving) + ". Its reports stay in the delivery log.",
+                evidence, List.of(new Change(PipelineConfig.CATALOGUE.toString(), fallback.toString(),
+                        Map.of("lifecycle", F.objectNode().put("withdrawn", reason)), reason)),
+                List.of(), owners, state(id, fallback.toString(), owners, false));
+    }
+
+    /** Retiring a team's staging location that nothing still running writes or reads. */
+    private Proposal retire(Deliveries.Staging staging) {
+        Address location = Address.parse(staging.location());
+        String id = "retire-" + location.name();
+        List<String> running = deliveries.running().stream().map(r -> version(r.address())).toList();
+        List<String> evidence = List.of("no recipe still running (" + String.join(", ", running) + ") stages there: "
+                + "what " + staging.owner() + " did there runs inside a pass now, staging nothing");
+        String reason = "Retired: nothing still running writes or reads it. Its copies are kept by retention"
+                + " (decision 23).";
+        List<Owner> owners = owners(id, location.toString(), Map.of(staging.owner(), List.of(location.name())));
+        return new Proposal(id, RETIRE, location.toString(),
+                "Nothing still running writes or reads the staging copies " + staging.owner() + " made, so the location"
+                        + " is retired.",
+                evidence, List.of(new Change(PipelineConfig.CATALOGUE.toString(), location.toString(),
+                        Map.of("lifecycle", F.objectNode().put("withdrawn", reason)), reason)),
+                List.of(), owners, state(id, location.toString(), owners, false));
+    }
+
+    /** The teams owning {@code recipe}'s steps, each with its steps, in the order their work finishes. */
+    private Map<String, List<String>> stepsByOwner(Address recipe) {
+        CatalogueCopy copy = published.current();
+        Recipe r = copy.catalogue().outcomes().stream().filter(x -> x.address().equals(recipe)).findFirst()
+                .orElseThrow();
+        Map<String, List<String>> steps = new HashMap<>();
+        Map<String, Integer> last = new HashMap<>();
+        for (int i = 0; i < r.steps().size(); i++) {
+            Recipe.Step step = r.steps().get(i);
+            String owner = Deliveries.owner(copy, step.capability());
+            if (owner != null) {
+                steps.computeIfAbsent(owner, k -> new ArrayList<>()).add(step.name());
+                last.put(owner, i);
+            }
+        }
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        last.entrySet().stream().sorted(Map.Entry.comparingByValue()).forEach(e -> out.put(e.getKey(),
+                steps.get(e.getKey())));
+        return out;
+    }
+
+    /**
+     * The decisions of the current round about proposal {@code id}: since the last decision that closed a round about
+     * its subject (publishing, withdrawing, falling back, retiring).
+     */
+    private List<Decision> round(String subject, String id) {
+        int from = 0;
+        for (int i = 0; i < held.size(); i++) {
+            Decision d = held.get(i);
+            if (subject.equals(d.subject()) && CLOSES.contains(d.kind())) {
+                from = i + 1;
+            }
+        }
+        return held.subList(from, held.size()).stream().filter(d -> id.equals(d.proposal())).toList();
+    }
+
+    /** Where each owner stands on proposal {@code id}, read from the decisions. */
+    private List<Owner> owners(String id, String subject, Map<String, List<String>> concerns) {
+        Map<String, Decision> current = new HashMap<>();
+        Map<String, Decision> earlier = new HashMap<>();
+        for (Decision d : round(subject, id)) {
+            switch (d.kind()) {
+                case APPROVAL -> {
+                    current.put(d.by(), d);
+                    earlier.remove(d.by());
+                }
+                case APPROVAL_WITHDRAWN -> current.remove(d.by());
+                case WAIT_STOPPED -> {
+                    earlier.putAll(current);
+                    current.clear();
+                }
+                default -> {}
+            }
+        }
+        List<Owner> out = new ArrayList<>();
+        concerns.forEach((owner, what) -> {
+            Decision now = current.get(owner);
+            Decision before = earlier.get(owner);
+            out.add(new Owner(owner, what, now == null ? null : now.at(), now == null ? null : now.night(),
+                    before == null ? null : before.at()));
+        });
+        return out;
+    }
+
+    private String state(String id, String subject, List<Owner> owners, boolean waits) {
+        List<String> waiting = owners.stream().filter(o -> o.approved() == null).map(Owner::owner).toList();
+        if (waiting.isEmpty()) {
+            return waits ? "Approved by all " + count(owners.size()) + " owners: it publishes after the next night's"
+                    + " run, the first after " + waitNight(owners) + ", if that run meets its expectation."
+                    : "Approved by every owner.";
+        }
+        String stopped = round(subject, id).stream().filter(d -> d.kind().equals(WAIT_STOPPED)).map(Decision::night)
+                .reduce((a, b) -> b).map(n -> " The wait stopped on " + n + ": the approvals given before it were on"
+                        + " earlier evidence, so each owner approves again.").orElse("");
+        return "Waiting for " + and(waiting) + " to approve." + stopped;
+    }
+
+    /** The night the last approval was given on: the wait ends with the first night after it. */
+    private static String waitNight(List<Owner> owners) {
+        return owners.stream().map(Owner::night).filter(n -> n != null).max(String::compareTo).orElse(null);
+    }
+
+    /**
+     * Approves proposal {@code id} as {@code by}. A proposal with owners is approved by each of them in turn (refused
+     * for anyone else, or twice); once the last has, a retirement is made, and a publication waits for the next
+     * night. One without owners is made on this approval. Refused if the governor no longer proposes it.
+     */
+    public synchronized Outcome approve(String id, String by) {
+        Optional<Proposal> found = proposals().stream().filter(x -> x.id().equals(id)).findFirst();
+        if (found.isEmpty()) {
+            return Outcome.refused("nothing proposed as " + id + " now; ./demo propose says what is");
+        }
+        Proposal p = found.get();
+        String night = latestNight();
+        if (p.owners().isEmpty()) {
+            return apply(by, by, p.kind(), p.id(), p.subject(), night, p.why(), p.evidence(), p.changes(), p.moves());
+        }
+        Optional<Owner> owner = p.owners().stream().filter(o -> o.owner().equals(by)).findFirst();
+        if (owner.isEmpty()) {
+            return Outcome.refused(id + " is approved by the owners it concerns, " + and(names(p.owners()))
+                    + ": approve as one of them (./demo approve " + id + " --as <owner>)");
+        }
+        if (owner.get().approved() != null) {
+            return Outcome.refused(by + " has already approved " + id);
+        }
+        List<String> left = p.owners().stream().filter(o -> o.approved() == null && !o.owner().equals(by))
+                .map(Owner::owner).toList();
+        String why = "Approved as " + by + ", the owner of " + and(owner.get().concerns()) + "."
+                + (left.isEmpty() && p.kind().equals(PUBLISH) ? " Every owner has approved: it publishes after the"
+                        + " next night's run, if that run meets its expectation (decision 26)."
+                        : left.isEmpty() ? "" : " Still to approve: " + and(left) + ".");
+        Decision approval = new Decision(clock.instant(), by, APPROVAL, id, p.subject(), night, why, p.evidence(),
+                List.of(), List.of(), null);
+        record(approval);
+        if (!left.isEmpty() || p.kind().equals(PUBLISH)) {
+            return new Outcome(List.of(approval), null);
+        }
+        Outcome made = apply(GOVERNOR, and(names(p.owners())), p.kind(), p.id(), p.subject(), night,
+                p.why(), p.evidence(), p.changes(), p.moves());
+        List<Decision> both = new ArrayList<>(List.of(approval));
+        both.addAll(made.decisions());
+        return new Outcome(both, made.refused());
+    }
+
+    /**
+     * Withdraws {@code by}'s approval of proposal {@code id}, for {@code why}: the proposal no longer has every owner's
+     * approval, so a wait in progress stops. Refused if {@code by} hasn't approved it.
+     */
+    public synchronized Outcome withdrawApproval(String id, String by, String why) {
+        Optional<Proposal> found = proposals().stream().filter(x -> x.id().equals(id)).findFirst();
+        Optional<Owner> owner = found.flatMap(p -> p.owners().stream().filter(o -> o.owner().equals(by)).findFirst());
+        if (owner.isEmpty() || owner.get().approved() == null) {
+            return Outcome.refused(by + " hasn't approved " + id + ", so has nothing to withdraw");
+        }
+        boolean waiting = found.get().approvedByAll();
+        String cause = why == null || why.isBlank() ? "No cause given." : sentence(why);
+        Decision d = new Decision(clock.instant(), by, APPROVAL_WITHDRAWN, id, found.get().subject(), latestNight(),
+                "Withdrew " + by + "'s approval. " + cause + (waiting ? " The wait stops." : ""),
+                List.of("approved at " + owner.get().approved().toString().substring(0, 16).replace('T', ' ')
+                        + ", on the evidence up to " + owner.get().night()),
+                List.of(), List.of(), null);
+        record(d);
+        return new Outcome(List.of(d), null);
+    }
+
+    /**
+     * After night {@code night}'s run: a publication approved by every owner, waiting for a night after the last
+     * approval, is made if that night met its expectation, and its wait stops if the night was breached.
+     */
+    public synchronized List<Decision> afterNight(String night) {
+        Optional<Proposal> waiting = proposals().stream().filter(p -> p.kind().equals(PUBLISH))
+                .filter(Proposal::approvedByAll).findFirst();
+        if (waiting.isEmpty()) {
+            return List.of();
+        }
+        Proposal p = waiting.get();
+        String after = waitNight(p.owners());
+        if (after != null && night.compareTo(after) <= 0) {
+            return List.of();
+        }
+        Optional<Deliveries.Night> n = deliveries.view(null).nights().stream().filter(x -> x.night().equals(night))
+                .findFirst();
+        if (n.isEmpty() || n.get().shadow() == null) {
+            return List.of();
+        }
+        Deliveries.Side shadow = n.get().shadow();
+        String owners = and(names(p.owners()));
+        if ("met".equals(shadow.state())) {
+            List<String> evidence = new ArrayList<>();
+            Map<String, List<String>> byNight = new java.util.TreeMap<>();
+            p.owners().forEach(o -> byNight.computeIfAbsent(o.night(), k -> new ArrayList<>()).add(o.owner()));
+            evidence.add("approved by " + and(byNight.entrySet().stream().map(e -> and(e.getValue())
+                    + " on the evidence up to " + e.getKey()).toList()));
+            evidence.add("on " + night + ", the night after the last approval, it delivered " + shadow.dataset()
+                    + ": the same report as live's, the quality facts matching");
+            return apply(GOVERNOR, owners + ", then the night after", PUBLISH, p.id(), p.subject(), night,
+                    "Approved by all " + count(p.owners().size()) + " owners, and " + night + "'s run met its"
+                            + " expectation, ending the wait.",
+                    evidence, p.changes(), p.moves()).decisions();
+        }
+        if ("breached".equals(shadow.state())) {
+            Decision d = new Decision(clock.instant(), GOVERNOR, WAIT_STOPPED, p.id(), p.subject(), night,
+                    night + "'s run didn't meet its expectation, so the wait stops. The approvals stay, marked as"
+                            + " given on earlier evidence: each owner approves again.",
+                    shadow.reasons().stream().map(r -> night + ": " + r).toList(), List.of(), List.of(), null);
+            record(d);
+            return List.of(d);
+        }
+        return List.of();
+    }
+
+    /**
+     * The fallback held in shadow, if one is: since the recipe replacing it was published, each night that recipe
+     * delivered on time, met its expectation and matched the fallback's report is a clean run of each cycle the night
+     * belongs to; the fallback's own expectation says how many each cycle needs.
+     */
+    Deliveries.Held held(Deliveries.View view) {
+        Deliveries.Trial trial = view.trial();
+        if (trial == null || !"fallback".equals(trial.role())) {
+            return null;
+        }
+        Address serving = deliveries.servingRecipe();
+        String since = held.stream().filter(d -> d.kind().equals(PUBLISH) && serving.toString().equals(d.subject()))
+                .map(Decision::night).reduce((a, b) -> b).orElse(null);
+        List<Fallback.Run> runs = view.nights().stream()
+                .filter(n -> since == null || n.night().compareTo(since) > 0)
+                .filter(n -> n.live() != null && (n.live().recipe() == null || serving.toString().equals(n.live().recipe())))
+                .filter(n -> "met".equals(n.live().state()) || "breached".equals(n.live().state()))
+                .map(n -> new Fallback.Run(LocalDate.parse(n.night()), "met".equals(n.live().state())
+                        && (n.shadow() == null || "met".equals(n.shadow().state()))))
+                .toList();
+        Expectation expectation = deliveries.expectation(Address.parse(trial.recipe()));
+        if (expectation == null || expectation.fallback() == null) {
+            return new Deliveries.Held(trial.recipe(), since, List.of(), false);
+        }
+        return new Deliveries.Held(trial.recipe(), since, expectation.fallback().judge(runs),
+                expectation.fallback().released(runs));
+    }
+
+    /**
+     * Whether the fallback runs on {@code night}: it does while any cycle the night belongs to is still held, and when
+     * nothing is held per cycle at all.
+     */
+    public synchronized boolean holdsFallback(String night) {
+        Deliveries.Held h = held(deliveries.view(null));
+        if (h == null || h.cycles().isEmpty()) {
+            return true;
+        }
+        Set<String> cycles = Cycles.of(LocalDate.parse(night));
+        return h.cycles().stream().anyMatch(c -> cycles.contains(c.cycle()) && !c.released());
+    }
+
+    /** The location's inventory, with the fallback held. */
+    public synchronized Deliveries.Inventory inventory() {
+        published.check();
+        workshop.check();
+        return deliveries.inventory().withFallback(held(deliveries.view(null)));
     }
 
     /** The catalogues holding an entry for {@code recipe}: the workshop, and the published one once it has been there. */
@@ -188,7 +534,7 @@ public final class Governance {
     }
 
     /** Live shows shadow's latest report, and shadow live's: both already made. */
-    private List<Move> swap(Deliveries.View view) {
+    private List<Move> swap() {
         List<Move> moves = new ArrayList<>();
         Address location = deliveries.location();
         Optional<Delivery> live = log.shows(location, Delivery.LIVE);
@@ -218,17 +564,6 @@ public final class Governance {
         return out;
     }
 
-    /** Approves proposal {@code id} as {@code by}: refused if the governor no longer proposes it. */
-    public synchronized Outcome approve(String id, String by) {
-        Optional<Proposal> p = proposals().stream().filter(x -> x.id().equals(id)).findFirst();
-        if (p.isEmpty()) {
-            return new Outcome(null, "nothing proposed as " + id + " now; ./demo propose says what is");
-        }
-        Proposal proposal = p.get();
-        return apply(by, proposal.kind(), proposal.recipe(), proposal.why(), proposal.evidence(), proposal.changes(),
-                proposal.moves());
-    }
-
     /**
      * Falls back, as {@code by}, for {@code why}: the recipe serving goes back into shadow, the one held there as the
      * fallback serves again, and the live name shows the fallback's latest report at once. Allowed without a proposal.
@@ -237,12 +572,12 @@ public final class Governance {
         published.check();
         workshop.check();
         Deliveries.View view = deliveries.view(null);
-        Deliveries.Trial held = view.trial();
-        if (held == null || !"fallback".equals(held.role())) {
-            return new Outcome(null, "no fallback is held in shadow to fall back to");
+        Deliveries.Trial heldInShadow = view.trial();
+        if (heldInShadow == null || !"fallback".equals(heldInShadow.role())) {
+            return Outcome.refused("no fallback is held in shadow to fall back to");
         }
         Address serving = deliveries.servingRecipe();
-        Address fallback = Address.parse(held.recipe());
+        Address fallback = Address.parse(heldInShadow.recipe());
         Expectation trial = trialExpectation(serving);
         Map<String, JsonNode> back = new LinkedHashMap<>();
         back.put("visibility", F.objectNode().put("stage", "shadow"));
@@ -255,12 +590,11 @@ public final class Governance {
                         "Serving again: fallen back to by " + by + "."),
                 new Change(PipelineConfig.CATALOGUE.toString(), serving.toString(), back,
                         "Back in shadow after a fallback by " + by + ": it earns its way in again."));
-        String reason = why == null || why.isBlank() ? "Fallen back by hand."
-                : why.endsWith(".") || why.endsWith("!") || why.endsWith("?") ? why : why + ".";
-        return apply(by, "fall-back", serving.toString(), reason,
+        String reason = why == null || why.isBlank() ? "Fallen back by hand." : sentence(why);
+        return apply(by, by, FALL_BACK, null, serving.toString(), latestNight(), reason,
                 List.of("the live name showed " + view.shows().stream().filter(s -> s.environment().equals("live"))
                         .map(Deliveries.Shows::dataset).findFirst().orElse("nothing")),
-                changes, swap(view));
+                changes, swap());
     }
 
     /** The trial expectation {@code recipe} had in the workshop, to earn its way back: its match and policies. */
@@ -270,16 +604,17 @@ public final class Governance {
                 .map(e -> Expectation.read(e.aspects().get("expectation").body())).reduce((a, b) -> b).orElse(null);
     }
 
-    private Outcome apply(String by, String kind, String recipe, String why, List<String> evidence,
-            List<Change> changes, List<Move> moves) {
+    private Outcome apply(String by, String approvedBy, String kind, String proposal, String subject, String night,
+            String why, List<String> evidence, List<Change> changes, List<Move> moves) {
         List<String> made = new ArrayList<>();
         for (Change c : changes) {
             FileCatalogue to = c.catalogue().equals(PipelineConfig.WORKSHOP.toString()) ? workshop : published;
-            switch (to.append(GOVERNOR, Address.parse(c.entry()), c.aspects(), c.note() + " Approved by " + by + ".")) {
+            switch (to.append(GOVERNOR, Address.parse(c.entry()), c.aspects(),
+                    c.note() + " Approved by " + approvedBy + ".")) {
                 case FileCatalogue.Added a -> made.add(c.catalogue() + " change " + a.position() + ": " + c.entry()
                         + ", " + String.join(" and ", c.aspects().keySet()));
                 case FileCatalogue.Refused r -> {
-                    return new Outcome(null, c.catalogue() + " refused the change to " + c.entry() + ": " + r.reason()
+                    return Outcome.refused(c.catalogue() + " refused the change to " + c.entry() + ": " + r.reason()
                             + (made.isEmpty() ? "" : " (made before it: " + String.join("; ", made) + ")"));
                 }
             }
@@ -290,10 +625,10 @@ public final class Governance {
                     .ifPresent(d -> log.append(new Delivery(location, m.environment(), d.cycle(), d.dataset(),
                             d.recipe(), d.run(), d.at(), d.quality())));
         }
-        Decision decision = new Decision(clock.instant(), by, kind, recipe, why, evidence, made, moves,
-                moves.isEmpty() ? "nothing" : "nothing: the names show reports already made");
+        Decision decision = new Decision(clock.instant(), by, kind, proposal, subject, night, why, evidence, made,
+                moves, moves.isEmpty() ? "nothing" : "nothing: the names show reports already made");
         record(decision);
-        return new Outcome(decision, null);
+        return new Outcome(List.of(decision), null);
     }
 
     /** Every decision recorded, oldest first. */
@@ -313,5 +648,53 @@ public final class Governance {
         } catch (IOException e) {
             throw new UncheckedIOException("can't record the decision in " + file, e);
         }
+    }
+
+    private String latestNight() {
+        List<Deliveries.Night> nights = deliveries.view(null).nights();
+        return nights.isEmpty() ? null : nights.get(nights.size() - 1).night();
+    }
+
+    private List<String> facts(Deliveries.Night night) {
+        Address location = deliveries.location();
+        return log.of(location, Delivery.SHADOW, night.night()).map(d -> Deliveries.facts(d.quality()))
+                .orElse(List.of());
+    }
+
+    private static String version(Address a) {
+        return a.version().orElseThrow().toString();
+    }
+
+    private static List<String> names(List<Owner> owners) {
+        return owners.stream().map(Owner::owner).toList();
+    }
+
+    private static String runs(String cycle, int n) {
+        String one = switch (cycle) {
+            case Cycles.DAILY -> "night";
+            case Cycles.WEEKLY -> "week end";
+            case Cycles.MONTH_END -> "month end";
+            default -> "quarter end";
+        };
+        return n == 1 ? one : one + "s";
+    }
+
+    /** {@code text} as a sentence: a capital first, a full stop last. */
+    static String sentence(String text) {
+        String t = text.strip();
+        t = Character.toUpperCase(t.charAt(0)) + t.substring(1);
+        return t.endsWith(".") || t.endsWith("!") || t.endsWith("?") ? t : t + ".";
+    }
+
+    static String and(List<String> words) {
+        if (words.size() <= 1) {
+            return String.join("", words);
+        }
+        return String.join(", ", words.subList(0, words.size() - 1)) + " and " + words.get(words.size() - 1);
+    }
+
+    private static String count(int n) {
+        List<String> words = List.of("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten");
+        return n < words.size() ? words.get(n) : Integer.toString(n);
     }
 }
