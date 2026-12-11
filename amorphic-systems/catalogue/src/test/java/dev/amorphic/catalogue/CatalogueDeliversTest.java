@@ -73,6 +73,35 @@ class CatalogueDeliversTest {
     }
 
     @Test
+    void aLocationCanBeRetiredWithItsReason() throws IOException {
+        CatalogueCopy copy = read(TABLE_ENTRY + """
+                  - entry: pkg:location/table
+                    lifecycle: { withdrawn: "Retired: dinner is served in the garden now." }
+                """);
+
+        Entry table = copy.entries().stream().filter(e -> e.address().equals(TABLE)).findFirst().orElseThrow();
+        assertThat(table.aspects().get("lifecycle").body().path("withdrawn").asText()).startsWith("Retired");
+    }
+
+    @Test
+    void anExpectationSaysHowLongItsRecipeIsHeldAsTheFallback() throws IOException {
+        CatalogueCopy copy = read(TABLE_ENTRY + """
+                  - entry: pkg:outcome/dinner@1.0
+                    expectation:
+                      deadline: { chase: "18:45", give-up: "19:30" }
+                      fallback: { daily: { clean: 3, ceiling: 10 }, weekly: { clean: 1, ceiling: 2 } }
+                """);
+
+        Entry dinner = copy.entries().stream().filter(e -> e.address().equals(DINNER)).findFirst().orElseThrow();
+        assertThat(dinner.aspects().get("expectation").body().path("fallback").path("weekly").path("clean").asInt())
+                .isEqualTo(1);
+        assertThatThrownBy(() -> read(TABLE_ENTRY + """
+                  - entry: pkg:outcome/dinner@1.0
+                    expectation: { fallback: { fortnightly: { clean: 1, ceiling: 2 } } }
+                """)).hasMessageContaining("expectation");
+    }
+
+    @Test
     void anExpectationKeepsToItsSchema() {
         assertThatThrownBy(() -> read(TABLE_ENTRY + """
                   - entry: pkg:outcome/dinner@1.0

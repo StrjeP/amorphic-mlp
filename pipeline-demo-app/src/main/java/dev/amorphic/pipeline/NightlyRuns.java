@@ -54,6 +54,8 @@ public final class NightlyRuns {
     private final Clock clock;
     private final List<RunRecord> held = new ArrayList<>();
     private Deliveries deliveries;
+    private Governance governance;
+    private FallbackGate gate;
 
     /** @param records where each run is appended as a JSON line, or null to keep them in memory only */
     public NightlyRuns(Composer composer, Supplier<CatalogueCopy> catalogue, Path records, Clock clock) {
@@ -74,6 +76,16 @@ public final class NightlyRuns {
         if (records != null && Files.exists(records)) {
             readBack();
         }
+    }
+
+    /**
+     * Governs each night's run (slice 8): the fallback runs only on nights {@code governance} still holds it for, through
+     * {@code gate}, the composer's recipes; after each delivered night, the governor ends a wait it was in. Returns this.
+     */
+    public NightlyRuns governed(Governance governance, FallbackGate gate) {
+        this.governance = governance;
+        this.gate = gate;
+        return this;
     }
 
     /** Delivers each night's reports through {@code deliveries} (slice 6). Returns this. */
@@ -165,7 +177,11 @@ public final class NightlyRuns {
      * (null: with the published one's, at 02:00): a late night, forced.
      */
     public RunRecord run(String night, java.time.LocalTime shadowStarts) {
-        return run(night, composer, OUTCOME, null, true, shadowStarts);
+        RunRecord run = run(night, composer, OUTCOME, null, true, shadowStarts);
+        if (governance != null) {
+            governance.afterNight(night);
+        }
+        return run;
     }
 
     /**
@@ -188,7 +204,9 @@ public final class NightlyRuns {
         }
         Instant at = clock.instant();
         Envelope request = Envelope.request(new Aspect(NIGHT, Envelope.body().put("night", night)));
-        Run run = composer.run(outcome, request, caller);
+        Run run = deliver && gate != null && governance != null
+                ? gate.holding(governance.holdsFallback(night), () -> composer.run(outcome, request, caller))
+                : composer.run(outcome, request, caller);
         CatalogueCopy copy = catalogue.get();
         boolean delivering = deliver && deliveries != null;
         RunRecord served = record(night, run, at, copy, delivering ? Delivery.LIVE : null,

@@ -5,13 +5,13 @@ and its decisions are in [`docs/data-pipeline-demo-plan.md`](../docs/data-pipeli
 
 Four teams run a nightly pipeline, one after another, that turns a day's orders from the shops into a daily sales
 report. Each team checks what it is handed before trusting it, and keeps its own staging copy so it can rerun its
-part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 7
+part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 8
 show the pipeline as it is today, which of its checks add nothing, and a cheaper plan the planner finds from the
 contracts and costs, run as a graph with the orders and the customers side by side and three teams' steps fused
 into one pass, with the quality facts each step measures carried with the data to the report, and the plan on
-trial in shadow, delivering beside the teams' pipeline against the report's expectation, then published, fallen
-back from and withdrawn on the governor's proposals; later slices add every team's approval and retiring the old
-pipeline.
+trial in shadow, delivering beside the teams' pipeline against the report's expectation, then published once
+every team agrees and one more night passes, fallen back from and withdrawn, and the old pipeline held as a
+fallback per cycle until it and the staging nothing writes are retired.
 
 ## Run it
 
@@ -376,10 +376,11 @@ The live name shows pkg:dataset/daily-sales-report?id=2026-12-12.1 (night 2026-1
 The shadow name shows pkg:dataset/daily-sales-report?id=2026-12-12.2 (night 2026-12-12).
 ```
 
-## Promote, withdraw, fall back
+## Every team agrees, and the name moves
 
-From a fresh start (`./demo down`), after `./demo week` the recipe on trial has met its expectation seven nights in a
-row. `./demo inventory` reads the delivery log and the catalogues: what each name holds, and each recipe's part.
+From a fresh start (`./demo down`), after `./demo week` the recipe on trial has met its expectation seven nights in
+a row. `./demo inventory` reads the delivery log and the catalogues: what each name holds, each recipe's part, and
+the teams' staging locations.
 
 ```bash
 ./demo inventory
@@ -397,130 +398,214 @@ The recipes for the report:
   daily-sales-report@1.0  pkg:catalogue/pipeline           everyone
   daily-sales-report@1.1  pkg:catalogue/pipeline           serving, delivers to live
   daily-sales-report@1.2  pkg:catalogue/pipeline-workshop  on trial, delivers to shadow
+
+The teams' staging:
+
+  staging-intake      intake      staged by 1.1's intake, 1.2's intake-land-orders
+  staging-cleaning    cleaning    staged by 1.1's cleaning-dedupe
+  staging-enrichment  enrichment  staged by 1.1's enrichment-join
 ```
 
-Its happy path is `promote`, so the governor proposes publishing it, with the evidence and the changes approving it
-makes. Publishing changes the catalogue and moves the names: live shows the report the trial already delivered,
-the one the evidence is about, and the teams' recipe swaps into shadow as the fallback. Nothing is rebuilt.
+Its happy path is `promote`, so the governor proposes publishing it. It replaces the recipe whose steps four teams
+own, so it waits for all four (decision 15), and names each team's steps.
 
 ```bash
 ./demo propose
-./demo approve publish-1.2
-./demo inventory
 ```
 
 ```
 Proposal publish-1.2: publish daily-sales-report@1.2
-Its happy path: promote. Publishing makes the live name show the report it already delivered.
+Its happy path: promote. It replaces the steps of every team below, so each team approves; then it waits for
+one more night that meets its expectation. Publishing makes the live name show the report it already
+delivered.
 
 Evidence:
   - met its expectation 7 nights in a row, 2026-12-04 to 2026-12-10, of 7 needed
   - each night the same report as live's, by hash, and the quality facts matching
-  - on 2026-12-10 it delivered pkg:dataset/daily-sales-report?id=2026-12-10.2, hash 3cc277e1032b
+  - on 2026-12-10 it delivered pkg:dataset/daily-sales-report?id=2026-12-10.2, hash 3cc277e1032b, carrying
+complete held (2 facts), deduplicated held (1 fact)
 
-Approving it changes the catalogue:
+Owners:
+  - intake, for intake: to approve
+  - cleaning, for cleaning-check, cleaning-dedupe: to approve
+  - enrichment, for enrichment-customers, enrichment-check, enrichment-join: to approve
+  - reporting, for reporting-check-fields, reporting-check-duplicates, reporting-sum: to approve
+
+Waiting for intake, cleaning, enrichment and reporting to approve.
+
+When it is made, it changes the catalogue:
   - pkg:catalogue/pipeline: daily-sales-report@1.2, about and expectation and plan and recipe and visibility:
-Published: met its expectation 7 nights in a row in shadow.
+Published: met its expectation in shadow, approved by every owner, and the night after too.
   - pkg:catalogue/pipeline: daily-sales-report@1.1, visibility: Kept in shadow as the fallback for 1.2.
 
 and moves the names, rebuilding nothing:
   - live shows 2026-12-10.2 (was 2026-12-10.1)
   - shadow shows 2026-12-10.1 (was 2026-12-10.2)
 
-Approve with: ./demo approve publish-1.2
-Approved
-2026-12-11 07:41:47 you: publish daily-sales-report@1.2. Its happy path: promote. Publishing makes the live
-name show the report it already delivered.
+Approve with: ./demo approve publish-1.2 (as each owner in turn), or --as <owner>
+```
+
+`./demo approve` asks each team in turn (`--as <owner>` approves as one). Each approval is recorded with the evidence
+that team saw, the same for all four: the nights matched and the quality facts on the last one. The last approval
+starts a wait of one night (decision 26).
+
+```bash
+./demo approve publish-1.2
+```
+
+```
+Approving publish-1.2
+
+2026-12-11 08:15:27 intake: approval publish-1.2. Approved as intake, the owner of intake. Still to approve:
+cleaning, enrichment and reporting.
   Evidence: met its expectation 7 nights in a row, 2026-12-04 to 2026-12-10, of 7 needed; each night the same
 report as live's, by hash, and the quality facts matching; on 2026-12-10 it delivered
-pkg:dataset/daily-sales-report?id=2026-12-10.2, hash 3cc277e1032b.
-  Changed: pkg:catalogue/pipeline change 54: pkg:outcome/daily-sales-report@1.2, about and recipe and plan
-and visibility and expectation
-  Changed: pkg:catalogue/pipeline change 55: pkg:outcome/daily-sales-report@1.1, visibility
-  Moved: live now shows 2026-12-10.2 (was 2026-12-10.1)
-  Moved: shadow now shows 2026-12-10.1 (was 2026-12-10.2)
-  Rebuilt: nothing: the names show reports already made.
+pkg:dataset/daily-sales-report?id=2026-12-10.2, hash 3cc277e1032b, carrying complete held (2 facts),
+deduplicated held (1 fact).
+
+2026-12-11 08:15:27 cleaning: approval publish-1.2. Approved as cleaning, the owner of cleaning-check and
+cleaning-dedupe. Still to approve: enrichment and reporting.
+  Evidence: met its expectation 7 nights in a row, 2026-12-04 to 2026-12-10, of 7 needed; each night the same
+report as live's, by hash, and the quality facts matching; on 2026-12-10 it delivered
+pkg:dataset/daily-sales-report?id=2026-12-10.2, hash 3cc277e1032b, carrying complete held (2 facts),
+deduplicated held (1 fact).
+
+2026-12-11 08:15:27 enrichment: approval publish-1.2. Approved as enrichment, the owner of
+enrichment-customers, enrichment-check and enrichment-join. Still to approve: reporting.
+  Evidence: met its expectation 7 nights in a row, 2026-12-04 to 2026-12-10, of 7 needed; each night the same
+report as live's, by hash, and the quality facts matching; on 2026-12-10 it delivered
+pkg:dataset/daily-sales-report?id=2026-12-10.2, hash 3cc277e1032b, carrying complete held (2 facts),
+deduplicated held (1 fact).
+
+2026-12-11 08:15:27 reporting: approval publish-1.2. Approved as reporting, the owner of
+reporting-check-fields, reporting-check-duplicates and reporting-sum. Every owner has approved: it publishes
+after the next night's run, if that run meets its expectation (decision 26).
+  Evidence: met its expectation 7 nights in a row, 2026-12-04 to 2026-12-10, of 7 needed; each night the same
+report as live's, by hash, and the quality facts matching; on 2026-12-10 it delivered
+pkg:dataset/daily-sales-report?id=2026-12-10.2, hash 3cc277e1032b, carrying complete held (2 facts),
+deduplicated held (1 fact).
+```
+
+The next night's run meets its expectation, so the governor publishes it: the live name moves to the report the
+bundle already delivered that night, the teams' recipe swaps into shadow as the fallback, and nothing is rebuilt.
+
+```bash
+./demo night 2026-12-12
+./demo inventory
+```
+
+```
+Night 2026-12-12: live 2026-12-12.1 by daily-sales-report@1.1, shadow 2026-12-12.2 by daily-sales-report@1.2: the same report.
+  2026-12-11 08:15:27 governor: publish daily-sales-report@1.2. Approved by all four owners, and 2026-12-12's
+  run met its expectation, ending the wait.
+    Evidence: approved by intake, cleaning, enrichment and reporting on the evidence up to 2026-12-10; on
+  2026-12-12, the night after the last approval, it delivered pkg:dataset/daily-sales-report?id=2026-12-12.2:
+  the same report as live's, the quality facts matching.
+    Changed: pkg:catalogue/pipeline change 58: pkg:outcome/daily-sales-report@1.2, about and recipe and plan
+  and visibility and expectation
+    Changed: pkg:catalogue/pipeline change 59: pkg:outcome/daily-sales-report@1.1, visibility
+    Moved: live now shows 2026-12-12.2 (was 2026-12-12.1)
+    Moved: shadow now shows 2026-12-12.1 (was 2026-12-12.2)
+    Rebuilt: nothing: the names show reports already made.
 
 What pkg:location/sales-report holds
 
   name    shows         hash          made by                 landed  night            quality
-  live    2026-12-10.2  3cc277e1032b  daily-sales-report@1.2  02:00   2026-12-10, met  complete held (2 facts), deduplicated held (1 fact)
-  shadow  2026-12-10.1  3cc277e1032b  daily-sales-report@1.1  02:00   2026-12-10, met  complete held (4 facts), deduplicated held (3 facts)
+  live    2026-12-12.2  6a5e3a726963  daily-sales-report@1.2  02:00   2026-12-12, met  complete held (2 facts), deduplicated held (1 fact)
+  shadow  2026-12-12.1  6a5e3a726963  daily-sales-report@1.1  02:00   2026-12-12, met  complete held (4 facts), deduplicated held (3 facts)
 
 The recipes for the report:
 
   daily-sales-report@1.0  pkg:catalogue/pipeline  everyone
   daily-sales-report@1.1  pkg:catalogue/pipeline  the fallback, delivers to shadow
   daily-sales-report@1.2  pkg:catalogue/pipeline  serving, delivers to live
+
+The fallback, daily-sales-report@1.1, held per cycle since 2026-12-12:
+
+  cycle        runs  clean in a row  needed  ceiling  held
+  daily        0     0               7       30       yes
+  weekly       0     0               2       8        yes
+  month-end    0     0               1       4        yes
+  quarter-end  0     0               1       2        yes
+
+The teams' staging:
+
+  staging-intake      intake      staged by 1.1's intake, 1.2's intake-land-orders
+  staging-cleaning    cleaning    staged by 1.1's cleaning-dedupe
+  staging-enrichment  enrichment  staged by 1.1's enrichment-join
 ```
 
-The next night the bundle serves, in 2 passes and 1 copy, and the teams' recipe still runs beside it, compared.
-Falling back is the same change in reverse: allowed at once, without a proposal, and recorded with who did it and
-why. The live name shows the teams' report for the night straight away, and the bundle goes back on trial, to
+## Falling back, and a withdrawal
+
+Falling back is the publishing change in reverse: allowed at once, without a proposal, and recorded with who did it
+and why. The live name shows the teams' report for the night straight away, and the bundle goes back on trial, to
 earn its way in again.
 
 ```bash
-./demo night 2026-12-12
+./demo night 2026-12-13
 ./demo fallback "A board member questioned a figure"
 ```
 
 ```
-Night 2026-12-12: live 2026-12-12.1 by daily-sales-report@1.2, shadow 2026-12-12.2 by daily-sales-report@1.1: the same report.
+Night 2026-12-13: live 2026-12-13.1 by daily-sales-report@1.2, shadow 2026-12-13.2 by daily-sales-report@1.1: the same report.
 Fallen back
-2026-12-11 07:41:47 you: fall-back daily-sales-report@1.2. A board member questioned a figure.
-  Evidence: the live name showed pkg:dataset/daily-sales-report?id=2026-12-12.1.
-  Changed: pkg:catalogue/pipeline change 56: pkg:outcome/daily-sales-report@1.1, visibility
-  Changed: pkg:catalogue/pipeline change 57: pkg:outcome/daily-sales-report@1.2, visibility and expectation
-  Moved: live now shows 2026-12-12.2 (was 2026-12-12.1)
-  Moved: shadow now shows 2026-12-12.1 (was 2026-12-12.2)
+2026-12-11 08:15:28 you: fall-back daily-sales-report@1.2. A board member questioned a figure.
+  Evidence: the live name showed pkg:dataset/daily-sales-report?id=2026-12-13.1.
+  Changed: pkg:catalogue/pipeline change 60: pkg:outcome/daily-sales-report@1.1, visibility
+  Changed: pkg:catalogue/pipeline change 61: pkg:outcome/daily-sales-report@1.2, visibility and expectation
+  Moved: live now shows 2026-12-13.2 (was 2026-12-13.1)
+  Moved: shadow now shows 2026-12-13.1 (was 2026-12-13.2)
   Rebuilt: nothing: the names show reports already made.
 ```
 
 Then a forced failure: `--fault-in-pass` makes the fused pass lose its last order. The sum ending the pass counts
 what it summed against what it read, so the bundle's report says it isn't complete, and it differs from live's.
-Its own report was wrong, so the governor proposes withdrawing it, with the evidence as its reason (decision 22). A
-late night would only have held it.
+Its own report was wrong, so the governor proposes withdrawing it, with the evidence as its reason (decision 22).
+Any one person may approve a withdrawal. A late night would only have held it.
 
 ```bash
-./demo night 2026-12-13 --fault-in-pass
+./demo night 2026-12-14 --fault-in-pass
 ./demo propose
 ./demo approve withdraw-1.2
 ./demo inventory
 ```
 
 ```
-Night 2026-12-13: live 2026-12-13.1 by daily-sales-report@1.1, shadow 2026-12-13.2 by daily-sales-report@1.2: a different report.
+Night 2026-12-14: live 2026-12-14.1 by daily-sales-report@1.1, shadow 2026-12-14.2 by daily-sales-report@1.2: a different report.
 Proposal withdraw-1.2: withdraw daily-sales-report@1.2
 Its own report was wrong, so it is withdrawn with the evidence as its reason; the planner won't offer the
 same plan again (decision 22).
 
 Evidence:
-  - 2026-12-13: complete failed on reports/daily-sales/2026-12-13/17aebe235431.csv, found by
+  - 2026-12-14: complete failed on reports/daily-sales/2026-12-14/d48c0ae03620.csv, found by
 reporting-sum-by-region
-  - 2026-12-13: live delivered pkg:dataset/daily-sales-report?id=2026-12-13.1, the trial
-pkg:dataset/daily-sales-report?id=2026-12-13.2, 2 rows differing
+  - 2026-12-14: live delivered pkg:dataset/daily-sales-report?id=2026-12-14.1, the trial
+pkg:dataset/daily-sales-report?id=2026-12-14.2, 2 rows differing
 
-Approving it changes the catalogue:
-  - pkg:catalogue/pipeline-workshop: daily-sales-report@1.2, lifecycle: Withdrawn: On 2026-12-13: complete
-failed on reports/daily-sales/2026-12-13/17aebe235431.csv, found by reporting-sum-by-region.
-  - pkg:catalogue/pipeline: daily-sales-report@1.2, lifecycle: Withdrawn: On 2026-12-13: complete failed on
-reports/daily-sales/2026-12-13/17aebe235431.csv, found by reporting-sum-by-region.
+Any one person approves: withdrawing protects the report.
+
+When it is made, it changes the catalogue:
+  - pkg:catalogue/pipeline-workshop: daily-sales-report@1.2, lifecycle: Withdrawn: On 2026-12-14: complete
+failed on reports/daily-sales/2026-12-14/d48c0ae03620.csv, found by reporting-sum-by-region.
+  - pkg:catalogue/pipeline: daily-sales-report@1.2, lifecycle: Withdrawn: On 2026-12-14: complete failed on
+reports/daily-sales/2026-12-14/d48c0ae03620.csv, found by reporting-sum-by-region.
 
 Approve with: ./demo approve withdraw-1.2
-Approved
-2026-12-11 07:41:48 you: withdraw daily-sales-report@1.2. Its own report was wrong, so it is withdrawn with
+Approving withdraw-1.2
+
+2026-12-11 08:15:28 you: withdraw daily-sales-report@1.2. Its own report was wrong, so it is withdrawn with
 the evidence as its reason; the planner won't offer the same plan again (decision 22).
-  Evidence: 2026-12-13: complete failed on reports/daily-sales/2026-12-13/17aebe235431.csv, found by
-reporting-sum-by-region; 2026-12-13: live delivered pkg:dataset/daily-sales-report?id=2026-12-13.1, the trial
-pkg:dataset/daily-sales-report?id=2026-12-13.2, 2 rows differing.
+  Evidence: 2026-12-14: complete failed on reports/daily-sales/2026-12-14/d48c0ae03620.csv, found by
+reporting-sum-by-region; 2026-12-14: live delivered pkg:dataset/daily-sales-report?id=2026-12-14.1, the trial
+pkg:dataset/daily-sales-report?id=2026-12-14.2, 2 rows differing.
   Changed: pkg:catalogue/pipeline-workshop change 4: pkg:outcome/daily-sales-report@1.2, lifecycle
-  Changed: pkg:catalogue/pipeline change 58: pkg:outcome/daily-sales-report@1.2, lifecycle
+  Changed: pkg:catalogue/pipeline change 62: pkg:outcome/daily-sales-report@1.2, lifecycle
   Rebuilt: nothing.
 
 What pkg:location/sales-report holds
 
   name  shows         hash          made by                 landed  night            quality
-  live  2026-12-13.1  eb88ab15ecdf  daily-sales-report@1.1  02:00   2026-12-13, met  complete held (4 facts), deduplicated held (3 facts)
+  live  2026-12-14.1  39859d34baa8  daily-sales-report@1.1  02:00   2026-12-14, met  complete held (4 facts), deduplicated held (3 facts)
 
 The recipes for the report:
 
@@ -528,12 +613,267 @@ The recipes for the report:
   daily-sales-report@1.1  pkg:catalogue/pipeline  serving, delivers to live
   daily-sales-report@1.2  pkg:catalogue/pipeline  withdrawn
 
-daily-sales-report@1.2 was withdrawn: On 2026-12-13: complete failed on
-reports/daily-sales/2026-12-13/17aebe235431.csv, found by reporting-sum-by-region.
+daily-sales-report@1.2 was withdrawn: On 2026-12-14: complete failed on
+reports/daily-sales/2026-12-14/d48c0ae03620.csv, found by reporting-sum-by-region.
+
+The teams' staging:
+
+  staging-intake      intake      staged by 1.1's intake
+  staging-cleaning    cleaning    staged by 1.1's cleaning-dedupe
+  staging-enrichment  enrichment  staged by 1.1's enrichment-join
 ```
 
-`./demo decisions` lists every decision, each with its evidence, the catalogue changes it made and the names it
-moved.
+## The fallback held per cycle, then retired
+
+From a fresh start again, after the week and the four approvals, any team may withdraw its approval during the
+wait, with its cause. The wait stops; the team approves again when it is ready, and the next night ends the wait.
+
+```bash
+./demo withdraw-approval publish-1.2 --as cleaning "We want to see the 12th's input first"
+./demo night 2026-12-12
+./demo approve publish-1.2 --as cleaning
+./demo night 2026-12-13
+```
+
+```
+2026-12-11 08:15:34 cleaning: approval-withdrawn publish-1.2. Withdrew cleaning's approval. We want to see
+the 12th's input first. The wait stops.
+  Evidence: approved at 2026-12-11 08:15, on the evidence up to 2026-12-10.
+Night 2026-12-12: live 2026-12-12.1 by daily-sales-report@1.1, shadow 2026-12-12.2 by daily-sales-report@1.2: the same report.
+Approving publish-1.2
+
+2026-12-11 08:15:35 cleaning: approval publish-1.2. Approved as cleaning, the owner of cleaning-check and
+cleaning-dedupe. Every owner has approved: it publishes after the next night's run, if that run meets its
+expectation (decision 26).
+  Evidence: met its expectation 8 nights in a row, 2026-12-04 to 2026-12-12, of 7 needed; each night the same
+report as live's, by hash, and the quality facts matching; on 2026-12-12 it delivered
+pkg:dataset/daily-sales-report?id=2026-12-12.2, hash 6a5e3a726963, carrying complete held (2 facts),
+deduplicated held (1 fact).
+Night 2026-12-13: live 2026-12-13.1 by daily-sales-report@1.1, shadow 2026-12-13.2 by daily-sales-report@1.2: the same report.
+  2026-12-11 08:15:35 governor: publish daily-sales-report@1.2. Approved by all four owners, and 2026-12-13's
+  run met its expectation, ending the wait.
+    Evidence: approved by intake, enrichment and reporting on the evidence up to 2026-12-10 and cleaning on the
+  evidence up to 2026-12-12; on 2026-12-13, the night after the last approval, it delivered
+  pkg:dataset/daily-sales-report?id=2026-12-13.2: the same report as live's, the quality facts matching.
+    Changed: pkg:catalogue/pipeline change 58: pkg:outcome/daily-sales-report@1.2, about and recipe and plan
+  and visibility and expectation
+    Changed: pkg:catalogue/pipeline change 59: pkg:outcome/daily-sales-report@1.1, visibility
+    Moved: live now shows 2026-12-13.2 (was 2026-12-13.1)
+    Moved: shadow now shows 2026-12-13.1 (was 2026-12-13.2)
+    Rebuilt: nothing: the names show reports already made.
+```
+
+Once published, the teams' recipe is held as the fallback per cycle (decision 21), as its expectation in the
+catalogue says: seven clean nights let the ordinary nights go, two clean Sundays the week ends, and the year end
+is both a month end and a quarter end (shortened for the demo). A clean night is the bundle delivering on time,
+meeting its expectation and matching the fallback's report. On a night no cycle still needs it, the fallback
+doesn't run.
+
+```bash
+./demo nights 2026-12-14 2026-12-31
+./demo inventory
+```
+
+```
+Night 2026-12-14: live 2026-12-14.1 by daily-sales-report@1.2, shadow 2026-12-14.2 by daily-sales-report@1.1: the same report.
+Night 2026-12-15: live 2026-12-15.1 by daily-sales-report@1.2, shadow 2026-12-15.2 by daily-sales-report@1.1: the same report.
+Night 2026-12-16: live 2026-12-16.1 by daily-sales-report@1.2, shadow 2026-12-16.2 by daily-sales-report@1.1: the same report.
+Night 2026-12-17: live 2026-12-17.1 by daily-sales-report@1.2, shadow 2026-12-17.2 by daily-sales-report@1.1: the same report.
+Night 2026-12-18: live 2026-12-18.1 by daily-sales-report@1.2, shadow 2026-12-18.2 by daily-sales-report@1.1: the same report.
+Night 2026-12-19: live 2026-12-19.1 by daily-sales-report@1.2, shadow 2026-12-19.2 by daily-sales-report@1.1: the same report.
+Night 2026-12-20: live 2026-12-20.1 by daily-sales-report@1.2, shadow 2026-12-20.2 by daily-sales-report@1.1: the same report.
+Night 2026-12-21: live 2026-12-21.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't held on this night.
+Night 2026-12-22: live 2026-12-22.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't held on this night.
+Night 2026-12-23: live 2026-12-23.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't held on this night.
+Night 2026-12-24: live 2026-12-24.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't held on this night.
+Night 2026-12-25: live 2026-12-25.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't held on this night.
+Night 2026-12-26: live 2026-12-26.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't held on this night.
+Night 2026-12-27: live 2026-12-27.1 by daily-sales-report@1.2, shadow 2026-12-27.2 by daily-sales-report@1.1: the same report.
+Night 2026-12-28: live 2026-12-28.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't held on this night.
+Night 2026-12-29: live 2026-12-29.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't held on this night.
+Night 2026-12-30: live 2026-12-30.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't held on this night.
+Night 2026-12-31: live 2026-12-31.1 by daily-sales-report@1.2, shadow 2026-12-31.2 by daily-sales-report@1.1: the same report.
+
+What pkg:location/sales-report holds
+
+  name    shows         hash          made by                 landed  night            quality
+  live    2026-12-31.1  d276769bbf67  daily-sales-report@1.2  02:00   2026-12-31, met  complete held (2 facts), deduplicated held (1 fact)
+  shadow  2026-12-31.2  d276769bbf67  daily-sales-report@1.1  02:00   2026-12-31, met  complete held (4 facts), deduplicated held (3 facts)
+
+The recipes for the report:
+
+  daily-sales-report@1.0  pkg:catalogue/pipeline  everyone
+  daily-sales-report@1.1  pkg:catalogue/pipeline  the fallback, delivers to shadow
+  daily-sales-report@1.2  pkg:catalogue/pipeline  serving, delivers to live
+
+The fallback, daily-sales-report@1.1, held per cycle since 2026-12-13:
+
+  cycle        runs  clean in a row  needed  ceiling  held
+  daily        18    18              7       30       let go on 2026-12-20
+  weekly       2     2               2       8        let go on 2026-12-27
+  month-end    1     1               1       4        let go on 2026-12-31
+  quarter-end  1     1               1       2        let go on 2026-12-31
+
+The teams' staging:
+
+  staging-intake      intake      staged by 1.1's intake, 1.2's intake-land-orders
+  staging-cleaning    cleaning    staged by 1.1's cleaning-dedupe
+  staging-enrichment  enrichment  staged by 1.1's enrichment-join
+```
+
+Every cycle has been proved, so the governor proposes retiring the teams' recipe, to the four teams whose steps it
+runs. Once it is retired, nothing still running writes Cleaning's or Enrichment's staging any more: the bundle does
+their work inside one pass. Each is proposed for retirement to its owner. Intake's staging stays: the bundle reads
+it.
+
+```bash
+./demo propose
+./demo approve retire-1.1
+./demo propose
+./demo approve retire-staging-cleaning
+./demo approve retire-staging-enrichment
+./demo inventory
+./demo decisions --short
+```
+
+```
+Proposal retire-1.1: retire daily-sales-report@1.1
+Its fallback period has ended: every cycle the report has was proved without it, so it stops running beside
+1.2. Its reports stay in the delivery log.
+
+Evidence:
+  - 1.2 has served since 2026-12-13
+  - daily: let go on 2026-12-20, after 7 clean nights in a row
+  - weekly: let go on 2026-12-27, after 2 clean week ends in a row
+  - month-end: let go on 2026-12-31, after a clean month end
+  - quarter-end: let go on 2026-12-31, after a clean quarter end
+
+Owners:
+  - intake, for intake: to approve
+  - cleaning, for cleaning-check, cleaning-dedupe: to approve
+  - enrichment, for enrichment-customers, enrichment-check, enrichment-join: to approve
+  - reporting, for reporting-check-fields, reporting-check-duplicates, reporting-sum: to approve
+
+Waiting for intake, cleaning, enrichment and reporting to approve.
+
+When it is made, it changes the catalogue:
+  - pkg:catalogue/pipeline: daily-sales-report@1.1, lifecycle: Retired: its fallback period ended on
+2026-12-31, every cycle proved without it.
+
+Approve with: ./demo approve retire-1.1 (as each owner in turn), or --as <owner>
+Approving retire-1.1
+
+(the four approvals, as above, then:)
+
+2026-12-11 08:15:37 governor: retire daily-sales-report@1.1. Its fallback period has ended: every cycle the
+report has was proved without it, so it stops running beside 1.2. Its reports stay in the delivery log.
+  Evidence: 1.2 has served since 2026-12-13; daily: let go on 2026-12-20, after 7 clean nights in a row;
+weekly: let go on 2026-12-27, after 2 clean week ends in a row; month-end: let go on 2026-12-31, after a
+clean month end; quarter-end: let go on 2026-12-31, after a clean quarter end.
+  Changed: pkg:catalogue/pipeline change 60: pkg:outcome/daily-sales-report@1.1, lifecycle
+  Rebuilt: nothing.
+Proposal retire-staging-cleaning: retire staging-cleaning
+Nothing still running writes or reads the staging copies cleaning made, so the location is retired.
+
+Evidence:
+  - no recipe still running (1.2) stages there: what cleaning did there runs inside a pass now, staging
+nothing
+
+Owners:
+  - cleaning, for staging-cleaning: to approve
+
+Waiting for cleaning to approve.
+
+When it is made, it changes the catalogue:
+  - pkg:catalogue/pipeline: staging-cleaning, lifecycle: Retired: nothing still running writes or reads it.
+Its copies are kept by retention (decision 23).
+
+Approve with: ./demo approve retire-staging-cleaning (as cleaning)
+
+Proposal retire-staging-enrichment: retire staging-enrichment
+Nothing still running writes or reads the staging copies enrichment made, so the location is retired.
+
+Evidence:
+  - no recipe still running (1.2) stages there: what enrichment did there runs inside a pass now, staging
+nothing
+
+Owners:
+  - enrichment, for staging-enrichment: to approve
+
+Waiting for enrichment to approve.
+
+When it is made, it changes the catalogue:
+  - pkg:catalogue/pipeline: staging-enrichment, lifecycle: Retired: nothing still running writes or reads it.
+Its copies are kept by retention (decision 23).
+
+Approve with: ./demo approve retire-staging-enrichment (as enrichment)
+Approving retire-staging-cleaning
+
+2026-12-11 08:15:38 cleaning: approval retire-staging-cleaning. Approved as cleaning, the owner of
+staging-cleaning.
+  Evidence: no recipe still running (1.2) stages there: what cleaning did there runs inside a pass now,
+staging nothing.
+
+2026-12-11 08:15:38 governor: retire staging-cleaning. Nothing still running writes or reads the staging
+copies cleaning made, so the location is retired.
+  Evidence: no recipe still running (1.2) stages there: what cleaning did there runs inside a pass now,
+staging nothing.
+  Changed: pkg:catalogue/pipeline change 61: pkg:location/staging-cleaning, lifecycle
+  Rebuilt: nothing.
+Approving retire-staging-enrichment
+
+2026-12-11 08:15:38 enrichment: approval retire-staging-enrichment. Approved as enrichment, the owner of
+staging-enrichment.
+  Evidence: no recipe still running (1.2) stages there: what enrichment did there runs inside a pass now,
+staging nothing.
+
+2026-12-11 08:15:38 governor: retire staging-enrichment. Nothing still running writes or reads the staging
+copies enrichment made, so the location is retired.
+  Evidence: no recipe still running (1.2) stages there: what enrichment did there runs inside a pass now,
+staging nothing.
+  Changed: pkg:catalogue/pipeline change 62: pkg:location/staging-enrichment, lifecycle
+  Rebuilt: nothing.
+
+What pkg:location/sales-report holds
+
+  name  shows         hash          made by                 landed  night            quality
+  live  2026-12-31.1  d276769bbf67  daily-sales-report@1.2  02:00   2026-12-31, met  complete held (2 facts), deduplicated held (1 fact)
+
+The recipes for the report:
+
+  daily-sales-report@1.0  pkg:catalogue/pipeline  everyone
+  daily-sales-report@1.1  pkg:catalogue/pipeline  retired
+  daily-sales-report@1.2  pkg:catalogue/pipeline  serving, delivers to live
+
+daily-sales-report@1.1 was retired: its fallback period ended on 2026-12-31, every cycle proved without it.
+
+The teams' staging:
+
+  staging-intake      intake      staged by 1.2's intake-land-orders
+  staging-cleaning    cleaning    retired
+  staging-enrichment  enrichment  retired
+
+Decisions
+  2026-12-11 08:15  intake  approval publish-1.2, on 2026-12-10
+  2026-12-11 08:15  cleaning  approval publish-1.2, on 2026-12-10
+  2026-12-11 08:15  enrichment  approval publish-1.2, on 2026-12-10
+  2026-12-11 08:15  reporting  approval publish-1.2, on 2026-12-10
+  2026-12-11 08:15  cleaning  approval-withdrawn publish-1.2, on 2026-12-10
+  2026-12-11 08:15  cleaning  approval publish-1.2, on 2026-12-12
+  2026-12-11 08:15  governor  publish daily-sales-report@1.2, on 2026-12-13: catalogue 58, 59; names moved, nothing rebuilt
+  2026-12-11 08:15  intake  approval retire-1.1, on 2026-12-31
+  2026-12-11 08:15  cleaning  approval retire-1.1, on 2026-12-31
+  2026-12-11 08:15  enrichment  approval retire-1.1, on 2026-12-31
+  2026-12-11 08:15  reporting  approval retire-1.1, on 2026-12-31
+  2026-12-11 08:15  governor  retire daily-sales-report@1.1, on 2026-12-31: catalogue 60
+  2026-12-11 08:15  cleaning  approval retire-staging-cleaning, on 2026-12-31
+  2026-12-11 08:15  governor  retire staging-cleaning, on 2026-12-31: catalogue 61
+  2026-12-11 08:15  enrichment  approval retire-staging-enrichment, on 2026-12-31
+  2026-12-11 08:15  governor  retire staging-enrichment, on 2026-12-31: catalogue 62
+```
+
+`./demo decisions` lists every decision in full, each with its evidence, the catalogue changes it made and the
+names it moved.
 
 `./demo runs` lists every run since the app started; `./demo down` stops it and removes what it wrote.
 
@@ -544,9 +884,9 @@ moved.
 | `catalogue.yaml` | The demo's catalogue, a log of changes: an `owner` aspect added with no new code (a schema and a later capability model), every team's step with its owner, contract and cost (a `cost` aspect added the same way), and the report's recipe as the teams run it; the report's location and its expectation (slice 6) |
 | `problems.yaml` | What the report starts from and must reach, in the terms of the contracts, and which costs matter, in order |
 | `schemas/` | The schemas the catalogue names |
-| `data/` | The shops' files for a week of nights (2026-12-04 to 2026-12-10), a night with a till fault (2026-12-11), spare nights (2026-12-12 and 13), and the customers. Made by `scripts/make-sample-data.py <night>...` (`--till-fault` before a night), deterministic, committed |
+| `data/` | The shops' files for a week of nights (2026-12-04 to 2026-12-10), a night with a till fault (2026-12-11), spare nights (2026-12-12 to 31), and the customers. Made by `scripts/make-sample-data.py <night>...` (`--till-fault` before a night), deterministic, committed |
 | `demo` | Starts the app, runs nights by the teams' recipe or the plan, explains the recipe, plans the report (with the steps it fuses into one pass), shows the evidence, puts the plan on trial in shadow and shows each night's deliveries |
-| `.run/` | What a running demo writes: the store (staging copies and reports), `records/runs.jsonl` (one line per run, with each step's passes and copies), `records/topology.jsonl`, `records/deliveries.jsonl` (one line per delivered report) and `records/workshop.yaml` (the workshop, where the planner's recipe goes on trial), a copy of `catalogue.yaml` and `schemas/` the governor appends to, and `records/decisions.jsonl`. Removed by `./demo down` |
+| `.run/` | What a running demo writes: the store (staging copies and reports), `records/runs.jsonl` (one line per run, with each step's passes and copies), `records/topology.jsonl`, `records/deliveries.jsonl` (one line per delivered report) and `records/workshop.yaml` (the workshop, where the planner's recipe goes on trial), a copy of `catalogue.yaml` and `schemas/` the governor appends to, and `records/decisions.jsonl` (approvals included). Removed by `./demo down` |
 
 The app is `pipeline-demo-app/` (Gradle project `:pipeline-demo-app`). It depends on the framework only; the
 build fails if it depends on the pricing demo, or the pricing demo on it (`checkFrameworkDependencies`).

@@ -49,9 +49,7 @@ class RunController {
     /** What the report's location holds, live and shadow, and every recipe for it (slice 7). */
     @GetMapping("/inventory")
     Deliveries.Inventory inventory() {
-        workshop.check();
-        published.check();
-        return deliveries.inventory();
+        return governance.inventory();
     }
 
     /** What the governor proposes now. */
@@ -65,7 +63,16 @@ class RunController {
     ResponseEntity<?> approve(@org.springframework.web.bind.annotation.PathVariable String id,
             @RequestParam(defaultValue = "you") String by) {
         Governance.Outcome o = governance.approve(id, by);
-        return o.refused() == null ? ResponseEntity.ok(o.decision())
+        return o.refused() == null ? ResponseEntity.ok(o.decisions())
+                : ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", o.refused()));
+    }
+
+    /** Withdraws an owner's approval, with its cause: a wait in progress stops. */
+    @PostMapping("/proposals/{id}/withdraw-approval")
+    ResponseEntity<?> withdrawApproval(@org.springframework.web.bind.annotation.PathVariable String id,
+            @RequestParam String by, @RequestParam(required = false) String why) {
+        Governance.Outcome o = governance.withdrawApproval(id, by, why);
+        return o.refused() == null ? ResponseEntity.ok(o.decisions())
                 : ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", o.refused()));
     }
 
@@ -74,7 +81,7 @@ class RunController {
     ResponseEntity<?> fallBack(@RequestParam(defaultValue = "you") String by,
             @RequestParam(required = false) String why) {
         Governance.Outcome o = governance.fallBack(by, why);
-        return o.refused() == null ? ResponseEntity.ok(o.decision())
+        return o.refused() == null ? ResponseEntity.ok(o.decisions())
                 : ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", o.refused()));
     }
 
