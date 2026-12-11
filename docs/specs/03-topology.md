@@ -21,7 +21,7 @@ Topologies are never changed once written, in the way a bank's transactions are 
 | Term | Meaning |
 |---|---|
 | **Topology** | The resolved shape of one activity: its roles, each with what was asked for, what it resolved to, the binding, and the instance that answered; plus the caller. Fixed once written. |
-| **Role** | One part an instance plays in an activity: in pass 1, champion (its answer is used), shadow (compared, not used) or canary (a share of traffic). |
+| **Role** | One part an instance plays in an activity: in pass 1, champion (its answer is used), shadow (compared, not used) or canary (a share of traffic). Decided 11 December 2026 (`docs/terminology.md` §7): in words this is the **use**, as in lookups and visibility, and champion is **serve**; the topology's fields keep their names until the code changes. |
 | **Call record** | One line per call, naming the call's envelope, the routing generation, and the topology it ran on. Many calls share one topology. |
 | **Declared instance** | An instance the system has allocated an identity to, ahead of it appearing: its identity, what it realises, and its handle. |
 | **Undeclared instance** | Something that answered without being declared first. Allowed only where the catalogue says so, and never given a made-up identity. |

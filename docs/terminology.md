@@ -105,7 +105,9 @@ The suggestion as it stood: keep **version** for addressed things. The catalogue
 
 **The clash.** Two words for one idea, and **champion** and **serve** for the same role.
 
-**Suggestion.** **Use** everywhere: serve, canary, shadow. "Champion" is in the code 481 times, so the rename is mechanical and can wait for a quiet slice; prose can switch now.
+**Decided, 11 December 2026.** **Use** (serve, canary, shadow) and **serving** in words; champion goes. Spec 03 notes it now. The pricing demo's prose and output change in the same pull request as stage to step, after this one; code identifiers (`champion` in `PricingRoutes`, the topology's fields, governor rules) wait for a quiet moment.
+
+The suggestion as it stood: **use** everywhere: serve, canary, shadow. "Champion" is in the code 481 times, so the rename is mechanical and can wait for a quiet slice; prose can switch now.
 
 ## 8. Requirement, want, expectation, contract, clause, condition, demand
 
