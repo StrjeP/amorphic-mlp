@@ -58,7 +58,9 @@ The suggestion as it stood: **plan** is the planner's: the intended shape, befor
 
 **The clash.** The agent demo has both in one panel: the eval gate holds `refund-rule@1.0`, which is itself a safety gate.
 
-**Suggestion.** **Gate** is the governor's threshold. A step that stops or passes data is a **check**, which is already the planner's word (`kind: check`). "The system adds a check", "a check built to order".
+**Decided, 11 December 2026.** **Gate** is the governor's threshold only. A step that passes data through or stops the run is a **check** (the planner's `kind: check`): `refund-rule` and the blocking rule. `anonymise` changes the data (`update`). In prose all three are **safeguards**. The agent plan, the README, the pipeline article and the series picture say so.
+
+The suggestion as it stood: **gate** is the governor's threshold. A step that stops or passes data is a **check**, which is already the planner's word (`kind: check`). "The system adds a check", "a check built to order".
 
 ## 5. Instance, implementation and manifestation
 

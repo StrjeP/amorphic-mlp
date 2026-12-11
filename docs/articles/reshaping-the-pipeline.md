@@ -123,7 +123,7 @@ The demo keeps some things simple, and they are worth saying plainly:
 
 ## Where it leads
 
-The third demo, *Judging the answer*, takes the same moves to a pipeline whose steps are prompts on language models. There two good answers are rarely the same text, so the comparison becomes a judgement, and the system goes one step further: when the evidence shows the shape is unsafe, the governor and the planner propose a new safety gate the pipeline never had, and where nothing in the catalogue can meet it, the system raises a demand that a coding agent builds to order. Its plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md).
+The third demo, *Judging the answer*, takes the same moves to a pipeline whose steps are prompts on language models. There two good answers are rarely the same text, so the comparison becomes a judgement, and the system goes one step further: when the evidence shows the shape is unsafe, the governor and the planner propose a new safeguard the pipeline never had, and where nothing in the catalogue can meet it, the system raises a demand that a coding agent builds to order. Its plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md).
 
 After these come the full system, its tooling, and how others extend it. The wider argument is in [The Governor: Letting Evidence Reshape a System](the-governor.md).
 
