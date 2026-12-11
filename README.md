@@ -4,6 +4,33 @@ A minimal, runnable demo of an "amorphic" capability. `pricing-calc` starts out 
 
 The code as described in [The Governor](docs/articles/the-governor.md) article is at tag [`mlp/102`](https://github.com/StrjeP/amorphic-mlp/tree/mlp/102). `main` is moving on to the walking skeleton ([docs/walking-skeleton-plan.md](docs/walking-skeleton-plan.md)).
 
+## Run a demo
+
+There are two demos you can run, and a third planned. From the top of the repository:
+
+```bash
+./pipeline-demo tour
+```
+
+The data pipeline demo: four teams' nightly pipeline, made shorter by the planner, proved in shadow and agreed by
+every team (about five minutes; needs Java 21, jq and python3). Its guide is
+[docs/pipeline-guide.md](docs/pipeline-guide.md).
+
+```bash
+./pricing-demo tour
+```
+
+The pricing demo: a Python service moved to Java and into the app without a customer getting a wrong price, then a
+cheaper account report found by the planner (about ten minutes; needs Docker, curl and jq). Its guide is
+[docs/guide.md](docs/guide.md).
+
+`./agent-demo` is the agent pipeline demo, not built yet: its plan is
+[docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md).
+
+Each launcher runs its demo's own script (`pipeline-demo-env/demo`, `amorphic-demo-env/demo`), so any command
+works from the root as well: `./pipeline-demo help` lists them, and `./pipeline-demo down` stops the demo and
+removes what it wrote. The guides use `./demo` from the demo's folder; it is the same command.
+
 ## Where it stands
 
 - **Done:** the tour's three acts.

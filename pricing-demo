@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# pricing-demo: the pricing demo (Python to Java, then into the app, then the planner's account report), run
+# from the top of the repository.
+# The same as amorphic-demo-env/demo, which is where the commands are; ./pricing-demo help lists them.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export DEMO_NAME="./pricing-demo"
+exec "$ROOT/amorphic-demo-env/demo" "$@"

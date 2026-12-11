@@ -28,6 +28,8 @@ git clone https://github.com/StrjeP/amorphic-mlp.git
 cd amorphic-mlp/amorphic-demo-env
 ```
 
+From the top of the repository, `./pricing-demo` does the same as `./demo` here: `./pricing-demo tour`, for example.
+
 Check that you have the two version tags. The demo builds each Java version's core (the part that does the rounding) from its tag, so you can replay the bug without changing any code:
 
 ```bash

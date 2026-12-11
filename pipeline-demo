@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# pipeline-demo: the data pipeline demo (four teams' nightly pipeline, made shorter by the planner), run from
+# the top of the repository.
+# The same as pipeline-demo-env/demo, which is where the commands are; ./pipeline-demo help lists them.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export DEMO_NAME="./pipeline-demo"
+exec "$ROOT/pipeline-demo-env/demo" "$@"
