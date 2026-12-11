@@ -1,0 +1,149 @@
+# Terminology — Draft for Discussion
+
+**Status: draft, 11 December 2026.** Written before slice 0 of the agent demo, because drift was suspected. For each word: what it means today and where, where the meanings clash, and a suggested single meaning. Nothing here is decided until we have been through it; once it is, the decided meanings move into the specs (`docs/specs/`) and this page becomes the glossary they share.
+
+Sources read: specs 01 to 05, `CLAUDE.md`, the three demo plans and the two articles.
+
+The words are in order of how much trouble they cause, worst first.
+
+## 1. Model
+
+| Meaning today | Where |
+|---|---|
+| The definition of a sort of catalogue entry: which aspects it may have, their schemas, which are fixed (`pkg:model/outcome@1.4`) | Spec 05 pass 4, `:catalogue` (`Model`, `Sort.MODEL`) |
+| A language model (Opus, Haiku) | The agent demo plan |
+
+**The clash.** The agent demo will hold both in one catalogue: the model of a version entry, and the model a prompt runs on. "The version's model" would mean either.
+
+**Suggestion.** Keep **model** for the language model, the everyday word that readers will bring with them, and rename the catalogue's to **shape** or **definition** (`pkg:definition/outcome@1.4`). The catalogue's use is internal, and the rename touches the root and `Aspects.Sort` only.
+
+## 2. Stage
+
+| Meaning today | Where |
+|---|---|
+| A step of the pricing story, each with its address table (stages 0, 1, 1b … 4; `stage-4a.yaml`) | Pricing demo, `amorphic-demo-env/addresses/` |
+| How widely something may be seen: `private`, `shadow`, `canary`, `everyone` | `Visibility`, the catalogue's `visibility` aspect |
+| A staging location, where a team keeps copies (`pkg:location/staging-*`) | Pipeline demo |
+
+**The clash.** "Stage shadow" (visibility) and "stage 4a" (story) appear in the same paragraphs of `CLAUDE.md`.
+
+**Suggestion.** **Stage** stays the visibility word (it is in the catalogue and the code). The pricing story's stages become **steps of the story** in prose; the files can keep their names. **Staging** is fine: it is a plain English word for a different thing, and a location's name.
+
+## 3. Plan
+
+| Meaning today | Where |
+|---|---|
+| A recipe applied to one input in one context, every step resolved and routed: "a plan is what runs" | Spec 04 §5 (`Router`, "one `Routing` snapshot per plan") |
+| What the planner devises: the intended shape, addressed `pkg:plan/<name>?hash=`, turned into a recipe by `PlanRecipe` | `:planner`, `docs/planner-plan.md` |
+| "A plan is the intended shape, a topology the shape that ran" | `CLAUDE.md` |
+
+**The clash.** Spec 04's plan is resolved and about to run; the planner's plan comes before any recipe exists. The two meet in the composer, which runs the planner's plan "as a plan of its own".
+
+**Suggestion.** **Plan** is the planner's: the intended shape, before a recipe. Spec 04's resolved recipe is a **route** (it is already called that in `Route` and "the route is chosen once per plan"), and what it ran on is its **topology**. So: plan → recipe → route → topology, each a distinct thing.
+
+## 4. Gate
+
+| Meaning today | Where |
+|---|---|
+| The governor's evidence threshold before a move ("the eval gate", "a gate of matching results") | Agent and pipeline plans, governor rules |
+| A step put into a recipe to stop harm ("a safety gate", "gates found and built to order") | Agent plan, decisions 7 and 12 |
+
+**The clash.** The agent demo has both in one panel: the eval gate holds `refund-rule@1.0`, which is itself a safety gate.
+
+**Suggestion.** **Gate** is the governor's threshold. A step that stops or passes data is a **check**, which is already the planner's word (`kind: check`). "The system adds a check", "a check built to order".
+
+## 5. Instance, implementation and manifestation
+
+| Meaning today | Where |
+|---|---|
+| **Implementation:** the lowest logical rung, a version plus qualifiers (`pricing-calc@1.1?lang=java`), in the catalogue | Spec 01 §3 |
+| **Instance / manifestation:** a specific thing that exists, with an identity for life: a running service, a bean, or a built artefact known by its hash. In the inventory; it `realises` an implementation | Spec 01 §8, spec 03 §5, `Instance` |
+| **Instance:** "the actual prompt on a model", in the inventory | Agent plan, decision 8 |
+
+**The clash.** Spec 01 puts the qualifiers that say how something is made (`lang`, CPU, compiler flags) in the catalogue, as the implementation; decision 8 puts the model in the inventory and says nothing in the catalogue names it. Both can be right, but they are not the same yet.
+
+**Suggestion.** Follow spec 01, which already fits:
+- the **version** (`draft@1.2`) is the specification: contract and evals;
+- the **implementation** (`draft@1.2?model=claude-haiku-5-5`) names what it is made with, in the catalogue, as `lang=java` does: this is where permission can sit, since it is about the model;
+- the **instance** is the prompt itself, known by its hash, as a built jar is: in the inventory, realising that implementation, and named in the topology of every call it answers.
+
+A new model is then a new implementation and a new instance; a new prompt text for the same version and model is a new instance only. Code realising the same version is `draft@1.2?lang=java`. "Manifestation" and "instance" mean the same; keep **instance** in prose and code, and mention manifestation once, in spec 01.
+
+## 6. Version
+
+| Meaning today | Where |
+|---|---|
+| A behaviour under a capability (`pricing-calc@1.1`) | Spec 01 |
+| The catalogue's version: the number of its last change ("38") | Spec 05 pass 3 |
+| The eval set's version ("eval set version 3") | Agent plan |
+| An app's version ("amorphic-demo-app 0.1") | Spec 01 §8 |
+
+**The clash.** Mild. "The catalogue at version 38" beside "version 1.1" reads oddly but rarely confuses.
+
+**Suggestion.** Keep **version** for addressed things. The catalogue's number is its **change number** ("the catalogue at change 38"), which is what it is. The eval set is an addressed thing (`pkg:evals/<name>@3`), so it keeps version.
+
+## 7. Role and use
+
+| Meaning today | Where |
+|---|---|
+| **Role:** champion, shadow, canary | Spec 03, `PricingRoutes`, the topology |
+| **Use:** serve, canary, shadow | `Visibility`, `Resolver`, lookups |
+
+**The clash.** Two words for one idea, and **champion** and **serve** for the same role.
+
+**Suggestion.** **Use** everywhere: serve, canary, shadow. "Champion" is in the code 481 times, so the rename is mechanical and can wait for a quiet slice; prose can switch now.
+
+## 8. Requirement, want, expectation, contract, clause, condition, demand
+
+| Word | Meaning today | Where |
+|---|---|---|
+| **Contract** | What a version is sent, requires and ensures | `:planner` (`Contract`) |
+| **Clause** | `<schema> is <condition>, …`, one per field | `:planner` (`Clause`) |
+| **Condition** | A named fact about a dataset (`deduplicated`, `anonymised`) | `:planner`, `Quality` |
+| **Want** | What a problem asks for, as clauses | `:planner` (`Problem`) |
+| **Expectation** | What an outcome is judged against: quality, deadlines, happy and unhappy actions, match runs | `:expectation` |
+| **Requirement** | "A new requirement on the outcome", a want added to it | Agent plan, prose only |
+| **Demand** | A specification with no instance, raised when nothing ensures a want | Agent plan, decision 12 |
+
+**The clash.** "Requirement" is new and overlaps "want" and "requires". "Requires" already means what a contract needs from its input.
+
+**Suggestion.** Drop **requirement**: the governor proposes a **want** on the outcome. Keep the rest, which are distinct: a contract is made of clauses, a clause names conditions, a want is a clause an outcome asks for, an expectation is how an outcome's runs are judged, and a demand asks for something that doesn't exist.
+
+## 9. Capability, action and step
+
+| Meaning today | Where |
+|---|---|
+| **Capability:** the top rung, what something does (`pricing-calc`) | Spec 01 |
+| **Action:** a catalogued version with a contract, as the planner sees it | `:planner` (`Action`) |
+| **Step:** one part of a recipe: a capability address and where its input comes from | Spec 04 |
+
+**The clash.** Small. "Action" is the planner's view of a version, which is fair, but the prose sometimes says action where it means capability.
+
+**Suggestion.** Keep all three, as they are: a capability is what can be done, a step is its place in a recipe, and action stays inside the planner.
+
+## 10. Aspect
+
+| Meaning today | Where |
+|---|---|
+| A part of an envelope with a schema and a body | Spec 02 |
+| A part of a catalogue entry with a schema and a body | Spec 05 pass 3 |
+| "The prompt bound to the topology as an aspect" | Agent plan, decision 8 |
+
+**The clash.** None in meaning: both are a named part with a schema and a body. But topologies have no aspects today, so decision 8 adds a third place.
+
+**Suggestion.** Keep **aspect** to mean exactly that, wherever it is. Then decide whether a topology's roles gain aspects, or the topology names the instance and the instance's own entry holds the prompt. With §5, the second is enough: the topology already names the instance.
+
+## 11. Smaller ones
+
+- **Sort and kind.** `pkg:<kind>/…` is spec 01's kind; the catalogue's sort is derived from it (`Aspects.Sort`). Two words for one thing. Suggest **kind**.
+- **Withdraw and retire.** Withdrawn is a lifecycle state; retired is what the pipeline demo calls the decision that sets it, and what the pricing demo calls removing a service. Suggest: **withdraw** for the catalogue state, **retire** for taking an instance out of service.
+- **Pipeline.** Used in prose for a recipe and its runs together. Fine in prose; never in code.
+- **Problem.** The planner's input. Fine.
+
+## What would change
+
+If all the suggestions above are taken:
+
+- **Specs:** 01 (add model as a qualifier example), 03 (role becomes use), 04 (a resolved recipe is a route, plan is the planner's), 05 (the catalogue's model becomes definition; change number).
+- **Code:** `Model` and `Sort.MODEL` renamed, `champion` renamed to serve; neither urgent, both mechanical.
+- **Docs:** `CLAUDE.md`, the agent plan (gate and check, requirement and want, decision 8 against §5), the articles where they use stage for the story.

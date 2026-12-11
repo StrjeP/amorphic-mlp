@@ -22,7 +22,7 @@ The framework is built **in this repo, beside the demo**, while its boundaries a
 - A new top-level directory, `amorphic-systems/`, named after the repository it will move to, so the move needs no renames. One Gradle project per concept, in packages `dev.amorphic.<concept>`.
 - **Dependencies go one way.** The demo depends on the skeleton, never the reverse. A build check enforces this.
 - **Where things belong:** if a file under `amorphic-systems/` mentions pricing, currency, a stage or the tour, it is in the wrong place.
-- **Spec first, then build.** Each slice starts with a short pass-1 spec in The Knowledge (`realising/specs/`). That keeps the two-pass approach (general spec, then JVM build) without holding up the build.
+- **Spec first, then build.** Each slice starts with a short pass-1 spec, now in `docs/specs/` (kept in the author's private notes, The Knowledge, `realising/specs/`, until 11 December 2026; the briefs below name them there). That keeps the two-pass approach (general spec, then JVM build) without holding up the build.
 
 ## Where we start from
 
