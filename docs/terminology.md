@@ -15,7 +15,11 @@ The words are in order of how much trouble they cause, worst first.
 
 **The clash.** The agent demo will hold both in one catalogue: the model of a version entry, and the model a prompt runs on. "The version's model" would mean either.
 
-**Suggestion.** Keep **model** for the language model, the everyday word that readers will bring with them, and rename the catalogue's to **shape** or **definition** (`pkg:definition/outcome@1.4`). The catalogue's use is internal, and the rename touches the root and `Aspects.Sort` only.
+**Decided, 11 December 2026.** A language model is a logical thing, like the Ford Focus: its entry is in the catalogue (`pkg:model/claude-haiku-5-5`), and it may be quietly refined over its life while its name stays. Each refinement in use is an instance in the inventory. For our own models a refinement can be a version we know; for an external model we record that it exists, as served from a given date, and may later probe or benchmark it to notice a refinement and record a new instance. A prompt on a model is then made of two instances, the prompt and the model's refinement (spec 01 §9). The catalogue's definitions of sorts of entry take **definition** (`pkg:definition/…`, `Definition`, `Sort.DEFINITION`), renamed in the code, the root, both demo catalogues and the docs.
+
+**Rule: the inventory never forgets an instance.** A retired instance stays on record, as retired, so old topologies keep their meaning; each role in a topology also names what was asked for and what it resolved to, both logical (spec 03).
+
+The suggestion as it stood: keep **model** for the language model, the everyday word that readers will bring with them, and rename the catalogue's to **shape** or **definition** (`pkg:definition/outcome@1.4`). The catalogue's use is internal, and the rename touches the root and `Aspects.Sort` only.
 
 ## 2. Stage
 

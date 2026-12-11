@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Outcomes that deliver: the root's outcome model at 1.2 has {@code expectation} and {@code delivers}, and a location
+ * Outcomes that deliver: the root's outcome definition at 1.2 has {@code expectation} and {@code delivers}, and a location
  * is an entry of its own. Neutral examples: dinner, on the table.
  */
 class CatalogueDeliversTest {

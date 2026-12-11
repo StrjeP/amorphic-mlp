@@ -1,6 +1,6 @@
 # Spec 05: Catalogue
 
-**Status:** pass 1, settled 1 December 2026: drafted by Claude from the notes below and the slice 5 decisions, then settled with the user. Pass 2 (lookups, sections 9 to 14), drafted by Claude on 4 December 2026 from section 7, the notes below and the visibility work, at the user's request. Pass 3 (entries made of aspects, and the catalogue as a log of changes, sections 15 to 21), drafted by Claude on 5 December 2026 at the user's request. Pass 4 (the model in the catalogue, sections 22 to 27), drafted by Claude on 5 December 2026 at the user's request. Pass 5 (more than one catalogue, sections 28 to 34), drafted by Claude on 5 December 2026 at the user's request. The decisions are listed at the end.
+**Status:** pass 1, settled 1 December 2026: drafted by Claude from the notes below and the slice 5 decisions, then settled with the user. Pass 2 (lookups, sections 9 to 14), drafted by Claude on 4 December 2026 from section 7, the notes below and the visibility work, at the user's request. Pass 3 (entries made of aspects, and the catalogue as a log of changes, sections 15 to 21), drafted by Claude on 5 December 2026 at the user's request. Pass 4 (the definition in the catalogue, sections 22 to 27), drafted by Claude on 5 December 2026 at the user's request. Pass 5 (more than one catalogue, sections 28 to 34), drafted by Claude on 5 December 2026 at the user's request. The decisions are listed at the end.
 
 **Pass 1** is the general spec: no language, no framework. Passes 2 to 5 are the JVM build, which is slice 5 of the walking skeleton in `amorphic-mlp` (`docs/walking-skeleton-plan.md`).
 
@@ -183,7 +183,7 @@ Still open after pass 2:
 
 ## 15. Pass 3: entries made of aspects, a log of changes
 
-After pass 2 a reader asks for what it needs, but underneath the catalogue is still one document: one file, one version for the whole of it, entries answered whole, and the shape of an entry fixed in code. The notes ask for the opposite: "bundles of information in separate aspects", a catalogue that is versioned throughout, and a model that can grow "without rebuilding the engine". Pass 3 lays that foundation:
+After pass 2 a reader asks for what it needs, but underneath the catalogue is still one document: one file, one version for the whole of it, entries answered whole, and the shape of an entry fixed in code. The notes ask for the opposite: "bundles of information in separate aspects", a catalogue that is versioned throughout, and a definition that can grow "without rebuilding the engine". Pass 3 lays that foundation:
 
 - **An entry is an identity and its aspects.** Each part of what the catalogue says about a thing (where it may run, how it is reached, its contract, who may have it) is an aspect with its own schema, the way an envelope is a header and named aspects (spec 02).
 - **The catalogue is a log of changes.** Every change is appended, numbered, and never edited. The catalogue's version is the number of the last change. What the catalogue holds now is the log read from the start; what it held earlier is the log read up to an earlier number.
@@ -212,7 +212,7 @@ What sort of entry an address is follows from the address:
 | outcome | `pkg:outcome/<name>@<version>` | `about` (description), `recipe` (input, steps), `visibility` |
 | schema | `pkg:schema/<name>@<version>` | `content` (the schema's file, and its text when served) |
 
-The aspects and their schemas are the catalogue's **model**. In pass 3 the model is built in: each aspect name has one schema, `pkg:schema/catalogue-<aspect>@1.0`, and an aspect not in the model is refused. Storing the model in the catalogue itself, so it can change version like everything else (the notes' DDL comparison), is the next step (section 21).
+The aspects and their schemas are the catalogue's **definition**. In pass 3 the definition is built in: each aspect name has one schema, `pkg:schema/catalogue-<aspect>@1.0`, and an aspect not in the definition is refused. Storing the definition in the catalogue itself, so it can change version like everything else (the notes' DDL comparison), is the next step (section 21).
 
 A version belongs to its capability: a version's entry can only be added once its capability's entry is there.
 
@@ -251,25 +251,27 @@ As in pass 2 (section 14), except that routing asks for a version's `access` onl
 
 ## 21. Still open after pass 3
 
-- **The model in the catalogue.** The aspect schemas become catalogue entries, so a new aspect needs no new code and the model can change version, with lenses between versions later.
+- **The definition in the catalogue.** The aspect schemas become catalogue entries, so a new aspect needs no new code and the definition can change version, with lenses between versions later.
 - **Aspects in change events** (section 19).
 - **More than one catalogue**: a private workshop catalogue beside a published one, with a lookup redirected from one to the other for callers allowed to see it. This is the next step towards the larger demo: a new capability, and recipes the planner makes, start in the workshop and are published once evidence and a human say so.
 - **Routing and stage**, **how long an answer may be kept** and **the listing as a copy**, as in section 14.
 
-## 22. Pass 4: the model in the catalogue
+## 22. Pass 4: the definition in the catalogue
 
-After pass 3 the catalogue's entries are made of aspects, but which aspects there are, and what each one may hold, is still code. The notes ask for the model to be "stored in the catalogue", as a database holds its own definition language, so the catalogue can grow "without rebuilding the engine". Pass 4 does that:
+*Renamed 11 December 2026:* this pass first called these entries **models** (`pkg:model/<sort>@<version>`). They are now **definitions** (`pkg:definition/…`, `Definition`, `Sort.DEFINITION`), because a language model is a catalogue entry of its own and keeps the word (`docs/terminology.md` §1).
 
-- **Each sort of entry has a model entry** saying which aspects that sort may have, and the schema of each.
+After pass 3 the catalogue's entries are made of aspects, but which aspects there are, and what each one may hold, is still code. The notes ask for the definition to be "stored in the catalogue", as a database holds its own definition language, so the catalogue can grow "without rebuilding the engine". Pass 4 does that:
+
+- **Each sort of entry has a definition entry** saying which aspects that sort may have, and the schema of each.
 - **Each aspect's schema is a schema entry**, a JSON Schema, and every aspect body is checked against it.
-- **Adding an aspect is a change to the catalogue, not to code:** a schema entry for it, and a new version of the model that names it.
+- **Adding an aspect is a change to the catalogue, not to code:** a schema entry for it, and a new version of the definition that names it.
 
-## 23. Models
+## 23. Definitions
 
-A **model** is an entry addressed `pkg:model/<sort>@<version>`: `pkg:model/version@1.0`, `pkg:model/outcome@1.1`. It has one aspect, `aspects`, naming each aspect the sort may have, its schema, and whether it is fixed once given:
+A **definition** is an entry addressed `pkg:definition/<sort>@<version>`: `pkg:definition/version@1.0`, `pkg:definition/outcome@1.1`. It has one aspect, `aspects`, naming each aspect the sort may have, its schema, and whether it is fixed once given:
 
 ```yaml
-- entry: pkg:model/version@1.1
+- entry: pkg:definition/version@1.1
   aspects:
     placement:  { schema: pkg:schema/catalogue-placement@1.0 }
     access:     { schema: pkg:schema/catalogue-access@1.0 }
@@ -281,30 +283,30 @@ A **model** is an entry addressed `pkg:model/<sort>@<version>`: `pkg:model/versi
 
 The same aspect name may have a different schema in different sorts: a capability's `about` has a kind and a description, an outcome's only a description.
 
-**Which model applies.** For each sort, a change is checked against the highest version of that sort's model in the catalogue at that point in the log. A model is fixed once given, like a contract: to change one, publish a new version.
+**Which definition applies.** For each sort, a change is checked against the highest version of that sort's definition in the catalogue at that point in the log. A definition is fixed once given, like a contract: to change one, publish a new version.
 
-**Versions of a model.** Within a major, a later model must keep every aspect of the earlier ones, with the same schema and the same fixedness; it may add aspects. So everything written under an earlier model stays valid under a later one. A new major (a model that drops or changes an aspect) needs **lenses**, which let an entry written under one version be read under another (the notes). Lenses are not built yet, so a new major of a model is refused for now.
+**Versions of a definition.** Within a major, a later definition must keep every aspect of the earlier ones, with the same schema and the same fixedness; it may add aspects. So everything written under an earlier definition stays valid under a later one. A new major (a definition that drops or changes an aspect) needs **lenses**, which let an entry written under one version be read under another (the notes). Lenses are not built yet, so a new major of a definition is refused for now.
 
 ## 24. The root
 
-The catalogue can't read its first change without a model, so a **root** is built in, shipped with the catalogue:
+The catalogue can't read its first change without a definition, so a **root** is built in, shipped with the catalogue:
 
-- the five models at `1.0`: `capability`, `version`, `outcome`, `schema`, and `model` itself (one aspect, `aspects`, fixed);
+- the five definitions at `1.0`: `capability`, `version`, `outcome`, `schema`, and `definition` itself (one aspect, `aspects`, fixed);
 - the schemas they name, `pkg:schema/catalogue-<aspect>@1.0` (and `catalogue-capability-about`, `catalogue-outcome-about` for the two `about`s).
 
-The root's entries are part of the catalogue like any other: they come back from lookups (`pkg:model/version`, as tooling) and resolve like any schema, but they have no change number, because they come before the log. They are the pass 3 model, written down.
+The root's entries are part of the catalogue like any other: they come back from lookups (`pkg:definition/version`, as tooling) and resolve like any schema, but they have no change number, because they come before the log. They are the pass 3 definition, written down.
 
-What stays built in: how an address says which sort it is (`pkg:model/…` is a model, `pkg:outcome/…` an outcome, `pkg:schema/…` a schema, a name with a version a version, a name alone a capability). A new sort needs code for now.
+What stays built in: how an address says which sort it is (`pkg:definition/…` is a definition, `pkg:outcome/…` an outcome, `pkg:schema/…` a schema, a name with a version a version, a name alone a capability). A new sort needs code for now.
 
 ## 25. Checking aspects
 
 When a change is read, each aspect it sets is checked:
 
-1. the aspect must be named by the sort's model in force at that change;
+1. the aspect must be named by the sort's definition in force at that change;
 2. its body must satisfy the aspect's schema (JSON Schema, the draft each schema names);
-3. an aspect the model marks fixed can't be set again differently.
+3. an aspect the definition marks fixed can't be set again differently.
 
-A failure refuses the change, naming it, as in pass 3. A schema entry's content is read in before anything uses it, so a model can name a schema added earlier in the log.
+A failure refuses the change, naming it, as in pass 3. A schema entry's content is read in before anything uses it, so a definition can name a schema added earlier in the log.
 
 ## 26. Readers and new aspects
 
@@ -312,7 +314,7 @@ Readers work with the aspects they know. The system's own readers (routing, the 
 
 ## 27. Still open after pass 4
 
-- **Lenses** between major versions of a model (and of any schema).
+- **Lenses** between major versions of a definition (and of any schema).
 - **New sorts** of entry without code.
 - **More than one catalogue**, aspects in change events, routing and stage, how long an answer may be kept and the listing as a copy, as in section 21.
 
@@ -334,7 +336,7 @@ The software that serves a catalogue keeps its own address (`pkg:amorphic/catalo
 
 ## 30. Links
 
-A catalogue names another by an entry of a new sort, **catalogue**, addressed by the other's name, with a `link` aspect (model `pkg:model/catalogue@1.0`, part of the root from this pass):
+A catalogue names another by an entry of a new sort, **catalogue**, addressed by the other's name, with a `link` aspect (definition `pkg:definition/catalogue@1.0`, part of the root from this pass):
 
 ```yaml
 - entry: pkg:catalogue/workshop
@@ -393,11 +395,11 @@ A lookup is referred when its caller is in `callers`, or its use is in `uses`; w
 
 ## 37. Writing
 
-A catalogue may accept **appends** from named writers; the workshop accepts them from the planner, and the published catalogue from no one (it is edited by hand). An append is a change like any other: it is checked by the same rules (its model, its schemas, append only, contracts kept), becomes the next change in the log, and is announced to subscribers. One refused says why and changes nothing.
+A catalogue may accept **appends** from named writers; the workshop accepts them from the planner, and the published catalogue from no one (it is edited by hand). An append is a change like any other: it is checked by the same rules (its definition, its schemas, append only, contracts kept), becomes the next change in the log, and is announced to subscribers. One refused says why and changes nothing.
 
 ## 38. A recipe from a plan
 
-The planner adds its recipe as a new version of the outcome: the next minor after the highest it can see in either catalogue (`pkg:outcome/quote@1.1` after `1.0`), private to the planner, with a new aspect **`plan`** naming the plan's address and the catalogue version it was made from (`pkg:schema/catalogue-plan@1.0`, in model `pkg:model/outcome@1.1`, part of the root from this pass). Each step keeps the version the plan chose (`planned`). The same plan already stored adds nothing: the planner is told the version that holds it.
+The planner adds its recipe as a new version of the outcome: the next minor after the highest it can see in either catalogue (`pkg:outcome/quote@1.1` after `1.0`), private to the planner, with a new aspect **`plan`** naming the plan's address and the catalogue version it was made from (`pkg:schema/catalogue-plan@1.0`, in definition `pkg:definition/outcome@1.1`, part of the root from this pass). Each step keeps the version the plan chose (`planned`). The same plan already stored adds nothing: the planner is told the version that holds it.
 
 ## 39. Where an entry came from
 
@@ -439,8 +441,8 @@ Both catalogues are written to as the demo runs, so the demo runs on copies kept
 - **The governor proposes widening and publishing; a human approves each.** The published catalogue takes changes from the governor on an approval, in-process or over the wire (sections 41, 42).
 - **Workshop recipes run in shadow before they are published.** A link refers by use as well as by caller, so anyone may be sent to the workshop to compare and only the planner to serve; publishing comes after the shadow evidence and a human's word (section 36). The other way, publishing first at stage shadow, was set aside: it puts a recipe in the published catalogue before any evidence for it.
 - **A second catalogue, the workshop, joined by links and referrals.** A catalogue answers from its own entries and refers the asker on; the reader follows and joins the answers. Catalogues have names (`pkg:catalogue/<name>`) apart from the software serving them.
-- **The model in the catalogue next, then a second catalogue.** Models are entries, aspect schemas are schema entries, and a root is built in; a new major of a model waits for lenses.
-- **Entries made of aspects, and the catalogue as a log of changes.** The foundation for the rest: the catalogue's version is the number of the last change, not a hash of the whole content, so history is kept and every answer can be read back against it. The model stored in the catalogue, and a second catalogue, build on it.
+- **The definition in the catalogue next, then a second catalogue.** Definitions are entries, aspect schemas are schema entries, and a root is built in; a new major of a definition waits for lenses.
+- **Entries made of aspects, and the catalogue as a log of changes.** The foundation for the rest: the catalogue's version is the number of the last change, not a hash of the whole content, so history is kept and every answer can be read back against it. The definition stored in the catalogue, and a second catalogue, build on it.
 
 4 December 2026, with the user:
 

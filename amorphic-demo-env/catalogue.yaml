@@ -14,9 +14,9 @@
 #   policy      accept-undeclared: whether an instance may answer without being declared in instances.yaml
 #               first. If false, routing to one is refused; if true, it is recorded as undeclared (spec 03)
 #
-# What sort of entry an address is follows from the address. Its model says which aspects it may have, and
-# each aspect's body is checked against that aspect's schema. The models and schemas listed here come built in
-# (the catalogue's root); a change here can add a schema and a later model naming a new aspect, with no new code:
+# What sort of entry an address is follows from the address. Its definition says which aspects it may have, and
+# each aspect's body is checked against that aspect's schema. The definitions and schemas listed here come built in
+# (the catalogue's root); a change here can add a schema and a later definition naming a new aspect, with no new code:
 #
 #   capability  a name, no version: pkg:amorphic/pricing-calc. Add it before its versions.
 #     about       kind: capability (does the business work; the governor proposes its moves) or tooling (runs
@@ -49,8 +49,8 @@
 #                 which anyone is referred (neither given means everyone). An answer for a lookup it covers carries
 #                 a referral, and the reader asks that catalogue too and joins the answers. Tooling lookups are
 #                 always referred. A link says nothing about where that catalogue runs: the reader knows that
-#   model       pkg:model/version@1.1: which aspects a sort of entry may have, each with its schema
-#     aspects     name -> { schema, fixed }. A later model keeps every aspect of the earlier ones; a model is fixed
+#   definition  pkg:definition/version@1.1: which aspects a sort of entry may have, each with its schema
+#     aspects     name -> { schema, fixed }. A later definition keeps every aspect of the earlier ones; a definition is fixed
 #   schema      pkg:schema/quote-request@1.0
 #     content     the schema's file, relative to this one. Fixed once given: don't edit the file in place, publish
 #                 a new version. The framework's own schemas (envelope, causation, error, instance) are built in

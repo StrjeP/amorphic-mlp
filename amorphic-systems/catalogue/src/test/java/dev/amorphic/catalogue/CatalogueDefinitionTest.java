@@ -13,12 +13,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The model in the catalogue (spec 05, pass 4): models and aspect schemas are entries. Neutral examples only. */
-class CatalogueModelTest {
+/** The definition in the catalogue (spec 05, pass 4): definitions and aspect schemas are entries. Neutral examples only. */
+class CatalogueDefinitionTest {
 
     static final Address CATALOGUE = Address.parse("pkg:amorphic/catalogue@0.1?lang=java");
     static final Address GREETER_1_0 = Address.parse("pkg:amorphic/greeter@1.0?lang=java");
-    static final Address VERSION_MODEL = Address.parse("pkg:model/version@1.0");
+    static final Address VERSION_DEFINITION = Address.parse("pkg:definition/version@1.0");
 
     static final String BASE = """
             changes:
@@ -28,11 +28,11 @@ class CatalogueModelTest {
                 placement: { locations: [local] }
             """;
 
-    /** The schema for a new aspect, and the version model at 1.1 naming it beside the root's aspects. */
+    /** The schema for a new aspect, and the version definition at 1.1 naming it beside the root's aspects. */
     static final String OWNER = """
               - entry: pkg:schema/catalogue-owner@1.0
                 content: { file: schemas/owner-1.0.json }
-              - entry: pkg:model/version@1.1
+              - entry: pkg:definition/version@1.1
                 note: versions may say who looks after them
                 aspects:
                   placement: { schema: pkg:schema/catalogue-placement@1.0 }
@@ -82,10 +82,10 @@ class CatalogueModelTest {
     }
 
     @Test
-    void modelsAndAspectSchemasAreEntriesLikeAnyOther() {
-        Answer models = catalogue.lookup(Lookup.tooling(Address.parse("pkg:model/version")));
-        assertThat(models.wire()).extracting(Entry::address).containsExactly(VERSION_MODEL);
-        assertThat(models.aspect(VERSION_MODEL, Aspects.ASPECTS).orElseThrow().fieldNames())
+    void definitionsAndAspectSchemasAreEntriesLikeAnyOther() {
+        Answer definitions = catalogue.lookup(Lookup.tooling(Address.parse("pkg:definition/version")));
+        assertThat(definitions.wire()).extracting(Entry::address).containsExactly(VERSION_DEFINITION);
+        assertThat(definitions.aspect(VERSION_DEFINITION, Aspects.ASPECTS).orElseThrow().fieldNames())
                 .toIterable().containsExactly("placement", "access", "contract", "visibility", "lifecycle");
         assertThat(catalogue.schema(Address.parse("pkg:schema/catalogue-placement@1.*")).chosen().orElseThrow().text())
                 .contains("Where a version may run");
@@ -110,12 +110,12 @@ class CatalogueModelTest {
     }
 
     @Test
-    void anAspectTheModelDoesNotNameIsRefusedUntilAModelNamesIt() throws IOException {
+    void anAspectTheDefinitionDoesNotNameIsRefusedUntilADefinitionNamesIt() throws IOException {
         assertThat(edit(BASE + SET_OWNER)).isFalse();
         assertThat(catalogue.health().problem()).contains("a version has no aspect 'owner'")
-                .contains("its model, " + VERSION_MODEL);
+                .contains("its definition, " + VERSION_DEFINITION);
 
-        // Adding the aspect is a change to the catalogue, not to code: a schema, and a new version of the model.
+        // Adding the aspect is a change to the catalogue, not to code: a schema, and a new version of the definition.
         assertThat(edit(BASE + OWNER + SET_OWNER)).isTrue();
         assertThat(catalogue.current().version()).isEqualTo("5");
         Answer a = catalogue.lookup(Lookup.tooling(GREETER_1_0, "owner"));
@@ -133,13 +133,13 @@ class CatalogueModelTest {
     }
 
     @Test
-    void aLaterModelKeepsEveryAspectOfTheEarlierOnes() throws IOException {
+    void aLaterDefinitionKeepsEveryAspectOfTheEarlierOnes() throws IOException {
         assertThat(edit(BASE + OWNER.replace("      contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }\n",
                 ""))).isFalse();
-        assertThat(catalogue.health().problem()).contains("pkg:model/version@1.1 drops or changes the aspect 'contract'");
+        assertThat(catalogue.health().problem()).contains("pkg:definition/version@1.1 drops or changes the aspect 'contract'");
 
-        assertThat(edit(BASE + OWNER.replace("pkg:model/version@1.1", "pkg:model/version@2.0"))).isFalse();
-        assertThat(catalogue.health().problem()).contains("a new major of the version model").contains("lenses");
+        assertThat(edit(BASE + OWNER.replace("pkg:definition/version@1.1", "pkg:definition/version@2.0"))).isFalse();
+        assertThat(catalogue.health().problem()).contains("a new major of the version definition").contains("lenses");
 
         assertThat(edit(BASE + OWNER.replace("""
                   - entry: pkg:schema/catalogue-owner@1.0
@@ -149,16 +149,16 @@ class CatalogueModelTest {
     }
 
     @Test
-    void aModelIsFixedOnceGiven() throws IOException {
+    void aDefinitionIsFixedOnceGiven() throws IOException {
         assertThat(edit(BASE + """
-                  - entry: pkg:model/version@1.0
+                  - entry: pkg:definition/version@1.0
                     aspects:
                       placement: { schema: pkg:schema/catalogue-placement@1.0 }
                 """)).isFalse();
-        assertThat(catalogue.health().problem()).contains("changes the aspects of pkg:model/version@1.0");
+        assertThat(catalogue.health().problem()).contains("changes the aspects of pkg:definition/version@1.0");
 
         assertThat(edit(BASE + """
-                  - entry: pkg:model/gadget@1.0
+                  - entry: pkg:definition/gadget@1.0
                     aspects:
                       about: { schema: pkg:schema/catalogue-capability-about@1.0 }
                 """)).isFalse();
