@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# demo: drive the amorphic MLP demo one stage at a time.
+# demo: drive the amorphic MLP demo one step of the story at a time.
 # Run ./demo help for usage.
 set -euo pipefail
 
@@ -16,7 +16,7 @@ APPROVER="${DEMO_APPROVER:-${USER:-someone}}"
 die() { echo "demo: $*" >&2; exit 1; }
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 compose() { docker compose -f "$ENV_DIR/compose.yaml" "$@"; }
-# Quiet variant for stage changes; build and start errors are still printed.
+# Quiet variant for step changes; build and start errors are still printed.
 quiet_compose() { docker compose --progress quiet -f "$ENV_DIR/compose.yaml" "$@"; }
 
 # Sets SERVICES (pricing services to run), JAVA_VERSION, FOLD_IN, DESCRIPTION.
@@ -41,16 +41,16 @@ stage_config() {
     4b) SERVICES="java-pricing"; FOLD_IN=true
         DESCRIPTION="In-process canary. The in-process module serves a weighted share of calls; the Java service is compared on those calls." ;;
     4c) SERVICES="java-pricing"; FOLD_IN=true
-        DESCRIPTION="In-process champion. The in-process module serves; the Java service is compared." ;;
+        DESCRIPTION="In-process serving. The in-process module serves; the Java service is compared." ;;
     4)  SERVICES=""; FOLD_IN=true
         DESCRIPTION="Folded in. The in-process module serves alone; the Java service is stopped." ;;
-    *)  die "unknown stage '$1' (stages: $STAGES)" ;;
+    *)  die "unknown step '$1' (steps: $STAGES)" ;;
   esac
 }
 
 addresses_file() {
   local f="$ENV_DIR/addresses/stage-$1.yaml"
-  [[ -f "$f" ]] || die "no address table for stage '$1' (stages: $STAGES)"
+  [[ -f "$f" ]] || die "no address table for step '$1' (steps: $STAGES)"
   echo "$f"
 }
 
@@ -192,9 +192,9 @@ stop_unused_services() {
   done
 }
 
-# Tooling entries (catalogue, inventory, governor) in an address table. Stage files hold only pricing-calc;
+# Tooling entries (catalogue, inventory, governor) in an address table. Step files (stage-*.yaml) hold only pricing-calc;
 # ./demo keeps the tooling entries in .run/tooling.yaml and adds them to every table it applies,
-# so a stage change never moves the tooling. Only ./demo tooling (or ./demo apply) does.
+# so a step change never moves the tooling. Only ./demo tooling (or ./demo apply) does.
 
 # Prints a table without its tooling entries ($2 = keep), or only its tooling entries ($2 = tooling).
 split_tooling() {
@@ -212,7 +212,7 @@ tooling_mode() {
 
 # Prints the address-table entry for tooling $1 bound $2 (local or remote; addresses as in catalogue.yaml).
 tooling_entry() {
-  printf '  %s:\n    champion:\n      address: pkg:amorphic/%s@0.1?lang=java\n' "$1" "$1"
+  printf '  %s:\n    serve:\n      address: pkg:amorphic/%s@0.1?lang=java\n' "$1" "$1"
   if [[ "$2" == remote ]]; then
     printf '      binding: { type: remote, url: http://%s:8080 }\n' "$1"
   else
@@ -248,17 +248,17 @@ stop_unused_tooling() {
   done
 }
 
-# Prints the stage a table file is, e.g. "1b" or "2 --weight 50", or nothing if it isn't one.
+# Prints the step a table file is, e.g. "1b" or "2 --weight 50", or nothing if it isn't one.
 match_stage() {
   local s w f="$RUN_DIR/match.yaml"
-  # Tooling entries don't change the stage.
+  # Tooling entries don't change the step.
   split_tooling "$1" keep > "$f"
   for s in $STAGES; do
     cmp -s "$f" "$ENV_DIR/addresses/stage-$s.yaml" && { echo "$s"; return; }
   done
   w="$(sed -nE 's/^[[:space:]]*weight:[[:space:]]*([0-9]+).*/\1/p' "$f")"
   [[ -n "$w" ]] || return 0
-  # The canary stages, at another weight.
+  # The canary steps, at another weight.
   for s in 2 4b; do
     if sed -E "s/^([[:space:]]*weight:).*/\1 $w/" "$ENV_DIR/addresses/stage-$s.yaml" | cmp -s - "$f"; then
       echo "$s --weight $w"; return
@@ -267,7 +267,7 @@ match_stage() {
 }
 
 cmd_stage() {
-  [[ $# -ge 1 ]] || die "usage: ./demo stage <id> [--weight N]"
+  [[ $# -ge 1 ]] || die "usage: ./demo step <id> [--weight N]"
   local stage="$1" weight=""
   shift
   while [[ $# -gt 0 ]]; do
@@ -280,13 +280,13 @@ cmd_stage() {
   local src
   src="$(addresses_file "$stage")"
   if [[ -n "$weight" ]]; then
-    [[ "$stage" == 2 || "$stage" == 4b ]] || die "--weight only applies to the canary stages, 2 and 4b"
+    [[ "$stage" == 2 || "$stage" == 4b ]] || die "--weight only applies to the canary steps, 2 and 4b"
     [[ "$weight" =~ ^[0-9]+$ && "$weight" -le 100 ]] || die "--weight must be 0-100"
   fi
 
-  say "Stage $stage: $DESCRIPTION"
+  say "Step $stage: $DESCRIPTION"
 
-  # Build what the stage needs before touching the running state.
+  # Build what the step needs before touching the running state.
   case " $SERVICES " in *" java-pricing "*) build_java_image "$JAVA_VERSION" ;; esac
 
   # Render the new address table and show the governor's change against the active one.
@@ -312,7 +312,7 @@ cmd_stage() {
   export APP_FOLD_IN="$FOLD_IN"
   if [[ "$FOLD_IN" == true ]]; then export APP_VARIANT=foldin; else export APP_VARIANT=remote; fi
 
-  # 1. Start the services this stage routes to, and wait until each answers /health.
+  # 1. Start the services this step routes to, and wait until each answers /health.
   start_services "$SERVICES"
   start_tooling "$(remote_tooling "$RUN_DIR/addresses.next.yaml")"
 
@@ -324,7 +324,7 @@ cmd_stage() {
     [[ -n "${APPROVED:-}" ]] && label="$label, after the app was redeployed for proposal $APPROVED"
     if ! post_table "$RUN_DIR/addresses.next.yaml" "$label"; then
       rm -f "$RUN_DIR/addresses.next.yaml"
-      die "stage $stage not applied; the previous stage is still live"
+      die "step $stage not applied; the previous step is still live"
     fi
     mv "$RUN_DIR/addresses.next.yaml" "$RUN_DIR/addresses.yaml"
   else
@@ -349,14 +349,14 @@ cmd_stage() {
 
   local tooling
   tooling="$(remote_tooling "$RUN_DIR/addresses.yaml")"
-  say "Stage $stage is up. Running: app${SERVICES:+ $SERVICES}${tooling:+ $tooling}"
+  say "Step $stage is up. Running: app${SERVICES:+ $SERVICES}${tooling:+ $tooling}"
 }
 
 cmd_apply() {
   [[ $# -eq 1 ]] || die "usage: ./demo apply <address-table.yaml>"
   local file="$1"
   [[ -f "$file" ]] || die "no such file: $file"
-  app_running || die "the app isn't running. Start a stage first, e.g. ./demo stage 0"
+  app_running || die "the app isn't running. Start a step first, e.g. ./demo step 0"
   mkdir -p "$RUN_DIR"
   local name label
   name="$(basename "$file")"
@@ -367,12 +367,12 @@ cmd_apply() {
   # Its tooling entries, if any, are now the ones ./demo keeps.
   split_tooling "$file" tooling > "$RUN_DIR/tooling.yaml"
   [[ -s "$RUN_DIR/tooling.yaml" ]] || rm -f "$RUN_DIR/tooling.yaml"
-  # Name the stage if this is one of the stage tables; otherwise record it as custom.
+  # Name the step if this is one of the step tables; otherwise record it as custom.
   case "$name" in
     stage-*.yaml) echo "${name#stage-}" | sed 's/\.yaml$//' > "$RUN_DIR/stage" ;;
     *) echo "custom:$name" > "$RUN_DIR/stage" ;;
   esac
-  echo "Note: apply changes routing only. Start or stop services yourself, or use ./demo stage."
+  echo "Note: apply changes routing only. Start or stop services yourself, or use ./demo step."
 }
 
 cmd_propose() {
@@ -401,7 +401,7 @@ cmd_propose() {
         echo "Nothing changes until a human approves it:  ./demo approve $id"
         return
       fi
-      [[ -n "$matched" ]] && echo "  this is:   stage ${matched/ --weight / at weight }"
+      [[ -n "$matched" ]] && echo "  this is:   step ${matched/ --weight / at weight }"
       say "Proposed change:"
       diff -u --label "live (generation $generation)" --label "proposal $id" \
         "$RUN_DIR/proposal.from.yaml" "$RUN_DIR/proposal.yaml" || true
@@ -449,7 +449,7 @@ cmd_approve() {
       echo "Not changed: $(jq -r '.reason // .' "$RUN_DIR/approve.json")" >&2
       exit 1
     fi
-    jq -r '"Changed \(.catalogue), now at version \(.version): \(.proposal.change.describe)"' "$RUN_DIR/approve.json"
+    jq -r '"Changed \(.catalogue), now at change \(.version): \(.proposal.change.describe)"' "$RUN_DIR/approve.json"
     return
   fi
   jq -j .toTable <<< "$raw" > "$RUN_DIR/proposal.yaml"
@@ -467,7 +467,7 @@ cmd_approve() {
     [[ -n "$matched" ]] || die "proposal $id needs a rebuild that ./demo can't do automatically; apply it by hand"
     say "Approved $id. The governor says it needs a rebuild:"
     echo "  $(jq -r .how "$RUN_DIR/approve.json")"
-    # shellcheck disable=SC2086 # "4b --weight 50" is a stage and its options
+    # shellcheck disable=SC2086 # "4b --weight 50" is a step and its options
     APPROVED="$id" cmd_stage $matched
     return
   fi
@@ -486,7 +486,7 @@ cmd_approve() {
   else
     JAVA_VERSION=v1.1
   fi
-  # The app stays the build it is: with the module inside from stage 4a on.
+  # The app stays the build it is: with the module inside from step 4a on.
   local current fold=false
   current="$(cat "$RUN_DIR/stage" 2>/dev/null || true)"
   case "${current%% *}" in 4a|4b|4c|4) fold=true ;; esac
@@ -506,11 +506,11 @@ cmd_approve() {
   stop_unused_services "$services"
   local tooling
   tooling="$(remote_tooling "$RUN_DIR/addresses.yaml")"
-  say "Now running: app${services:+ $services}${tooling:+ $tooling}${matched:+  (stage ${matched/ --weight / at weight })}"
+  say "Now running: app${services:+ $services}${tooling:+ $tooling}${matched:+  (step ${matched/ --weight / at weight })}"
 }
 
 # The record of decisions, oldest first: each approval of a governor proposal and each table applied by hand, with
-# who decided, why, the evidence and what it led to (the stage, where the table is one).
+# who decided, why, the evidence and what it led to (the step, where the table is one).
 cmd_decisions() {
   local raw n i d stage
   raw="$(curl -fsS "$APP_URL/decisions")" || die "cannot reach the app at $APP_URL"
@@ -538,9 +538,9 @@ cmd_decisions() {
              + "\n      why:       \(.why)"
              + (if .evidence then "\n      evidence:  \(.evidence | sub(", comparing .*"; ""))" else "" end)
         end
-      + (if .change == "catalogue" then "\n      result:    \(.catalogue) at version \(.catalogueVersion)"
-         elif .generation then "\n      result:    generation \(.generation)" + (if $stage != "" then ", stage \($stage)" else "" end)
-         elif $stage != "" then "\n      result:    stage \($stage), once the app is redeployed"
+      + (if .change == "catalogue" then "\n      result:    \(.catalogue) at change \(.catalogueVersion)"
+         elif .generation then "\n      result:    generation \(.generation)" + (if $stage != "" then ", step \($stage)" else "" end)
+         elif $stage != "" then "\n      result:    step \($stage), once the app is redeployed"
          else "" end)' <<< "$d"
   done
 }
@@ -553,7 +553,7 @@ cmd_tooling() {
     catalogue|inventory|governor) names="$which" ;;
     *) die "usage: ./demo tooling <local|remote> [catalogue|inventory|governor]" ;;
   esac
-  app_running && [[ -f "$RUN_DIR/addresses.yaml" ]] || die "the app isn't running. Start a stage first, e.g. ./demo stage 0"
+  app_running && [[ -f "$RUN_DIR/addresses.yaml" ]] || die "the app isn't running. Start a step first, e.g. ./demo step 0"
 
   # The live table with new tooling entries. Only a human moves the tooling; the governor can't.
   for n in $TOOLING; do
@@ -580,7 +580,7 @@ cmd_tooling() {
 }
 
 cmd_diff() {
-  [[ $# -eq 2 ]] || die "usage: ./demo diff <from-stage> <to-stage>"
+  [[ $# -eq 2 ]] || die "usage: ./demo diff <from-step> <to-step>"
   diff -u --label "stage-$1.yaml" --label "stage-$2.yaml" \
     "$(addresses_file "$1")" "$(addresses_file "$2")" || true
 }
@@ -603,7 +603,7 @@ cmd_plan() {
   out="$(curl -sS -X POST "$APP_URL/planner/plans/$1")" || die "the app isn't answering"
   jq -r '
     if .error then "Can'"'"'t plan: \(.error)" else
-    "Planning \(.problem), over catalogue version \(.catalogue) and what is running now:",
+    "Planning \(.problem), over catalogue change \(.catalogue) and what is running now:",
     "  have:    " + ([.have | to_entries[] | "\(.key) (\(.value))"] | join(", ")),
     "  want:    " + (.want | join(", ")),
     "  running: " + (.available | join(", ")),
@@ -617,7 +617,7 @@ cmd_plan() {
        (.plan.steps | to_entries[] | "  \(.key + 1). \(.value)"),
        "",
        (if .refused then "The workshop refused the recipe: \(.refused)"
-        elif .recipe.added then "Added to the workshop (now at version \(.recipe.workshop)) as \(.recipe.address), visible only to the planner (\(.recipe.visibility)):"
+        elif .recipe.added then "Added to the workshop (now at change \(.recipe.workshop)) as \(.recipe.address), visible only to the planner (\(.recipe.visibility)):"
         else "Already in the workshop as \(.recipe.address); nothing added:" end),
        (.recipe.steps[]? | "  step \(.name): asks for \(.capability) (the plan chose \(.planned)), sent " +
          ([.with | to_entries[] | "\(.key) = \(.value)"] | join(", ")))
@@ -633,7 +633,7 @@ cmd_widen() {
   local what="$1" stage="$2" store="$RUN_DIR/records/workshop.yaml"
   [[ "$what" == pkg:* ]] || what="pkg:outcome/$what"
   case "$stage" in shadow|canary|everyone) ;; *) die "a stage to widen to: shadow, canary or everyone" ;; esac
-  [[ -f "$store" ]] || die "no workshop yet: bring up a stage first"
+  [[ -f "$store" ]] || die "no workshop yet: bring up a step first"
   grep -q "^  - entry: $what\$" "$store" || die "$what isn't in the workshop (see ./demo plan)"
   printf '\n  - entry: %s\n    note: "Widened to %s by hand (./demo widen)."\n    visibility: { stage: %s }\n' \
     "$what" "$stage" "$stage" >> "$store"
@@ -649,7 +649,7 @@ cmd_status() {
     local stage
     stage="$(cat "$RUN_DIR/stage")"
     case " $STAGES " in
-      *" $stage "*) stage_config "$stage"; say "Stage $stage: $DESCRIPTION" ;;
+      *" $stage "*) stage_config "$stage"; say "Step $stage: $DESCRIPTION" ;;
       *) say "Custom table (${stage#custom:}), applied with ./demo apply" ;;
     esac
     cat "$RUN_DIR/addresses.yaml"
@@ -658,7 +658,7 @@ cmd_status() {
       curl -fsS "$APP_URL/admin/address-table" | jq -r '"generation \(.generation), applied \(.appliedAt) from \(.source)\n  \(.routing)"'
     fi
   else
-    echo "No stage started yet. Start with: ./demo stage 0"
+    echo "No step started yet. Start with: ./demo step 0"
   fi
   say "Containers"
   compose ps
@@ -691,9 +691,9 @@ cmd_inventory() {
       ": \(.total) served, the shadow'"'"'s result differed in \(.mismatches)" +
       (if .cost and .cost.served and .cost.against then "; calls per run \(.cost.served.calls), the recipe against it \(.cost.against.calls)" else "" end)),
     ((.evidence.departures // [])[] | "  departed from plan \(.plan[0:30])…: step \(.step) served by \(.resolved), not the planned \(.planned), in \(.total) runs"),
-    (if .catalogueCache then "Catalogue cache: version \(.catalogueCache.version[0:15]), \(.catalogueCache.where)" +
+    (if .catalogueCache then "Catalogue cache: change \(.catalogueCache.version[0:15]), \(.catalogueCache.where)" +
       (if .catalogueCache.stale then ", STALE since \(.catalogueCache.staleSince)" else ", up to date" end) +
-      ((.catalogueCache.also // {}) | to_entries | map("\n  also read \(.key) at version \(.value) (by referral)") | join("")) else empty end),
+      ((.catalogueCache.also // {}) | to_entries | map("\n  also read \(.key) at change \(.value) (by referral)") | join("")) else empty end),
     (if (.notReadyBecause | length) > 0 then "", "Not ready because:", (.notReadyBecause[] | "  - \(.)") else empty end),
     (if (.problems | length) > 0 then "", "Problems (reported, not acted on):", (.problems[] | "  - \(.)") else empty end),
     "",
@@ -718,10 +718,11 @@ Usage: ${DEMO_NAME:-./demo} <command> [args]
   tour [--no-pause]         The whole story in three acts, narrated in plain words (about ten minutes):
                             Java replaces Python, the module comes inside the app, the planner finds a cheaper way.
 
-  stage <id> [--weight N]   Bring up a stage ($STAGES). --weight sets the canary % in stage 2 or 4b.
+  step <id> [--weight N]    Bring up a step of the story ($STAGES). --weight sets the canary % in
+                            step 2 or 4b. (stage <id> still works.)
                             Routing switches live; the app is redeployed only to fold core in or out (4a).
   apply <file>              Push an address table to the running app (routing only, no containers).
-  diff <from> <to>          Show what the governor changes between two stages' address tables.
+  diff <from> <to>          Show what the governor changes between two steps' address tables.
   quote <amount> [from] [to]  Call the app's /quote (default GBP -> USD).
   report [account] [currency]  Value an account (default A-1001 in USD) by whichever recipe is published.
   traffic [options]         Send steady /quote load (see ./demo traffic --help).
@@ -734,11 +735,11 @@ Usage: ${DEMO_NAME:-./demo} <command> [args]
   approve [id]              Approve a proposal (default: the last one). Starts what it needs, then applies it live.
   tooling <local|remote> [catalogue|inventory|governor]
                             Move the tooling in-process (local) or to its own services (remote); with no name,
-                            all three. Human-only: the governor never proposes this. Stage changes keep it.
+                            all three. Human-only: the governor never proposes this. Step changes keep it.
   gate [N]                  Pass only if every comparison has >= N consecutive matches (default 1000) and 0 mismatches.
-  status                    Show the active stage, its address table and running containers.
+  status                    Show the active step, its address table and running containers.
   logs [service]            Follow container logs (evidence records are the app's JSON log lines).
-  down                      Stop everything and forget the active stage.
+  down                      Stop everything and forget the active step.
 
 Environment: APP_URL (default http://localhost:8080), REBUILD=1 to rebuild the Java image (core from its tag).
 EOF
@@ -748,7 +749,7 @@ main() {
   local cmd="${1:-help}"
   [[ $# -gt 0 ]] && shift
   case "$cmd" in
-    stage)    cmd_stage "$@" ;;
+    step|stage) cmd_stage "$@" ;;
     apply)    cmd_apply "$@" ;;
     diff)     cmd_diff "$@" ;;
     quote)    cmd_quote "$@" ;;

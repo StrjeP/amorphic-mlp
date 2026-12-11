@@ -50,7 +50,7 @@ class PlanDeparturesTest {
         }
 
         public Router.Route route(Recipe.Step step) {
-            return Router.Route.of(new Router.Leg("champion", SERVED, "local", null,
+            return Router.Route.of(new Router.Leg("serve", SERVED, "local", null,
                     new InstanceRef("java-2", SERVED, null), false, pricing));
         }
     };

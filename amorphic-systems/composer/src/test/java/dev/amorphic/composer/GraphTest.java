@@ -73,7 +73,7 @@ class GraphTest {
                     case "toss" -> cook("salad");
                     default -> serve;
                 };
-                return Router.Route.of(new Router.Leg("champion", resolved, "local", null,
+                return Router.Route.of(new Router.Leg("serve", resolved, "local", null,
                         new InstanceRef(step.name() + "-1", resolved, null), false, invoker));
             }
         };

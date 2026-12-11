@@ -98,7 +98,7 @@ A later version may stand in for an earlier one only if it **is sent the same re
 
 ### Checking at run time (later)
 
-When actions are really invoked: the caller checks `requires` before the call, and the reply is checked against `ensures`. An ensure that fails is evidence against that version, the same kind of evidence as a shadow that disagrees with its champion, and the governor can act on it.
+When actions are really invoked: the caller checks `requires` before the call, and the reply is checked against `ensures`. An ensure that fails is evidence against that version, the same kind of evidence as a shadow that disagrees with its serve, and the governor can act on it.
 
 ### Composed actions (iteration 3)
 
@@ -124,7 +124,7 @@ What is built now. The facts are data (`dough is proved`), the actions do the bu
 
 The same machinery one level up. The facts are about the **system**, and the actions **change** it:
 
-- Facts: `pkg:amorphic/bake@1.0?lang=java is running`, `... is routed as champion`, `... is built`. A clause's schema is any pinned address, so these are ordinary clauses; the inventory's observation is the `have`.
+- Facts: `pkg:amorphic/bake@1.0?lang=java is running`, `... is routed as serve`, `... is built`. A clause's schema is any pinned address, so these are ordinary clauses; the inventory's observation is the `have`.
 - Actions: build (an agent proposes the code; ensures `is built`), deploy (requires `is built`, ensures `is running`), apply an address table (requires `is running`, ensures `is routed`). The governor's moves and the human's approval fit here: approval is a step whose contract says a human must agree.
 - Want: the topology a data plan needs. The `wouldHelp` list on a `NoPlan` is the smallest case: a one-step plan (deploy these).
 
@@ -170,10 +170,10 @@ Later, **a score decides whether a human is required.** Each proposed step gets 
 
 Decided: a recipe the planner makes is **stored in the catalogue**, as a new version of its outcome (for example `pkg:outcome/bread@1.1`, naming its `plan`). It is **approved through visibility controls and evidence**, not by a one-off sign-off: it starts visible to few callers, runs, gathers evidence, and its visibility widens as the evidence earns it.
 
-This follows the path capability versions already take (shadow, canary, champion), one level up:
+This follows the path capability versions already take (shadow, canary, serving), one level up:
 
 - **Shadow:** the generated recipe runs beside the current version of the outcome and its result is compared, which the outcome evidence (served result against shadow result) already counts.
-- **Canary, then champion:** it serves some callers, then all, as the evidence holds; departures from its plan count against it.
+- **Canary, then serving:** it serves some callers, then all, as the evidence holds; departures from its plan count against it.
 - Each widening is a governor proposal a human approves (and later, a score).
 
 The catalogue stays append only: a generated version is never removed, only withdrawn, and its steps and plan don't change once stored. Its visibility does change; that is the one field that moves.

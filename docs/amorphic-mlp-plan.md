@@ -1,28 +1,28 @@
 # Amorphic MLP Demo — Build Plan
 
-Handover plan for building a minimal, runnable demo of an "amorphic" system. A capability starts life as an external Python service, is re-implemented in Java, earns trust through shadow and canary traffic, and is finally folded into the calling application. Routing, addressing and governance are deliberately dumb and fixed. Each stage is a change to one address table. At first a person makes it by hand; with the governor, rules propose it from the evidence and a person approves it. Nothing advances on its own.
+Handover plan for building a minimal, runnable demo of an "amorphic" system. A capability starts life as an external Python service, is re-implemented in Java, earns trust through shadow and canary traffic, and is finally folded into the calling application. Routing, addressing and governance are deliberately dumb and fixed. Each step is a change to one address table. At first a person makes it by hand; with the governor, rules propose it from the evidence and a person approves it. Nothing advances on its own.
 
 ## What the demo must show
 
 1. The app asks for what it wants, an outcome such as `pkg:outcome/quote` (`Outcomes`), and that code never changes while what runs behind it does. The recipe's steps, their addresses and bindings decide what actually runs. Up to the walking skeleton, this was one call site, `PricingCalc.convert(...)`.
 2. A new implementation is adopted only when it has **evidenced** correctness against the incumbent.
 3. A planted divergence (rounding) is caught by shadow comparison, which blocks adoption until it is fixed. The fix ships with a regression test built from the caught mismatch.
-4. The final deployment shape changes: the external Java service disappears because the module now runs in-process. Folding in earns its way like any other move (shadow, canary, champion, then the service retired).
+4. The final deployment shape changes: the external Java service disappears because the module now runs in-process. Folding in earns its way like any other move (shadow, canary, serving, then the service retired).
 5. The system finds a cheaper way to do a job: a planner devises a recipe from the contracts in the catalogue, and it is proved in shadow (same results, fewer calls) before it is published.
 
 ## Terms (used in code and docs)
 
 - **Address**: a PURL-style identity for a capability version, qualified by language, e.g. `pkg:amorphic/pricing-calc@1.0?lang=python`.
 - **Binding**: how an address is reached, either `remote` (an HTTP URL) or `local` (an in-process bean). The inventory and governor are bound the same way.
-- **Role**: `champion` (its answer is served), `shadow` (called and compared, answer discarded), `canary` (served for a % of calls; on those calls the champion is called as the comparison, so every call still produces evidence).
-- **Governor**: whatever changes the address table between stages. In the MLP, a rule table proposes each change from the inventory and the evidence, and a human approves it (`./demo propose`, `./demo approve`). Stage 1, and anything touching the governor's or inventory's own entries, is done by hand (`./demo stage`, `./demo apply`).
+- **Role**: `serve` (its answer is served), `shadow` (called and compared, answer discarded), `canary` (served for a % of calls; on those calls the serving version is called as the comparison, so every call still produces evidence).
+- **Governor**: whatever changes the address table between steps. In the MLP, a rule table proposes each change from the inventory and the evidence, and a human approves it (`./demo propose`, `./demo approve`). Step 1, and anything touching the governor's or inventory's own entries, is done by hand (`./demo step`, `./demo apply`).
 - **Evidence record**: one JSON record per call stating what served, what shadowed, and whether they matched.
 
 ## Progress
 
 | Work | State |
 |---|---|
-| Stages 0 to 4, with the planted bug, the fix and regression test (tags `pricing-calc-java/v1.0`, `v1.1`) and the captured demo run | Done |
+| Steps 0 to 4, with the planted bug, the fix and regression test (tags `pricing-calc-java/v1.0`, `v1.1`) and the captured demo run | Done |
 | Governor phase 1: hot reload. Address tables apply live; each table is a new evidence generation | Done |
 | Governor phase 2: catalogue and inventory, observed through `/health` | Done |
 | Governor phase 3: the governor proposes each move from 1b to 4 and a human approves it | Done |
@@ -30,7 +30,7 @@ Handover plan for building a minimal, runnable demo of an "amorphic" system. A c
 | A step-by-step guide for recreating the story yourself ([guide.md](guide.md)), checked against a fresh clone | Done |
 | A narrated tour (`./demo tour`): the whole story in about ten minutes, in plain words, for newcomers | Done |
 | The walking skeleton: the framework in `amorphic-systems/` (addressing, envelope and access, topology, composer, catalogue, planner); see [walking-skeleton-plan.md](walking-skeleton-plan.md) and [planner-plan.md](planner-plan.md) | Done through slice 5, pass 7 |
-| Story 1: the module earns its way into the app (stages 4a to 4c, then 4), and every decision is recorded (`./demo decisions`) | Done |
+| Story 1: the module earns its way into the app (steps 4a to 4c, then 4), and every decision is recorded (`./demo decisions`) | Done |
 | Story 2: the planner plans the account report in 3 calls, and the governor shadows the recipe, then publishes it (act 3 of the tour) | Done |
 | Versions name the behaviour: Python and Java share pricing-calc 1.0, and the fix is Java 1.1 | Done |
 
@@ -58,23 +58,23 @@ All six live in this monorepo as top-level directories. The Java projects (prici
 - A business endpoint, e.g. `GET /quote?amount=..&from=..&to=..`, which calls `PricingCalc` through the resolver.
 - **Address table** is loaded from an external YAML file, e.g. `/config/addresses.yaml`. The app applies a new table **without a restart** through `POST /admin/address-table`. The table is resolved and checked before it is swapped in, so a table the running build can't honour (such as a `local` binding without core) is rejected and the current routing stays live. `GET /admin/address-table` shows the live table and its generation. `POST /evidence/reset` clears evidence without changing the table.
 - **Resolver / router** (client-side, inside the app):
-  - Resolves the capability `pricing-calc` to a champion, an optional shadow, and an optional canary with a weight.
+  - Resolves the capability `pricing-calc` to a serving version, an optional shadow, and an optional canary with a weight.
   - `remote` binding means an HTTP client to the URL.
   - `local` binding means the in-process `pricing-calc-core` bean.
   - The shadow is called asynchronously. Its result is compared and never returned to the caller.
 - **Evidence:**
   - One JSON log line per call: `timestamp, requestId, address_served, address_shadow, served_value, shadow_value, match`.
-  - An in-memory counter. `GET /evidence` returns per-address-pair totals, matches, mismatches, consecutive matches, and the last mismatch example, plus served-call counts per address and binding (which is how stage 4 shows `local`). The exact shape is in `amorphic-demo-env/README.md`.
-- **Fold-in packaging:** `pricing-calc-core` is an **optional** dependency, included only when built with `-PfoldIn=true` (otherwise it is `compileOnly`, so the app compiles against it but does not ship it). Without the flag, a `local` binding fails fast at startup with a clear error. This way stage 4 is a real rebuild that changes the deployment shape. *(Open decision: the alternative is to always include the jar and make fold-in a pure binding flip. The default here is the rebuild.)*
+  - An in-memory counter. `GET /evidence` returns per-address-pair totals, matches, mismatches, consecutive matches, and the last mismatch example, plus served-call counts per address and binding (which is how step 4 shows `local`). The exact shape is in `amorphic-demo-env/README.md`.
+- **Fold-in packaging:** `pricing-calc-core` is an **optional** dependency, included only when built with `-PfoldIn=true` (otherwise it is `compileOnly`, so the app compiles against it but does not ship it). Without the flag, a `local` binding fails fast at startup with a clear error. This way step 4 is a real rebuild that changes the deployment shape. *(Open decision: the alternative is to always include the jar and make fold-in a pure binding flip. The default here is the rebuild.)*
 
-### 4. `amorphic-demo-env`: orchestration, stages and demo script
-- `demo`: one command that drives every stage. `./demo stage <id>` renders that stage's address table, starts only the containers the stage needs, builds the Java image from its git tag (`pricing-calc-java/v1.0` or `v1.1`, so one checkout can replay the bug), and switches the app's routing without a restart. Only folding core in or out rebuilds the app. `./demo apply <file>` pushes any table to the running app. It also has `diff`, `quote`, `traffic`, `evidence`, `gate`, `status`, `logs` and `down`. Demo stages are run with this command, not by checking out different commits. `./demo diff <a> <b>` shows the governor's change as a few lines of YAML.
-- `compose.yaml`: one compose file for all stages; `demo` selects the services.
-- `addresses/stage-0.yaml`, `stage-1.yaml`, `stage-1b.yaml`, `stage-2.yaml`, `stage-3.yaml`, `stage-3b.yaml`, `stage-4.yaml`: one address table per stage in the table below. They contain no comments, so a diff between stages shows only the real change.
-- `golden/vectors.json`: shared input/expected-output cases, consumed by the contract tests in `pricing-calc-py` and `pricing-calc-java`. **The golden set starts incomplete on purpose.** Its first version has `.xx5` cases, but only ones with an odd digit before the 5, where both rounding rules agree. So Java 1.0 passes its own build, the way a real port would, and the bug reaches stage 1. The case shadow catches is added to the golden set in Java 1.1, alongside the regression test, so live evidence feeds back into the contract.
+### 4. `amorphic-demo-env`: orchestration, steps and demo script
+- `demo`: one command that drives every step. `./demo step <id>` renders that step's address table, starts only the containers the step needs, builds the Java image from its git tag (`pricing-calc-java/v1.0` or `v1.1`, so one checkout can replay the bug), and switches the app's routing without a restart. Only folding core in or out rebuilds the app. `./demo apply <file>` pushes any table to the running app. It also has `diff`, `quote`, `traffic`, `evidence`, `gate`, `status`, `logs` and `down`. Demo steps are run with this command, not by checking out different commits. `./demo diff <a> <b>` shows the governor's change as a few lines of YAML.
+- `compose.yaml`: one compose file for all steps; `demo` selects the services.
+- `addresses/stage-0.yaml`, `stage-1.yaml`, `stage-1b.yaml`, `stage-2.yaml`, `stage-3.yaml`, `stage-3b.yaml`, `stage-4.yaml`: one address table per step in the table below. They contain no comments, so a diff between steps shows only the real change.
+- `golden/vectors.json`: shared input/expected-output cases, consumed by the contract tests in `pricing-calc-py` and `pricing-calc-java`. **The golden set starts incomplete on purpose.** Its first version has `.xx5` cases, but only ones with an odd digit before the 5, where both rounding rules agree. So Java 1.0 passes its own build, the way a real port would, and the bug reaches step 1. The case shadow catches is added to the golden set in Java 1.1, alongside the regression test, so live evidence feeds back into the contract.
 - `scripts/traffic.sh`: steady request load with a configurable share of edge-case inputs, read from `traffic/edge-inputs.txt`. That list is kept separate from the golden vectors because it represents real-world traffic.
 - `scripts/gate.sh`: queries `/evidence` and passes only if consecutive matches ≥ N (default 1000) and there are 0 mismatches since the last reset. Each applied address table is a new evidence generation, and that is the reset. Comparisons still running from the previous table are dropped rather than counted. This script is the governor's evidence gate.
-- `README.md`: a step-by-step live demo script with the expected output at each stage, and the `/evidence` JSON shape the gate relies on.
+- `README.md`: a step-by-step live demo script with the expected output at each step, and the `/evidence` JSON shape the gate relies on.
 
 ### 5. `amorphic-systems/inventory-core` and `inventory-service`: catalogue and inventory (governor phase 2)
 - `amorphic-demo-env/catalogue.yaml`: static, in git, edited by hand. Lists every version of every capability (`kind: capability`, e.g. pricing-calc) and of the tooling (`kind: tooling`: catalogue, inventory, governor), where it may run (`remote`, `local`, `file`), its service URL, an optional `withdrawn` reason, and an optional `planned` note for anything not built yet. Java 1.0 is marked withdrawn. The inventory and governor may run `local` or `remote`. The inventory reports where unrouted tooling actually runs.
@@ -90,14 +90,14 @@ All six live in this monorepo as top-level directories. The Java projects (prici
 - It proposes only when the inventory is ready, so after every move it waits for the inventory to rebuild. A proposal records the rule, the reason, the evidence, and the live and proposed tables in the stage-file layout.
 - **A human approves every proposal.** Approval is refused if the table has changed since the proposal. Bringing the module in-process comes back as `NeedsRebuild`, and `./demo approve` redeploys the app with it. Every decision (an approval, or a table applied by hand) is recorded with who made it, the rule, the reason and the evidence, in `.run/records/decisions.jsonl` (`GET /decisions`, `./demo decisions`).
 - It never proposes a change to the governor's or inventory's own entries (checked on proposal and again before applying). Those are human-only, via `./demo apply`.
-- Stage 1 stays manual: Java 1.0 is withdrawn in the catalogue, so the governor never proposes it.
+- Step 1 stays manual: Java 1.0 is withdrawn in the catalogue, so the governor never proposes it.
 - The governor proposes tables; it doesn't run containers. `./demo approve` starts what a proposal routes to (waiting for `/health`) before approving, and stops what it no longer uses afterwards.
 - The address table routes it (phase 4): `local` (or no entry) runs it in the demo app; `remote` calls `governor-service`, which reads the app's `/inventory` (routed in turn) and sends approved tables to `/admin/address-table`. The call sites, `/governor/...`, don't change. `RemoteGovernor` is the client, and `GovernorHttp` defines the shapes both sides use.
-- Only a human moves the tooling (`./demo tooling local|remote [inventory|governor]`). Stage files hold only pricing-calc, and `./demo` adds the current tooling entries to every table it applies.
+- Only a human moves the tooling (`./demo tooling local|remote [inventory|governor]`). Step files hold only pricing-calc, and `./demo` adds the current tooling entries to every table it applies.
 
-## Stages
+## Steps
 
-| Stage | Champion | Shadow / Canary | Running containers | Exit criterion |
+| Step | Serving version | Shadow / Canary | Running containers | Exit criterion |
 |---|---|---|---|---|
 | 0 Baseline | `pricing-calc@1.0?lang=python` (remote) | none | app, py | quotes work |
 | 1 Shadow | python (remote) | shadow: `pricing-calc@1.0?lang=java` (remote) | app, py, java | **gate fails**: mismatches on `.xx5` cases are visible in `/evidence` |
@@ -107,15 +107,15 @@ All six live in this monorepo as top-level directories. The Java projects (prici
 | 3b Deprecate | java @1.1 (remote) | none | app, java (py scaled to 0) | quotes still correct; python stopped; `/evidence` shows no shadow |
 | 4a In-process shadow | java @1.1 (remote) | shadow: `@1.1?lang=java` binding **local** | app (redeployed with core), java | gate passes: the module inside the app matches the service |
 | 4b In-process canary | java @1.1 (remote) | canary: `@1.1` **local**, weight 10% → 50% (service compared on canary calls) | app, java | gate still passes with the module serving |
-| 4c In-process champion | `@1.1` **local** | shadow: `@1.1?lang=java` (remote) | app, java | gate passes with roles reversed |
+| 4c In-process serving | `@1.1` **local** | shadow: `@1.1?lang=java` (remote) | app, java | gate passes with roles reversed |
 | 4 Retire the service | `@1.1?lang=java` binding **local** | none | app only | java service stopped; quotes still correct; evidence shows `local` binding |
 
-Example address table (stage 1):
+Example address table (step 1):
 
 ```yaml
 capabilities:
   pricing-calc:
-    champion:
+    serve:
       address: pkg:amorphic/pricing-calc@1.0?lang=python
       binding: { type: remote, url: http://py-pricing:8000 }
     shadow:
@@ -123,12 +123,12 @@ capabilities:
       binding: { type: remote, url: http://java-pricing:8080 }
 ```
 
-Stage 2 (canary; raise `weight` from 10 to 50 during the stage):
+Step 2 (canary; raise `weight` from 10 to 50 during the step):
 
 ```yaml
 capabilities:
   pricing-calc:
-    champion:
+    serve:
       address: pkg:amorphic/pricing-calc@1.0?lang=python
       binding: { type: remote, url: http://py-pricing:8000 }
     canary:
@@ -137,12 +137,12 @@ capabilities:
       weight: 10
 ```
 
-Stage 3 (roles reversed; 3b is the same table with the `shadow` block removed):
+Step 3 (roles reversed; 3b is the same table with the `shadow` block removed):
 
 ```yaml
 capabilities:
   pricing-calc:
-    champion:
+    serve:
       address: pkg:amorphic/pricing-calc@1.1?lang=java
       binding: { type: remote, url: http://java-pricing:8080 }
     shadow:
@@ -150,12 +150,12 @@ capabilities:
       binding: { type: remote, url: http://py-pricing:8000 }
 ```
 
-Stage 4:
+Step 4:
 
 ```yaml
 capabilities:
   pricing-calc:
-    champion:
+    serve:
       address: pkg:amorphic/pricing-calc@1.1?lang=java
       binding: { type: local }
 ```
@@ -164,16 +164,16 @@ capabilities:
 
 1. `amorphic-demo-env/golden/vectors.json`. Agree the contract and edge cases first.
 2. `pricing-calc-py` with tests against the golden vectors.
-3. `amorphic-demo-app` with a remote-only resolver, then stage 0 in compose.
+3. `amorphic-demo-app` with a remote-only resolver, then step 0 in compose.
 4. `pricing-calc-java` core and service at 1.0 (with the bug). Tag `pricing-calc-java/v1.0`.
-5. Shadow comparison, evidence log, `/evidence` and `gate.sh`. Run stage 1 and capture the mismatch from `/evidence`. Write 1.1: the HALF_EVEN fix plus a regression test from that mismatch. Tag `pricing-calc-java/v1.1`, then run stage 1b.
-6. Canary weighting. Then stages 2, 3 and 3b.
-7. Local binding plus the `foldIn` build flag. Then stage 4.
-8. The README demo script, with expected output captured for each stage.
+5. Shadow comparison, evidence log, `/evidence` and `gate.sh`. Run step 1 and capture the mismatch from `/evidence`. Write 1.1: the HALF_EVEN fix plus a regression test from that mismatch. Tag `pricing-calc-java/v1.1`, then run step 1b.
+6. Canary weighting. Then steps 2, 3 and 3b.
+7. Local binding plus the `foldIn` build flag. Then step 4.
+8. The README demo script, with expected output captured for each step.
 
 ## Out of scope for the MLP
 
-- An autonomous governor. The governor proposes and a human approves every move; stage 1 is still set up by hand.
+- An autonomous governor. The governor proposes and a human approves every move; step 1 is still set up by hand.
 - Service mesh, gateway and service discovery. (The catalogue is a log in a file, and it can run as a service. The catalogue, inventory and governor are found by a URL in the address table, not by discovery.)
 - Writes and state migration (the capability is a pure function on purpose).
 - Durable evidence. Evidence counts live in the app's memory. The topology and decision logs are files under `.run/records`, which `./demo down` removes.

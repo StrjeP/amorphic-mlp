@@ -158,11 +158,11 @@ class RuleGovernorTest {
         String plan = "pkg:plan/quote?hash=def456";
         evidence.set(new EvidenceView(3, List.of(new EvidenceView.Served(PY, "remote", 200)),
                 List.of(new EvidenceView.Comparison(PY, J11, 16, 4, 12, 4)), List.of(),
-                List.of(new EvidenceView.Departure(plan, "pkg:outcome/quote@1.0", "convert", J10, J11, "champion", 2,
+                List.of(new EvidenceView.Departure(plan, "pkg:outcome/quote@1.0", "convert", J10, J11, "serve", 2,
                         "pkg:topology/quote?hash=abc123"))));
         assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.Holding.class, h -> assertThat(h.details())
                 .contains("plan " + plan + " (pkg:outcome/quote@1.0): step convert was served by " + J11
-                        + " as champion, not the planned " + J10 + ", in 2 runs, last on pkg:topology/quote?hash=abc123"));
+                        + " as the serving version, not the planned " + J10 + ", in 2 runs, last on pkg:topology/quote?hash=abc123"));
     }
 
     @Test
@@ -337,11 +337,11 @@ class RuleGovernorTest {
     void proposalsLeaveTheGovernorAndInventoryEntriesAlone() throws Exception {
         String withTooling = stageFile("1b") + """
                   inventory:
-                    champion:
+                    serve:
                       address: pkg:amorphic/inventory@0.1?lang=java
                       binding: { type: remote, url: http://inventory:8080 }
                   governor:
-                    champion:
+                    serve:
                       address: pkg:amorphic/governor@0.1?lang=java
                       binding: { type: local }
                 """;
@@ -354,8 +354,8 @@ class RuleGovernorTest {
 
     @Test
     void theGuardRefusesAnyChangeToHumanOnlyEntries() {
-        var inv = new RoutingView.Role("inventory", "champion", "pkg:amorphic/inventory@0.1?lang=java", "local", null, null);
-        var moved = new RoutingView.Role("inventory", "champion", "pkg:amorphic/inventory@0.1?lang=java", "remote",
+        var inv = new RoutingView.Role("inventory", "serve", "pkg:amorphic/inventory@0.1?lang=java", "local", null, null);
+        var moved = new RoutingView.Role("inventory", "serve", "pkg:amorphic/inventory@0.1?lang=java", "remote",
                 "http://inventory:8080", null);
         assertThatThrownBy(() -> Tables.guardHumanOnly(List.of(inv), List.of(moved)))
                 .hasMessageContaining("only a human");

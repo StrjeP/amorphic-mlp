@@ -30,7 +30,7 @@ class ReloadableRoutingTest {
     static final AddressTable PYTHON_ONLY = table("""
             capabilities:
               pricing-calc:
-                champion:
+                serve:
                   address: pkg:amorphic/pricing-calc@1.0?lang=python
                   binding: { type: remote, url: even }
             """);
@@ -38,7 +38,7 @@ class ReloadableRoutingTest {
     static final AddressTable JAVA_SHADOW = table("""
             capabilities:
               pricing-calc:
-                champion:
+                serve:
                   address: pkg:amorphic/pricing-calc@1.0?lang=python
                   binding: { type: remote, url: even }
                 shadow:
@@ -90,7 +90,7 @@ class ReloadableRoutingTest {
         AddressTable unreachable = table("""
                 capabilities:
                   pricing-calc:
-                    champion:
+                    serve:
                       address: pkg:amorphic/pricing-calc@9.9?lang=java
                       binding: { type: local }
                 """);
@@ -102,7 +102,7 @@ class ReloadableRoutingTest {
         AddressTable bad = table("""
                 capabilities:
                   pricing-calc:
-                    champion:
+                    serve:
                       address: pkg:amorphic/pricing-calc@1.0?lang=python
                       binding: { type: remote, url: nowhere }
                 """);

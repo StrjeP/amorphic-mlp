@@ -372,7 +372,7 @@ public final class RuleGovernor implements Governor {
         final List<RoutingView.Role> all;
         final Catalogue cat;
         final EvidenceView evidence;
-        final RoutingView.Role champion;
+        final RoutingView.Role serving;
         final RoutingView.Role shadow;
         final RoutingView.Role canary;
 
@@ -381,7 +381,7 @@ public final class RuleGovernor implements Governor {
             this.all = all;
             this.cat = cat;
             this.evidence = evidence;
-            this.champion = find("champion");
+            this.serving = find("serve");
             this.shadow = find("shadow");
             this.canary = find("canary");
         }
@@ -392,7 +392,7 @@ public final class RuleGovernor implements Governor {
         }
 
         boolean alone() {
-            return champion != null && shadow == null && canary == null;
+            return serving != null && shadow == null && canary == null;
         }
 
         boolean remote(RoutingView.Role r) {
@@ -404,7 +404,7 @@ public final class RuleGovernor implements Governor {
         }
 
         boolean sameVersion(RoutingView.Role r) {
-            return r.parsedAddress().equals(champion.parsedAddress());
+            return r.parsedAddress().equals(serving.parsedAddress());
         }
 
         /**
@@ -412,16 +412,16 @@ public final class RuleGovernor implements Governor {
          * resolves the champion's capability at any version. Where it may run is the governor's own condition.
          */
         Optional<Catalogue.Version> newest() {
-            if (champion == null) {
+            if (serving == null) {
                 return Optional.empty();
             }
-            Address c = champion.parsedAddress();
+            Address c = serving.parsedAddress();
             Address any = Address.of(c.kind(), c.name()).at("*");
             return cat.resolve(any, v -> v.allows("remote")).chosen();
         }
 
-        boolean newerThanChampion(Catalogue.Version v) {
-            return v.address().version().orElseThrow().isNewerThan(version(champion));
+        boolean newerThanServing(Catalogue.Version v) {
+            return v.address().version().orElseThrow().isNewerThan(version(serving));
         }
 
         static Version version(RoutingView.Role r) {
@@ -434,18 +434,18 @@ public final class RuleGovernor implements Governor {
                 case "shadow-withdrawn" -> shadow != null
                         && cat.find(capability, shadow.parsedAddress()).map(Catalogue.Version::isWithdrawn).orElse(false);
                 case "mismatch" -> evidence.comparisons().stream().anyMatch(c -> c.mismatches() > 0);
-                case "champion-alone-newer" -> alone() && remote(champion)
-                        && newest().map(this::newerThanChampion).orElse(false);
-                case "shadow-newer" -> shadow != null && version(shadow).isNewerThan(version(champion));
+                case "serving-alone-newer" -> alone() && remote(serving)
+                        && newest().map(this::newerThanServing).orElse(false);
+                case "shadow-newer" -> shadow != null && version(shadow).isNewerThan(version(serving));
                 case "canary-below" -> canary != null && canary.weight() != null && canary.weight() < rule.weight();
                 case "canary-at-least" -> canary != null && canary.weight() != null && canary.weight() >= rule.weight();
-                case "shadow-older" -> shadow != null && version(champion).isNewerThan(version(shadow));
-                case "champion-alone-remote" -> alone() && remote(champion)
-                        && newest().map(v -> !newerThanChampion(v)).orElse(true)
-                        && cat.find(capability, champion.parsedAddress()).map(v -> v.allows("local")).orElse(false);
+                case "shadow-older" -> shadow != null && version(serving).isNewerThan(version(shadow));
+                case "serving-alone-remote" -> alone() && remote(serving)
+                        && newest().map(v -> !newerThanServing(v)).orElse(true)
+                        && cat.find(capability, serving.parsedAddress()).map(v -> v.allows("local")).orElse(false);
                 // The same version, in-process beside the service: the module coming into the app.
-                case "in-process-shadow" -> shadow != null && remote(champion) && local(shadow) && sameVersion(shadow);
-                case "service-shadow" -> shadow != null && local(champion) && remote(shadow) && sameVersion(shadow);
+                case "in-process-shadow" -> shadow != null && remote(serving) && local(shadow) && sameVersion(shadow);
+                case "service-shadow" -> shadow != null && local(serving) && remote(shadow) && sameVersion(shadow);
                 default -> false;
             };
         }
@@ -508,26 +508,26 @@ public final class RuleGovernor implements Governor {
             List<RoutingView.Role> next = new ArrayList<>();
             switch (rule.propose()) {
                 case "shadow-newest" -> {
-                    Optional<Catalogue.Version> n = newest().filter(this::newerThanChampion);
+                    Optional<Catalogue.Version> n = newest().filter(this::newerThanServing);
                     if (n.isEmpty() || n.get().service() == null) {
                         return Optional.empty();
                     }
-                    next.add(champion);
+                    next.add(serving);
                     next.add(role("shadow", n.get().address().toString(), "remote", n.get().service().url(), null));
                 }
                 case "canary" -> {
                     RoutingView.Role c = canary != null ? canary : shadow;
-                    next.add(champion);
+                    next.add(serving);
                     next.add(role("canary", c.address(), c.bindingType(), c.url(), rule.weight()));
                 }
                 case "promote" -> {
-                    next.add(role("champion", canary.address(), canary.bindingType(), canary.url(), null));
-                    next.add(role("shadow", champion.address(), champion.bindingType(), champion.url(), null));
+                    next.add(role("serve", canary.address(), canary.bindingType(), canary.url(), null));
+                    next.add(role("shadow", serving.address(), serving.bindingType(), serving.url(), null));
                 }
-                case "drop-shadow" -> next.add(champion);
+                case "drop-shadow" -> next.add(serving);
                 case "shadow-in-process" -> {
-                    next.add(champion);
-                    next.add(role("shadow", champion.address(), "local", null, null));
+                    next.add(serving);
+                    next.add(role("shadow", serving.address(), "local", null, null));
                 }
                 default -> {
                     return Optional.empty();
@@ -556,11 +556,11 @@ public final class RuleGovernor implements Governor {
         }
 
         String describe() {
-            StringBuilder sb = new StringBuilder("champion ").append(champion.address()).append(' ')
-                    .append(champion.bindingType());
+            StringBuilder sb = new StringBuilder("serving ").append(serving.address()).append(' ')
+                    .append(serving.bindingType());
             if (shadow != null) sb.append(", shadow ").append(shadow.address());
             if (canary != null) sb.append(", canary ").append(canary.address()).append(' ').append(canary.weight()).append('%');
-            if (alone() && "local".equals(champion.bindingType())) sb.append(": folded in, nothing further to propose");
+            if (alone() && "local".equals(serving.bindingType())) sb.append(": folded in, nothing further to propose");
             return sb.toString();
         }
     }

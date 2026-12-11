@@ -42,8 +42,8 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 ## Where it stands
 
 - **Done:** the tour's three acts.
-  - **Act 1:** Python to Java, stages 0 to 3b, including the planted bug and its fix.
-  - **Act 2:** the module into the app, stages 4a to 4, earning its place in shadow, canary and champion before the service is retired.
+  - **Act 1:** Python to Java, steps 0 to 3b, including the planted bug and its fix.
+  - **Act 2:** the module into the app, steps 4a to 4, earning its place in shadow, canary and serving before the service is retired.
   - **Act 3 (story 2):** the planner plans the account report in 3 calls instead of one per holding, and the governor shadows the recipe and then publishes it.
 - **How it runs:** address tables apply live (hot reload). An inventory observes what is running, a rule-based governor proposes every move from 1b onwards, and a human approves each one. Every decision is recorded with its evidence (`./demo decisions`). The catalogue, inventory and governor have their own addresses in the table, so each runs in-process or as its own service.
 - **Walking skeleton:** the framework in `amorphic-systems/` (addressing, envelope and access, topology, composer, catalogue, planner) is built beside the demo and never depends on it. Its plan is [docs/walking-skeleton-plan.md](docs/walking-skeleton-plan.md), and the planner's is [docs/planner-plan.md](docs/planner-plan.md).
@@ -52,7 +52,7 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 
 ## Articles
 
-- [What this demo shows](docs/articles/what-this-demo-shows.md): the isomorphic, polymorphic and amorphic framing, with a storyboard of every stage.
+- [What this demo shows](docs/articles/what-this-demo-shows.md): the isomorphic, polymorphic and amorphic framing, with a storyboard of every step.
 - [Reshaping the pipeline](docs/articles/reshaping-the-pipeline.md): what the data pipeline demo shows, panel by panel: the planner proposes the shape, and evidence and the teams who own the work earn it.
 - [The Governor: Letting Evidence Reshape a System](docs/articles/the-governor.md): the wider argument the demo is a first step towards.
 
@@ -76,7 +76,7 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 | `amorphic-systems/inventory-service/` | The inventory as its own service, for a `remote` binding | Java 21, Spring Boot 3, Gradle |
 | `amorphic-systems/governor-core/` | The governor: applies the rule table to the inventory and proposes the next address table; a human approves | Java 21, Gradle |
 | `amorphic-systems/governor-service/` | The governor as its own service, for a `remote` binding | Java 21, Spring Boot 3, Gradle |
-| `amorphic-demo-env/` | Compose files, per-stage address tables, catalogue, governor rules, golden vectors, traffic and gate scripts | docker compose, bash |
+| `amorphic-demo-env/` | Compose files, per-step address tables, catalogue, governor rules, golden vectors, traffic and gate scripts | docker compose, bash |
 
 The Java modules share one Gradle build at the repo root. The demo app depends on `:pricing-calc-core` as a project, so `mavenLocal()` isn't needed.
 
@@ -84,7 +84,7 @@ The Java modules share one Gradle build at the repo root. The demo app depends o
 
 ```bash
 ./gradlew build                                # all Java modules
-./gradlew :amorphic-demo-app:bootJar -PfoldIn=true # stage 4: core in-process
+./gradlew :amorphic-demo-app:bootJar -PfoldIn=true # step 4: core in-process
 cd pricing-calc-py && uv run pytest            # Python tests
 ```
 
@@ -92,6 +92,6 @@ cd pricing-calc-py && uv run pytest            # Python tests
 
 There is only one tag namespace in a monorepo, so the Java bug/fix tags carry a prefix: `pricing-calc-java/v1.0` and `pricing-calc-java/v1.1`. A version names the behaviour, so Python and Java share them: Python 1.0, Java 1.0 (the planted bug, withdrawn) and Java 1.1 (the fix). The older tags `v2.0` and `v2.1` are kept for the Governor article (`mlp/102`).
 
-## Stages
+## Steps
 
-`0` baseline → `1` shadow (java 1.0, gate fails) → `1b` fix (java 1.1 plus regression test, gate passes) → `2` canary → `3` promote (java champion, python shadow) → `3b` deprecate (python stopped) → `4a` module inside the app as a shadow (redeploy) → `4b` its canary → `4c` it is champion, the service checks it → `4` service retired. Each stage has one address table at `amorphic-demo-env/addresses/stage-<id>.yaml`. See the stage table in the plan for exit criteria.
+`0` baseline → `1` shadow (java 1.0, gate fails) → `1b` fix (java 1.1 plus regression test, gate passes) → `2` canary → `3` promote (java serving version, python shadow) → `3b` deprecate (python stopped) → `4a` module inside the app as a shadow (redeploy) → `4b` its canary → `4c` it is serving version, the service checks it → `4` service retired. Each step has one address table at `amorphic-demo-env/addresses/stage-<id>.yaml`. See the step table in the plan for exit criteria.

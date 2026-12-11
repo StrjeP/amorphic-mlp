@@ -42,7 +42,7 @@ class StageAddressTablesTest {
     void stageTableLoads(String stage) {
         AddressTable table = AddressTable.load(Path.of("../amorphic-demo-env/addresses/stage-" + stage + ".yaml"));
         AddressTable.Capability c = table.capability("pricing-calc");
-        assertThat(Address.parse(c.champion().address()).name()).isEqualTo("pricing-calc");
+        assertThat(Address.parse(c.serve().address()).name()).isEqualTo("pricing-calc");
         if (c.shadow() != null) Address.parse(c.shadow().address());
         if (c.canary() != null) assertThat(c.canary().weight()).isBetween(0, 100);
     }
@@ -53,7 +53,7 @@ class StageAddressTablesTest {
     void everyRoleBindsThroughTheCatalogue(String stage) {
         AddressTable.Capability c = AddressTable.load(Path.of("../amorphic-demo-env/addresses/stage-" + stage + ".yaml"))
                 .capability("pricing-calc");
-        for (AddressTable.Role role : new AddressTable.Role[] {c.champion(), c.shadow(), c.canary()}) {
+        for (AddressTable.Role role : new AddressTable.Role[] {c.serve(), c.shadow(), c.canary()}) {
             if (role == null) continue;
             Address address = Address.parse(role.address());
             Invoker invoker = Bindings.create(address, role.binding(), LOOKUPS);
@@ -69,7 +69,7 @@ class StageAddressTablesTest {
     void everyRoleIsDeclared(String stage) {
         AddressTable.Capability c = AddressTable.load(Path.of("../amorphic-demo-env/addresses/stage-" + stage + ".yaml"))
                 .capability("pricing-calc");
-        for (AddressTable.Role role : new AddressTable.Role[] {c.champion(), c.shadow(), c.canary()}) {
+        for (AddressTable.Role role : new AddressTable.Role[] {c.serve(), c.shadow(), c.canary()}) {
             if (role == null) continue;
             Address address = Address.parse(role.address());
             Bound bound = Bindings.bind(address, role.binding(), LOOKUPS, INSTANCES, SELF, DECLARED_META);

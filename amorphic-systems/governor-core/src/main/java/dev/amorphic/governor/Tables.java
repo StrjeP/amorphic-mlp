@@ -14,7 +14,7 @@ public final class Tables {
     /** Tooling whose entries the governor must never change: its own, the inventory's and the catalogue's. */
     public static final Set<String> HUMAN_ONLY = Set.of("governor", "inventory", "catalogue");
 
-    private static final List<String> ROLE_ORDER = List.of("champion", "shadow", "canary");
+    private static final List<String> ROLE_ORDER = List.of("serve", "shadow", "canary");
 
     private Tables() {}
 

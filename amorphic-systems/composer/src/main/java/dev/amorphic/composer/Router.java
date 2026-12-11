@@ -49,7 +49,7 @@ public interface Router {
     }
 
     /**
-     * One leg of a route. {@code role} is its part (champion, shadow, canary). {@code handle} is the binding URL, or
+     * One leg of a route. {@code role} is its part (serving, shadow, canary). {@code handle} is the binding URL, or
      * null for a local binding. {@code expected} is who the handshake found there, or for a local leg the part of
      * the app that runs it.
      */

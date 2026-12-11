@@ -65,7 +65,7 @@ class InventoryControllerTest {
         }
     }
 
-    /** Stage 4 with core on the test classpath: the champion is in-process, so nothing is probed. */
+    /** Step 4 with core on the test classpath: the serving version is in-process, so nothing is probed. */
     @Nested
     @SpringBootTest(properties = {
             "amorphic.addresses=../amorphic-demo-env/addresses/stage-4.yaml",
@@ -77,7 +77,7 @@ class InventoryControllerTest {
         MockMvc mvc;
 
         @Test
-        void readyWithAnInProcessChampion() throws Exception {
+        void readyWithAnInProcessServing() throws Exception {
             mvc.perform(get("/inventory"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.ready").value(true))

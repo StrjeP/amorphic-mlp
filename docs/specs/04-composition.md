@@ -60,7 +60,7 @@ Recipes are kept in the catalogue, beside the outcome they reach.
 A run starts when an outcome request arrives:
 
 1. The composer finds the outcome's recipe.
-2. For each step, it resolves the capability address (spec 01) and chooses the route: the binding, and the champion, shadow or canary (spec 03).
+2. For each step, it resolves the capability address (spec 01) and chooses the route: the binding, and the serve, shadow or canary role (spec 03).
 3. **The route is chosen once per run.** Every call a step makes goes the same way, including every call of a fan-out. One request is answered by one consistent set of resources, so it runs on one topology, like a prepared query. A plan of one step behaves exactly as a single call does today.
 
 ## 6. Carrying out a run

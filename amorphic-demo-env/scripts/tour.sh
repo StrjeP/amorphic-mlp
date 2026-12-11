@@ -76,7 +76,7 @@ traffic() {
   echo "... done"
 }
 
-# Who answered the customers, as shares of all calls in this stage.
+# Who answered the customers, as shares of all calls in this step.
 served() {
   curl -fsS "$APP_URL/evidence" | jq -r "$SHORT"'
     (.served | map(.total) | add // 0) as $all
@@ -245,7 +245,7 @@ echo
 dim "The first run builds the Docker images and takes a few minutes longer. The full output is in .run/tour.log."
 pause
 
-run stage 0
+run step 0
 : > "$COUNTS"
 start_flow
 printf '\n  The starting point:  app -> Python pricing service\n'
@@ -256,7 +256,7 @@ pause
 # === Act 1: prove the Java ================================================================
 echo; bold "Act 1: build the Java version and prove it"
 para "The team has written the pricing as a Java module and wrapped it as a web service, version 1.0. You don't let it near a customer yet. You put it in the shadow slot: every request also goes to Java, the two answers are compared, and only Python's is sent back."
-run stage 1
+run step 1
 traffic 1200
 served
 checks
@@ -269,9 +269,9 @@ note "Python rounds a half to the even digit; Java 1.0 always rounds it up. Java
 echo
 note "The same bug reaches an account's value. The sample account holds 732.98 GBP, 1000.00 EUR and 250.00 USD. Valuing it takes three steps: load what it holds, convert each holding to USD (the cash needs no conversion), and add them up."
 printf '\n$ ./demo report\n' >> "$LOG"
-r="$(report tour-stage-1)"; echo "$r" >> "$LOG"
+r="$(report tour-step-1)"; echo "$r" >> "$LOG"
 printf '    The customer is told %s USD, from Python'"'"'s conversions.\n' "$(jq -r .total <<< "$r")"
-printf '    On Java 1.0'"'"'s conversions it would have been %s USD. That total was never sent.\n' "$(shadow_total tour-stage-1)"
+printf '    On Java 1.0'"'"'s conversions it would have been %s USD. That total was never sent.\n' "$(shadow_total tour-step-1)"
 tally
 row "by hand" "Python serves; Java 1.0 checked" "$bad wrong answers caught"
 echo
@@ -298,7 +298,7 @@ checks
 tally
 row "approved" "Java service 50%, Python 50%" "every Java answer matched"
 
-propose_and_approve "make Java 1.1 the champion, serving everyone, with Python checking it"
+propose_and_approve "make Java 1.1 the serving version, for everyone, with Python checking it"
 traffic 1200
 served
 checks
@@ -337,7 +337,7 @@ checks
 tally
 row "approved" "module 50%, service 50%" "every module answer matched"
 
-propose_and_approve "make the module the champion, with the service checking it"
+propose_and_approve "make the module the serving version, with the service checking it"
 traffic 1200
 served
 checks
@@ -351,7 +351,7 @@ q="$(curl -fsS "$APP_URL/quote?amount=732.98&from=GBP&to=USD")"
 printf '    732.98 GBP is %s USD, answered %s\n' "$(jq -r .amount <<< "$q")" \
   "$(jq -r 'if .binding == "local" then "inside the app" else "over the network" end' <<< "$q")"
 printf '\n$ ./demo report\n' >> "$LOG"
-r="$(report tour-stage-4)"; echo "$r" >> "$LOG"
+r="$(report tour-step-4)"; echo "$r" >> "$LOG"
 printf '    The sample account is worth %s USD, every conversion made inside the app\n' "$(jq -r .total <<< "$r")"
 echo "  Running now: only the app."
 tally

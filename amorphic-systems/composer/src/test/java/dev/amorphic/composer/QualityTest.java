@@ -57,7 +57,7 @@ class QualityTest {
 
             public Router.Route route(Recipe.Step step) {
                 Address resolved = Address.parse("pkg:amorphic/" + step.name() + "@1.0");
-                return Router.Route.of(new Router.Leg("champion", resolved, "local", null,
+                return Router.Route.of(new Router.Leg("serve", resolved, "local", null,
                         new InstanceRef(step.name() + "-1", resolved, null), false,
                         step.name().equals("wash") ? wash : inspect));
             }

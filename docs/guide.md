@@ -1,10 +1,10 @@
 # Step-by-step guide: run the story yourself
 
-This guide takes you through the whole demo on your own machine. You have just taken charge of a system: an app that quotes prices, with its pricing in a separate Python web service, built that way so other systems could reuse it. The goal is one Java app: less to run and maintain, fewer network calls, less time and CPU per quote. No customer may get a wrong price on the way, that has to be shown by evidence, and there is no big-bang release. A Java port is caught with a rounding bug before any customer sees it, is fixed, and takes over from Python in stages. Then the Java module moves inside the app the same way: compared with the Java service first, then serving a share, then everyone, and only then is the service retired. Along the way the app also values a customer's account, a plan of several steps. The app's code never changes: it asks for what it wants, and the platform works out the steps.
+This guide takes you through the whole demo on your own machine. You have just taken charge of a system: an app that quotes prices, with its pricing in a separate Python web service, built that way so other systems could reuse it. The goal is one Java app: less to run and maintain, fewer network calls, less time and CPU per quote. No customer may get a wrong price on the way, that has to be shown by evidence, and there is no big-bang release. A Java port is caught with a rounding bug before any customer sees it, is fixed, and takes over from Python in steps. Then the Java module moves inside the app the same way: compared with the Java service first, then serving a share, then everyone, and only then is the service retired. Along the way the app also values a customer's account, a plan of several steps. The app's code never changes: it asks for what it wants, and the platform works out the steps.
 
-You'll do it twice. In **Part 1** you move the call yourself, one stage at a time, and read the evidence. In **Part 2** a rule-based governor proposes each move from that evidence, and you approve it; every decision is recorded. **Part 3** moves the tooling itself, **Part 4** has a few experiments to try, and **Part 5** is story 2: the planner finds a cheaper way to value an account, and it earns its place the same way.
+You'll do it twice. In **Part 1** you move the call yourself, one step at a time, and read the evidence. In **Part 2** a rule-based governor proposes each move from that evidence, and you approve it; every decision is recorded. **Part 3** moves the tooling itself, **Part 4** has a few experiments to try, and **Part 5** is story 2: the planner finds a cheaper way to value an account, and it earns its place the same way.
 
-Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real, captured from a fresh clone on 2026-11-10; the account report's output on 2026-11-24, and the tour and stages 4a to 4 on 2026-12-08. Request IDs, timings and exact counts change on every run, because the traffic is random.
+Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real, captured from a fresh clone on 2026-11-10; the account report's output on 2026-11-24, and the tour and steps 4a to 4 on 2026-12-08. Request IDs, timings and exact counts change on every run, because the traffic is random.
 
 For the why behind it, read [the story](story.md) first. For the full reference, see the [demo README](../amorphic-demo-env/README.md).
 
@@ -41,7 +41,7 @@ pricing-calc-java/v1.0
 pricing-calc-java/v1.1
 ```
 
-The first time you start a stage, Docker builds the images it needs. That takes a few minutes per image on a first run. Later runs reuse them.
+The first time you start a step, Docker builds the images it needs. That takes a few minutes per image on a first run. Later runs reuse them.
 
 ## The short version: a narrated tour
 
@@ -67,7 +67,7 @@ From there the governor proposes each move, and nothing changes until you approv
 
 ```text
   The governor proposes: accept Java 1.1: let it answer 1 customer in 10, still checked against Python
-  Why: The shadow has matched the champion on enough consecutive calls. Let it serve a
+  Why: The shadow has matched the serving version on enough consecutive calls. Let it serve a
   small share.
   Evidence: 2634 consecutive matches, 0 mismatches (rule needs 1000)
   (approved: --no-pause approves every proposal)
@@ -149,23 +149,23 @@ The platform looks up the quote's recipe in `amorphic-demo-env/catalogue.yaml` a
           capability: pkg:amorphic/sum
 ```
 
-(Shortened here; the file has the full recipe.) These lines are the same in every stage. What changes is where the pricing calls go.
+(Shortened here; the file has the full recipe.) These lines are the same in every step. What changes is where the pricing calls go.
 
-**An address table.** That decision lives in a small YAML file. Here is stage 0, `addresses/stage-0.yaml`:
+**An address table.** That decision lives in a small YAML file. Here is step 0, `addresses/stage-0.yaml`:
 
 ```yaml
 capabilities:
   pricing-calc:
-    champion:
+    serve:
       address: pkg:amorphic/pricing-calc@1.0?lang=python
       binding: { type: remote, url: http://py-pricing:8000 }
 ```
 
 - The **address** names the version: pricing-calc 1.0, written in Python.
 - The **binding** says how to reach it: `remote`, at a URL.
-- The **role** says what it does: the `champion` serves every answer.
+- The **role** says what it does: the `serve` role serves every answer.
 
-Each stage is a different table. `./demo diff` shows what changes between two stages:
+Each step is a different table. `./demo diff` shows what changes between two steps:
 
 ```bash
 ./demo diff 0 1
@@ -175,7 +175,7 @@ Each stage is a different table. `./demo diff` shows what changes between two st
 --- stage-0.yaml
 +++ stage-1.yaml
 @@ -3,3 +3,6 @@
-     champion:
+     serve:
        address: pkg:amorphic/pricing-calc@1.0?lang=python
        binding: { type: remote, url: http://py-pricing:8000 }
 +    shadow:
@@ -198,12 +198,12 @@ The Java 1.0 build passes its own tests, because the shared test cases (the "gol
 
 ## Part 1: Move the call by hand
 
-### Stage 0: Baseline
+### Step 0: Baseline
 
-![Stage 0: the app depends on one external Python service](articles/images/storyboard/stage-0-baseline.svg)
+![Step 0: the app depends on one external Python service](articles/images/storyboard/stage-0-baseline.svg)
 
 ```bash
-./demo stage 0
+./demo step 0
 ```
 
 ```bash
@@ -223,21 +223,21 @@ The Java 1.0 build passes its own tests, because the shared test cases (the "gol
 
 Every answer says which address served it and how it was bound. Python serves everything, and that's the baseline the rest is measured against.
 
-### Stage 1: Shadow, and the bug is caught
+### Step 1: Shadow, and the bug is caught
 
-![Stage 1: Java 1.0 is shadowed and caught disagreeing on rounding](articles/images/storyboard/stage-1-shadow.svg)
+![Step 1: Java 1.0 is shadowed and caught disagreeing on rounding](articles/images/storyboard/stage-1-shadow.svg)
 
 Java 1.0 arrives, but nobody trusts it yet. It becomes the **shadow**: every call also goes to Java in the background and the two answers are compared. Customers still only get Python's answer.
 
 ```bash
-./demo stage 1
+./demo step 1
 ```
 
 ```text
 Applied without restart: generation 2
-  champion=pkg:amorphic/pricing-calc@1.0?lang=python (remote), shadow=pkg:amorphic/pricing-calc@1.0?lang=java (remote)
+  serve=pkg:amorphic/pricing-calc@1.0?lang=python (remote), shadow=pkg:amorphic/pricing-calc@1.0?lang=java (remote)
 
-Stage 1 is up. Running: app py-pricing java-pricing
+Step 1 is up. Running: app py-pricing java-pricing
 ```
 
 The app switched routing **without restarting**. Each applied table is a new *generation*, and evidence starts again with it.
@@ -300,14 +300,14 @@ curl -s localhost:8080/evidence | jq -c '.outcomes[] | select(.outcome == "pkg:o
 {"served":"2216.22","shadow":"2216.23"}
 ```
 
-### Stage 1b: Fix
+### Step 1b: Fix
 
-![Stage 1b: Java 1.1 earns evidence in shadow](articles/images/storyboard/stage-1b-fix.svg)
+![Step 1b: Java 1.1 earns evidence in shadow](articles/images/storyboard/stage-1b-fix.svg)
 
 Java 1.1 replaces Java 1.0 in the shadow slot. It's a new address, so its evidence starts from zero.
 
 ```bash
-./demo stage 1b
+./demo step 1b
 ```
 
 ```bash
@@ -326,14 +326,14 @@ GATE PASS
 
 Java now gives the same answers, but it hasn't served a customer yet.
 
-### Stage 2: Canary
+### Step 2: Canary
 
-![Stage 2: Java serves a growing share while Python keeps checking it](articles/images/storyboard/stage-2-canary.svg)
+![Step 2: Java serves a growing share while Python keeps checking it](articles/images/storyboard/stage-2-canary.svg)
 
 Java becomes the **canary**: it serves 10% of calls. On those calls Python is still asked too, so every answer Java serves is checked.
 
 ```bash
-./demo stage 2
+./demo step 2
 ```
 
 ```bash
@@ -355,7 +355,7 @@ GATE PASS
 Then raise it to half of all calls, with the full bar:
 
 ```bash
-./demo stage 2 --weight 50
+./demo step 2 --weight 50
 ```
 
 ```bash
@@ -372,16 +372,16 @@ Then raise it to half of all calls, with the full bar:
 GATE PASS
 ```
 
-### Stage 3: Promote
+### Step 3: Promote
 
-The roles flip: Java becomes the champion, and Python becomes its shadow. The comparison keeps running, now in the other direction.
+The roles flip: Java becomes the serving version, and Python becomes its shadow. The comparison keeps running, now in the other direction.
 
 ```bash
-./demo stage 3
+./demo step 3
 ```
 
 ```diff
-     champion:
+     serve:
 -      address: pkg:amorphic/pricing-calc@1.0?lang=python
 -      binding: { type: remote, url: http://py-pricing:8000 }
 -    canary:
@@ -405,18 +405,18 @@ The roles flip: Java becomes the champion, and Python becomes its shadow. The co
 GATE PASS
 ```
 
-### Stage 3b: Deprecate
+### Step 3b: Deprecate
 
-![Stage 3b: Java takes over and Python is scaled to zero](articles/images/storyboard/stage-3-deprecate.svg)
+![Step 3b: Java takes over and Python is scaled to zero](articles/images/storyboard/stage-3-deprecate.svg)
 
 Python is switched off.
 
 ```bash
-./demo stage 3b
+./demo step 3b
 ```
 
 ```text
-Stage 3b is up. Running: app java-pricing
+Step 3b is up. Running: app java-pricing
 ```
 
 ```bash
@@ -445,16 +445,16 @@ The capability has changed language, and the app's code hasn't changed. Most mig
 
 Java serves every customer, but still over the network, from a second system to run. The next moves bring the module inside the app, and it earns its place the same way Java earned it against Python.
 
-### Stage 4a: The module comes inside, as a shadow
+### Step 4a: The module comes inside, as a shadow
 
 The Java logic was built as a plain library, so the app can be redeployed with it inside. The module serves no one yet: it answers every call in the background, and its answers are compared with the service's.
 
 ```bash
-./demo stage 4a
+./demo step 4a
 ```
 
 ```diff
-     champion:
+     serve:
        address: pkg:amorphic/pricing-calc@1.1?lang=java
        binding: { type: remote, url: http://java-pricing:8080 }
 +    shadow:
@@ -464,10 +464,10 @@ The Java logic was built as a plain library, so the app can be redeployed with i
 
 ```text
 Rebuilding the app with pricing-calc-core folded in (a binding change can't add code to a running app)
-Stage 4a is up. Running: app java-pricing
+Step 4a is up. Running: app java-pricing
 ```
 
-This is the one stage change that needs a redeploy: a running app can't load code it wasn't built with. Every move after it is live.
+This is the one step change that needs a redeploy: a running app can't load code it wasn't built with. Every move after it is live.
 
 ```bash
 ./demo traffic
@@ -490,10 +490,10 @@ This is the one stage change that needs a redeploy: a running app can't load cod
 
 The same version, 1.1, compared with itself in two places: the service (`java-pricing-v1.1`) and the module inside the app (`demo-app-foldin/pricing-calc`). `./demo gate` passes.
 
-### Stage 4b: The module answers a share
+### Step 4b: The module answers a share
 
 ```bash
-./demo stage 4b
+./demo step 4b
 ```
 
 ```diff
@@ -506,7 +506,7 @@ The same version, 1.1, compared with itself in two places: the service (`java-pr
 
 ```text
 Applied without restart: generation 2
-  champion=pkg:amorphic/pricing-calc@1.1?lang=java (remote), canary=pkg:amorphic/pricing-calc@1.1?lang=java (local) weight=10%
+  serve=pkg:amorphic/pricing-calc@1.1?lang=java (remote), canary=pkg:amorphic/pricing-calc@1.1?lang=java (local) weight=10%
 ```
 
 ```bash
@@ -523,27 +523,27 @@ Applied without restart: generation 2
 GATE PASS
 ```
 
-As in stage 2, only the canary's calls are compared, hence the lower bar. `./demo stage 4b --weight 50` raises the share to half.
+As in step 2, only the canary's calls are compared, hence the lower bar. `./demo step 4b --weight 50` raises the share to half.
 
-### Stage 4c: The module is the champion
+### Step 4c: The module is the serving version
 
 ```bash
-./demo stage 4c
+./demo step 4c
 ```
 
 ```text
 Applied without restart: generation 3
-  champion=pkg:amorphic/pricing-calc@1.1?lang=java (local), shadow=pkg:amorphic/pricing-calc@1.1?lang=java (remote)
+  serve=pkg:amorphic/pricing-calc@1.1?lang=java (local), shadow=pkg:amorphic/pricing-calc@1.1?lang=java (remote)
 ```
 
 The module serves everyone, and the service checks it. After `./demo traffic`, `./demo gate` passes with 1200 of 1200.
 
-### Stage 4: The service is retired
+### Step 4: The service is retired
 
-![Stage 4: folded in, same address, new shape](articles/images/storyboard/stage-4-fold-in.svg)
+![Step 4: folded in, same address, new shape](articles/images/storyboard/stage-4-fold-in.svg)
 
 ```bash
-./demo stage 4
+./demo step 4
 ```
 
 ```diff
@@ -555,8 +555,8 @@ The module serves everyone, and the service checks it. After `./demo traffic`, `
 
 ```text
 Applied without restart: generation 4
-  champion=pkg:amorphic/pricing-calc@1.1?lang=java (local)
-Stage 4 is up. Running: app
+  serve=pkg:amorphic/pricing-calc@1.1?lang=java (local)
+Step 4 is up. Running: app
 ```
 
 ```bash
@@ -590,14 +590,14 @@ The account report runs the same three steps, now with every conversion inside t
 
 In Part 1 you read the gate and chose each next table. Now the **governor** does the reading. It looks at what the **inventory** observes (the live table, each address's `/health`, and the evidence), applies a rule table, and proposes the next address table. **It never applies anything on its own: you approve every move.**
 
-The rules are in `governor-rules.yaml`, tried in order. Start again from stage 1. That stage stays manual: Java 1.0 is withdrawn in the catalogue, so the governor would never propose it.
+The rules are in `governor-rules.yaml`, tried in order. Start again from step 1. That step stays manual: Java 1.0 is withdrawn in the catalogue, so the governor would never propose it.
 
 ```bash
 ./demo down
 ```
 
 ```bash
-./demo stage 1
+./demo step 1
 ```
 
 ```bash
@@ -612,7 +612,7 @@ The rules are in `governor-rules.yaml`, tried in order. Start again from stage 1
 Proposal g1-replace-withdrawn-shadow
   rule:      replace-withdrawn-shadow
   why:       A human withdrew the shadowed version. Shadow the newest version instead.
-  this is:   stage 1b
+  this is:   step 1b
 
 Proposed change:
 --- live (generation 1)
@@ -628,7 +628,7 @@ Proposed change:
 Nothing changes until a human approves it:  ./demo approve g1-replace-withdrawn-shadow
 ```
 
-The proposal is exactly stage 1b. Approve it:
+The proposal is exactly step 1b. Approve it:
 
 ```bash
 ./demo approve
@@ -638,7 +638,7 @@ The proposal is exactly stage 1b. Approve it:
 Approving g1-replace-withdrawn-shadow
 Applied without restart: generation 2
 
-Now running: app py-pricing java-pricing  (stage 1b)
+Now running: app py-pricing java-pricing  (step 1b)
 ```
 
 Ask again straight away, and it waits. A new table has no evidence yet:
@@ -665,9 +665,9 @@ From here the pattern repeats: **traffic, propose, approve.**
 ```text
 Proposal g2-shadow-to-canary
   rule:      shadow-to-canary
-  why:       The shadow has matched the champion on enough consecutive calls. Let it serve a small share.
+  why:       The shadow has matched the serving version on enough consecutive calls. Let it serve a small share.
   evidence:  1200 consecutive matches, 0 mismatches (rule needs 1000)
-  this is:   stage 2
+  this is:   step 2
 ```
 
 ```bash
@@ -678,14 +678,14 @@ Keep going. The canary steps need more traffic, because only canary calls are co
 
 | Traffic | The governor proposes | Evidence in the captured run | Approve, and you're at |
 |---|---|---|---|
-| `./demo traffic --requests 1500` | `raise-canary` | 141 consecutive matches (needs 100) | stage 2 at 50% |
-| `./demo traffic --requests 2500` | `promote` | 1267 consecutive matches (needs 1000) | stage 3 |
-| `./demo traffic` | `deprecate` | 1200 consecutive matches (needs 1000) | stage 3b; Python is stopped |
-| `./demo traffic --requests 200` | `shadow-in-process` | no gate: nothing newer is catalogued, and 1.1 may run in-process | stage 4a; the app is redeployed with the module inside |
-| `./demo traffic` | `in-process-to-canary` | 2626 consecutive matches (needs 1000) | stage 4b, the module serves 10% |
-| `./demo traffic --requests 1500` | `raise-canary` | 314 consecutive matches (needs 100) | stage 4b at 50% |
-| `./demo traffic --requests 2500` | `promote` | 2645 consecutive matches (needs 1000) | stage 4c; the service checks the module |
-| `./demo traffic` | `retire-service` | 2660 consecutive matches (needs 1000) | stage 4; the Java service is stopped |
+| `./demo traffic --requests 1500` | `raise-canary` | 141 consecutive matches (needs 100) | step 2 at 50% |
+| `./demo traffic --requests 2500` | `promote` | 1267 consecutive matches (needs 1000) | step 3 |
+| `./demo traffic` | `deprecate` | 1200 consecutive matches (needs 1000) | step 3b; Python is stopped |
+| `./demo traffic --requests 200` | `shadow-in-process` | no gate: nothing newer is catalogued, and 1.1 may run in-process | step 4a; the app is redeployed with the module inside |
+| `./demo traffic` | `in-process-to-canary` | 2626 consecutive matches (needs 1000) | step 4b, the module serves 10% |
+| `./demo traffic --requests 1500` | `raise-canary` | 314 consecutive matches (needs 100) | step 4b at 50% |
+| `./demo traffic --requests 2500` | `promote` | 2645 consecutive matches (needs 1000) | step 4c; the service checks the module |
+| `./demo traffic` | `retire-service` | 2660 consecutive matches (needs 1000) | step 4; the Java service is stopped |
 
 (The last five rows' evidence is from the tour's run on 2026-12-08, where a steady stream of quotes ran alongside, so the counts are higher.)
 
@@ -697,7 +697,7 @@ Approved g7-shadow-in-process. The governor says it needs a rebuild:
 ...
 Rebuilding the app with pricing-calc-core folded in (a binding change can't add code to a running app)
 
-Stage 4a is up. Running: app java-pricing
+Step 4a is up. Running: app java-pricing
 ```
 
 That is the only move that needs a redeploy. Every later one is live.
@@ -708,31 +708,31 @@ Every approval was recorded, with who approved it, the rule, the reason and the 
 ./demo decisions
 ```
 
-Here is the tour's run (2026-12-08), which started from stage 0:
+Here is the tour's run (2026-12-08), which started from step 0:
 
 ```text
   2026-12-08 17:46:19  you applied stage-0.yaml by hand, deploying the app
-      result:    generation 1, stage 0
+      result:    generation 1, step 0
   2026-12-08 17:46:25  you applied stage-1.yaml by hand
-      result:    generation 2, stage 1
+      result:    generation 2, step 1
   2026-12-08 17:46:43  you approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
       why:       A human withdrew the shadowed version. Shadow the newest version instead.
-      result:    generation 3, stage 1b
+      result:    generation 3, step 1b
   ...
   2026-12-08 17:48:02  you approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
-      why:       The champion stands alone, nothing newer is catalogued, and it may run in-process. Redeploy the app with the module inside, and compare it with the service before it serves anyone.
-      result:    stage 4a, once the app is redeployed
+      why:       The serving version stands alone, nothing newer is catalogued, and it may run in-process. Redeploy the app with the module inside, and compare it with the service before it serves anyone.
+      result:    step 4a, once the app is redeployed
   2026-12-08 17:48:12  the app was redeployed for g7-shadow-in-process, as you approved
-      result:    generation 1, stage 4a
+      result:    generation 1, step 4a
   2026-12-08 17:48:27  you approved g1-in-process-to-canary (rule in-process-to-canary)
       why:       The module inside the app has matched the service on enough consecutive calls. Let it serve a small share.
       evidence:  2635 consecutive matches, 0 mismatches (rule needs 1000)
-      result:    generation 2, stage 4b
+      result:    generation 2, step 4b
   ...
   2026-12-08 17:49:25  you approved g4-retire-service (rule retire-service)
       why:       The module inside the app serves everyone and still matches the service on every call. Retire the service.
       evidence:  2681 consecutive matches, 0 mismatches (rule needs 1000)
-      result:    generation 5, stage 4
+      result:    generation 5, step 4
 ```
 
 And then there's nothing left to do:
@@ -747,10 +747,10 @@ And then there's nothing left to do:
 
 ```text
 No proposal
-  no rule applies (pricing-calc: champion pkg:amorphic/pricing-calc@1.1?lang=java local: folded in, nothing further to propose)
+  no rule applies (pricing-calc: serving pkg:amorphic/pricing-calc@1.1?lang=java local: folded in, nothing further to propose)
 ```
 
-Every proposal in Part 2 was exactly the stage file you applied by hand in Part 1. The tests check that byte for byte.
+Every proposal in Part 2 was exactly the step file you applied by hand in Part 1. The tests check that byte for byte.
 
 ## Part 3: Move the tooling
 
@@ -761,7 +761,7 @@ The catalogue is the list of everything that exists and may run (`amorphic-demo-
 Only a human moves the tooling. The governor never proposes it.
 
 ```bash
-./demo stage 1b
+./demo step 1b
 ```
 
 ```bash
@@ -770,15 +770,15 @@ Only a human moves the tooling. The governor never proposes it.
 
 ```diff
 +  catalogue:
-+    champion:
++    serve:
 +      address: pkg:amorphic/catalogue@0.1?lang=java
 +      binding: { type: remote, url: http://catalogue:8080 }
 +  inventory:
-+    champion:
++    serve:
 +      address: pkg:amorphic/inventory@0.1?lang=java
 +      binding: { type: remote, url: http://inventory:8080 }
 +  governor:
-+    champion:
++    serve:
 +      address: pkg:amorphic/governor@0.1?lang=java
 +      binding: { type: remote, url: http://governor:8080 }
 ```
@@ -804,15 +804,15 @@ Moving the tooling is a new table, so send traffic again, then look:
 Inventory: READY  (generation 2, table from tooling: catalogue remote, inventory remote, governor remote)
 
 Routing and health:
-  champion pkg:amorphic/pricing-calc@1.0?lang=python  remote  UP (5 ms)
+  serve    pkg:amorphic/pricing-calc@1.0?lang=python  remote  UP (5 ms)
   shadow   pkg:amorphic/pricing-calc@1.1?lang=java  remote  UP (8 ms)
-  champion pkg:amorphic/catalogue@0.1?lang=java  remote  UP (6 ms)
-  champion pkg:amorphic/inventory@0.1?lang=java  remote  UP (6 ms)
-  champion pkg:amorphic/governor@0.1?lang=java  remote  UP (10 ms)
+  serve    pkg:amorphic/catalogue@0.1?lang=java  remote  UP (6 ms)
+  serve    pkg:amorphic/inventory@0.1?lang=java  remote  UP (6 ms)
+  serve    pkg:amorphic/governor@0.1?lang=java  remote  UP (10 ms)
 
 Evidence: 1200 calls served in generation 2 (ready needs 100)
-Catalogue cache: version 32, remote at http://catalogue:8080, up to date
-  also read pkg:catalogue/workshop at version 2 (by referral)
+Catalogue cache: change 32, remote at http://catalogue:8080, up to date
+  also read pkg:catalogue/workshop at change 2 (by referral)
 ```
 
 The catalogue cache line says which version of the catalogue the app's answers come from (the number of the catalogue's last change), where the catalogue is, and that the answers are up to date. If the catalogue service stopped, the app would carry on with the answers it holds, and the line would say STALE.
@@ -829,7 +829,7 @@ That answer came from the inventory service, and `./demo propose` now goes to th
 Proposal g2-shadow-to-canary
   rule:      shadow-to-canary
   ...
-  this is:   stage 2
+  this is:   step 2
 ```
 
 ```bash
@@ -837,10 +837,10 @@ Proposal g2-shadow-to-canary
 ```
 
 ```text
-Now running: app py-pricing java-pricing catalogue inventory governor  (stage 2)
+Now running: app py-pricing java-pricing catalogue inventory governor  (step 2)
 ```
 
-The proposal left the tooling entries alone. Stage changes and approvals keep the tooling where it is. Move it back with:
+The proposal left the tooling entries alone. Step changes and approvals keep the tooling where it is. Move it back with:
 
 ```bash
 ./demo tooling local
@@ -855,13 +855,13 @@ You can also move just one: `./demo tooling remote catalogue`.
     about: { kind: capability, description: Adds up amounts in one currency. }
 ```
 
-Run `./demo inventory` again: the catalogue cache is at version 33 within about a second. The change is checked first: each aspect must be one its sort's model names (the models, and the schema each aspect follows, are entries in the catalogue too), and must follow its schema, so `kind: gadget` would be refused. Editing or removing an earlier change is refused, because the catalogue is append only: to stop using a version, add a change that withdraws it. The demo README has the whole run ("The catalogue").
+Run `./demo inventory` again: the catalogue cache is at change 33 within about a second. The change is checked first: each aspect must be one its sort's model names (the models, and the schema each aspect follows, are entries in the catalogue too), and must follow its schema, so `kind: gadget` would be refused. Editing or removing an earlier change is refused, because the catalogue is append only: to stop using a version, add a change that withdraws it. The demo README has the whole run ("The catalogue").
 
 ## Part 4: Try it yourself
 
 Each experiment starts with its own setup. The first three outputs come from the same captured run; the last is in the demo README.
 
-**Stop a service and watch the inventory notice.** The inventory checks `/health` on every address, every time you ask. After Part 3 you're in stage 2, so send some traffic and then stop Java:
+**Stop a service and watch the inventory notice.** The inventory checks `/health` on every address, every time you ask. After Part 3 you're in step 2, so send some traffic and then stop Java:
 
 ```bash
 ./demo traffic
@@ -879,7 +879,7 @@ docker compose stop java-pricing
 Inventory: NOT READY  (generation 4, table from tooling: catalogue local, inventory local, governor local)
 
 Routing and health:
-  champion pkg:amorphic/pricing-calc@1.0?lang=python  remote  UP (1 ms)
+  serve    pkg:amorphic/pricing-calc@1.0?lang=python  remote  UP (1 ms)
   canary   pkg:amorphic/pricing-calc@1.1?lang=java  remote 10%  DOWN: cannot connect (nothing answered the connection)
 ```
 
@@ -916,10 +916,10 @@ The governor won't move anything while the system isn't ready. `docker compose s
 Not applied: the address table has changed since this proposal (generation 4 -> 5). Ask for a new one.
 ```
 
-**Change a rule while it's running.** The rules are read on every proposal. Go back to stage 1b with fresh evidence, then raise the main gate from 1,000 to 5,000 matches:
+**Change a rule while it's running.** The rules are read on every proposal. Go back to step 1b with fresh evidence, then raise the main gate from 1,000 to 5,000 matches:
 
 ```bash
-./demo stage 1b
+./demo step 1b
 ```
 
 ```bash
@@ -939,12 +939,12 @@ Waiting: the governor won't propose yet
   - rule shadow-to-canary needs 5000 consecutive matches; 1200 so far
 ```
 
-Put it back with `mv governor-rules.yaml.bak governor-rules.yaml` (or `git checkout governor-rules.yaml`). The catalogue is read the same way, on every look. If you add a change at the end of the running copy, `.run/records/catalogue.yaml`, that takes Java 1.0's withdrawal away (`entry: pkg:amorphic/pricing-calc@1.0?lang=java` with `lifecycle: {}`) and propose from stage 1, the governor no longer replaces Java 1.0. It holds instead, because the versions disagree, and lists the mismatches. Put it back by adding another change that withdraws it again: a running catalogue refuses an edit that removes a change (`./demo down` starts again from `catalogue.yaml`).
+Put it back with `mv governor-rules.yaml.bak governor-rules.yaml` (or `git checkout governor-rules.yaml`). The catalogue is read the same way, on every look. If you add a change at the end of the running copy, `.run/records/catalogue.yaml`, that takes Java 1.0's withdrawal away (`entry: pkg:amorphic/pricing-calc@1.0?lang=java` with `lifecycle: {}`) and propose from step 1, the governor no longer replaces Java 1.0. It holds instead, because the versions disagree, and lists the mismatches. Put it back by adding another change that withdraws it again: a running catalogue refuses an edit that removes a change (`./demo down` starts again from `catalogue.yaml`).
 
-**Ask for a fold-in the running app can't do.** Go to stage 3b and push the stage 4 table by hand:
+**Ask for a fold-in the running app can't do.** Go to step 3b and push the step 4 table by hand:
 
 ```bash
-./demo stage 3b
+./demo step 3b
 ```
 
 ```bash
@@ -959,7 +959,7 @@ Story 1 ends with one Java app. Story 2 starts there: the system finds a cheaper
 
 ```bash
 ./demo down
-./demo stage 4
+./demo step 4
 ```
 
 **The cost.** The account report's recipe was written by hand: load what the account holds, convert each holding not already in the report's currency with a call of its own, add them up. The pension fund, `A-2002`, holds 20 things, 17 of them not in dollars:
@@ -981,7 +981,7 @@ That is 17 conversion calls, plus loading the positions and adding them up: 19 c
 ```
 
 ```text
-Planning account-value, over catalogue version 38 and what is running now:
+Planning account-value, over catalogue change 38 and what is running now:
   have:    account (pkg:schema/account@1.0), currency (pkg:schema/currency@1.0 is target)
   want:    pkg:schema/amount@1.0 is total
   running: pkg:amorphic/batch-convert@1.0?lang=java, pkg:amorphic/catalogue@0.1?lang=java, pkg:amorphic/governor@0.1?lang=java, pkg:amorphic/inventory@0.1?lang=java, pkg:amorphic/positions@1.0?lang=java, pkg:amorphic/pricing-calc@1.1?lang=java, pkg:amorphic/sum@1.0?lang=java
@@ -991,7 +991,7 @@ Plan pkg:plan/account-value?hash=17a9f53f753d…, 3 step(s):
   2. pkg:amorphic/batch-convert@1.0?lang=java
   3. pkg:amorphic/sum@1.0?lang=java
 
-Added to the workshop (now at version 3) as pkg:outcome/account-value@1.1, visible only to the planner (private to planner):
+Added to the workshop (now at change 3) as pkg:outcome/account-value@1.1, visible only to the planner (private to planner):
   step positions: asks for pkg:amorphic/positions@1.*?lang=java (the plan chose pkg:amorphic/positions@1.0?lang=java), sent account = input.account
   step batch-convert: asks for pkg:amorphic/batch-convert@1.*?lang=java (the plan chose pkg:amorphic/batch-convert@1.0?lang=java), sent amounts = positions.positions, to = input.currency
   step sum: asks for pkg:amorphic/sum@1.*?lang=java (the plan chose pkg:amorphic/sum@1.0?lang=java), sent amounts = batch-convert.amounts, currency = batch-convert.currency
@@ -999,7 +999,7 @@ Added to the workshop (now at version 3) as pkg:outcome/account-value@1.1, visib
 
 Three calls, however many holdings an account has. The recipe goes into the workshop (`amorphic-demo-env/workshop.yaml`), a private catalogue: the published catalogue links to it so that only the planner may be served from it, though anyone may compare against it. Your reports still come from the published recipe. Ask again and the planner finds the same plan and adds nothing.
 
-Before the module came inside, the same question gets no plan. At stage 3b:
+Before the module came inside, the same question gets no plan. At step 3b:
 
 ```text
 No plan.
@@ -1069,14 +1069,14 @@ The same total, from 3 calls. The app's code didn't change: it asks for `account
 ```text
   2026-12-09 11:11:07  you approved g1-shadow-new-recipe-account-value (rule shadow-new-recipe)
       why:       The planner made a newer recipe in the workshop. Run it beside the published one to gather evidence, without serving it.
-      result:    pkg:catalogue/workshop at version 4
+      result:    pkg:catalogue/workshop at change 4
   2026-12-09 11:11:33  you approved g1-publish-recipe-account-value (rule publish-recipe)
       why:       The planner's recipe has matched the published one on enough requests, making no more calls. Publish it, so it serves.
       evidence:  120 results from pkg:outcome/account-value@1.1 matched pkg:outcome/account-value@1.0's, 0 differed (rule needs 100); pkg:outcome/account-value@1.1 made 3.0 calls a run, pkg:outcome/account-value@1.0 11.5 calls a run
-      result:    pkg:catalogue/published at version 39
+      result:    pkg:catalogue/published at change 39
 ```
 
-The planner can plan a quote too (`./demo plan quote`), but its plan is one call to `pricing-calc`, the same as the published recipe, so there is nothing to gain by publishing it. The workshop's other entry, `pricing-calc@1.2`, is planned and not built, which is why the inventory lists it as PLANNED. To widen a workshop recipe by hand before stage 4, while the governor is still busy with `pricing-calc`: `./demo widen account-value@1.1 shadow`.
+The planner can plan a quote too (`./demo plan quote`), but its plan is one call to `pricing-calc`, the same as the published recipe, so there is nothing to gain by publishing it. The workshop's other entry, `pricing-calc@1.2`, is planned and not built, which is why the inventory lists it as PLANNED. To widen a workshop recipe by hand before step 4, while the governor is still busy with `pricing-calc`: `./demo widen account-value@1.1 shadow`.
 
 ## Clean up
 
@@ -1084,7 +1084,7 @@ The planner can plan a quote too (`./demo plan quote`), but its plan is one call
 ./demo down
 ```
 
-This stops every container and forgets the active stage. The built images stay, so the next run starts quickly.
+This stops every container and forgets the active step. The built images stay, so the next run starts quickly.
 
 ## If something goes wrong
 
@@ -1092,11 +1092,11 @@ This stops every container and forgets the active stage. The built images stay, 
 - **"git tag 'pricing-calc-java/v1.0' not found".** Fetch the tags: `git fetch --tags`.
 - **"app did not become healthy".** Look at `./demo logs app`. On a first run, a slow image build can also cause this; run the same command again.
 - **The governor keeps waiting.** It says why. Usually the table is new and needs traffic (`./demo traffic`), or a canary gate needs more compared calls (use `--requests 1500` or `2500`).
-- **Anything else.** `./demo status` shows the active stage, its table and the running containers.
+- **Anything else.** `./demo status` shows the active step, its table and the running containers.
 
 ## Where next
 
-- [The story](story.md): how the stages connect, in plain words.
+- [The story](story.md): how the steps connect, in plain words.
 - [The plan](amorphic-mlp-plan.md): what was built, the design decisions, and progress.
 - [The demo README](../amorphic-demo-env/README.md): every command, endpoint and evidence shape, with more captured runs.
 - [What this demo shows](articles/what-this-demo-shows.md) and [The Governor](articles/the-governor.md): the wider argument.

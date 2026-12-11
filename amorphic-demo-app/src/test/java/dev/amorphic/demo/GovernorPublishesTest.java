@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * The whole way from the workshop to published (spec 05, pass 7): the planner adds a recipe, private to itself; the
  * governor proposes widening it to shadow and a human approves; it runs beside the published recipe; once its results
  * have matched on enough requests the governor proposes publishing it, a human approves, and it serves. Stage 4: the
- * champion is in-process, so nothing else needs moving.
+ * serving is in-process, so nothing else needs moving.
  */
 @SpringBootTest(properties = {
         "amorphic.addresses=../amorphic-demo-env/addresses/stage-4.yaml",

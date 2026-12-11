@@ -63,7 +63,7 @@ class InventoryConfig {
     static RoutingView routingView(ReloadableRouting.Applied applied) {
         List<RoutingView.Role> roles = new ArrayList<>();
         applied.table().capabilities().forEach((capability, c) -> {
-            add(roles, capability, "champion", c.champion());
+            add(roles, capability, "serve", c.serve());
             add(roles, capability, "shadow", c.shadow());
             add(roles, capability, "canary", c.canary());
         });

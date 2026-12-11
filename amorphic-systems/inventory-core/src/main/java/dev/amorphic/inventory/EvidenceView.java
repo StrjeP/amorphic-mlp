@@ -100,7 +100,7 @@ public record EvidenceView(long generation, List<Served> served, List<Comparison
     public record OutcomeMismatch(JsonNode served, JsonNode shadow, String shadowError, String topology) {}
 
     /**
-     * Runs of a planned recipe in which {@code step} was served by {@code resolved} (as {@code role}: champion or
+     * Runs of a planned recipe in which {@code step} was served by {@code resolved} (as {@code role}: serving or
      * canary) though the plan chose {@code planned}. Within the step's major, so the contract held, but not what was
      * intended: the routing has moved on since the plan was made, or a canary took the call.
      *
@@ -112,7 +112,7 @@ public record EvidenceView(long generation, List<Served> served, List<Comparison
 
         /** In words, for holds and proposals. */
         public String describe() {
-            return "plan " + plan + " (" + outcome + "): step " + step + " was served by " + resolved + " as " + role
+            return "plan " + plan + " (" + outcome + "): step " + step + " was served by " + resolved + " as " + ("serve".equals(role) ? "the serving version" : role)
                     + ", not the planned " + planned + ", in " + total + (total == 1 ? " run" : " runs")
                     + (topology == null ? "" : ", last on " + topology);
         }

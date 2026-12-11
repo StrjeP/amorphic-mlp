@@ -12,7 +12,7 @@ evidence="$(curl -fsS "$APP_URL/evidence")" || { echo "GATE ERROR: cannot read $
 
 count="$(jq '.comparisons | length' <<< "$evidence")"
 if [[ "$count" -eq 0 ]]; then
-  echo "GATE FAIL: no comparisons recorded. Nothing is shadowed or canaried in this stage, or no traffic has been sent yet."
+  echo "GATE FAIL: no comparisons recorded. Nothing is shadowed or canaried in this step, or no traffic has been sent yet."
   exit 1
 fi
 

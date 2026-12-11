@@ -41,7 +41,7 @@ class HeldBesideTest {
 
             public Router.Route route(Recipe.Step step) {
                 Address resolved = Address.parse("pkg:amorphic/stir@1.0");
-                return Router.Route.of(new Router.Leg("champion", resolved, "local", null,
+                return Router.Route.of(new Router.Leg("serve", resolved, "local", null,
                         new InstanceRef("stir-1", resolved, null), false,
                         new LocalBinding(r -> Envelope.reply(r, new Aspect(BOWL, r.primary().body().deepCopy())))));
             }

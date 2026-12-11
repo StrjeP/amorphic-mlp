@@ -27,7 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * The planner in the app (spec 05, pass 6): it plans a quote over the contracts in the catalogue and what is running,
- * and adds the recipe to the workshop, private to itself. Stage 4: the champion is in-process.
+ * and adds the recipe to the workshop, private to itself. Step 4: the serving version is in-process.
  */
 @SpringBootTest(properties = "amorphic.addresses=../amorphic-demo-env/addresses/stage-4.yaml")
 @AutoConfigureMockMvc

@@ -11,7 +11,7 @@ import java.util.Map;
 /** The address table: which address plays which role for each capability, and how it is reached. */
 public record AddressTable(Map<String, Capability> capabilities) {
 
-    public record Capability(Role champion, Role shadow, Role canary) {}
+    public record Capability(Role serve, Role shadow, Role canary) {}
 
     public record Role(String address, Binding binding, Integer weight) {}
 
@@ -50,7 +50,7 @@ public record AddressTable(Map<String, Capability> capabilities) {
     public static final java.util.Set<String> TOOLING = java.util.Set.of("catalogue", "inventory", "governor");
 
     /**
-     * Checks the tooling entries, if any: a champion only (tooling isn't shadowed or canaried), bound
+     * Checks the tooling entries, if any: a serve entry only (tooling isn't shadowed or canaried), bound
      * {@code local} (in-process in this app) or {@code remote} with a url.
      *
      * @throws AddressTableException if an entry can't be honoured
@@ -61,10 +61,10 @@ public record AddressTable(Map<String, Capability> capabilities) {
             if (c == null) {
                 continue;
             }
-            if (c.champion() == null || c.shadow() != null || c.canary() != null) {
-                throw new AddressTableException("the " + name + " entry must have a champion and nothing else");
+            if (c.serve() == null || c.shadow() != null || c.canary() != null) {
+                throw new AddressTableException("the " + name + " entry must have a serve entry and nothing else");
             }
-            Binding b = c.champion().binding();
+            Binding b = c.serve().binding();
             String type = b == null ? null : b.type();
             if ("remote".equals(type)) {
                 if (b.url() == null || b.url().isBlank()) {
@@ -80,13 +80,13 @@ public record AddressTable(Map<String, Capability> capabilities) {
     /** The binding the table gives a tooling entry, or null if it has none (then it runs in-process). */
     public Binding tooling(String name) {
         Capability c = capabilities.get(name);
-        return c == null || c.champion() == null ? null : c.champion().binding();
+        return c == null || c.serve() == null ? null : c.serve().binding();
     }
 
     public Capability capability(String name) {
         Capability c = capabilities.get(name);
-        if (c == null || c.champion() == null) {
-            throw new AddressTableException("address table has no champion for capability '" + name + "'");
+        if (c == null || c.serve() == null) {
+            throw new AddressTableException("address table has no serve entry for capability '" + name + "'");
         }
         return c;
     }

@@ -129,11 +129,11 @@ public final class ObservedInventory implements Inventory {
             try {
                 address = r.parsedAddress();
             } catch (AddressException e) {
-                problems.add("the " + r.role() + " of " + r.capability() + " has a bad address: " + e.getMessage());
+                problems.add("the " + named(r.role()) + " of " + r.capability() + " has a bad address: " + e.getMessage());
                 continue;
             }
             if (who != null && who.answered() && !realises(who, address)) {
-                problems.add("the " + r.role() + " of " + r.capability() + " is routed to " + address + ", but "
+                problems.add("the " + named(r.role()) + " of " + r.capability() + " is routed to " + address + ", but "
                         + r.url() + " is " + who.identity() + ", which realises " + who.realises());
             }
             cat.find(r.capability(), address).ifPresentOrElse(v -> {
@@ -239,5 +239,10 @@ public final class ObservedInventory implements Inventory {
 
     private static String message(Exception e) {
         return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+    }
+
+    /** A role in words: the serve role is the serving version. */
+    private static String named(String role) {
+        return "serve".equals(role) ? "serving version" : role;
     }
 }

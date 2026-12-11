@@ -121,7 +121,7 @@ public record Run(Envelope request, Recipe recipe, long generation, Envelope rep
 
     /**
      * A step that didn't run as planned: the plan chose {@code planned}, but the routing served it with
-     * {@code resolved}, in the part {@code role} (champion or canary). {@code resolved} is within what the step asks
+     * {@code resolved}, in the part {@code role} (serving or canary). {@code resolved} is within what the step asks
      * for, so it keeps the contract; but it isn't what was planned, so it is evidence, like a shadow that disagrees:
      * the routing has moved on since the run started, or a canary took the call.
      */
