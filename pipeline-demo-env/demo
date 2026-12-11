@@ -194,6 +194,7 @@ cmd_night() {
   compared="$(curl -sS "$APP_URL/deliveries" | jq --arg n "$night" '[.nights[] | select(.night == $n) | .match][0]')"
   jq -r --arg late "$late" --argjson inventory "$inventory" --argjson match "$compared" '
     def short: if . == null then "nothing" else sub(".*\\?id="; "") end;
+    if .failure then "Night \(.night): stopped, nothing delivered. \(.failure)" else
     "Night \(.night): live \(.dataset | short) by \(.outcome | sub("pkg:outcome/"; ""))"
     + (if .shadow then ", shadow \(.shadow.dataset | short) by \(.shadow.outcome | sub("pkg:outcome/"; ""))"
          + (if ($late | contains("shadow-starts")) then ", its run started late, at 07:15" else "" end)
@@ -201,7 +202,7 @@ cmd_night() {
             elif $match.rows then "; the report \($match.summary)"
             else ": a different report" end)
        elif $inventory.fallback then "; the fallback, \($inventory.fallback.recipe | sub("pkg:outcome/"; "")), isn'"'"'t held on this night"
-       else "" end) + "."' <<<"$out"
+       else "" end) + "." end' <<<"$out" | fold -s -w 110 | sed -e 's/ *$//' -e '2,$s/^/  /'
   curl -sS "$APP_URL/decisions" | jq -c ".[$before:][]" | while read -r d; do
     show_decision <<<"$d" | sed 's/^/  /'
   done
@@ -636,6 +637,8 @@ usage() {
   cat <<EOF
 Usage: ./demo <command>
 
+  tour [--no-pause]  the whole story in eight panels, narrated in plain words, from a fresh run (about
+                five minutes); you approve each proposal with Enter, --no-pause approves them all
   up            build the app and start it ($APP_URL; APP_PORT moves it)
   run [night]   run the daily sales report for a night (default $DEFAULT_NIGHT), starting the app if
                 needed, and show what each team's step did and cost, and the quality facts the report carries
@@ -698,6 +701,7 @@ case "$cmd" in
   withdraw-approval) cmd_withdraw_approval "$@" ;;
   fallback) cmd_fallback "$@" ;;
   decisions) cmd_decisions "$@" ;;
+  tour)  exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
   month) cmd_month ;;
   fix)   cmd_fix ;;
   replay) cmd_replay "$@" ;;
