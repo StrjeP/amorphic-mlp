@@ -153,7 +153,7 @@ A reader keeps a **cache** of the answers it has been given, keyed by what it as
 
 1. **On a lookup**, the cache answers from what it holds if that answer is current; otherwise it asks the catalogue and keeps the answer.
 2. **On a change event**, it marks as not current every answer whose request matches an address the event names. A new version added to the catalogue matches the ranges that would now include it, so those are re-asked too. The listing and the policy are marked on any change. Answers marked are asked again the next time they are wanted, not straight away.
-3. **The lease** works as in pass 1, and a renewal still says the catalogue's version. If it differs from the last version the reader heard of, the reader doesn't know what changed, so it marks every answer.
+3. **The lease** works as in pass 1, and a renewal still says the catalogue's change number. If it differs from the last version the reader heard of, the reader doesn't know what changed, so it marks every answer.
 4. **If the catalogue can't be reached**, an answer it holds is served as it was and the cache is **stale**, with the time it was last confirmed, as in pass 1. A lookup it has never been given fails, saying the catalogue can't be reached.
 5. **When the catalogue moves** (the routing table's entry, section 4), the new place is asked for its policy and listing first, so a place that doesn't answer refuses the table. Then the cache forgets every answer from the old place and asks the new place again each lookup it held, so what was working keeps working if the new place later can't be reached.
 
@@ -186,7 +186,7 @@ Still open after pass 2:
 After pass 2 a reader asks for what it needs, but underneath the catalogue is still one document: one file, one version for the whole of it, entries answered whole, and the shape of an entry fixed in code. The notes ask for the opposite: "bundles of information in separate aspects", a catalogue that is versioned throughout, and a definition that can grow "without rebuilding the engine". Pass 3 lays that foundation:
 
 - **An entry is an identity and its aspects.** Each part of what the catalogue says about a thing (where it may run, how it is reached, its contract, who may have it) is an aspect with its own schema, the way an envelope is a header and named aspects (spec 02).
-- **The catalogue is a log of changes.** Every change is appended, numbered, and never edited. The catalogue's version is the number of the last change. What the catalogue holds now is the log read from the start; what it held earlier is the log read up to an earlier number.
+- **The catalogue is a log of changes.** Every change is appended, numbered, and never edited. The catalogue's change number is the number of the last change. What the catalogue holds now is the log read from the start; what it held earlier is the log read up to an earlier number.
 - **A reader can ask for some aspects** of an entry instead of all of it.
 
 What stays as it was: addresses, lookups, the listing and the policy, the cache, change events naming addresses, append only, and published contracts never changing.
@@ -223,7 +223,7 @@ The store is a list of **changes**, in order. A change does one of two things:
 - **Sets aspects of an entry.** It names the entry's address and gives each aspect it sets, whole; aspects it doesn't name are kept. The first change to an address adds the entry. A change may carry a `note` saying why.
 - **Sets the policy** (section 11): `accept-undeclared`.
 
-Changes are numbered from 1 in the order they appear. **The catalogue's version is the number of the last change.** The same log always gives the same catalogue, and a plan or an answer that records version 23 can be read back against the log up to change 23.
+Changes are numbered from 1 in the order they appear. **The catalogue's change number is the number of the last change.** (Called its version until 11 December 2026, `docs/terminology.md` §6; the wire field is still `version`, renamed later with the service, the app and the inventory together.) The same log always gives the same catalogue, and a plan or an answer that records version 23 can be read back against the log up to change 23.
 
 The log is **append only**:
 
@@ -399,7 +399,7 @@ A catalogue may accept **appends** from named writers; the workshop accepts them
 
 ## 38. A recipe from a plan
 
-The planner adds its recipe as a new version of the outcome: the next minor after the highest it can see in either catalogue (`pkg:outcome/quote@1.1` after `1.0`), private to the planner, with a new aspect **`plan`** naming the plan's address and the catalogue version it was made from (`pkg:schema/catalogue-plan@1.0`, in definition `pkg:definition/outcome@1.1`, part of the root from this pass). Each step keeps the version the plan chose (`planned`). The same plan already stored adds nothing: the planner is told the version that holds it.
+The planner adds its recipe as a new version of the outcome: the next minor after the highest it can see in either catalogue (`pkg:outcome/quote@1.1` after `1.0`), private to the planner, with a new aspect **`plan`** naming the plan's address and the catalogue change it was made from (`pkg:schema/catalogue-plan@1.0`, in definition `pkg:definition/outcome@1.1`, part of the root from this pass). Each step keeps the version the plan chose (`planned`). The same plan already stored adds nothing: the planner is told the version that holds it.
 
 ## 39. Where an entry came from
 

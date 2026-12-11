@@ -92,7 +92,9 @@ A new model is then a new implementation and a new instance; a new prompt text f
 
 **The clash.** Mild. "The catalogue at version 38" beside "version 1.1" reads oddly but rarely confuses.
 
-**Suggestion.** Keep **version** for addressed things. The catalogue's number is its **change number** ("the catalogue at change 38"), which is what it is. The eval set is an addressed thing (`pkg:evals/<name>@3`), so it keeps version.
+**Decided, 11 December 2026.** **Version** is for addressed things only (capabilities, outcomes, apps, the eval set as `pkg:evals/<name>@3`). The catalogue's number is its **change number** ("the catalogue at change 38"), in the specs and docs now. The wire field (`version` on answers, copies and events) is renamed later, with the catalogue service, the app and the inventory together.
+
+The suggestion as it stood: keep **version** for addressed things. The catalogue's number is its **change number** ("the catalogue at change 38"), which is what it is. The eval set is an addressed thing (`pkg:evals/<name>@3`), so it keeps version.
 
 ## 7. Role and use
 

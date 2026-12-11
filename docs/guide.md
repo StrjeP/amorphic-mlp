@@ -848,7 +848,7 @@ The proposal left the tooling entries alone. Stage changes and approvals keep th
 
 You can also move just one: `./demo tooling remote catalogue`.
 
-`amorphic-demo-env/catalogue.yaml` is a log of changes: each one names an entry and sets some of what the catalogue says about it, and the catalogue's version is the number of the last change. The running demo works on a copy, `amorphic-demo-env/.run/records/catalogue.yaml`, because the governor writes to it when a person approves publishing a recipe; the copy goes when you run `./demo down`. To see a change reach the app, add one at the end of the copy, such as a new description for `sum`:
+`amorphic-demo-env/catalogue.yaml` is a log of changes: each one names an entry and sets some of what the catalogue says about it, and the catalogue's change number is the number of the last change. The running demo works on a copy, `amorphic-demo-env/.run/records/catalogue.yaml`, because the governor writes to it when a person approves publishing a recipe; the copy goes when you run `./demo down`. To see a change reach the app, add one at the end of the copy, such as a new description for `sum`:
 
 ```yaml
   - entry: pkg:amorphic/sum
