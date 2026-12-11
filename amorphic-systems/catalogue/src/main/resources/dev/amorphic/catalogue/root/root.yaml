@@ -28,6 +28,12 @@ changes:
     content: { file: schemas/catalogue-link-1.0.json }
   - entry: pkg:schema/catalogue-plan@1.0
     content: { file: schemas/catalogue-plan-1.0.json }
+  - entry: pkg:schema/catalogue-expectation@1.0
+    content: { file: schemas/catalogue-expectation-1.0.json }
+  - entry: pkg:schema/catalogue-delivers@1.0
+    content: { file: schemas/catalogue-delivers-1.0.json }
+  - entry: pkg:schema/catalogue-location-about@1.0
+    content: { file: schemas/catalogue-location-about-1.0.json }
 
   - entry: pkg:model/model@1.0
     aspects:
@@ -61,3 +67,16 @@ changes:
       recipe: { schema: pkg:schema/catalogue-recipe@1.0 }
       visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
       plan: { schema: pkg:schema/catalogue-plan@1.0 }
+  # Outcomes that deliver (data pipeline demo, slice 6): an outcome may say where its result lands and what it is
+  # expected to be; a location is an entry of its own, with its environments.
+  - entry: pkg:model/outcome@1.2
+    aspects:
+      about: { schema: pkg:schema/catalogue-outcome-about@1.0 }
+      recipe: { schema: pkg:schema/catalogue-recipe@1.0 }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      plan: { schema: pkg:schema/catalogue-plan@1.0 }
+      expectation: { schema: pkg:schema/catalogue-expectation@1.0 }
+      delivers: { schema: pkg:schema/catalogue-delivers@1.0 }
+  - entry: pkg:model/location@1.0
+    aspects:
+      about: { schema: pkg:schema/catalogue-location-about@1.0 }

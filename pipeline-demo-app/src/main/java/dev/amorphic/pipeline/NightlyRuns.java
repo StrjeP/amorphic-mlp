@@ -10,6 +10,7 @@ import dev.amorphic.catalogue.Entry;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.composer.Run;
+import dev.amorphic.delivery.Delivery;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
 import dev.amorphic.envelope.Quality;
@@ -52,6 +53,7 @@ public final class NightlyRuns {
     private final Path records;
     private final Clock clock;
     private final List<RunRecord> held = new ArrayList<>();
+    private Deliveries deliveries;
 
     /** @param records where each run is appended as a JSON line, or null to keep them in memory only */
     public NightlyRuns(Composer composer, Supplier<CatalogueCopy> catalogue, Path records, Clock clock) {
@@ -72,6 +74,12 @@ public final class NightlyRuns {
         if (records != null && Files.exists(records)) {
             readBack();
         }
+    }
+
+    /** Delivers each night's reports through {@code deliveries} (slice 6). Returns this. */
+    public NightlyRuns delivering(Deliveries deliveries) {
+        this.deliveries = deliveries;
+        return this;
     }
 
     /**
@@ -121,21 +129,43 @@ public final class NightlyRuns {
      * @param bundles the steps that ran as one pass
      * @param quality the facts the report carries (slice 5): what each step measured on the data, and who measured
      *                it; on a failed run, the failing check's among them
+     * @param environment where its report was delivered (slice 6): {@code live} for the published recipe, {@code shadow}
+     *                for one on trial beside it, null if it wasn't delivered
+     * @param dataset the delivered report's inventory id, or null
+     * @param shadow  the run of the recipe on trial that ran beside this one, if any (in what a run returns; each is
+     *                recorded on its own)
      */
     public record RunRecord(String night, String outcome, String plan, Instant at, long tookMs, String report,
             int regions, String failure, int passes, int copies, List<StepRecord> steps, List<List<String>> waves,
-            List<BundleRecord> bundles, List<Quality.Fact> quality) {
+            List<BundleRecord> bundles, List<Quality.Fact> quality, String environment, String dataset,
+            RunRecord shadow) {
 
         public RunRecord {
             waves = waves == null ? List.of() : waves.stream().map(List::copyOf).toList();
             bundles = bundles == null ? List.of() : List.copyOf(bundles);
             quality = quality == null ? List.of() : List.copyOf(quality);
         }
+
+        RunRecord withShadow(RunRecord shadow) {
+            return new RunRecord(night, outcome, plan, at, tookMs, report, regions, failure, passes, copies, steps,
+                    waves, bundles, quality, environment, dataset, shadow);
+        }
     }
 
-    /** Runs the report for {@code night} and records the run, whether it delivered or failed. */
+    /**
+     * Runs the report for {@code night} and records the run, whether it delivered or failed. Its report is delivered
+     * to live, and a recipe on trial, run beside it, delivers to shadow.
+     */
     public RunRecord run(String night) {
-        return run(night, composer, OUTCOME, null);
+        return run(night, null);
+    }
+
+    /**
+     * As {@link #run(String)}, with the recipe on trial's run taken to start at {@code shadowStarts} the morning after
+     * (null: with the published one's, at 02:00): a late night, forced.
+     */
+    public RunRecord run(String night, java.time.LocalTime shadowStarts) {
+        return run(night, composer, OUTCOME, null, true, shadowStarts);
     }
 
     /**
@@ -146,10 +176,11 @@ public final class NightlyRuns {
         if (composerFor == null) {
             throw new IllegalStateException("this app can only run the catalogue's recipes");
         }
-        return run(night, composerFor.apply(recipe), recipe.address(), caller);
+        return run(night, composerFor.apply(recipe), recipe.address(), caller, false, null);
     }
 
-    private RunRecord run(String night, Composer composer, Address outcome, String caller) {
+    private RunRecord run(String night, Composer composer, Address outcome, String caller, boolean deliver,
+            java.time.LocalTime shadowStarts) {
         try {
             LocalDate.parse(night);
         } catch (DateTimeParseException e) {
@@ -159,6 +190,37 @@ public final class NightlyRuns {
         Envelope request = Envelope.request(new Aspect(NIGHT, Envelope.body().put("night", night)));
         Run run = composer.run(outcome, request, caller);
         CatalogueCopy copy = catalogue.get();
+        boolean delivering = deliver && deliveries != null;
+        RunRecord served = record(night, run, at, copy, delivering ? Delivery.LIVE : null,
+                delivering ? Deliveries.runStarts(night, null) : null);
+        record(served);
+        if (!deliver) {
+            return served;
+        }
+        Run.RecipeShadow beside;
+        try {
+            beside = run.completed().get(2, java.util.concurrent.TimeUnit.MINUTES).recipeShadow();
+        } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
+            return served;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return served;
+        }
+        if (beside == null) {
+            return served;
+        }
+        RunRecord shadow = record(night, beside.run(), at, copy, delivering ? Delivery.SHADOW : null,
+                delivering ? Deliveries.runStarts(night, shadowStarts) : null);
+        record(shadow);
+        return served.withShadow(shadow);
+    }
+
+    /**
+     * What {@code run} did, as a record; with {@code environment} set, its report (if it made one) is delivered there,
+     * landing when the run, taken to start at {@code starts}, finished.
+     */
+    private RunRecord record(String night, Run run, Instant at, CatalogueCopy copy, String environment,
+            Instant starts) {
         List<StepRecord> steps = new ArrayList<>();
         for (Run.StepRun s : run.steps()) {
             Work w = Work.from(s.output());
@@ -179,15 +241,19 @@ public final class NightlyRuns {
             }
         });
         JsonNode result = run.failed() ? null : run.result();
-        RunRecord r = new RunRecord(night, run.recipe().address().toString(),
+        String report = result == null ? null : result.path("report").asText(null);
+        Delivery delivered = environment == null || report == null ? null
+                : deliveries.deliver(night, environment, run.recipe().address(), run.request().id(), report,
+                        starts.plus(run.took()), run.quality());
+        return new RunRecord(night, run.recipe().address().toString(),
                 run.recipe().plan() == null ? null : run.recipe().plan().toString(), at,
                 run.took().toMillis(), result == null ? null : result.path("report").asText(null),
                 result == null ? 0 : result.path("regions").asInt(),
                 run.failure() == null ? null : "step '" + run.failure().step() + "': " + run.failure().reason(),
                 steps.stream().mapToInt(StepRecord::passes).sum(), steps.stream().mapToInt(StepRecord::copies).sum(),
-                List.copyOf(steps), run.recipe().waves(), bundles, run.quality().facts());
-        record(r);
-        return r;
+                List.copyOf(steps), run.recipe().waves(), bundles, run.quality().facts(),
+                delivered == null ? null : environment,
+                delivered == null ? null : delivered.dataset().id().toString(), null);
     }
 
     /** Every run recorded, oldest first. */

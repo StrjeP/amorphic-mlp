@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-delivers@1.0",
+  "title": "Where an outcome's result lands: a location; which environment of it follows the stage of the recipe that made it",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["location"],
+  "properties": {
+    "location": { "type": "string", "pattern": "^pkg:location/[^@?]+$" }
+  }
+}

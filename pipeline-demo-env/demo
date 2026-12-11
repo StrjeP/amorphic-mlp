@@ -118,6 +118,127 @@ show_run() {
     | fold -s -w 110 | sed 's/ *$//'
   jq -r 'def plural(n; one; many): "\(n) \(if n == 1 then one else many end)";
          "\(plural(.passes; "pass"; "passes")), \(plural(.copies; "copy"; "copies"))."' <<<"$out"
+  if jq -e '.dataset' <<<"$out" >/dev/null; then
+    echo
+    jq -r '"Delivered to live as \(.dataset)."' <<<"$out"
+    jq -r 'select(.shadow) | .shadow | "On trial beside it, \(.outcome) delivered to shadow"
+           + (if .dataset then " as \(.dataset)" else ", nothing: it stopped" end) + "."' <<<"$out"
+    jq -r 'select(.shadow.report and .report) | if .shadow.report == .report
+           then "The same report: its name is its content'"'"'s hash, so it is stored once."
+           else "A different report: \(.shadow.report)." end' <<<"$out"
+  fi
+}
+
+# The planner's recipe on trial: added to the workshop, private to the planner, then widened to shadow by hand.
+cmd_shadow() {
+  need jq
+  app_up || cmd_up
+  local out recipe workshop="$RUN_DIR/records/workshop.yaml"
+  out="$(curl -sS -X POST "$APP_URL/plan/workshop")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  recipe="$(jq -r '.recipe' <<<"$out")"
+  say "On trial: $recipe, the planner's recipe"
+  if jq -e '.already' <<<"$out" >/dev/null; then
+    echo "The workshop already holds it."
+  else
+    echo "The planner added it to the workshop (pkg:catalogue/pipeline-workshop), private to the planner."
+  fi
+  if grep -q "Widened to shadow by hand (./demo shadow)" "$workshop"; then
+    echo "It is already widened to shadow."
+    return
+  fi
+  cat >>"$workshop" <<YAML
+
+  - entry: $recipe
+    note: "Widened to shadow by hand (./demo shadow), on trial beside the published recipe."
+    visibility: { stage: shadow }
+    expectation:
+      quality: [complete, deduplicated]
+      deadline: { chase: "06:00", give-up: "07:00" }
+      happy: [promote]
+      unhappy: [tell-owners, hold]
+      match: { runs: 7 }
+YAML
+  sleep 2
+  cat <<TEXT
+Widened to shadow by hand: from now on it runs beside the published recipe every night, on the same input, and
+delivers its report to the shadow name of pkg:location/sales-report. Live is untouched.
+
+Its expectation: the published one's (complete and deduplicated, chase at 06:00, give up at 07:00), plus a
+report matching live's 7 nights in a row. Met, it counts towards promotion; breached, the owners are told and
+it stops counting (hold).
+TEXT
+}
+
+# Runs one night; --shadow-late takes the recipe on trial's run to start at 07:15, after its deadline.
+cmd_night() {
+  need jq
+  local night="${1:-$DEFAULT_NIGHT}" late=""
+  [[ "${2:-}" == "--shadow-late" ]] && late="&shadow-starts=07:15"
+  app_up || cmd_up
+  local out
+  out="$(curl -sS -X POST "$APP_URL/runs?night=$night$late")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  jq -r --arg late "$late" '
+    def short: if . == null then "nothing" else sub(".*\\?id="; "") end;
+    "Night \(.night): live \(.dataset | short) by \(.outcome | sub("pkg:outcome/"; ""))"
+    + (if .shadow then ", shadow \(.shadow.dataset | short) by \(.shadow.outcome | sub("pkg:outcome/"; ""))"
+         + (if $late != "" then ", its run started late, at 07:15" else "" end)
+         + (if .shadow.report == .report then ": the same report" else ": a different report" end)
+       else "" end) + "."' <<<"$out"
+}
+
+# A week of sample nights with the planner's recipe on trial beside the teams', then how they stand.
+cmd_week() {
+  cmd_shadow
+  say "A week of nights, each run at 02:00 the morning after (simulated)"
+  local night
+  for night in 2026-12-04 2026-12-05 2026-12-06 2026-12-07 2026-12-08 2026-12-09 2026-12-10; do
+    cmd_night "$night"
+  done
+  cmd_deliveries
+}
+
+# Each night's deliveries to the report's location, judged against each side's expectation.
+cmd_deliveries() {
+  need jq
+  local at=""
+  if [[ "${1:-}" == "--at" ]]; then
+    [[ -n "${2:-}" ]] || die "--at needs a time, such as 2026-12-13T06:30:00Z"
+    at="?at=$2"
+  fi
+  app_up || cmd_up
+  local out
+  out="$(curl -sS "$APP_URL/deliveries$at")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  say "Deliveries to $(jq -r '.location' <<<"$out"), as they stand at $(jq -r '.at[0:16] | sub("T"; " ")' <<<"$out")"
+  echo
+  jq -r '
+    def short: if . == null then "-" else sub(".*\\?id="; "") end;
+    def time: if . == null then "-" else sub(".*T"; "") | sub(":[0-9.]+Z$"; "") end;
+    def yes(b): if b == null then "-" elif b then "yes" else "NO" end;
+    (["night", "live", "landed", "verdict", "shadow", "landed", "verdict", "same report", "facts match"] | @tsv),
+    (.nights[] | [ .night, (.live.dataset | short), (.live.at | time), .live.state,
+                   (.shadow.dataset | short), (.shadow.at | time), (.shadow.state // "-"),
+                   yes(.match.sameReport), yes(.match.factsMatch) ] | @tsv)
+  ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  jq -r '
+    .nights[] | . as $n | (["live", "shadow"][] as $side | $n[$side] | select(. != null and .state != "met")
+      | "\n\($n.night), \($side): \(.state), \(.reasons | join("; "))."
+        + (if .state == "breached" then " Unhappy path: \(.actions | join(", "))." else "" end))' <<<"$out" \
+    | fold -s -w 110 | sed 's/ *$//'
+  echo
+  jq -r 'select(.trial) | .trial |
+    "The recipe on trial, \(.recipe | sub("pkg:outcome/"; "")), met its expectation \(.metInARow) night\(if .metInARow == 1 then "" else "s" end) in a row, of \(.needed) needed"
+    + (if .ready then ": its happy path is \(.happy | join(", ")), to propose publishing it." else "." end)' <<<"$out" \
+    | fold -s -w 110 | sed 's/ *$//'
+  jq -r '.shows[] | "The \(.environment) name shows \(.dataset) (night \(.night))."' <<<"$out"
 }
 
 # Reads the report's recipe against its steps' contracts, and names each check that adds nothing.
@@ -237,6 +358,13 @@ Usage: ./demo <command>
   run-plan [night]  run the planner's plan for a night (default the sample night), recorded like any run
   evidence      what the runs did, beside what the catalogue says they cost, and the plan's cost
   runs          every run recorded since up
+  shadow        put the planner's recipe on trial: added to the workshop, then widened to shadow by hand, to
+                run beside the published recipe every night and deliver to the shadow name
+  night [night] [--shadow-late]  run one night, the recipe on trial beside the published one; --shadow-late
+                takes the trial's run to start at 07:15, after its deadline (2026-12-12 is a spare night for it)
+  week          shadow, then a week of sample nights (2026-12-04 to 2026-12-10), then deliveries
+  deliveries [--at <time>]  each night's deliveries, live and shadow, judged against their expectations at a
+                time (default now, or the latest delivery), and what the names show
   down          stop the app and remove what it wrote (.run/)
 EOF
 }
@@ -251,6 +379,10 @@ case "$cmd" in
   plan)  cmd_plan ;;
   evidence) cmd_evidence ;;
   runs)  cmd_runs ;;
+  shadow) cmd_shadow ;;
+  night) cmd_night "$@" ;;
+  week)  cmd_week ;;
+  deliveries) cmd_deliveries "$@" ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;
   *) usage; exit 1 ;;

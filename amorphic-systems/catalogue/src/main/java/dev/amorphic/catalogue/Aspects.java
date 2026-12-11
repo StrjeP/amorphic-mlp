@@ -52,7 +52,9 @@ public final class Aspects {
         /** {@code pkg:model/<sort>@<version>}: which aspects a sort of entry may have. */
         MODEL,
         /** {@code pkg:catalogue/<name>}: another catalogue, and what it holds (pass 5). */
-        CATALOGUE;
+        CATALOGUE,
+        /** {@code pkg:location/<name>}: where an outcome's result lands, with its environments. */
+        LOCATION;
 
         public String label() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -71,12 +73,12 @@ public final class Aspects {
         /** The sort of entry {@code address} names; an address that can't be an entry (a range) fails. */
         public static Sort of(Address address) {
             String kind = address.kind();
-            if ("catalogue".equals(kind)) {
+            if ("catalogue".equals(kind) || "location".equals(kind)) {
                 if (address.version().isPresent() || address.range().isPresent() || !address.qualifiers().isEmpty()) {
-                    throw new IllegalArgumentException("a catalogue entry is a name: pkg:catalogue/<name>; got "
+                    throw new IllegalArgumentException("a " + kind + " entry is a name: pkg:" + kind + "/<name>; got "
                             + address);
                 }
-                return CATALOGUE;
+                return "catalogue".equals(kind) ? CATALOGUE : LOCATION;
             }
             if ("outcome".equals(kind) || "schema".equals(kind) || "model".equals(kind)) {
                 if (address.version().isEmpty() || !address.qualifiers().isEmpty()) {

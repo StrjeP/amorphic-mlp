@@ -1,5 +1,9 @@
 package dev.amorphic.pipeline;
 
+import dev.amorphic.catalogue.Catalogue;
+
+import dev.amorphic.catalogue.FileCatalogue;
+
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.PlannedRecipes;
@@ -26,7 +30,7 @@ import java.util.stream.Collectors;
  * {@code problems.yaml} names (passes, then copies, slice 2), beside what the recipe the teams run costs by the same
  * measure; each as a graph, which step takes from which, and the waves of steps that run side by side (slice 3).
  * The plan fuses steps that work row by row into one pass ({@link Bundle}, slice 4). The plan's recipe can be run
- * ({@link #run}); nothing is added to the catalogue.
+ * ({@link #run}), and added to the workshop ({@link #add}, slice 6), where it can be widened to shadow.
  */
 public final class Planning {
 
@@ -34,12 +38,42 @@ public final class Planning {
     private final CatalogueCopy catalogue;
     private final Problems problems;
     private final NightlyRuns runs;
+    private final FileCatalogue workshop;
 
-    public Planning(Composer composer, CatalogueCopy catalogue, Problems problems, NightlyRuns runs) {
+    public Planning(Composer composer, CatalogueCopy catalogue, Problems problems, NightlyRuns runs,
+            FileCatalogue workshop) {
         this.composer = composer;
         this.catalogue = catalogue;
         this.problems = problems;
         this.runs = runs;
+        this.workshop = workshop;
+    }
+
+    /** What adding the plan's recipe to the workshop did: its address, and whether it was added now or already held. */
+    public record Added(String recipe, String outcome, boolean already, String workshopVersion) {}
+
+    /**
+     * Adds the plan's recipe to the workshop, as the next minor version of the outcome, private to the planner
+     * ({@link PlannedRecipes}); a plan already held is left as it is.
+     */
+    public Added add() {
+        if (workshop == null) {
+            throw new IllegalStateException("this app has no workshop");
+        }
+        Recipe recipe = composer.recipe(NightlyRuns.OUTCOME);
+        Problem problem = problems.get(recipe.name()).over(catalogue);
+        if (!(Planner.plan(problem) instanceof PlanResult.Found found)) {
+            throw new IllegalArgumentException("the planner found no way to the report");
+        }
+        Catalogue seen = Catalogue.join(catalogue.catalogue(), workshop.current().catalogue());
+        return switch (PlannedRecipes.add(workshop, seen, Address.of(recipe.address().kind(), recipe.name()),
+                recipe.input(), recipe.description(), problem, found.plan())) {
+            case PlannedRecipes.Added a -> new Added(a.recipe().address().toString(), recipe.name(), false, a.version());
+            case PlannedRecipes.AlreadyHeld h -> new Added(h.recipe().address().toString(), recipe.name(), true,
+                    workshop.current().version());
+            case PlannedRecipes.Refused r -> throw new IllegalArgumentException("the workshop refused the recipe: "
+                    + r.reason());
+        };
     }
 
     /** One step: its name, its team, the version it runs, whether it checks or transforms, and its cost. */

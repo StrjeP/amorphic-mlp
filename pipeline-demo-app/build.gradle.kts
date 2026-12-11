@@ -19,6 +19,9 @@ dependencies {
     implementation(project(":catalogue"))
     // Reads the report's recipe against its steps' contracts (slice 1).
     implementation(project(":planner"))
+    // Deliveries to the report's location, and the expectation each night is judged by (slice 6).
+    implementation(project(":delivery"))
+    implementation(project(":expectation"))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
 

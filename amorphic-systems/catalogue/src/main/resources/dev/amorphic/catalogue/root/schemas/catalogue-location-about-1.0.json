@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-location-about@1.0",
+  "title": "A location: what lands there, who owns it, and its environments, each a name showing one dataset",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["environments"],
+  "properties": {
+    "description": { "type": "string" },
+    "owner": { "type": "string", "minLength": 1 },
+    "environments": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1, "uniqueItems": true }
+  }
+}

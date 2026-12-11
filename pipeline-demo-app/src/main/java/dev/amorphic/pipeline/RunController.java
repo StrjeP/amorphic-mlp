@@ -1,5 +1,6 @@
 package dev.amorphic.pipeline;
 
+import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.composer.CompositionException;
 import java.util.List;
 import java.util.Map;
@@ -25,12 +26,34 @@ class RunController {
     private final Explanation explanation;
     private final Planning planning;
     private final Evidence evidence;
+    private final Deliveries deliveries;
+    private final FileCatalogue workshop;
 
-    RunController(NightlyRuns runs, Explanation explanation, Planning planning, Evidence evidence) {
+    RunController(NightlyRuns runs, Explanation explanation, Planning planning, Evidence evidence,
+            Deliveries deliveries, FileCatalogue workshop) {
         this.runs = runs;
         this.explanation = explanation;
         this.planning = planning;
         this.evidence = evidence;
+        this.deliveries = deliveries;
+        this.workshop = workshop;
+    }
+
+    /** Adds the plan's recipe to the workshop, private to the planner (slice 6). */
+    @PostMapping("/plan/workshop")
+    Planning.Added addPlan() {
+        return planning.add();
+    }
+
+    /** Every night delivered, each judged against its expectation at {@code at} (default: now, or the latest delivery). */
+    @GetMapping("/deliveries")
+    Deliveries.View deliveries(@RequestParam(required = false) String at) {
+        workshop.check();
+        try {
+            return deliveries.view(at == null ? null : java.time.Instant.parse(at));
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException("'" + at + "' isn't a time: give one such as 2026-12-13T06:30:00Z");
+        }
     }
 
     @GetMapping("/plan")
@@ -53,9 +76,19 @@ class RunController {
         return explanation.explain();
     }
 
+    /**
+     * Runs the report for a night; a recipe on trial runs beside it. {@code shadow-starts} (such as 07:15) forces a late
+     * night: the recipe on trial's run is taken to start then, the morning after.
+     */
     @PostMapping("/runs")
-    NightlyRuns.RunRecord run(@RequestParam String night) {
-        return runs.run(night);
+    NightlyRuns.RunRecord run(@RequestParam String night,
+            @RequestParam(name = "shadow-starts", required = false) String shadowStarts) {
+        workshop.check();
+        try {
+            return runs.run(night, shadowStarts == null ? null : java.time.LocalTime.parse(shadowStarts));
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException("'" + shadowStarts + "' isn't a time of day: give one such as 07:15");
+        }
     }
 
     @GetMapping("/runs")
