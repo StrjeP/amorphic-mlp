@@ -274,6 +274,27 @@ public final class NightlyRuns {
                 delivered == null ? null : delivered.dataset().id().toString(), null);
     }
 
+    /**
+     * Rebuilds night {@code night}'s report with the recipe serving now, delivering it to shadow (slice 9): a fix that
+     * differs on purpose corrects past nights this way, each compared with what live showed, before any name moves.
+     * The fallback doesn't run beside it.
+     */
+    public RunRecord replay(String night) {
+        try {
+            LocalDate.parse(night);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("'" + night + "' isn't a night: give a date, such as 2027-01-04");
+        }
+        Instant at = clock.instant();
+        Envelope request = Envelope.request(new Aspect(NIGHT, Envelope.body().put("night", night)));
+        Run run = gate != null ? gate.holding(false, () -> composer.run(OUTCOME, request, null))
+                : composer.run(OUTCOME, request, null);
+        RunRecord replayed = record(night, run, at, catalogue.get(), deliveries == null ? null : Delivery.SHADOW,
+                Deliveries.runStarts(night, null));
+        record(replayed);
+        return replayed;
+    }
+
     /** Every run recorded, oldest first. */
     public synchronized List<RunRecord> runs() {
         return List.copyOf(held);

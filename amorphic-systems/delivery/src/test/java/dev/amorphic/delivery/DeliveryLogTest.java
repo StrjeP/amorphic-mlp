@@ -47,6 +47,22 @@ class DeliveryLogTest {
     }
 
     @Test
+    void correctingAnEarlierDayLeavesTheNameOnTheLatest() {
+        DeliveryLog log = new DeliveryLog(dir.resolve("deliveries.jsonl"));
+        log.append(bake(Delivery.LIVE, "2026-12-09", 1, "twelve white", "05:00"));
+        log.append(bake(Delivery.LIVE, "2026-12-10", 1, "twelve white", "05:00"));
+        log.append(bake(Delivery.SHADOW, "2026-12-10", 2, "twelve white", "05:10"));
+        // The 9th baked again beside the shelf, then put on it: the names still show the 10th.
+        log.append(bake(Delivery.SHADOW, "2026-12-09", 3, "twelve brown", "09:00"));
+        log.append(bake(Delivery.LIVE, "2026-12-09", 3, "twelve brown", "09:05"));
+
+        assertThat(log.shows(SHELF, Delivery.LIVE)).get().extracting(Delivery::cycle).isEqualTo("2026-12-10");
+        assertThat(log.shows(SHELF, Delivery.SHADOW)).get().extracting(Delivery::cycle).isEqualTo("2026-12-10");
+        assertThat(log.of(SHELF, Delivery.LIVE, "2026-12-09")).get()
+                .satisfies(d -> assertThat(d.dataset().holds("twelve brown".getBytes())).isTrue());
+    }
+
+    @Test
     void theLogIsReadBackAsItWasWritten() {
         Path file = dir.resolve("deliveries.jsonl");
         Delivery d = bake(Delivery.LIVE, "2026-12-10", 1, "twelve white", "05:00");

@@ -13,6 +13,7 @@ import dev.amorphic.composer.Recipe;
 import dev.amorphic.delivery.Delivery;
 import dev.amorphic.delivery.DeliveryLog;
 import dev.amorphic.expectation.Cycles;
+import dev.amorphic.expectation.Differs;
 import dev.amorphic.expectation.Expectation;
 import dev.amorphic.expectation.Fallback;
 import java.io.IOException;
@@ -68,6 +69,8 @@ public final class Governance {
     static final String WITHDRAW = "withdraw";
     static final String FALL_BACK = "fall-back";
     static final String RETIRE = "retire";
+    static final String SIGN_OFF = "sign-off";
+    static final String CORRECT = "correct";
 
     /** Decisions that close every round of approvals about their subject. */
     private static final Set<String> CLOSES = Set.of(PUBLISH, WITHDRAW, FALL_BACK, RETIRE);
@@ -75,7 +78,7 @@ public final class Governance {
     private static final ObjectMapper JSON = new ObjectMapper().registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     private static final JsonNodeFactory F = JsonNodeFactory.instance;
-    private static final Set<String> RECIPE_ASPECTS = Set.of("about", "recipe", "plan");
+    private static final Set<String> RECIPE_ASPECTS = Set.of("about", "recipe", "plan", "differs");
 
     private final FileCatalogue published;
     private final FileCatalogue workshop;
@@ -177,7 +180,86 @@ public final class Governance {
                 out.add(retire(s));
             }
         }
+        for (Deliveries.Night n : view.nights()) {
+            if (n.shadow() != null && Deliveries.HELD.equals(n.shadow().state()) && n.match() != null) {
+                out.add(signOff(n));
+            }
+        }
+        Proposal correct = correct(view);
+        if (correct != null) {
+            out.add(correct);
+        }
         return out;
+    }
+
+    /**
+     * Signing off a night's rows that the newer recipe says may differ but its rule doesn't account for: shown with
+     * both figures, for the location's owner to check. Signed off, they are kept with the recipe's {@code differs},
+     * which marks it validated by hand, and they join the regression cases.
+     */
+    private Proposal signOff(Deliveries.Night night) {
+        Address recipe = Address.parse(night.match().newer());
+        Differs differs = deliveries.differs(recipe);
+        String owner = deliveries.locationOwner();
+        List<Differs.Row> rows = night.match().rows().stream().filter(r -> r.kind() == Differs.Kind.TO_SIGN_OFF)
+                .toList();
+        List<String> evidence = rows.stream().map(r -> r.key() + ": " + r.was().entrySet().stream()
+                .map(e -> e.getKey() + " was " + e.getValue() + ", " + version(recipe) + " makes it "
+                        + r.now().get(e.getKey())).reduce((a, b) -> a + "; " + b).orElse("") + "; " + r.why()
+                        .replaceFirst("^[a-z]+ moved by [-0-9.]+; ", "")).toList();
+        String id = "sign-off-" + version(recipe) + "-" + night.night();
+        Differs signed = differs.signedOff(new Differs.SignOff(night.night(), rows.stream().map(Differs.Row::key)
+                .toList(), owner, "checked by hand: the difference is the fix's"));
+        List<Owner> owners = owners(id, recipe.toString(), Map.of(owner, List.of(night.night() + "'s rows")));
+        return new Proposal(id, SIGN_OFF, recipe.toString(),
+                "Rows " + version(recipe) + " says may differ, where its rule doesn't account for the difference. The"
+                        + " location's owner checks the figures; signed off, the rows are kept with the version, which"
+                        + " is then validated by hand, and they join the regression cases.",
+                evidence, List.of(new Change(holders(recipe).get(holders(recipe).size() - 1), recipe.toString(),
+                        Map.of("differs", signed.json()), "Signed off " + night.night() + "'s rows by hand.")),
+                List.of(), owners, state(id, recipe.toString(), owners, false));
+    }
+
+    /**
+     * Correcting history: once a recipe that differs on purpose serves, each earlier night whose live name still shows
+     * the report it replaced, and for which it has a report in shadow differing only as it declares, is moved to that
+     * report. The report was built once, in shadow, and compared; moving the name rebuilds nothing.
+     */
+    private Proposal correct(Deliveries.View view) {
+        Address serving = deliveries.servingRecipe();
+        if (serving == null || deliveries.differs(serving) == null) {
+            return null;
+        }
+        Address location = deliveries.location();
+        List<Move> moves = new ArrayList<>();
+        List<String> evidence = new ArrayList<>();
+        for (Deliveries.Night n : view.nights()) {
+            Optional<Delivery> live = log.of(location, Delivery.LIVE, n.night());
+            Optional<Delivery> shadow = log.of(location, Delivery.SHADOW, n.night());
+            if (live.isEmpty() || shadow.isEmpty() || serving.equals(live.get().recipe())
+                    || !serving.equals(shadow.get().recipe()) || n.match() == null) {
+                continue;
+            }
+            if (!n.match().sameReport() && !n.match().asDeclared()) {
+                continue;
+            }
+            if (n.match().sameReport()) {
+                continue; // the same report: nothing to correct
+            }
+            moves.add(new Move(Delivery.LIVE, n.night(), shadow.get().dataset().id().toString(),
+                    live.get().dataset().id().toString()));
+            evidence.add(n.night() + ": " + n.match().summary());
+        }
+        if (moves.isEmpty()) {
+            return null;
+        }
+        String id = "correct-" + moves.get(0).night() + "-to-" + moves.get(moves.size() - 1).night();
+        String owner = deliveries.locationOwner();
+        List<Owner> owners = owners(id, serving.toString(), Map.of(owner, List.of("the report's history")));
+        return new Proposal(id, CORRECT, serving.toString(),
+                "Past nights' reports, rebuilt once by " + version(serving) + " in shadow and compared, differing only"
+                        + " as it declares. Moving each night's live name corrects the history, rebuilding nothing.",
+                evidence, List.of(), moves, owners, state(id, serving.toString(), owners, false));
     }
 
     /** Whether the night's breach was about the trial's own report (wrong, or failing its quality), not lateness. */
@@ -196,7 +278,15 @@ public final class Governance {
             Deliveries.Night last = matched.get(matched.size() - 1);
             evidence.add("met its expectation " + metInARow + " nights in a row, " + matched.get(0).night() + " to "
                     + last.night() + ", of " + trial.needed() + " needed");
-            evidence.add("each night the same report as live's, by hash, and the quality facts matching");
+            long expected = matched.stream().filter(n -> n.match() != null)
+                    .mapToLong(n -> n.match().count(Differs.Kind.EXPECTED)).sum();
+            long signedOff = matched.stream().filter(n -> n.match() != null)
+                    .mapToLong(n -> n.match().count(Differs.Kind.SIGNED_OFF)).sum();
+            evidence.add(expected + signedOff == 0
+                    ? "each night the same report as live's, by hash, and the quality facts matching"
+                    : "each night differing from live's only as it declares: " + expected + " rows its rule accounts"
+                            + " for" + (signedOff > 0 ? ", " + signedOff + " signed off by hand, so it is validated by"
+                                    + " hand" : "") + "; the quality facts matching");
             evidence.add("on " + last.night() + " it delivered " + last.shadow().dataset() + ", hash "
                     + last.shadow().hash().substring(0, 12) + ", carrying " + String.join(", ", facts(last)));
         } else {
@@ -229,6 +319,7 @@ public final class Governance {
         if (night.match() != null) {
             evidence.add(night.night() + ": live delivered " + night.live().dataset() + ", the trial "
                     + night.shadow().dataset() + (night.match().sameReport() ? ", the same report"
+                            : night.match().rows() != null ? "; the report " + night.match().summary()
                             : ", " + (night.match().rowsOnlyLive() + night.match().rowsOnlyShadow())
                                     + " rows differing"));
         }
@@ -399,8 +490,12 @@ public final class Governance {
         if (!left.isEmpty() || p.kind().equals(PUBLISH)) {
             return new Outcome(List.of(approval), null);
         }
+        List<Map<String, Object>> cases = p.kind().equals(SIGN_OFF) || p.kind().equals(CORRECT) ? cases(p) : List.of();
         Outcome made = apply(GOVERNOR, and(names(p.owners())), p.kind(), p.id(), p.subject(), night,
                 p.why(), p.evidence(), p.changes(), p.moves());
+        if (made.refused() == null) {
+            regressions(cases);
+        }
         List<Decision> both = new ArrayList<>(List.of(approval));
         both.addAll(made.decisions());
         return new Outcome(both, made.refused());
@@ -456,7 +551,8 @@ public final class Governance {
             evidence.add("approved by " + and(byNight.entrySet().stream().map(e -> and(e.getValue())
                     + " on the evidence up to " + e.getKey()).toList()));
             evidence.add("on " + night + ", the night after the last approval, it delivered " + shadow.dataset()
-                    + ": the same report as live's, the quality facts matching");
+                    + ": " + (n.get().match() == null || n.get().match().sameReport() ? "the same report as live's"
+                            : "a report that " + n.get().match().summary()) + ", the quality facts matching");
             return apply(GOVERNOR, owners + ", then the night after", PUBLISH, p.id(), p.subject(), night,
                     "Approved by all " + count(p.owners().size()) + " owners, and " + night + "'s run met its"
                             + " expectation, ending the wait.",
@@ -629,6 +725,80 @@ public final class Governance {
                 moves, moves.isEmpty() ? "nothing" : "nothing: the names show reports already made");
         record(decision);
         return new Outcome(List.of(decision), null);
+    }
+
+    /** The rows a person signed off join the regression cases: one line each, beside the decisions. */
+    private void regressions(List<Map<String, Object>> rows) {
+        if (file == null || rows.isEmpty()) {
+            return;
+        }
+        Path cases = file.resolveSibling("regressions.jsonl");
+        // A row already a case (signed off, then corrected) is kept once.
+        Set<String> held = new java.util.HashSet<>();
+        regressions().forEach(c -> held.add(c.get("night") + "|" + c.get("row") + "|" + c.get("recipe")));
+        try {
+            StringBuilder lines = new StringBuilder();
+            for (Map<String, Object> row : rows) {
+                if (held.add(row.get("night") + "|" + row.get("row") + "|" + row.get("recipe"))) {
+                    lines.append(JSON.writeValueAsString(row)).append('\n');
+                }
+            }
+            Files.writeString(cases, lines, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            throw new UncheckedIOException("can't record the regression cases in " + cases, e);
+        }
+    }
+
+    /**
+     * The regression cases a sign-off or a correction adds, read before it is made: each row that differed on the
+     * nights it concerns, with what the old recipe made and what the new one makes, and how the difference was
+     * explained. A later version must make the same figures from the same night's orders.
+     */
+    private List<Map<String, Object>> cases(Proposal p) {
+        Set<String> nights = new java.util.HashSet<>();
+        p.moves().forEach(m -> nights.add(m.night()));
+        if (p.kind().equals(SIGN_OFF)) {
+            nights.add(p.id().substring(p.id().length() - 10));
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Deliveries.Night n : deliveries.view(null).nights()) {
+            if (!nights.contains(n.night()) || n.match() == null || n.match().rows() == null) {
+                continue;
+            }
+            for (Differs.Row r : n.match().rows()) {
+                Map<String, Object> c = new java.util.LinkedHashMap<>();
+                c.put("night", n.night());
+                c.put("row", r.key());
+                c.put("recipe", n.match().newer());
+                c.put("was", r.was());
+                c.put("now", r.now());
+                c.put("explained", p.kind().equals(SIGN_OFF) && r.kind() == Differs.Kind.TO_SIGN_OFF
+                        ? "signed off" : r.kind().word());
+                c.put("why", r.why());
+                c.put("proposal", p.id());
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    /** The regression cases recorded, oldest first. */
+    public List<Map<String, Object>> regressions() {
+        if (file == null || !Files.exists(file.resolveSibling("regressions.jsonl"))) {
+            return List.of();
+        }
+        try {
+            List<Map<String, Object>> out = new ArrayList<>();
+            for (String line : Files.readAllLines(file.resolveSibling("regressions.jsonl"))) {
+                if (!line.isBlank()) {
+                    out.add(JSON.readValue(line, new com.fasterxml.jackson.core.type.TypeReference<>() {}));
+                }
+            }
+            return out;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Every decision recorded, oldest first. */

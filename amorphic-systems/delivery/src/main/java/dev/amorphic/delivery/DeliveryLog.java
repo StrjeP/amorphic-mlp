@@ -64,15 +64,25 @@ public final class DeliveryLog {
         return List.copyOf(held);
     }
 
-    /** What {@code location}'s name shows in {@code environment}: its latest delivery there. */
+    /**
+     * What {@code location}'s name shows in {@code environment}: the latest delivery there of the newest cycle it has,
+     * the one first delivered to the location (in any environment) most recently. Rebuilding or correcting an earlier
+     * cycle, a delivery of that cycle made later, changes what {@link #of} says for it, not what the name shows now.
+     */
     public synchronized Optional<Delivery> shows(Address location, String environment) {
-        for (int i = held.size() - 1; i >= 0; i--) {
+        java.util.Map<String, Integer> first = new java.util.HashMap<>();
+        java.util.Set<String> here = new java.util.HashSet<>();
+        for (int i = 0; i < held.size(); i++) {
             Delivery d = held.get(i);
-            if (d.location().equals(location) && d.environment().equals(environment)) {
-                return Optional.of(d);
+            if (d.location().equals(location)) {
+                first.putIfAbsent(d.cycle(), i);
+                if (d.environment().equals(environment)) {
+                    here.add(d.cycle());
+                }
             }
         }
-        return Optional.empty();
+        return here.stream().max(java.util.Comparator.comparing(first::get))
+                .flatMap(newest -> of(location, environment, newest));
     }
 
     /** The latest delivery to {@code location} in {@code environment} for {@code cycle}, if any. */

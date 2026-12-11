@@ -877,6 +877,276 @@ names it moved.
 
 `./demo runs` lists every run since the app started; `./demo down` stops it and removes what it wrote.
 
+## A fix that differs on purpose
+
+From 2027 the shops' tills send refunds in the same files as sales: every order row has a `refund` column, `true`
+for a refund. The sum counts a refund as a sale, so from the first night of January every region's sales are too
+high. Reporting finds it and writes a fix that is meant to change the report: a fix like this can't be judged by
+matching the report it replaces, since it differs on purpose. So the fix says where it differs, in words for a
+person and as a rule over the orders where one can be written, and the governor checks two things each night: that
+the reports agree everywhere the fix doesn't say they differ, and that where they differ, the rule accounts for it.
+
+`./demo month` runs December quietly, as the sections above tell it (the planner's recipe, 1.2, is published and
+1.1 retired), then the first week of January runs with the bug, and Reporting adds the fix:
+
+```bash
+./demo month
+./demo nights 2027-01-04 2027-01-10
+./demo fix
+./demo nights 2027-01-11 2027-01-13
+```
+
+```
+
+Reporting's refund fix
+Since the tills began sending refunds in the same files, the sum has counted each one as a sale. Reporting
+fixes it:
+
+  - reporting-sum-by-region@1.1, the sum subtracting refunds:
+    published with 1.0's contract (change 63);
+  - daily-sales-report@1.3, the recipe serving with its sum asking for the fix exactly:
+    added to the workshop, on trial in shadow (change 4).
+
+It says where it differs: Refunds are subtracted from sales, not counted as sales. Columns: sales. Rule:
+refund = true.
+
+Each night the governor compares its report with live's. Where they differ, each row is expected if the rule
+accounts for the change, shown for a person to sign off if it doesn't, and unexplained if it differs anywhere
+the fix doesn't say it does: an unexplained row is the unhappy path.
+Night 2027-01-11: live 2027-01-11.1 by daily-sales-report@1.2, shadow 2027-01-11.2 by daily-sales-report@1.3; the report differs as declared: 5 rows expected (refund = true accounts for them).
+Night 2027-01-12: live 2027-01-12.1 by daily-sales-report@1.2, shadow 2027-01-12.2 by daily-sales-report@1.3; the report differs: 4 rows expected (refund = true accounts for them), 1 row the rule doesn't account for: to sign off.
+Night 2027-01-13: live 2027-01-13.1 by daily-sales-report@1.2, shadow 2027-01-13.2 by daily-sales-report@1.3; the report differs as declared: 5 rows expected (refund = true accounts for them).
+```
+
+The fix is two versions. The sum's, 1.1, keeps 1.0's contract (same inputs, same guarantees), so it is published
+at once, but no recipe asks for it yet: only the report's new version, 1.3, asks for it exactly. 1.3 is the recipe
+serving with that one step changed, on trial in shadow beside it, with a `differs` aspect (root outcome model 1.4):
+
+```yaml
+differs: { description: "Refunds are subtracted from sales, not counted as sales.", columns: [sales], rule: "refund = true" }
+```
+
+Each row of the two reports is sorted. A row whose sales moved by exactly what the night's refunds come to in its
+region (each refund counted once as a sale is now taken off: twice its amount) is **expected**. A row whose sales
+moved by something else is shown with both figures for a **person to sign off**. A row that differs in any other
+column, orders say, or is in only one report, is **unexplained**: the fix said nothing about it, so the night is
+breached and the trial takes the unhappy path, the same as a wrong report. On 2027-01-12 one shop's old till writes
+`yes` for a refund: the fix reads it as a refund, as it should, but the rule `refund = true` doesn't, so one region's
+row is held for sign-off:
+
+```bash
+./demo deliveries
+./demo propose
+```
+
+```
+  night       live          landed  verdict  shadow        landed  verdict  report       facts match
+  ...
+  2027-01-09  2027-01-09.1  02:00   met      -             -       -        -            -
+  2027-01-10  2027-01-10.1  02:00   met      -             -       -        -            -
+  2027-01-11  2027-01-11.1  02:00   met      2027-01-11.2  02:00   met      as declared  yes
+  2027-01-12  2027-01-12.1  02:00   met      2027-01-12.2  02:00   held     to sign off  yes
+  2027-01-13  2027-01-13.1  02:00   met      2027-01-13.2  02:00   met      as declared  yes
+
+2027-01-12, shadow: held, differs: 4 rows expected (refund = true accounts for them), 1 row the rule doesn't
+account for: to sign off.
+
+The recipe on trial, daily-sales-report@1.3, met its expectation 1 night in a row, of 3 needed.
+The live name shows pkg:dataset/daily-sales-report?id=2027-01-13.1 (night 2027-01-13).
+The shadow name shows pkg:dataset/daily-sales-report?id=2027-01-13.2 (night 2027-01-13).
+
+
+Proposal sign-off-1.3-2027-01-12: sign-off daily-sales-report@1.3
+Rows 1.3 says may differ, where its rule doesn't account for the difference. The location's owner checks the
+figures; signed off, the rows are kept with the version, which is then validated by hand, and they join the
+regression cases.
+
+Evidence:
+  - 2027-01-12, Scotland: sales was 24951.82, 1.3 makes it 23205.30; refund = true accounts for -1433.92,
+leaving -312.60
+
+Owners:
+  - reporting, for 2027-01-12's rows: to approve
+
+Waiting for reporting to approve.
+
+When it is made, it changes the catalogue:
+  - pkg:catalogue/pipeline-workshop: daily-sales-report@1.3, differs: Signed off 2027-01-12's rows by hand.
+
+Approve with: ./demo approve sign-off-1.3-2027-01-12 (as reporting)
+```
+
+The owner of the report's location, Reporting, checks the figures (the 312.60 left over is twice the refunds the old till wrote as `yes`, all to
+customers in Scotland)
+and signs them off. The rows are kept with the version (`differs.validated`), which marks it validated by hand, and
+they join the regression cases. The night then counts as met, and publishing is proposed to every team as before,
+its evidence saying how the trial differed:
+
+```bash
+./demo approve sign-off-1.3-2027-01-12
+./demo propose
+```
+
+```
+Approving sign-off-1.3-2027-01-12
+
+2026-12-11 08:56:03 reporting: approval sign-off-1.3-2027-01-12. Approved as reporting, the owner of
+2027-01-12's rows.
+  Evidence: 2027-01-12, Scotland: sales was 24951.82, 1.3 makes it 23205.30; refund = true accounts for
+-1433.92, leaving -312.60.
+
+2026-12-11 08:56:03 governor: sign-off daily-sales-report@1.3. Rows 1.3 says may differ, where its rule
+doesn't account for the difference. The location's owner checks the figures; signed off, the rows are kept
+with the version, which is then validated by hand, and they join the regression cases.
+  Evidence: 2027-01-12, Scotland: sales was 24951.82, 1.3 makes it 23205.30; refund = true accounts for
+-1433.92, leaving -312.60.
+  Changed: pkg:catalogue/pipeline-workshop change 5: pkg:outcome/daily-sales-report@1.3, differs
+  Rebuilt: nothing.
+
+Proposal publish-1.3: publish daily-sales-report@1.3
+Its happy path: promote. It replaces the steps of every team below, so each team approves; then it waits for
+one more night that meets its expectation. Publishing makes the live name show the report it already
+delivered.
+
+Evidence:
+  - met its expectation 3 nights in a row, 2027-01-11 to 2027-01-13, of 3 needed
+  - each night differing from live's only as it declares: 14 rows its rule accounts for, 1 signed off by
+hand, so it is validated by hand; the quality facts matching
+  - on 2027-01-13 it delivered pkg:dataset/daily-sales-report?id=2027-01-13.2, hash d7992e700349, carrying
+complete held (2 facts), deduplicated held (1 fact)
+
+```
+
+Every team approves, and the next night's run ends the wait: 1.3 is published, live shows its report, and 1.2 is
+held in shadow as the fallback. Then the first week of January, reported wrongly, is rebuilt once by 1.3 into shadow,
+each night compared with what live showed:
+
+```bash
+./demo approve publish-1.3
+./demo night 2027-01-14
+./demo replay 2027-01-04 2027-01-10
+```
+
+```
+Night 2027-01-14: live 2027-01-14.1 by daily-sales-report@1.2, shadow 2027-01-14.2 by daily-sales-report@1.3; the report differs as declared: 5 rows expected (refund = true accounts for them).
+  2026-12-11 08:56:04 governor: publish daily-sales-report@1.3. Approved by all four owners, and 2027-01-14's
+  run met its expectation, ending the wait.
+    Evidence: approved by intake, cleaning, enrichment and reporting on the evidence up to 2027-01-13; on
+  2027-01-14, the night after the last approval, it delivered pkg:dataset/daily-sales-report?id=2027-01-14.2: a
+  report that differs as declared: 5 rows expected (refund = true accounts for them), the quality facts
+  matching.
+    Changed: pkg:catalogue/pipeline change 64: pkg:outcome/daily-sales-report@1.3, about and recipe and differs
+  and visibility and expectation
+    Changed: pkg:catalogue/pipeline change 65: pkg:outcome/daily-sales-report@1.2, visibility
+    Moved: live now shows 2027-01-14.2 (was 2027-01-14.1)
+    Moved: shadow now shows 2027-01-14.1 (was 2027-01-14.2)
+    Rebuilt: nothing: the names show reports already made.
+
+Rebuilding 2027-01-04 to 2027-01-10 with the recipe serving, into shadow
+  2027-01-04: shadow 2027-01-04.2 by daily-sales-report@1.3; the report differs as declared: 5 rows
+    expected (refund = true accounts for them).
+  ...
+```
+
+Every night from the 4th to the 13th now has a report from 1.3 in shadow that differs from live's only as 1.3
+declares, so the governor proposes correcting the history: moving each night's live name to the report already
+rebuilt. Reporting, as the location's owner, approves; nothing is built a second time:
+
+```bash
+./demo propose
+./demo approve correct-2027-01-04-to-2027-01-13
+```
+
+```
+Proposal correct-2027-01-04-to-2027-01-13: correct daily-sales-report@1.3
+Past nights' reports, rebuilt once by 1.3 in shadow and compared, differing only as it declares. Moving each
+night's live name corrects the history, rebuilding nothing.
+
+Evidence:
+  - 2027-01-04: differs as declared: 5 rows expected (refund = true accounts for them)
+  - 2027-01-05: differs as declared: 5 rows expected (refund = true accounts for them)
+  - 2027-01-06: differs as declared: 5 rows expected (refund = true accounts for them)
+  - 2027-01-07: differs as declared: 5 rows expected (refund = true accounts for them)
+  - 2027-01-08: differs as declared: 5 rows expected (refund = true accounts for them)
+  - 2027-01-09: differs as declared: 5 rows expected (refund = true accounts for them)
+  - 2027-01-10: differs as declared: 5 rows expected (refund = true accounts for them)
+  - 2027-01-11: differs as declared: 5 rows expected (refund = true accounts for them)
+  - 2027-01-12: differs as declared: 4 rows expected (refund = true accounts for them), 1 row signed off by
+hand
+  - 2027-01-13: differs as declared: 5 rows expected (refund = true accounts for them)
+
+Owners:
+  - reporting, for the report's history: to approve
+
+  ...
+
+(refund = true accounts for them); 2027-01-12: differs as declared: 4 rows expected (refund = true accounts
+for them), 1 row signed off by hand; 2027-01-13: differs as declared: 5 rows expected (refund = true accounts
+for them).
+  Moved: live now shows 2027-01-04.2 (was 2027-01-04.1)
+  Moved: live now shows 2027-01-05.2 (was 2027-01-05.1)
+  Moved: live now shows 2027-01-06.2 (was 2027-01-06.1)
+  Moved: live now shows 2027-01-07.2 (was 2027-01-07.1)
+  Moved: live now shows 2027-01-08.2 (was 2027-01-08.1)
+  Moved: live now shows 2027-01-09.2 (was 2027-01-09.1)
+  Moved: live now shows 2027-01-10.2 (was 2027-01-10.1)
+  Moved: live now shows 2027-01-11.2 (was 2027-01-11.1)
+  Moved: live now shows 2027-01-12.2 (was 2027-01-12.1)
+  Moved: live now shows 2027-01-13.2 (was 2027-01-13.1)
+  Rebuilt: nothing: the names show reports already made.
+```
+
+A name still shows the newest night: correcting an earlier one changes what that night's name holds, not what the
+location shows now. Every row that differed on those ten nights is now a regression case, with both figures and
+how it was explained: a later version of the report must make the same figures from the same night's orders.
+
+```bash
+./demo inventory
+./demo regressions
+./demo decisions --short
+```
+
+```
+
+What pkg:location/sales-report holds
+
+  name    shows         hash          made by                 landed  night            quality
+  live    2027-01-14.2  d8b2d8be5bef  daily-sales-report@1.3  02:00   2027-01-14, met  complete held (2 facts), deduplicated held (1 fact)
+  shadow  2027-01-14.1  ec8767e6cdf4  daily-sales-report@1.2  02:00   2027-01-14, met  complete held (2 facts), deduplicated held (1 fact)
+
+The recipes for the report:
+
+  daily-sales-report@1.0  pkg:catalogue/pipeline  everyone
+  daily-sales-report@1.1  pkg:catalogue/pipeline  retired
+  daily-sales-report@1.2  pkg:catalogue/pipeline  the fallback, delivers to shadow
+  daily-sales-report@1.3  pkg:catalogue/pipeline  serving, delivers to live
+
+Regression cases: rows that differed on purpose, which a later version must make the same
+
+  night       region      sales was  now       explained   by
+  2027-01-12  East        25436.84   24368.26  expected    sign-off-1.3-2027-01-12
+  2027-01-12  North       23356.84   22859.58  expected    sign-off-1.3-2027-01-12
+  2027-01-12  Scotland    24951.82   23205.30  signed off  sign-off-1.3-2027-01-12
+  2027-01-12  South West  25838.96   25108.32  expected    sign-off-1.3-2027-01-12
+  2027-01-12  Wales       20944.13   20434.47  expected    sign-off-1.3-2027-01-12
+  2027-01-04  East        26022.14   25091.56  expected    correct-2027-01-04-to-2027-01-13
+  2027-01-04  North       23208.81   21137.55  expected    correct-2027-01-04-to-2027-01-13
+  2027-01-04  Scotland    24632.37   23723.17  expected    correct-2027-01-04-to-2027-01-13
+  ...
+
+Decisions
+  ...
+  2026-12-11 08:56  reporting  approval sign-off-1.3-2027-01-12, on 2027-01-13
+  2026-12-11 08:56  governor  sign-off daily-sales-report@1.3, on 2027-01-13: catalogue 5
+  2026-12-11 08:56  intake  approval publish-1.3, on 2027-01-13
+  2026-12-11 08:56  cleaning  approval publish-1.3, on 2027-01-13
+  2026-12-11 08:56  enrichment  approval publish-1.3, on 2027-01-13
+  2026-12-11 08:56  reporting  approval publish-1.3, on 2027-01-13
+  2026-12-11 08:56  governor  publish daily-sales-report@1.3, on 2027-01-14: catalogue 64, 65; names moved, nothing rebuilt
+  2026-12-11 08:56  reporting  approval correct-2027-01-04-to-2027-01-13, on 2027-01-14
+  2026-12-11 08:56  governor  correct daily-sales-report@1.3, on 2027-01-14; names moved, nothing rebuilt
+```
+
 ## What is here
 
 | | |
@@ -884,9 +1154,9 @@ names it moved.
 | `catalogue.yaml` | The demo's catalogue, a log of changes: an `owner` aspect added with no new code (a schema and a later capability model), every team's step with its owner, contract and cost (a `cost` aspect added the same way), and the report's recipe as the teams run it; the report's location and its expectation (slice 6) |
 | `problems.yaml` | What the report starts from and must reach, in the terms of the contracts, and which costs matter, in order |
 | `schemas/` | The schemas the catalogue names |
-| `data/` | The shops' files for a week of nights (2026-12-04 to 2026-12-10), a night with a till fault (2026-12-11), spare nights (2026-12-12 to 31), and the customers. Made by `scripts/make-sample-data.py <night>...` (`--till-fault` before a night), deterministic, committed |
+| `data/` | The shops' files for a week of nights (2026-12-04 to 2026-12-10), a night with a till fault (2026-12-11), spare nights (2026-12-12 to 31), January's nights with refunds (2027-01-04 to 14; on 2027-01-12 one shop's old till writes `yes`), and the customers. Made by `scripts/make-sample-data.py <night>...` (`--till-fault` or `--till-yes` before a night), deterministic, committed |
 | `demo` | Starts the app, runs nights by the teams' recipe or the plan, explains the recipe, plans the report (with the steps it fuses into one pass), shows the evidence, puts the plan on trial in shadow and shows each night's deliveries |
-| `.run/` | What a running demo writes: the store (staging copies and reports), `records/runs.jsonl` (one line per run, with each step's passes and copies), `records/topology.jsonl`, `records/deliveries.jsonl` (one line per delivered report) and `records/workshop.yaml` (the workshop, where the planner's recipe goes on trial), a copy of `catalogue.yaml` and `schemas/` the governor appends to, and `records/decisions.jsonl` (approvals included). Removed by `./demo down` |
+| `.run/` | What a running demo writes: the store (staging copies and reports), `records/runs.jsonl` (one line per run, with each step's passes and copies), `records/topology.jsonl`, `records/deliveries.jsonl` (one line per delivered report) and `records/workshop.yaml` (the workshop, where the planner's recipe goes on trial), a copy of `catalogue.yaml` and `schemas/` the governor appends to, and `records/decisions.jsonl` (approvals included) and `records/regressions.jsonl` (rows that differed on purpose). Removed by `./demo down` |
 
 The app is `pipeline-demo-app/` (Gradle project `:pipeline-demo-app`). It depends on the framework only; the
 build fails if it depends on the pricing demo, or the pricing demo on it (`checkFrameworkDependencies`).

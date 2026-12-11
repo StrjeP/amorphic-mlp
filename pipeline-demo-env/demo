@@ -190,12 +190,16 @@ cmd_night() {
     die "$(jq -r '.error' <<<"$out")"
   fi
   inventory="$(curl -sS "$APP_URL/inventory")"
-  jq -r --arg late "$late" --argjson inventory "$inventory" '
+  local compared
+  compared="$(curl -sS "$APP_URL/deliveries" | jq --arg n "$night" '[.nights[] | select(.night == $n) | .match][0]')"
+  jq -r --arg late "$late" --argjson inventory "$inventory" --argjson match "$compared" '
     def short: if . == null then "nothing" else sub(".*\\?id="; "") end;
     "Night \(.night): live \(.dataset | short) by \(.outcome | sub("pkg:outcome/"; ""))"
     + (if .shadow then ", shadow \(.shadow.dataset | short) by \(.shadow.outcome | sub("pkg:outcome/"; ""))"
          + (if ($late | contains("shadow-starts")) then ", its run started late, at 07:15" else "" end)
-         + (if .shadow.report == .report then ": the same report" else ": a different report" end)
+         + (if .shadow.report == .report then ": the same report"
+            elif $match.rows then "; the report \($match.summary)"
+            else ": a different report" end)
        elif $inventory.fallback then "; the fallback, \($inventory.fallback.recipe | sub("pkg:outcome/"; "")), isn'"'"'t held on this night"
        else "" end) + "."' <<<"$out"
   curl -sS "$APP_URL/decisions" | jq -c ".[$before:][]" | while read -r d; do
@@ -244,10 +248,15 @@ cmd_deliveries() {
     def short: if . == null then "-" else sub(".*\\?id="; "") end;
     def time: if . == null then "-" else sub(".*T"; "") | sub(":[0-9.]+Z$"; "") end;
     def yes(b): if b == null then "-" elif b then "yes" else "NO" end;
-    (["night", "live", "landed", "verdict", "shadow", "landed", "verdict", "same report", "facts match"] | @tsv),
+    def compared: if .match == null then "-" elif .match.sameReport then "the same"
+      elif .match.rows == null then "DIFFERENT"
+      elif any(.match.rows[]; .kind == "UNEXPLAINED") then "UNEXPLAINED"
+      elif any(.match.rows[]; .kind == "TO_SIGN_OFF") then "to sign off"
+      else "as declared" end;
+    (["night", "live", "landed", "verdict", "shadow", "landed", "verdict", "report", "facts match"] | @tsv),
     (.nights[] | [ .night, (.live.dataset | short), (.live.at | time), .live.state,
                    (.shadow.dataset | short), (.shadow.at | time), (.shadow.state // "-"),
-                   yes(.match.sameReport), yes(.match.factsMatch) ] | @tsv)
+                   compared, yes(.match.factsMatch) ] | @tsv)
   ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   jq -r '
     .nights[] | . as $n | (["live", "shadow"][] as $side | $n[$side] | select(. != null and .state != "met")
@@ -256,8 +265,9 @@ cmd_deliveries() {
     | fold -s -w 110 | sed 's/ *$//'
   echo
   jq -r 'select(.trial) | .trial |
-    "The recipe \(if .role == "trial" then "on trial" else "held as the fallback" end), \(.recipe | sub("pkg:outcome/"; "")), met its expectation \(.metInARow) night\(if .metInARow == 1 then "" else "s" end) in a row, of \(.needed) needed"
-    + (if .ready and .role == "trial" then ": its happy path is \(.happy | join(", ")), to propose publishing it." else "." end)' <<<"$out" \
+    if .role != "trial" then "The recipe held as the fallback, \(.recipe | sub("pkg:outcome/"; "")), runs in shadow on the nights a cycle still needs it (./demo inventory says how long)." else
+    ("The recipe on trial, \(.recipe | sub("pkg:outcome/"; "")), met its expectation \(.metInARow) night\(if .metInARow == 1 then "" else "s" end) in a row, of \(.needed) needed"
+    + (if .ready then ": its happy path is \(.happy | join(", ")), to propose publishing it." else "." end)) end' <<<"$out" \
     | fold -s -w 110 | sed 's/ *$//'
   jq -r '.shows[] | "The \(.environment) name shows \(.dataset) (night \(.night))."' <<<"$out"
 }
@@ -322,9 +332,11 @@ cmd_propose() {
               else "to approve" end)) | join("\n"))
        else "" end)
     + "\n\n\(.state)"
-    + "\n\nWhen it is made, it changes the catalogue:\n"
-    + (.changes | map("  - \(.catalogue): \(.entry | short), \(.aspects | keys | join(" and ")): \(.note)") | join("\n"))
-    + (if (.moves | length) > 0 then "\n\nand moves the names, rebuilding nothing:\n"
+    + (if (.changes | length) > 0 then "\n\nWhen it is made, it changes the catalogue:\n"
+       + (.changes | map("  - \(.catalogue): \(.entry | short), \(.aspects | keys | join(" and ")): \(.note)") | join("\n"))
+       else "" end)
+    + (if (.moves | length) > 0 then (if (.changes | length) > 0 then "\n\nand moves the names, rebuilding nothing:\n"
+         else "\n\nWhen it is made, it moves the names, rebuilding nothing:\n" end)
        + (.moves | map("  - \(.environment) shows \(.dataset | sub(".*\\?id="; "")) (was \(.from | sub(".*\\?id="; "")))") | join("\n"))
        else "" end)
     + (if (.owners | length) > 0 and all(.owners[]; .approved) then ""
@@ -410,6 +422,87 @@ cmd_fallback() {
   jq -c '.[]' <<<"$out" | while read -r d; do
     show_decision <<<"$d"
   done
+}
+
+# The December story, quietly: the planner's recipe on trial, approved by every team, published, its fallback held
+# per cycle and retired, and the staging nothing writes retired. Every proposal is approved as it comes.
+cmd_month() {
+  need jq
+  app_up || cmd_up
+  cmd_shadow >/dev/null
+  say "December, quietly: the planner's recipe on trial, published, its fallback retired (slice 8)"
+  local night="2026-12-04" id
+  while [[ ! "$night" > "2026-12-31" ]]; do
+    curl -sS -X POST "$APP_URL/runs?night=$night" >/dev/null || die "the app didn't answer"
+    for id in $(curl -sS "$APP_URL/proposals" | jq -r '.[] | select(.kind != "withdraw") | .id'); do
+      cmd_approve "$id" >/dev/null
+    done
+    night="$(python3 -c "import datetime,sys; print(datetime.date.fromisoformat(sys.argv[1]) + datetime.timedelta(days=1))" "$night")"
+  done
+  for id in $(curl -sS "$APP_URL/proposals" | jq -r '.[] | select(.kind != "withdraw") | .id'); do
+    cmd_approve "$id" >/dev/null
+  done
+  cmd_decisions --short
+}
+
+# Reporting's refund fix: its step's new version, published, and the report's new version, on trial in shadow,
+# saying where it differs from the recipe serving.
+cmd_fix() {
+  need jq
+  app_up || cmd_up
+  local out
+  out="$(curl -sS -X POST "$APP_URL/fixes/refunds")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  say "Reporting's refund fix"
+  jq -r '
+    "Since the tills began sending refunds in the same files, the sum has counted each one as a sale. Reporting fixes it:\n"
+    + "\n  - \(.step | sub("\\?lang=java"; "") | sub("pkg:pipeline/"; "")), the sum subtracting refunds:"
+    + "\n    published with 1.0\u0027s contract (\(.stepChange));"
+    + "\n  - \(.outcome | sub("pkg:outcome/"; "")), the recipe serving with its sum asking for the fix exactly:"
+    + "\n    added to the workshop, on trial in shadow (\(.outcomeChange)).\n"
+    + "\nIt says where it differs: \(.differs)\n"
+    + "\nEach night the governor compares its report with live\u0027s. Where they differ, each row is expected if the rule"
+    + " accounts for the change, shown for a person to sign off if it doesn\u0027t, and unexplained if it differs anywhere"
+    + " the fix doesn\u0027t say it does: an unexplained row is the unhappy path."' <<<"$out" | fold -s -w 110 | sed 's/ *$//'
+}
+
+# Rebuilds past nights' reports with the recipe serving now, into shadow, each compared with what live showed.
+cmd_replay() {
+  need jq
+  [[ -n "${1:-}" && -n "${2:-}" ]] || die "replay needs the first and the last night, such as 2027-01-04 2027-01-10"
+  app_up || cmd_up
+  say "Rebuilding $1 to $2 with the recipe serving, into shadow"
+  local night="$1" out match
+  while [[ ! "$night" > "$2" ]]; do
+    out="$(curl -sS -X POST "$APP_URL/replays?night=$night")" || die "the app didn't answer"
+    if jq -e '.error' <<<"$out" >/dev/null; then
+      die "$(jq -r '.error' <<<"$out")"
+    fi
+    match="$(curl -sS "$APP_URL/deliveries" | jq --arg n "$night" '[.nights[] | select(.night == $n) | .match][0]')"
+    jq -r --argjson match "$match" '"  \(.night): shadow \(.dataset | sub(".*\\?id="; "")) by \(.outcome | sub("pkg:outcome/"; ""))"
+      + (if $match.sameReport then ", the same report" elif $match.rows then "; the report \($match.summary)" else "" end) + "."' <<<"$out" \
+      | fold -s -w 106 | sed -e '2,$s/^/    /' -e 's/ *$//'
+    night="$(python3 -c "import datetime,sys; print(datetime.date.fromisoformat(sys.argv[1]) + datetime.timedelta(days=1))" "$night")"
+  done
+}
+
+# The regression cases: each row that differed on purpose, with both figures and how it was explained.
+cmd_regressions() {
+  need jq
+  app_up || cmd_up
+  local out
+  out="$(curl -sS "$APP_URL/regressions")" || die "the app didn't answer"
+  if [[ "$(jq 'length' <<<"$out")" == "0" ]]; then
+    echo "No regression cases yet."
+    return
+  fi
+  say "Regression cases: rows that differed on purpose, which a later version must make the same"
+  echo
+  jq -r '(["night", "region", "sales was", "now", "explained", "by"] | @tsv),
+    (.[] | [ .night, (.row | sub("^[0-9-]+, "; "")), .was.sales, .now.sales, .explained, .proposal ] | @tsv)' <<<"$out" \
+    | column -t -s $'\t' | sed 's/^/  /'
 }
 
 # Every decision recorded, oldest first.
@@ -564,12 +657,19 @@ Usage: ./demo <command>
   inventory     what the report's location holds, live and shadow, every recipe for the report, the fallback
                 held per cycle, and the teams' staging
   propose       what the governor proposes: publishing a trial that met its expectation, withdrawing one whose
-                report was wrong, retiring a fallback every cycle has proved, or staging nothing writes; with the
+                report was wrong, retiring a fallback every cycle has proved, or staging nothing writes, signing
+                off rows a fix's rule doesn't account for, or correcting past nights a fix rebuilt; with the
                 evidence, the owners who approve, and the changes approving it makes
   approve <id> [--as <owner>]  approve a proposal as one owner, or as each owner still to approve in turn;
                 one no owner is named for, as DEMO_APPROVER (default you). Publishing then waits for a night
   withdraw-approval <id> --as <owner> [why]  withdraw an owner's approval, with its cause: the wait stops
   fallback [why]  fall back to the recipe held in shadow, at once; no proposal needed, recorded with who
+  month         the December story quietly: shadow, December's nights, every proposal approved as it comes
+  fix           Reporting's refund fix: the sum's new version, published, and the report's new version on trial
+                in shadow, saying where it differs (from 2027 the tills send refunds; 2027-01-04 to 14 are
+                nights, 2027-01-12 a night one shop's old till writes "yes" for a refund)
+  replay <from> <to>  rebuild past nights' reports with the recipe serving, into shadow, each compared with live
+  regressions   the rows that differed on purpose, signed off or corrected, with both figures
   decisions [--short]  every decision recorded, each with its evidence and changes; --short, one line each
   deliveries [--at <time>]  each night's deliveries, live and shadow, judged against their expectations at a
                 time (default now, or the latest delivery), and what the names show
@@ -598,6 +698,10 @@ case "$cmd" in
   withdraw-approval) cmd_withdraw_approval "$@" ;;
   fallback) cmd_fallback "$@" ;;
   decisions) cmd_decisions "$@" ;;
+  month) cmd_month ;;
+  fix)   cmd_fix ;;
+  replay) cmd_replay "$@" ;;
+  regressions) cmd_regressions ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;
   *) usage; exit 1 ;;
