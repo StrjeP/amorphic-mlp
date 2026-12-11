@@ -15,8 +15,8 @@ import java.util.stream.Stream;
  *
  * <p>The shops' files arrive in the landing area, read-only; everything a step writes goes into the store. Every
  * read is a real read and every write a real write, so a pass over the data and a staged copy cost what they
- * cost. Slice 6 makes datasets inventory items with an id and a hash (decision 8); until then a reference is
- * just where the data is.
+ * cost. A delivered report is also an inventory item, with an id and the hash of these bytes (decision 8,
+ * {@link dev.amorphic.delivery.Dataset}); staging copies are known by where they are.
  */
 public final class DatasetStore {
 
@@ -38,6 +38,15 @@ public final class DatasetStore {
         try {
             String text = Files.readString(file, StandardCharsets.UTF_8);
             return new Read(Table.parse(text, ref), text.length());
+        } catch (IOException e) {
+            throw new UncheckedIOException("can't read the dataset " + ref, e);
+        }
+    }
+
+    /** The bytes of the dataset at {@code ref}, as stored: what its hash is taken over. */
+    public byte[] bytes(String ref) {
+        try {
+            return Files.readAllBytes(resolve(root, ref));
         } catch (IOException e) {
             throw new UncheckedIOException("can't read the dataset " + ref, e);
         }

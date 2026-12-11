@@ -1,0 +1,69 @@
+package dev.amorphic.catalogue;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import dev.amorphic.addressing.Address;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Outcomes that deliver: the root's outcome model at 1.2 has {@code expectation} and {@code delivers}, and a location
+ * is an entry of its own. Neutral examples: dinner, on the table.
+ */
+class CatalogueDeliversTest {
+
+    static final Address CATALOGUE = Address.parse("pkg:catalogue/kitchen");
+    static final Address TABLE = Address.parse("pkg:location/table");
+    static final Address DINNER = Address.parse("pkg:outcome/dinner@1.0");
+
+    @TempDir
+    Path dir;
+
+    CatalogueCopy read(String changes) throws IOException {
+        Path file = dir.resolve("catalogue.yaml");
+        Files.writeString(file, "changes:\n" + changes);
+        return CatalogueLog.read(file).fold(CATALOGUE);
+    }
+
+    static final String TABLE_ENTRY = """
+              - entry: pkg:location/table
+                about: { description: Where dinner is served., owner: kitchen, environments: [live, shadow] }
+            """;
+
+    @Test
+    void anOutcomeSaysWhereItLandsAndWhatItIsExpectedToBe() throws IOException {
+        CatalogueCopy copy = read(TABLE_ENTRY + """
+                  - entry: pkg:outcome/dinner@1.0
+                    about: { description: Dinner. }
+                    delivers: { location: pkg:location/table }
+                    expectation:
+                      quality: [cooked]
+                      deadline: { chase: "18:45", give-up: "19:30" }
+                      happy: [deliver]
+                      unhappy: [tell-owners, fall-back]
+                """);
+
+        Entry table = copy.entries().stream().filter(e -> e.address().equals(TABLE)).findFirst().orElseThrow();
+        assertThat(table.sort()).isEqualTo(Aspects.Sort.LOCATION);
+        Entry dinner = copy.entries().stream().filter(e -> e.address().equals(DINNER)).findFirst().orElseThrow();
+        assertThat(dinner.aspects().get("delivers").body().path("location").asText()).isEqualTo(TABLE.toString());
+        assertThat(dinner.aspects().get("expectation").body().path("deadline").path("give-up").asText())
+                .isEqualTo("19:30");
+    }
+
+    @Test
+    void anExpectationKeepsToItsSchema() {
+        assertThatThrownBy(() -> read(TABLE_ENTRY + """
+                  - entry: pkg:outcome/dinner@1.0
+                    expectation: { deadline: { chase: "6pm", give-up: "19:30" }, unhappy: [panic] }
+                """)).hasMessageContaining("expectation");
+        assertThatThrownBy(() -> read("""
+                  - entry: pkg:location/table@1.0
+                    about: { environments: [live] }
+                """)).hasMessageContaining("pkg:location/<name>");
+    }
+}

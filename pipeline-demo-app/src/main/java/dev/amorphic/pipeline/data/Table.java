@@ -52,7 +52,7 @@ public record Table(List<String> columns, List<List<String>> rows) {
         return new Table(columns, rows);
     }
 
-    String text() {
+    public String text() {
         StringBuilder b = new StringBuilder(String.join(",", columns)).append('\n');
         rows.forEach(r -> b.append(String.join(",", r)).append('\n'));
         return b.toString();

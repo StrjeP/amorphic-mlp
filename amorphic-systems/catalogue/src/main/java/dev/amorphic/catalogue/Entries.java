@@ -73,7 +73,7 @@ public final class Entries {
                         outcomes.add(o);
                     }
                 }
-                case MODEL, CATALOGUE -> {
+                case MODEL, CATALOGUE, LOCATION -> {
                     // Models and links are the catalogue's own; readers of the typed view don't need them.
                 }
                 case SCHEMA -> {

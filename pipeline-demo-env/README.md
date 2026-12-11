@@ -5,11 +5,11 @@ and its decisions are in [`docs/data-pipeline-demo-plan.md`](../docs/data-pipeli
 
 Four teams run a nightly pipeline, one after another, that turns a day's orders from the shops into a daily sales
 report. Each team checks what it is handed before trusting it, and keeps its own staging copy so it can rerun its
-part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 5
+part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 6
 show the pipeline as it is today, which of its checks add nothing, and a cheaper plan the planner finds from the
 contracts and costs, run as a graph with the orders and the customers side by side and three teams' steps fused
-into one pass, with the quality facts each step measures carried with the data to the report; later slices have
-the governor prove it in shadow.
+into one pass, with the quality facts each step measures carried with the data to the report, and the plan on trial in shadow, delivering
+beside the teams' pipeline against the report's expectation; later slices have the governor promote it.
 
 ## Run it
 
@@ -37,7 +37,7 @@ Recipe pkg:outcome/daily-sales-report@1.1, written by hand: each team's steps, t
   reporting   reporting-check-duplicates  1       -       1994
   reporting   reporting-sum               1       -       1994
 
-The report, reports/daily-sales/2026-12-10.csv:
+The report, reports/daily-sales/2026-12-10/3cc277e1032b.csv:
 
   day         region      orders  sales
   2026-12-10  East        426     26523.05
@@ -55,10 +55,12 @@ What the report carries: what each step measured, on which data. Every fact trav
   enrichment-check            deduplicated  yes   rows checked 1994, rows rejected 0        staging/cleaning/2026-12-10/orders.csv
   reporting-check-fields      complete      yes   rows checked 1994, rows rejected 0        staging/enrichment/2026-12-10/orders.csv
   reporting-check-duplicates  deduplicated  yes   rows checked 1994, rows rejected 0        staging/enrichment/2026-12-10/orders.csv
-  reporting-sum               complete      yes   orders counted 1994, rows checked 1994    reports/daily-sales/2026-12-10.csv
+  reporting-sum               complete      yes   orders counted 1994, rows checked 1994    reports/daily-sales/2026-12-10/3cc277e1032b.csv
 
 Side by side: intake and enrichment-customers, since neither takes from the other.
 8 passes, 3 copies.
+
+Delivered to live as pkg:dataset/daily-sales-report?id=2026-12-10.1.
 ```
 
 Leeds re-sent part of its file that night, so 60 orders arrived twice: Cleaning's dedupe removes them (2054 rows
@@ -198,7 +200,7 @@ parts, and it has an address of its own. `./demo run-plan` shows it:
   enrichment  enrichment-join-customers  0       -       1994
   reporting   reporting-sum-by-region    0       -       1994
 
-The report, reports/daily-sales/2026-12-10.csv:
+The report, reports/daily-sales/2026-12-10/3cc277e1032b.csv:
 
   day         region      orders  sales
   2026-12-10  East        426     26523.05
@@ -212,7 +214,7 @@ What the report carries: what each step measured, on which data. Every fact trav
   step                     condition     held  measured                                  on
   intake-land-orders       complete      yes   rows checked 2054, rows rejected 0        staging/intake/2026-12-10/orders.csv
   cleaning-dedupe          deduplicated  yes   duplicates removed 60, rows checked 2054  pass:cleaning/2026-12-10/orders
-  reporting-sum-by-region  complete      yes   orders counted 1994, rows checked 1994    reports/daily-sales/2026-12-10.csv
+  reporting-sum-by-region  complete      yes   orders counted 1994, rows checked 1994    reports/daily-sales/2026-12-10/3cc277e1032b.csv
 
 Side by side: enrichment-pick-customers and intake-land-orders, since neither takes from the other.
 One pass: cleaning-dedupe, enrichment-join-customers and reporting-sum-by-region read the orders once,
@@ -259,7 +261,117 @@ makes it so, one of them inside the pass (`./demo run-plan`):
   step                     condition     held  measured                                  on
   intake-land-orders       complete      yes   rows checked 2054, rows rejected 0        staging/intake/2026-12-10/orders.csv
   cleaning-dedupe          deduplicated  yes   duplicates removed 60, rows checked 2054  pass:cleaning/2026-12-10/orders
-  reporting-sum-by-region  complete      yes   orders counted 1994, rows checked 1994    reports/daily-sales/2026-12-10.csv
+  reporting-sum-by-region  complete      yes   orders counted 1994, rows checked 1994    reports/daily-sales/2026-12-10/3cc277e1032b.csv
+```
+
+## Delivered, in live and shadow
+
+The report is an outcome that lands somewhere: the catalogue names its location, `pkg:location/sales-report`,
+with two environments, each a name that shows one report. The published recipe delivers to live, where the board
+reads it; a recipe widened to shadow delivers to shadow, beside it. Each delivered report is an inventory item:
+an id given when it lands (`pkg:dataset/daily-sales-report?id=2026-12-10.1`) and the hash of its bytes. The delivery
+log, `.run/records/deliveries.jsonl`, records every one, and a name shows its latest. Reports are written under
+their content's hash, so the same report is stored once, whoever made it.
+
+What "done properly" means travels with the outcome, in its `expectation`: complete and deduplicated, chased at
+06:00 if it isn't there, given up on at 07:00. Met, the night is delivered; breached, the owners are told and a
+person decides. The recipe on trial carries the same expectation, plus a report matching live's 7 nights in a row.
+
+`./demo week` puts the planner's recipe on trial (the planner adds it to the workshop, and `./demo shadow` widens
+it to shadow by hand), then runs a week of nights. Nights are simulated: each night's run starts at 02:00 the
+morning after.
+
+```bash
+./demo week
+```
+
+```
+On trial: pkg:outcome/daily-sales-report@1.2, the planner's recipe
+The planner added it to the workshop (pkg:catalogue/pipeline-workshop), private to the planner.
+Widened to shadow by hand: from now on it runs beside the published recipe every night, on the same input, and
+delivers its report to the shadow name of pkg:location/sales-report. Live is untouched.
+
+Its expectation: the published one's (complete and deduplicated, chase at 06:00, give up at 07:00), plus a
+report matching live's 7 nights in a row. Met, it counts towards promotion; breached, the owners are told and
+it stops counting (hold).
+
+A week of nights, each run at 02:00 the morning after (simulated)
+Night 2026-12-04: live 2026-12-04.1 by daily-sales-report@1.1, shadow 2026-12-04.2 by daily-sales-report@1.2: the same report.
+Night 2026-12-05: live 2026-12-05.1 by daily-sales-report@1.1, shadow 2026-12-05.2 by daily-sales-report@1.2: the same report.
+Night 2026-12-06: live 2026-12-06.1 by daily-sales-report@1.1, shadow 2026-12-06.2 by daily-sales-report@1.2: the same report.
+Night 2026-12-07: live 2026-12-07.1 by daily-sales-report@1.1, shadow 2026-12-07.2 by daily-sales-report@1.2: the same report.
+Night 2026-12-08: live 2026-12-08.1 by daily-sales-report@1.1, shadow 2026-12-08.2 by daily-sales-report@1.2: the same report.
+Night 2026-12-09: live 2026-12-09.1 by daily-sales-report@1.1, shadow 2026-12-09.2 by daily-sales-report@1.2: the same report.
+Night 2026-12-10: live 2026-12-10.1 by daily-sales-report@1.1, shadow 2026-12-10.2 by daily-sales-report@1.2: the same report.
+
+Deliveries to pkg:location/sales-report, as they stand at 2026-12-11 06:59
+
+  night       live          landed  verdict  shadow        landed  verdict  same report  facts match
+  2026-12-04  2026-12-04.1  02:00   met      2026-12-04.2  02:00   met      yes          yes
+  2026-12-05  2026-12-05.1  02:00   met      2026-12-05.2  02:00   met      yes          yes
+  2026-12-06  2026-12-06.1  02:00   met      2026-12-06.2  02:00   met      yes          yes
+  2026-12-07  2026-12-07.1  02:00   met      2026-12-07.2  02:00   met      yes          yes
+  2026-12-08  2026-12-08.1  02:00   met      2026-12-08.2  02:00   met      yes          yes
+  2026-12-09  2026-12-09.1  02:00   met      2026-12-09.2  02:00   met      yes          yes
+  2026-12-10  2026-12-10.1  02:00   met      2026-12-10.2  02:00   met      yes          yes
+
+The recipe on trial, daily-sales-report@1.2, met its expectation 7 nights in a row, of 7 needed: its happy
+path is promote, to propose publishing it.
+The live name shows pkg:dataset/daily-sales-report?id=2026-12-10.1 (night 2026-12-10).
+The shadow name shows pkg:dataset/daily-sales-report?id=2026-12-10.2 (night 2026-12-10).
+```
+
+Same hash, same report: only a mismatch would be compared row by row. The quality facts match as far as the
+expectation asks: both reports are complete and deduplicated, though the trial's recipe has fewer steps saying so.
+
+Then a late night: the trial's run is held back until 07:15 on 2026-12-12. At 06:30 nothing has come, and the
+absence is a state of its own: the owners are told. At 07:15 it lands, after the give-up time: a breach, and the
+unhappy path. The live report is untouched: live shows the teams' report for the night.
+
+```bash
+./demo night 2026-12-12 --shadow-late
+./demo deliveries --at 2026-12-13T06:30:00Z
+./demo deliveries
+```
+
+```
+Night 2026-12-12: live 2026-12-12.1 by daily-sales-report@1.1, shadow 2026-12-12.2 by daily-sales-report@1.2, its run started late, at 07:15: the same report.
+
+Deliveries to pkg:location/sales-report, as they stand at 2026-12-13 06:30
+
+  night       live          landed  verdict  shadow        landed  verdict  same report  facts match
+  2026-12-04  2026-12-04.1  02:00   met      2026-12-04.2  02:00   met      yes          yes
+  2026-12-05  2026-12-05.1  02:00   met      2026-12-05.2  02:00   met      yes          yes
+  2026-12-06  2026-12-06.1  02:00   met      2026-12-06.2  02:00   met      yes          yes
+  2026-12-07  2026-12-07.1  02:00   met      2026-12-07.2  02:00   met      yes          yes
+  2026-12-08  2026-12-08.1  02:00   met      2026-12-08.2  02:00   met      yes          yes
+  2026-12-09  2026-12-09.1  02:00   met      2026-12-09.2  02:00   met      yes          yes
+  2026-12-10  2026-12-10.1  02:00   met      2026-12-10.2  02:00   met      yes          yes
+  2026-12-12  2026-12-12.1  02:00   met      -             -       chasing  -            -
+
+2026-12-12, shadow: chasing, nothing by the chase at 06:00; the owners are told.
+
+The recipe on trial, daily-sales-report@1.2, met its expectation 7 nights in a row, of 7 needed: its happy
+path is promote, to propose publishing it.
+The live name shows pkg:dataset/daily-sales-report?id=2026-12-12.1 (night 2026-12-12).
+
+Deliveries to pkg:location/sales-report, as they stand at 2026-12-13 07:15
+
+  night       live          landed  verdict  shadow        landed  verdict   same report  facts match
+  2026-12-04  2026-12-04.1  02:00   met      2026-12-04.2  02:00   met       yes          yes
+  2026-12-05  2026-12-05.1  02:00   met      2026-12-05.2  02:00   met       yes          yes
+  2026-12-06  2026-12-06.1  02:00   met      2026-12-06.2  02:00   met       yes          yes
+  2026-12-07  2026-12-07.1  02:00   met      2026-12-07.2  02:00   met       yes          yes
+  2026-12-08  2026-12-08.1  02:00   met      2026-12-08.2  02:00   met       yes          yes
+  2026-12-09  2026-12-09.1  02:00   met      2026-12-09.2  02:00   met       yes          yes
+  2026-12-10  2026-12-10.1  02:00   met      2026-12-10.2  02:00   met       yes          yes
+  2026-12-12  2026-12-12.1  02:00   met      2026-12-12.2  07:15   breached  yes          yes
+
+2026-12-12, shadow: breached, arrived at 07:15, after 07:00. Unhappy path: tell-owners, hold.
+
+The recipe on trial, daily-sales-report@1.2, met its expectation 0 nights in a row, of 7 needed.
+The live name shows pkg:dataset/daily-sales-report?id=2026-12-12.1 (night 2026-12-12).
+The shadow name shows pkg:dataset/daily-sales-report?id=2026-12-12.2 (night 2026-12-12).
 ```
 
 `./demo runs` lists every run since the app started; `./demo down` stops it and removes what it wrote.
@@ -268,12 +380,12 @@ makes it so, one of them inside the pass (`./demo run-plan`):
 
 | | |
 |---|---|
-| `catalogue.yaml` | The demo's catalogue, a log of changes: an `owner` aspect added with no new code (a schema and a later capability model), every team's step with its owner, contract and cost (a `cost` aspect added the same way), and the report's recipe as the teams run it |
+| `catalogue.yaml` | The demo's catalogue, a log of changes: an `owner` aspect added with no new code (a schema and a later capability model), every team's step with its owner, contract and cost (a `cost` aspect added the same way), and the report's recipe as the teams run it; the report's location and its expectation (slice 6) |
 | `problems.yaml` | What the report starts from and must reach, in the terms of the contracts, and which costs matter, in order |
 | `schemas/` | The schemas the catalogue names |
-| `data/` | The shops' files for the sample night (2026-12-10), a night with a till fault (2026-12-11), and the customers. Made by `scripts/make-sample-data.py 2026-12-10 --till-fault 2026-12-11`, deterministic, committed |
-| `demo` | Starts the app, runs nights by the teams' recipe or the plan, explains the recipe, plans the report (with the steps it fuses into one pass) and shows the evidence |
-| `.run/` | What a running demo writes: the store (staging copies and reports), `records/runs.jsonl` (one line per run, with each step's passes and copies) and `records/topology.jsonl`. Removed by `./demo down` |
+| `data/` | The shops' files for a week of nights (2026-12-04 to 2026-12-10), a night with a till fault (2026-12-11), a spare night for the late run (2026-12-12), and the customers. Made by `scripts/make-sample-data.py <night>...` (`--till-fault` before a night), deterministic, committed |
+| `demo` | Starts the app, runs nights by the teams' recipe or the plan, explains the recipe, plans the report (with the steps it fuses into one pass), shows the evidence, puts the plan on trial in shadow and shows each night's deliveries |
+| `.run/` | What a running demo writes: the store (staging copies and reports), `records/runs.jsonl` (one line per run, with each step's passes and copies), `records/topology.jsonl`, `records/deliveries.jsonl` (one line per delivered report) and `records/workshop.yaml` (the workshop, where the planner's recipe goes on trial). Removed by `./demo down` |
 
 The app is `pipeline-demo-app/` (Gradle project `:pipeline-demo-app`). It depends on the framework only; the
 build fails if it depends on the pricing demo, or the pricing demo on it (`checkFrameworkDependencies`).

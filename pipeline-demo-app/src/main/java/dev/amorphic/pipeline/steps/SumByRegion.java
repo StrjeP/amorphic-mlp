@@ -1,5 +1,6 @@
 package dev.amorphic.pipeline.steps;
 
+import dev.amorphic.delivery.Dataset;
 import dev.amorphic.envelope.Quality;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -40,8 +41,9 @@ final class SumByRegion extends TeamStep implements Fusible {
         Sums sums = new Sums();
         in.rows().forEach(r -> sums.add(r.get(region), r.get(amount)));
         List<List<String>> rows = sums.rows(night);
-        String report = report(night);
-        long written = store.write(report, Table.of(COLUMNS, rows));
+        Table table = Table.of(COLUMNS, rows);
+        String report = report(night, table);
+        long written = store.write(report, table);
         reply.put("report", report).put("regions", rows.size());
         facts.add(sums.counted(report, in.size()));
         return new Work(1, 0, in.size(), rows.size(), read.bytes(), written, null);
@@ -49,8 +51,12 @@ final class SumByRegion extends TeamStep implements Fusible {
 
     private static final List<String> COLUMNS = List.of("day", "region", "orders", "sales");
 
-    private static String report(String night) {
-        return "reports/daily-sales/" + night + ".csv";
+    /**
+     * Where a report is written: under its night, named by its content's hash, so two recipes' reports never
+     * overwrite each other, and the same report is stored once however many deliver it (slice 6).
+     */
+    private static String report(String night, Table table) {
+        return "reports/daily-sales/" + night + "/" + Dataset.hash(table.text()).substring(0, 12) + ".csv";
     }
 
     /** Sales and orders by region, as the rows go by. */
@@ -94,8 +100,9 @@ final class SumByRegion extends TeamStep implements Fusible {
                 Sums sums = new Sums();
                 through(rows).forEach(r -> sums.add(((Row) r).get("region"), ((Row) r).get("amount")));
                 List<List<String>> out = sums.rows(night);
-                report = report(night);
-                bytesWritten = store.write(report, Table.of(COLUMNS, out));
+                Table table = Table.of(COLUMNS, out);
+                report = report(night, table);
+                bytesWritten = store.write(report, table);
                 regions = out.size();
                 fact(sums.counted(report, rowsIn));
                 rowsOut = regions;

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-expectation@1.0",
+  "title": "What done properly means for an outcome, and what to do when it is, or isn't: a quality pass (named conditions), a deadline with two boundaries, the happy and unhappy policies, and for a recipe on trial the runs in a row it must match",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deadline"],
+  "properties": {
+    "quality": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "deadline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chase", "give-up"],
+      "properties": {
+        "chase": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "give-up": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+      }
+    },
+    "happy": { "type": "array", "items": { "enum": ["deliver", "promote"] }, "uniqueItems": true },
+    "unhappy": {
+      "type": "array",
+      "items": { "enum": ["tell-owners", "hold", "withdraw", "fall-back", "hand-to-person"] },
+      "uniqueItems": true
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runs"],
+      "properties": { "runs": { "type": "integer", "minimum": 1 } }
+    }
+  }
+}

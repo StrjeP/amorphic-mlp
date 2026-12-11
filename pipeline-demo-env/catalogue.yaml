@@ -294,3 +294,18 @@ changes:
     fusion: { over: orders, as: row-by-row, cost: { passes: 1, copies: 0 } }
   - entry: pkg:pipeline/reporting-sum-by-region@1.0?lang=java
     fusion: { over: orders, as: aggregate, cost: { passes: 1, copies: 0 } }
+
+  # Outcomes that deliver (slice 6). The report lands at a location, a name in each environment: the published
+  # recipe's report in live, where the board reads it, and a recipe on trial's in shadow, beside it. The location
+  # belongs to the outcome, not to a recipe. What "done properly" means travels with the outcome too: complete and
+  # deduplicated, by 06:00 (chase) and no later than 07:00 (give up). A night that misses it tells the owners and puts
+  # it in front of a person.
+  - entry: pkg:location/sales-report
+    about: { description: "The daily sales report the board reads.", owner: reporting, environments: [live, shadow] }
+  - entry: pkg:outcome/daily-sales-report@1.1
+    delivers: { location: pkg:location/sales-report }
+    expectation:
+      quality: [complete, deduplicated]
+      deadline: { chase: "06:00", give-up: "07:00" }
+      happy: [deliver]
+      unhappy: [tell-owners, hand-to-person]
