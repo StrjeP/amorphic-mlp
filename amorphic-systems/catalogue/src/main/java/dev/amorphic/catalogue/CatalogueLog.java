@@ -32,8 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * and an optional {@code note}, or {@code policy: { accept-undeclared: ... }}. A schema's {@code content} aspect names
  * its file, relative to the store, and the text is read in when the log is read.
  *
- * <p>Every change is checked against the catalogue's model as of that point in the log (pass 4, sections 23 to 25):
- * the sort's model must name each aspect set, each body must satisfy its aspect's schema, and an aspect the model marks
+ * <p>Every change is checked against the catalogue's definition as of that point in the log (pass 4, sections 23 to 25):
+ * the sort's definition must name each aspect set, each body must satisfy its aspect's schema, and an aspect the definition marks
  * fixed can't be set again differently. The log starts from the {@link #ROOT root}, built in.
  */
 public final class CatalogueLog {
@@ -76,7 +76,7 @@ public final class CatalogueLog {
         this.where = where;
     }
 
-    /** The catalogue's root (spec 05, section 24): the aspect schemas and the models at 1.0, before any log. */
+    /** The catalogue's root (spec 05, section 24): the aspect schemas and the definitions at 1.0, before any log. */
     public static final Map<Address, Entry> ROOT;
 
     static {
@@ -220,8 +220,8 @@ public final class CatalogueLog {
 
     /**
      * The catalogue as of now: the root, then the log read from the start. A change that breaks the log's rules fails
-     * here, naming it: an aspect its sort's model doesn't name, a body its schema refuses, a fixed aspect set again
-     * differently, an entry's version before its capability, a schema file that isn't there, a model that drops an
+     * here, naming it: an aspect its sort's definition doesn't name, a body its schema refuses, a fixed aspect set again
+     * differently, an entry's version before its capability, a schema file that isn't there, a definition that drops an
      * aspect.
      */
     public CatalogueCopy fold(Address catalogue) {
@@ -232,23 +232,23 @@ public final class CatalogueLog {
                 Entries.catalogue(all, f.acceptUndeclared, where));
     }
 
-    /** The entries as changes are applied, with the model in force for each sort. */
+    /** The entries as changes are applied, with the definition in force for each sort. */
     private static final class Folding {
         final Map<Address, Entry> entries;
-        final Map<Aspects.Sort, Model> models = new java.util.EnumMap<>(Aspects.Sort.class);
+        final Map<Aspects.Sort, Definition> definitions = new java.util.EnumMap<>(Aspects.Sort.class);
         final String where;
         Boolean acceptUndeclared;
 
         Folding(Map<Address, Entry> start, String where) {
             this.entries = new LinkedHashMap<>(start);
             this.where = where;
-            start.values().stream().filter(e -> e.sort() == Aspects.Sort.MODEL).map(Model::of).forEach(this::use);
+            start.values().stream().filter(e -> e.sort() == Aspects.Sort.DEFINITION).map(Definition::of).forEach(this::use);
         }
 
-        private void use(Model m) {
-            Model now = models.get(m.sort());
+        private void use(Definition m) {
+            Definition now = definitions.get(m.sort());
             if (now == null || m.address().version().orElseThrow().isNewerThan(now.address().version().orElseThrow())) {
-                models.put(m.sort(), m);
+                definitions.put(m.sort(), m);
             }
         }
 
@@ -265,21 +265,21 @@ public final class CatalogueLog {
                 throw new IllegalArgumentException(at + ": add the capability " + Address.of(c.entry().kind(),
                         c.entry().name()) + " before its versions");
             }
-            Model model = models.get(sort);
-            if (checked && model == null) {
-                throw new IllegalArgumentException(at + ": there is no model for a " + sort.label());
+            Definition definition = definitions.get(sort);
+            if (checked && definition == null) {
+                throw new IllegalArgumentException(at + ": there is no definition for a " + sort.label());
             }
             Map<String, Aspect> set = new LinkedHashMap<>();
             for (Map.Entry<String, JsonNode> s : c.set().entrySet()) {
                 String name = s.getKey();
                 JsonNode body = sort == Aspects.Sort.SCHEMA && name.equals(Aspects.CONTENT)
                         ? content(c, s.getValue(), files, at) : s.getValue();
-                Model.Part part = model == null ? null : model.aspects().get(name);
+                Definition.Part part = definition == null ? null : definition.aspects().get(name);
                 if (checked) {
                     if (part == null) {
                         throw new IllegalArgumentException(at + ": a " + sort.label() + " has no aspect '" + name
-                                + "' (its model, " + model.address() + ", names " + String.join(", ",
-                                        model.aspects().keySet()) + ")");
+                                + "' (its definition, " + definition.address() + ", names " + String.join(", ",
+                                        definition.aspects().keySet()) + ")");
                     }
                     List<String> faults = validate(schemaText(part.schema(), at), body);
                     if (!faults.isEmpty()) {
@@ -296,15 +296,15 @@ public final class CatalogueLog {
                 set.put(name, new Aspect(part != null ? part.schema() : schemaOfRoot(sort, name), body));
             }
             Entry next = was == null ? new Entry(c.entry(), set) : was.with(set);
-            if (sort == Aspects.Sort.MODEL) {
-                Model m;
+            if (sort == Aspects.Sort.DEFINITION) {
+                Definition m;
                 try {
-                    m = Model.of(next);
+                    m = Definition.of(next);
                 } catch (RuntimeException e) {
                     throw new IllegalArgumentException(at + ": " + e.getMessage(), e);
                 }
                 if (checked) {
-                    checkModel(m, at);
+                    checkDefinition(m, at);
                 }
                 entries.put(c.entry(), next);
                 use(m);
@@ -313,20 +313,20 @@ public final class CatalogueLog {
             }
         }
 
-        /** A new model keeps every aspect of the earlier versions in its major, and names schemas the catalogue has. */
-        private void checkModel(Model m, String at) {
-            Model now = models.get(m.sort());
+        /** A new definition keeps every aspect of the earlier versions in its major, and names schemas the catalogue has. */
+        private void checkDefinition(Definition m, String at) {
+            Definition now = definitions.get(m.sort());
             if (now != null && m.major() != now.major()) {
                 throw new IllegalArgumentException(at + ": " + m.address() + " is a new major of the " + m.sort().label()
-                        + " model; reading entries written under one major as another needs lenses, which aren't"
+                        + " definition; reading entries written under one major as another needs lenses, which aren't"
                         + " built yet");
             }
             for (Entry e : entries.values()) {
-                if (e.sort() != Aspects.Sort.MODEL || e.address().equals(m.address())
+                if (e.sort() != Aspects.Sort.DEFINITION || e.address().equals(m.address())
                         || !e.address().name().equals(m.address().name())) {
                     continue;
                 }
-                Model earlier = Model.of(e);
+                Definition earlier = Definition.of(e);
                 if (earlier.major() != m.major()
                         || !m.address().version().orElseThrow().isNewerThan(earlier.address().version().orElseThrow())) {
                     continue;
@@ -334,7 +334,7 @@ public final class CatalogueLog {
                 earlier.aspects().forEach((name, part) -> {
                     if (!part.equals(m.aspects().get(name))) {
                         throw new IllegalArgumentException(at + ": " + m.address() + " drops or changes the aspect '"
-                                + name + "' of " + earlier.address() + " (a later model in a major keeps every aspect,"
+                                + name + "' of " + earlier.address() + " (a later definition in a major keeps every aspect,"
                                 + " with the same schema; it may add aspects)");
                     }
                 });
@@ -347,14 +347,14 @@ public final class CatalogueLog {
             Aspect content = s == null ? null : s.aspects().get(Aspects.CONTENT);
             if (content == null || !content.body().hasNonNull("content")) {
                 throw new IllegalArgumentException(at + ": schema " + schema + " is not in the catalogue (add it before"
-                        + " a model names it)");
+                        + " a definition names it)");
             }
             return content.body().get("content").asText();
         }
 
-        /** Only while the root itself is read: the schema the root gives an aspect, from its own models. */
+        /** Only while the root itself is read: the schema the root gives an aspect, from its own definitions. */
         private Address schemaOfRoot(Aspects.Sort sort, String name) {
-            Model m = models.get(sort);
+            Definition m = definitions.get(sort);
             if (m != null && m.aspects().containsKey(name)) {
                 return m.aspects().get(name).schema();
             }

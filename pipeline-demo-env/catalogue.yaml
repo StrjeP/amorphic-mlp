@@ -5,13 +5,13 @@
 # earlier one. See amorphic-demo-env/catalogue.yaml for what each sort of entry and aspect means.
 #
 # Owners are an aspect the catalogue's root doesn't have. The first changes add one with no new code: a schema
-# for it, then a later capability model that keeps `about` and names `owner` (spec 05, pass 4).
+# for it, then a later capability definition that keeps `about` and names `owner` (spec 05, pass 4).
 changes:
   - policy: { accept-undeclared: false }
 
   - entry: pkg:schema/owner@1.0
     content: { file: schemas/owner-1.0.json }
-  - entry: pkg:model/capability@1.1
+  - entry: pkg:definition/capability@1.1
     note: "Capabilities say who owns them: a plain name, as a caller is (decision 6). Here, the team."
     aspects:
       about: { schema: pkg:schema/catalogue-capability-about@1.0 }
@@ -170,11 +170,11 @@ changes:
       ensures: { report: pkg:schema/daily-sales-report@1.0 }
 
   # Costs (slice 2). Another aspect the root doesn't have, added the same way as owners: a schema, then a later
-  # version model that keeps every aspect of the first and names `cost`. A cost isn't fixed: the evidence of runs
+  # version definition that keeps every aspect of the first and names `cost`. A cost isn't fixed: the evidence of runs
   # may show a catalogued cost is wrong, and it can be put right.
   - entry: pkg:schema/cost@1.0
     content: { file: schemas/cost-1.0.json }
-  - entry: pkg:model/version@1.1
+  - entry: pkg:definition/version@1.1
     note: "Versions say what one step costs, as named measures. Here, passes over the orders and copies staged."
     aspects:
       placement: { schema: pkg:schema/catalogue-placement@1.0 }
@@ -278,7 +278,7 @@ changes:
   # it costs inside a pass: the pass itself, and no copy.
   - entry: pkg:schema/fusion@1.0
     content: { file: schemas/fusion-1.0.json }
-  - entry: pkg:model/version@1.2
+  - entry: pkg:definition/version@1.2
     note: "Versions may say how they share a pass over their data with others."
     aspects:
       placement: { schema: pkg:schema/catalogue-placement@1.0 }

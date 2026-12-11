@@ -246,7 +246,7 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
      * Appends a change setting {@code aspects} of {@code entry}, with an optional {@code note}, for {@code writer}:
      * written at the end of the store if the log's rules hold for it, then served and announced. Nothing is written
      * when it is refused: a writer not named, a store that is already reporting a problem, or a change the rules
-     * refuse (its model, its schemas, a contract changed).
+     * refuse (its definition, its schemas, a contract changed).
      */
     @Override
     public synchronized Appended append(String writer, Address entry, Map<String, com.fasterxml.jackson.databind.JsonNode> aspects,

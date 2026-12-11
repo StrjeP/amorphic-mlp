@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The account report: what an account is worth in one currency. It asks for the account-value outcome; the recipe
- * (load the positions, convert them, add them up) is the catalogue's and the plan the composer's, so the report
+ * (load the positions, convert them, add them up) is the catalogue's and the run the composer's, so the report
  * names no step. It lists the positions from whichever step's output holds them, and each one's value from the
  * last step before the total that gives one amount per position: a fan-out of single conversions, or a batch.
  */

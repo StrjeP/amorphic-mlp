@@ -27,7 +27,7 @@ import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 /**
- * Turns an outcome request into a plan and runs it (spec 04).
+ * Turns an outcome request into a run and carries it out (spec 04).
  *
  * <ol>
  *   <li>Finds the outcome's recipe, by best match among the recipes it is given (spec 01).</li>
@@ -35,8 +35,8 @@ import java.util.function.Supplier;
  *   <li>Runs the steps wave by wave ({@link Recipe#waves()}): steps that don't take from each other run at the same
  *       time. One {@code invoke} per call, each caused by the outcome request (section 6). A compared leg is called
  *       in the background with the same request.</li>
- *   <li>Once every comparison is in, finishes the plan on the compared answers to give the shadow result (section
- *       8), and records the plan's topology and every call (section 7).</li>
+ *   <li>Once every comparison is in, finishes the run on the compared answers to give the shadow result (section
+ *       8), and records the run's topology and every call (section 7).</li>
  * </ol>
  *
  * The composer computes nothing itself: every step is an addressed call.
@@ -61,7 +61,7 @@ public final class Composer {
     /**
      * @param recipes    where each outcome's recipe comes from, asked on every run (the catalogue)
      * @param background where comparisons run
-     * @param topologies where each plan's topology and calls are recorded, or null to record none
+     * @param topologies where each run's topology and calls are recorded, or null to record none
      * @param caller     the instance asking: the caller in every topology
      */
     public Composer(Recipes recipes, Router router, Executor background, TopologyLog topologies,
@@ -98,7 +98,7 @@ public final class Composer {
     /**
      * Runs {@code outcome} for {@code request}, whose primary aspect is the outcome's input.
      *
-     * @throws CompositionException if no plan can be made, or a step can't reach what it is routed to
+     * @throws CompositionException if no run can be made, or a step can't reach what it is routed to
      */
     public Run run(Address outcome, Envelope request) {
         return run(outcome, request, null);
@@ -168,7 +168,7 @@ public final class Composer {
     }
 
     /**
-     * Runs {@code recipe} as a plan of its own beside the served one: a request of its own, caused by the outcome
+     * Runs {@code recipe} as a run of its own beside the served one: a request of its own, caused by the outcome
      * request, each step on its served leg with no comparisons, recorded with its own topology and plan. Its result
      * is evidence, never the answer; anything that goes wrong is its error.
      */
@@ -566,7 +566,7 @@ public final class Composer {
         return new ShadowOutput(out, null);
     }
 
-    /** One topology for the whole plan, and one record for the outcome request and for every call. */
+    /** One topology for the whole run, and one record for the outcome request and for every call. */
     private Address record(Run run, List<Run.Call> shadowCalls) {
         if (topologies == null) {
             return null;

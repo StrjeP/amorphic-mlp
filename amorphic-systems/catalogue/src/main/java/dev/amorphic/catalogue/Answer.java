@@ -64,8 +64,8 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
                     }
                 });
         if (all != null) {
-            // Models are entries like any other (spec 05, section 24), though the typed view doesn't hold them.
-            all.values().stream().filter(e -> e.sort() == Aspects.Sort.MODEL)
+            // Definitions are entries like any other (spec 05, section 24), though the typed view doesn't hold them.
+            all.values().stream().filter(e -> e.sort() == Aspects.Sort.DEFINITION)
                     .map(e -> (Candidate) e::address)
                     .filter(c -> request.matches(c.address()))
                     .forEach(c -> {

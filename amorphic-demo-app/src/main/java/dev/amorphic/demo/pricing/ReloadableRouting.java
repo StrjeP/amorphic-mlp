@@ -18,14 +18,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The routing the composer plans with (spec 04, section 5). pricing-calc is routed by the current address table,
+ * The routing the composer routes each run with (spec 04, section 5). pricing-calc is routed by the current address table,
  * which is swapped when a new table is applied, with no restart. The app's own in-process capabilities (positions,
  * sum) are routed locally and never change.
  *
  * <p>A new table is fully resolved before the swap, so a table that can't be honoured is rejected and the current
  * routing keeps serving. Resolving includes the handshake with every remote role, so a table is also refused when
  * what answers isn't what it routes to. Each applied table is a new generation, and evidence restarts with it. A
- * plan takes one snapshot when it starts, so all of it runs on one generation.
+ * run takes one snapshot when it starts, so all of it runs on one generation.
  *
  * <p>The table also says where the catalogue is (spec 05). That entry is read first, and the rest of the table is
  * checked against the catalogue it names, so a table that names a catalogue that can't be read is refused too.
@@ -91,7 +91,7 @@ public class ReloadableRouting implements Router {
                 (address, binding) -> bindings.bind(address, binding, named), random);
         pricing.logResolved(next);
         Applied applied = new Applied(next, clock.instant(), source, pricing.describe(), table);
-        // Reset first: plans still finishing on the old routing carry the old generation and are dropped.
+        // Reset first: runs still finishing on the old routing carry the old generation and are dropped.
         evidence.reset(next);
         if (prepared != null) {
             catalogue.commit(prepared);

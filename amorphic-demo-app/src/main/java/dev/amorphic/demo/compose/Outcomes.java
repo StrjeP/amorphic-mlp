@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Where the app's endpoints ask for what they want (spec 04). Each asks for an outcome; the composer works out the
- * plan and runs it. Once a plan's comparisons are in, its pricing calls and its shadow result go to evidence.
+ * run and carries it out. Once a run's comparisons are in, its pricing calls and its shadow result go to evidence.
  */
 public class Outcomes {
 
@@ -39,7 +39,7 @@ public class Outcomes {
         this.clock = clock;
     }
 
-    /** A quote: a plan of one step, convert. */
+    /** A quote: a run of one step, convert. */
     public Run quote(String requestId, BigDecimal amount, String from, String to) {
         return run(requestId, QUOTE, new Aspect(QUOTE_REQUEST, Envelope.body()
                 .put("amount", amount.toPlainString()).put("from", from).put("to", to)));

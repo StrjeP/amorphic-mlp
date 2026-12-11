@@ -22,7 +22,7 @@ def series(here_at=1, name="series.svg"):
          ["the planner devises it from contracts", "adopted through evidence", "earned from the teams who own it"],
          "the system proposes it", True),
         ("Judging the answer", "planned", "The system adds what is missing",
-         ["answers judged, not compared as text", "evals as evidence, by slice", "a new safety gate, proposed"],
+         ["answers judged, not compared as text", "evals as evidence, by slice", "a new safeguard, proposed"],
          "the system extends it", False),
     ]
     x, w, gap = 24, 220, 26

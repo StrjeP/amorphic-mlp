@@ -31,7 +31,7 @@ minutes for the tour; needs Java 21, jq and python3):
 
 **Judging the answer: the system adds what is missing.** Planned. The steps are prompts on language models, so two
 good answers are rarely the same text and each must be judged, and when the evidence shows the shape is unsafe the system proposes
-a new safety gate the pipeline never had, found in the catalogue or, where none exists, raised as a demand and built to
+a new safeguard the pipeline never had, found in the catalogue or, where none exists, raised as a demand and built to
 order by a coding agent. It runs on recorded responses, so nobody spends tokens. Its plan is
 [docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md); `./agent-demo` points to it for now.
 

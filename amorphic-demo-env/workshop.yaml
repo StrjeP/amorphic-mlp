@@ -2,7 +2,7 @@
 # recipes are tried here before they are published in catalogue.yaml. The published catalogue links here for the
 # planner only, so nothing in this file is routed or offered to anyone else.
 #
-# Like catalogue.yaml it is a log of changes, with the same rules and the same models: append only. A version
+# Like catalogue.yaml it is a log of changes, with the same rules and the same definitions: append only. A version
 # needs its capability's entry in this catalogue too. The running demo works on a copy, .run/records/workshop.yaml:
 # the planner adds its recipes there, and the governor widens them, on a human's approval.
 

@@ -5,9 +5,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The names of the root's aspects, and the one part of the catalogue's model that stays in code: how an address says
+ * The names of the root's aspects, and the one part of the catalogue's definition that stays in code: how an address says
  * what sort of entry it is (spec 05, section 24). Which aspects each sort may have, and their schemas, are in the
- * catalogue itself ({@link Model}).
+ * catalogue itself ({@link Definition}).
  */
 public final class Aspects {
 
@@ -19,21 +19,21 @@ public final class Aspects {
     public static final String LIFECYCLE = "lifecycle";
     public static final String RECIPE = "recipe";
     public static final String CONTENT = "content";
-    /** A model's one aspect: the aspects of its sort. */
+    /** A definition's one aspect: the aspects of its sort. */
     public static final String ASPECTS = "aspects";
     /** A catalogue entry's link: which addresses that catalogue also holds, and who may be referred there. */
     public static final String LINK = "link";
     /** On an outcome the planner made: the plan it came from (spec 05, section 38). */
     public static final String PLAN = "plan";
     /**
-     * What one step of a version costs, as named measures ({@code { passes: 1, copies: 1 }}). The root's models
-     * don't name it: a catalogue that wants costs adds a schema and a later version model that names it (spec 05,
+     * What one step of a version costs, as named measures ({@code { passes: 1, copies: 1 }}). The root's definitions
+     * don't name it: a catalogue that wants costs adds a schema and a later version definition that names it (spec 05,
      * pass 4), and readers take it from any version that has one.
      */
     public static final String COST = "cost";
     /**
      * How a version can run inside one pass with others ({@code { over: orders, as: row-by-row, cost: {...} }}). Like
-     * {@link #COST}, the root's models don't name it: a catalogue that wants fusion adds a schema and a version model.
+     * {@link #COST}, the root's definitions don't name it: a catalogue that wants fusion adds a schema and a version definition.
      */
     public static final String FUSION = "fusion";
 
@@ -49,8 +49,8 @@ public final class Aspects {
         OUTCOME,
         /** {@code pkg:schema/<name>@<version>}. */
         SCHEMA,
-        /** {@code pkg:model/<sort>@<version>}: which aspects a sort of entry may have. */
-        MODEL,
+        /** {@code pkg:definition/<sort>@<version>}: which aspects a sort of entry may have. */
+        DEFINITION,
         /** {@code pkg:catalogue/<name>}: another catalogue, and what it holds (pass 5). */
         CATALOGUE,
         /** {@code pkg:location/<name>}: where an outcome's result lands, with its environments. */
@@ -80,7 +80,7 @@ public final class Aspects {
                 }
                 return "catalogue".equals(kind) ? CATALOGUE : LOCATION;
             }
-            if ("outcome".equals(kind) || "schema".equals(kind) || "model".equals(kind)) {
+            if ("outcome".equals(kind) || "schema".equals(kind) || "definition".equals(kind)) {
                 if (address.version().isEmpty() || !address.qualifiers().isEmpty()) {
                     throw new IllegalArgumentException("a " + kind + " entry is at an exact version: pkg:" + kind
                             + "/<name>@<version>; got " + address);
@@ -88,7 +88,7 @@ public final class Aspects {
                 return switch (kind) {
                     case "outcome" -> OUTCOME;
                     case "schema" -> SCHEMA;
-                    default -> MODEL;
+                    default -> DEFINITION;
                 };
             }
             if (address.version().isPresent()) {

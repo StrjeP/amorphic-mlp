@@ -2,9 +2,9 @@ plugins {
     `java-library`
 }
 
-// Composition (spec 04): an outcome in, a plan of addressed steps out. A recipe says how to reach an outcome;
+// Composition (spec 04): an outcome in, a run of addressed steps out. A recipe says how to reach an outcome;
 // the composer applies it to one request, chooses every step's route once, invokes each step and records the
-// plan's topology.
+// run's topology.
 version = "0.1.0"
 
 dependencies {

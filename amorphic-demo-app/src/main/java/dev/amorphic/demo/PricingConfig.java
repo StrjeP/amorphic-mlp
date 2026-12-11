@@ -76,7 +76,7 @@ class PricingConfig {
     }
 
     /**
-     * The routing the composer plans with. The startup table comes from amorphic.addresses. Later tables arrive
+     * The routing the composer routes each run with. The startup table comes from amorphic.addresses. Later tables arrive
      * through POST /admin/address-table and are applied without a restart. Each is checked against the catalogue it
      * names and against what answers (the handshake) before it is used. Positions and sum always run in the app, and
      * batch-convert does once the module is inside it.
@@ -94,7 +94,7 @@ class PricingConfig {
 
     /**
      * What the endpoints ask: an outcome, with its recipe chosen by the catalogue (a lookup, kept in the app's cache
-     * until a change event names it), so an edit reaches the next plan once the change event has. Comparisons run in
+     * until a change event names it), so an edit reaches the next run once the change event has. Comparisons run in
      * the background.
      */
     @Bean
