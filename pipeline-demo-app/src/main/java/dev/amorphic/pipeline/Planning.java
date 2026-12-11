@@ -1,5 +1,7 @@
 package dev.amorphic.pipeline;
 
+import java.util.function.Supplier;
+
 import dev.amorphic.catalogue.Catalogue;
 
 import dev.amorphic.catalogue.FileCatalogue;
@@ -35,12 +37,12 @@ import java.util.stream.Collectors;
 public final class Planning {
 
     private final Composer composer;
-    private final CatalogueCopy catalogue;
+    private final Supplier<CatalogueCopy> catalogue;
     private final Problems problems;
     private final NightlyRuns runs;
     private final FileCatalogue workshop;
 
-    public Planning(Composer composer, CatalogueCopy catalogue, Problems problems, NightlyRuns runs,
+    public Planning(Composer composer, Supplier<CatalogueCopy> catalogue, Problems problems, NightlyRuns runs,
             FileCatalogue workshop) {
         this.composer = composer;
         this.catalogue = catalogue;
@@ -61,11 +63,11 @@ public final class Planning {
             throw new IllegalStateException("this app has no workshop");
         }
         Recipe recipe = composer.recipe(NightlyRuns.OUTCOME);
-        Problem problem = problems.get(recipe.name()).over(catalogue);
+        Problem problem = problems.get(recipe.name()).over(catalogue.get());
         if (!(Planner.plan(problem) instanceof PlanResult.Found found)) {
             throw new IllegalArgumentException("the planner found no way to the report");
         }
-        Catalogue seen = Catalogue.join(catalogue.catalogue(), workshop.current().catalogue());
+        Catalogue seen = Catalogue.join(catalogue.get().catalogue(), workshop.current().catalogue());
         return switch (PlannedRecipes.add(workshop, seen, Address.of(recipe.address().kind(), recipe.name()),
                 recipe.input(), recipe.description(), problem, found.plan())) {
             case PlannedRecipes.Added a -> new Added(a.recipe().address().toString(), recipe.name(), false, a.version());
@@ -117,9 +119,9 @@ public final class Planning {
     public View plan() {
         Recipe recipe = composer.recipe(NightlyRuns.OUTCOME);
         Problems.Spec spec = problems.get(recipe.name());
-        Problem problem = spec.over(catalogue);
+        Problem problem = spec.over(catalogue.get());
 
-        Replay replay = Replay.of(recipe, spec.have(), catalogue.catalogue().actions());
+        Replay replay = Replay.of(recipe, spec.have(), catalogue.get().catalogue().actions());
         List<StepView> recipeSteps = new ArrayList<>();
         replay.steps().forEach(s -> recipeSteps.add(step(s.name(), s.action())));
         Way current = new Way(recipe.address().toString(), recipeSteps, replay.cost().measures(), recipe.feeds(),
@@ -150,7 +152,7 @@ public final class Planning {
     /** Runs the plan's recipe for {@code night}, as the planner (the recipe is private to it), and records the run. */
     public NightlyRuns.RunRecord run(String night) {
         Recipe recipe = composer.recipe(NightlyRuns.OUTCOME);
-        Problem problem = problems.get(recipe.name()).over(catalogue);
+        Problem problem = problems.get(recipe.name()).over(catalogue.get());
         if (!(Planner.plan(problem) instanceof PlanResult.Found found)) {
             throw new IllegalArgumentException("the planner found no way to the report");
         }
@@ -159,13 +161,13 @@ public final class Planning {
 
     /** The plan as a recipe for the outcome's next version, private to the planner. */
     private Recipe recipe(Recipe current, Problem problem, Plan plan) {
-        Address next = PlannedRecipes.next(Address.of(current.address().kind(), current.name()), catalogue.catalogue());
+        Address next = PlannedRecipes.next(Address.of(current.address().kind(), current.name()), catalogue.get().catalogue());
         return PlanRecipe.of(next, current.input(), current.description(), problem, plan);
     }
 
     private StepView step(String name, Action action) {
         return action == null ? new StepView(name, null, null, null, Map.of())
-                : new StepView(name, NightlyRuns.owner(catalogue, action.address()), action.address().toString(),
+                : new StepView(name, NightlyRuns.owner(catalogue.get(), action.address()), action.address().toString(),
                         action.contract().kind().text(), action.cost().measures());
     }
 

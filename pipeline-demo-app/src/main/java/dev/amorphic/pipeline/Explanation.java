@@ -1,5 +1,7 @@
 package dev.amorphic.pipeline;
 
+import java.util.function.Supplier;
+
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.composer.Recipe;
@@ -18,10 +20,10 @@ import java.util.Map;
 public final class Explanation {
 
     private final Composer composer;
-    private final CatalogueCopy catalogue;
+    private final Supplier<CatalogueCopy> catalogue;
     private final Problems problems;
 
-    public Explanation(Composer composer, CatalogueCopy catalogue, Problems problems) {
+    public Explanation(Composer composer, Supplier<CatalogueCopy> catalogue, Problems problems) {
         this.composer = composer;
         this.catalogue = catalogue;
         this.problems = problems;
@@ -36,10 +38,10 @@ public final class Explanation {
     /** The recipe that serves the report now, replayed. */
     public View explain() {
         Recipe recipe = composer.recipe(NightlyRuns.OUTCOME);
-        Replay replay = Replay.of(recipe, problems.get(recipe.name()).have(), catalogue.catalogue().actions());
+        Replay replay = Replay.of(recipe, problems.get(recipe.name()).have(), catalogue.get().catalogue().actions());
         Map<String, String> owners = new LinkedHashMap<>();
         replay.steps().forEach(s -> owners.put(s.name(),
-                s.action() == null ? null : NightlyRuns.owner(catalogue, s.action().address())));
+                s.action() == null ? null : NightlyRuns.owner(catalogue.get(), s.action().address())));
 
         List<StepView> steps = new ArrayList<>();
         for (Replay.Step s : replay.steps()) {

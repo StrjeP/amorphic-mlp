@@ -5,11 +5,13 @@ and its decisions are in [`docs/data-pipeline-demo-plan.md`](../docs/data-pipeli
 
 Four teams run a nightly pipeline, one after another, that turns a day's orders from the shops into a daily sales
 report. Each team checks what it is handed before trusting it, and keeps its own staging copy so it can rerun its
-part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 6
+part on its own. The report is right, but the orders are read eight times and staged three times. Slices 0 to 7
 show the pipeline as it is today, which of its checks add nothing, and a cheaper plan the planner finds from the
 contracts and costs, run as a graph with the orders and the customers side by side and three teams' steps fused
-into one pass, with the quality facts each step measures carried with the data to the report, and the plan on trial in shadow, delivering
-beside the teams' pipeline against the report's expectation; later slices have the governor promote it.
+into one pass, with the quality facts each step measures carried with the data to the report, and the plan on
+trial in shadow, delivering beside the teams' pipeline against the report's expectation, then published, fallen
+back from and withdrawn on the governor's proposals; later slices add every team's approval and retiring the old
+pipeline.
 
 ## Run it
 
@@ -374,6 +376,165 @@ The live name shows pkg:dataset/daily-sales-report?id=2026-12-12.1 (night 2026-1
 The shadow name shows pkg:dataset/daily-sales-report?id=2026-12-12.2 (night 2026-12-12).
 ```
 
+## Promote, withdraw, fall back
+
+From a fresh start (`./demo down`), after `./demo week` the recipe on trial has met its expectation seven nights in a
+row. `./demo inventory` reads the delivery log and the catalogues: what each name holds, and each recipe's part.
+
+```bash
+./demo inventory
+```
+
+```
+What pkg:location/sales-report holds
+
+  name    shows         hash          made by                 landed  night            quality
+  live    2026-12-10.1  3cc277e1032b  daily-sales-report@1.1  02:00   2026-12-10, met  complete held (4 facts), deduplicated held (3 facts)
+  shadow  2026-12-10.2  3cc277e1032b  daily-sales-report@1.2  02:00   2026-12-10, met  complete held (2 facts), deduplicated held (1 fact)
+
+The recipes for the report:
+
+  daily-sales-report@1.0  pkg:catalogue/pipeline           everyone
+  daily-sales-report@1.1  pkg:catalogue/pipeline           serving, delivers to live
+  daily-sales-report@1.2  pkg:catalogue/pipeline-workshop  on trial, delivers to shadow
+```
+
+Its happy path is `promote`, so the governor proposes publishing it, with the evidence and the changes approving it
+makes. Publishing changes the catalogue and moves the names: live shows the report the trial already delivered,
+the one the evidence is about, and the teams' recipe swaps into shadow as the fallback. Nothing is rebuilt.
+
+```bash
+./demo propose
+./demo approve publish-1.2
+./demo inventory
+```
+
+```
+Proposal publish-1.2: publish daily-sales-report@1.2
+Its happy path: promote. Publishing makes the live name show the report it already delivered.
+
+Evidence:
+  - met its expectation 7 nights in a row, 2026-12-04 to 2026-12-10, of 7 needed
+  - each night the same report as live's, by hash, and the quality facts matching
+  - on 2026-12-10 it delivered pkg:dataset/daily-sales-report?id=2026-12-10.2, hash 3cc277e1032b
+
+Approving it changes the catalogue:
+  - pkg:catalogue/pipeline: daily-sales-report@1.2, about and expectation and plan and recipe and visibility:
+Published: met its expectation 7 nights in a row in shadow.
+  - pkg:catalogue/pipeline: daily-sales-report@1.1, visibility: Kept in shadow as the fallback for 1.2.
+
+and moves the names, rebuilding nothing:
+  - live shows 2026-12-10.2 (was 2026-12-10.1)
+  - shadow shows 2026-12-10.1 (was 2026-12-10.2)
+
+Approve with: ./demo approve publish-1.2
+Approved
+2026-12-11 07:41:47 you: publish daily-sales-report@1.2. Its happy path: promote. Publishing makes the live
+name show the report it already delivered.
+  Evidence: met its expectation 7 nights in a row, 2026-12-04 to 2026-12-10, of 7 needed; each night the same
+report as live's, by hash, and the quality facts matching; on 2026-12-10 it delivered
+pkg:dataset/daily-sales-report?id=2026-12-10.2, hash 3cc277e1032b.
+  Changed: pkg:catalogue/pipeline change 54: pkg:outcome/daily-sales-report@1.2, about and recipe and plan
+and visibility and expectation
+  Changed: pkg:catalogue/pipeline change 55: pkg:outcome/daily-sales-report@1.1, visibility
+  Moved: live now shows 2026-12-10.2 (was 2026-12-10.1)
+  Moved: shadow now shows 2026-12-10.1 (was 2026-12-10.2)
+  Rebuilt: nothing: the names show reports already made.
+
+What pkg:location/sales-report holds
+
+  name    shows         hash          made by                 landed  night            quality
+  live    2026-12-10.2  3cc277e1032b  daily-sales-report@1.2  02:00   2026-12-10, met  complete held (2 facts), deduplicated held (1 fact)
+  shadow  2026-12-10.1  3cc277e1032b  daily-sales-report@1.1  02:00   2026-12-10, met  complete held (4 facts), deduplicated held (3 facts)
+
+The recipes for the report:
+
+  daily-sales-report@1.0  pkg:catalogue/pipeline  everyone
+  daily-sales-report@1.1  pkg:catalogue/pipeline  the fallback, delivers to shadow
+  daily-sales-report@1.2  pkg:catalogue/pipeline  serving, delivers to live
+```
+
+The next night the bundle serves, in 2 passes and 1 copy, and the teams' recipe still runs beside it, compared.
+Falling back is the same change in reverse: allowed at once, without a proposal, and recorded with who did it and
+why. The live name shows the teams' report for the night straight away, and the bundle goes back on trial, to
+earn its way in again.
+
+```bash
+./demo night 2026-12-12
+./demo fallback "A board member questioned a figure"
+```
+
+```
+Night 2026-12-12: live 2026-12-12.1 by daily-sales-report@1.2, shadow 2026-12-12.2 by daily-sales-report@1.1: the same report.
+Fallen back
+2026-12-11 07:41:47 you: fall-back daily-sales-report@1.2. A board member questioned a figure.
+  Evidence: the live name showed pkg:dataset/daily-sales-report?id=2026-12-12.1.
+  Changed: pkg:catalogue/pipeline change 56: pkg:outcome/daily-sales-report@1.1, visibility
+  Changed: pkg:catalogue/pipeline change 57: pkg:outcome/daily-sales-report@1.2, visibility and expectation
+  Moved: live now shows 2026-12-12.2 (was 2026-12-12.1)
+  Moved: shadow now shows 2026-12-12.1 (was 2026-12-12.2)
+  Rebuilt: nothing: the names show reports already made.
+```
+
+Then a forced failure: `--fault-in-pass` makes the fused pass lose its last order. The sum ending the pass counts
+what it summed against what it read, so the bundle's report says it isn't complete, and it differs from live's.
+Its own report was wrong, so the governor proposes withdrawing it, with the evidence as its reason (decision 22). A
+late night would only have held it.
+
+```bash
+./demo night 2026-12-13 --fault-in-pass
+./demo propose
+./demo approve withdraw-1.2
+./demo inventory
+```
+
+```
+Night 2026-12-13: live 2026-12-13.1 by daily-sales-report@1.1, shadow 2026-12-13.2 by daily-sales-report@1.2: a different report.
+Proposal withdraw-1.2: withdraw daily-sales-report@1.2
+Its own report was wrong, so it is withdrawn with the evidence as its reason; the planner won't offer the
+same plan again (decision 22).
+
+Evidence:
+  - 2026-12-13: complete failed on reports/daily-sales/2026-12-13/17aebe235431.csv, found by
+reporting-sum-by-region
+  - 2026-12-13: live delivered pkg:dataset/daily-sales-report?id=2026-12-13.1, the trial
+pkg:dataset/daily-sales-report?id=2026-12-13.2, 2 rows differing
+
+Approving it changes the catalogue:
+  - pkg:catalogue/pipeline-workshop: daily-sales-report@1.2, lifecycle: Withdrawn: On 2026-12-13: complete
+failed on reports/daily-sales/2026-12-13/17aebe235431.csv, found by reporting-sum-by-region.
+  - pkg:catalogue/pipeline: daily-sales-report@1.2, lifecycle: Withdrawn: On 2026-12-13: complete failed on
+reports/daily-sales/2026-12-13/17aebe235431.csv, found by reporting-sum-by-region.
+
+Approve with: ./demo approve withdraw-1.2
+Approved
+2026-12-11 07:41:48 you: withdraw daily-sales-report@1.2. Its own report was wrong, so it is withdrawn with
+the evidence as its reason; the planner won't offer the same plan again (decision 22).
+  Evidence: 2026-12-13: complete failed on reports/daily-sales/2026-12-13/17aebe235431.csv, found by
+reporting-sum-by-region; 2026-12-13: live delivered pkg:dataset/daily-sales-report?id=2026-12-13.1, the trial
+pkg:dataset/daily-sales-report?id=2026-12-13.2, 2 rows differing.
+  Changed: pkg:catalogue/pipeline-workshop change 4: pkg:outcome/daily-sales-report@1.2, lifecycle
+  Changed: pkg:catalogue/pipeline change 58: pkg:outcome/daily-sales-report@1.2, lifecycle
+  Rebuilt: nothing.
+
+What pkg:location/sales-report holds
+
+  name  shows         hash          made by                 landed  night            quality
+  live  2026-12-13.1  eb88ab15ecdf  daily-sales-report@1.1  02:00   2026-12-13, met  complete held (4 facts), deduplicated held (3 facts)
+
+The recipes for the report:
+
+  daily-sales-report@1.0  pkg:catalogue/pipeline  everyone
+  daily-sales-report@1.1  pkg:catalogue/pipeline  serving, delivers to live
+  daily-sales-report@1.2  pkg:catalogue/pipeline  withdrawn
+
+daily-sales-report@1.2 was withdrawn: On 2026-12-13: complete failed on
+reports/daily-sales/2026-12-13/17aebe235431.csv, found by reporting-sum-by-region.
+```
+
+`./demo decisions` lists every decision, each with its evidence, the catalogue changes it made and the names it
+moved.
+
 `./demo runs` lists every run since the app started; `./demo down` stops it and removes what it wrote.
 
 ## What is here
@@ -383,9 +544,9 @@ The shadow name shows pkg:dataset/daily-sales-report?id=2026-12-12.2 (night 2026
 | `catalogue.yaml` | The demo's catalogue, a log of changes: an `owner` aspect added with no new code (a schema and a later capability model), every team's step with its owner, contract and cost (a `cost` aspect added the same way), and the report's recipe as the teams run it; the report's location and its expectation (slice 6) |
 | `problems.yaml` | What the report starts from and must reach, in the terms of the contracts, and which costs matter, in order |
 | `schemas/` | The schemas the catalogue names |
-| `data/` | The shops' files for a week of nights (2026-12-04 to 2026-12-10), a night with a till fault (2026-12-11), a spare night for the late run (2026-12-12), and the customers. Made by `scripts/make-sample-data.py <night>...` (`--till-fault` before a night), deterministic, committed |
+| `data/` | The shops' files for a week of nights (2026-12-04 to 2026-12-10), a night with a till fault (2026-12-11), spare nights (2026-12-12 and 13), and the customers. Made by `scripts/make-sample-data.py <night>...` (`--till-fault` before a night), deterministic, committed |
 | `demo` | Starts the app, runs nights by the teams' recipe or the plan, explains the recipe, plans the report (with the steps it fuses into one pass), shows the evidence, puts the plan on trial in shadow and shows each night's deliveries |
-| `.run/` | What a running demo writes: the store (staging copies and reports), `records/runs.jsonl` (one line per run, with each step's passes and copies), `records/topology.jsonl`, `records/deliveries.jsonl` (one line per delivered report) and `records/workshop.yaml` (the workshop, where the planner's recipe goes on trial). Removed by `./demo down` |
+| `.run/` | What a running demo writes: the store (staging copies and reports), `records/runs.jsonl` (one line per run, with each step's passes and copies), `records/topology.jsonl`, `records/deliveries.jsonl` (one line per delivered report) and `records/workshop.yaml` (the workshop, where the planner's recipe goes on trial), a copy of `catalogue.yaml` and `schemas/` the governor appends to, and `records/decisions.jsonl`. Removed by `./demo down` |
 
 The app is `pipeline-demo-app/` (Gradle project `:pipeline-demo-app`). It depends on the framework only; the
 build fails if it depends on the pricing demo, or the pricing demo on it (`checkFrameworkDependencies`).

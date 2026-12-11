@@ -70,6 +70,10 @@ public final class Entries {
                         if (plan != null) {
                             o.put("plan", plan.path("address").asText());
                         }
+                        JsonNode lifecycle = body(e, Aspects.LIFECYCLE);
+                        if (lifecycle != null && lifecycle.hasNonNull("withdrawn")) {
+                            o.put("withdrawn", lifecycle.path("withdrawn").asText());
+                        }
                         outcomes.add(o);
                     }
                 }

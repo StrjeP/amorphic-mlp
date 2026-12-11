@@ -21,8 +21,11 @@ final class SumByRegion extends TeamStep implements Fusible {
 
     static final Address REPORT = Address.parse("pkg:schema/daily-sales-report@1.0");
 
-    SumByRegion(DatasetStore store) {
+    private final java.util.concurrent.atomic.AtomicBoolean fault;
+
+    SumByRegion(DatasetStore store, java.util.concurrent.atomic.AtomicBoolean fault) {
         super(store);
+        this.fault = fault;
     }
 
     @Override
@@ -98,7 +101,11 @@ final class SumByRegion extends TeamStep implements Fusible {
             @Override
             public void end(Stream<?> rows) {
                 Sums sums = new Sums();
-                through(rows).forEach(r -> sums.add(((Row) r).get("region"), ((Row) r).get("amount")));
+                List<?> passed = through(rows).toList();
+                if (fault.get() && !passed.isEmpty()) {
+                    passed = passed.subList(0, passed.size() - 1); // the forced fault: the pass's last order is lost
+                }
+                passed.forEach(r -> sums.add(((Row) r).get("region"), ((Row) r).get("amount")));
                 List<List<String>> out = sums.rows(night);
                 Table table = Table.of(COLUMNS, out);
                 report = report(night, table);

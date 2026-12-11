@@ -56,6 +56,23 @@ class CatalogueDeliversTest {
     }
 
     @Test
+    void anOutcomeVersionCanBeWithdrawnWithItsReason() throws IOException {
+        CatalogueCopy copy = read("""
+                  - entry: pkg:outcome/dinner@1.0
+                    recipe:
+                      input: pkg:schema/order@1.0
+                      steps: [ { name: cook, capability: pkg:amorphic/cook, schema: pkg:schema/order@1.0 } ]
+                  - entry: pkg:outcome/dinner@1.0
+                    lifecycle: { withdrawn: "Late on two evenings running." }
+                """);
+
+        assertThat(copy.catalogue().outcomes()).singleElement().satisfies(r -> {
+            assertThat(r.isWithdrawn()).isTrue();
+            assertThat(r.withdrawn()).isEqualTo("Late on two evenings running.");
+        });
+    }
+
+    @Test
     void anExpectationKeepsToItsSchema() {
         assertThatThrownBy(() -> read(TABLE_ENTRY + """
                   - entry: pkg:outcome/dinner@1.0

@@ -80,3 +80,14 @@ changes:
   - entry: pkg:model/location@1.0
     aspects:
       about: { schema: pkg:schema/catalogue-location-about@1.0 }
+  # An outcome version can be withdrawn, as a capability's can: a recipe on trial whose expectation was breached for
+  # good, with the evidence as its reason (data pipeline demo, slice 7).
+  - entry: pkg:model/outcome@1.3
+    aspects:
+      about: { schema: pkg:schema/catalogue-outcome-about@1.0 }
+      recipe: { schema: pkg:schema/catalogue-recipe@1.0 }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      plan: { schema: pkg:schema/catalogue-plan@1.0 }
+      expectation: { schema: pkg:schema/catalogue-expectation@1.0 }
+      delivers: { schema: pkg:schema/catalogue-delivers@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }

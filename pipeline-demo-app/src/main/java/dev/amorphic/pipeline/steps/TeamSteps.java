@@ -32,6 +32,16 @@ public final class TeamSteps implements Router {
 
     private final List<Local> locals;
 
+    private final java.util.concurrent.atomic.AtomicBoolean faultInPass = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * Forces a fault for the demo (slice 7): while set, the sum, ending a pass, loses the pass's last order, as an
+     * off-by-one in the pass would. Only a fused pass is affected; the teams' recipe runs each step whole.
+     */
+    public void faultInPass(boolean on) {
+        faultInPass.set(on);
+    }
+
     public TeamSteps(Instance self, DatasetStore store) {
         Map<String, Handler> handlers = new LinkedHashMap<>();
         handlers.put("intake-land-orders@1.0", new LandOrders(store));
@@ -43,7 +53,7 @@ public final class TeamSteps implements Router {
         handlers.put("enrichment-join-customers@1.0", new JoinCustomers(store));
         handlers.put("reporting-check-fields@1.0", new CheckFields(store));
         handlers.put("reporting-check-duplicates@1.0", new CheckDuplicates(store));
-        handlers.put("reporting-sum-by-region@1.0", new SumByRegion(store));
+        handlers.put("reporting-sum-by-region@1.0", new SumByRegion(store, faultInPass));
         this.locals = handlers.entrySet().stream().map(e -> local(self, e.getKey(), e.getValue())).toList();
     }
 

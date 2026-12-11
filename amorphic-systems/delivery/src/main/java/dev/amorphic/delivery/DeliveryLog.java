@@ -14,7 +14,8 @@ import java.util.Optional;
 
 /**
  * Every delivery, appended and never changed: one JSON line each, read back on start, like the topology log. What a
- * location's name shows in an environment is its latest delivery there; nobody moves a name directly. When a
+ * location's name shows in an environment is its latest delivery there. A name moves only by a decision that changes
+ * which recipe delivers where, recorded here as a delivery of a dataset already made: nothing is rebuilt. When a
  * dataset's bytes go, its line stays, with its id, hash and quality facts.
  */
 public final class DeliveryLog {
@@ -85,9 +86,12 @@ public final class DeliveryLog {
         return Optional.empty();
     }
 
-    /** How many datasets named {@code name} have been delivered for {@code cycle}, anywhere: the next takes the next id. */
+    /**
+     * How many datasets named {@code name} have been delivered for {@code cycle}, anywhere, each counted once however
+     * many names have shown it: the next takes the next id.
+     */
     public synchronized int count(String name, String cycle) {
-        return (int) held.stream().filter(d -> d.dataset().id().name().equals(name)
-                && d.dataset().id().qualifier("id").orElse("").startsWith(cycle + ".")).count();
+        return (int) held.stream().map(d -> d.dataset().id()).filter(id -> id.name().equals(name)
+                && id.qualifier("id").orElse("").startsWith(cycle + ".")).distinct().count();
     }
 }

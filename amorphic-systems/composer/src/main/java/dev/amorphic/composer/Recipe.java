@@ -25,9 +25,10 @@ import java.util.Set;
  * @param visibility  who may have this recipe, and for what (stage and callers); everyone when it doesn't say. A
  *                    recipe the planner makes starts private to the planner.
  * @param result      how the result is gathered from several steps, or null when it is the last step's output
+ * @param withdrawn   why the recipe was withdrawn (its entry's {@code lifecycle}), or null: a floating request skips it
  */
 public record Recipe(Address address, Address input, String description, List<Step> steps, Address plan,
-        Visibility visibility, Result result) implements Candidate {
+        Visibility visibility, Result result, String withdrawn) implements Candidate {
 
     public static final String KIND = "outcome";
 
@@ -120,6 +121,16 @@ public record Recipe(Address address, Address input, String description, List<St
     public Recipe(Address address, Address input, String description, List<Step> steps, Address plan,
             Visibility visibility) {
         this(address, input, description, steps, plan, visibility, null);
+    }
+
+    public Recipe(Address address, Address input, String description, List<Step> steps, Address plan,
+            Visibility visibility, Result result) {
+        this(address, input, description, steps, plan, visibility, result, null);
+    }
+
+    @Override
+    public boolean isWithdrawn() {
+        return withdrawn != null;
     }
 
     public Recipe {

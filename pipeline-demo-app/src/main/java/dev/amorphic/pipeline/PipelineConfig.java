@@ -43,9 +43,27 @@ class PipelineConfig {
         return Instance.deployed(APP, identity, null);
     }
 
-    @Bean
-    CatalogueCopy catalogue(@Value("${pipeline.env}") Path env) {
-        return CatalogueLog.read(env.resolve("catalogue.yaml")).fold(CATALOGUE);
+    /**
+     * The published catalogue (slice 7): the demo's {@code catalogue.yaml} and its schemas, copied into the run's
+     * records on first start, so the governor can append to it (publishing, falling back) without touching the
+     * committed file. Checked every second, and before each night's run.
+     */
+    @Bean(destroyMethod = "close")
+    FileCatalogue published(@Value("${pipeline.env}") Path env, @Value("${pipeline.records}") Path records)
+            throws java.io.IOException {
+        Path file = records.resolve("catalogue.yaml");
+        if (!Files.exists(file)) {
+            Files.createDirectories(records.resolve("schemas"));
+            try (var schemas = Files.list(env.resolve("schemas"))) {
+                for (Path schema : schemas.toList()) {
+                    Files.copy(schema, records.resolve("schemas").resolve(schema.getFileName()),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+            Files.copy(env.resolve("catalogue.yaml"), file);
+        }
+        return new FileCatalogue(file, CATALOGUE).writers(java.util.Set.of(Governance.GOVERNOR))
+                .start(java.time.Duration.ofSeconds(1));
     }
 
     /**
@@ -76,8 +94,8 @@ class PipelineConfig {
     }
 
     @Bean
-    Deliveries deliveries(DeliveryLog log, DatasetStore store, CatalogueCopy catalogue, FileCatalogue workshop) {
-        return new Deliveries(log, store, () -> catalogue, workshop::current);
+    Deliveries deliveries(DeliveryLog log, DatasetStore store, FileCatalogue published, FileCatalogue workshop) {
+        return new Deliveries(log, store, published::current, workshop::current);
     }
 
     @Bean
@@ -101,10 +119,10 @@ class PipelineConfig {
     }
 
     @Bean
-    Composer composer(CatalogueCopy catalogue, FileCatalogue workshop, TeamSteps steps, Executor background,
+    Composer composer(FileCatalogue published, FileCatalogue workshop, TeamSteps steps, Executor background,
             Instance self, TopologyLog topologies) {
         // The published recipes and the workshop's: one there at stage shadow runs beside the published one.
-        return new Composer(Recipes.among(() -> java.util.stream.Stream.concat(catalogue.catalogue().outcomes().stream(),
+        return new Composer(Recipes.among(() -> java.util.stream.Stream.concat(published.current().catalogue().outcomes().stream(),
                 workshop.current().catalogue().outcomes().stream()).toList()), steps, background, topologies,
                 InstanceRef.of(self), Clock.systemUTC());
     }
@@ -115,24 +133,31 @@ class PipelineConfig {
     }
 
     @Bean
-    Explanation explanation(Composer composer, CatalogueCopy catalogue, Problems problems) {
-        return new Explanation(composer, catalogue, problems);
+    Explanation explanation(Composer composer, FileCatalogue published, Problems problems) {
+        return new Explanation(composer, published::current, problems);
     }
 
     @Bean
-    Planning planning(Composer composer, CatalogueCopy catalogue, Problems problems, NightlyRuns runs,
+    Planning planning(Composer composer, FileCatalogue published, Problems problems, NightlyRuns runs,
             FileCatalogue workshop) {
-        return new Planning(composer, catalogue, problems, runs, workshop);
+        return new Planning(composer, published::current, problems, runs, workshop);
     }
 
     @Bean
-    NightlyRuns nightlyRuns(Composer composer, CatalogueCopy catalogue, TeamSteps steps, Executor background,
+    NightlyRuns nightlyRuns(Composer composer, FileCatalogue published, TeamSteps steps, Executor background,
             Instance self, TopologyLog topologies, Deliveries deliveries, @Value("${pipeline.records}") Path records) {
         // The planner's recipe isn't in the catalogue: a composer of its own runs it, on the same steps.
         return new NightlyRuns(composer,
                 recipe -> new Composer(Recipes.among(() -> List.of(recipe)), steps, background, topologies,
                         InstanceRef.of(self), Clock.systemUTC()),
-                () -> catalogue, records.resolve("runs.jsonl"), Clock.systemUTC()).delivering(deliveries);
+                published::current, records.resolve("runs.jsonl"), Clock.systemUTC()).delivering(deliveries);
+    }
+
+    @Bean
+    Governance governance(FileCatalogue published, FileCatalogue workshop, Deliveries deliveries, DeliveryLog log,
+            @Value("${pipeline.records}") Path records) {
+        return new Governance(published, workshop, deliveries, log, records.resolve("decisions.jsonl"),
+                Clock.systemUTC());
     }
 
     @Bean
