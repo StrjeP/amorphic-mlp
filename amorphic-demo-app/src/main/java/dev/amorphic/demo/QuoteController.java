@@ -34,7 +34,7 @@ class QuoteController {
 
     /**
      * The business endpoint. It asks for the quote outcome and never names what prices it: that is the composer's
-     * plan, routed by the address table, and it never changes between stages.
+     * run, routed by the address table, and it never changes between stages.
      */
     @GetMapping("/quote")
     Map<String, Object> quote(@RequestParam String amount, @RequestParam String from, @RequestParam String to,

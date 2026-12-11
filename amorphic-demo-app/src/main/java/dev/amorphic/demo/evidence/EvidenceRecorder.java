@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
  * Evidence: one JSON log line per pricing call, plus in-memory counters per served address, per comparison and per
  * outcome. A comparison is counted per pair of instances (spec 03): the exact instances compared, not just their
  * addresses, so a service swapped behind the same address is counted apart. The same two instances compared in a
- * quote and in an account report count together: the evidence is about them, whichever plan they served. Each
+ * quote and in an account report count together: the evidence is about them, whichever run they served. Each
  * comparison names the latest topology it was seen on. An outcome's served and shadow results are counted too (spec
  * 04, section 8), and so are departures from a plan: a step of a planned recipe served by another version than the plan
  * chose (counted per plan, step and the two versions). Counters live only as long as the process; the topologies themselves are kept in the topology log.
@@ -92,7 +92,7 @@ public class EvidenceRecorder {
     }
 
     /**
-     * One outcome whose plan had a comparison: the result the caller got, and what it would have been on the
+     * One outcome whose run had a comparison: the result the caller got, and what it would have been on the
      * compared answers ({@code shadowResult}, or {@code shadowError} saying why there is none). {@code against} is the
      * shadow recipe when the comparison was of two recipes (spec 04, section 10), null when of a step's versions.
      * {@code servedCost} and {@code againstCost} are what each recipe's run cost, when two recipes ran (else null).

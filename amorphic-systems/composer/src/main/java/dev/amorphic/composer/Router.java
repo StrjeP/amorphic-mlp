@@ -5,8 +5,8 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.envelope.InstanceRef;
 
 /**
- * Where the context's routing comes in (spec 04, section 5). The composer asks for a {@link Routing} when a plan
- * starts and chooses every step's {@link Route} from it, once, so all of a plan runs on one routing generation and
+ * Where the context's routing comes in (spec 04, section 5). The composer asks for a {@link Routing} when a run
+ * starts and chooses every step's {@link Route} from it, once, so all of a run is on one routing generation and
  * every call of a step goes the same way.
  */
 @FunctionalInterface
@@ -14,7 +14,7 @@ public interface Router {
 
     Routing begin();
 
-    /** A snapshot of the routing, for one plan. */
+    /** A snapshot of the routing, for one run. */
     interface Routing {
 
         /** The routing generation in force, for the call records (spec 03, section 4). */

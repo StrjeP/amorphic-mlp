@@ -84,7 +84,7 @@ Reading the whole catalogue is the thin start. The catalogue the notes describe 
 |---|---|---|
 | Routing, when a table is applied | Each role's version: where it may run, its service, how it is reached, whether withdrawn | `pkg:amorphic/pricing-calc@2.1?lang=java` → that version's entry |
 | Routing, for an adapter or the envelope | The schemas a version uses | `pkg:schema/pricing-calc-convert-request@1.0` → the schema |
-| The composer, per plan | The outcome's recipe | `pkg:outcome/quote` → the best-matching recipe |
+| The composer, per run | The outcome's recipe | `pkg:outcome/quote` → the best-matching recipe |
 | The handshake | The rule on undeclared instances | a policy lookup on the catalogue itself |
 | The governor | A capability's versions that aren't withdrawn | `pkg:amorphic/pricing-calc@*` → a list |
 | The inventory | Everything, to compare with what runs | a listing by kind, the one read that stays broad |
@@ -167,7 +167,7 @@ A change event becomes `{ "address": …, "version": …, "changed": [ … ] }`.
 
 | Who | Asks |
 |---|---|
-| The composer, per plan | `pkg:outcome/<name>` for the caller who asked the outcome, to serve; uses `chosen` |
+| The composer, per run | `pkg:outcome/<name>` for the caller who asked the outcome, to serve; uses `chosen` |
 | Routing, when a table is applied | each routed version, exactly, as tooling: where it may run and how it is reached |
 | Routing, for the envelope or an adapter | each schema a version uses, to serve |
 | The handshake | the policy |

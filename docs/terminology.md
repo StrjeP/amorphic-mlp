@@ -45,7 +45,9 @@ The suggestion as it stood: **stage** stays the visibility word (it is in the ca
 
 **The clash.** Spec 04's plan is resolved and about to run; the planner's plan comes before any recipe exists. The two meet in the composer, which runs the planner's plan "as a plan of its own".
 
-**Suggestion.** **Plan** is the planner's: the intended shape, before a recipe. Spec 04's resolved recipe is a **route** (it is already called that in `Route` and "the route is chosen once per plan"), and what it ran on is its **topology**. So: plan → recipe → route → topology, each a distinct thing.
+**Decided, 11 December 2026.** **Plan** is the planner's only: plan → recipe → route → topology. Spec 04's plan, the recipe applied to one request with each step's route chosen once, is now a **run** (the code's `Run` already was): spec 04, the composer's and the pricing app's comments and `CLAUDE.md` say so. A **route** is one step's choice (`Route`).
+
+The suggestion as it stood: **plan** is the planner's: the intended shape, before a recipe. Spec 04's resolved recipe is a **route** (it is already called that in `Route` and "the route is chosen once per plan"), and what it ran on is its **topology**. So: plan → recipe → route → topology, each a distinct thing.
 
 ## 4. Gate
 

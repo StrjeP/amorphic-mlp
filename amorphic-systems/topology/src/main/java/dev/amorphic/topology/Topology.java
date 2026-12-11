@@ -25,7 +25,7 @@ import java.util.List;
 public record Topology(String name, InstanceRef caller, List<Role> roles) {
 
     /**
-     * One part an instance played in one step of a plan. {@code step} is the recipe step's name (spec 04).
+     * One part an instance played in one step of a run. {@code step} is the recipe step's name (spec 04).
      * {@code handle} is the binding URL, or null for a local binding. {@code instance} is who answered, or null if
      * nothing could say; {@code undeclared} is true when it answered without being declared first (only where the
      * catalogue accepts that).

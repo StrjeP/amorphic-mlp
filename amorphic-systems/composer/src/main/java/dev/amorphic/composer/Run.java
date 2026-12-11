@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * One plan, run (spec 04, sections 5 and 6): the outcome request, the reply, and every step with its calls.
+ * One run (spec 04, sections 5 and 6): the outcome request, the reply, and every step with its calls.
  * {@code completed} finishes once every comparison is in, the shadow result (if any) is worked out and the topology
  * is recorded. The caller gets its answer without waiting for it.
  *
@@ -74,7 +74,7 @@ public record Run(Envelope request, Recipe recipe, long generation, Envelope rep
     }
 
     /**
-     * After every comparison is in. {@code topology} is the plan's topology, or null when none is recorded.
+     * After every comparison is in. {@code topology} is the run's topology, or null when none is recorded.
      * {@code shadowResult} is what the outcome would have been on the compared legs' answers (spec 04, section 8),
      * or null when nothing was compared; {@code shadowError} says why there is none, if a comparison failed.
      * {@code shadowCalls} are the later steps run again on those answers. {@code departures} are the steps served by
@@ -108,7 +108,7 @@ public record Run(Envelope request, Recipe recipe, long generation, Envelope rep
     }
 
     /**
-     * A shadow recipe run beside the served one (spec 04, section 10): {@code run} is its plan (its own request,
+     * A shadow recipe run beside the served one (spec 04, section 10): {@code run} is its run (its own request,
      * caused by the outcome request), and {@code result} what the outcome would have been on it, or {@code error} why
      * it gave none. {@code completed} is its own recording: its topology and its departures from its plan.
      */
@@ -123,7 +123,7 @@ public record Run(Envelope request, Recipe recipe, long generation, Envelope rep
      * A step that didn't run as planned: the plan chose {@code planned}, but the routing served it with
      * {@code resolved}, in the part {@code role} (champion or canary). {@code resolved} is within what the step asks
      * for, so it keeps the contract; but it isn't what was planned, so it is evidence, like a shadow that disagrees:
-     * the routing has moved on since the plan was made, or a canary took the call.
+     * the routing has moved on since the run started, or a canary took the call.
      */
     public record Departure(String step, Address planned, Address resolved, String role) {}
 

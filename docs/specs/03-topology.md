@@ -50,7 +50,7 @@ pkg:topology/pricing-calc?hash=5f2c1a9e…
 
 - Broadening it to `pkg:topology/pricing-calc` asks for every topology pricing-calc has run on.
 - A topology is looked up by its exact address. It isn't resolved by best match: there is nothing to choose between.
-- In pass 1 the name is the capability. Once activities are composed of several steps, it becomes the outcome (for example `quote`), and the topology covers the whole plan.
+- In pass 1 the name is the capability. Once activities are composed of several steps, it becomes the outcome (for example `quote`), and the topology covers the whole run.
 - *Later:* the hash as a version under a second version scheme (`pkg:topology/pricing-calc@#5f2c1a9e…`), when spec 01 adds one.
 
 ## 4. Call records

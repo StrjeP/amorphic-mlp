@@ -14,12 +14,12 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li>champion: its answer is served.</li>
  *   <li>shadow: called in the background with the same request; compared, never returned.</li>
- *   <li>canary: serves {@code weight}% of plans; on those the champion is called in the background as the
+ *   <li>canary: serves {@code weight}% of runs; on those the champion is called in the background as the
  *       comparison, so Java-served answers are still checked.</li>
  * </ul>
  *
- * The canary's share is decided once per plan (spec 04, section 5): every conversion in one account report goes the
- * same way. A quote is a plan of one step, so it behaves as a single call always has.
+ * The canary's share is decided once per run (spec 04, section 5): every conversion in one account report goes the
+ * same way. A quote is a run of one step, so it behaves as a single call always has.
  */
 public final class PricingRoutes {
 
@@ -92,7 +92,7 @@ public final class PricingRoutes {
         return sb.toString();
     }
 
-    /** The route for one plan: the canary or the champion serves, and the other role, if any, is compared. */
+    /** The route for one run: the canary or the champion serves, and the other role, if any, is compared. */
     public Router.Route route() {
         boolean useCanary = canary != null && random.getAsDouble() * 100 < canaryWeight;
         if (useCanary) {
