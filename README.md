@@ -6,26 +6,33 @@ The code as described in [The Governor](docs/articles/the-governor.md) article i
 
 ## Run a demo
 
-There are two demos you can run, and a third planned. From the top of the repository:
+Amorphic systems are built to change shape safely. There are three demos, each adding a capability to the one
+before: two you can run, and a third planned. These will keep growing, towards the full system, its tooling, and how
+others extend it.
 
-```bash
-./pipeline-demo tour
-```
-
-The data pipeline demo: four teams' nightly pipeline, made shorter by the planner, proved in shadow and agreed by
-every team (about five minutes; needs Java 21, jq and python3). Its guide is
-[docs/pipeline-guide.md](docs/pipeline-guide.md).
+**Moving the work: the foundation.** A pricing capability moves from a Python service to a Java service and then into
+the app that calls it, and each move is proved correct on live traffic before it serves anyone. Read
+[what it shows](docs/articles/what-this-demo-shows.md), or follow [its guide](docs/guide.md) (about ten minutes for
+the tour; needs Docker, curl and jq):
 
 ```bash
 ./pricing-demo tour
 ```
 
-The pricing demo: a Python service moved to Java and into the app without a customer getting a wrong price, then a
-cheaper account report found by the planner (about ten minutes; needs Docker, curl and jq). Its guide is
-[docs/guide.md](docs/guide.md).
+**Reshaping the pipeline: the system proposes the shape.** The planner finds a cheaper way to build four teams'
+nightly report, across their lines (2 passes over the data and 1 staged copy, against 8 and 3). The shape is
+machine-generated, adopted through evidence night by night, and earned from the teams who own the work. Read
+[what it shows](docs/articles/reshaping-the-pipeline.md), or follow [its guide](docs/pipeline-guide.md) (about five
+minutes for the tour; needs Java 21, jq and python3):
 
-`./agent-demo` is the agent pipeline demo, not built yet: its plan is
-[docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md).
+```bash
+./pipeline-demo tour
+```
+
+**Judging the answer: the system adds what is missing.** Planned. The steps are prompts on language models, so two
+good answers are rarely the same text and each must be judged, and when the evidence shows the shape is unsafe the system proposes
+a new safety gate the pipeline never had. It runs on recorded responses, so nobody spends tokens. Its plan is
+[docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md); `./agent-demo` points to it for now.
 
 Each launcher runs its demo's own script (`pipeline-demo-env/demo`, `amorphic-demo-env/demo`), so any command
 works from the root as well: `./pipeline-demo help` lists them, and `./pipeline-demo down` stops the demo and
@@ -45,6 +52,7 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 ## Articles
 
 - [What this demo shows](docs/articles/what-this-demo-shows.md): the isomorphic, polymorphic and amorphic framing, with a storyboard of every stage.
+- [Reshaping the pipeline](docs/articles/reshaping-the-pipeline.md): what the data pipeline demo shows, panel by panel: the planner proposes the shape, and evidence and the teams who own the work earn it.
 - [The Governor: Letting Evidence Reshape a System](docs/articles/the-governor.md): the wider argument the demo is a first step towards.
 
 ## Layout

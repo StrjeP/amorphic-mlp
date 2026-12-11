@@ -1,4 +1,21 @@
-# Amorphic Demo: What This Demo Shows
+# Moving the Work: What the Pricing Demo Shows
+
+![Three demos, each adding a capability to the one before](images/pipeline/series-foundation.svg)
+
+Amorphic systems are built to change shape safely, and this demo shows the foundation: a pricing capability moves from a Python service to a Java service and then into the app that calls it, and each move is proved correct on live traffic before it serves anyone. Programming languages, web services and code inside the app are all ways to realise the same capability, and each is available to be reviewed, replaced or brought closer. The key is evidenced change: correctness proved in the live environment, one step at a time.
+
+The capabilities it shows:
+
+- **One address, many implementations.** Python, Java as a service, and Java inside the app all realise the same capability, so the caller never changes.
+- **Evidenced change.** Each move goes shadow, canary, promote, retire. Every answer served is compared with the incumbent's, and a planted rounding bug is caught in shadow before any customer sees it.
+- **Changes applied live.** Routing changes apply to the running app with no restart; bringing the module inside is the one move that redeploys.
+- **Governed.** A governor proposes each move from the evidence, a person approves it, and every decision is recorded with what it relied on.
+- **A cheaper path, found.** The planner finds a cheaper way to value an account from the contracts in the catalogue, and its recipe is proved beside the published one before it serves.
+- **The tooling moves too.** The catalogue, inventory and governor run in-process or as their own services.
+
+To see it, run `./pricing-demo tour` from the top of the repository (about ten minutes; Docker, curl and jq). The second demo, [Reshaping the pipeline](reshaping-the-pipeline.md), builds on this one: there the system proposes the shape itself.
+
+## Isomorphic, polymorphic, amorphic
 
 At design time we usually pick a single shape: an application that calls a service. That shape stays fixed until someone decides to replace it. This is **isomorphic**.
 
@@ -6,7 +23,7 @@ Replacing the implementation behind that service is not a leap. A Java service t
 
 This demo takes one more step. Once the Java module has evidenced that it is correct, it comes inside the application, earning its place there the same way, and the remote service is retired. The call site is the same and the address is the same, but the shape is different. This is **amorphic**.
 
-The demo tells this as three goals, one after another. Each is reached in small steps, a governor proposes each step from the evidence, and a person approves it. `./demo tour` runs all three.
+The demo tells this as three goals, one after another. Each is reached in small steps, a governor proposes each step from the evidence, and a person approves it. `./pricing-demo tour` runs all three.
 
 1. **Replace the Python service with a Java one, with no downtime and no wrong answers.** Java is checked against Python on live traffic before it serves anyone. It is caught disagreeing on a rounding edge case and isn't allowed further until it is fixed. Then it serves a share of customers, then everyone, and Python is retired. Every step is a change to the running app's routing. Nothing restarts, and every answer Java gives is compared with Python's until Python has gone.
 2. **Fold the Java service into the app, for performance.** The same steps again: the module inside the app is checked against the service, serves a share, then everyone, and the service is retired. The network hop goes, and there is one app to run. This is the one move that redeploys the app.
