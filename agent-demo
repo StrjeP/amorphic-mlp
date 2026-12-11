@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# agent-demo: the agent pipeline demo, from the top of the repository. Not built yet.
+set -euo pipefail
+cat >&2 <<'TEXT'
+The agent pipeline demo isn't built yet. Its plan is docs/agent-pipeline-demo-plan.md: a support-reply
+pipeline whose steps are prompts on language models, proved by evals and shadowing, with recorded
+responses so nobody spends tokens to run it.
+
+The demos you can run now:
+  ./pipeline-demo tour   the data pipeline demo, in eight panels
+  ./pricing-demo tour    the pricing demo, in three acts (needs Docker)
+TEXT
+exit 1

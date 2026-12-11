@@ -635,7 +635,7 @@ cmd_down() {
 
 usage() {
   cat <<EOF
-Usage: ./demo <command>
+Usage: ${DEMO_NAME:-./demo} <command>
 
   tour [--no-pause]  the whole story in eight panels, narrated in plain words, from a fresh run (about
                 five minutes); you approve each proposal with Enter, --no-pause approves them all

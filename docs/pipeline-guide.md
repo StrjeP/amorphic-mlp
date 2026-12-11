@@ -45,6 +45,9 @@ git clone https://github.com/StrjeP/amorphic-mlp.git
 cd amorphic-mlp/pipeline-demo-env
 ```
 
+From the top of the repository, `./pipeline-demo` does the same as `./demo` here: `./pipeline-demo tour`, for
+example.
+
 The first command that needs the app builds it with Gradle and starts it; that takes a minute or two the first
 time.
 
