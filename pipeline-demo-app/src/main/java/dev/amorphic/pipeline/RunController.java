@@ -28,15 +28,60 @@ class RunController {
     private final Evidence evidence;
     private final Deliveries deliveries;
     private final FileCatalogue workshop;
+    private final FileCatalogue published;
+    private final Governance governance;
+    private final dev.amorphic.pipeline.steps.TeamSteps steps;
 
     RunController(NightlyRuns runs, Explanation explanation, Planning planning, Evidence evidence,
-            Deliveries deliveries, FileCatalogue workshop) {
+            Deliveries deliveries, FileCatalogue workshop, FileCatalogue published, Governance governance,
+            dev.amorphic.pipeline.steps.TeamSteps steps) {
+        this.published = published;
+        this.governance = governance;
+        this.steps = steps;
         this.runs = runs;
         this.explanation = explanation;
         this.planning = planning;
         this.evidence = evidence;
         this.deliveries = deliveries;
         this.workshop = workshop;
+    }
+
+    /** What the report's location holds, live and shadow, and every recipe for it (slice 7). */
+    @GetMapping("/inventory")
+    Deliveries.Inventory inventory() {
+        workshop.check();
+        published.check();
+        return deliveries.inventory();
+    }
+
+    /** What the governor proposes now. */
+    @GetMapping("/proposals")
+    List<Governance.Proposal> proposals() {
+        return governance.proposals();
+    }
+
+    /** Approves a proposal, as {@code by}. */
+    @PostMapping("/proposals/{id}/approve")
+    ResponseEntity<?> approve(@org.springframework.web.bind.annotation.PathVariable String id,
+            @RequestParam(defaultValue = "you") String by) {
+        Governance.Outcome o = governance.approve(id, by);
+        return o.refused() == null ? ResponseEntity.ok(o.decision())
+                : ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", o.refused()));
+    }
+
+    /** Falls back to the recipe held in shadow, as {@code by}: no proposal needed, recorded with who did it. */
+    @PostMapping("/fallback")
+    ResponseEntity<?> fallBack(@RequestParam(defaultValue = "you") String by,
+            @RequestParam(required = false) String why) {
+        Governance.Outcome o = governance.fallBack(by, why);
+        return o.refused() == null ? ResponseEntity.ok(o.decision())
+                : ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", o.refused()));
+    }
+
+    /** Every decision recorded. */
+    @GetMapping("/decisions")
+    List<Governance.Decision> decisions() {
+        return governance.decisions();
     }
 
     /** Adds the plan's recipe to the workshop, private to the planner (slice 6). */
@@ -82,12 +127,21 @@ class RunController {
      */
     @PostMapping("/runs")
     NightlyRuns.RunRecord run(@RequestParam String night,
-            @RequestParam(name = "shadow-starts", required = false) String shadowStarts) {
+            @RequestParam(name = "shadow-starts", required = false) String shadowStarts,
+            @RequestParam(name = "fault-in-pass", defaultValue = "false") boolean faultInPass) {
         workshop.check();
+        published.check();
+        java.time.LocalTime starts;
         try {
-            return runs.run(night, shadowStarts == null ? null : java.time.LocalTime.parse(shadowStarts));
+            starts = shadowStarts == null ? null : java.time.LocalTime.parse(shadowStarts);
         } catch (java.time.format.DateTimeParseException e) {
             throw new IllegalArgumentException("'" + shadowStarts + "' isn't a time of day: give one such as 07:15");
+        }
+        steps.faultInPass(faultInPass);
+        try {
+            return runs.run(night, starts);
+        } finally {
+            steps.faultInPass(false);
         }
     }
 

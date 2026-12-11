@@ -101,8 +101,11 @@ public final class Deliveries {
 
     public record Night(String night, Side live, Side shadow, Match match) {}
 
-    /** The recipe on trial: how many nights in a row it met its expectation, and how many it needs. */
-    public record Trial(String recipe, int metInARow, int needed, boolean ready, List<String> happy) {}
+    /**
+     * The recipe in shadow: on trial (newer than the one serving) or the fallback (older); how many nights in a row it
+     * met its expectation, and how many it needs.
+     */
+    public record Trial(String recipe, String role, int metInARow, int needed, boolean ready, List<String> happy) {}
 
     /** What a location's name shows in an environment. */
     public record Shows(String environment, String night, String dataset, String hash, String stored) {}
@@ -120,7 +123,8 @@ public final class Deliveries {
         Set<String> nights = new TreeSet<>();
         all.forEach(d -> nights.add(d.cycle()));
         Address trialRecipe = trialRecipe();
-        Expectation live = expectation(servingRecipe());
+        Address serving = servingRecipe();
+        Expectation live = expectation(serving);
         Expectation trial = trialRecipe == null ? null : expectation(trialRecipe);
         List<Night> out = new ArrayList<>();
         for (String night : nights) {
@@ -136,11 +140,15 @@ public final class Deliveries {
         List<Shows> shows = new ArrayList<>();
         if (location != null) {
             for (String env : List.of(Delivery.LIVE, Delivery.SHADOW)) {
+                if (env.equals(Delivery.SHADOW) && trialRecipe == null) {
+                    continue; // nothing is in shadow: its name is dropped
+                }
                 log.shows(location, env).filter(d -> !d.at().isAfter(now)).ifPresent(d -> shows.add(new Shows(env,
                         d.cycle(), d.dataset().id().toString(), d.dataset().hash(), d.dataset().stored())));
             }
         }
-        return new View(location == null ? null : location.toString(), now, out, trial(trialRecipe, trial, out), shows,
+        return new View(location == null ? null : location.toString(), now, out,
+                trial(trialRecipe, serving, trial, out), shows,
                 live == null ? null : live.json().toString());
     }
 
@@ -189,7 +197,7 @@ public final class Deliveries {
         return new Match(false, onlyLive, onlyShadow, facts);
     }
 
-    private static Trial trial(Address recipe, Expectation expectation, List<Night> nights) {
+    private static Trial trial(Address recipe, Address serving, Expectation expectation, List<Night> nights) {
         if (recipe == null || expectation == null) {
             return null;
         }
@@ -208,23 +216,92 @@ public final class Deliveries {
             inARow++;
         }
         int needed = expectation.match() == null ? 1 : expectation.match().runs();
-        return new Trial(recipe.toString(), inARow, needed, inARow >= needed,
+        String role = serving != null && recipe.version().orElseThrow().isNewerThan(serving.version().orElseThrow())
+                ? "trial" : "fallback";
+        return new Trial(recipe.toString(), role, inARow, needed, inARow >= needed,
                 expectation.happy().stream().map(Action::word).toList());
+    }
+
+    /**
+     * What a name holds: the dataset, its hash, the night and the recipe that made it, when it landed, the quality
+     * conditions it carries (each held or failed, with how many facts said so), and how that night stands.
+     */
+    public record Holding(String environment, String dataset, String hash, String night, String recipe,
+            Instant landed, List<String> facts, String state) {}
+
+    /** A version of the outcome: which catalogue holds it, and its part now (serving, trial, fallback, withdrawn...). */
+    public record RecipeState(String recipe, String catalogue, String role, String withdrawn) {}
+
+    /** The inventory of the report's location: what each name holds, and every recipe for it. */
+    public record Inventory(String location, Instant at, List<Holding> names, List<RecipeState> recipes) {}
+
+    /** What the location's names hold now, and the recipes for the outcome, read from the delivery log and catalogues. */
+    public Inventory inventory() {
+        View view = view(null);
+        Address location = location();
+        List<Holding> names = new ArrayList<>();
+        for (Shows s : view.shows()) {
+            Delivery d = log.shows(location, s.environment()).orElseThrow();
+            Night night = view.nights().stream().filter(n -> n.night().equals(d.cycle())).findFirst().orElse(null);
+            Side side = night == null ? null : s.environment().equals(Delivery.LIVE) ? night.live() : night.shadow();
+            java.util.Map<String, List<Boolean>> conditions = new java.util.TreeMap<>();
+            d.quality().facts().forEach(f -> conditions.computeIfAbsent(f.condition(), k -> new ArrayList<>())
+                    .add(f.held()));
+            List<String> facts = conditions.entrySet().stream().map(e -> e.getKey() + " "
+                    + (e.getValue().stream().allMatch(b -> b) ? "held" : "FAILED") + " (" + e.getValue().size()
+                    + (e.getValue().size() == 1 ? " fact)" : " facts)")).toList();
+            names.add(new Holding(s.environment(), s.dataset(), s.hash(), d.cycle(),
+                    d.recipe() == null ? null : d.recipe().toString(), d.at(), facts,
+                    side == null ? null : side.state()));
+        }
+        Address serving = servingRecipe();
+        Address inShadow = trialRecipe();
+        List<RecipeState> recipes = new ArrayList<>();
+        java.util.Set<Address> seen = new java.util.HashSet<>();
+        for (var pair : List.of(java.util.Map.entry("pkg:catalogue/pipeline", published.get()),
+                java.util.Map.entry("pkg:catalogue/pipeline-workshop", workshop.get() == null ? published.get()
+                        : workshop.get()))) {
+            for (dev.amorphic.composer.Recipe r : pair.getValue().catalogue().outcomes()) {
+                if (!isReport(r.address()) || !seen.add(r.address())) {
+                    continue;
+                }
+                String role = r.isWithdrawn() ? "withdrawn"
+                        : r.address().equals(serving) ? "serving, delivers to live"
+                        : r.address().equals(inShadow)
+                                ? (serving != null && r.address().version().orElseThrow()
+                                        .isNewerThan(serving.version().orElseThrow()) ? "on trial" : "the fallback")
+                                        + ", delivers to shadow"
+                        : r.visibility().stage().name().toLowerCase(java.util.Locale.ROOT);
+                recipes.add(new RecipeState(r.address().toString(), pair.getKey(), role, r.withdrawn()));
+            }
+        }
+        recipes.sort(Comparator.comparing((RecipeState r) -> Address.parse(r.recipe()).version().orElseThrow()));
+        return new Inventory(location == null ? null : location.toString(), view.at(), names, recipes);
     }
 
     /** The recipe that serves the outcome: the highest version published to everyone. */
     Address servingRecipe() {
         return published.get().catalogue().outcomes().stream().filter(r -> isReport(r.address()))
                 .filter(r -> r.visibility().stage() == dev.amorphic.addressing.Visibility.Stage.EVERYONE)
-                .map(r -> r.address()).max(Comparator.comparing(a -> a.version().orElseThrow())).orElse(null);
+                .filter(r -> !r.isWithdrawn()).map(r -> r.address()).max(Comparator.comparing(a -> a.version().orElseThrow())).orElse(null);
     }
 
-    /** The recipe on trial: the highest version of the outcome at stage shadow, in either catalogue. */
+    /**
+     * The recipe in shadow: the highest version of the outcome at stage shadow, in either catalogue, that isn't the
+     * one serving and isn't withdrawn. Newer than the one serving, it is on trial; older, it is the fallback.
+     */
     Address trialRecipe() {
-        return entries().filter(e -> isReport(e.address()))
-                .filter(e -> e.aspects().containsKey(Aspects.VISIBILITY)
-                        && "shadow".equals(e.aspects().get(Aspects.VISIBILITY).body().path("stage").asText()))
-                .map(Entry::address).max(Comparator.comparing(a -> a.version().orElseThrow())).orElse(null);
+        Address serving = servingRecipe();
+        return recipes().filter(r -> isReport(r.address()) && !r.isWithdrawn())
+                .filter(r -> r.visibility().stage() == dev.amorphic.addressing.Visibility.Stage.SHADOW)
+                .map(r -> r.address()).filter(a -> !a.equals(serving))
+                .max(Comparator.comparing(a -> a.version().orElseThrow())).orElse(null);
+    }
+
+    private Stream<dev.amorphic.composer.Recipe> recipes() {
+        CatalogueCopy w = workshop.get();
+        return Stream.concat(published.get().catalogue().outcomes().stream(),
+                w == null ? Stream.empty() : w.catalogue().outcomes().stream());
     }
 
     /**
@@ -235,7 +312,11 @@ public final class Deliveries {
         if (recipe == null) {
             return null;
         }
-        Optional<JsonNode> own = entries().filter(e -> e.address().equals(recipe))
+        // The published entry's word is the last, after the workshop's.
+        CatalogueCopy w = workshop.get();
+        Stream<Entry> workshopFirst = Stream.concat(w == null ? Stream.empty() : w.entries().stream(),
+                published.get().entries().stream());
+        Optional<JsonNode> own = workshopFirst.filter(e -> e.address().equals(recipe))
                 .filter(e -> e.aspects().containsKey("expectation")).map(e -> e.aspects().get("expectation").body())
                 .reduce((a, b) -> b);
         if (own.isPresent()) {

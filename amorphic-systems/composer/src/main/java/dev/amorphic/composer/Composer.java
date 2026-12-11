@@ -154,13 +154,14 @@ public final class Composer {
     }
 
     /**
-     * The recipe {@code caller} may have to compare, when it isn't the one serving: a recipe still being proved. None
-     * if the recipes can't say, or say the same one.
+     * The recipe {@code caller} may have to compare, when it isn't the one serving: a recipe still being proved, or else
+     * an older one held beside it at stage shadow (a fallback). None if the recipes can't say, or say the same one.
      */
     private Recipe shadowRecipe(Address outcome, String caller, Recipe served) {
         try {
             return recipes.recipe(outcome, caller, Visibility.Use.SHADOW).chosen()
-                    .filter(r -> !r.address().equals(served.address())).orElse(null);
+                    .filter(r -> !r.address().equals(served.address()))
+                    .or(() -> recipes.heldBeside(outcome, caller, served)).orElse(null);
         } catch (RuntimeException e) {
             return null; // a shadow is never worth failing the request for
         }

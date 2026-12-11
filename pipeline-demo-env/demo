@@ -176,7 +176,12 @@ TEXT
 cmd_night() {
   need jq
   local night="${1:-$DEFAULT_NIGHT}" late=""
-  [[ "${2:-}" == "--shadow-late" ]] && late="&shadow-starts=07:15"
+  case "${2:-}" in
+    --shadow-late) late="&shadow-starts=07:15" ;;
+    --fault-in-pass) late="&fault-in-pass=true" ;;
+    "") ;;
+    *) die "night takes --shadow-late or --fault-in-pass" ;;
+  esac
   app_up || cmd_up
   local out
   out="$(curl -sS -X POST "$APP_URL/runs?night=$night$late")" || die "the app didn't answer"
@@ -187,7 +192,7 @@ cmd_night() {
     def short: if . == null then "nothing" else sub(".*\\?id="; "") end;
     "Night \(.night): live \(.dataset | short) by \(.outcome | sub("pkg:outcome/"; ""))"
     + (if .shadow then ", shadow \(.shadow.dataset | short) by \(.shadow.outcome | sub("pkg:outcome/"; ""))"
-         + (if $late != "" then ", its run started late, at 07:15" else "" end)
+         + (if ($late | contains("shadow-starts")) then ", its run started late, at 07:15" else "" end)
          + (if .shadow.report == .report then ": the same report" else ": a different report" end)
        else "" end) + "."' <<<"$out"
 }
@@ -235,10 +240,109 @@ cmd_deliveries() {
     | fold -s -w 110 | sed 's/ *$//'
   echo
   jq -r 'select(.trial) | .trial |
-    "The recipe on trial, \(.recipe | sub("pkg:outcome/"; "")), met its expectation \(.metInARow) night\(if .metInARow == 1 then "" else "s" end) in a row, of \(.needed) needed"
-    + (if .ready then ": its happy path is \(.happy | join(", ")), to propose publishing it." else "." end)' <<<"$out" \
+    "The recipe \(if .role == "trial" then "on trial" else "held as the fallback" end), \(.recipe | sub("pkg:outcome/"; "")), met its expectation \(.metInARow) night\(if .metInARow == 1 then "" else "s" end) in a row, of \(.needed) needed"
+    + (if .ready and .role == "trial" then ": its happy path is \(.happy | join(", ")), to propose publishing it." else "." end)' <<<"$out" \
     | fold -s -w 110 | sed 's/ *$//'
   jq -r '.shows[] | "The \(.environment) name shows \(.dataset) (night \(.night))."' <<<"$out"
+}
+
+# What the report's location holds, live and shadow, and every recipe for the report.
+cmd_inventory() {
+  need jq
+  app_up || cmd_up
+  local out
+  out="$(curl -sS "$APP_URL/inventory")" || die "the app didn't answer"
+  say "What $(jq -r '.location' <<<"$out") holds"
+  echo
+  jq -r '
+    (["name", "shows", "hash", "made by", "landed", "night", "quality"] | @tsv),
+    (.names[] | [ .environment, (.dataset | sub(".*\\?id="; "")), .hash[0:12], (.recipe | sub("pkg:outcome/"; "")),
+                  (.landed[11:16]), "\(.night), \(.state)", (.facts | join(", ")) ] | @tsv)
+  ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  echo
+  echo "The recipes for the report:"
+  echo
+  jq -r '.recipes[] | [ (.recipe | sub("pkg:outcome/"; "")), .catalogue, .role ] | @tsv' <<<"$out" \
+    | column -t -s $'\t' | sed 's/^/  /'
+  jq -r '.recipes[] | select(.withdrawn) | "\n\(.recipe | sub("pkg:outcome/"; "")) was withdrawn: \(.withdrawn)"' <<<"$out" \
+    | fold -s -w 110 | sed 's/ *$//'
+}
+
+# What the governor proposes now, with its evidence and the changes approving it makes.
+cmd_propose() {
+  need jq
+  app_up || cmd_up
+  local out
+  out="$(curl -sS "$APP_URL/proposals")" || die "the app didn't answer"
+  if [[ "$(jq 'length' <<<"$out")" == "0" ]]; then
+    echo "The governor proposes nothing now."
+    return
+  fi
+  jq -r '.[] |
+    "\nProposal \(.id): \(.kind) \(.recipe | sub("pkg:outcome/"; ""))\n\(.why)\n\nEvidence:\n"
+    + (.evidence | map("  - " + .) | join("\n"))
+    + "\n\nApproving it changes the catalogue:\n"
+    + (.changes | map("  - \(.catalogue): \(.entry | sub("pkg:outcome/"; "")), \(.aspects | keys | join(" and ")): \(.note)") | join("\n"))
+    + (if (.moves | length) > 0 then "\n\nand moves the names, rebuilding nothing:\n"
+       + (.moves | map("  - \(.environment) shows \(.dataset | sub(".*\\?id="; "")) (was \(.from | sub(".*\\?id="; "")))") | join("\n"))
+       else "" end)
+    + "\n\nApprove with: ./demo approve \(.id)"' <<<"$out" | fold -s -w 110 | sed 's/ *$//'
+}
+
+show_decision() {
+  jq -r '
+    "\(.at[0:19] | sub("T"; " ")) \(.by): \(.kind) \(.recipe | sub("pkg:outcome/"; "")). \(.why)"
+    + (if (.evidence | length) > 0 then "\n  Evidence: " + (.evidence | join("; ")) + "." else "" end)
+    + "\n" + (.changes | map("  Changed: " + .) | join("\n"))
+    + (if (.moves | length) > 0 then "\n" + (.moves | map("  Moved: \(.environment) now shows \(.dataset | sub(".*\\?id="; "")) (was \(.from | sub(".*\\?id="; "")))") | join("\n")) else "" end)
+    + "\n  Rebuilt: \(.rebuilt)."' | fold -s -w 110 | sed 's/ *$//'
+}
+
+# Approves a proposal; DEMO_APPROVER names who approves (default: you).
+cmd_approve() {
+  need jq
+  local id="${1:-}"
+  [[ -n "$id" ]] || die "approve which proposal? ./demo propose lists them"
+  app_up || cmd_up
+  local out
+  out="$(curl -sS -X POST "$APP_URL/proposals/$id/approve?by=${DEMO_APPROVER:-you}")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  say "Approved"
+  show_decision <<<"$out"
+}
+
+# Falls back to the recipe held in shadow: no proposal needed, recorded with who did it and why.
+cmd_fallback() {
+  need jq
+  local why="${1:-}"
+  app_up || cmd_up
+  local out
+  out="$(curl -sS -X POST -G "$APP_URL/fallback" --data-urlencode "by=${DEMO_APPROVER:-you}" \
+    --data-urlencode "why=$why")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  say "Fallen back"
+  show_decision <<<"$out"
+}
+
+# Every decision recorded, oldest first.
+cmd_decisions() {
+  need jq
+  app_up || cmd_up
+  local out
+  out="$(curl -sS "$APP_URL/decisions")" || die "the app didn't answer"
+  if [[ "$(jq 'length' <<<"$out")" == "0" ]]; then
+    echo "No decisions yet."
+    return
+  fi
+  say "Decisions"
+  jq -c '.[]' <<<"$out" | while read -r d; do
+    echo
+    show_decision <<<"$d"
+  done
 }
 
 # Reads the report's recipe against its steps' contracts, and names each check that adds nothing.
@@ -360,9 +464,16 @@ Usage: ./demo <command>
   runs          every run recorded since up
   shadow        put the planner's recipe on trial: added to the workshop, then widened to shadow by hand, to
                 run beside the published recipe every night and deliver to the shadow name
-  night [night] [--shadow-late]  run one night, the recipe on trial beside the published one; --shadow-late
-                takes the trial's run to start at 07:15, after its deadline (2026-12-12 is a spare night for it)
+  night [night] [--shadow-late|--fault-in-pass]  run one night, the recipe in shadow beside the published one;
+                --shadow-late takes the shadow's run to start at 07:15, after its deadline; --fault-in-pass forces
+                a fault in the fused pass, which loses its last order (2026-12-12 and 13 are spare nights)
   week          shadow, then a week of sample nights (2026-12-04 to 2026-12-10), then deliveries
+  inventory     what the report's location holds, live and shadow, and every recipe for the report
+  propose       what the governor proposes: publishing a trial that met its expectation, or withdrawing one
+                whose report was wrong, with the evidence and the changes approving it makes
+  approve <id>  approve a proposal (DEMO_APPROVER names who; default you)
+  fallback [why]  fall back to the recipe held in shadow, at once; no proposal needed, recorded with who
+  decisions     every decision recorded
   deliveries [--at <time>]  each night's deliveries, live and shadow, judged against their expectations at a
                 time (default now, or the latest delivery), and what the names show
   down          stop the app and remove what it wrote (.run/)
@@ -383,6 +494,11 @@ case "$cmd" in
   night) cmd_night "$@" ;;
   week)  cmd_week ;;
   deliveries) cmd_deliveries "$@" ;;
+  inventory) cmd_inventory ;;
+  propose) cmd_propose ;;
+  approve) cmd_approve "$@" ;;
+  fallback) cmd_fallback "$@" ;;
+  decisions) cmd_decisions ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;
   *) usage; exit 1 ;;
