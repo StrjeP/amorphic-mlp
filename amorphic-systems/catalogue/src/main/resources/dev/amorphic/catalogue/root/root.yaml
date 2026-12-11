@@ -97,3 +97,18 @@ changes:
     aspects:
       about: { schema: pkg:schema/catalogue-location-about@1.0 }
       lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+  # An outcome version can say where it is meant to differ from the one it replaces, as a fix does: in words, the
+  # columns, and a rule over input rows when one can be written; rows a person signed off are kept with it (data
+  # pipeline demo, slice 9).
+  - entry: pkg:schema/catalogue-differs@1.0
+    content: { file: schemas/catalogue-differs-1.0.json }
+  - entry: pkg:model/outcome@1.4
+    aspects:
+      about: { schema: pkg:schema/catalogue-outcome-about@1.0 }
+      recipe: { schema: pkg:schema/catalogue-recipe@1.0 }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      plan: { schema: pkg:schema/catalogue-plan@1.0 }
+      expectation: { schema: pkg:schema/catalogue-expectation@1.0 }
+      delivers: { schema: pkg:schema/catalogue-delivers@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      differs: { schema: pkg:schema/catalogue-differs@1.0 }

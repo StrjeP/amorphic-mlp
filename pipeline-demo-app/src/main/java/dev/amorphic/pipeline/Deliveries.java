@@ -10,7 +10,9 @@ import dev.amorphic.delivery.Delivery;
 import dev.amorphic.delivery.DeliveryLog;
 import dev.amorphic.envelope.Quality;
 import dev.amorphic.expectation.Action;
+import dev.amorphic.expectation.Differs;
 import dev.amorphic.expectation.Expectation;
+import dev.amorphic.pipeline.data.Table;
 import dev.amorphic.expectation.Fallback;
 import dev.amorphic.pipeline.data.DatasetStore;
 import java.time.Instant;
@@ -97,8 +99,24 @@ public final class Deliveries {
     public record Side(String recipe, String dataset, String hash, String stored, Instant at, String state,
             List<String> actions, List<String> reasons) {}
 
-    /** How the shadow's report compares with live's: the same report (equal hashes), the rows that differ, and facts. */
-    public record Match(boolean sameReport, int rowsOnlyLive, int rowsOnlyShadow, boolean factsMatch) {}
+    /**
+     * How the shadow's report compares with live's: the same report (equal hashes), the rows that differ, and facts.
+     * Where the newer of the two recipes says where it is meant to differ ({@code differs}), each differing row is
+     * sorted by it ({@code rows}, {@link Differs#classify}); otherwise {@code rows} is null. {@code summary} says it in
+     * a line.
+     */
+    public record Match(boolean sameReport, int rowsOnlyLive, int rowsOnlyShadow, boolean factsMatch, String newer,
+            List<Differs.Row> rows, String summary) {
+
+        long count(Differs.Kind kind) {
+            return rows == null ? 0 : rows.stream().filter(r -> r.kind() == kind).count();
+        }
+
+        /** Whether the reports differ only as the newer recipe declares: rows expected or signed off. */
+        public boolean asDeclared() {
+            return rows != null && count(Differs.Kind.TO_SIGN_OFF) == 0 && count(Differs.Kind.UNEXPLAINED) == 0;
+        }
+    }
 
     public record Night(String night, Side live, Side shadow, Match match) {}
 
@@ -127,6 +145,9 @@ public final class Deliveries {
         Address serving = servingRecipe();
         Expectation live = expectation(serving);
         Expectation trial = trialRecipe == null ? null : expectation(trialRecipe);
+        String firstTrialNight = trialRecipe == null ? null : all.stream()
+                .filter(d -> d.environment().equals(Delivery.SHADOW) && trialRecipe.equals(d.recipe()))
+                .map(Delivery::cycle).min(Comparator.naturalOrder()).orElse(null);
         List<Night> out = new ArrayList<>();
         for (String night : nights) {
             Optional<Delivery> l = location == null ? Optional.empty() : log.of(location, Delivery.LIVE, night);
@@ -137,7 +158,9 @@ public final class Deliveries {
             // A fallback that didn't run on a night it is no longer held for has nothing to be judged by.
             boolean fallback = trialRecipe != null && serving != null
                     && serving.version().orElseThrow().isNewerThan(trialRecipe.version().orElseThrow());
-            Side shadowSide = (trial == null || fallback) && s.isEmpty() ? null
+            // Nor does a recipe on trial on a night before its trial began.
+            boolean beforeTrial = s.isEmpty() && (firstTrialNight == null || night.compareTo(firstTrialNight) < 0);
+            Side shadowSide = (trial == null || fallback || beforeTrial) && s.isEmpty() ? null
                     : side(trial != null ? trial : live, night, s.orElse(null), now, match);
             out.add(new Night(night, liveSide, shadowSide, match));
         }
@@ -167,7 +190,26 @@ public final class Deliveries {
         Expectation.State state = v.state();
         List<Action> actions = v.actions();
         List<String> reasons = new ArrayList<>(v.reasons());
-        if (match != null && v.met()) {
+        if (match != null && v.met() && match.rows() != null) {
+            if (match.count(Differs.Kind.UNEXPLAINED) > 0) {
+                reasons.add(match.summary());
+                state = Expectation.State.BREACHED;
+                actions = expectation.unhappy();
+                reasons.remove(0);
+            } else if (match.count(Differs.Kind.TO_SIGN_OFF) > 0) {
+                reasons.add(match.summary());
+                reasons.remove(0);
+                return new Side(arrived.recipe().toString(), arrived.dataset().id().toString(), arrived.dataset().hash(),
+                        arrived.dataset().stored(), arrived.at(), HELD, List.of(), reasons);
+            } else {
+                reasons.add(match.summary());
+            }
+            if (!match.factsMatch()) {
+                reasons.add("its quality facts don't match live's");
+                state = Expectation.State.BREACHED;
+                actions = expectation.unhappy();
+            }
+        } else if (match != null && v.met()) {
             if (!match.sameReport()) {
                 reasons.add("its report differs from live's: " + match.rowsOnlyShadow() + " row(s) only in the shadow, "
                         + match.rowsOnlyLive() + " only in live");
@@ -188,17 +230,112 @@ public final class Deliveries {
                 actions.stream().map(Action::word).toList(), reasons);
     }
 
-    /** Same hash, same report; only a mismatch is compared row by row. */
+    /** A night held for a person: rows the newer recipe says may differ, which its rule doesn't account for. */
+    static final String HELD = "held";
+
+    /** The columns a report row is known by. */
+    static final List<String> REPORT_KEY = List.of("day", "region");
+
+    /**
+     * Same hash, same report; only a mismatch is compared row by row, and sorted by the newer recipe's {@code differs}
+     * where it has one.
+     */
     private Match match(Expectation expectation, Delivery live, Delivery shadow) {
         boolean facts = expectation == null || expectation.factsMatch(live.quality(), shadow.quality());
         if (live.dataset().sameContent(shadow.dataset())) {
-            return new Match(true, 0, 0, facts);
+            return new Match(true, 0, 0, facts, null, null, "the same report");
         }
-        Set<List<String>> l = new HashSet<>(store.read(live.dataset().stored()).table().rows());
-        Set<List<String>> s = new HashSet<>(store.read(shadow.dataset().stored()).table().rows());
+        Table liveTable = store.read(live.dataset().stored()).table();
+        Table shadowTable = store.read(shadow.dataset().stored()).table();
+        Set<List<String>> l = new HashSet<>(liveTable.rows());
+        Set<List<String>> s = new HashSet<>(shadowTable.rows());
         int onlyLive = (int) l.stream().filter(r -> !s.contains(r)).count();
         int onlyShadow = (int) s.stream().filter(r -> !l.contains(r)).count();
-        return new Match(false, onlyLive, onlyShadow, facts);
+        boolean liveNewer = live.recipe() != null && shadow.recipe() != null
+                && live.recipe().version().orElseThrow().isNewerThan(shadow.recipe().version().orElseThrow());
+        Address newer = liveNewer ? live.recipe() : shadow.recipe();
+        Differs differs = newer == null ? null : differs(newer);
+        if (differs == null) {
+            return new Match(false, onlyLive, onlyShadow, facts, null, null,
+                    (onlyLive + onlyShadow) + " rows differing");
+        }
+        Table older = liveNewer ? shadowTable : liveTable;
+        Table newerTable = liveNewer ? liveTable : shadowTable;
+        List<Differs.Row> rows = differs.classify(live.cycle(), REPORT_KEY, maps(older), maps(newerTable),
+                accounted(live.cycle(), differs));
+        List<String> parts = new ArrayList<>();
+        for (Differs.Kind kind : Differs.Kind.values()) {
+            long n = rows.stream().filter(r -> r.kind() == kind).count();
+            if (n > 0) {
+                parts.add(n + (n == 1 ? " row " : " rows ") + switch (kind) {
+                    case EXPECTED -> "expected (" + differs.rule() + " accounts for "
+                            + (n == 1 ? "it" : "them") + ")";
+                    case SIGNED_OFF -> "signed off by hand";
+                    case TO_SIGN_OFF -> "the rule doesn't account for: to sign off";
+                    case UNEXPLAINED -> "differing where " + newer.version().orElseThrow() + " doesn't say it differs";
+                });
+            }
+        }
+        return new Match(false, onlyLive, onlyShadow, facts, newer.toString(), rows,
+                (rows.stream().allMatch(r -> r.kind() == Differs.Kind.EXPECTED || r.kind() == Differs.Kind.SIGNED_OFF)
+                        ? "differs as declared: " : "differs: ") + String.join(", ", parts));
+    }
+
+    private static List<java.util.Map<String, String>> maps(Table t) {
+        return t.rows().stream().map(r -> {
+            java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+            for (int i = 0; i < t.columns().size(); i++) {
+                m.put(t.columns().get(i), r.get(i));
+            }
+            return m;
+        }).toList();
+    }
+
+    /**
+     * What the rule's rows account for in the night's report, region by region: each order the rule selects, from the
+     * night's orders as Intake staged them, once per order, was counted as a sale and is now subtracted, so it moves
+     * its region's sales by twice its amount, down. This is the report's knowledge of how its rows make its figures.
+     */
+    private java.util.Map<String, java.util.Map<String, java.math.BigDecimal>> accounted(String night, Differs differs) {
+        java.util.Map<String, java.util.Map<String, java.math.BigDecimal>> out = new java.util.HashMap<>();
+        if (differs.rule() == null || !differs.columns().contains("sales")) {
+            return out;
+        }
+        Table orders;
+        try {
+            orders = store.read("staging/intake/" + night + "/orders.csv").table();
+        } catch (RuntimeException e) {
+            return out;
+        }
+        Table customers = store.reference("customers.csv");
+        java.util.Map<String, String> regions = new java.util.HashMap<>();
+        customers.rows().forEach(r -> regions.put(r.get(customers.column("customer_id")),
+                r.get(customers.column("region"))));
+        Set<String> seen = new HashSet<>();
+        for (java.util.Map<String, String> order : maps(orders)) {
+            if (!seen.add(order.get("order_id")) || !differs.selects(order)) {
+                continue;
+            }
+            String key = night + ", " + regions.getOrDefault(order.get("customer_id"), "Unknown");
+            out.computeIfAbsent(key, k -> new java.util.HashMap<>()).merge("sales",
+                    new java.math.BigDecimal(order.get("amount")).multiply(java.math.BigDecimal.valueOf(-2)),
+                    java.math.BigDecimal::add);
+        }
+        return out;
+    }
+
+    /** Where {@code recipe} says it is meant to differ: its own entry's {@code differs}, the published one's last. */
+    Differs differs(Address recipe) {
+        return entries(true).filter(e -> e.address().equals(recipe)).filter(e -> e.aspects().containsKey("differs"))
+                .map(e -> Differs.read(e.aspects().get("differs").body())).reduce((a, b) -> b).orElse(null);
+    }
+
+    /** The owner of the report's location: who signs off its rows, and who corrects its history. */
+    String locationOwner() {
+        Address location = location();
+        return entries().filter(e -> e.address().equals(location)).filter(e -> e.aspects().containsKey("about"))
+                .map(e -> e.aspects().get("about").body().path("owner").asText(null)).filter(o -> o != null)
+                .findFirst().orElse(null);
     }
 
     private static Trial trial(Address recipe, Address serving, Expectation expectation, List<Night> nights) {
@@ -418,6 +555,15 @@ public final class Deliveries {
     private Stream<Entry> entries() {
         CatalogueCopy w = workshop.get();
         return Stream.concat(published.get().entries().stream(), w == null ? Stream.empty() : w.entries().stream());
+    }
+
+    /** Every entry, the workshop's first when {@code workshopFirst}, so the published word comes last. */
+    private Stream<Entry> entries(boolean workshopFirst) {
+        if (!workshopFirst) {
+            return entries();
+        }
+        CatalogueCopy w = workshop.get();
+        return Stream.concat(w == null ? Stream.empty() : w.entries().stream(), published.get().entries().stream());
     }
 
     private static boolean isReport(Address a) {

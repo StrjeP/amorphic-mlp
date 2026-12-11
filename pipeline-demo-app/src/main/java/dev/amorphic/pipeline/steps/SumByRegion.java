@@ -16,16 +16,24 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
-/** Reporting: sums the night's sales by region and publishes the daily sales report. In a pass, it ends it. */
+/**
+ * Reporting: sums the night's sales by region and publishes the daily sales report. In a pass, it ends it.
+ *
+ * <p>Version 1.0 has a bug, found once the tills began sending refunds in the same files (2027): it counts a refund as
+ * a sale. Version 1.1 subtracts it, and reads any of {@code true}, {@code yes} or {@code y} as a refund, since some
+ * tills write it that way. Both count a refund as an order.
+ */
 final class SumByRegion extends TeamStep implements Fusible {
 
     static final Address REPORT = Address.parse("pkg:schema/daily-sales-report@1.0");
 
     private final java.util.concurrent.atomic.AtomicBoolean fault;
+    private final boolean subtractsRefunds;
 
-    SumByRegion(DatasetStore store, java.util.concurrent.atomic.AtomicBoolean fault) {
+    SumByRegion(DatasetStore store, java.util.concurrent.atomic.AtomicBoolean fault, boolean subtractsRefunds) {
         super(store);
         this.fault = fault;
+        this.subtractsRefunds = subtractsRefunds;
     }
 
     @Override
@@ -41,8 +49,9 @@ final class SumByRegion extends TeamStep implements Fusible {
         Table in = read.table();
         int region = in.column("region");
         int amount = in.column("amount");
+        int refund = in.columns().indexOf("refund");
         Sums sums = new Sums();
-        in.rows().forEach(r -> sums.add(r.get(region), r.get(amount)));
+        in.rows().forEach(r -> sums.add(r.get(region), r.get(amount), refund < 0 ? null : r.get(refund)));
         List<List<String>> rows = sums.rows(night);
         Table table = Table.of(COLUMNS, rows);
         String report = report(night, table);
@@ -63,12 +72,15 @@ final class SumByRegion extends TeamStep implements Fusible {
     }
 
     /** Sales and orders by region, as the rows go by. */
-    private static final class Sums {
+    private final class Sums {
         final Map<String, BigDecimal> sales = new TreeMap<>();
         final Map<String, Integer> orders = new TreeMap<>();
 
-        void add(String region, String amount) {
-            sales.merge(region, new BigDecimal(amount), BigDecimal::add);
+        void add(String region, String amount, String refund) {
+            BigDecimal paid = new BigDecimal(amount);
+            boolean refunded = refund != null && java.util.Set.of("true", "yes", "y")
+                    .contains(refund.strip().toLowerCase(java.util.Locale.ROOT));
+            sales.merge(region, subtractsRefunds && refunded ? paid.negate() : paid, BigDecimal::add);
             orders.merge(region, 1, Integer::sum);
         }
 
@@ -105,7 +117,11 @@ final class SumByRegion extends TeamStep implements Fusible {
                 if (fault.get() && !passed.isEmpty()) {
                     passed = passed.subList(0, passed.size() - 1); // the forced fault: the pass's last order is lost
                 }
-                passed.forEach(r -> sums.add(((Row) r).get("region"), ((Row) r).get("amount")));
+                passed.forEach(r -> {
+                    Row row = (Row) r;
+                    sums.add(row.get("region"), row.get("amount"),
+                            row.columns().contains("refund") ? row.get("refund") : null);
+                });
                 List<List<String>> out = sums.rows(night);
                 Table table = Table.of(COLUMNS, out);
                 report = report(night, table);

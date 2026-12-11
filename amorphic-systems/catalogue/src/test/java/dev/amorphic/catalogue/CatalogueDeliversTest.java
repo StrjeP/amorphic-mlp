@@ -102,6 +102,22 @@ class CatalogueDeliversTest {
     }
 
     @Test
+    void aVersionSaysWhereItIsMeantToDiffer() throws IOException {
+        CatalogueCopy copy = read(TABLE_ENTRY + """
+                  - entry: pkg:outcome/dinner@1.1
+                    differs: { description: "Tap water is free.", columns: [total], rule: "drink = tap" }
+                """);
+
+        Entry dinner = copy.entries().stream().filter(e -> e.address().toString().equals("pkg:outcome/dinner@1.1"))
+                .findFirst().orElseThrow();
+        assertThat(dinner.aspects().get("differs").body().path("rule").asText()).isEqualTo("drink = tap");
+        assertThatThrownBy(() -> read("""
+                  - entry: pkg:outcome/dinner@1.1
+                    differs: { columns: [total] }
+                """)).hasMessageContaining("differs");
+    }
+
+    @Test
     void anExpectationKeepsToItsSchema() {
         assertThatThrownBy(() -> read(TABLE_ENTRY + """
                   - entry: pkg:outcome/dinner@1.0

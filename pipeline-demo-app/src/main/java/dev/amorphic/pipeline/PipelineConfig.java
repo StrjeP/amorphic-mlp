@@ -62,7 +62,8 @@ class PipelineConfig {
             }
             Files.copy(env.resolve("catalogue.yaml"), file);
         }
-        return new FileCatalogue(file, CATALOGUE).writers(java.util.Set.of(Governance.GOVERNOR))
+        // The governor, and Reporting, who publishes its fix's step (slice 9).
+        return new FileCatalogue(file, CATALOGUE).writers(java.util.Set.of(Governance.GOVERNOR, Fixes.REPORTING))
                 .start(java.time.Duration.ofSeconds(1));
     }
 
@@ -84,7 +85,8 @@ class PipelineConfig {
                         about: { description: "Recipes on their way in: tried in shadow before they are published." }
                     """);
         }
-        return new FileCatalogue(file, WORKSHOP).writers(java.util.Set.of(PlanRecipe.PLANNER, "governor"))
+        return new FileCatalogue(file, WORKSHOP).writers(java.util.Set.of(PlanRecipe.PLANNER, "governor",
+                Fixes.REPORTING))
                 .start(java.time.Duration.ofSeconds(1));
     }
 
@@ -168,6 +170,11 @@ class PipelineConfig {
             @Value("${pipeline.records}") Path records) {
         return new Governance(published, workshop, deliveries, log, records.resolve("decisions.jsonl"),
                 Clock.systemUTC());
+    }
+
+    @Bean
+    Fixes fixes(FileCatalogue published, FileCatalogue workshop, Deliveries deliveries) {
+        return new Fixes(published, workshop, deliveries);
     }
 
     @Bean

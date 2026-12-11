@@ -31,10 +31,12 @@ class RunController {
     private final FileCatalogue published;
     private final Governance governance;
     private final dev.amorphic.pipeline.steps.TeamSteps steps;
+    private final Fixes fixes;
 
     RunController(NightlyRuns runs, Explanation explanation, Planning planning, Evidence evidence,
             Deliveries deliveries, FileCatalogue workshop, FileCatalogue published, Governance governance,
-            dev.amorphic.pipeline.steps.TeamSteps steps) {
+            dev.amorphic.pipeline.steps.TeamSteps steps, Fixes fixes) {
+        this.fixes = fixes;
         this.published = published;
         this.governance = governance;
         this.steps = steps;
@@ -83,6 +85,26 @@ class RunController {
         Governance.Outcome o = governance.fallBack(by, why);
         return o.refused() == null ? ResponseEntity.ok(o.decisions())
                 : ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", o.refused()));
+    }
+
+    /** Adds Reporting's refund fix: its step's new version, and the outcome's, on trial in shadow (slice 9). */
+    @PostMapping("/fixes/refunds")
+    Fixes.Added fixRefunds() {
+        return fixes.refunds();
+    }
+
+    /** Rebuilds a past night's report with the recipe serving, into shadow, to be compared (slice 9). */
+    @PostMapping("/replays")
+    NightlyRuns.RunRecord replay(@RequestParam String night) {
+        workshop.check();
+        published.check();
+        return runs.replay(night);
+    }
+
+    /** The regression cases: rows that differed on purpose, signed off or corrected (slice 9). */
+    @GetMapping("/regressions")
+    List<Map<String, Object>> regressions() {
+        return governance.regressions();
     }
 
     /** Every decision recorded. */

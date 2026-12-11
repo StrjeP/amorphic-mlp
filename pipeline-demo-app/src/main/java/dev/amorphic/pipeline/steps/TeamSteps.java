@@ -21,8 +21,9 @@ import java.util.Optional;
  * team's step as its own service and fold them in first, as the pricing tour's act 2 does; the demo starts after.
  *
  * <p>Also the composer's router: every step is served by the first local capability its address matches (where two
- * versions of a name run, the higher is listed first, so a step that names no version gets it). There is one
- * routing generation, since nothing moves yet.
+ * majors of a name run, the higher is listed first, so a step that names no version gets it; a fix is listed after
+ * the version it fixes, so only a recipe asking for it exactly gets it). There is one routing generation, since
+ * nothing moves yet.
  */
 public final class TeamSteps implements Router {
 
@@ -53,7 +54,9 @@ public final class TeamSteps implements Router {
         handlers.put("enrichment-join-customers@1.0", new JoinCustomers(store));
         handlers.put("reporting-check-fields@1.0", new CheckFields(store));
         handlers.put("reporting-check-duplicates@1.0", new CheckDuplicates(store));
-        handlers.put("reporting-sum-by-region@1.0", new SumByRegion(store, faultInPass));
+        handlers.put("reporting-sum-by-region@1.0", new SumByRegion(store, faultInPass, false));
+        // The refund fix (slice 9) is listed after the version it fixes: only a recipe that asks for it exactly gets it.
+        handlers.put("reporting-sum-by-region@1.1", new SumByRegion(store, faultInPass, true));
         this.locals = handlers.entrySet().stream().map(e -> local(self, e.getKey(), e.getValue())).toList();
     }
 
