@@ -137,7 +137,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 **The clash.** Small. "Action" is the planner's view of a version, which is fair, but the prose sometimes says action where it means capability.
 
-**Suggestion.** Keep all three, as they are: a capability is what can be done, a step is its place in a recipe, and action stays inside the planner.
+**Decided, 11 December 2026: keep all three;** action stays inside the planner, and prose elsewhere says capability or step. As suggested: keep all three, as they are: a capability is what can be done, a step is its place in a recipe, and action stays inside the planner.
 
 ## 10. Aspect
 
@@ -149,7 +149,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 **The clash.** None in meaning: both are a named part with a schema and a body. But topologies have no aspects today, so decision 8 adds a third place.
 
-**Suggestion.** Keep **aspect** to mean exactly that, wherever it is. Then decide whether a topology's roles gain aspects, or the topology names the instance and the instance's own entry holds the prompt. With §5, the second is enough: the topology already names the instance.
+**Decided, 11 December 2026.** **Aspect** keeps its one meaning, and topologies gain no aspects: each role names the instance that answered, and the instance's own record holds the prompt (§5). As suggested: keep **aspect** to mean exactly that, wherever it is. Then decide whether a topology's roles gain aspects, or the topology names the instance and the instance's own entry holds the prompt. With §5, the second is enough: the topology already names the instance.
 
 ## 11. Smaller ones
 
