@@ -41,7 +41,7 @@ class AdminControllerTest {
         mvc.perform(get("/admin/address-table"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.generation").value(1))
-                .andExpect(jsonPath("$.table.capabilities.pricing-calc.champion.address")
+                .andExpect(jsonPath("$.table.capabilities.pricing-calc.serve.address")
                         .value("pkg:amorphic/pricing-calc@1.0?lang=python"));
     }
 

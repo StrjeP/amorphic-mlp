@@ -120,7 +120,7 @@ class CatalogueRoutingTest {
 
     String table(String catalogue) throws Exception {
         return Files.readString(Path.of("../amorphic-demo-env/addresses/stage-4.yaml"))
-                + "  catalogue:\n    champion:\n      address: " + Tooling.CATALOGUE_ADDRESS + "\n      binding: "
+                + "  catalogue:\n    serve:\n      address: " + Tooling.CATALOGUE_ADDRESS + "\n      binding: "
                 + catalogue + "\n";
     }
 

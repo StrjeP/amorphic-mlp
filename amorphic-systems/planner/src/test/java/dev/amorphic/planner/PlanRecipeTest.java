@@ -132,7 +132,7 @@ class PlanRecipeTest {
                 Address at = served.containsKey(name) ? Address.parse(served.get(name)) : step.planned();
                 Router.Leg shadow = shadows.containsKey(name)
                         ? leg("shadow", Address.parse(shadows.get(name)), kitchen.get(name)) : null;
-                return new Router.Route(leg("champion", at, kitchen.get(name)), shadow);
+                return new Router.Route(leg("serve", at, kitchen.get(name)), shadow);
             }
         };
     }
@@ -198,7 +198,7 @@ class PlanRecipeTest {
         var completed = run.completed().join();
         assertThat(completed.followedPlan()).isFalse();
         assertThat(completed.departures()).containsExactly(new Run.Departure("bake",
-                Address.parse("pkg:amorphic/bake@1.0"), Address.parse("pkg:amorphic/bake@1.1"), "champion"));
+                Address.parse("pkg:amorphic/bake@1.0"), Address.parse("pkg:amorphic/bake@1.1"), "serve"));
     }
 
     @Test

@@ -104,7 +104,7 @@ class PricingRoutesTest {
     }
 
     @Test
-    void championOnlyServesAndRecordsNoComparison() {
+    void servingOnlyServesAndRecordsNoComparison() {
         var r = quote(outcomes(new AddressTable.Capability(role(PY, "even"), null, null), 0.5), "r1", "10.02");
         assertThat(r.result().path("amount").asText()).isEqualTo("12.52");
         assertThat(servedBy(r)).isEqualTo(PY);
@@ -138,7 +138,7 @@ class PricingRoutesTest {
     }
 
     @Test
-    void canaryServesItsShareAndIsComparedWithTheChampion() {
+    void canaryServesItsShareAndIsComparedWithTheServing() {
         var cap = new AddressTable.Capability(role(PY, "even"), null, canary(JAVA, "up", 10));
 
         var canaryCall = quote(outcomes(cap, 0.05), "r1", "10.02");
@@ -147,8 +147,8 @@ class PricingRoutesTest {
         assertThat(comparisons().get(0)).containsEntry("served", JAVA).containsEntry("shadow", PY)
                 .containsEntry("mismatches", 1L);
 
-        var championCall = quote(outcomes(cap, 0.50), "r2", "10.02");
-        assertThat(servedBy(championCall)).isEqualTo(PY);
+        var servingCall = quote(outcomes(cap, 0.50), "r2", "10.02");
+        assertThat(servedBy(servingCall)).isEqualTo(PY);
     }
 
     @Test
@@ -200,7 +200,7 @@ class PricingRoutesTest {
         var t = all.get(0);
         assertThat(t.caller()).isEqualTo(APP);
         assertThat(t.roles()).extracting(r -> r.step() + " " + r.role() + " " + r.instance().identity() + " " + r.handle())
-                .containsExactly("convert champion py-1 py", "convert shadow java-1 java");
+                .containsExactly("convert serve py-1 py", "convert shadow java-1 java");
         assertThat(t.roles().get(0).requested()).isEqualTo(Address.parse("pkg:amorphic/pricing-calc"));
         var calls = log.calls(t.address());
         assertThat(calls).hasSize(4); // each quote's outcome request and its one convert call
@@ -273,8 +273,8 @@ class PricingRoutesTest {
 
         var t = log.topologies(Address.parse("pkg:topology/account-value")).get(0);
         assertThat(t.roles()).extracting(r -> r.step() + " " + r.role() + " " + r.instance().identity())
-                .containsExactly("positions champion demo-app-dev/positions", "convert champion py-1",
-                        "convert shadow java-1", "total champion demo-app-dev/sum");
+                .containsExactly("positions serve demo-app-dev/positions", "convert serve py-1",
+                        "convert shadow java-1", "total serve demo-app-dev/sum");
     }
 
     @Test

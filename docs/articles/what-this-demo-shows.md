@@ -31,7 +31,7 @@ The demo tells this as three goals, one after another. Each is reached in small 
 
 The third goal is where this is heading. The first two move code to where it runs best. The third changes how the work is done, from a goal and the contracts available, with no one drawing the new design. The planner is the part of this work with the most room to grow.
 
-For the build itself, see the [plan](../amorphic-mlp-plan.md), the [story of the stages](../story.md), the [step-by-step guide](../guide.md) and the [demo walkthrough](../../amorphic-demo-env/README.md).
+For the build itself, see the [plan](../amorphic-mlp-plan.md), the [story of the steps](../story.md), the [step-by-step guide](../guide.md) and the [demo walkthrough](../../amorphic-demo-env/README.md).
 
 ## Beyond the demo
 
@@ -43,55 +43,55 @@ We don't dictate the shape. Demand creates the shape.
 
 ## Storyboard
 
-Each panel shows one stage: what the app calls, which address serves the answer, and what is only compared. Blue marks what serves. Dashed marks what is shadowed or gone. A governor proposes each move from stage 1b onwards, and a person approves it.
+Each panel shows one step: what the app calls, which address serves the answer, and what is only compared. Blue marks what serves. Dashed marks what is shadowed or gone. A governor proposes each move from step 1b onwards, and a person approves it.
 
 ### Act 1 · Replace Python with Java: no downtime, no wrong answers
 
-#### Stage 0 · Baseline
+#### Step 0 · Baseline
 
-![Stage 0: the app depends on one external Python service](images/storyboard/stage-0-baseline.svg)
+![Step 0: the app depends on one external Python service](images/storyboard/stage-0-baseline.svg)
 
 The app calls one remote address, and Python serves every answer.
 
-#### Stage 1 · Shadow (Java 1.0)
+#### Step 1 · Shadow (Java 1.0)
 
-![Stage 1: Java 1.0 is shadowed and caught disagreeing on rounding](images/storyboard/stage-1-shadow.svg)
+![Step 1: Java 1.0 is shadowed and caught disagreeing on rounding](images/storyboard/stage-1-shadow.svg)
 
 Callers still get Python's answer, while every call is also sent to Java and compared, and the half-penny cases expose the rounding bug.
 
-#### Stage 1b · Shadow (Java 1.1)
+#### Step 1b · Shadow (Java 1.1)
 
-![Stage 1b: Java 1.1 earns evidence in shadow](images/storyboard/stage-1b-fix.svg)
+![Step 1b: Java 1.1 earns evidence in shadow](images/storyboard/stage-1b-fix.svg)
 
 The fix is a new address, `@1.1`, so its evidence starts from zero rather than inheriting the failure recorded against Java's `@1.0`. Python and Java share version numbers because they implement the same behaviour: the bug is two implementations of 1.0 disagreeing.
 
-#### Stage 2 · Canary
+#### Step 2 · Canary
 
-![Stage 2: Java serves a growing share while Python keeps checking it](images/storyboard/stage-2-canary.svg)
+![Step 2: Java serves a growing share while Python keeps checking it](images/storyboard/stage-2-canary.svg)
 
 The direction of serving flips for a share of calls, but every answer Java serves is still compared with Python's, so trust is extended in steps.
 
-#### Stages 3 and 3b · Promote, then deprecate Python
+#### Steps 3 and 3b · Promote, then deprecate Python
 
-![Stage 3b: Java takes over and Python is scaled to zero](images/storyboard/stage-3-deprecate.svg)
+![Step 3b: Java takes over and Python is scaled to zero](images/storyboard/stage-3-deprecate.svg)
 
-Java becomes the champion with Python as its shadow, and then Python is stopped. Deprecation is a routing change followed by a scaling change, and the app is not redeployed. Most migrations stop here.
+Java becomes the serving version with Python as its shadow, and then Python is stopped. Deprecation is a routing change followed by a scaling change, and the app is not redeployed. Most migrations stop here.
 
 ### Act 2 · Fold Java into the app: performance
 
-#### Stage 4a · The module comes inside, as a shadow
+#### Step 4a · The module comes inside, as a shadow
 
-![Stage 4a: the module is inside the app as a shadow, and the Java service still serves](images/storyboard/stage-4a-inside-shadow.svg)
+![Step 4a: the module is inside the app as a shadow, and the Java service still serves](images/storyboard/stage-4a-inside-shadow.svg)
 
-The Java pricing was built as a plain library, so the app is redeployed with it inside. This is the one move that needs a redeploy. The service still serves every customer, and the module inside answers every call in the background to be compared, as Java was against Python in stage 1.
+The Java pricing was built as a plain library, so the app is redeployed with it inside. This is the one move that needs a redeploy. The service still serves every customer, and the module inside answers every call in the background to be compared, as Java was against Python in step 1.
 
-#### Stages 4b and 4c · Canary, then champion
+#### Steps 4b and 4c · Canary, then serving
 
 The module inside the app serves a share of customers, first one in ten and then half, with the service checking every answer it gives. Then the roles flip: the module serves everyone, and the service checks it.
 
-#### Stage 4 · Fold-in
+#### Step 4 · Fold-in
 
-![Stage 4: folded in, same address, new shape](images/storyboard/stage-4-fold-in.svg)
+![Step 4: folded in, same address, new shape](images/storyboard/stage-4-fold-in.svg)
 
 With enough matched evidence behind the module, the Java service is retired. The call site and address are unchanged, but the binding is now local and the network hop has gone: a pricing call is now an ordinary method call.
 

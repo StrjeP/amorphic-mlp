@@ -2,6 +2,8 @@
 
 **Status: draft for discussion.** Decisions so far are under "Decided". Everything else is open until its "For discussion" item is settled. 16 November 2026.
 
+*A note on words, 11 December 2026:* this plan is a dated record and keeps the words of its time. The pricing story's **stages** are now **steps** (`./demo step <id>`), and the **champion** is now the **serving** version (`serve` in address tables); stage now means only visibility. See `docs/terminology.md`.
+
 ## Intention
 
 The MLP proved the story. A call site keeps working while what runs behind it changes shape, and it changes only on evidence. To get there quickly, the code was shaped around one capability, pricing-calc.

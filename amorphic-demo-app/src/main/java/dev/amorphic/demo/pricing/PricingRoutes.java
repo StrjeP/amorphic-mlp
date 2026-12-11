@@ -12,9 +12,9 @@ import org.slf4j.LoggerFactory;
  * pricing-calc's roles from one address table, made into routes for the composer.
  *
  * <ul>
- *   <li>champion: its answer is served.</li>
+ *   <li>serve: its answer is served.</li>
  *   <li>shadow: called in the background with the same request; compared, never returned.</li>
- *   <li>canary: serves {@code weight}% of runs; on those the champion is called in the background as the
+ *   <li>canary: serves {@code weight}% of runs; on those the serving version is called in the background as the
  *       comparison, so Java-served answers are still checked.</li>
  * </ul>
  *
@@ -36,14 +36,14 @@ public final class PricingRoutes {
         }
     }
 
-    private final Target champion;
+    private final Target serving;
     private final Target shadow;
     private final Target canary;
     private final int canaryWeight;
     private final DoubleSupplier random;
 
-    private PricingRoutes(Target champion, Target shadow, Target canary, int canaryWeight, DoubleSupplier random) {
-        this.champion = champion;
+    private PricingRoutes(Target serving, Target shadow, Target canary, int canaryWeight, DoubleSupplier random) {
+        this.serving = serving;
         this.shadow = shadow;
         this.canary = canary;
         this.canaryWeight = canaryWeight;
@@ -56,7 +56,7 @@ public final class PricingRoutes {
         if (capability.shadow() != null && capability.canary() != null) {
             throw new AddressTableException("a capability can have a shadow or a canary, not both");
         }
-        Target champion = target(capability.champion(), bindings);
+        Target serving = target(capability.serve(), bindings);
         Target shadow = capability.shadow() == null ? null : target(capability.shadow(), bindings);
         Target canary = null;
         int weight = 0;
@@ -68,7 +68,7 @@ public final class PricingRoutes {
             canary = target(capability.canary(), bindings);
             weight = w;
         }
-        return new PricingRoutes(champion, shadow, canary, weight, random);
+        return new PricingRoutes(serving, shadow, canary, weight, random);
     }
 
     private static Target target(AddressTable.Role role, BiFunction<Address, AddressTable.Binding, Bound> bindings) {
@@ -86,19 +86,19 @@ public final class PricingRoutes {
     }
 
     String describe() {
-        StringBuilder sb = new StringBuilder("champion=").append(champion.describe());
+        StringBuilder sb = new StringBuilder("serve=").append(serving.describe());
         if (shadow != null) sb.append(", shadow=").append(shadow.describe());
         if (canary != null) sb.append(", canary=").append(canary.describe()).append(" weight=").append(canaryWeight).append('%');
         return sb.toString();
     }
 
-    /** The route for one run: the canary or the champion serves, and the other role, if any, is compared. */
+    /** The route for one run: the canary or the serving version serves, and the other role, if any, is compared. */
     public Router.Route route() {
         boolean useCanary = canary != null && random.getAsDouble() * 100 < canaryWeight;
         if (useCanary) {
-            return new Router.Route(canary.leg("canary"), champion.leg("champion"));
+            return new Router.Route(canary.leg("canary"), serving.leg("serve"));
         }
-        return new Router.Route(champion.leg("champion"), shadow == null ? null : shadow.leg("shadow"));
+        return new Router.Route(serving.leg("serve"), shadow == null ? null : shadow.leg("shadow"));
     }
 
     void logResolved(long generation) {

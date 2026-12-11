@@ -41,7 +41,7 @@ public final class HttpSources {
     public static RoutingView routingView(long generation, String source, JsonNode capabilities) {
         List<RoutingView.Role> roles = new ArrayList<>();
         for (Map.Entry<String, JsonNode> c : capabilities.properties()) {
-            for (String role : List.of("champion", "shadow", "canary")) {
+            for (String role : List.of("serve", "shadow", "canary")) {
                 JsonNode r = c.getValue().get(role);
                 if (r == null || r.isNull()) {
                     continue;

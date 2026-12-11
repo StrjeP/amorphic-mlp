@@ -47,7 +47,7 @@ public final class LocalCapabilities {
 
     private static Local local(Instance self, Address address, Handler handler) {
         InstanceRef part = InstanceRef.of(Instance.part(self, address.name(), address));
-        return new Local(address, new Router.Leg("champion", address, "local", null, part, false,
+        return new Local(address, new Router.Leg("serve", address, "local", null, part, false,
                 new LocalBinding(handler)));
     }
 

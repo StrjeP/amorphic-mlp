@@ -69,7 +69,7 @@ class PlanningTest {
     }
 
     static RoutingView.Role role(String capability, String address, String type, String url) {
-        return new RoutingView.Role(capability, "champion", address, type, url, null);
+        return new RoutingView.Role(capability, "serve", address, type, url, null);
     }
 
     static Planning.Answer plan(Sources.Health health) throws Exception {

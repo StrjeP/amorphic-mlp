@@ -79,7 +79,7 @@ class ToolingRoutingTest {
     }
 
     static String entry(String name, String binding) {
-        return "  " + name + ":\n    champion:\n      address: pkg:amorphic/" + name + "@0.1?lang=java\n      binding: "
+        return "  " + name + ":\n    serve:\n      address: pkg:amorphic/" + name + "@0.1?lang=java\n      binding: "
                 + binding + "\n";
     }
 
@@ -108,7 +108,7 @@ class ToolingRoutingTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ready").value(true))
                 .andExpect(jsonPath("$.placements[?(@.capability == 'inventory')].health.status", hasItem("IN_PROCESS")))
-                .andExpect(jsonPath("$.catalogue[?(@.capability == 'governor')].routedAs[0]", hasItem("champion")))
+                .andExpect(jsonPath("$.catalogue[?(@.capability == 'governor')].routedAs[0]", hasItem("serve")))
                 .andExpect(jsonPath("$.problems.length()").value(0));
         mvc.perform(post("/governor/proposals"))
                 .andExpect(jsonPath("$.status").value("no-change"))

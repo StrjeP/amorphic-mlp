@@ -14,12 +14,12 @@ class RemoteInventoryTest {
     static InventorySnapshot snapshot() {
         return new InventorySnapshot(Instant.parse("2026-11-10T12:00:00Z"), 3, "stage-2.yaml", false,
                 List.of("only 5 evidence records"), 100,
-                List.of(new InventorySnapshot.Placement("pricing-calc", "champion", "pkg:a@1.0?lang=python", "remote",
+                List.of(new InventorySnapshot.Placement("pricing-calc", "serve", "pkg:a@1.0?lang=python", "remote",
                         "http://py:8000", null, new HealthCheck(HealthCheck.Status.UP, "http://py:8000/health", 2L, "200"))),
                 new EvidenceView(3, List.of(new EvidenceView.Served("pkg:a@1.0?lang=python", "remote", 5)),
                         List.of(new EvidenceView.Comparison("pkg:a", "pkg:b", 5, 5, 0, 5))),
                 List.of(new InventorySnapshot.CatalogueEntry("pricing-calc", "capability", "pkg:a@1.0?lang=python",
-                        List.of("remote"), null, null, List.of("champion"), null)),
+                        List.of("remote"), null, null, List.of("serve"), null)),
                 List.of());
     }
 

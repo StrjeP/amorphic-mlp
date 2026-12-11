@@ -15,15 +15,15 @@
 # Situations:
 #   shadow-withdrawn        the shadow is a version the catalogue marks withdrawn
 #   mismatch                any comparison has a mismatch
-#   champion-alone-newer    only a champion is routed, and the catalogue has a newer version
-#   shadow-newer            a shadow is routed and it is newer than the champion
+#   serving-alone-newer     only a serving version is routed, and the catalogue has a newer version
+#   shadow-newer            a shadow is routed and it is newer than the serving version
 #   canary-below            a canary is routed with weight below `weight`
 #   canary-at-least         a canary is routed with weight of at least `weight`
-#   shadow-older            a shadow is routed and it is older than the champion
-#   champion-alone-remote   only a remote champion is routed, nothing newer exists, and the
+#   shadow-older            a shadow is routed and it is older than the serving version
+#   serving-alone-remote    only a remote serving version is routed, nothing newer exists, and the
 #                           catalogue allows it to run in-process
-#   in-process-shadow       the same version runs in-process as the shadow of the remote champion
-#   service-shadow          the same version as a service shadows the in-process champion
+#   in-process-shadow       the same version runs in-process as the shadow of the remote serving version
+#   service-shadow          the same version as a service shadows the in-process serving version
 #
 # Situations about a recipe the planner made in the workshop, newer than the recipe serving its outcome.
 # The governor looks at these once no version above needs moving:
@@ -36,9 +36,9 @@
 #   shadow-newest  shadow the newest version (replacing a withdrawn shadow if there is one)
 #   hold           propose nothing, and say why
 #   canary         turn the shadow into a canary, or change the canary's weight
-#   promote        the canary becomes champion; the old champion becomes its shadow
+#   promote        the canary becomes the serving version; the old serving version becomes its shadow
 #   drop-shadow    stop shadowing (the old version can then be stopped)
-#   shadow-in-process  shadow the champion with the same version in-process (needs the app rebuilt with
+#   shadow-in-process  shadow the serving version with the same version in-process (needs the app rebuilt with
 #                  the module inside; it is only compared until the evidence lets it serve)
 #   widen-to-shadow  widen a workshop recipe to shadow: it runs beside the served recipe, never serving
 #   publish          add a workshop recipe to the published catalogue, for everyone: it serves from then on
@@ -54,7 +54,7 @@ rules:
     why: The versions disagree. Nothing moves until the disagreement is understood and fixed.
 
   - id: start-shadow
-    when: champion-alone-newer
+    when: serving-alone-newer
     propose: shadow-newest
     why: A newer version is catalogued. Shadow it to gather evidence without serving it.
 
@@ -63,7 +63,7 @@ rules:
     gate: 1000
     propose: canary
     weight: 10
-    why: The shadow has matched the champion on enough consecutive calls. Let it serve a small share.
+    why: The shadow has matched the serving version on enough consecutive calls. Let it serve a small share.
 
   - id: raise-canary
     when: canary-below
@@ -78,19 +78,19 @@ rules:
     weight: 50
     gate: 1000
     propose: promote
-    why: The canary has served half the traffic with every answer matching. Make it champion, and keep the old champion as its shadow.
+    why: The canary has served half the traffic with every answer matching. Make it the serving version, and keep the old one as its shadow.
 
   - id: deprecate
     when: shadow-older
     gate: 1000
     propose: drop-shadow
-    why: The new champion still matches the old version on every call. Stop shadowing the old version.
+    why: The new serving version still matches the old version on every call. Stop shadowing the old version.
 
-  # Bringing the module into the app, by the same steps: shadow, canary, champion, then the service retires.
+  # Bringing the module into the app, by the same steps: shadow, canary, serving, then the service retires.
   - id: shadow-in-process
-    when: champion-alone-remote
+    when: serving-alone-remote
     propose: shadow-in-process
-    why: The champion stands alone, nothing newer is catalogued, and it may run in-process. Redeploy the app with the module inside, and compare it with the service before it serves anyone.
+    why: The serving version stands alone, nothing newer is catalogued, and it may run in-process. Redeploy the app with the module inside, and compare it with the service before it serves anyone.
 
   - id: in-process-to-canary
     when: in-process-shadow

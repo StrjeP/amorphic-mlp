@@ -55,7 +55,7 @@ class ObservedInventoryTest {
     @Test
     void eachRemotePlacementSaysWhoAnswersThere() {
         var table = new RoutingView(4, "stage-1b.yaml",
-                List.of(role("champion", PY, "remote", PY_URL), role("shadow", J11, "local", null)));
+                List.of(role("serve", PY, "remote", PY_URL), role("shadow", J11, "local", null)));
         Sources.Meta meta = (url, t) -> MetaCheck.answered("py-pricing-v1.0", PY);
         var s = observe(table, evidence(4, 1200), up(PY_URL), meta);
 
@@ -67,18 +67,18 @@ class ObservedInventoryTest {
 
     @Test
     void anInstanceThatRealisesSomethingElseIsAProblemNamingBothSides() {
-        var table = new RoutingView(4, "stage-1b.yaml", List.of(role("champion", J11, "remote", JAVA_URL)));
+        var table = new RoutingView(4, "stage-1b.yaml", List.of(role("serve", J11, "remote", JAVA_URL)));
         Sources.Meta meta = (url, t) -> MetaCheck.answered("java-pricing-v1.0", J10);
         var s = observe(table, evidence(4, 1200), up(JAVA_URL), meta);
 
         assertThat(s.ready()).isTrue();
-        assertThat(s.problems()).containsExactly("the champion of pricing-calc is routed to " + J11 + ", but "
+        assertThat(s.problems()).containsExactly("the serving version of pricing-calc is routed to " + J11 + ", but "
                 + JAVA_URL + " is java-pricing-v1.0, which realises " + J10);
     }
 
     @Test
     void noAnswerOnMetaIsShownButDoesNotMakeItNotReady() {
-        var table = new RoutingView(4, "stage-0.yaml", List.of(role("champion", PY, "remote", PY_URL)));
+        var table = new RoutingView(4, "stage-0.yaml", List.of(role("serve", PY, "remote", PY_URL)));
         Sources.Meta meta = (url, t) -> MetaCheck.noAnswer(url + "/meta answered HTTP 404, so it can't say who it is");
         var s = observe(table, evidence(4, 1200), up(PY_URL), meta);
 
@@ -91,7 +91,7 @@ class ObservedInventoryTest {
     @Test
     void readyWhenEveryAddressAnswersAndThereIsEnoughEvidence() {
         var table = new RoutingView(4, "stage-1b.yaml",
-                List.of(role("champion", PY, "remote", PY_URL), role("shadow", J11, "remote", JAVA_URL)));
+                List.of(role("serve", PY, "remote", PY_URL), role("shadow", J11, "remote", JAVA_URL)));
         var s = observe(table, evidence(4, 1200), up(PY_URL, JAVA_URL));
 
         assertThat(s.ready()).isTrue();
@@ -106,7 +106,7 @@ class ObservedInventoryTest {
     @Test
     void notReadyWhenAnAddressDoesNotAnswerHealth() {
         var table = new RoutingView(4, "stage-1b.yaml",
-                List.of(role("champion", PY, "remote", PY_URL), role("shadow", J11, "remote", JAVA_URL)));
+                List.of(role("serve", PY, "remote", PY_URL), role("shadow", J11, "remote", JAVA_URL)));
         var s = observe(table, evidence(4, 1200), up(PY_URL));
 
         assertThat(s.ready()).isFalse();
@@ -116,7 +116,7 @@ class ObservedInventoryTest {
 
     @Test
     void notReadyUntilThereIsEnoughEvidence() {
-        var table = new RoutingView(2, "stage-0.yaml", List.of(role("champion", PY, "remote", PY_URL)));
+        var table = new RoutingView(2, "stage-0.yaml", List.of(role("serve", PY, "remote", PY_URL)));
         var s = observe(table, evidence(2, 12), up(PY_URL));
         assertThat(s.ready()).isFalse();
         assertThat(s.notReadyBecause()).containsExactly("only 12 evidence records for generation 2 (need 100)");
@@ -124,7 +124,7 @@ class ObservedInventoryTest {
 
     @Test
     void notReadyIfTheTableChangedWhileObserving() {
-        var table = new RoutingView(5, "stage-2.yaml", List.of(role("champion", PY, "remote", PY_URL)));
+        var table = new RoutingView(5, "stage-2.yaml", List.of(role("serve", PY, "remote", PY_URL)));
         var s = observe(table, evidence(6, 5000), up(PY_URL));
         assertThat(s.ready()).isFalse();
         assertThat(s.notReadyBecause()).singleElement().asString().contains("changed while observing");
@@ -132,7 +132,7 @@ class ObservedInventoryTest {
 
     @Test
     void localBindingIsInProcessAndNotProbed() {
-        var table = new RoutingView(1, "stage-4.yaml", List.of(role("champion", J11, "local", null)));
+        var table = new RoutingView(1, "stage-4.yaml", List.of(role("serve", J11, "local", null)));
         Sources.Health neverCalled = (url, t) -> { throw new AssertionError("probed " + url); };
         var s = observe(table, evidence(1, 200), neverCalled);
         assertThat(s.ready()).isTrue();
@@ -142,7 +142,7 @@ class ObservedInventoryTest {
     @Test
     void reportsCatalogueProblemsWithoutBlockingReadiness() {
         var table = new RoutingView(2, "custom.yaml", List.of(
-                role("champion", PY, "local", null),                       // python may not run locally
+                role("serve", PY, "local", null),                       // python may not run locally
                 role("shadow", J10, "remote", JAVA_URL)));                 // withdrawn
         var s = observe(table, evidence(2, 500), up(JAVA_URL));
         assertThat(s.ready()).isTrue();
@@ -151,26 +151,26 @@ class ObservedInventoryTest {
                 .anySatisfy(p -> assertThat(p).contains(J10).contains("withdrawn"));
 
         var unknown = new RoutingView(3, "custom.yaml",
-                List.of(role("champion", "pkg:amorphic/pricing-calc@9.9?lang=go", "remote", "http://x")));
+                List.of(role("serve", "pkg:amorphic/pricing-calc@9.9?lang=go", "remote", "http://x")));
         assertThat(observe(unknown, evidence(3, 500), up("http://x")).problems())
                 .singleElement().asString().contains("not in the catalogue");
     }
 
     @Test
     void aRoutedAddressThatCannotBeReadIsAProblem() {
-        var table = new RoutingView(2, "custom.yaml", List.of(role("champion", "pricing-calc 2.1", "remote", PY_URL)));
+        var table = new RoutingView(2, "custom.yaml", List.of(role("serve", "pricing-calc 2.1", "remote", PY_URL)));
         var s = observe(table, evidence(2, 500), up(PY_URL));
         assertThat(s.problems()).singleElement().asString()
-                .contains("the champion of pricing-calc has a bad address").contains("is not a valid address");
+                .contains("the serving version of pricing-calc has a bad address").contains("is not a valid address");
     }
 
     @Test
     void routedToolingIsProbedAndShownAsRouted() {
         String inventoryUrl = "http://inventory:8080";
         var table = new RoutingView(2, "stage-0.yaml + tooling", List.of(
-                role("champion", PY, "remote", PY_URL),
-                new RoutingView.Role("inventory", "champion", Tooling.INVENTORY_ADDRESS.toString(), "remote", inventoryUrl, null),
-                new RoutingView.Role("governor", "champion", Tooling.GOVERNOR_ADDRESS.toString(), "local", null, null)));
+                role("serve", PY, "remote", PY_URL),
+                new RoutingView.Role("inventory", "serve", Tooling.INVENTORY_ADDRESS.toString(), "remote", inventoryUrl, null),
+                new RoutingView.Role("governor", "serve", Tooling.GOVERNOR_ADDRESS.toString(), "local", null, null)));
         var inventory = new ObservedInventory(() -> table, () -> evidence(2, 500), up(PY_URL), () -> CATALOGUE, 100,
                 Clock.systemUTC(), Tooling.defaultPlacements());
         var s = ((Inventory.Observed) inventory.observe(Duration.ofSeconds(1))).snapshot();
@@ -184,7 +184,7 @@ class ObservedInventoryTest {
         // Routed, so the table says where it runs; the default placement isn't shown.
         assertThat(s.catalogue()).filteredOn(e -> e.capability().equals("inventory")).singleElement()
                 .satisfies(e -> {
-                    assertThat(e.routedAs()).containsExactly("champion");
+                    assertThat(e.routedAs()).containsExactly("serve");
                     assertThat(e.runningAs()).isNull();
                 });
         // Both bindings are allowed by the catalogue.
@@ -193,7 +193,7 @@ class ObservedInventoryTest {
 
     @Test
     void showsWhereUnroutedToolingRunsAndWhatIsPlanned() {
-        var table = new RoutingView(1, "stage-0.yaml", List.of(role("champion", PY, "remote", PY_URL)));
+        var table = new RoutingView(1, "stage-0.yaml", List.of(role("serve", PY, "remote", PY_URL)));
         var inventory = new ObservedInventory(() -> table, () -> evidence(1, 500), up(PY_URL), () -> CATALOGUE, 100,
                 Clock.systemUTC(), Map.of(Address.parse("pkg:amorphic/inventory@0.1?lang=java"), "in-process (this inventory)"));
         var s = ((Inventory.Observed) inventory.observe(Duration.ofSeconds(1))).snapshot();
@@ -217,7 +217,7 @@ class ObservedInventoryTest {
         var withPlanned = new Catalogue(Map.of("future", new Catalogue.Capability("tooling", "not built",
                 List.of(new Catalogue.Version(Address.parse("pkg:amorphic/future@0.1?lang=java"), List.of("local"), null, null,
                         "some later phase")))));
-        var table = new RoutingView(1, "t", List.of(role("champion", PY, "remote", PY_URL)));
+        var table = new RoutingView(1, "t", List.of(role("serve", PY, "remote", PY_URL)));
         var inventory = new ObservedInventory(() -> table, () -> evidence(1, 500), up(PY_URL), () -> withPlanned, 100,
                 Clock.systemUTC());
         var s = ((Inventory.Observed) inventory.observe(Duration.ofSeconds(1))).snapshot();
@@ -234,7 +234,7 @@ class ObservedInventoryTest {
 
     @Test
     void aHungProbeIsCutOffAtTheDeadline() {
-        var table = new RoutingView(1, "stage-0.yaml", List.of(role("champion", PY, "remote", PY_URL)));
+        var table = new RoutingView(1, "stage-0.yaml", List.of(role("serve", PY, "remote", PY_URL)));
         Sources.Health hangs = (url, t) -> {
             try { Thread.sleep(5000); } catch (InterruptedException ignored) { }
             return new HealthCheck(HealthCheck.Status.UP, url, 1L, "late");
@@ -250,7 +250,7 @@ class ObservedInventoryTest {
 
     @Test
     void snapshotIsAValueNotALiveView() {
-        var s = observe(new RoutingView(1, "t", List.of(role("champion", PY, "remote", PY_URL))),
+        var s = observe(new RoutingView(1, "t", List.of(role("serve", PY, "remote", PY_URL))),
                 evidence(1, 500), up(PY_URL));
         org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class,
                 () -> s.placements().add(null));
@@ -259,7 +259,7 @@ class ObservedInventoryTest {
 
     @Test
     void aStaleCatalogueCopyHoldsReadinessBackAndARefusedEditIsAProblem() {
-        var table = new RoutingView(4, "stage-0.yaml", List.of(role("champion", PY, "remote", PY_URL)));
+        var table = new RoutingView(4, "stage-0.yaml", List.of(role("serve", PY, "remote", PY_URL)));
         var state = new CatalogueView.State(Tooling.CATALOGUE_ADDRESS.toString(), "28",
                 "remote at http://catalogue:8080", true, java.time.Instant.parse("2026-12-01T10:00:00Z"),
                 java.time.Instant.parse("2026-12-01T10:00:05Z"),

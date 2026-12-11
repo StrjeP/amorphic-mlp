@@ -12,4 +12,4 @@ changes:
 
   - entry: pkg:amorphic/pricing-calc@1.2?lang=java
     note: Being worked on in the workshop; not built yet.
-    lifecycle: { planned: "after 1.1 has run as champion for a while" }
+    lifecycle: { planned: "after 1.1 has served for a while" }

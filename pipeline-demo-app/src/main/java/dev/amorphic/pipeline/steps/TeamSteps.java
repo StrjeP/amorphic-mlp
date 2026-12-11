@@ -67,7 +67,7 @@ public final class TeamSteps implements Router {
         String major = address.version().orElseThrow().toString().split("\\.")[0];
         String name = major.equals("1") ? address.name() : address.name() + "-" + major;
         InstanceRef part = InstanceRef.of(Instance.part(self, name, address));
-        return new Local(address, new Router.Leg("champion", address, "local", null, part, false,
+        return new Local(address, new Router.Leg("serve", address, "local", null, part, false,
                 new LocalBinding(handler)), handler);
     }
 

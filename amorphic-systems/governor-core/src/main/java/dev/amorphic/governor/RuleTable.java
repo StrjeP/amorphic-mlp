@@ -12,8 +12,8 @@ import java.util.Set;
 /** The governor's rule table (governor-rules.yaml). The first rule whose situation matches is used. */
 public record RuleTable(List<Rule> rules) {
 
-    static final Set<String> SITUATIONS = Set.of("shadow-withdrawn", "mismatch", "champion-alone-newer",
-            "shadow-newer", "canary-below", "canary-at-least", "shadow-older", "champion-alone-remote",
+    static final Set<String> SITUATIONS = Set.of("shadow-withdrawn", "mismatch", "serving-alone-newer",
+            "shadow-newer", "canary-below", "canary-at-least", "shadow-older", "serving-alone-remote",
             "in-process-shadow", "service-shadow",
             // A recipe in the workshop, made from a plan and newer than the one serving (spec 05, section 41).
             "recipe-mismatch", "recipe-costlier", "recipe-private", "recipe-shadow");

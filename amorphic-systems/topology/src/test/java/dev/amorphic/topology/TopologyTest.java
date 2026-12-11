@@ -23,8 +23,8 @@ class TopologyTest {
                 new InstanceRef(identity, address, null), false);
     }
 
-    static Topology shape(String championIdentity) {
-        return new Topology("greeter", HOST, List.of(role("champion", V1, championIdentity), role("shadow", V2, "greeter-py-1")));
+    static Topology shape(String servingIdentity) {
+        return new Topology("greeter", HOST, List.of(role("serve", V1, servingIdentity), role("shadow", V2, "greeter-py-1")));
     }
 
     @Test
@@ -41,7 +41,7 @@ class TopologyTest {
     @Test
     void readsBackWhatItWrites() {
         Topology t = new Topology("greeter", HOST, List.of(
-                new Topology.Role("greet", "champion", V1, V1, "local", null, InstanceRef.of(
+                new Topology.Role("greet", "serve", V1, V1, "local", null, InstanceRef.of(
                         dev.amorphic.addressing.Instance.part(
                                 dev.amorphic.addressing.Instance.deployed(HOST.realises(), "host-1", null), "greeter", V1)), false),
                 new Topology.Role("greet", "shadow", V2, V2, "remote", "http://py:8000", null, false)));
@@ -92,7 +92,7 @@ class TopologyTest {
         TopologyLog log = TopologyLog.inMemory();
         log.record(shape("greeter-1"), "e-1", List.of(), 1, NOW);
         log.record(shape("greeter-1b"), "e-2", List.of(), 1, NOW);
-        log.record(new Topology("other", HOST, List.of(role("champion", V1, "greeter-1"))), "e-3", List.of(), 1, NOW);
+        log.record(new Topology("other", HOST, List.of(role("serve", V1, "greeter-1"))), "e-3", List.of(), 1, NOW);
         assertThat(log.topologies(Address.parse("pkg:topology/greeter"))).hasSize(2);
         assertThat(log.topologies(shape("greeter-1").address())).containsExactly(shape("greeter-1"));
     }

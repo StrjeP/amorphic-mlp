@@ -43,7 +43,7 @@ Declared instances stay separate (`instances.yaml` in the demo). They say what h
 
 ## 4. Address and binding
 
-The catalogue is tooling, under its own address, for example `pkg:amorphic/catalogue@0.1?lang=java`. Like the other tooling it has an entry in the routing table, with a champion and nothing else:
+The catalogue is tooling, under its own address, for example `pkg:amorphic/catalogue@0.1?lang=java`. Like the other tooling it has an entry in the routing table, with a serve entry and nothing else:
 
 - **`local`**: it runs in-process in the reader's host, reading its store directly.
 - **`remote`**: it runs as its own service, and readers reach it over HTTP.
@@ -175,7 +175,7 @@ A change event becomes `{ "address": …, "version": …, "changed": [ … ] }`.
 
 Still open after pass 2:
 
-- **Routing and stage.** Routing reads its versions as tooling, so a version's stage doesn't yet decide whether the table may route it as champion, canary or shadow (spec 01's visibility, still open there too).
+- **Routing and stage.** Routing reads its versions as tooling, so a version's stage doesn't yet decide whether the table may route it as the serving version, canary or shadow (spec 01's visibility, still open there too).
 - **Aspects.** An entry is answered whole. Asking for one part (access, contract, visibility) is the next step, and the planner's "what ensures this?" would be a search over the contract part.
 - **How long an answer may be kept** without asking, as the directory notes suggest. The cache keeps an answer until an event or a renewal says otherwise.
 - **The listing is a copy in all but name.** It is kept for tooling, which has to see everything; whether tooling should ask narrower questions is open.

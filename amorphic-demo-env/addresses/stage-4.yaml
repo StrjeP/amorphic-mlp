@@ -1,5 +1,5 @@
 capabilities:
   pricing-calc:
-    champion:
+    serve:
       address: pkg:amorphic/pricing-calc@1.1?lang=java
       binding: { type: local }

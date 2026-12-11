@@ -1,6 +1,6 @@
 capabilities:
   pricing-calc:
-    champion:
+    serve:
       address: pkg:amorphic/pricing-calc@1.0?lang=python
       binding: { type: remote, url: http://py-pricing:8000 }
     canary:

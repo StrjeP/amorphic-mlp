@@ -98,10 +98,10 @@ class ComposerTest {
                 public Router.Route route(Recipe.Step step) {
                     routed.incrementAndGet();
                     return switch (step.name()) {
-                        case "names" -> Router.Route.of(leg("champion", NAMES, names, "names-1"));
-                        case "shout" -> new Router.Route(leg("champion", SHOUT, shout(false), "shout-1"),
+                        case "names" -> Router.Route.of(leg("serve", NAMES, names, "names-1"));
+                        case "shout" -> new Router.Route(leg("serve", SHOUT, shout(false), "shout-1"),
                                 shadowed ? leg("shadow", SHOUT_BAD, shout(true), "shout-2") : null);
-                        case "join" -> Router.Route.of(leg("champion", JOIN, join, "join-1"));
+                        case "join" -> Router.Route.of(leg("serve", JOIN, join, "join-1"));
                         default -> throw new CompositionException("no route for " + step.name());
                     };
                 }
@@ -170,7 +170,7 @@ class ComposerTest {
         assertThat(topology.toString()).startsWith("pkg:topology/loud-greetings?hash=");
         var t = log.topology(topology).orElseThrow();
         assertThat(t.roles()).extracting(r -> r.step() + " " + r.role() + " " + r.instance().identity())
-                .containsExactly("names champion names-1", "shout champion shout-1", "join champion join-1");
+                .containsExactly("names serve names-1", "shout serve shout-1", "join serve join-1");
         assertThat(t.roles().get(1).requested()).isEqualTo(Address.parse("pkg:amorphic/shout"));
         assertThat(t.roles().get(1).resolved()).isEqualTo(SHOUT);
         var calls = log.calls(topology);
@@ -189,7 +189,7 @@ class ComposerTest {
         assertThat(done.shadowCalls()).as("join ran again on the shadow's answers").hasSize(1);
         var t = log.topology(done.topology()).orElseThrow();
         assertThat(t.roles()).extracting(r -> r.step() + " " + r.role())
-                .containsExactly("names champion", "shout champion", "shout shadow", "join champion");
+                .containsExactly("names serve", "shout serve", "shout shadow", "join serve");
         assertThat(log.calls(done.topology())).hasSize(6);
     }
 
@@ -214,9 +214,9 @@ class ComposerTest {
 
             public Router.Route route(Recipe.Step step) {
                 return switch (step.name()) {
-                    case "names" -> Router.Route.of(leg("champion", NAMES, failing, "names-1"));
-                    case "shout" -> Router.Route.of(leg("champion", SHOUT, shout(false), "shout-1"));
-                    default -> Router.Route.of(leg("champion", JOIN, join, "join-1"));
+                    case "names" -> Router.Route.of(leg("serve", NAMES, failing, "names-1"));
+                    case "shout" -> Router.Route.of(leg("serve", SHOUT, shout(false), "shout-1"));
+                    default -> Router.Route.of(leg("serve", JOIN, join, "join-1"));
                 };
             }
         };
@@ -235,7 +235,7 @@ class ComposerTest {
             }
 
             public Router.Route route(Recipe.Step step) {
-                return Router.Route.of(leg("champion", JOIN, join, "join-1"));
+                return Router.Route.of(leg("serve", JOIN, join, "join-1"));
             }
         };
         assertThatThrownBy(() -> new Composer(() -> List.of(RECIPE), wrong, Runnable::run, null, APP, Clock.systemUTC())
@@ -310,7 +310,7 @@ class ComposerTest {
         Address topology = beside.completed().topology();
         assertThat(topology).isNotEqualTo(done.topology());
         assertThat(log.topology(topology).orElseThrow().roles()).extracting(r -> r.step() + " " + r.role())
-                .containsExactly("names champion", "join champion");
+                .containsExactly("names serve", "join serve");
         assertThat(log.calls(topology)).hasSize(3).allSatisfy(c -> assertThat(c.plan()).isEqualTo(plan));
     }
 
