@@ -29,11 +29,12 @@ minutes for the tour; needs Java 21, jq and python3):
 ./pipeline-demo tour
 ```
 
-**Judging the answer: the system adds what is missing.** Planned. The steps are prompts on language models, so two
+**Judging the answer: the system adds what is missing.** Being built. The steps are prompts on language models, so two
 good answers are rarely the same text and each must be judged, and when the evidence shows the shape is unsafe the system proposes
 a new safeguard the pipeline never had, found in the catalogue or, where none exists, raised as a demand and built to
 order by a coding agent. It runs on recorded responses, so nobody spends tokens. Its plan is
-[docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md); `./agent-demo` points to it for now.
+[docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md). So far, `./agent-demo run` answers a ticket
+and `./agent-demo evals` scores the pipeline as it is ([README](agent-demo-env/README.md)).
 
 Each launcher runs its demo's own script (`pipeline-demo-env/demo`, `amorphic-demo-env/demo`), so any command
 works from the root as well: `./pipeline-demo help` lists them, and `./pipeline-demo down` stops the demo and
@@ -64,6 +65,7 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 | `pricing-calc-java/pricing-calc-core/` | Plain-Java library (1.0 has the planted HALF_UP bug, 1.1 has the fix and a regression test) | Java 21, Gradle |
 | `pricing-calc-java/pricing-calc-service/` | Spring Boot REST wrapper over core | Java 21, Gradle |
 | `amorphic-demo-app/` | Calling app: asks the composer for outcomes (`/quote`, `/accounts/{account}/value`); routing with shadow and canary, `/evidence`, the inventory, governor and planner endpoints | Java 21, Spring Boot 3, Gradle |
+| `agent-demo-app/` | The agent demo's app: a support pipeline of four prompts on a language model, answering from recordings (`agent-demo-env/` holds its catalogue, policy, tickets, prompts and recordings) | Java 21, Spring Boot 3, Gradle |
 | `amorphic-systems/addressing/` | Consistent addressing (spec 01): addresses, versions and ranges, instances, and the resolver (walking-skeleton slice 1) | Java 21, Gradle |
 | `amorphic-systems/envelope/` | The envelope (spec 02): a header plus self-describing aspects, and its JSON form (walking-skeleton slice 2) | Java 21, Gradle |
 | `amorphic-systems/access/` | Uniform access (spec 02): one `invoke(address, envelope)`, with local, remote and adapter bindings (walking-skeleton slice 2) | Java 21, Gradle |

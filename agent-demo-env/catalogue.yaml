@@ -1,0 +1,117 @@
+# The agent demo's catalogue (spec 05): the steps that answer a customer's ticket, the language model they run on, who
+# owns each, and the outcome they deliver together, the support reply, with the recipe the shop runs today.
+#
+# A log of changes, as the other demos' catalogues are: add a change at the end, never edit or remove an earlier one.
+#
+# A step's version (classify@1.0) is its specification. What it is made with is its implementation, the model in
+# ?model=, as lang=java is for code. The prompt itself is an instance: see instances.yaml (plan, decision 8).
+changes:
+  - policy: { accept-undeclared: false }
+
+  - entry: pkg:schema/owner@1.0
+    content: { file: schemas/owner-1.0.json }
+  - entry: pkg:definition/capability@1.1
+    note: "Capabilities say who owns them: a plain name, as a caller is. Here, the team."
+    aspects:
+      about: { schema: pkg:schema/catalogue-capability-about@1.0 }
+      owner: { schema: pkg:schema/owner@1.0 }
+
+  - entry: pkg:schema/support-ticket@1.0
+    content: { file: schemas/support-ticket-1.0.json }
+  - entry: pkg:schema/extract-request@1.0
+    content: { file: schemas/extract-request-1.0.json }
+  - entry: pkg:schema/policy-request@1.0
+    content: { file: schemas/policy-request-1.0.json }
+  - entry: pkg:schema/draft-request@1.0
+    content: { file: schemas/draft-request-1.0.json }
+  - entry: pkg:schema/ticket-category@1.0
+    content: { file: schemas/ticket-category-1.0.json }
+  - entry: pkg:schema/ticket-facts@1.0
+    content: { file: schemas/ticket-facts-1.0.json }
+  - entry: pkg:schema/policy-clause@1.0
+    content: { file: schemas/policy-clause-1.0.json }
+  - entry: pkg:schema/support-reply@1.0
+    content: { file: schemas/support-reply-1.0.json }
+  - entry: pkg:schema/anonymise-request@1.0
+    content: { file: schemas/anonymise-request-1.0.json }
+  - entry: pkg:schema/anonymised-ticket@1.0
+    content: { file: schemas/anonymised-ticket-1.0.json }
+  - entry: pkg:schema/restore-request@1.0
+    content: { file: schemas/restore-request-1.0.json }
+
+  # The language model is an entry of its own. What it is made of over its life, its refinements, would be instances;
+  # for a model someone else runs, the catalogue records that it exists.
+  - entry: pkg:model/gpt-oss-120b
+    about: { kind: capability, description: "OpenAI's open model of 120 billion parameters. Its answers here were recorded on Groq in December 2026." }
+    owner: { name: openai }
+
+  # The four steps of the support pipeline, each a prompt on that model.
+  - entry: pkg:support/classify
+    about: { kind: capability, description: "Says what a ticket is about: a refund, a delivery, an account or something else." }
+    owner: { name: support }
+  - entry: pkg:support/classify@1.0?model=gpt-oss-120b
+    placement: { locations: [local] }
+
+  - entry: pkg:support/extract
+    about: { kind: capability, description: "Takes the facts from a ticket: the order, the items, what the customer asks for and what they say about it." }
+    owner: { name: support }
+  - entry: pkg:support/extract@1.0?model=gpt-oss-120b
+    placement: { locations: [local] }
+
+  - entry: pkg:support/policy
+    about: { kind: capability, description: "Names the clause of the returns policy that decides the request." }
+    owner: { name: support }
+  - entry: pkg:support/policy@1.0?model=gpt-oss-120b
+    placement: { locations: [local] }
+
+  - entry: pkg:support/draft
+    about: { kind: capability, description: "Decides what the shop will do, and writes the reply." }
+    owner: { name: support }
+  - entry: pkg:support/draft@1.0?model=gpt-oss-120b
+    placement: { locations: [local] }
+
+  # The data team's code, written so they could share tickets for analysis. No recipe uses it.
+  - entry: pkg:data/anonymise
+    about: { kind: capability, description: "Replaces a customer's details in a ticket (names, emails, phone numbers, addresses, card numbers) with placeholders, and says what it removed." }
+    owner: { name: data }
+  - entry: pkg:data/anonymise@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:data/restore
+    about: { kind: capability, description: "Puts a customer's details back into a reply, where the placeholders are." }
+    owner: { name: data }
+  - entry: pkg:data/restore@1.0?lang=java
+    placement: { locations: [local] }
+
+  # The pipeline as the shop runs it today, written by hand: four calls to the model for every ticket.
+  - entry: pkg:outcome/support-reply@1.0
+    note: "The current pipeline: four prompts, one after another."
+    about: { description: "A decision on a customer's ticket, and the reply to them." }
+    recipe:
+      input: pkg:schema/support-ticket@1.0
+      steps:
+        - name: classify
+          capability: pkg:support/classify@1.0
+          schema: pkg:schema/support-ticket@1.0
+          with: { recording: input.recording, ticket: input.ticket }
+        - name: extract
+          capability: pkg:support/extract@1.0
+          schema: pkg:schema/extract-request@1.0
+          with: { recording: input.recording, ticket: input.ticket, category: classify.category }
+        - name: policy
+          capability: pkg:support/policy@1.0
+          schema: pkg:schema/policy-request@1.0
+          with: { recording: input.recording, category: classify.category, facts: extract, received: input.ticket.received, order: input.ticket.order }
+        - name: draft
+          capability: pkg:support/draft@1.0
+          schema: pkg:schema/draft-request@1.0
+          with: { recording: input.recording, ticket: input.ticket, facts: extract, clause: policy.clause }
+
+  # What a new version of any step must do before it is tried beside what serves (slice 1, decision 15). Put through the
+  # eval set, it is held when chance would lose as many customers as it does less than 1 time in 20, and, in the two
+  # kinds of ticket where a mistake does most harm, when it loses anyone at all. It has no deadline: a reply isn't made
+  # in cycles.
+  - entry: pkg:outcome/support-reply@1.0
+    expectation:
+      evals:
+        chance: 0.05
+        none-lost: [refund outside window, hand to a person]

@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pkg:schema/catalogue-expectation@1.0",
-  "title": "What done properly means for an outcome, and what to do when it is, or isn't: a quality pass (named conditions), a deadline with two boundaries, the happy and unhappy policies, and for a recipe on trial the runs in a row it must match",
+  "title": "What done properly means for an outcome, and what to do when it is, or isn't: a quality pass (named conditions), a deadline with two boundaries, the happy and unhappy policies, for a recipe on trial the runs in a row it must match, and the gate a step's new version must pass on cases with known answers",
   "type": "object",
   "additionalProperties": false,
-  "required": ["deadline"],
+  "anyOf": [{ "required": ["deadline"] }, { "required": ["evals"] }],
   "properties": {
     "quality": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
     "deadline": {
@@ -36,6 +36,15 @@
             "ceiling": { "type": "integer", "minimum": 1 }
           }
         }
+      }
+    },
+    "evals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chance"],
+      "properties": {
+        "chance": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+        "none-lost": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
       }
     },
     "match": {

@@ -1,0 +1,26 @@
+# The prompts that answer tickets, each an instance: the prompt itself, run on one model (plan, decision 8).
+#
+#   identity   the step, its version, and a hash of the prompt, its answer's schema, how long the model may think, and
+#              the model. Change any of them and it is another instance
+#   realises   the catalogue address it is an instance of
+#   prompt     the text the model was given
+#
+# An instance answers from recordings/<identity>.jsonl: no model is called while the demo runs. scripts/record.py
+# names the instances (--dry-run prints them) and makes the recordings.
+instances:
+  - identity: classify-1.0-3020b1ea5465
+    realises: pkg:support/classify@1.0?model=gpt-oss-120b
+    prompt: prompts/classify@1.0.md
+  - identity: extract-1.0-e3bc1b069f42
+    realises: pkg:support/extract@1.0?model=gpt-oss-120b
+    prompt: prompts/extract@1.0.md
+  - identity: policy-1.0-8e6b7957d0a3
+    realises: pkg:support/policy@1.0?model=gpt-oss-120b
+    prompt: prompts/policy@1.0.md
+  - identity: draft-1.0-8c86bee51950
+    realises: pkg:support/draft@1.0?model=gpt-oss-120b
+    prompt: prompts/draft@1.0.md
+  # In the workshop: a new version of the policy step, judged before it is ever tried (./demo candidates).
+  - identity: policy-1.1-0e4b91291aa8
+    realises: pkg:support/policy@1.1?model=gpt-oss-120b
+    prompt: prompts/policy@1.1.md

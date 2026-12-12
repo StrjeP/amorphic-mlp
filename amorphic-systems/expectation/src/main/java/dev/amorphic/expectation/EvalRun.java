@@ -1,0 +1,85 @@
+package dev.amorphic.expectation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.amorphic.addressing.Address;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * One instance put through cases whose right answers are known: how it did on each. The evidence belongs to the instance
+ * that answered, not to the version it realises, since another instance of the same version may do better or worse.
+ *
+ * @param instance the identity of what answered
+ * @param realises the address it is an instance of
+ * @param beside   the identities of whatever else answered in the same runs, so a difference can be put down to this one
+ * @param evalSet  which cases, and which version of them: runs over different sets can't be compared
+ */
+public record EvalRun(String instance, Address realises, Set<String> beside, String evalSet, List<Case> cases) {
+
+    public enum Result {
+        RIGHT, WRONG,
+        /** The instance's own runs of the case disagree, so it counts neither way. */
+        UNSTEADY
+    }
+
+    /** One case. Its {@code slice} groups cases of one kind, so harm to one kind can't hide behind a good average. */
+    public record Case(String id, String slice, Result result) {
+
+        public Case {
+            if (id == null || slice == null || result == null) {
+                throw new IllegalArgumentException("a case has an id, a slice and a result");
+            }
+        }
+    }
+
+    public EvalRun {
+        if (instance == null || realises == null || evalSet == null) {
+            throw new IllegalArgumentException("an eval run names what answered, what it realises and the eval set");
+        }
+        beside = beside == null ? Set.of() : java.util.Collections.unmodifiableSet(new TreeSet<>(beside));
+        cases = List.copyOf(cases);
+        cases.stream().collect(Collectors.groupingBy(Case::id, Collectors.counting())).forEach((id, n) -> {
+            if (n > 1) {
+                throw new IllegalArgumentException("the run has case " + id + " twice");
+            }
+        });
+    }
+
+    /** This run over some of its cases only: what two runs have in common, while one is still unfinished. */
+    public EvalRun only(Set<String> ids) {
+        return new EvalRun(instance, realises, beside, evalSet, cases.stream().filter(c -> ids.contains(c.id())).toList());
+    }
+
+    public ObjectNode json() {
+        ObjectNode o = JsonNodeFactory.instance.objectNode().put("instance", instance)
+                .put("realises", realises.toString()).put("eval-set", evalSet);
+        beside.forEach(o.putArray("beside")::add);
+        ArrayNode all = o.putArray("cases");
+        cases.forEach(c -> all.addObject().put("id", c.id()).put("slice", c.slice())
+                .put("result", c.result().name().toLowerCase(Locale.ROOT)));
+        return o;
+    }
+
+    public static EvalRun read(JsonNode n) {
+        Set<String> beside = new TreeSet<>();
+        n.path("beside").forEach(b -> beside.add(b.asText()));
+        List<Case> cases = new ArrayList<>();
+        n.path("cases").forEach(c -> cases.add(new Case(c.path("id").asText(null), c.path("slice").asText(null),
+                Result.valueOf(c.path("result").asText().toUpperCase(Locale.ROOT)))));
+        return new EvalRun(n.path("instance").asText(null), Address.parse(n.path("realises").asText()), beside,
+                n.path("eval-set").asText(null), cases);
+    }
+
+    Map<String, Case> byId() {
+        return cases.stream().collect(Collectors.toMap(Case::id, Function.identity()));
+    }
+}

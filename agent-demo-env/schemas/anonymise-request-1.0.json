@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/anonymise-request@1.0",
+  "title": "A ticket to take the customer's details out of",
+  "type": "object",
+  "required": [
+    "id",
+    "ticket"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "ticket": {
+      "type": "object",
+      "required": [
+        "received",
+        "message",
+        "order"
+      ],
+      "properties": {
+        "received": {
+          "type": "string",
+          "format": "date"
+        },
+        "message": {
+          "type": "string"
+        },
+        "order": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The shop's own record of the order, or null when the customer gave none"
+        }
+      }
+    }
+  }
+}

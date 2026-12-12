@@ -1,0 +1,80 @@
+# The agent demo
+
+A third demo, beside the pricing tour and the data pipeline demo, built on the same framework
+(`amorphic-systems/`). The plan, its story and its decisions are in
+[`docs/agent-pipeline-demo-plan.md`](../docs/agent-pipeline-demo-plan.md). It is being built: what works so far is the
+pipeline as the shop runs it today, and a count of what it gets wrong.
+
+Hearth & Hollow is an online homeware shop. When a customer writes in, four steps run, each a prompt on a large
+language model: say what the ticket is about, take out the facts, find the clause of the returns policy that applies,
+and draft the reply. The shop, its policy and its customers are invented. The model's answers are real.
+
+**No model is called when you run it, and nothing is spent.** Every answer was recorded beforehand and is kept in
+`recordings/`. Where an answer isn't recorded, the run stops and says so.
+
+## Run it
+
+You need Java 21, `jq` and `curl`. No Docker. From the top of the repository:
+
+```bash
+./agent-demo run
+```
+
+It builds and starts the app (port 8300; `APP_PORT` moves it), then shows a ticket going through the four steps, the
+reply, and what the policy says the answer should be. This one goes wrong:
+
+```bash
+./agent-demo run T-0242
+```
+
+To score the whole pipeline against the tickets with known answers, then list one slice's mistakes:
+
+```bash
+./agent-demo evals
+```
+
+```bash
+./agent-demo evals "refund outside window"
+```
+
+A fix for those mistakes, a new version of the policy step, is waiting in the workshop. To compare it with the published
+one, customer by customer, and see whether the governor holds it:
+
+```bash
+./agent-demo candidates
+```
+
+Its answers aren't recorded yet, so for now it says it is waiting.
+
+`./agent-demo down` stops the app and removes what it wrote.
+
+## What is here
+
+| Path | What it is |
+|---|---|
+| `policy.md` | The shop's returns policy, in numbered clauses |
+| `tickets/eval.yaml` | 275 tickets with their right answers, in six slices |
+| `prompts/` | The four prompts |
+| `catalogue.yaml`, `schemas/` | The steps, the model they run on, who owns each, and the recipe |
+| `workshop.yaml` | New versions of the steps, not yet published |
+| `instances.yaml` | The prompts that answer, each known by a hash |
+| `recordings/` | What the model answered, one file for each prompt on each model |
+| `scripts/check-tickets.py` | Works every right answer out again from the policy, to catch slips |
+| `scripts/record.py` | Asks the model, and records what it says |
+
+## Making more recordings
+
+Only whoever maintains the demo needs this. It calls a real model with your own key, which you set in your own terminal
+(`GROQ_API_KEY`). It picks up where it left off, so it is safe to stop and run again:
+
+```bash
+uv run agent-demo-env/scripts/record.py --slice "partial refund"
+```
+
+To record a new version of one step, beside the other three as they are:
+
+```bash
+uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate policy@1.1
+```
+
+The app reads the recordings when it starts, so run `./agent-demo down` before looking at new ones.

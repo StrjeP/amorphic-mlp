@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/policy-clause@1.0",
+  "title": "The clause of the policy that decides a request, or null when none applies",
+  "type": "object",
+  "required": [
+    "clause"
+  ],
+  "properties": {
+    "clause": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 8
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/restore-request@1.0",
+  "title": "A reply to put the customer's details back into",
+  "type": "object",
+  "required": [
+    "reply",
+    "details"
+  ],
+  "properties": {
+    "reply": {
+      "type": "object",
+      "required": [
+        "decision",
+        "clause",
+        "reply"
+      ],
+      "properties": {
+        "decision": {
+          "enum": [
+            "refund",
+            "partial refund",
+            "replace",
+            "refuse",
+            "answer",
+            "hand to a person"
+          ]
+        },
+        "clause": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 8
+        },
+        "reply": {
+          "type": "string"
+        }
+      }
+    },
+    "details": {
+      "type": "object",
+      "description": "What each placeholder stands for. Never sent to a model.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  }
+}

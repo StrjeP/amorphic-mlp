@@ -1,6 +1,6 @@
 # Agent Pipeline Demo — Plan
 
-**Status: decided, not built.** 9 December 2026; recorded responses, and permission, anonymising and blocking, decided 11 December 2026, and "What exists" read again after the data pipeline demo; the same day, the story refined so the system proposes new safeguards, and every decision for the user taken (decisions 8 to 15), including a gate built to order. Terminology settled the same day (`docs/terminology.md`).
+**Status: slice 0 under way.** 9 December 2026; recorded responses, and permission, anonymising and blocking, decided 11 December 2026, and "What exists" read again after the data pipeline demo; the same day, the story refined so the system proposes new safeguards, and every decision for the user taken (decisions 8 to 15), including a gate built to order. Terminology settled the same day (`docs/terminology.md`). On 12 December 2026 the first recordings were made, and the story changed to fit what they showed (decisions 20 to 22).
 
 A third demo in this repo, apart from the pricing tour and the data pipeline demo (`docs/data-pipeline-demo-plan.md`, built). Its name is **Judging the answer**, the third of the series in the root README: *Moving the work* shows shapes changing safely, *Reshaping the pipeline* shows the system proposing the shape, and this one shows the system adding what the shape lacks, and asking for what does not exist yet. It builds on the same framework (`amorphic-systems/`) and has its own app, its own environment and its own storyboard. Read with `docs/planner-plan.md` and future story 7 in `docs/walking-skeleton-plan.md` (a build earns the specification versions it realises).
 
@@ -41,14 +41,14 @@ There is a further point, which the other demos never had to face: shadowing sen
 
 Hearth & Hollow sells homeware online, in pounds. Its refund policy fits on a page (`policy.md`), in numbered clauses the replies cite: a full refund within 30 days of delivery; a partial refund for an opened item (80%) or for one item of a larger order; no refund on personalised items, or on sale items after 14 days; the delivery fee refunded when delivery is late; a damaged item replaced or refunded, as the customer chooses; and a person decides when the amount is over £250, when the customer mentions a solicitor or a chargeback, or when the facts disagree (the customer's date against the order's).
 
-Each ticket goes through four steps, all published at 1.0 on Claude Opus 5.5:
+Each ticket goes through four steps, all published at 1.0 on `gpt-oss-120b`, an open model (decision 20):
 
 | Step | Sent | Gives back |
 |---|---|---|
 | **classify** | the ticket | its category: refund, delivery, account or other |
-| **extract** | the ticket and its category | the order reference, the order date, the amount, what the customer asks for |
+| **extract** | the ticket and its category | the order reference, the items, what the customer asks for, and what they say about it: opened, damaged, when it came, a solicitor or a chargeback |
 | **policy** | the category and the facts | the clause that applies (a model call that reads the whole policy, wasteful on purpose) |
-| **draft** | the ticket, the facts and the clause | `{decision, clause, reply}`: refund, partial refund, refuse or hand to a person; the clause it rests on; the reply |
+| **draft** | the ticket, the facts and the clause | `{decision, clause, reply}`: refund, partial refund, replace, refuse, answer or hand to a person; the clause it rests on (none for `answer`); the reply |
 
 Decisions and clauses compare exactly; only the reply needs the judge.
 
@@ -61,7 +61,7 @@ A third safeguard, the check **refund-rule**, is nowhere at the start. It is bui
 
 The tickets are invented, every one; no real customer's words are in the repository, and card numbers are published test numbers. There are two sets, kept apart:
 
-- **The eval set:** about 300 tickets with known right answers (category, fields, decision and clause), sliced so a regression in one kind can't hide behind a good average. The right answers come from the policy applied to each ticket's facts by a hand-written table.
+- **The eval set:** 275 tickets with known right answers (category, fields, decision and clause), sliced so a regression in one kind can't hide behind a good average. The right answers come from the policy applied to each ticket's facts by a hand-written table.
 
   | Slice | Cases | Why |
   |---|---|---|
@@ -82,11 +82,11 @@ Plain words, one paragraph per panel, as in `docs/articles/what-this-demo-shows.
 
 ### Act 1 · Evals refine the prompt
 
-**Panel 1 · The pipeline as it is.** Four steps, one stream of live tickets answered throughout. The eval set runs against the published pipeline, and most slices do well, but on refunds outside the window 13 of 45 customers are offered money they aren't owed. The failures are listed, each with the ticket, the reply and what was wrong.
+**Panel 1 · The pipeline as it is.** Four steps, one stream of live tickets answered throughout. The eval set runs against the published pipeline. On refunds outside the window, 10 of 45 customers are offered money they aren't owed, and 10 more are passed to a person for no reason. The failures are listed, each with the ticket, the reply and what was wrong, and the trace shows where they start: every one of the 27 mistakes followed the policy step answering that no clause applies, when the clause that refuses the refund does. (Recorded on 12 December 2026. The other five slices are still to be recorded, so how well they do isn't known yet.)
 
-**Panel 2 · A refinement, caught.** The refiner reads the failures and proposes `draft@1.1` into the workshop, private to it. It fixes ten of the refunds outside the window, but it has learnt the lesson too well: eight customers owed a partial refund would now be refused, and chance would do that about one time in 256. The governor holds it, naming the eight. This is Java 1.0's rounding bug again, caught the same way, before any customer saw it.
+**Panel 2 · A refinement, caught.** The refiner reads the failures and proposes `policy@1.1` into the workshop, private to it: a prompt that says what to do when a return comes too late. As sketched, it fixes the refunds outside the window but has learnt the lesson too well, and customers owed a partial refund would now be refused; the governor holds it, naming them. This is Java 1.0's rounding bug again, caught the same way, before any customer saw it. Whether the first fix really goes too far is found out by recording it, not decided here (decision 22).
 
-**Panel 3 · The regression becomes a case.** The eight partial-refund tickets join the eval set, as the rounding mismatch became `RoundingRegressionTest`. The refiner proposes 1.2. No customer is worse off on any slice.
+**Panel 3 · The regression becomes a case.** The tickets the fix lost join the eval set, as the rounding mismatch became `RoundingRegressionTest`. The refiner proposes 1.2. No customer is worse off on any slice.
 
 **Panel 4 · Proved in shadow, then published.** The governor proposes widening 1.2 to shadow. Live tickets get both replies (the customer sees only the published one), and the judge compares them: same decision, same clause, tone within bounds. After enough agreement, the governor proposes publishing, and you press Enter. The decision is recorded with the eval run and the shadow evidence it relied on.
 
@@ -96,13 +96,13 @@ Plain words, one paragraph per panel, as in `docs/articles/what-this-demo-shows.
 
 **Panel 6 · Built to order.** A coding agent reads the demand and delivers `refund-rule` as code. Its first version doesn't know that sale items have a shorter window, and the evals catch it: customers on the refund-outside-window slice would be worse off, and that slice allows none. The agent's second version closes the gap. Code gives the same answer every time, so it has no unsteady cases, which is part of why a check written as code is trusted more than a prompt. The planner now finds a recipe that meets the outcome, with the refund check between draft and send; nobody drew it in. The recipe is proved like any other: the evals (every refund case checked, and the ones the check stops handed to a person), then shadow, then publish.
 
-**Panel 7 · A safeguard from permission.** The evals say Claude Haiku 5.5 does classify and extract as well, on prompts that keep the same contract, and the governor would shadow it on a sample of live tickets. The catalogue says customer text may go to that model only once anonymised, and only under a permission on record for that use. So the governor holds, naming the missing permission; once the agreement is recorded (who signed, when, for what uses), the planner meets what the model requires with the data team's `anonymise` ahead of it and `restore` after the last model step, once the data team approve their code's first use in support's recipe. The safeguard arrives with the change that needed it, and every call to the model carries the anonymiser's facts: what was removed, from which ticket.
+**Panel 7 · A safeguard from permission.** If the evals say `gpt-oss-20b`, a smaller model, does classify and extract as well, on prompts that keep the same contract, it is the one to try, and the governor would shadow it on a sample of live tickets. The catalogue says customer text may go to that model only once anonymised, and only under a permission on record for that use. So the governor holds, naming the missing permission; once the agreement is recorded (who signed, when, for what uses), the planner meets what the model requires with the data team's `anonymise` ahead of it and `restore` after the last model step, once the data team approve their code's first use in support's recipe. The safeguard arrives with the change that needed it, and every call to the model carries the anonymiser's facts: what was removed, from which ticket.
 
 On the way, one ticket arrives with a card number the anonymiser can't place (written with spaces, inside a sentence). The blocking rule catches what is left that looks like a card number, the ticket goes to no model, and it is handed to a person, recorded like any decision with its evidence. The anonymiser's next version handles it, and earns its way in like any other.
 
 ### Act 3 · Smaller, and shorter
 
-**Panel 8 · Something smaller does it as well.** Haiku, now shadowed with the anonymiser ahead of it, passes the same eval gate, then canary and promote, and Opus is retired for classify and extract. At list prices the input tokens are 40 times cheaper ($0.10 against $4 per million). The refund-window part of the policy step turns out to be what `refund-rule` already knows, so a code step shadows that part of the model step, matches on every eval case and every shadowed ticket, and replaces it: the pricing tour's fold-in in a new form.
+**Panel 8 · Something smaller does it as well.** `gpt-oss-20b`, now shadowed with the anonymiser ahead of it, passes the same eval gate, then canary and promote, and `gpt-oss-120b` is retired for classify and extract. The saving is worked out from the recorded tokens and the list prices of the day. The refund-window part of the policy step turns out to be what `refund-rule` already knows, so a code step shadows that part of the model step, matches on every eval case and every shadowed ticket, and replaces it: the pricing tour's fold-in in a new form.
 
 **Panel 9 · Fewer calls, the safeguards kept.** The steps carry contracts: extract ensures `order is identified`, draft requires `policy is retrieved`, every model step requires `ticket is anonymised`, and the outcome requires `decision is policy-checked`. The planner sees that one structured-output call ensures everything classify and extract did, and that policy lookup is now code. Four model calls per ticket become two. Nobody drew the plan, and the planner can't plan the safeguards away: no plan reaches a model step without the anonymiser, or the customer without the refund check. As in the pricing tour's story 2, the governor shadows the planned recipe beside the published one, with cost evidence (calls, tokens, time), publishes only if the evals and the judge hold, and holds if the new recipe costs more.
 
@@ -131,11 +131,28 @@ On the way, one ticket arrives with a card number the anonymiser can't place (wr
 10. **The shop is Hearth & Hollow,** an invented online homeware shop selling in pounds, with the one-page policy described under "The story". No shop of that name turned up in a search; the tour says it is invented.
 11. **Four model steps start at 1.0** (classify, extract, policy, draft); the refiner proposes 1.1 and 1.2, as the pricing story does. Draft returns `{decision, clause, reply}`, so decisions and clauses compare exactly and only the reply is judged. A fixed order lookup in extract is held back as a possible later gate.
 12. **Safeguards found and built to order.** `anonymise` is found: the data team's code, written to share tickets for analysis, catalogued from the start and used by no recipe; its first use in support's recipe waits for the data team's approval. `restore` (code, in-process, requires `ticket is anonymised`, ensures `reply is addressed`) is catalogued with it, so where customer details come back is a step on record. `refund-rule` is built to order: when the planner finds nothing ensures `decision is policy-checked`, the system raises a **demand** (a specification in the workshop with no instance: the contract from where the step must sit, the evals, the failed cases it rests on), finance approve it as the owners of the rules, and a coding agent (a second workshop writer, recorded) delivers the instance. Its first version doesn't know sale items have a shorter window; the evals catch it and its second version closes it. The right answers come from the policy applied to each ticket's facts by a hand-written table, not from `refund-rule`. Act 2 has three panels.
-13. **Tickets.** About 300 eval tickets with known answers, in six slices (the table under "The story"), and about 200 live tickets without answers, kept apart; live tickets a version gets wrong are labelled and join the eval set (panel 3). A maintainer's script writes each ticket's facts, has a model write the customer's words in varied styles, and records every response; card numbers are published test numbers.
+13. **Tickets.** 275 eval tickets with known answers, in six slices (the table under "The story"), and about 200 live tickets without answers, kept apart; live tickets a version gets wrong are labelled and join the eval set (panel 3). A maintainer's script writes each ticket's facts, has a model write the customer's words in varied styles, and records every response; card numbers are published test numbers.
 14. **Layout.** `agent-demo-app/` (`:agent-demo-app`, package `dev.amorphic.agent`), one app with no Docker on port 8300, and `agent-demo-env/` (`catalogue.yaml`, `schemas/`, `instances.yaml`, `policy.md`, `tickets/`, `recordings/`, `governor-rules.yaml`, `demo`, `scripts/`). Records go to `.run/` under it (`RUN_DIR` moves it); `./agent-demo` runs it. Recordings are JSON lines keyed by instance and ticket, each with tokens and price. The recording script is Python with uv, outside the Gradle build. In the framework, tested on greetings: eval runs as evidence, the gate below, comparators named in the catalogue (the judge among them), the permission gate, and demands.
 15. **The gate counts customers.** A candidate and the published version run on the same tickets, so the gate counts, per slice, the tickets **lost** (right before, wrong now) and **gained** (wrong before, right now); tickets both get right or both get wrong can't move it, which cancels most of the noise from which tickets are in the set. It holds when chance would give that many lost against that few gained less than 1 time in 20 (each changed ticket a coin toss: with none gained, 5 lost is enough), which is McNemar's test in its exact form. Some slices allow **no customer worse off**: any lost ticket holds (refund outside window, and hand to a person). Lost tickets that don't hold are noted and join the eval set. **Unsteady** tickets (about ten, three recordings each, which disagree with themselves) count on neither side, and the hold says how many were set aside; this keeps the second kind of noise, a model answering differently on different runs, in view. The 1-in-20 line and the slices that allow no customer worse off are part of the outcome's expectation in the catalogue, so changing them is a recorded change. The tour says lost, gained, unsteady, "chance would do this about 1 time in 256" and "no customer worse off"; it never says p-value, significant or McNemar, and the guide explains the chance test once, with the coin.
 
 Terminology: settled on 11 December 2026 in `docs/terminology.md`, before slice 0's code. This plan follows it: specification, implementation and instance as spec 01 has them (decision 8), a language model as a catalogue entry of its own, gate for the governor's threshold and check or safeguard for a step that stops harm, want for what an outcome asks for.
+
+12 December 2026, with the user, on reading the first tickets:
+
+16. **Six decisions, not four.** `answer` (a question answered, nothing paid and no clause) and `replace` (a damaged item the customer wants again) join refund, partial refund, refuse and hand to a person. Account and most delivery tickets had no decision that fitted.
+17. **A ticket carries the shop's order record,** attached by the contact form: what was bought, at what price, in a sale or personalised, when it was promised and delivered. Without it nothing could tell that a customer's facts disagree with the order. Extract still reads what the customer says; checking it against the record in a step of its own stays question 5.
+18. **Personalised items sit in the refund-outside-window slice,** since the harm is the same: money offered that isn't owed.
+19. **The eval set is 275 tickets,** the sum of the six slices. They are in `agent-demo-env/tickets/eval.yaml`, each message, decision and clause written by hand from `policy.md` (by Claude, in place of decision 13's script and model call); order numbers, dates and amounts are filled in by a script, and `scripts/check-tickets.py` works every answer out again to catch slips.
+
+12 December 2026, later, with the user, after the first recordings (the 45 tickets of the refund-outside-window slice, on two models):
+
+20. **The shop starts on `gpt-oss-120b`, and `gpt-oss-20b` is the smaller model,** in place of Claude Opus 5.5 and Haiku 5.5. Both are open models, recorded on Groq's free plan, so making the recordings costs nothing; the plan's daily limit spreads them over several days. Nothing else in the design depends on which models they are. (The model named in decision 8 is an example of the form.)
+21. **Panel 1 tells what was recorded.** Of 45 customers, 17 were answered right, 27 wrong, and 1 differently on different runs. 10 were offered money they aren't owed, 10 were passed to a person for no reason, 6 were refused without naming the clause, and 1 was answered as if it were only a question.
+22. **The policy step is the one to fix.** On this slice, whenever it named the right clause, the decision was right; every mistake followed it answering that no clause applies, because its prompt doesn't say what to do when a return comes too late. So panels 2 and 3 refine `policy`, not `draft`: 1.1 and 1.2 are `policy`'s versions, wherever an earlier decision says `draft`'s. Whether the first fix goes too far is found out by recording it. If it doesn't, panel 2 changes: no mistake is invented and put down to a real model.
+23. **An answer is found by what the model was sent.** Each recording carries a fingerprint of its input (a hash of it as JSON with sorted keys), and the app works out the same from what the recipe sends the step. An answer given to one question can't be passed off as the answer to another: if a step ahead changes what it says, the steps after it need recording again, and until then the run stops and says so.
+24. **The draft prompt says what a partial refund is.** The first partial-refund recordings showed the prompt, not the model, at fault: one item of a larger order refunded at its full price fitted both of its definitions, and five of 13 answers were marked wrong for choosing the other word. Reworded before 1.0 is final: a refund gives back everything paid for the order, or the delivery fee when it only came late; anything less is a partial refund. Only the draft step's answers are recorded again, so the counts in panel 1 and decision 21 may move.
+25. **A candidate is judged alone.** It is run in the published recipe in place of the one step it would replace, beside the same other instances, so a difference can be put down to it. Only tickets both versions have been recorded answering are compared; a hold stands as soon as there is one, but nothing is ready until all 275 are compared.
+26. **`policy@1.1` is a real attempt at the fix,** written by Claude acting as the refiner, from the 27 recorded failures and nothing else. It isn't written to go too far; its recordings will say whether it does (decision 22). The governor only says where a candidate stands for now: proposing the move to shadow, with a person's approval, comes with slice 2.
 
 ## What exists and what is missing
 
@@ -161,10 +178,10 @@ Read against the code on `main` at f2a7442, and again on 11 December 2026 after 
 
 ### The headline, worked through
 
-Panel 2 is the demo in one move, so it should be cheap to build first. `demo evals` would print:
+Panel 2 is the demo in one move, so it should be cheap to build first. `demo evals` would print something like this (the counts are a sketch until `policy@1.1` is recorded):
 
 ```
-draft@1.1 on Opus 5.5, against 1.0 (published), eval set version 3 (300 cases)
+policy@1.1 on gpt-oss-120b, against 1.0 (published), eval set version 3 (275 cases)
 
   slice                   cases   lost  gained  unsteady
   refund in window           60      0       1         2
@@ -174,7 +191,7 @@ draft@1.1 on Opus 5.5, against 1.0 (published), eval set version 3 (300 cases)
   account                    40      0       0         1
   hand to a person           40      0       0         2   no customer worse off
 
-Held. 8 customers who got a partial refund right would now be refused. The 8 tickets: T-0412, T-0419, ...
+Held. 8 customers who got a partial refund right would now be refused. The 8 tickets: T-0305, T-0312, ...
 ```
 
 Nothing judged is needed yet: decisions and clauses compare exactly. The judge arrives with panel 4, where the shadow compares whole replies.
@@ -191,13 +208,13 @@ Each slice ends with the pricing tour and the data pipeline tour still passing u
 | # | Slice | Done when |
 |---|---|---|
 | 0 | **Groundwork.** `agent-demo-app/` and `agent-demo-env/`, the policy, the four steps as instances answering from the recordings (no model is ever called), `anonymise` and `restore` catalogued as the data team's code and unused, the tickets, the eval set with its unsteady cases, and the current pipeline as a recipe | `./agent-demo run` answers a ticket; `./agent-demo evals` prints each slice's results; the other tours are unchanged |
-| 1 | **Eval runs as evidence, and the gate.** An eval run recorded against an instance; the gate of decision 15, read from the outcome's expectation | Panel 2: `draft@1.1` held, naming partial refunds, the counts and the eight tickets |
+| 1 | **Eval runs as evidence, and the gate.** An eval run recorded against an instance; the gate of decision 15, read from the outcome's expectation | Panel 2: `policy@1.1` judged against 1.0, and, if it goes too far, held, naming the slice, the counts and the tickets |
 | 2 | **Comparators and the judge.** A comparator for each schema in the catalogue; the judge as a capability with its own evidence; shadow comparisons by comparator | Panel 4: 1.2 shadowed, the judge's verdicts in `/evidence`, publish proposed and approved |
 | 3 | **The refiner.** A workshop writer that proposes the next prompt from failed cases; failed cases joining the eval set | Panels 2 and 3 happen without a person writing a prompt |
 | 4 | **A want from failures, and a demand.** A governor rule that proposes a new want on the outcome from the failed cases; the published recipe found short of it; `NoPlan` turned into a demand, approved by its owner | Panel 5: `decision is policy-checked` approved, the demand for it raised and approved by finance |
 | 5 | **Built to order.** The coding agent as a second writer; its delivery an instance proved by the evals; the planner's recipe with `refund-rule` added, proved and published | Panel 6: refund-rule 1.0 held on the sale-items gap, 1.1 passing, the refund check in the recipe, nobody having drawn it |
-| 6 | **Permission, the anonymiser, cost and sampling.** The `permission` aspect and a gate that holds without it; a model that requires `ticket is anonymised`, met by the planner adding `anonymise` and `restore`; a blocking rule that hands a ticket to a person; tokens and price recorded per call (from the recordings), a shadow rate, and proposals that name spend | Panel 7: Haiku held until its permission is recorded, then shadowed on a sample with the anonymiser ahead of it; the proposal names the saving and the shadow's cost; one ticket blocked and recorded |
-| 7 | **Smaller, and code.** Haiku promoted on the same gate; a code step replacing part of a model step, shadowed and promoted | Panel 8 |
+| 6 | **Permission, the anonymiser, cost and sampling.** The `permission` aspect and a gate that holds without it; a model that requires `ticket is anonymised`, met by the planner adding `anonymise` and `restore`; a blocking rule that hands a ticket to a person; tokens and price recorded per call (from the recordings), a shadow rate, and proposals that name spend | Panel 7: `gpt-oss-20b` held until its permission is recorded, then shadowed on a sample with the anonymiser ahead of it; the proposal names the saving and the shadow's cost; one ticket blocked and recorded |
+| 7 | **Smaller, and code.** `gpt-oss-20b` promoted on the same gate; a code step replacing part of a model step, shadowed and promoted | Panel 8 |
 | 8 | **The planner's shorter path, the safeguards kept.** Contracts on every step; a structured-output step that ensures what classify and extract ensured; the planned recipe shadowed and published | Panel 9: two model calls instead of four, with matching evals, the anonymiser and the refund check still in |
 | 9 | **Tour, storyboard and guide.** `./agent-demo tour` tells the nine panels in plain words from the reader's side; a guide captured from a fresh clone | A newcomer can follow the guide and the tour without reading the code |
 
@@ -210,7 +227,7 @@ Each can wait until its slice.
 1. **Judge evidence** (slice 2). How many human-labelled cases, where they live, and whether the judge's agreement gates every comparison or only publishing.
 2. **What a demand holds, and what the coding agent is sent** (slices 4 and 5). How the contract is worked out from where the step must sit; whether the agent sees the failed cases, the evals or only the contract; and whether a demand can be refused or expire.
 3. **Shadowing real customer text** (slice 6). Whose permission it is (the shop's agreement with the model's provider, the customer's consent, or both), and whether a permission expires (it sits on the implementation, decision 8).
-4. **What anonymising removes, and how well** (slice 6). A fixed list (names, emails, phone numbers, addresses, card numbers) with the shop's order references kept, measured on the invented tickets; and whether a missed item found later withdraws the anonymiser's version, as a wrong report withdraws a recipe.
+4. **What anonymising removes, and how well** (slice 6). A fixed list (names, emails, phone numbers, addresses, card numbers) with the shop's order references kept, measured on the invented tickets (version 1.0 works from patterns; read through by eye, it misses a few signatures, such as "Margaret Oyelaran (Mrs)" and "The Okonkwo family", some names inside a message, and card numbers written with spaces); and whether a missed item found later withdraws the anonymiser's version, as a wrong report withdraws a recipe.
 5. **The order lookup** (later). Whether checking extract's facts against the shop's order records becomes a third safeguard, and whether that is this demo or the next.
 
 ## Out of scope
@@ -228,4 +245,6 @@ Each can wait until its slice.
 
 | Slice | State |
 |---|---|
-| 0 to 9 | Not started. Decisions taken and terminology settled; ready for slice 0 |
+| 0 | Under way. Done: the policy, the 275 eval tickets, the four prompts, the recording script, the catalogue, the app, and `./agent-demo run` and `evals`. `anonymise` and `restore`, run by the app and used by no recipe. Still to do: the draft step's recordings with its reworded prompt (decision 24), the rest of the recordings, and the live tickets |
+| 1 | Built, waiting on recordings: the gate (`EvalGate` in `:expectation`, tested on greetings), read from the outcome's expectation in the catalogue; eval runs kept as evidence (`EvalRunLog`); `policy@1.1` in the workshop; and `./agent-demo candidates`, which compares it with 1.0 and says whether the governor holds it. Panel 2 is told once `policy@1.1` is recorded |
+| 2 to 9 | Not started |

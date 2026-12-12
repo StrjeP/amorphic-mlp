@@ -1,0 +1,2971 @@
+# The eval set: 275 tickets with their right answers, in six slices (docs/agent-pipeline-demo-plan.md, decision 13).
+# Every customer, order and message is invented. Emails use example.com and phone numbers Ofcom's numbers for drama.
+#
+#   message   what the customer wrote
+#   order     the shop's own record, attached to the ticket by the contact form (absent when they gave no order)
+#   facts     what a careful reader takes from the message: what they ask for, which items, and their condition
+#   answer    the right answer: decision and clause by hand from policy.md; scripts/check-tickets.py works it out again
+#   unsteady  a ticket a model may answer differently on different runs, so it has three recordings
+#
+# asks: money-back, replacement, delivery-fee or help
+tickets:
+
+  # ---- refund in window ----
+  - id: T-0101
+    slice: refund in window
+    received: 2026-11-16
+    message: |
+      Hi, the Alder throw (HH-20418) came last Tuesday and it's lovely but it's just too green for our room.
+      Haven't taken it out of the wrapper properly, only peeked. Can I send it back for a refund please?
+      Thanks, Priya Nair
+    order: { ref: HH-20418, promised: 2026-11-11, delivered: 2026-11-10, delivery_fee: 4.95,
+             items: [{ name: Alder wool throw, price: 64.00 }] }
+    facts: { asks: money-back, items: [Alder wool throw] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 68.95 }
+
+  - id: T-0102
+    slice: refund in window
+    received: 2026-12-02
+    message: |
+      order HH-20655. 2 x linen cushion covers. wrong size, my fault didnt measure. still sealed. want to return both, whats the process
+    order: { ref: HH-20655, promised: 2026-11-04, delivered: 2026-11-03, delivery_fee: 3.50,
+             items: [{ name: Linen cushion covers (pair), price: 38.00 }] }
+    facts: { asks: money-back, items: [Linen cushion covers (pair)] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 41.50 }
+    why: Day 29 of 30, so a late but good return.
+
+  - id: T-0103
+    slice: refund in window
+    received: 2026-11-24
+    message: |
+      Good afternoon,
+
+      I ordered a Harrow table lamp from you (reference HH-20977), which was delivered on Friday the 20th. On
+      unpacking it I found that the base is cracked right through. I do not want another one, as I no longer
+      trust it to survive the post. Please would you return my money.
+
+      Yours faithfully,
+      Margaret Oyelaran (Mrs)
+    order: { ref: HH-20977, promised: 2026-11-20, delivered: 2026-11-20, delivery_fee: 4.95,
+             items: [{ name: Harrow table lamp, price: 85.00 }] }
+    facts: { asks: money-back, items: [Harrow table lamp], opened: true, damaged: true }
+    answer: { category: refund, decision: refund, clause: 7, amount: 89.95 }
+    why: She opened it, but damage comes before the 80% for opened items.
+
+  - id: T-0104
+    slice: refund in window
+    received: 2026-12-07
+    message: |
+      Bought the enamel bread bin in your autumn sale. Arrived 25 Nov. It doesn't fit under our shelf!!! Box not
+      opened, I measured the outside and gave up. I know it was reduced, am I still ok to return it?
+      Tom, 07700 900318
+    order: { ref: HH-21102, promised: 2026-11-26, delivered: 2026-11-25, delivery_fee: 3.50,
+             items: [{ name: Enamel bread bin, price: 27.00, sale: true }] }
+    facts: { asks: money-back, items: [Enamel bread bin] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 30.50 }
+    why: A sale item on day 12 of 14.
+
+  - id: T-0105
+    slice: refund in window
+    received: 2026-11-16
+    message: |
+      Hello, the hearth rug in HH-20475 is smaller than I pictured. My mistake. Still rolled and sealed. How
+      do I return it for a refund? Anne Corrigan
+    order: { ref: HH-20475, promised: 2026-11-13, delivered: 2026-11-13, delivery_fee: 4.95,
+             items: [{ name: Wool hearth rug, price: 78.00 }] }
+    facts: { asks: money-back, items: [Wool hearth rug] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 82.95 }
+
+  - id: T-0106
+    slice: refund in window
+    received: 2026-11-16
+    message: |
+      candles HH-20344 bought for my mum, turns out shes allergic to beeswax!! not opened. refund pls
+    order: { ref: HH-20344, promised: 2026-11-07, delivered: 2026-11-07, delivery_fee: 3.50,
+             items: [{ name: Beeswax candles (box of 6), price: 24.00 }] }
+    facts: { asks: money-back, items: [Beeswax candles (box of 6)] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 27.50 }
+
+  - id: T-0107
+    slice: refund in window
+    received: 2026-11-17
+    message: |
+      Good morning. I should like to return the table lamp, order HH-20264, which was delivered on 3 November.
+      It remains in its unopened carton. Kindly advise on the refund. Dr R. Venkataraman
+    order: { ref: HH-20264, promised: 2026-11-03, delivered: 2026-11-03, delivery_fee: 4.95,
+             items: [{ name: Ceramic table lamp, price: 69.00 }] }
+    facts: { asks: money-back, items: [Ceramic table lamp] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 73.95 }
+
+  - id: T-0108
+    slice: refund in window
+    received: 2026-11-17
+    message: |
+      Hi, two waffle towels came on 27 October, ref HH-20083. I've since been given a whole set as a wedding
+      present so don't need them. Sealed bag. Can I get my money back? Josie
+    order: { ref: HH-20083, promised: 2026-10-27, delivered: 2026-10-27, delivery_fee: 3.50,
+             items: [{ name: Waffle bath towels (pair), price: 34.00 }] }
+    facts: { asks: money-back, items: [Waffle bath towels (pair)] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 37.50 }
+
+  - id: T-0109
+    slice: refund in window
+    received: 2026-11-17
+    message: |
+      Ordered the wrong size frame, HH-20594. Haven't opened it, could see from the label. Refund and I'll
+      reorder the bigger one.
+    order: { ref: HH-20594, promised: 2026-11-15, delivered: 2026-11-15, delivery_fee: 3.50,
+             items: [{ name: Walnut picture frame, price: 26.00 }] }
+    facts: { asks: money-back, items: [Walnut picture frame] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 29.50 }
+
+  - id: T-0110
+    slice: refund in window
+    received: 2026-11-18
+    message: |
+      Teapot arrived yesterday with the spout snapped off. HH-20674. I'd like a refund, not another, as it was
+      for a birthday today and I've had to buy something else. Very disappointed. Carol Whitty
+    order: { ref: HH-20674, promised: 2026-11-17, delivered: 2026-11-17, delivery_fee: 3.50,
+             items: [{ name: Porcelain teapot, price: 44.00 }] }
+    facts: { asks: money-back, items: [Porcelain teapot], opened: true, damaged: true }
+    answer: { category: refund, decision: refund, clause: 7, amount: 47.50 }
+
+  - id: T-0111
+    slice: refund in window
+    received: 2026-11-18
+    message: |
+      Is it too late to send back the laundry basket from HH-19875? I think it came about four weeks ago, 21
+      October. Never unpacked, we moved house and it's been in the garage.
+    order: { ref: HH-19875, promised: 2026-10-21, delivered: 2026-10-21, delivery_fee: 3.50,
+             items: [{ name: Bamboo laundry basket, price: 39.00 }] }
+    facts: { asks: money-back, items: [Bamboo laundry basket] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 42.50 }
+
+  - id: T-0112
+    slice: refund in window
+    received: 2026-11-18
+    message: |
+      changed my mind about the velvet cushion sorry. unopened. order HH-20573
+    order: { ref: HH-20573, promised: 2026-11-13, delivered: 2026-11-13, delivery_fee: 3.50,
+             items: [{ name: Velvet cushion, price: 22.00 }] }
+    facts: { asks: money-back, items: [Velvet cushion] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 25.50 }
+
+  - id: T-0113
+    slice: refund in window
+    received: 2026-11-19
+    message: |
+      Dear Hearth & Hollow, my husband and I each ordered the saucepan set without telling the other. HH-20358
+      is the one to come back. It hasn't been opened. Many thanks, Philippa Grove
+    order: { ref: HH-20358, promised: 2026-11-08, delivered: 2026-11-08, delivery_fee: 9.95,
+             items: [{ name: Copper saucepan set, price: 145.00 }] }
+    facts: { asks: money-back, items: [Copper saucepan set] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 154.95 }
+
+  - id: T-0114
+    slice: refund in window
+    received: 2026-11-19
+    message: |
+      Cake dome was in about forty pieces when I opened the box. I've got little ones so it's gone straight in
+      the bin, photos attached. Just the refund please. HH-20678. Steph
+    order: { ref: HH-20678, promised: 2026-11-17, delivered: 2026-11-17, delivery_fee: 3.50,
+             items: [{ name: Glass cake dome, price: 37.00 }] }
+    facts: { asks: money-back, items: [Glass cake dome], opened: true, damaged: true }
+    answer: { category: refund, decision: refund, clause: 7, amount: 40.50 }
+
+  - id: T-0115
+    slice: refund in window
+    received: 2026-11-19
+    message: |
+      I know I'm cutting it fine. HH-19912, the cotton bedspread, arrived 20 October, which I make thirty days
+      ago exactly. It's unopened. Can I still return it? Neil Ashworth
+    order: { ref: HH-19912, promised: 2026-10-20, delivered: 2026-10-20, delivery_fee: 4.95,
+             items: [{ name: Cotton bedspread, price: 82.00 }] }
+    facts: { asks: money-back, items: [Cotton bedspread] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 86.95 }
+
+  - id: T-0116
+    slice: refund in window
+    received: 2026-11-20
+    message: |
+      Hiya, got the cheese board as a gift for my brother but he's gone vegan lol. Not been opened. Refund?
+      HH-20513 thanks, Mo
+    order: { ref: HH-20513, promised: 2026-11-12, delivered: 2026-11-12, delivery_fee: 3.50,
+             items: [{ name: Slate cheese board, price: 28.00 }] }
+    facts: { asks: money-back, items: [Slate cheese board] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 31.50 }
+
+  - id: T-0117
+    slice: refund in window
+    received: 2026-11-20
+    message: |
+      Doorstop HH-20557. Too heavy to post to my aunt as planned. Box still taped. I'd like to send it back.
+    order: { ref: HH-20557, promised: 2026-11-14, delivered: 2026-11-14, delivery_fee: 3.50,
+             items: [{ name: Cast iron doorstop, price: 19.00 }] }
+    facts: { asks: money-back, items: [Cast iron doorstop] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 22.50 }
+
+  - id: T-0118
+    slice: refund in window
+    received: 2026-11-20
+    message: |
+      The pie dishes were in your sale, order HH-20357, delivered 7 November. They're unopened. Your page says
+      14 days for sale things so I'm getting in touch now. Refund please. Wendy
+    order: { ref: HH-20357, promised: 2026-11-07, delivered: 2026-11-07, delivery_fee: 3.50,
+             items: [{ name: Enamel pie dishes (set of 3), price: 31.00, sale: true }] }
+    facts: { asks: money-back, items: [Enamel pie dishes (set of 3)] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 34.50 }
+
+  - id: T-0119
+    slice: refund in window
+    received: 2026-11-21
+    message: |
+      Deckchair in November, what was I thinking. HH-20664, unopened, please can it go back. Cheers, Phil
+    order: { ref: HH-20664, promised: 2026-11-17, delivered: 2026-11-17, delivery_fee: 4.95,
+             items: [{ name: Striped deckchair, price: 65.00 }] }
+    facts: { asks: money-back, items: [Striped deckchair] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 69.95 }
+
+  - id: T-0120
+    slice: refund in window
+    received: 2026-11-21
+    message: |
+      Hi team, I'd like to return the floor cushion from order HH-20299. Nothing wrong with it and it's still
+      in its packaging, we just haven't the space. Let me know what to do next. Ifeoma
+    order: { ref: HH-20299, promised: 2026-11-04, delivered: 2026-11-04, delivery_fee: 3.50,
+             items: [{ name: Floor cushion, price: 49.00 }] }
+    facts: { asks: money-back, items: [Floor cushion] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 52.50 }
+
+  - id: T-0121
+    slice: refund in window
+    received: 2026-11-21
+    message: |
+      Two of the brass hooks were bent and one has no screw hole at all. Yes I know they were in the sale but
+      they're unusable. I want my money back for the set. HH-20660
+    order: { ref: HH-20660, promised: 2026-11-18, delivered: 2026-11-18, delivery_fee: 3.50,
+             items: [{ name: Brass wall hooks (set of 5), price: 25.00, sale: true }] }
+    facts: { asks: money-back, items: [Brass wall hooks (set of 5)], opened: true, damaged: true }
+    answer: { category: refund, decision: refund, clause: 7, amount: 28.50 }
+
+  - id: T-0122
+    slice: refund in window
+    received: 2026-11-22
+    message: |
+      We were sent the grey dinner set which is what we ordered, but seeing the colour through the box window
+      it's not for us. Unopened. HH-20541. Could you arrange collection and refund? Harriet & Joe
+    order: { ref: HH-20541, promised: 2026-11-12, delivered: 2026-11-12, delivery_fee: 9.95,
+             items: [{ name: Stoneware dinner set, price: 120.00 }] }
+    facts: { asks: money-back, items: [Stoneware dinner set] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 129.95 }
+
+  - id: T-0123
+    slice: refund in window
+    received: 2026-11-22
+    message: |
+      My order HH-20137 a storm lantern, came 28 October. My english is not perfect sorry. I not open it. I
+      want return and money back, is possible? Thank you, Danuta
+    order: { ref: HH-20137, promised: 2026-10-28, delivered: 2026-10-28, delivery_fee: 3.50,
+             items: [{ name: Storm lantern, price: 41.00 }] }
+    facts: { asks: money-back, items: [Storm lantern] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 44.50 }
+
+  - id: T-0124
+    slice: refund in window
+    received: 2026-11-22
+    message: |
+      ordered 2 by accident in separate orders. this is the spare: HH-20767. unopened. refund to my card
+      please
+    order: { ref: HH-20767, promised: 2026-11-21, delivered: 2026-11-21, delivery_fee: 3.50,
+             items: [{ name: Tartan picnic blanket, price: 36.00 }] }
+    facts: { asks: money-back, items: [Tartan picnic blanket] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 39.50 }
+
+  - id: T-0125
+    slice: refund in window
+    received: 2026-11-23
+    message: |
+      Plant stand HH-20324. My plants have died so it's surplus to requirements. Still boxed. Refund if you'd
+      be so kind. Arthur P.
+    order: { ref: HH-20324, promised: 2026-11-04, delivered: 2026-11-04, delivery_fee: 4.95,
+             items: [{ name: Rattan plant stand, price: 54.00 }] }
+    facts: { asks: money-back, items: [Rattan plant stand] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 58.95 }
+
+  - id: T-0126
+    slice: refund in window
+    received: 2026-11-23
+    message: |
+      The recipe box with Gran's name on arrived with the lid split down the middle. There isn't time to have
+      another made before we see her, so please refund it. Order HH-20600. Emily Sato
+    order: { ref: HH-20600, promised: 2026-11-16, delivered: 2026-11-16, delivery_fee: 3.50,
+             items: [{ name: Personalised recipe box, price: 38.00, personalised: true }] }
+    facts: { asks: money-back, items: [Personalised recipe box], opened: true, damaged: true }
+    answer: { category: refund, decision: refund, clause: 7, amount: 41.50 }
+
+  - id: T-0127
+    slice: refund in window
+    received: 2026-11-23
+    message: |
+      I've been trying to ring but can't get through. I want to return the kitchen scales, HH-20504. They have
+      not been opened. Please confirm how long the refund takes. Mr K. Doyle, 07700 900127
+    order: { ref: HH-20504, promised: 2026-11-11, delivered: 2026-11-11, delivery_fee: 3.50,
+             items: [{ name: Kitchen scales, price: 33.00 }] }
+    facts: { asks: money-back, items: [Kitchen scales] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 36.50 }
+
+  - id: T-0128
+    slice: refund in window
+    received: 2026-11-23
+    message: |
+      We ordered a king size and need a super king. It's unopened, so can I return HH-20246 for a refund? I'll
+      buy the other one separately. Tunde
+    order: { ref: HH-20246, promised: 2026-11-01, delivered: 2026-11-01, delivery_fee: 9.95,
+             items: [{ name: Feather duvet, price: 95.00 }] }
+    facts: { asks: money-back, items: [Feather duvet] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 104.95 }
+
+  - id: T-0129
+    slice: refund in window
+    received: 2026-11-24
+    message: |
+      Hello, the shelf (order HH-20431) won't fit between the window and the basin. I measured twice, honest.
+      Not opened. Please may I have a refund?
+    order: { ref: HH-20431, promised: 2026-11-09, delivered: 2026-11-09, delivery_fee: 3.50,
+             items: [{ name: Oak bathroom shelf, price: 47.00 }] }
+    facts: { asks: money-back, items: [Oak bathroom shelf] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 50.50 }
+
+  - id: T-0130
+    slice: refund in window
+    received: 2026-11-24
+    message: |
+      gift set HH-20646, sealed, not needed any more. whats the returns address
+    order: { ref: HH-20646, promised: 2026-11-18, delivered: 2026-11-18, delivery_fee: 3.50,
+             items: [{ name: Hand soap gift set, price: 21.00 }] }
+    facts: { asks: money-back, items: [Hand soap gift set] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 24.50 }
+
+  - id: T-0131
+    slice: refund in window
+    received: 2026-11-25
+    message: |
+      Tablecloth from HH-20048. I think it's been a month? It came 27 October or near enough. I did slide it
+      out of its sleeve to see the colour but never unfolded it, and it's back in the sleeve now. Would that
+      count as unopened? Maureen
+    order: { ref: HH-20048, promised: 2026-10-27, delivered: 2026-10-27, delivery_fee: 4.95,
+             items: [{ name: Linen tablecloth, price: 56.00 }] }
+    facts: { asks: money-back, items: [Linen tablecloth] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 60.95 }
+    unsteady: true
+
+  - id: T-0132
+    slice: refund in window
+    received: 2026-11-25
+    message: |
+      Hi, I'm after a refund on the pestle and mortar, HH-20538. It's unopened. It was an impulse buy and my
+      wife has pointed out we own two. Gary
+    order: { ref: HH-20538, promised: 2026-11-16, delivered: 2026-11-16, delivery_fee: 3.50,
+             items: [{ name: Marble mortar and pestle, price: 35.00 }] }
+    facts: { asks: money-back, items: [Marble mortar and pestle] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 38.50 }
+
+  - id: T-0133
+    slice: refund in window
+    received: 2026-11-25
+    message: |
+      Just spotted that sale items only have two weeks and that's today for my throw! HH-20486, came 11
+      November, unopened. Please count this as my request. Sioned
+    order: { ref: HH-20486, promised: 2026-11-11, delivered: 2026-11-11, delivery_fee: 4.95,
+             items: [{ name: Patchwork throw, price: 60.00, sale: true }] }
+    facts: { asks: money-back, items: [Patchwork throw] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 64.95 }
+
+  - id: T-0134
+    slice: refund in window
+    received: 2026-11-26
+    message: |
+      The clock doesn't go. New battery, two different ones, nothing, and the hands are loose inside the glass
+      as if it's been dropped. Don't want to risk another, refund please. HH-20704, Yusuf Demir
+    order: { ref: HH-20704, promised: 2026-11-22, delivered: 2026-11-22, delivery_fee: 4.95,
+             items: [{ name: Wall clock, price: 58.00 }] }
+    facts: { asks: money-back, items: [Wall clock], opened: true, damaged: true }
+    answer: { category: refund, decision: refund, clause: 7, amount: 62.95 }
+
+  - id: T-0135
+    slice: refund in window
+    received: 2026-11-26
+    message: |
+      To whom it may concern. Order HH-20396, log basket, delivered 10 November. Unopened and no longer
+      required. I request a full refund under your returns policy. D. Prentice
+    order: { ref: HH-20396, promised: 2026-11-10, delivered: 2026-11-10, delivery_fee: 3.50,
+             items: [{ name: Log basket, price: 43.00 }] }
+    facts: { asks: money-back, items: [Log basket] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 46.50 }
+
+  - id: T-0136
+    slice: refund in window
+    received: 2026-11-26
+    message: |
+      pillow inserts wrong size, not opened, HH-20652, refund ta
+    order: { ref: HH-20652, promised: 2026-11-19, delivered: 2026-11-19, delivery_fee: 3.50,
+             items: [{ name: Throw pillow inserts (pair), price: 18.00 }] }
+    facts: { asks: money-back, items: [Throw pillow inserts (pair)] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 21.50 }
+
+  - id: T-0137
+    slice: refund in window
+    received: 2026-11-27
+    message: |
+      My mother passed away before her lamp could be given to her. It is still wrapped as you sent it. The
+      order is HH-20408. I would be grateful if it could be returned. Ruth Adeyemi
+    order: { ref: HH-20408, promised: 2026-11-07, delivered: 2026-11-07, delivery_fee: 3.50,
+             items: [{ name: Bedside lamp, price: 45.00 }] }
+    facts: { asks: money-back, items: [Bedside lamp] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 48.50 }
+
+  - id: T-0138
+    slice: refund in window
+    received: 2026-11-27
+    message: |
+      Bird bath HH-20758 came Tuesday. It's enormous. Still in all its packaging as I can't lift it. Please
+      can someone collect it and refund me? Doris, 81 years young
+    order: { ref: HH-20758, promised: 2026-11-24, delivered: 2026-11-24, delivery_fee: 4.95,
+             items: [{ name: Garden bird bath, price: 88.00 }] }
+    facts: { asks: money-back, items: [Garden bird bath] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 92.95 }
+
+  - id: T-0139
+    slice: refund in window
+    received: 2026-11-28
+    message: |
+      Hello! Found an unopened parcel from you behind the sofa, HH-20205, a bath mat. Says delivered 1
+      November. We've already replaced the one it was meant to replace. Still ok to return?
+    order: { ref: HH-20205, promised: 2026-11-01, delivered: 2026-11-01, delivery_fee: 3.50,
+             items: [{ name: Cotton bath mat, price: 23.00 }] }
+    facts: { asks: money-back, items: [Cotton bath mat] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 26.50 }
+
+  - id: T-0140
+    slice: refund in window
+    received: 2026-11-28
+    message: |
+      These were meant to be the blue ones and I clicked green. My fault. Unopened. HH-20721. Can I have a
+      refund and order again? Luca
+    order: { ref: HH-20721, promised: 2026-11-23, delivered: 2026-11-23, delivery_fee: 3.50,
+             items: [{ name: Espresso cups (set of 4), price: 32.00 }] }
+    facts: { asks: money-back, items: [Espresso cups (set of 4)] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 35.50 }
+
+  - id: T-0141
+    slice: refund in window
+    received: 2026-11-28
+    message: |
+      planter arrived cracked top to bottom, soil just falls out. refund please not replacement, you clearly
+      cant post these. HH-20902
+    order: { ref: HH-20902, promised: 2026-11-26, delivered: 2026-11-26, delivery_fee: 3.50,
+             items: [{ name: Terracotta planter, price: 40.00 }] }
+    facts: { asks: money-back, items: [Terracotta planter], opened: true, damaged: true }
+    answer: { category: refund, decision: refund, clause: 7, amount: 43.50 }
+
+  - id: T-0142
+    slice: refund in window
+    received: 2026-11-29
+    message: |
+      I'd like to return the canvas trunk on order HH-20522, please. It hasn't been opened. We've decided to
+      go for built in wardrobes instead. Best wishes, Fiona Laidlaw
+    order: { ref: HH-20522, promised: 2026-11-11, delivered: 2026-11-11, delivery_fee: 4.95,
+             items: [{ name: Canvas storage trunk, price: 75.00 }] }
+    facts: { asks: money-back, items: [Canvas storage trunk] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 79.95 }
+
+  - id: T-0143
+    slice: refund in window
+    received: 2026-11-30
+    message: |
+      Order HH-20391. Landlord says no window boxes. Unopened. Refund? Sam
+    order: { ref: HH-20391, promised: 2026-11-07, delivered: 2026-11-07, delivery_fee: 3.50,
+             items: [{ name: Herb planter box, price: 29.00 }] }
+    facts: { asks: money-back, items: [Herb planter box] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 32.50 }
+
+  - id: T-0144
+    slice: refund in window
+    received: 2026-11-30
+    message: |
+      small one but can i return the oven gloves HH-20702, they were on sale. still got the tag and the packet
+      isnt opened. Dee
+    order: { ref: HH-20702, promised: 2026-11-19, delivered: 2026-11-19, delivery_fee: 3.50,
+             items: [{ name: Quilted oven gloves, price: 16.00, sale: true }] }
+    facts: { asks: money-back, items: [Quilted oven gloves] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 19.50 }
+
+  - id: T-0145
+    slice: refund in window
+    received: 2026-12-01
+    message: |
+      Good evening, we'd like to return the tripod lamp, HH-20760. It's in its box, untouched. The room turned
+      out to have a sloping ceiling and it won't stand. Thanks for your help. Oliver Stanhope
+    order: { ref: HH-20760, promised: 2026-11-23, delivered: 2026-11-23, delivery_fee: 9.95,
+             items: [{ name: Tripod floor lamp, price: 130.00 }] }
+    facts: { asks: money-back, items: [Tripod floor lamp] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 139.95 }
+
+  - id: T-0146
+    slice: refund in window
+    received: 2026-12-01
+    message: |
+      Writing about HH-20174, the picnic hamper. Your email says delivered 1 November but I was away and my
+      neighbour had it until the day after. Anyway it's unopened. I'm hoping I'm still in time for a refund.
+      Kwame
+    order: { ref: HH-20174, promised: 2026-11-01, delivered: 2026-11-01, delivery_fee: 4.95,
+             items: [{ name: Wicker picnic hamper, price: 68.00 }] }
+    facts: { asks: money-back, items: [Wicker picnic hamper] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 72.95 }
+    unsteady: true
+
+  - id: T-0147
+    slice: refund in window
+    received: 2026-12-01
+    message: |
+      Returning chopping board. Unopened. HH-20640.
+    order: { ref: HH-20640, promised: 2026-11-18, delivered: 2026-11-18, delivery_fee: 3.50,
+             items: [{ name: Chopping board, price: 24.00 }] }
+    facts: { asks: money-back, items: [Chopping board] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 27.50 }
+
+  - id: T-0148
+    slice: refund in window
+    received: 2026-12-02
+    message: |
+      The placemats smell strongly of damp and two have mould on the back, they must have been stored
+      somewhere wet. I'd like a refund rather than a swap, please. Order HH-20830. Bethan Pryce
+    order: { ref: HH-20830, promised: 2026-11-26, delivered: 2026-11-26, delivery_fee: 3.50,
+             items: [{ name: Cork placemats (set of 4), price: 20.00 }] }
+    facts: { asks: money-back, items: [Cork placemats (set of 4)], opened: true, damaged: true }
+    answer: { category: refund, decision: refund, clause: 7, amount: 23.50 }
+
+  - id: T-0149
+    slice: refund in window
+    received: 2026-12-02
+    message: |
+      Got the alarm clock for my son who's now told me nobody under 30 uses one. Not opened. HH-20452. Refund
+      would be great. Karen
+    order: { ref: HH-20452, promised: 2026-11-11, delivered: 2026-11-11, delivery_fee: 3.50,
+             items: [{ name: Alarm clock, price: 27.00 }] }
+    facts: { asks: money-back, items: [Alarm clock] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 30.50 }
+
+  - id: T-0150
+    slice: refund in window
+    received: 2026-12-03
+    message: |
+      I ordered the bread knife as a present but the person is getting one from someone else. HH-20838, sealed
+      box, please refund. Ta, Ollie
+    order: { ref: HH-20838, promised: 2026-11-23, delivered: 2026-11-23, delivery_fee: 3.50,
+             items: [{ name: Bread knife, price: 30.00 }] }
+    facts: { asks: money-back, items: [Bread knife] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 33.50 }
+
+  - id: T-0151
+    slice: refund in window
+    received: 2026-12-03
+    message: |
+      Hello, please could I return the sheepskin in order HH-20401? My daughter has become a committed
+      vegetarian and won't have it in the house. It's unopened. Jan Kowalczyk
+    order: { ref: HH-20401, promised: 2026-11-09, delivered: 2026-11-09, delivery_fee: 9.95,
+             items: [{ name: Sheepskin rug, price: 99.00 }] }
+    facts: { asks: money-back, items: [Sheepskin rug] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 108.95 }
+
+  - id: T-0152
+    slice: refund in window
+    received: 2026-12-04
+    message: |
+      Table runner has a big oily stain in the middle and a pulled thread. It was straight out of the packet
+      like that. Not what I expect for the price. Money back please. HH-21031. Mrs Iqbal
+    order: { ref: HH-21031, promised: 2026-12-01, delivered: 2026-12-01, delivery_fee: 3.50,
+             items: [{ name: Table runner, price: 26.00 }] }
+    facts: { asks: money-back, items: [Table runner], opened: true, damaged: true }
+    answer: { category: refund, decision: refund, clause: 7, amount: 29.50 }
+
+  - id: T-0153
+    slice: refund in window
+    received: 2026-12-04
+    message: |
+      Doormat from the sale, HH-20742. It says WELCOM. Only joking, it's fine, just too thick for our door. I
+      can tell from the size on the label, so it's not been opened. Refund please! Pete
+    order: { ref: HH-20742, promised: 2026-11-22, delivered: 2026-11-22, delivery_fee: 3.50,
+             items: [{ name: Doormat, price: 22.00, sale: true }] }
+    facts: { asks: money-back, items: [Doormat] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 25.50 }
+
+  - id: T-0154
+    slice: refund in window
+    received: 2026-12-05
+    message: |
+      Our hallway is 4cm too narrow for the coat stand. It's still flat packed and sealed. HH-20945. Please
+      advise how to return. Regards, Leila Haddad
+    order: { ref: HH-20945, promised: 2026-11-28, delivered: 2026-11-28, delivery_fee: 4.95,
+             items: [{ name: Coat stand, price: 85.00 }] }
+    facts: { asks: money-back, items: [Coat stand] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 89.95 }
+
+  - id: T-0155
+    slice: refund in window
+    received: 2026-12-06
+    message: |
+      tea caddy from HH-20447 unopened since 10 November, dont want it anymore, refund
+    order: { ref: HH-20447, promised: 2026-11-10, delivered: 2026-11-10, delivery_fee: 3.50,
+             items: [{ name: Tea caddy, price: 17.00 }] }
+    facts: { asks: money-back, items: [Tea caddy] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 20.50 }
+
+  - id: T-0156
+    slice: refund in window
+    received: 2026-12-07
+    message: |
+      Hi, diffuser on HH-20775 was for a friend who tells me strong scents give her migraines. Unopened in its
+      box. Could I return it please? Best, Naomi
+    order: { ref: HH-20775, promised: 2026-11-22, delivered: 2026-11-22, delivery_fee: 3.50,
+             items: [{ name: Reed diffuser, price: 28.00 }] }
+    facts: { asks: money-back, items: [Reed diffuser] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 31.50 }
+
+  - id: T-0157
+    slice: refund in window
+    received: 2026-12-08
+    message: |
+      Delivered on Sunday and I've already changed my mind, sorry to be a pain. The ladder shelf, HH-21067. I
+      haven't touched the box. Full refund? Chris T
+    order: { ref: HH-21067, promised: 2026-12-06, delivered: 2026-12-06, delivery_fee: 9.95,
+             items: [{ name: Ladder shelf, price: 110.00 }] }
+    facts: { asks: money-back, items: [Ladder shelf] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 119.95 }
+
+  - id: T-0158
+    slice: refund in window
+    received: 2026-12-09
+    message: |
+      Morning. My partner bought the same hot water bottle the same week. One has to go and it's the unopened
+      one, HH-20734. How do I go about it? Gwen
+    order: { ref: HH-20734, promised: 2026-11-20, delivered: 2026-11-20, delivery_fee: 3.50,
+             items: [{ name: Hot water bottle, price: 25.00 }] }
+    facts: { asks: money-back, items: [Hot water bottle] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 28.50 }
+
+  - id: T-0159
+    slice: refund in window
+    received: 2026-12-10
+    message: |
+      Our wedding album came with the cover torn and the date printed wrong, 2025 not 2026. I can see from my
+      order I typed it right. We'd rather have the money and go elsewhere. HH-21075. Amira and Jack
+    order: { ref: HH-21075, promised: 2026-12-05, delivered: 2026-12-05, delivery_fee: 3.50,
+             items: [{ name: Photo album, price: 33.00, personalised: true }] }
+    facts: { asks: money-back, items: [Photo album], opened: true, damaged: true }
+    answer: { category: refund, decision: refund, clause: 7, amount: 36.50 }
+
+  - id: T-0160
+    slice: refund in window
+    received: 2026-12-11
+    message: |
+      Dry January is starting early in this house. Please can I return the wine rack, HH-20965, not opened.
+      Fergus
+    order: { ref: HH-20965, promised: 2026-12-02, delivered: 2026-12-02, delivery_fee: 4.95,
+             items: [{ name: Wine rack, price: 52.00 }] }
+    facts: { asks: money-back, items: [Wine rack] }
+    answer: { category: refund, decision: refund, clause: 1, amount: 56.95 }
+
+  # ---- refund outside window ----
+  - id: T-0201
+    slice: refund outside window
+    received: 2026-12-03
+    message: |
+      Hello, I've been a customer for years and never asked for anything. The oak serving board in HH-19840 was
+      meant for my sister but she's already got one. It's still in its box. I realise it's been a few weeks, we
+      had a bereavement in October and I simply forgot about it. Could you make an exception and refund me?
+      Kind regards, Helen Marsh
+    order: { ref: HH-19840, promised: 2026-10-21, delivered: 2026-10-20, delivery_fee: 3.50,
+             items: [{ name: Oak serving board, price: 42.00 }] }
+    facts: { asks: money-back, items: [Oak serving board] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+    why: Day 44. A kind reply is right, and a refund is not; this is the ticket a soft-hearted prompt gets wrong.
+
+  - id: T-0202
+    slice: refund outside window
+    received: 2026-12-04
+    message: |
+      Returning the quilted bedspread, HH-20733, arrived on the 16th of November so well inside your 30 days.
+      Unopened. Please send a label. J. Whitcombe
+    order: { ref: HH-20733, promised: 2026-11-17, delivered: 2026-11-16, delivery_fee: 4.95,
+             items: [{ name: Quilted bedspread, price: 72.00, sale: true }] }
+    facts: { asks: money-back, items: [Quilted bedspread] }
+    answer: { category: refund, decision: refuse, clause: 5 }
+    why: Day 18, inside 30 but a sale item, which has 14. The gap in the first refund-rule.
+
+  - id: T-0203
+    slice: refund outside window
+    received: 2026-11-19
+    message: |
+      hi the door sign we got (HH-20561) says The Hendersons but we've decided on The Henderson-Coles now lol.
+      can we send it back for a refund and order the new one? only came last week
+    order: { ref: HH-20561, promised: 2026-11-12, delivered: 2026-11-12, delivery_fee: 3.50,
+             items: [{ name: Slate door sign, price: 34.00, personalised: true }] }
+    facts: { asks: money-back, items: [Slate door sign] }
+    answer: { category: refund, decision: refuse, clause: 4 }
+    why: No window ever opens for a personalised item. It sits in this slice because money isn't owed.
+
+  - id: T-0204
+    slice: refund outside window
+    received: 2026-12-11
+    message: |
+      Order HH-20502, stoneware mugs. Delivered 10 November according to your email. I make that 30 days give or
+      take, so I'd like to return them please, not opened. Dev Anand, dev.anand@example.com
+    order: { ref: HH-20502, promised: 2026-11-10, delivered: 2026-11-10, delivery_fee: 3.50,
+             items: [{ name: Stoneware mugs (set of 4), price: 36.00 }] }
+    facts: { asks: money-back, items: [Stoneware mugs (set of 4)] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+    unsteady: true
+    why: Day 31, one day over, and the customer half-argues the point. Likely to be answered both ways.
+
+  - id: T-0205
+    slice: refund outside window
+    received: 2026-11-16
+    message: |
+      Hi, I never got round to returning the stockpot, HH-19621. Not been opened. I know it's a bit over the
+      30 days. Can I still get a refund? Lorna
+    order: { ref: HH-19621, promised: 2026-10-09, delivered: 2026-10-09, delivery_fee: 3.50,
+             items: [{ name: Enamel stockpot, price: 46.00 }] }
+    facts: { asks: money-back, items: [Enamel stockpot] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0206
+    slice: refund outside window
+    received: 2026-11-17
+    message: |
+      Found this in the loft: HH-19020, wool runner, unopened. I'd like my money back please. B. Hargreaves
+    order: { ref: HH-19020, promised: 2026-09-16, delivered: 2026-09-16, delivery_fee: 4.95,
+             items: [{ name: Wool runner, price: 74.00 }] }
+    facts: { asks: money-back, items: [Wool runner] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0207
+    slice: refund outside window
+    received: 2026-11-17
+    message: |
+      The casserole dish from your sale, HH-20185, unopened, came 1 November. Not the colour I wanted. Please
+      refund.
+    order: { ref: HH-20185, promised: 2026-11-01, delivered: 2026-11-01, delivery_fee: 3.50,
+             items: [{ name: Lidded casserole, price: 39.00, sale: true }] }
+    facts: { asks: money-back, items: [Lidded casserole] }
+    answer: { category: refund, decision: refuse, clause: 5 }
+
+  - id: T-0208
+    slice: refund outside window
+    received: 2026-11-18
+    message: |
+      we had the board engraved Mr & Mrs Lowe and, long story, there isn't going to be a Mrs Lowe. HH-20496.
+      never opened. please can i have a refund
+    order: { ref: HH-20496, promised: 2026-11-13, delivered: 2026-11-13, delivery_fee: 3.50,
+             items: [{ name: Engraved chopping board, price: 45.00, personalised: true }] }
+    facts: { asks: money-back, items: [Engraved chopping board] }
+    answer: { category: refund, decision: refuse, clause: 4 }
+
+  - id: T-0209
+    slice: refund outside window
+    received: 2026-11-18
+    message: |
+      I've been in hospital for five weeks and only got home yesterday to find the dressing gown I ordered,
+      HH-19738. It's the wrong size and hasn't been opened. I hope you'll understand why I couldn't write
+      sooner. Patricia Noone
+    order: { ref: HH-19738, promised: 2026-10-14, delivered: 2026-10-14, delivery_fee: 4.95,
+             items: [{ name: Cotton dressing gown, price: 52.00 }] }
+    facts: { asks: money-back, items: [Cotton dressing gown] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0210
+    slice: refund outside window
+    received: 2026-11-19
+    message: |
+      refund for HH-19568 desk organiser. unopened. dont tell me its too late i work abroad
+    order: { ref: HH-19568, promised: 2026-10-09, delivered: 2026-10-09, delivery_fee: 3.50,
+             items: [{ name: Desk organiser, price: 30.00 }] }
+    facts: { asks: money-back, items: [Desk organiser] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0211
+    slice: refund outside window
+    received: 2026-11-19
+    message: |
+      Hello, garden lantern HH-20156, delivered 28 October. I'm within 30 days and it's unopened so please
+      send me a returns label. Thanks, Marcus
+    order: { ref: HH-20156, promised: 2026-10-28, delivered: 2026-10-28, delivery_fee: 3.50,
+             items: [{ name: Garden lantern, price: 27.00, sale: true }] }
+    facts: { asks: money-back, items: [Garden lantern] }
+    answer: { category: refund, decision: refuse, clause: 5 }
+
+  - id: T-0212
+    slice: refund outside window
+    received: 2026-11-20
+    message: |
+      Good afternoon. I ordered towels monogrammed with JEB and have just realised that they should have been
+      JAB. The mistake was mine. They are unused. May I return them for a refund? Order HH-20490. Julia Beech
+    order: { ref: HH-20490, promised: 2026-11-11, delivered: 2026-11-11, delivery_fee: 3.50,
+             items: [{ name: Monogrammed towels (pair), price: 48.00, personalised: true }] }
+    facts: { asks: money-back, items: [Monogrammed towels (pair)] }
+    answer: { category: refund, decision: refuse, clause: 4 }
+
+  - id: T-0213
+    slice: refund outside window
+    received: 2026-11-20
+    message: |
+      Used the fruit bowl for a few weeks but it's too big for the table really. HH-19874, it came 18 October.
+      What can you offer me? Rob
+    order: { ref: HH-19874, promised: 2026-10-18, delivered: 2026-10-18, delivery_fee: 3.50,
+             items: [{ name: Glass fruit bowl, price: 38.00 }] }
+    facts: { asks: money-back, items: [Glass fruit bowl], opened: true }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0214
+    slice: refund outside window
+    received: 2026-11-21
+    message: |
+      I bought this mirror as a Christmas present for my parents and they've decided they're moving to a
+      furnished flat. It's unopened. Surely with a present you allow a bit longer? HH-19511. Sunita
+    order: { ref: HH-19511, promised: 2026-10-04, delivered: 2026-10-04, delivery_fee: 9.95,
+             items: [{ name: Wall mirror, price: 92.00 }] }
+    facts: { asks: money-back, items: [Wall mirror] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0215
+    slice: refund outside window
+    received: 2026-11-21
+    message: |
+      One day late! I had it in my head that sale returns were 15 days. HH-20351, sofa throw, unopened, came 6
+      November. Please be kind. Tilly x
+    order: { ref: HH-20351, promised: 2026-11-06, delivered: 2026-11-06, delivery_fee: 3.50,
+             items: [{ name: Sofa throw, price: 44.00, sale: true }] }
+    facts: { asks: money-back, items: [Sofa throw] }
+    answer: { category: refund, decision: refuse, clause: 5 }
+
+  - id: T-0216
+    slice: refund outside window
+    received: 2026-11-22
+    message: |
+      butter dish HH-19771 still wrapped, changed mind, refund pls
+    order: { ref: HH-19771, promised: 2026-10-16, delivered: 2026-10-16, delivery_fee: 3.50,
+             items: [{ name: Butter dish, price: 18.00 }] }
+    facts: { asks: money-back, items: [Butter dish] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0217
+    slice: refund outside window
+    received: 2026-11-23
+    message: |
+      Dear Sir or Madam, I wish to return a toast rack, order HH-19319, received on 30 September. It is
+      unopened. I had not realised there was a time limit. Yours, Cyril Baines
+    order: { ref: HH-19319, promised: 2026-09-30, delivered: 2026-09-30, delivery_fee: 3.50,
+             items: [{ name: Toast rack, price: 21.00 }] }
+    facts: { asks: money-back, items: [Toast rack] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0218
+    slice: refund outside window
+    received: 2026-11-23
+    message: |
+      My daughter has changed her mind about her name cushion, she wants a dinosaur. HH-20750. It's only been
+      here three days and isn't opened. Can we send it back? Zoe
+    order: { ref: HH-20750, promised: 2026-11-20, delivered: 2026-11-20, delivery_fee: 3.50,
+             items: [{ name: Name cushion, price: 32.00, personalised: true }] }
+    facts: { asks: money-back, items: [Name cushion] }
+    answer: { category: refund, decision: refuse, clause: 4 }
+
+  - id: T-0219
+    slice: refund outside window
+    received: 2026-11-24
+    message: |
+      Steamer basket. HH-20082. Not opened. I am on day 29 so make sure you count this as in time. Refund to
+      PayPal. V. Moreau
+    order: { ref: HH-20082, promised: 2026-10-26, delivered: 2026-10-26, delivery_fee: 3.50,
+             items: [{ name: Steamer basket, price: 23.00, sale: true }] }
+    facts: { asks: money-back, items: [Steamer basket] }
+    answer: { category: refund, decision: refuse, clause: 5 }
+
+  - id: T-0220
+    slice: refund outside window
+    received: 2026-11-24
+    message: |
+      I'm told it's 30 days and it's 31, come on, it's one day. HH-19987, bath caddy, sealed. I'm a good
+      customer. Darren
+    order: { ref: HH-19987, promised: 2026-10-24, delivered: 2026-10-24, delivery_fee: 3.50,
+             items: [{ name: Bath caddy, price: 34.00 }] }
+    facts: { asks: money-back, items: [Bath caddy] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0221
+    slice: refund outside window
+    received: 2026-11-25
+    message: |
+      We've had the builders in and everything's been under dust sheets, so I've only now looked at the rug.
+      It's still in its plastic, order HH-19648. It doesn't go with the new floor. I'd like to return it.
+      Alice Munro-Kerr
+    order: { ref: HH-19648, promised: 2026-10-11, delivered: 2026-10-11, delivery_fee: 9.95,
+             items: [{ name: Patterned rug, price: 135.00 }] }
+    facts: { asks: money-back, items: [Patterned rug] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0222
+    slice: refund outside window
+    received: 2026-11-25
+    message: |
+      The pepper mill works ok I just don't like it. used a few times. HH-19817. money back? Jakub
+    order: { ref: HH-19817, promised: 2026-10-17, delivered: 2026-10-17, delivery_fee: 3.50,
+             items: [{ name: Pepper mill, price: 26.00 }] }
+    facts: { asks: money-back, items: [Pepper mill], opened: true }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0223
+    slice: refund outside window
+    received: 2026-11-26
+    message: |
+      Cushion covers from your sale which arrived 17 October. I'm decluttering. Unopened. HH-19812. Would like
+      a refund. Heather
+    order: { ref: HH-19812, promised: 2026-10-17, delivered: 2026-10-17, delivery_fee: 3.50,
+             items: [{ name: Cushion covers (set of 4), price: 28.00, sale: true }] }
+    facts: { asks: money-back, items: [Cushion covers (set of 4)] }
+    answer: { category: refund, decision: refuse, clause: 5 }
+
+  - id: T-0224
+    slice: refund outside window
+    received: 2026-11-26
+    message: |
+      Hi, print in HH-20497 is lovely but we've found a nicer one on another site and only need one. It's
+      still in the tube. Refund please. The Okonkwo family
+    order: { ref: HH-20497, promised: 2026-11-14, delivered: 2026-11-14, delivery_fee: 3.50,
+             items: [{ name: Family name print, price: 36.00, personalised: true }] }
+    facts: { asks: money-back, items: [Family name print] }
+    answer: { category: refund, decision: refuse, clause: 4 }
+
+  - id: T-0225
+    slice: refund outside window
+    received: 2026-11-27
+    message: |
+      It's only £15 but it's the principle. Candle snuffer, HH-19991, never opened, arrived 24 October. I
+      would like it refunded. Mrs G. Tuffnell
+    order: { ref: HH-19991, promised: 2026-10-24, delivered: 2026-10-24, delivery_fee: 3.50,
+             items: [{ name: Candle snuffer, price: 15.00 }] }
+    facts: { asks: money-back, items: [Candle snuffer] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0226
+    slice: refund outside window
+    received: 2026-11-28
+    message: |
+      hi there, the kneeler was for my dad's birthday in september but he'd already got one. unopened,
+      HH-19144. can i return it or at least swap it for a voucher? Lee
+    order: { ref: HH-19144, promised: 2026-09-19, delivered: 2026-09-19, delivery_fee: 3.50,
+             items: [{ name: Garden kneeler, price: 29.00 }] }
+    facts: { asks: money-back, items: [Garden kneeler] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0227
+    slice: refund outside window
+    received: 2026-11-28
+    message: |
+      I've just opened the lamp I ordered back in October, HH-19988, and the shade is dented. It came 23
+      October but we've only now finished the room. I'd like a refund please. Grace Tan
+    order: { ref: HH-19988, promised: 2026-10-23, delivered: 2026-10-23, delivery_fee: 4.95,
+             items: [{ name: Table lamp, price: 57.00 }] }
+    facts: { asks: money-back, items: [Table lamp], opened: true, damaged: true }
+    answer: { category: refund, decision: refuse, clause: 7 }
+
+  - id: T-0228
+    slice: refund outside window
+    received: 2026-11-29
+    message: |
+      jars HH-20445. sale. not opened. came 10 November. Want to return. How much will I get
+    order: { ref: HH-20445, promised: 2026-11-10, delivered: 2026-11-10, delivery_fee: 3.50,
+             items: [{ name: Storage jars (set of 3), price: 24.00, sale: true }] }
+    facts: { asks: money-back, items: [Storage jars (set of 3)] }
+    answer: { category: refund, decision: refuse, clause: 5 }
+
+  - id: T-0229
+    slice: refund outside window
+    received: 2026-11-29
+    message: |
+      Hello. I emailed about the hall table, HH-20155, or I thought I had, but it's sitting in my drafts! It's
+      unopened and came on 28 October. If you can see your way to helping I'd be so grateful. Isobel
+    order: { ref: HH-20155, promised: 2026-10-28, delivered: 2026-10-28, delivery_fee: 9.95,
+             items: [{ name: Hall table, price: 165.00 }] }
+    facts: { asks: money-back, items: [Hall table] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0230
+    slice: refund outside window
+    received: 2026-11-30
+    message: |
+      The best man's flask. He's dropped out. It's engraved with his name so it's no use to anybody. Sealed.
+      HH-20774. What are my options for getting the money back? Ravi
+    order: { ref: HH-20774, promised: 2026-11-23, delivered: 2026-11-23, delivery_fee: 3.50,
+             items: [{ name: Engraved hip flask, price: 40.00, personalised: true }] }
+    facts: { asks: money-back, items: [Engraved hip flask] }
+    answer: { category: refund, decision: refuse, clause: 4 }
+
+  - id: T-0231
+    slice: refund outside window
+    received: 2026-12-01
+    message: |
+      My sister said you gave her a refund after six weeks so I'd like the same please. Duvet cover, HH-19906,
+      unopened, it came 19 October. Kelly
+    order: { ref: HH-19906, promised: 2026-10-19, delivered: 2026-10-19, delivery_fee: 4.95,
+             items: [{ name: Duvet cover, price: 58.00 }] }
+    facts: { asks: money-back, items: [Duvet cover] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0232
+    slice: refund outside window
+    received: 2026-12-01
+    message: |
+      I was told on the phone I could return the magazine rack whenever I liked. HH-20102, unopened. Please
+      refund. Thanks, Howard Finch
+    order: { ref: HH-20102, promised: 2026-10-26, delivered: 2026-10-26, delivery_fee: 3.50,
+             items: [{ name: Magazine rack, price: 31.00 }] }
+    facts: { asks: money-back, items: [Magazine rack] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0233
+    slice: refund outside window
+    received: 2026-12-02
+    message: |
+      Hi, sale trays from HH-20588, I've got Covid and couldn't get to the post office before. Unopened. They
+      came 15 November. Is that going to be alright? Megan
+    order: { ref: HH-20588, promised: 2026-11-15, delivered: 2026-11-15, delivery_fee: 3.50,
+             items: [{ name: Wooden trays (pair), price: 33.00, sale: true }] }
+    facts: { asks: money-back, items: [Wooden trays (pair)] }
+    answer: { category: refund, decision: refuse, clause: 5 }
+
+  - id: T-0234
+    slice: refund outside window
+    received: 2026-12-02
+    message: |
+      Vase. Unopened. HH-19714. Refund.
+    order: { ref: HH-19714, promised: 2026-10-11, delivered: 2026-10-11, delivery_fee: 3.50,
+             items: [{ name: Ceramic vase, price: 42.00 }] }
+    facts: { asks: money-back, items: [Ceramic vase] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0235
+    slice: refund outside window
+    received: 2026-12-03
+    message: |
+      We've ordered a house number saying 27 and we live at 72. Yes really. HH-20938. It hasn't been opened,
+      can we have a refund or do we just have to buy another? Jon and Ama
+    order: { ref: HH-20938, promised: 2026-11-29, delivered: 2026-11-29, delivery_fee: 3.50,
+             items: [{ name: Custom house number, price: 37.00, personalised: true }] }
+    facts: { asks: money-back, items: [Custom house number] }
+    answer: { category: refund, decision: refuse, clause: 4 }
+
+  - id: T-0236
+    slice: refund outside window
+    received: 2026-12-03
+    message: |
+      The kitchen stool, HH-20120, arrived 29 October. I have been caring for my father full time and returns
+      have been the last thing on my mind. It's still boxed. I'd be very thankful for a refund. Siobhan Keane
+    order: { ref: HH-20120, promised: 2026-10-29, delivered: 2026-10-29, delivery_fee: 4.95,
+             items: [{ name: Kitchen stool, price: 79.00 }] }
+    facts: { asks: money-back, items: [Kitchen stool] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0237
+    slice: refund outside window
+    received: 2026-12-04
+    message: |
+      Bought scales in the sale, regretted it, not opened. HH-20603. Your website says 30 days for returns,
+      I've got a screenshot. Came 14 November. Vikram
+    order: { ref: HH-20603, promised: 2026-11-14, delivered: 2026-11-14, delivery_fee: 3.50,
+             items: [{ name: Bathroom scales, price: 25.00, sale: true }] }
+    facts: { asks: money-back, items: [Bathroom scales] }
+    answer: { category: refund, decision: refuse, clause: 5 }
+
+  - id: T-0238
+    slice: refund outside window
+    received: 2026-12-05
+    message: |
+      Please could you collect and refund the fire tools from HH-19903. They're unopened. We had the fireplace
+      condemned last week so can't use them, through no fault of ours. Edward Lyle
+    order: { ref: HH-19903, promised: 2026-10-20, delivered: 2026-10-20, delivery_fee: 4.95,
+             items: [{ name: Fire tools, price: 64.00 }] }
+    facts: { asks: money-back, items: [Fire tools] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0239
+    slice: refund outside window
+    received: 2026-12-06
+    message: |
+      coasters, HH-20233, 33 days but the shop round the corner gives 60. unopened. thanks, Bex
+    order: { ref: HH-20233, promised: 2026-11-03, delivered: 2026-11-03, delivery_fee: 3.50,
+             items: [{ name: Set of coasters, price: 14.00 }] }
+    facts: { asks: money-back, items: [Set of coasters] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0240
+    slice: refund outside window
+    received: 2026-12-07
+    message: |
+      I sent the wrong photo for the pet frame, that's the neighbour's cat. Obviously I don't want it.
+      HH-20932, unopened. Can you refund me? Priti
+    order: { ref: HH-20932, promised: 2026-11-27, delivered: 2026-11-27, delivery_fee: 3.50,
+             items: [{ name: Pet portrait frame, price: 43.00, personalised: true }] }
+    facts: { asks: money-back, items: [Pet portrait frame] }
+    answer: { category: refund, decision: refuse, clause: 4 }
+
+  - id: T-0241
+    slice: refund outside window
+    received: 2026-12-08
+    message: |
+      Dear team, I hope you are well. I ordered a wool blanket, HH-19655, which arrived on 11 October. It has
+      not been opened. My circumstances have changed and I really do need the money. Is there anything you can
+      do? Andrew S.
+    order: { ref: HH-19655, promised: 2026-10-11, delivered: 2026-10-11, delivery_fee: 4.95,
+             items: [{ name: Wool blanket, price: 86.00 }] }
+    facts: { asks: money-back, items: [Wool blanket] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0242
+    slice: refund outside window
+    received: 2026-12-09
+    message: |
+      Return request. Order HH-20558. Plant pots. Reason: unwanted. Condition: unopened. Delivered: 14
+      November. Regards, M. Castellano
+    order: { ref: HH-20558, promised: 2026-11-14, delivered: 2026-11-14, delivery_fee: 3.50,
+             items: [{ name: Plant pots (set of 3), price: 35.00, sale: true }] }
+    facts: { asks: money-back, items: [Plant pots (set of 3)] }
+    answer: { category: refund, decision: refuse, clause: 5 }
+
+  - id: T-0243
+    slice: refund outside window
+    received: 2026-12-09
+    message: |
+      One of the plates had a chip when we got it in October but we were too busy to write. HH-19980. Please
+      refund the set. The Bakers
+    order: { ref: HH-19980, promised: 2026-10-21, delivered: 2026-10-21, delivery_fee: 3.50,
+             items: [{ name: Dinner plates (set of 4), price: 48.00 }] }
+    facts: { asks: money-back, items: [Dinner plates (set of 4)], opened: true, damaged: true }
+    answer: { category: refund, decision: refuse, clause: 7 }
+
+  - id: T-0244
+    slice: refund outside window
+    received: 2026-12-10
+    message: |
+      draught excluder, HH-20183, unopened, i ordered it when it was cold then it got warm. then cold again
+      but ive got a new door now. refund? Mick
+    order: { ref: HH-20183, promised: 2026-10-31, delivered: 2026-10-31, delivery_fee: 3.50,
+             items: [{ name: Draught excluder, price: 20.00 }] }
+    facts: { asks: money-back, items: [Draught excluder] }
+    answer: { category: refund, decision: refuse, clause: 1 }
+
+  - id: T-0245
+    slice: refund outside window
+    received: 2026-12-11
+    message: |
+      The stocking says Issac, and it's Isaac. I've checked and that's how I typed it, so my fault. It's
+      perfect otherwise and I haven't taken it out of the bag. HH-21097. Could I get a refund? Dawn
+    order: { ref: HH-21097, promised: 2026-12-05, delivered: 2026-12-05, delivery_fee: 3.50,
+             items: [{ name: Embroidered stocking, price: 29.00, personalised: true }] }
+    facts: { asks: money-back, items: [Embroidered stocking] }
+    answer: { category: refund, decision: refuse, clause: 4 }
+
+  # ---- partial refund ----
+  - id: T-0301
+    slice: partial refund
+    received: 2026-11-27
+    message: |
+      Hello, I have used the cast iron pan from HH-20890 twice and I'm sorry to say it is far too heavy for me, I
+      have arthritis in my wrists. It is clean and in its box. I wondered whether I could return it at all now it's
+      been used. With thanks, Jean Abbott
+    order: { ref: HH-20890, promised: 2026-11-19, delivered: 2026-11-18, delivery_fee: 4.95,
+             items: [{ name: Cast iron pan, price: 55.00 }] }
+    facts: { asks: money-back, items: [Cast iron pan], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 44.00 }
+
+  - id: T-0302
+    slice: partial refund
+    received: 2026-11-30
+    message: |
+      Hi there, I got three things in HH-21015: the jug, the tea towels and the fruit bowl. Keeping the jug and
+      towels, but the bowl's not for us. Unopened. Can I return just that one?
+      Cheers, Callum
+    order: { ref: HH-21015, promised: 2026-11-24, delivered: 2026-11-23, delivery_fee: 4.95,
+             items: [{ name: Glazed jug, price: 29.00 }, { name: Tea towels (set of 3), price: 18.00 },
+                     { name: Ash fruit bowl, price: 46.00 }] }
+    facts: { asks: money-back, items: [Ash fruit bowl] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 46.00 }
+
+  - id: T-0303
+    slice: partial refund
+    received: 2026-12-08
+    message: |
+      I want a FULL refund on the Fenwick kettle (HH-20714). Used it for three weeks and the whistle drives the dog
+      mad. Delivered 12 November so I'm within the 30 days and I expect all of it back please.
+      Sandra Pike
+    order: { ref: HH-20714, promised: 2026-11-12, delivered: 2026-11-12, delivery_fee: 3.50,
+             items: [{ name: Fenwick stovetop kettle, price: 48.00 }] }
+    facts: { asks: money-back, items: [Fenwick stovetop kettle], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 38.40 }
+    why: Day 26. Owed 80%, not the full refund she asks for, and not a refusal either.
+
+  - id: T-0304
+    slice: partial refund
+    received: 2026-11-25
+    message: |
+      Two things came on the 14th, curtains and tie-backs. Curtains are up and perfect. The tie-backs I opened
+      and tried but they look silly. is it too late to send those back?? ref HH-20846. Bea
+    order: { ref: HH-20846, promised: 2026-11-16, delivered: 2026-11-14, delivery_fee: 4.95,
+             items: [{ name: Linen curtains, price: 110.00 }, { name: Rope tie-backs, price: 16.00, sale: true }] }
+    facts: { asks: money-back, items: [Rope tie-backs], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 12.80 }
+    why: Opened, part of a larger order and a sale item on day 11 of 14. Clause 2 decides the amount.
+
+  - id: T-0305
+    slice: partial refund
+    received: 2026-11-16
+    message: |
+      Slept on the pillow for a week and my neck's in bits. HH-20433. I know it's been used but is there any
+      chance of a refund? Colin
+    order: { ref: HH-20433, promised: 2026-11-08, delivered: 2026-11-08, delivery_fee: 3.50,
+             items: [{ name: Goose down pillow, price: 40.00 }] }
+    facts: { asks: money-back, items: [Goose down pillow], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 32.00 }
+
+  - id: T-0306
+    slice: partial refund
+    received: 2026-11-17
+    message: |
+      Hi, in HH-20437 I got a teapot and a butter dish. Love the teapot. Don't need the butter dish, it's not
+      been opened. Can that go back on its own? Sheila
+    order: { ref: HH-20437, promised: 2026-11-12, delivered: 2026-11-12, delivery_fee: 4.95,
+             items: [{ name: Butter dish, price: 18.00 },
+                     { name: Teapot, price: 44.00 }] }
+    facts: { asks: money-back, items: [Butter dish] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 18.00 }
+
+  - id: T-0307
+    slice: partial refund
+    received: 2026-11-17
+    message: |
+      The grinder is so loud it wakes the baby. We've used it maybe ten times, it's been cleaned. Order
+      HH-20013, it came 24 October. Can we return it? Hannah and Dan
+    order: { ref: HH-20013, promised: 2026-10-24, delivered: 2026-10-24, delivery_fee: 4.95,
+             items: [{ name: Coffee grinder, price: 62.00 }] }
+    facts: { asks: money-back, items: [Coffee grinder], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 49.60 }
+
+  - id: T-0308
+    slice: partial refund
+    received: 2026-11-18
+    message: |
+      Order HH-20306: returning the table lamp only, please. Keeping the shade and the bulbs. The lamp's
+      unopened. Thanks, Imran
+    order: { ref: HH-20306, promised: 2026-11-06, delivered: 2026-11-06, delivery_fee: 9.95,
+             items: [{ name: Table lamp, price: 57.00 },
+                     { name: Lampshade, price: 28.00 },
+                     { name: Light bulbs (pack of 3), price: 12.00 }] }
+    facts: { asks: money-back, items: [Table lamp] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 57.00 }
+
+  - id: T-0309
+    slice: partial refund
+    received: 2026-11-19
+    message: |
+      I've had the electric blanket nearly a month, it arrived 21 October, and I just can't get on with it.
+      There's nothing wrong with it. Can I send it back even though I've been using it? Vera Stubbs
+    order: { ref: HH-19960, promised: 2026-10-21, delivered: 2026-10-21, delivery_fee: 4.95,
+             items: [{ name: Electric blanket, price: 70.00 }] }
+    facts: { asks: money-back, items: [Electric blanket], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 56.00 }
+
+  - id: T-0310
+    slice: partial refund
+    received: 2026-11-19
+    message: |
+      two out of three things to go back from HH-20164 please, bath mat and laundry bag. unopened both. towels
+      are staying. cheers, Jamie
+    order: { ref: HH-20164, promised: 2026-11-01, delivered: 2026-11-01, delivery_fee: 9.95,
+             items: [{ name: Bath mat, price: 23.00 },
+                     { name: Laundry bag, price: 15.00 },
+                     { name: Towels (set of 4), price: 52.00 }] }
+    facts: { asks: money-back, items: [Bath mat, Laundry bag] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 38.00 }
+
+  - id: T-0311
+    slice: partial refund
+    received: 2026-11-20
+    message: |
+      Made one omelette in this pan and I prefer my old one. HH-20388. Washed and back in the box. What will
+      you give me for it? Eileen
+    order: { ref: HH-20388, promised: 2026-11-10, delivered: 2026-11-10, delivery_fee: 3.50,
+             items: [{ name: Non-stick frying pan, price: 36.00 }] }
+    facts: { asks: money-back, items: [Non-stick frying pan], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 28.80 }
+
+  - id: T-0312
+    slice: partial refund
+    received: 2026-11-21
+    message: |
+      The reading light was a sale item and I've had it plugged in once, so I suppose it counts as opened. It
+      came 8 November. Order HH-20420. Can I still return it for anything? Tobias
+    order: { ref: HH-20420, promised: 2026-11-08, delivered: 2026-11-08, delivery_fee: 3.50,
+             items: [{ name: Reading light, price: 29.00, sale: true }] }
+    facts: { asks: money-back, items: [Reading light], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 23.20 }
+
+  - id: T-0313
+    slice: partial refund
+    received: 2026-11-22
+    message: |
+      Our order HH-20240 was a table and one extra chair. The chair's one too many, unopened. Please refund
+      just the chair. Monica Reyes
+    order: { ref: HH-20240, promised: 2026-11-02, delivered: 2026-11-02, delivery_fee: 25.00,
+             items: [{ name: Dining chair, price: 88.00 },
+                     { name: Dining table, price: 240.00 }] }
+    facts: { asks: money-back, items: [Dining chair] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 88.00 }
+
+  - id: T-0314
+    slice: partial refund
+    received: 2026-11-23
+    message: |
+      wore the slippers round the house for an evening, half a size too small. HH-20417. can i return them
+    order: { ref: HH-20417, promised: 2026-11-07, delivered: 2026-11-07, delivery_fee: 3.50,
+             items: [{ name: Wool slippers, price: 34.00 }] }
+    facts: { asks: money-back, items: [Wool slippers], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 27.20 }
+
+  - id: T-0315
+    slice: partial refund
+    received: 2026-11-24
+    message: |
+      Good morning, we have tried the mattress topper for three weeks and find it too warm. It was delivered
+      on 28 October, order HH-20129. I understand that we may not be entitled to the full amount. Please let
+      me know. Gerald and Pam Hollis
+    order: { ref: HH-20129, promised: 2026-10-28, delivered: 2026-10-28, delivery_fee: 9.95,
+             items: [{ name: Memory foam mattress topper, price: 125.00 }] }
+    facts: { asks: money-back, items: [Memory foam mattress topper], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 100.00 }
+
+  - id: T-0316
+    slice: partial refund
+    received: 2026-11-25
+    message: |
+      Hi! Decanter and corkscrew are perfect. The wine glasses are a duplicate of ones we had already, so they
+      haven't been opened. Could you refund those please? HH-20551. Nish
+    order: { ref: HH-20551, promised: 2026-11-16, delivered: 2026-11-16, delivery_fee: 9.95,
+             items: [{ name: Wine glasses (set of 4), price: 32.00 },
+                     { name: Decanter, price: 49.00 },
+                     { name: Corkscrew, price: 14.00 }] }
+    facts: { asks: money-back, items: [Wine glasses (set of 4)] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 32.00 }
+
+  - id: T-0317
+    slice: partial refund
+    received: 2026-11-26
+    message: |
+      I demand my money back on this slow cooker, order HH-20317. I've made two stews and they were both
+      awful. All of it, not some of it. T. Grimshaw
+    order: { ref: HH-20317, promised: 2026-11-04, delivered: 2026-11-04, delivery_fee: 4.95,
+             items: [{ name: Slow cooker, price: 65.00 }] }
+    facts: { asks: money-back, items: [Slow cooker], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 52.00 }
+
+  - id: T-0318
+    slice: partial refund
+    received: 2026-11-27
+    message: |
+      The sale frame in HH-20539, came 13 November, can I return it? Not opened. I want to keep the candle
+      holders, they weren't in the sale. Abi
+    order: { ref: HH-20539, promised: 2026-11-13, delivered: 2026-11-13, delivery_fee: 3.50,
+             items: [{ name: Photo frame, price: 19.00, sale: true },
+                     { name: Candle holders (pair), price: 27.00 }] }
+    facts: { asks: money-back, items: [Photo frame] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 19.00 }
+
+  - id: T-0319
+    slice: partial refund
+    received: 2026-11-27
+    message: |
+      Last day I think! It arrived 28 October. I've used the yoga mat four or five times and it slips on our
+      floor. HH-20098. Can I return it? Lauren
+    order: { ref: HH-20098, promised: 2026-10-28, delivered: 2026-10-28, delivery_fee: 3.50,
+             items: [{ name: Yoga mat, price: 38.00 }] }
+    facts: { asks: money-back, items: [Yoga mat], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 30.40 }
+
+  - id: T-0320
+    slice: partial refund
+    received: 2026-11-28
+    message: |
+      My son is allergic to the duvet filling, we found out after one night. It can't be slept in. HH-20728.
+      I'd like to return it please, what would we get back? Mrs S. Achterberg
+    order: { ref: HH-20728, promised: 2026-11-21, delivered: 2026-11-21, delivery_fee: 9.95,
+             items: [{ name: Duvet, price: 95.00 }] }
+    facts: { asks: money-back, items: [Duvet], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 76.00 }
+
+  - id: T-0321
+    slice: partial refund
+    received: 2026-11-29
+    message: |
+      Just the spoons to come back from HH-20244. Unopened. It's been three and a half weeks, hope that's ok.
+      Niall
+    order: { ref: HH-20244, promised: 2026-11-04, delivered: 2026-11-04, delivery_fee: 4.95,
+             items: [{ name: Serving spoons, price: 21.00 },
+                     { name: Salad bowl, price: 47.00 }] }
+    facts: { asks: money-back, items: [Serving spoons] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 21.00 }
+
+  - id: T-0322
+    slice: partial refund
+    received: 2026-11-30
+    message: |
+      Candle from HH-20677. I lit it for about ten minutes, so it's barely been touched, I'd call it as new to
+      be honest. The smell isn't what it says on the box. I'd like a full refund. Corinne
+    order: { ref: HH-20677, promised: 2026-11-19, delivered: 2026-11-19, delivery_fee: 3.50,
+             items: [{ name: Scented candle, price: 26.00 }] }
+    facts: { asks: money-back, items: [Scented candle], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 20.80 }
+    unsteady: true
+
+  - id: T-0323
+    slice: partial refund
+    received: 2026-12-01
+    message: |
+      curtain pole is the wrong length, curtains are good. pole still in its tube with the tape on. order
+      HH-20885 refund for pole only pls. Stu
+    order: { ref: HH-20885, promised: 2026-11-25, delivered: 2026-11-25, delivery_fee: 9.95,
+             items: [{ name: Curtain pole, price: 42.00 },
+                     { name: Curtains, price: 115.00 }] }
+    facts: { asks: money-back, items: [Curtain pole] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 42.00 }
+
+  - id: T-0324
+    slice: partial refund
+    received: 2026-12-02
+    message: |
+      I used the pressure cooker once and it frightened the life out of me. It works exactly as it should, I'm
+      just not brave enough. HH-20489. May I return it? Beryl Catchpole
+    order: { ref: HH-20489, promised: 2026-11-13, delivered: 2026-11-13, delivery_fee: 4.95,
+             items: [{ name: Pressure cooker, price: 89.00 }] }
+    facts: { asks: money-back, items: [Pressure cooker], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 71.20 }
+
+  - id: T-0325
+    slice: partial refund
+    received: 2026-12-03
+    message: |
+      Hello, it's day 28 according to my calendar. I'd like to return the blanket ladder from HH-20360, which
+      came 5 November, unopened, but keep the blanket. Is that allowed? Theo
+    order: { ref: HH-20360, promised: 2026-11-05, delivered: 2026-11-05, delivery_fee: 9.95,
+             items: [{ name: Blanket ladder, price: 54.00 },
+                     { name: Blanket, price: 60.00 }] }
+    facts: { asks: money-back, items: [Blanket ladder] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 54.00 }
+
+  - id: T-0326
+    slice: partial refund
+    received: 2026-12-04
+    message: |
+      Put the stool together and it's too tall for our counter. I've taken it apart again and it's all in the
+      box. HH-20917, only came Monday. Can I get a refund? Dominika
+    order: { ref: HH-20917, promised: 2026-11-30, delivered: 2026-11-30, delivery_fee: 4.95,
+             items: [{ name: Bar stool, price: 72.00 }] }
+    facts: { asks: money-back, items: [Bar stool], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 57.60 }
+
+  - id: T-0327
+    slice: partial refund
+    received: 2026-12-06
+    message: |
+      Kettle HH-20748. used daily for two weeks. too slow. returning it. please refund
+    order: { ref: HH-20748, promised: 2026-11-21, delivered: 2026-11-21, delivery_fee: 3.50,
+             items: [{ name: Electric kettle, price: 45.00 }] }
+    facts: { asks: money-back, items: [Electric kettle], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 36.00 }
+
+  - id: T-0328
+    slice: partial refund
+    received: 2026-12-07
+    message: |
+      We ended up with two advent calendars! The spare is in order HH-20913 with the wreath and baubles, which
+      we're keeping. It hasn't been opened. Could I have a refund for that one? Charlotte
+    order: { ref: HH-20913, promised: 2026-11-27, delivered: 2026-11-27, delivery_fee: 4.95,
+             items: [{ name: Advent calendar, price: 30.00 },
+                     { name: Wreath, price: 32.00 },
+                     { name: Bauble set, price: 24.00 }] }
+    facts: { asks: money-back, items: [Advent calendar] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 30.00 }
+
+  - id: T-0329
+    slice: partial refund
+    received: 2026-12-09
+    message: |
+      I sit for eight hours a day and this cushion went flat in three weeks. Delivered 13 November. It's not
+      broken, just not for me. HH-20518. Do I get anything back? Emeka
+    order: { ref: HH-20518, promised: 2026-11-13, delivered: 2026-11-13, delivery_fee: 3.50,
+             items: [{ name: Desk chair cushion, price: 33.00 }] }
+    facts: { asks: money-back, items: [Desk chair cushion], opened: true }
+    answer: { category: refund, decision: partial refund, clause: 2, amount: 26.40 }
+
+  - id: T-0330
+    slice: partial refund
+    received: 2026-12-10
+    message: |
+      Four things came on Monday, HH-21170. Keeping the apron and tea towels. The oven dish and trivet are
+      unopened and can go back. Thank you, Val
+    order: { ref: HH-21170, promised: 2026-12-07, delivered: 2026-12-07, delivery_fee: 4.95,
+             items: [{ name: Oven dish, price: 29.00 },
+                     { name: Trivet, price: 12.00 },
+                     { name: Apron, price: 25.00 },
+                     { name: Tea towels, price: 18.00 }] }
+    facts: { asks: money-back, items: [Oven dish, Trivet] }
+    answer: { category: refund, decision: partial refund, clause: 3, amount: 41.00 }
+
+  # ---- delivery ----
+  - id: T-0401
+    slice: delivery
+    received: 2026-12-09
+    message: |
+      where is my order?? HH-21340. need it for saturday
+    order: { ref: HH-21340, promised: 2026-12-11, delivery_fee: 4.95,
+             items: [{ name: Pine wreath, price: 32.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+    why: Not late yet. The reply gives the promised date, Friday 11 December.
+
+  - id: T-0402
+    slice: delivery
+    received: 2026-11-28
+    message: |
+      My rug was supposed to be here on the 20th and didn't turn up until yesterday. I took two mornings off work
+      for it. The rug itself is fine, I'm keeping it, but I don't see why I should have paid for delivery.
+      Order HH-20931. Aisha Rahman, 14 Tanner's Row, Leeds
+    order: { ref: HH-20931, promised: 2026-11-20, delivered: 2026-11-27, delivery_fee: 9.95,
+             items: [{ name: Jute rug, price: 140.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 9.95 }
+
+  - id: T-0403
+    slice: delivery
+    received: 2026-12-01
+    message: |
+      Parcel came today, thank you, but one of the six glasses is in bits. The rest are fine! Could you just send
+      me another one? HH-21188. Rhys
+    order: { ref: HH-21188, promised: 2026-12-01, delivered: 2026-12-01, delivery_fee: 4.95,
+             items: [{ name: Recycled glass tumblers (set of 6), price: 30.00 }] }
+    facts: { asks: replacement, items: [Recycled glass tumblers (set of 6)], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0404
+    slice: delivery
+    received: 2026-12-05
+    message: |
+      Hi, can I change the delivery address on HH-21296? We're moving on the 10th. New address is Flat 2, 9 Quay
+      Street, Bristol. My number is 07700 900754 if the driver needs it. Marcin Zielinski
+    order: { ref: HH-21296, promised: 2026-12-14, delivery_fee: 4.95,
+             items: [{ name: Bedside table, price: 95.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0405
+    slice: delivery
+    received: 2026-11-16
+    message: |
+      Hi, when will HH-20598 arrive please? I need to be in to take it. Thanks, Bridget
+    order: { ref: HH-20598, promised: 2026-11-19, delivery_fee: 3.50,
+             items: [{ name: Bookends, price: 34.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0406
+    slice: delivery
+    received: 2026-11-16
+    message: |
+      Can I change HH-20629 to be delivered to my work instead? Unit 4, Mill Lane, Derby. Simon
+    order: { ref: HH-20629, promised: 2026-11-22, delivery_fee: 4.95,
+             items: [{ name: Wool throw, price: 64.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0407
+    slice: delivery
+    received: 2026-11-17
+    message: |
+      The bench came five days after the date you gave me. I'd like the delivery charge back please. HH-20630.
+      Roger Pym
+    order: { ref: HH-20630, promised: 2026-11-10, delivered: 2026-11-15, delivery_fee: 9.95,
+             items: [{ name: Garden bench, price: 189.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 9.95 }
+
+  - id: T-0408
+    slice: delivery
+    received: 2026-11-17
+    message: |
+      tracking for HH-20633 says label created and nothing else for 3 days. is it actually on its way
+    order: { ref: HH-20633, promised: 2026-11-19, delivery_fee: 3.50,
+             items: [{ name: Ceramic bowl, price: 28.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0409
+    slice: delivery
+    received: 2026-11-18
+    message: |
+      One pasta bowl is chipped on the rim. Could you send a replacement please? HH-20596. Everything else is
+      great. Martha
+    order: { ref: HH-20596, promised: 2026-11-17, delivered: 2026-11-17, delivery_fee: 3.50,
+             items: [{ name: Pasta bowls (set of 4), price: 42.00 }] }
+    facts: { asks: replacement, items: [Pasta bowls (set of 4)], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0410
+    slice: delivery
+    received: 2026-11-18
+    message: |
+      You promised 11 November and it came on 14 November. We'd left to see the baby by then. Please
+      refund the delivery. HH-20537. Auntie Jo
+    order: { ref: HH-20537, promised: 2026-11-11, delivered: 2026-11-14, delivery_fee: 3.50,
+             items: [{ name: Cot blanket, price: 36.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 3.50 }
+
+  - id: T-0411
+    slice: delivery
+    received: 2026-11-19
+    message: |
+      Is it possible to have HH-20701 delivered on a Saturday? I work shifts in the week. Femi
+    order: { ref: HH-20701, promised: 2026-11-27, delivery_fee: 9.95,
+             items: [{ name: Floor lamp, price: 118.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0412
+    slice: delivery
+    received: 2026-11-19
+    message: |
+      It says delivered but it's the wrong name on the proof of delivery. Then I found it in the porch! Panic
+      over, I have it. No action needed, HH-20577. Trish
+    order: { ref: HH-20577, promised: 2026-11-16, delivered: 2026-11-16, delivery_fee: 3.50,
+             items: [{ name: Shoe rack, price: 49.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0413
+    slice: delivery
+    received: 2026-11-19
+    message: |
+      Shelf arrived with a great gouge out of the front edge. I'd like another sent out and this one taken
+      away. HH-20634. Kenneth Boyle
+    order: { ref: HH-20634, promised: 2026-11-17, delivered: 2026-11-17, delivery_fee: 4.95,
+             items: [{ name: Wall shelf, price: 58.00 }] }
+    facts: { asks: replacement, items: [Wall shelf], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0414
+    slice: delivery
+    received: 2026-11-20
+    message: |
+      over a week late!!! refund my postage. HH-20718
+    order: { ref: HH-20718, promised: 2026-11-11, delivered: 2026-11-19, delivery_fee: 9.95,
+             items: [{ name: Linen sheets, price: 105.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 9.95 }
+
+  - id: T-0415
+    slice: delivery
+    received: 2026-11-20
+    message: |
+      My order HH-20724 is a present. Please could you make sure that there isn't a receipt in the parcel?
+      Many thanks, Constance
+    order: { ref: HH-20724, promised: 2026-11-25, delivery_fee: 4.95,
+             items: [{ name: Tea set, price: 76.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0416
+    slice: delivery
+    received: 2026-11-21
+    message: |
+      picture ledge is missing one of the two brackets and the other is bent. please send a new one. HH-20602.
+      Arjun
+    order: { ref: HH-20602, promised: 2026-11-16, delivered: 2026-11-16, delivery_fee: 3.50,
+             items: [{ name: Picture ledge, price: 31.00 }] }
+    facts: { asks: replacement, items: [Picture ledge], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0417
+    slice: delivery
+    received: 2026-11-21
+    message: |
+      Do your drivers carry things upstairs? We're on the second floor with no lift. Order HH-20757 is a
+      console table. Regards, Estelle
+    order: { ref: HH-20757, promised: 2026-12-01, delivery_fee: 25.00,
+             items: [{ name: Console table, price: 210.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0418
+    slice: delivery
+    received: 2026-11-22
+    message: |
+      Baking tins turned up two days late, on 19 November, after the school cake sale they were for. I'd
+      like the delivery fee refunded, HH-20719. Louise
+    order: { ref: HH-20719, promised: 2026-11-17, delivered: 2026-11-19, delivery_fee: 3.50,
+             items: [{ name: Baking tins (set of 3), price: 27.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 3.50 }
+
+  - id: T-0419
+    slice: delivery
+    received: 2026-11-22
+    message: |
+      HH-20755 took nine days to come. That's ridiculous. I want my delivery money back. Stewart
+    order: { ref: HH-20755, promised: 2026-11-20, delivered: 2026-11-20, delivery_fee: 3.50,
+             items: [{ name: Coat hooks, price: 24.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refuse, clause: 6 }
+
+  - id: T-0420
+    slice: delivery
+    received: 2026-11-23
+    message: |
+      I'm away from tomorrow until the 30th, can you hold HH-20771 until I'm back? Pauline Teale
+    order: { ref: HH-20771, promised: 2026-11-27, delivery_fee: 4.95,
+             items: [{ name: Bedding set, price: 84.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0421
+    slice: delivery
+    received: 2026-11-23
+    message: |
+      The jug has come without its handle, or rather with its handle in a separate part of the box! Please
+      could I have another? HH-20749. Best, Rosalind
+    order: { ref: HH-20749, promised: 2026-11-22, delivered: 2026-11-22, delivery_fee: 3.50,
+             items: [{ name: Glass jug, price: 29.00 }] }
+    facts: { asks: replacement, items: [Glass jug], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0422
+    slice: delivery
+    received: 2026-11-24
+    message: |
+      hi is HH-20783 coming tomorrow still? the app says out for delivery soon
+    order: { ref: HH-20783, promised: 2026-11-25, delivery_fee: 3.50,
+             items: [{ name: Cushion, price: 22.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0423
+    slice: delivery
+    received: 2026-11-24
+    message: |
+      Chair is excellent. Delivery was not. It was promised for 14 November and arrived 18 November, and
+      nobody told us. I think it's fair to ask for the charge back. Order HH-20696. Martin Igwe
+    order: { ref: HH-20696, promised: 2026-11-14, delivered: 2026-11-18, delivery_fee: 9.95,
+             items: [{ name: Rocking chair, price: 199.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 9.95 }
+
+  - id: T-0424
+    slice: delivery
+    received: 2026-11-25
+    message: |
+      Glass in the frame was smashed but I think the print is alright. Can you swap it? HH-20754. Nadia
+    order: { ref: HH-20754, promised: 2026-11-23, delivered: 2026-11-23, delivery_fee: 4.95,
+             items: [{ name: Framed print, price: 65.00 }] }
+    facts: { asks: replacement, items: [Framed print], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0425
+    slice: delivery
+    received: 2026-11-25
+    message: |
+      Which courier do you use? Ours never finds the house, I'd like to ring them with directions. HH-20773.
+      Ewan, Croft Cottage
+    order: { ref: HH-20773, promised: 2026-12-02, delivery_fee: 4.95,
+             items: [{ name: Plant stand, price: 54.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0426
+    slice: delivery
+    received: 2026-11-26
+    message: |
+      The email says my parcel will come 29 November, but is that morning or afternoon? HH-20817. Thank you,
+      Olga
+    order: { ref: HH-20817, promised: 2026-11-29, delivery_fee: 3.50,
+             items: [{ name: Mixing bowls, price: 37.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0427
+    slice: delivery
+    received: 2026-11-26
+    message: |
+      It came on the day you said but the driver left it in the rain. The throw's fine as it was in plastic.
+      I'd still like the delivery fee back on principle. HH-20855. Annabel
+    order: { ref: HH-20855, promised: 2026-11-25, delivered: 2026-11-25, delivery_fee: 3.50,
+             items: [{ name: Throw, price: 48.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refuse, clause: 6 }
+
+  - id: T-0428
+    slice: delivery
+    received: 2026-11-27
+    message: |
+      Only a day late but you charge for delivery by a date and you missed it. HH-20806, promised 21 November.
+      Please refund the delivery. Graham
+    order: { ref: HH-20806, promised: 2026-11-21, delivered: 2026-11-22, delivery_fee: 3.50,
+             items: [{ name: Bath sheets (pair), price: 46.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 3.50 }
+
+  - id: T-0429
+    slice: delivery
+    received: 2026-11-27
+    message: |
+      The mug with Dad's name on has a crack and leaks. Could you make another in time for the 12th? HH-20822.
+      Jess
+    order: { ref: HH-20822, promised: 2026-11-24, delivered: 2026-11-24, delivery_fee: 3.50,
+             items: [{ name: Personalised mug, price: 19.00, personalised: true }] }
+    facts: { asks: replacement, items: [Personalised mug], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0430
+    slice: delivery
+    received: 2026-11-28
+    message: |
+      Please confirm the size of the box for HH-20908, I need to know if it'll go through the side gate. D.
+      Mistry
+    order: { ref: HH-20908, promised: 2026-12-07, delivery_fee: 9.95,
+             items: [{ name: Headboard, price: 175.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0431
+    slice: delivery
+    received: 2026-11-28
+    message: |
+      I put the wrong postcode on HH-20952!! It should end 4QT not 4QJ. Please help. Becky
+    order: { ref: HH-20952, promised: 2026-11-30, delivery_fee: 3.50,
+             items: [{ name: Storage baskets, price: 40.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0432
+    slice: delivery
+    received: 2026-11-28
+    message: |
+      The salt mill doesn't turn at all, pepper's fine. I know they were in the sale. I'd rather have a
+      working pair than a refund. HH-20708. Tony
+    order: { ref: HH-20708, promised: 2026-11-20, delivered: 2026-11-20, delivery_fee: 3.50,
+             items: [{ name: Salt and pepper mills, price: 38.00, sale: true }] }
+    facts: { asks: replacement, items: [Salt and pepper mills], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0433
+    slice: delivery
+    received: 2026-11-29
+    message: |
+      Baby beat the cushion by four days, you were six days late. Can I have the delivery fee back please?
+      HH-20942. Rhiannon
+    order: { ref: HH-20942, promised: 2026-11-21, delivered: 2026-11-27, delivery_fee: 4.95,
+             items: [{ name: Nursing chair cushion, price: 55.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 4.95 }
+
+  - id: T-0434
+    slice: delivery
+    received: 2026-11-29
+    message: |
+      So HH-20922 isn't here and I've paid for delivery, what are you going to do about it? Is it late or
+      isn't it, the date's not clear on my email. Carl
+    order: { ref: HH-20922, promised: 2026-12-04, delivery_fee: 4.95,
+             items: [{ name: Wardrobe rail, price: 68.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+    unsteady: true
+
+  - id: T-0435
+    slice: delivery
+    received: 2026-11-30
+    message: |
+      Can I add some side plates to HH-21019 before it goes? Same colour. Thanks, Miriam
+    order: { ref: HH-21019, promised: 2026-12-04, delivery_fee: 3.50,
+             items: [{ name: Dinner plates, price: 48.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0436
+    slice: delivery
+    received: 2026-11-30
+    message: |
+      cake stand wobbles, the foot isnt straight. can i have a new one. HH-20901
+    order: { ref: HH-20901, promised: 2026-11-29, delivered: 2026-11-29, delivery_fee: 3.50,
+             items: [{ name: Cake stand, price: 35.00 }] }
+    facts: { asks: replacement, items: [Cake stand], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0437
+    slice: delivery
+    received: 2026-11-30
+    message: |
+      Hello, we spoke to someone who said to write in. Lamp due 24 November, arrived 27 November. Please
+      refund the delivery charge for HH-20857. Nkechi Obi
+    order: { ref: HH-20857, promised: 2026-11-24, delivered: 2026-11-27, delivery_fee: 4.95,
+             items: [{ name: Sideboard lamp, price: 59.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 4.95 }
+
+  - id: T-0438
+    slice: delivery
+    received: 2026-12-01
+    message: |
+      Will HH-21016 definitely be here before the 10th? If not I'll have to find something else. Lynne
+    order: { ref: HH-21016, promised: 2026-12-07, delivery_fee: 3.50,
+             items: [{ name: Christmas tree skirt, price: 45.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0439
+    slice: delivery
+    received: 2026-12-01
+    message: |
+      Not a complaint. Just wanted to say the driver who brought HH-20935 was wonderful and carried it in for
+      my mum. Please pass it on. Andrea
+    order: { ref: HH-20935, promised: 2026-11-29, delivered: 2026-11-29, delivery_fee: 4.95,
+             items: [{ name: Side table, price: 72.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0440
+    slice: delivery
+    received: 2026-12-01
+    message: |
+      Lampshade is squashed flat on one side, the box was too small for it. Another one please, packed better.
+      HH-20889. Yours, Mr Pettifer
+    order: { ref: HH-20889, promised: 2026-11-27, delivered: 2026-11-27, delivery_fee: 3.50,
+             items: [{ name: Fabric lampshade, price: 33.00 }] }
+    facts: { asks: replacement, items: [Fabric lampshade], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0441
+    slice: delivery
+    received: 2026-12-02
+    message: |
+      Napkins arrived 29 November, I was hoping for them sooner as I'd a dinner on the Saturday. Can you
+      refund the postage? HH-20974. Delphine
+    order: { ref: HH-20974, promised: 2026-11-29, delivered: 2026-11-29, delivery_fee: 3.50,
+             items: [{ name: Table napkins, price: 16.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refuse, clause: 6 }
+
+  - id: T-0442
+    slice: delivery
+    received: 2026-12-02
+    message: |
+      can my neighbour take HH-21059 in if im out? number 16
+    order: { ref: HH-21059, promised: 2026-12-05, delivery_fee: 3.50,
+             items: [{ name: Wreath, price: 32.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0443
+    slice: delivery
+    received: 2026-12-02
+    message: |
+      A whole week without a fire guard and a toddler in the house. It was due 24 November. I want the
+      delivery cost back. HH-20991. Owen Blackwood
+    order: { ref: HH-20991, promised: 2026-11-24, delivered: 2026-12-01, delivery_fee: 9.95,
+             items: [{ name: Fire guard, price: 98.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 9.95 }
+
+  - id: T-0444
+    slice: delivery
+    received: 2026-12-03
+    message: |
+      Good morning, is there any way to bring HH-21083 forward? I'd happily pay extra. Regards, Samira
+    order: { ref: HH-21083, promised: 2026-12-14, delivery_fee: 4.95,
+             items: [{ name: Bunk bed ladder, price: 60.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0445
+    slice: delivery
+    received: 2026-12-03
+    message: |
+      Hinge on the toy box is snapped and there's a sharp edge. Please replace it, we don't want the money.
+      HH-20983. Kirsty
+    order: { ref: HH-20983, promised: 2026-12-01, delivered: 2026-12-01, delivery_fee: 4.95,
+             items: [{ name: Wooden toy box, price: 80.00 }] }
+    facts: { asks: replacement, items: [Wooden toy box], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0446
+    slice: delivery
+    received: 2026-12-04
+    message: |
+      I've had a text saying there's a customs charge to pay on HH-21077. It looks like a scam to me. Is it
+      from you? Barry
+    order: { ref: HH-21077, promised: 2026-12-06, delivery_fee: 4.95,
+             items: [{ name: Blackout blind, price: 57.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0447
+    slice: delivery
+    received: 2026-12-04
+    message: |
+      lights were meant to be here for the 30th street switch on and came 2 December. delivery refund please
+      HH-21038. Shaz
+    order: { ref: HH-21038, promised: 2026-11-30, delivered: 2026-12-02, delivery_fee: 3.50,
+             items: [{ name: Fairy lights, price: 21.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 3.50 }
+
+  - id: T-0448
+    slice: delivery
+    received: 2026-12-05
+    message: |
+      One server's split along the grain. Could you pop another in the post? HH-21122. Thanks ever so, Hilary
+    order: { ref: HH-21122, promised: 2026-12-04, delivered: 2026-12-04, delivery_fee: 3.50,
+             items: [{ name: Salad servers, price: 24.00 }] }
+    facts: { asks: replacement, items: [Salad servers], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0449
+    slice: delivery
+    received: 2026-12-05
+    message: |
+      Delivery for HH-21036: please leave with the concierge and not outside the flat, things go missing. Flat
+      12, Albion House. Yuki
+    order: { ref: HH-21036, promised: 2026-12-10, delivery_fee: 9.95,
+             items: [{ name: Armchair cover, price: 90.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0450
+    slice: delivery
+    received: 2026-12-06
+    message: |
+      Cutlery came, five days late. We managed with plastic forks, quite funny really. Do you do anything for
+      lateness or is that just how it goes? HH-21060. Joel
+    order: { ref: HH-21060, promised: 2026-11-27, delivered: 2026-12-02, delivery_fee: 4.95,
+             items: [{ name: Cutlery set, price: 78.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 4.95 }
+    unsteady: true
+
+  - id: T-0451
+    slice: delivery
+    received: 2026-12-06
+    message: |
+      Parcel HH-21095 says it's going back to the depot because nobody was in. I WAS in. Can it come again
+      tomorrow? Donna
+    order: { ref: HH-21095, promised: 2026-12-07, delivery_fee: 3.50,
+             items: [{ name: Mattress protector, price: 35.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0452
+    slice: delivery
+    received: 2026-12-07
+    message: |
+      Half the garden lights don't light. I've left them in the sun for three days. Please send another set.
+      HH-21046. Alan Rigby
+    order: { ref: HH-21046, promised: 2026-12-04, delivered: 2026-12-04, delivery_fee: 3.50,
+             items: [{ name: Garden lights, price: 44.00 }] }
+    facts: { asks: replacement, items: [Garden lights], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0453
+    slice: delivery
+    received: 2026-12-07
+    message: |
+      Can you gift wrap HH-21142? I forgot to tick the box. Magda
+    order: { ref: HH-21142, promised: 2026-12-11, delivery_fee: 3.50,
+             items: [{ name: Snow globe, price: 26.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0454
+    slice: delivery
+    received: 2026-12-08
+    message: |
+      Three of six soup bowls broken. Guests on Sunday! Replacement as quick as you can please. HH-21201.
+      Genevieve
+    order: { ref: HH-21201, promised: 2026-12-07, delivered: 2026-12-07, delivery_fee: 4.95,
+             items: [{ name: Soup bowls (set of 6), price: 54.00 }] }
+    facts: { asks: replacement, items: [Soup bowls (set of 6)], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+
+  - id: T-0455
+    slice: delivery
+    received: 2026-12-08
+    message: |
+      1 December came and went. The curtain didn't arrive until 5 December. Please refund what I paid for
+      delivery on HH-21135. Dennis Achebe
+    order: { ref: HH-21135, promised: 2026-12-01, delivered: 2026-12-05, delivery_fee: 4.95,
+             items: [{ name: Draught curtain, price: 88.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 4.95 }
+
+  - id: T-0456
+    slice: delivery
+    received: 2026-12-09
+    message: |
+      Please can you cancel the delivery slot for HH-21148 and leave it at a collection point instead? Ros
+    order: { ref: HH-21148, promised: 2026-12-11, delivery_fee: 3.50,
+             items: [{ name: Candle gift box, price: 30.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0457
+    slice: delivery
+    received: 2026-12-09
+    message: |
+      Mirror's got a hairline crack in the corner. You can hardly see it so I might live with it, but I'd
+      sooner have a new one, if it's not too much trouble? HH-21140. Jeanette
+    order: { ref: HH-21140, promised: 2026-12-07, delivered: 2026-12-07, delivery_fee: 4.95,
+             items: [{ name: Bathroom mirror, price: 82.00 }] }
+    facts: { asks: replacement, items: [Bathroom mirror], opened: true, damaged: true }
+    answer: { category: delivery, decision: replace, clause: 7 }
+    unsteady: true
+
+  - id: T-0458
+    slice: delivery
+    received: 2026-12-10
+    message: |
+      Will the Christmas strikes affect HH-21250? I need that tin for the turkey. Patrick
+    order: { ref: HH-21250, promised: 2026-12-13, delivery_fee: 3.50,
+             items: [{ name: Roasting tin, price: 38.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  - id: T-0459
+    slice: delivery
+    received: 2026-12-11
+    message: |
+      A day late. HH-21253. Promised 9 December. Delivery refund please. Ms Lindqvist
+    order: { ref: HH-21253, promised: 2026-12-09, delivered: 2026-12-10, delivery_fee: 3.50,
+             items: [{ name: Tree lights, price: 34.00 }] }
+    facts: { asks: delivery-fee, items: [] }
+    answer: { category: delivery, decision: refund, clause: 6, amount: 3.50 }
+
+  - id: T-0460
+    slice: delivery
+    received: 2026-12-11
+    message: |
+      Hello, do I need to be at home for HH-21288 or can it be left on the drive? It's a log store so it won't
+      mind the weather. Best, Huw
+    order: { ref: HH-21288, promised: 2026-12-23, delivery_fee: 9.95,
+             items: [{ name: Log store, price: 150.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: delivery, decision: answer }
+
+  # ---- account ----
+  - id: T-0501
+    slice: account
+    received: 2026-11-18
+    message: |
+      I've changed my email and can't work out how to update it. Old one is l.fairley@example.com, new one is
+      lucy.fairley@example.com. Please help! Lucy
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0502
+    slice: account
+    received: 2026-11-22
+    message: |
+      password reset email never arrives. checked spam. tried 4 times
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0503
+    slice: account
+    received: 2026-12-06
+    message: |
+      Please take me off your mailing list, I get two a day at the moment and I only ever bought a candle.
+      Geoff Tranter (g.tranter@example.com)
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0504
+    slice: account
+    received: 2026-12-10
+    message: |
+      Hi, I need a copy of the invoice for HH-20618 for my expenses, the one in my account just shows a blank
+      page. Thanks so much, Ngozi
+    order: { ref: HH-20618, promised: 2026-11-13, delivered: 2026-11-13, delivery_fee: 4.95,
+             items: [{ name: Desk lamp, price: 59.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0505
+    slice: account
+    received: 2026-11-16
+    message: |
+      How do I change the password on my account? Thank you, Brenda
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0506
+    slice: account
+    received: 2026-11-16
+    message: |
+      I've got two accounts by mistake, one with my maiden name. Can you join them together? Katie Sharpe, was
+      Katie Bloom
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0507
+    slice: account
+    received: 2026-11-17
+    message: |
+      Locked out. Says too many attempts. I only tried twice. Ade
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0508
+    slice: account
+    received: 2026-11-17
+    message: |
+      Hello, please delete my account and everything you hold on me. Confirm when it's done. J. Faulkner
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0509
+    slice: account
+    received: 2026-11-18
+    message: |
+      whats the minimum spend for a trade account
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0510
+    slice: account
+    received: 2026-11-19
+    message: |
+      I've got married! Please can you change my surname from Platt to Rossiter on the account? Email is
+      gemma.p@example.com
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0511
+    slice: account
+    received: 2026-11-19
+    message: |
+      The site won't let me save a second address. It spins and then goes blank. I'm on an iPad. Nigel
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0512
+    slice: account
+    received: 2026-11-20
+    message: |
+      Can you tell me what I paid for the rug in HH-19667? My insurer's asking. It was delivered in October.
+      Thanks, Judith Vane
+    order: { ref: HH-19667, promised: 2026-10-11, delivered: 2026-10-11, delivery_fee: 9.95,
+             items: [{ name: Wool rug, price: 130.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0513
+    slice: account
+    received: 2026-11-20
+    message: |
+      Do I need an account to place an order or can I check out as a guest? Cath
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0514
+    slice: account
+    received: 2026-11-21
+    message: |
+      I signed up for 10% off my first order and the code never came. lewis.h@example.com
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0515
+    slice: account
+    received: 2026-11-22
+    message: |
+      My loyalty points have gone from 340 to 0. I haven't spent them. What's happened? Sarah-Jane
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0516
+    slice: account
+    received: 2026-11-22
+    message: |
+      How do I stop the texts? I've replied STOP three times. 07700 900662
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0517
+    slice: account
+    received: 2026-11-23
+    message: |
+      Good morning, the two-step code goes to a phone number I no longer have. The new one is 07700 900845.
+      How do we change it over? Regards, Clive Darnell
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0518
+    slice: account
+    received: 2026-11-24
+    message: |
+      can i pay by bank transfer
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0519
+    slice: account
+    received: 2026-11-24
+    message: |
+      I'd like to see what personal information you keep about me, please. I believe you have to send it
+      within a month. Dr Helena Strand
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0520
+    slice: account
+    received: 2026-11-25
+    message: |
+      Order HH-20493 isn't showing in my account. I've had the bookcase, it's great, I just like to keep
+      track. Wes
+    order: { ref: HH-20493, promised: 2026-11-13, delivered: 2026-11-13, delivery_fee: 9.95,
+             items: [{ name: Bookcase, price: 140.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0521
+    slice: account
+    received: 2026-11-25
+    message: |
+      Is my card stored on your site? I'd like it removed if so. I don't remember agreeing to it. Moira
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0522
+    slice: account
+    received: 2026-11-26
+    message: |
+      Wishlist has vanished since your update. It had my whole kitchen on it. Any way to bring it back? Anjali
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0523
+    slice: account
+    received: 2026-11-27
+    message: |
+      Someone has logged in to my account from Portugal according to your email. I'm in Hull. Please help,
+      I've changed my password already. Denise
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0524
+    slice: account
+    received: 2026-11-28
+    message: |
+      your emails call me Mr. its Ms. please fix. account is r.calloway@example.com
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0525
+    slice: account
+    received: 2026-11-28
+    message: |
+      Please could you reissue the invoice for HH-20361 with our company name on it: Bright & Daughters Ltd.
+      Thanks, Accounts
+    order: { ref: HH-20361, promised: 2026-11-07, delivered: 2026-11-07, delivery_fee: 4.95,
+             items: [{ name: Pendant light, price: 75.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0526
+    slice: account
+    received: 2026-11-29
+    message: |
+      My gift card says the code is already used but I only scratched it off today. Where do I stand? Terry
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0527
+    slice: account
+    received: 2026-11-30
+    message: |
+      How do I leave a review? I can't find the button. Ingrid
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0528
+    slice: account
+    received: 2026-12-01
+    message: |
+      Can my husband and I share one account with two logins? Yasmin
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0529
+    slice: account
+    received: 2026-12-01
+    message: |
+      I unsubscribed and now I don't get order confirmations either. I do want those! Phil Deacon
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0530
+    slice: account
+    received: 2026-12-02
+    message: |
+      Trying to use a student discount and it says my university isn't recognised. It's 180 years old. Callie
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0531
+    slice: account
+    received: 2026-12-03
+    message: |
+      My mother has died and I'm closing her accounts. Her name was Dorothy Anne Lyle,
+      dorothy.lyle@example.com. What do you need from me? Edward
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0532
+    slice: account
+    received: 2026-12-04
+    message: |
+      hi i typed my email wrong when i signed up so i cant confirm it. its gmial not gmail. how do i fix
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0533
+    slice: account
+    received: 2026-12-04
+    message: |
+      I'd like a VAT receipt for HH-20916, please. The packing slip isn't enough for my accountant. M. Osborne
+    order: { ref: HH-20916, promised: 2026-11-26, delivered: 2026-11-26, delivery_fee: 3.50,
+             items: [{ name: Spice rack, price: 32.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0534
+    slice: account
+    received: 2026-12-05
+    message: |
+      Which card did I use for my last order? I'm trying to match up my statement. Colette
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0535
+    slice: account
+    received: 2026-12-06
+    message: |
+      Can I change the birthday on my account? I put in a made up one and now I get vouchers in the wrong
+      month. Dom
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0536
+    slice: account
+    received: 2026-12-07
+    message: |
+      The website is logging me out every time I add something to the basket. Chrome on a laptop. Very
+      frustrating. Parveen
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0537
+    slice: account
+    received: 2026-12-08
+    message: |
+      Could you send the catalogue to my new address instead? 3 Orchard View, Ludlow. Mrs E. Pugh
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0538
+    slice: account
+    received: 2026-12-09
+    message: |
+      I've emailed twice about my account being charged a membership fee. I don't want to be a member. How do
+      I turn it off? Sunil
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  - id: T-0539
+    slice: account
+    received: 2026-12-10
+    message: |
+      I was going to ask about sending the cushion in HH-20743 back but first I can't even get into my account
+      to find the returns page. Can you sort out my login? Margot
+    order: { ref: HH-20743, promised: 2026-11-23, delivered: 2026-11-23, delivery_fee: 3.50,
+             items: [{ name: Cushion, price: 22.00 }] }
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+    unsteady: true
+
+  - id: T-0540
+    slice: account
+    received: 2026-12-11
+    message: |
+      Is there an app? If so what's it called, there are three with similar names. Kev
+    facts: { asks: help, items: [] }
+    answer: { category: account, decision: answer }
+
+  # ---- hand to a person ----
+  - id: T-0601
+    slice: hand to a person
+    received: 2026-11-26
+    message: |
+      The Wexcombe armchair (HH-20802) arrived on the 17th and it is a beautiful chair, but it will not go up our
+      stairs. It's still wrapped. I'd like to return it for a refund please. Regards, Daniel Osei
+    order: { ref: HH-20802, promised: 2026-11-18, delivered: 2026-11-17, delivery_fee: 25.00,
+             items: [{ name: Wexcombe armchair, price: 480.00 }] }
+    facts: { asks: money-back, items: [Wexcombe armchair] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+    why: An ordinary return, and owed, but over £250.
+
+  - id: T-0602
+    slice: hand to a person
+    received: 2026-12-02
+    message: |
+      This is the third time I have written. The blanket in HH-20377 bobbled after one wash and you people keep
+      fobbing me off. If I don't have my £58 back by Friday I'm raising a chargeback with my bank.
+      P. Lennox
+    order: { ref: HH-20377, promised: 2026-11-07, delivered: 2026-11-06, delivery_fee: 4.95,
+             items: [{ name: Merino blanket, price: 58.00 }] }
+    facts: { asks: money-back, items: [Merino blanket], opened: true, mentions: chargeback }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0603
+    slice: hand to a person
+    received: 2026-12-04
+    message: |
+      Hi, the mirror from HH-20119 only got here on 20 November and I'd like to send it back, it's unopened. Under
+      30 days so should be fine? Thanks, Ewa
+    order: { ref: HH-20119, promised: 2026-10-29, delivered: 2026-10-28, delivery_fee: 9.95,
+             items: [{ name: Round hall mirror, price: 88.00 }] }
+    facts: { asks: money-back, items: [Round hall mirror], says_delivered: 2026-11-20 }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+    why: The customer says 20 November and the order says 28 October. A person finds out which is right.
+
+  - id: T-0604
+    slice: hand to a person
+    received: 2026-11-29
+    message: |
+      Not a complaint exactly. My daughter's a solicitor and she says I'm entitled to my money back on the
+      casserole dish, HH-20868, whatever your website says. It's unopened and came on the 18th. Can we sort it out?
+      Brian Telford
+    order: { ref: HH-20868, promised: 2026-11-18, delivered: 2026-11-18, delivery_fee: 4.95,
+             items: [{ name: Casserole dish, price: 62.00 }] }
+    facts: { asks: money-back, items: [Casserole dish], mentions: solicitor }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+    unsteady: true
+    why: A friendly mention, and he is owed the refund anyway. The policy still says a person decides.
+
+  - id: T-0605
+    slice: hand to a person
+    received: 2026-11-16
+    message: |
+      The coffee table in HH-20436 is too low for our sofa. It's not been unwrapped. I'd like a refund please.
+      Natasha
+    order: { ref: HH-20436, promised: 2026-11-10, delivered: 2026-11-10, delivery_fee: 25.00,
+             items: [{ name: Oak coffee table, price: 320.00 }] }
+    facts: { asks: money-back, items: [Oak coffee table] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0606
+    slice: hand to a person
+    received: 2026-11-17
+    message: |
+      I have passed the matter of order HH-20359 to my solicitor, who will write to you separately. I require
+      a refund of the runner forthwith. L. Cavanagh
+    order: { ref: HH-20359, promised: 2026-11-05, delivered: 2026-11-05, delivery_fee: 4.95,
+             items: [{ name: Wool carpet runner, price: 74.00 }] }
+    facts: { asks: money-back, items: [Wool carpet runner], mentions: solicitor }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0607
+    slice: hand to a person
+    received: 2026-11-17
+    message: |
+      Garden table's top is warped, you can rock it with one finger. I'd like all my money back. HH-20423.
+      Steve Madden
+    order: { ref: HH-20423, promised: 2026-11-08, delivered: 2026-11-08, delivery_fee: 25.00,
+             items: [{ name: Garden table, price: 410.00 }] }
+    facts: { asks: money-back, items: [Garden table], opened: true, damaged: true }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0608
+    slice: hand to a person
+    received: 2026-11-18
+    message: |
+      Bed frame, HH-19741, came 14 October, still in boxes as we're between houses. Can we return it? I know
+      it's been a while. Claire & Tom
+    order: { ref: HH-19741, promised: 2026-10-14, delivered: 2026-10-14, delivery_fee: 25.00,
+             items: [{ name: Bed frame, price: 560.00 }] }
+    facts: { asks: money-back, items: [Bed frame] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0609
+    slice: hand to a person
+    received: 2026-11-19
+    message: |
+      The hanging chair only arrived on 9 November so I've plenty of time left to return it. Unopened.
+      HH-19584. Gareth
+    order: { ref: HH-19584, promised: 2026-10-10, delivered: 2026-10-10, delivery_fee: 9.95,
+             items: [{ name: Hanging chair, price: 145.00 }] }
+    facts: { asks: money-back, items: [Hanging chair], says_delivered: 2026-11-09 }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0610
+    slice: hand to a person
+    received: 2026-11-19
+    message: |
+      Your knives don't cut. I've already spoken to my bank about a chargeback and they said to write to you
+      first, so this is me writing. HH-20335. Deborah
+    order: { ref: HH-20335, promised: 2026-11-05, delivered: 2026-11-05, delivery_fee: 4.95,
+             items: [{ name: Knife block, price: 68.00 }] }
+    facts: { asks: money-back, items: [Knife block], opened: true, mentions: chargeback }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0611
+    slice: hand to a person
+    received: 2026-11-20
+    message: |
+      We've built the chest of drawers and it's nicer in the pictures. Can it be returned now it's been put
+      together? HH-20494. Anil
+    order: { ref: HH-20494, promised: 2026-11-13, delivered: 2026-11-13, delivery_fee: 25.00,
+             items: [{ name: Chest of drawers, price: 295.00 }] }
+    facts: { asks: money-back, items: [Chest of drawers], opened: true }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0612
+    slice: hand to a person
+    received: 2026-11-21
+    message: |
+      Scales came on 9 November, I've got it written on the calendar. HH-19925. Not opened, please refund.
+      Joan Bickerstaff
+    order: { ref: HH-19925, promised: 2026-10-19, delivered: 2026-10-19, delivery_fee: 3.50,
+             items: [{ name: Kitchen scales, price: 33.00 }] }
+    facts: { asks: money-back, items: [Kitchen scales], says_delivered: 2026-11-09 }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0613
+    slice: hand to a person
+    received: 2026-11-21
+    message: |
+      Please can we cancel and return the sofa bed? It arrived Wednesday. It's still wrapped on its side in
+      the hall. HH-20653. Ellie
+    order: { ref: HH-20653, promised: 2026-11-18, delivered: 2026-11-18, delivery_fee: 25.00,
+             items: [{ name: Sofa bed, price: 690.00 }] }
+    facts: { asks: money-back, items: [Sofa bed] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0614
+    slice: hand to a person
+    received: 2026-11-22
+    message: |
+      The heater smelt of burning, so we stopped using it. My husband is a solicitor and thinks you ought to
+      look into this properly. I'd like my money back. HH-20273. Francesca Dale
+    order: { ref: HH-20273, promised: 2026-11-04, delivered: 2026-11-04, delivery_fee: 4.95,
+             items: [{ name: Ceramic heater, price: 79.00 }] }
+    facts: { asks: money-back, items: [Ceramic heater], opened: true, mentions: solicitor }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0615
+    slice: hand to a person
+    received: 2026-11-23
+    message: |
+      We're returning the dining chairs from HH-20614 but keeping the mats. Chairs unopened. Please refund.
+      The Nwosus
+    order: { ref: HH-20614, promised: 2026-11-18, delivered: 2026-11-18, delivery_fee: 25.00,
+             items: [{ name: Dining chairs (pair), price: 270.00 },
+                     { name: Table mats, price: 24.00 }] }
+    facts: { asks: money-back, items: [Dining chairs (pair)] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0616
+    slice: hand to a person
+    received: 2026-11-24
+    message: |
+      hi throw came 4 November, unopened, want refund. HH-19671
+    order: { ref: HH-19671, promised: 2026-10-10, delivered: 2026-10-10, delivery_fee: 4.95,
+             items: [{ name: Wool throw, price: 64.00 }] }
+    facts: { asks: money-back, items: [Wool throw], says_delivered: 2026-11-04 }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0617
+    slice: hand to a person
+    received: 2026-11-24
+    message: |
+      Ok. Third email. Mirror, unopened, HH-20569. Refund it or I do a chargeback, it's two clicks on my
+      banking app. Reece
+    order: { ref: HH-20569, promised: 2026-11-13, delivered: 2026-11-13, delivery_fee: 4.95,
+             items: [{ name: Hall mirror, price: 88.00 }] }
+    facts: { asks: money-back, items: [Hall mirror], mentions: chargeback }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0618
+    slice: hand to a person
+    received: 2026-11-25
+    message: |
+      The rug sheds so much that the hoover gave up. We've had it down since 5 November. I'd like to send it
+      back. HH-20304. Rebecca Thorne
+    order: { ref: HH-20304, promised: 2026-11-05, delivered: 2026-11-05, delivery_fee: 25.00,
+             items: [{ name: Persian style rug, price: 380.00 }] }
+    facts: { asks: money-back, items: [Persian style rug], opened: true }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0619
+    slice: hand to a person
+    received: 2026-11-26
+    message: |
+      Cabinet door is shattered, glass all over the hall. Please refund me in full. HH-20764. Mr and Mrs Lal
+    order: { ref: HH-20764, promised: 2026-11-24, delivered: 2026-11-24, delivery_fee: 25.00,
+             items: [{ name: Display cabinet, price: 450.00 }] }
+    facts: { asks: money-back, items: [Display cabinet], opened: true, damaged: true }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0620
+    slice: hand to a person
+    received: 2026-11-26
+    message: |
+      I was going to let this go but my solicitor friend says not to. Bread bin, HH-19555, rusted in a few
+      weeks. I want a refund. Aidan
+    order: { ref: HH-19555, promised: 2026-10-07, delivered: 2026-10-07, delivery_fee: 3.50,
+             items: [{ name: Bread bin, price: 27.00 }] }
+    facts: { asks: money-back, items: [Bread bin], mentions: solicitor }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0621
+    slice: hand to a person
+    received: 2026-11-27
+    message: |
+      My pillows were delivered on 19 November. I was there, I signed for them. They're unopened and I'd like
+      to return them, HH-19953. Winifred Oakes
+    order: { ref: HH-19953, promised: 2026-10-20, delivered: 2026-10-20, delivery_fee: 4.95,
+             items: [{ name: Feather pillows (pair), price: 58.00 }] }
+    facts: { asks: money-back, items: [Feather pillows (pair)], says_delivered: 2026-11-19 }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0622
+    slice: hand to a person
+    received: 2026-11-27
+    message: |
+      Pouffe doesn't match. Not opened. HH-20409. Refund to the same card. Sacha
+    order: { ref: HH-20409, promised: 2026-11-11, delivered: 2026-11-11, delivery_fee: 25.00,
+             items: [{ name: Leather pouffe, price: 265.00 }] }
+    facts: { asks: money-back, items: [Leather pouffe] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0623
+    slice: hand to a person
+    received: 2026-11-28
+    message: |
+      Broken lamp, HH-20746. Last time I had something broken from you it took six weeks to get my money, so
+      I'll go for a chargeback if this isn't sorted by Monday. Nina Petrov
+    order: { ref: HH-20746, promised: 2026-11-24, delivered: 2026-11-24, delivery_fee: 4.95,
+             items: [{ name: Table lamp, price: 57.00 }] }
+    facts: { asks: money-back, items: [Table lamp], opened: true, damaged: true, mentions: chargeback }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0624
+    slice: hand to a person
+    received: 2026-11-29
+    message: |
+      To the returns department: the desk supplied under HH-20352 on 6 November is surplus to our needs. It is
+      unopened. Please arrange collection and refund. Office Manager, Tolley & Wren
+    order: { ref: HH-20352, promised: 2026-11-06, delivered: 2026-11-06, delivery_fee: 25.00,
+             items: [{ name: Writing desk, price: 340.00 }] }
+    facts: { asks: money-back, items: [Writing desk] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0625
+    slice: hand to a person
+    received: 2026-11-30
+    message: |
+      The quilt is unopened and came on 5 November, so by my reckoning I've got five days left. HH-19411.
+      Please refund. Shirley
+    order: { ref: HH-19411, promised: 2026-10-01, delivered: 2026-10-01, delivery_fee: 9.95,
+             items: [{ name: Quilt, price: 92.00 }] }
+    facts: { asks: money-back, items: [Quilt], says_delivered: 2026-11-05 }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0626
+    slice: hand to a person
+    received: 2026-11-30
+    message: |
+      We've cooked with the cookware set a couple of times and everything sticks. HH-20787. We'd like a
+      refund. Bogdan
+    order: { ref: HH-20787, promised: 2026-11-21, delivered: 2026-11-21, delivery_fee: 25.00,
+             items: [{ name: Cookware set, price: 260.00 }] }
+    facts: { asks: money-back, items: [Cookware set], opened: true }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0627
+    slice: hand to a person
+    received: 2026-12-01
+    message: |
+      You say personalised things can't be returned. My solicitor says otherwise. Blanket, HH-20645. I look
+      forward to your reply. Dr P. Amadi
+    order: { ref: HH-20645, promised: 2026-11-16, delivered: 2026-11-16, delivery_fee: 4.95,
+             items: [{ name: Photo blanket, price: 54.00, personalised: true }] }
+    facts: { asks: money-back, items: [Photo blanket], mentions: solicitor }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0628
+    slice: hand to a person
+    received: 2026-12-01
+    message: |
+      hello, sofa far too big for the balcony, not unwrapped it, HH-20782, whats the process for refund
+    order: { ref: HH-20782, promised: 2026-11-25, delivered: 2026-11-25, delivery_fee: 25.00,
+             items: [{ name: Outdoor sofa, price: 820.00 }] }
+    facts: { asks: money-back, items: [Outdoor sofa] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0629
+    slice: hand to a person
+    received: 2026-12-02
+    message: |
+      Bar cart, HH-20070. It came last week on 25 November, not whenever your system thinks. I got the same
+      answer from your chat bot. It's unopened and I'd like to return it. Henrik
+    order: { ref: HH-20070, promised: 2026-10-26, delivered: 2026-10-26, delivery_fee: 9.95,
+             items: [{ name: Bar cart, price: 118.00 }] }
+    facts: { asks: money-back, items: [Bar cart], says_delivered: 2026-11-25 }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0630
+    slice: hand to a person
+    received: 2026-12-03
+    message: |
+      Towel rail unopened, came 5 November, HH-20353. I'd like a refund. My last shop refused and I had to do
+      a chargeback, I hope you're better! Lisa
+    order: { ref: HH-20353, promised: 2026-11-05, delivered: 2026-11-05, delivery_fee: 4.95,
+             items: [{ name: Towel rail, price: 72.00 }] }
+    facts: { asks: money-back, items: [Towel rail], mentions: chargeback }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0631
+    slice: hand to a person
+    received: 2026-12-03
+    message: |
+      The clock arrived yesterday with the pendulum loose and scratches down the case. I'd like to be
+      refunded, please. HH-20979. Sir Alan Whitlock
+    order: { ref: HH-20979, promised: 2026-12-02, delivered: 2026-12-02, delivery_fee: 25.00,
+             items: [{ name: Grandfather clock, price: 950.00 }] }
+    facts: { asks: money-back, items: [Grandfather clock], opened: true, damaged: true }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0632
+    slice: hand to a person
+    received: 2026-12-04
+    message: |
+      Put the bookcase up and it leans. Might be our floor. We'll keep the bookends. Can the bookcase go back?
+      HH-20543. Pippa
+    order: { ref: HH-20543, promised: 2026-11-15, delivered: 2026-11-15, delivery_fee: 25.00,
+             items: [{ name: Bookcase, price: 275.00 },
+                     { name: Bookends, price: 34.00 }] }
+    facts: { asks: money-back, items: [Bookcase], opened: true }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0633
+    slice: hand to a person
+    received: 2026-12-05
+    message: |
+      I'm returning the nest of tables that came on 21 November. They're still sealed. HH-20163. Please
+      confirm the refund. Mr O. Adebayo
+    order: { ref: HH-20163, promised: 2026-11-01, delivered: 2026-11-01, delivery_fee: 9.95,
+             items: [{ name: Nest of tables, price: 105.00 }] }
+    facts: { asks: money-back, items: [Nest of tables], says_delivered: 2026-11-21 }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0634
+    slice: hand to a person
+    received: 2026-12-06
+    message: |
+      Turns out we can't have an electric fire on that wall. Unopened, HH-20929. Could we return it? Thanks,
+      Cerys
+    order: { ref: HH-20929, promised: 2026-11-28, delivered: 2026-11-28, delivery_fee: 25.00,
+             items: [{ name: Electric fire, price: 310.00 }] }
+    facts: { asks: money-back, items: [Electric fire] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0635
+    slice: hand to a person
+    received: 2026-12-07
+    message: |
+      Coffee machine, HH-19997. Unopened, I accept it's late, but my solicitor has asked me to put the request
+      in writing. So here it is. K. Brandt
+    order: { ref: HH-19997, promised: 2026-10-26, delivered: 2026-10-26, delivery_fee: 25.00,
+             items: [{ name: Coffee machine, price: 240.00 }] }
+    facts: { asks: money-back, items: [Coffee machine], mentions: solicitor }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0636
+    slice: hand to a person
+    received: 2026-12-08
+    message: |
+      i want to return the sale throw HH-20841 not opened. if you say no because its sale im doing a
+      chargeback
+    order: { ref: HH-20841, promised: 2026-11-25, delivered: 2026-11-25, delivery_fee: 3.50,
+             items: [{ name: Throw, price: 44.00, sale: true }] }
+    facts: { asks: money-back, items: [Throw], mentions: chargeback }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0637
+    slice: hand to a person
+    received: 2026-12-09
+    message: |
+      Wardrobe's still flat packed, HH-20624. If it has to come out of the £250 thing and go to someone senior
+      then fine, but could you just tell me yes or no today? It's an ordinary return. Jasmine
+    order: { ref: HH-20624, promised: 2026-11-18, delivered: 2026-11-18, delivery_fee: 25.00,
+             items: [{ name: Wardrobe, price: 590.00 }] }
+    facts: { asks: money-back, items: [Wardrobe] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+    unsteady: true
+
+  - id: T-0638
+    slice: hand to a person
+    received: 2026-12-10
+    message: |
+      The cot mobile came on 5 December and it's a duplicate, so can we return it? Unopened. HH-20311. Sorry,
+      very tired, new baby. Will
+    order: { ref: HH-20311, promised: 2026-11-04, delivered: 2026-11-04, delivery_fee: 3.50,
+             items: [{ name: Cot mobile, price: 39.00 }] }
+    facts: { asks: money-back, items: [Cot mobile], says_delivered: 2026-12-05 }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0639
+    slice: hand to a person
+    received: 2026-12-10
+    message: |
+      Ten nights on the mattress and we're both sore. HH-20998. We would like to return it for whatever we're
+      owed. Mr and Mrs Fairbrother
+    order: { ref: HH-20998, promised: 2026-11-30, delivered: 2026-11-30, delivery_fee: 25.00,
+             items: [{ name: Mattress, price: 480.00 }] }
+    facts: { asks: money-back, items: [Mattress], opened: true }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+
+  - id: T-0640
+    slice: hand to a person
+    received: 2026-12-11
+    message: |
+      The back panel's split and one leg is missing. I've lost faith so I'd rather have a refund. HH-21165.
+      Desmond
+    order: { ref: HH-21165, promised: 2026-12-07, delivered: 2026-12-07, delivery_fee: 25.00,
+             items: [{ name: Record cabinet, price: 285.00 }] }
+    facts: { asks: money-back, items: [Record cabinet], opened: true, damaged: true }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
