@@ -92,3 +92,65 @@ changes:
       datasets:
         - { dataset: pkg:dataset/orders, for: P1D }
         - { dataset: pkg:dataset/working-copies, for: P1D }
+
+  # The storage there is (slice 4): how much it holds in bytes, how long a reader waits for each file, and what a
+  # megabyte costs each month. The prices are invented.
+  - entry: pkg:location/disk
+    storage: { size: 40000000, delay: PT0S, price: { amount: 0.10, currency: GBP } }
+  - entry: pkg:location/slower-storage
+    about: { description: "Slower, cheaper storage, for data that must be kept and needn't be quick to read.", environments: [live] }
+    storage: { size: 1000000000, delay: PT0.2S, price: { amount: 0.01, currency: GBP } }
+
+  # Moving one item, in four steps. Each contract says what must be true first, so the order isn't written anywhere: the
+  # planner works it out, and no plan can remove an original before its copy is checked and its name shows the copy,
+  # or move anything that nobody approved.
+  - entry: pkg:schema/item@1.0
+    content: { file: schemas/item-1.0.json }
+  - entry: pkg:schema/place@1.0
+    content: { file: schemas/place-1.0.json }
+  - entry: pkg:schema/approval@1.0
+    content: { file: schemas/approval-1.0.json }
+  - entry: pkg:schema/item-copy@1.0
+    content: { file: schemas/item-copy-1.0.json }
+  - entry: pkg:schema/item-moved@1.0
+    content: { file: schemas/item-moved-1.0.json }
+  - entry: pkg:schema/move@1.0
+    content: { file: schemas/move-1.0.json }
+  - entry: pkg:schema/copied@1.0
+    content: { file: schemas/copied-1.0.json }
+  - entry: pkg:schema/moved@1.0
+    content: { file: schemas/moved-1.0.json }
+  - entry: pkg:capacity/copy-item
+    about: { kind: capability, description: "Copies one item of data to another place, and notes the original's hash." }
+  - entry: pkg:capacity/copy-item@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/move@1.0
+      requires: { item: pkg:schema/item@1.0, to: pkg:schema/place@1.0, approval: pkg:schema/approval@1.0 }
+      ensures: { copy: pkg:schema/item-copy@1.0 }
+  - entry: pkg:capacity/check-copy
+    about: { kind: capability, description: "Compares a copy's hash with its original's, and stops the move if they differ." }
+  - entry: pkg:capacity/check-copy@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/copied@1.0
+      kind: update
+      requires: { copy: pkg:schema/item-copy@1.0 }
+      ensures: { copy: pkg:schema/item-copy@1.0 is checked }
+  - entry: pkg:capacity/point-name
+    about: { kind: capability, description: "Points the item's name at the copy, so whoever asks for it is given the copy." }
+  - entry: pkg:capacity/point-name@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/copied@1.0
+      kind: update
+      requires: { copy: pkg:schema/item-copy@1.0 is checked }
+      ensures: { copy: pkg:schema/item-copy@1.0 is named }
+  - entry: pkg:capacity/remove-original
+    about: { kind: capability, description: "Removes the original, once the item's name shows a checked copy." }
+  - entry: pkg:capacity/remove-original@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/copied@1.0
+      requires: { copy: "pkg:schema/item-copy@1.0 is checked, named" }
+      ensures: { moved: pkg:schema/item-moved@1.0 }

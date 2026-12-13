@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/item-copy@1.0",
+  "title": "A copy of an item: of what, from where, to where, the original's hash, and who approved the move",
+  "type": "object",
+  "required": [
+    "item",
+    "from",
+    "to",
+    "hash",
+    "approval"
+  ],
+  "properties": {
+    "item": {
+      "type": "string",
+      "pattern": "^pkg:dataset/[^@?]+\\?id=.+$"
+    },
+    "from": {
+      "type": "string",
+      "pattern": "^pkg:location/[^@?]+$"
+    },
+    "to": {
+      "type": "string",
+      "pattern": "^pkg:location/[^@?]+$"
+    },
+    "hash": {
+      "type": "string"
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "proposal",
+        "by"
+      ],
+      "properties": {
+        "proposal": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

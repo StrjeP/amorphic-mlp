@@ -3,8 +3,8 @@
 **Being built.** The plan is [docs/capacity-demo-plan.md](../docs/capacity-demo-plan.md).
 
 Every night the shops' orders arrive, and a sales report is made by morning. The disk is slowly filling. The
-governor sees it three weeks before it hurts anyone, and makes room by deleting what needn't be kept. Moving data to
-cheaper storage, asking about data nobody has described, and buying more are next.
+governor sees it three weeks before it hurts anyone, and makes room by deleting what needn't be kept, then by
+moving what needn't be quick to read. Asking about data nobody has described, and buying more, are next.
 
 It needs Java 21, curl and jq. There is no Docker and no cloud account.
 
@@ -150,6 +150,91 @@ release it when you have finished:
 
 ```bash
 ./capacity-demo release working-copies 2026-11-10
+```
+
+## When deleting isn't enough
+
+On 25 January twelve more shops open, and three times as many orders arrive each night. Carry on from Christmas, and
+approve what the governor proposes:
+
+```bash
+./capacity-demo until 2027-01-16
+```
+
+```bash
+./capacity-demo approve delete-working-copies-to-2027-01-09
+```
+
+```bash
+./capacity-demo until 2027-01-30
+```
+
+```bash
+./capacity-demo approve delete-working-copies-to-2027-01-23
+```
+
+This time there is too little left to delete. Orders must be kept for seven years, so they can't go, but after 90 days
+they needn't be quick to read. So the governor proposes something else:
+
+```
+It proposes: move the orders for 32 nights, Thu 01 Oct 2026 to Sun 01 Nov 2026, to slower storage.
+  Room it makes:     3.3 MB
+  The disk would be: full on the night of Wed 24 Feb 2027 instead
+  Where they go:     still found by the same name; each file takes 0.2 seconds longer to come
+  What it costs:     3 pence more a month; the disk costs the same however full it is
+  Can it be undone:  yes, while the disk has room for them
+  Who must agree:    you, in charge of the system
+To approve it: ./capacity-demo approve move-orders-to-2026-11-01
+```
+
+```bash
+./capacity-demo approve move-orders-to-2026-11-01
+```
+
+```
+Moved to slower storage: the orders for 32 nights
+Approved by you, in charge of the system.
+Room promised: 3.3 MB. Room made: 3.3 MB, as it promised.
+Every copy was checked against its original before the original was removed.
+To bring them back: ./capacity-demo undo move-orders-to-2026-11-01
+
+The disk: 21.1 MB of 40.0 MB used, 18.9 MB free
+  [##########################........................]
+
+  orders              10.3 MB  702 files
+  working-copies      6.0 MB   21 files
+  exports-old         4.8 MB   8 files
+  daily-sales-report  0.0 MB   122 files
+
+On slower storage, off the disk: 3.3 MB (orders)
+
+The governor
+Nothing to do yet. At this rate the disk is full on the night of Wed 24 Feb 2027, 25 nights away.
+```
+
+Anyone who asks for an old night still gets it by the same name, only more slowly:
+
+```bash
+./capacity-demo read orders 2026-10-01
+```
+
+```
+pkg:dataset/orders?id=2026-10-01
+It has moved to slower storage, so its 7 files took 1.4 seconds to come.
+It is the same as the day it moved: its hash matches.
+orders/2026-10-01/bristol.csv, 301 lines:
+  order_id,shop,customer_id,ordered_on,amount
+  BRI-20261001-0001,bristol,C0051,2026-10-01,114.06
+  BRI-20261001-0002,bristol,C0331,2026-10-01,9.38
+...
+```
+
+Each night is copied, its copy is checked, its name is pointed at the copy, and only then does the original go. That
+order isn't written down anywhere: each step says in the catalogue what must be true before it runs, and the planner
+works it out. A move can be undone, while the disk has room:
+
+```bash
+./capacity-demo undo move-orders-to-2026-11-01
 ```
 
 ## Or do nothing, and see if it was right

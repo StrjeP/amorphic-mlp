@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/move@1.0",
+  "title": "What is to move, to where, and who approved it",
+  "type": "object",
+  "required": [
+    "item",
+    "to",
+    "approval"
+  ],
+  "properties": {
+    "item": {
+      "type": "string",
+      "pattern": "^pkg:dataset/[^@?]+\\?id=.+$"
+    },
+    "to": {
+      "type": "string",
+      "pattern": "^pkg:location/[^@?]+$"
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "proposal",
+        "by"
+      ],
+      "properties": {
+        "proposal": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

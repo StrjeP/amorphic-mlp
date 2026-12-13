@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/approval@1.0",
+  "title": "Who approved a change, and which proposal they approved",
+  "type": "object",
+  "required": [
+    "proposal",
+    "by"
+  ],
+  "properties": {
+    "proposal": {
+      "type": "string"
+    },
+    "by": {
+      "type": "string"
+    }
+  }
+}

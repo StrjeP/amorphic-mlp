@@ -42,16 +42,16 @@ public final class Nights {
 
     private final Composer composer;
     private final Supplier<CatalogueCopy> catalogue;
-    private final Disk disk;
+    private final Store store;
     private final DeliveryLog deliveries;
     private final Lines<Night> nights;
     private final Governor governor;
 
-    Nights(Composer composer, Supplier<CatalogueCopy> catalogue, Disk disk, DeliveryLog deliveries, Governor governor,
+    Nights(Composer composer, Supplier<CatalogueCopy> catalogue, Store store, DeliveryLog deliveries, Governor governor,
             Path records) {
         this.composer = composer;
         this.catalogue = catalogue;
-        this.disk = disk;
+        this.store = store;
         this.deliveries = deliveries;
         this.governor = governor;
         this.nights = new Lines<>(records.resolve("nights.jsonl"), Night.class);
@@ -114,7 +114,7 @@ public final class Nights {
         Night done = new Night(night, verdict.state().name().toLowerCase(java.util.Locale.ROOT), verdict.reasons(),
                 report, delivered == null ? null : delivered.dataset().id().toString(),
                 run.failure() == null ? null : "step '" + run.failure().step() + "': " + run.failure().reason(),
-                disk.usage().used());
+                store.disk().usage().used());
         nights.add(done);
         governor.after(done);
         return done;
@@ -139,7 +139,7 @@ public final class Nights {
         Instant landed = night.plusDays(1).atTime(STARTS).atZone(ZONE).toInstant().plus(run.took());
         String cycle = night.toString();
         Dataset dataset = new Dataset(Dataset.id(REPORT_NAME, cycle, deliveries.count(REPORT_NAME, cycle) + 1), REPORT,
-                report, Dataset.hash(disk.read(report).getBytes(StandardCharsets.UTF_8)));
+                report, Dataset.hash(store.read(report).getBytes(StandardCharsets.UTF_8)));
         Delivery d = new Delivery(location, Delivery.LIVE, cycle, dataset, run.recipe().address(), run.request().id(),
                 landed, run.quality());
         deliveries.append(d);

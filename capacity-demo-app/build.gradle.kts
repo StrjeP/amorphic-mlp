@@ -17,6 +17,8 @@ dependencies {
     implementation(project(":catalogue"))
     implementation(project(":delivery"))
     implementation(project(":expectation"))
+    // A move is planned from its steps' contracts (slice 4).
+    implementation(project(":planner"))
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
     // The disk measured each night, and the line drawn forward (slice 1).
     implementation(project(":measure"))

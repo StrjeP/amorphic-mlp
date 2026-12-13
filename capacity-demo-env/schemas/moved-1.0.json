@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/moved@1.0",
+  "title": "What the last step of a move answers: the item that has moved",
+  "type": "object",
+  "required": [
+    "moved"
+  ],
+  "properties": {
+    "moved": {
+      "type": "object",
+      "required": [
+        "item",
+        "to"
+      ],
+      "properties": {
+        "item": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

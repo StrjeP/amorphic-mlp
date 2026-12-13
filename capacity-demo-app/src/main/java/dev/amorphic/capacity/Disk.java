@@ -1,15 +1,24 @@
 package dev.amorphic.capacity;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import dev.amorphic.delivery.Dataset;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -86,13 +95,21 @@ public final class Disk {
 
     /** The files of {@code item}, as references, in name order. */
     synchronized List<String> files(Item item) {
-        try (Stream<Path> files = Files.walk(root.resolve(item.folder()))) {
-            return files.filter(Files::isRegularFile).map(f -> root.relativize(f))
-                    .filter(f -> f.getNameCount() > 1 && name(f.getName(1)).equals(item.name()))
-                    .map(f -> f.toString().replace('\\', '/')).sorted().toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException("can't list " + item.folder() + "/" + item.name(), e);
+        return files(item.folder(), item.name());
+    }
+
+    private List<String> files(String folder, String name) {
+        List<Path> files = new ArrayList<>();
+        for (Path at : List.of(resolve(folder + "/" + name), resolve(folder + "/" + name + ".csv"))) {
+            if (Files.exists(at)) {
+                try (Stream<Path> found = Files.walk(at)) {
+                    found.filter(Files::isRegularFile).forEach(files::add);
+                } catch (IOException e) {
+                    throw new UncheckedIOException("can't list " + folder + "/" + name, e);
+                }
+            }
         }
+        return files.stream().map(f -> root.relativize(f).toString().replace('\\', '/')).sorted().toList();
     }
 
     /**
@@ -112,6 +129,21 @@ public final class Disk {
                 throw new UncheckedIOException("can't delete " + ref, e);
             }
         }
+    }
+
+    /** The item {@code name} of the kind of data {@code folder}, if it is on this disk. */
+    synchronized Optional<Item> item(String folder, String name) {
+        if (name.isBlank() || (folder + name).matches(".*[/\\\\].*") || name.startsWith(".") || folder.startsWith(".")) {
+            return Optional.empty(); // not the name of an item
+        }
+        List<String> files = files(folder, name);
+        return files.isEmpty() ? Optional.empty() : Optional.of(new Item(folder, name, files.size(),
+                files.stream().mapToLong(f -> resolve(f).toFile().length()).sum()));
+    }
+
+    /** The hash of an item: of its files' names and contents, in name order, so it is the same wherever it is kept. */
+    String hash(Item item) {
+        return Dataset.hash(files(item).stream().map(f -> f + "\n" + read(f)).collect(Collectors.joining("\n")));
     }
 
     private static String name(Path item) {
@@ -137,36 +169,43 @@ public final class Disk {
     /** Everything on the disk, item by item. */
     public synchronized List<Item> items() {
         Map<Path, Item> items = new TreeMap<>();
-        if (Files.isDirectory(root)) {
-            try (Stream<Path> files = Files.walk(root)) {
-                for (Path f : files.filter(Files::isRegularFile).toList()) {
-                    Path ref = root.relativize(f);
-                    Path item = ref.getNameCount() > 1 ? ref.subpath(0, 2) : ref;
-                    items.merge(item, new Item(item.getName(0).toString(), name(item), 1, Files.size(f)),
-                            (a, b) -> new Item(a.folder(), a.name(), a.files() + b.files(), a.bytes() + b.bytes()));
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException("can't list the disk at " + root, e);
-            }
-        }
+        each((ref, bytes) -> {
+            Path item = ref.getNameCount() > 1 ? ref.subpath(0, 2) : ref;
+            items.merge(item, new Item(item.getName(0).toString(), name(item), 1, bytes),
+                    (a, b) -> new Item(a.folder(), a.name(), a.files() + b.files(), a.bytes() + b.bytes()));
+        });
         return List.copyOf(items.values());
     }
 
     public synchronized Usage usage() {
         Map<String, Held> held = new TreeMap<>();
-        if (Files.isDirectory(root)) {
-            try (Stream<Path> files = Files.walk(root)) {
-                for (Path f : files.filter(Files::isRegularFile).toList()) {
-                    String folder = root.relativize(f).getName(0).toString();
-                    held.merge(folder, new Held(folder, 1, Files.size(f)),
-                            (a, b) -> new Held(folder, a.files() + b.files(), a.bytes() + b.bytes()));
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException("can't measure the disk at " + root, e);
-            }
-        }
+        each((ref, bytes) -> {
+            String folder = ref.getName(0).toString();
+            held.merge(folder, new Held(folder, 1, bytes),
+                    (a, b) -> new Held(folder, a.files() + b.files(), a.bytes() + b.bytes()));
+        });
         return new Usage(size, held.values().stream().mapToLong(Held::bytes).sum(),
-                held.values().stream().sorted(java.util.Comparator.comparingLong(Held::bytes).reversed()).toList());
+                held.values().stream().sorted(Comparator.comparingLong(Held::bytes).reversed()).toList());
+    }
+
+    /** Gives each file on the disk, as a reference, and its size. */
+    private void each(BiConsumer<Path, Long> file) {
+        if (!Files.isDirectory(root)) {
+            return;
+        }
+        try {
+            Files.walkFileTree(root, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult visitFile(Path f, BasicFileAttributes about) {
+                    if (about.isRegularFile()) {
+                        file.accept(root.relativize(f), about.size());
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (IOException e) {
+            throw new UncheckedIOException("can't list the disk at " + root, e);
+        }
     }
 
     private Path resolve(String ref) {
@@ -177,7 +216,7 @@ public final class Disk {
         return p;
     }
 
-    private static String kb(long bytes) {
+    static String kb(long bytes) {
         return Math.round(bytes / 1000.0) + " KB";
     }
 }

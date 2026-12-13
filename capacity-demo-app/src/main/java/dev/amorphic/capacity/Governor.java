@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 /**
  * Watches the disk. After each night it measures what is used, draws the line forward, and says whether the disk will
  * fill soon enough to matter, what that would hurt, and what the warning rests on. What it said each night is kept, so
- * a forecast can be held against what happened. What it proposes is {@link Deletions}.
+ * a forecast can be held against what happened. What it proposes is {@link Proposals}.
  */
 public final class Governor {
 
@@ -107,7 +107,7 @@ public final class Governor {
         return outlook;
     }
 
-    /** Notes the room made since the last night, so the next forecast starts from what is there now. */
+    /** Notes the room made since the last night, or taken if it is below nothing, so the next forecast starts from what is there now. */
     void roomMade(long bytes) {
         room.add(new Room(last().orElseThrow().night(), bytes));
     }

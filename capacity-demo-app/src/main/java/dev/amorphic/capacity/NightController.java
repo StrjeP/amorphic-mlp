@@ -24,14 +24,19 @@ class NightController {
     private final Holdings holdings;
     private final Uses uses;
     private final Deletions deletions;
+    private final Store store;
+    private final Proposals proposals;
 
-    NightController(Nights nights, Disk disk, Governor governor, Holdings holdings, Uses uses, Deletions deletions) {
+    NightController(Nights nights, Disk disk, Governor governor, Holdings holdings, Uses uses, Deletions deletions,
+            Store store, Proposals proposals) {
         this.nights = nights;
         this.disk = disk;
         this.governor = governor;
         this.holdings = holdings;
         this.uses = uses;
         this.deletions = deletions;
+        this.store = store;
+        this.proposals = proposals;
     }
 
     /** Runs the next night, or every night up to {@code until}. */
@@ -48,6 +53,12 @@ class NightController {
     @GetMapping("/disk")
     Disk.Usage disk() {
         return disk.usage();
+    }
+
+    /** What has moved to slower storage, and what that storage is like. */
+    @GetMapping("/slower-storage")
+    Store.Kept slower() {
+        return store.slower();
     }
 
     /** Each kind of data on the disk, and what its specification says may be done with it, after the last night run. */
@@ -85,21 +96,29 @@ class NightController {
     }
 
     @GetMapping("/proposals")
-    List<Deletions.Proposal> proposals() {
-        return deletions.proposals();
+    List<Proposals.Proposal> proposals() {
+        return proposals.now().stream().toList();
     }
 
-    /** Approves a proposal: {@code by} is who, {@code as} the owner they answer for. No night runs meanwhile. */
+    /** Approves a proposal: {@code by} is who, {@code as} the owner they answer for, or in-charge. No night runs meanwhile. */
     @PostMapping("/proposals/{id}/approve")
-    Deletions.Decision approve(@PathVariable String id, @RequestParam String by, @RequestParam String as) {
+    Proposals.Decision approve(@PathVariable String id, @RequestParam String by, @RequestParam String as) {
         synchronized (nights) {
-            return deletions.approve(id, by, as);
+            return proposals.approve(id, by, as);
+        }
+    }
+
+    /** Undoes a move: brings back to the disk what it took to slower storage. */
+    @PostMapping("/proposals/{id}/undo")
+    Proposals.Decision undo(@PathVariable String id, @RequestParam String by) {
+        synchronized (nights) {
+            return proposals.undo(id, by);
         }
     }
 
     @GetMapping("/decisions")
-    List<Deletions.Decision> decisions() {
-        return deletions.decisions();
+    List<Proposals.Decision> decisions() {
+        return proposals.decisions();
     }
 
     @ExceptionHandler(DateTimeParseException.class)

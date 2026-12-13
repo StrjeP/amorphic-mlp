@@ -67,11 +67,11 @@ final class Holdings {
                 .map(e -> Retention.read(e.aspects().get("retention").body()));
     }
 
-    /** The items of {@code dataset} that needn't be kept after {@code night}, oldest first. */
-    List<Disk.Item> deletable(Address dataset, LocalDate night) {
+    /** The items of {@code dataset} on the disk that {@code what} is allowed for after {@code night}, oldest first. */
+    List<Disk.Item> allowed(Address dataset, LocalDate night, Allows what) {
         Retention retention = retention(dataset).orElse(null);
         return disk.items().stream().filter(i -> i.folder().equals(dataset.name())
-                && allows(retention, i, night) == Allows.DELETE).toList();
+                && allows(retention, i, night) == what).toList();
     }
 
     private Kind kind(String folder, List<Disk.Item> items, LocalDate night) {

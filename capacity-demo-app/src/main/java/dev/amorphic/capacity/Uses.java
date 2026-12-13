@@ -26,14 +26,14 @@ final class Uses {
 
     private final Supplier<CatalogueCopy> catalogue;
     private final DeliveryLog deliveries;
-    private final Disk disk;
+    private final Store store;
     private final Holdings holdings;
     private final Lines<Reservation> reservations;
 
-    Uses(Supplier<CatalogueCopy> catalogue, DeliveryLog deliveries, Disk disk, Holdings holdings, Path records) {
+    Uses(Supplier<CatalogueCopy> catalogue, DeliveryLog deliveries, Store store, Holdings holdings, Path records) {
         this.catalogue = catalogue;
         this.deliveries = deliveries;
-        this.disk = disk;
+        this.store = store;
         this.holdings = holdings;
         this.reservations = new Lines<>(records.resolve("reservations.jsonl"), Reservation.class);
     }
@@ -46,8 +46,8 @@ final class Uses {
 
     /** Reserves {@code item}, which must be on the disk: it isn't deleted until it is released. */
     synchronized Reservation reserve(Address dataset, String item, String by, String why) {
-        if (disk.items().stream().noneMatch(i -> i.folder().equals(dataset.name()) && i.name().equals(item))) {
-            throw new IllegalArgumentException("there is no " + dataset.name() + " for " + item + " on the disk");
+        if (store.item(dataset, item).isEmpty()) {
+            throw new IllegalArgumentException("there is no " + dataset.name() + " for " + item);
         }
         if (why == null || why.isBlank()) {
             throw new IllegalArgumentException("say why it is needed, so whoever asks later knows");
@@ -83,13 +83,13 @@ final class Uses {
         return readers().stream().anyMatch(r -> r.reads().dataset().equals(dataset));
     }
 
-    /** Every use found of {@code items} of {@code dataset} on {@code today}. */
+    /** Every use found of {@code items}, on the disk, of {@code dataset} on {@code today}. */
     List<Use> of(Address dataset, List<Disk.Item> items, LocalDate today) {
         List<Use> out = new ArrayList<>();
         Map<String, Reservation> reserved = reserved(dataset);
         List<Reader> readers = readers();
         List<String> shown = shown();
-        List<Disk.Item> madeFromIt = disk.items().stream()
+        List<Disk.Item> madeFromIt = store.items().stream()
                 .filter(i -> holdings.retention(Address.of("dataset", i.folder())).stream()
                         .anyMatch(r -> r.rebuild().contains(dataset)))
                 .toList();
@@ -100,7 +100,7 @@ final class Uses {
                     out.add(new Use(item.name(), r.outcome(), "its runs may still read it"));
                 }
             }
-            disk.files(item).stream().filter(shown::contains).findFirst()
+            store.disk().files(item).stream().filter(shown::contains).findFirst()
                     .ifPresent(f -> out.add(new Use(item.name(), "pkg:location", "it is what people are shown")));
             madeFromIt.stream().filter(i -> i.name().equals(item.name())).findFirst().ifPresent(i -> out.add(
                     new Use(item.name(), "pkg:dataset/" + i.folder(), "it would be made again from it")));

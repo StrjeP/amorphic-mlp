@@ -4,90 +4,53 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.amorphic.addressing.Address;
-import dev.amorphic.addressing.Instance;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.composer.Composer;
-import dev.amorphic.delivery.DeliveryLog;
 import dev.amorphic.delivery.Reads;
+import dev.amorphic.delivery.Retention.Allows;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** Room made by deleting what needn't be kept, once nothing uses it and its owner says so (slice 3). */
-class DeletingTest {
+class DeletingTest extends Wired {
 
     private static final Address COPIES = Address.parse("pkg:dataset/working-copies");
     private static final Address ORDERS = Address.parse("pkg:dataset/orders");
     private static final LocalDate WARNED = LocalDate.of(2026, 12, 3);
 
-    @TempDir
-    Path records;
-
-    private final CapacityConfig config = new CapacityConfig();
-    private final Path env = Path.of(System.getProperty("capacity.env"));
-    private final FileCatalogue catalogue = config.catalogue(env);
-
-    private Disk disk;
-    private Nights nights;
-    private Governor governor;
-    private Holdings holdings;
-    private Uses uses;
-    private Deletions deletions;
-
-    @BeforeEach
-    void start() {
-        disk = config.disk(records, 40_000_000);
-        Instance self = config.self("test-app");
-        Composer composer = config.composer(catalogue, disk, self, Runnable::run, records);
-        DeliveryLog deliveries = config.deliveries(records);
-        governor = config.governor(disk, catalogue, env, records);
-        nights = config.nights(composer, catalogue, disk, deliveries, governor, records);
-        holdings = config.holdings(disk, catalogue);
-        uses = config.uses(catalogue, deliveries, disk, holdings, records);
-        deletions = config.deletions(disk, holdings, uses, governor, records);
-    }
-
-    @AfterEach
-    void close() {
-        catalogue.close();
-    }
-
-    private Deletions.Proposal proposed() {
-        assertThat(deletions.proposals()).hasSize(1);
-        return deletions.proposals().get(0);
+    private Proposals.Proposal proposed() {
+        return proposals.now().orElseThrow();
     }
 
     @Test
     void nothingIsProposedWhileThereIsTimeHoweverOldTheCopies() {
         nights.until(WARNED.minusDays(1));
 
-        assertThat(holdings.deletable(COPIES, WARNED.minusDays(1))).isNotEmpty();
-        assertThat(deletions.proposals()).isEmpty();
+        assertThat(holdings.allowed(COPIES, WARNED.minusDays(1), Allows.DELETE)).isNotEmpty();
+        assertThat(proposals.now()).isEmpty();
     }
 
     @Test
     void itMakesTheRoomItPromisedAndTheForecastMovesOutAndComesTrue() {
         nights.until(WARNED);
-        Deletions.Proposal p = proposed();
+        Proposals.Proposal p = proposed();
         assertThat(p.id()).isEqualTo("delete-working-copies-to-2026-11-26");
-        assertThat(p.owner()).isEqualTo("reporting");
+        assertThat(p.approver()).isEqualTo("reporting");
         assertThat(p.items()).hasSize(57).first().isEqualTo("2026-10-01");
         long used = disk.usage().used();
 
-        Deletions.Decision d = deletions.approve(p.id(), "you", "reporting");
+        Proposals.Decision d = proposals.approve(p.id(), "you", "reporting");
 
         assertThat(d.made()).isEqualTo(d.promised()).isEqualTo(p.bytes()).isEqualTo(used - disk.usage().used());
         assertThat(d.fullOnBefore()).isEqualTo("2026-12-24");
         assertThat(d.fullOnAfter()).isEqualTo(p.fullOn()).isAfter("2027-01-20");
         assertThat(governor.now().orElseThrow().state()).isEqualTo(Governor.State.FINE);
-        assertThat(deletions.proposals()).isEmpty();
+        assertThat(proposals.now()).isEmpty();
         assertThat(disk.items().stream().filter(i -> i.folder().equals("working-copies"))).hasSize(7);
         assertThat(disk.items().stream().filter(i -> i.folder().equals("orders"))).hasSize(64);
 
@@ -101,14 +64,14 @@ class DeletingTest {
         nights.until(WARNED);
         uses.reserve(COPIES, "2026-11-10", "you", "still checking it");
 
-        Deletions.Proposal p = proposed();
+        Proposals.Proposal p = proposed();
         assertThat(p.items()).hasSize(56).doesNotContain("2026-11-10");
         assertThat(p.spared()).containsExactly(new Uses.Use("2026-11-10", "you", "still checking it"));
-        deletions.approve(p.id(), "you", "reporting");
+        proposals.approve(p.id(), "you", "reporting");
         assertThat(deletions.find(COPIES, "2026-11-10").files()).hasSize(3);
 
         uses.release(COPIES, "2026-11-10", "you");
-        assertThat(uses.of(COPIES, holdings.deletable(COPIES, WARNED), WARNED)).isEmpty();
+        assertThat(uses.of(COPIES, holdings.allowed(COPIES, WARNED, Allows.DELETE), WARNED)).isEmpty();
     }
 
     @Test
@@ -117,7 +80,7 @@ class DeletingTest {
         String id = proposed().id();
         uses.reserve(COPIES, "2026-10-05", "finance", "a question about that Monday");
 
-        Deletions.Decision d = deletions.approve(id, "you", "reporting");
+        Proposals.Decision d = proposals.approve(id, "you", "reporting");
 
         assertThat(d.items()).isEqualTo(56);
         assertThat(d.spared()).extracting(Uses.Use::item).containsExactly("2026-10-05");
@@ -131,7 +94,7 @@ class DeletingTest {
         String id = proposed().id();
         uses.release(COPIES, "2026-11-10", "you");
 
-        assertThat(deletions.approve(id, "you", "reporting").items()).isEqualTo(56);
+        assertThat(proposals.approve(id, "you", "reporting").items()).isEqualTo(56);
 
         assertThat(deletions.find(COPIES, "2026-11-10").gone()).isNull();
     }
@@ -142,21 +105,21 @@ class DeletingTest {
         String id = proposed().id();
         long used = disk.usage().used();
 
-        assertThatThrownBy(() -> deletions.approve(id, "you", "intake")).hasMessageContaining("belong to reporting");
+        assertThatThrownBy(() -> proposals.approve(id, "you", "intake")).hasMessageContaining("belong to reporting");
         nights.run();
-        assertThatThrownBy(() -> deletions.approve(id, "you", "reporting")).hasMessageContaining("is proposed now");
+        assertThatThrownBy(() -> proposals.approve(id, "you", "reporting")).hasMessageContaining("is proposed now");
 
         assertThat(disk.usage().used()).isGreaterThan(used);
-        assertThat(deletions.decisions()).isEmpty();
+        assertThat(proposals.decisions()).isEmpty();
     }
 
     @Test
     void whatIsDeletedSaysWhatBecameOfItAndComesBackTheSameFromTheOrders() {
         nights.until(WARNED);
-        Disk.Item first = holdings.deletable(COPIES, WARNED).get(0);
-        String hash = deletions.hash(first);
+        Disk.Item first = holdings.allowed(COPIES, WARNED, Allows.DELETE).get(0);
+        String hash = disk.hash(first);
         List<String> files = disk.files(first);
-        deletions.approve(proposed().id(), "you", "reporting");
+        proposals.approve(proposed().id(), "you", "reporting");
 
         Deletions.Found found = deletions.find(COPIES, "2026-10-01");
         assertThat(found.files()).isEmpty();
@@ -171,11 +134,12 @@ class DeletingTest {
         Path again = records.resolve("again");
         Disk other = new Disk(again.resolve("disk"), 40_000_000);
         FileCatalogue same = catalogue;
-        Composer composer = config.composer(same, other, config.self("again"), Runnable::run, again);
+        Store elsewhere = config.store(other, same, again);
+        Composer composer = config.composer(same, elsewhere, config.self("again"), Runnable::run, again);
         disk.list("orders/2026-10-01").forEach(f -> other.write(f, disk.read(f)));
-        config.nights(composer, same, other, config.deliveries(again), config.governor(other, same, env, again), again).run();
+        config.nights(composer, same, elsewhere, config.deliveries(again), config.governor(other, same, env, again), again).run();
         assertThat(files).allSatisfy(f -> assertThat(Files.exists(again.resolve("disk").resolve(f))).isTrue());
-        assertThat(new Deletions(other, holdings, uses, governor, again).hash(first)).isEqualTo(hash);
+        assertThat(other.hash(first)).isEqualTo(hash);
     }
 
     @Test
@@ -220,7 +184,7 @@ class DeletingTest {
         nights.until(LocalDate.of(2027, 1, 2));
         assertThat(governor.now().orElseThrow().state()).isEqualTo(Governor.State.FULL);
 
-        Deletions.Decision d = deletions.approve(proposed().id(), "you", "reporting");
+        Proposals.Decision d = proposals.approve(proposed().id(), "you", "reporting");
 
         assertThat(d.fullOnBefore()).isNull();
         assertThat(governor.now().orElseThrow().state()).isEqualTo(Governor.State.FINE);

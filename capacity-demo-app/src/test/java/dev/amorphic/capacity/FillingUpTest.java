@@ -27,10 +27,11 @@ class FillingUpTest {
 
     private Nights nights(long size) {
         disk = new CapacityConfig().disk(records, size);
+        Store store = new CapacityConfig().store(disk, catalogue, records);
         Instance self = new CapacityConfig().self("test-app");
-        Composer composer = new CapacityConfig().composer(catalogue, disk, self, Runnable::run, records);
+        Composer composer = new CapacityConfig().composer(catalogue, store, self, Runnable::run, records);
         governor = new CapacityConfig().governor(disk, catalogue, Path.of(System.getProperty("capacity.env")), records);
-        return new CapacityConfig().nights(composer, catalogue, disk, new CapacityConfig().deliveries(records), governor, records);
+        return new CapacityConfig().nights(composer, catalogue, store, new CapacityConfig().deliveries(records), governor, records);
     }
 
     @org.junit.jupiter.api.AfterEach

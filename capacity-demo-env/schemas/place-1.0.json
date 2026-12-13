@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/place@1.0",
+  "title": "A place data can be kept: a location that is storage",
+  "type": "string",
+  "pattern": "^pkg:location/[^@?]+$"
+}

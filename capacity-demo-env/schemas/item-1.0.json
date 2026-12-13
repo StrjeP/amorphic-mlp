@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/item@1.0",
+  "title": "One item of data, by its name",
+  "type": "string",
+  "pattern": "^pkg:dataset/[^@?]+\\?id=.+$"
+}

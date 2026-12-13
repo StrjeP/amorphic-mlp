@@ -146,3 +146,12 @@ changes:
       lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
       differs: { schema: pkg:schema/catalogue-differs@1.0 }
       reads: { schema: pkg:schema/catalogue-reads@1.0 }
+  # A location can say what it is as storage (capacity demo, slice 4): how much it holds, how long a reader waits for a
+  # file, and what it costs. The data says what it needs, and this is what there is to meet it with.
+  - entry: pkg:schema/catalogue-storage@1.0
+    content: { file: schemas/catalogue-storage-1.0.json }
+  - entry: pkg:definition/location@1.2
+    aspects:
+      about: { schema: pkg:schema/catalogue-location-about@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      storage: { schema: pkg:schema/catalogue-storage@1.0 }

@@ -211,7 +211,7 @@ What sort of entry an address is follows from the address:
 | version | a version, and qualifiers: `pkg:amorphic/pricing-calc@2.1?lang=java` | `placement` (locations, service), `access`, `contract`, `visibility`, `lifecycle` (withdrawn, planned) |
 | outcome | `pkg:outcome/<name>@<version>` | `about` (description), `recipe` (input, steps), `visibility` |
 | schema | `pkg:schema/<name>@<version>` | `content` (the schema's file, and its text when served) |
-| location (added 10 December 2026) | a name: `pkg:location/<name>` | `about` (description, owner, environments), `lifecycle` |
+| location (added 10 December 2026) | a name: `pkg:location/<name>` | `about` (description, owner, environments), `lifecycle`, and `storage` (added 13 December 2026: size, delay for each file, price) |
 | outcome, also (added 13 December 2026) | | `reads`: the kinds of data its runs read, and for how long after the day an item is for, so that a use can be found before anything is deleted |
 | dataset (added 13 December 2026) | a name: `pkg:dataset/<name>`, a kind of data; its items carry an `id` and aren't entries | `about` (description, owner), `retention` (how long it is kept, how long it must be quick to read, what it can be rebuilt from; not fixed, since an owner may change their mind) |
 

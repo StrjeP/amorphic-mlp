@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/item-moved@1.0",
+  "title": "An item that has moved: its name, and where it is now",
+  "type": "object",
+  "required": [
+    "item",
+    "to"
+  ],
+  "properties": {
+    "item": {
+      "type": "string",
+      "pattern": "^pkg:dataset/[^@?]+\\?id=.+$"
+    },
+    "to": {
+      "type": "string",
+      "pattern": "^pkg:location/[^@?]+$"
+    }
+  }
+}
