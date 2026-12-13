@@ -46,11 +46,34 @@ public final class Support {
         }
     }
 
+    /** @param beside the answer of a version being tried, which no customer sees, or null when none is */
+    public record Both(Answered served, Answered beside) {}
+
     public Answered answer(Ticket ticket, int run) {
+        return answered(ticket, run, run(ticket, run));
+    }
+
+    /** As {@link #answer}, waiting for the version being tried beside what serves, if there is one. */
+    public Both both(Ticket ticket, int run) {
+        Run ran = run(ticket, run);
+        Answered served = answered(ticket, run, ran);
+        Run.RecipeShadow beside = ran.completed().join().recipeShadow();
+        if (beside == null) {
+            return new Both(served, null);
+        }
+        return new Both(served, beside.ok() ? answered(ticket, run, beside.run())
+                : new Answered(ticket.id(), run, beside.recipe().address().toString(), List.of(), null, null, null,
+                        beside.error(), SupportSteps.notRecorded(beside)));
+    }
+
+    private Run run(Ticket ticket, int run) {
         ObjectNode body = Envelope.body();
         body.putObject("recording").put("ticket", ticket.id()).put("run", run);
         body.set("ticket", ticket.seen());
-        Run ran = composer.run(OUTCOME, Envelope.request(new Aspect(TICKET, body)));
+        return composer.run(OUTCOME, Envelope.request(new Aspect(TICKET, body)));
+    }
+
+    private static Answered answered(Ticket ticket, int run, Run ran) {
         List<StepAnswer> steps = ran.steps().stream().map(s -> new StepAnswer(s.step().name(),
                 s.route().served().resolved().toString(), s.route().served().expected().identity(), s.output())).toList();
         String outcome = ran.recipe().address().toString();

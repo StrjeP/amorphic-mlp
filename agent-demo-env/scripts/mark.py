@@ -77,7 +77,7 @@ def pick(tickets: dict, before: list) -> list:
         for name in SLICES:
             right = [{"ticket": t, "run": 1, "instance": instance, "input": r["input"], **r["answer"]}
                      for t, r in first.items()
-                     if (t, instance) not in used and tickets[t]["slice"] == name and r["answer"]["decision"] == tickets[t]["answer"]["decision"]]
+                     if (t, instance) not in used and t in tickets and tickets[t]["slice"] == name and r["answer"]["decision"] == tickets[t]["answer"]["decision"]]
             picked += shuffled(right)[:EACH]
     this = max((case["round"] for case in before), default=0) + 1
     return [{"case": f"R-{n:02}", "round": this, **row} for n, row in enumerate(shuffled(picked), len(before) + 1)]

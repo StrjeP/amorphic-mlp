@@ -140,3 +140,13 @@ changes:
     comparison:
       exact: [decision, clause]
       judged: { field: reply, by: pkg:support/judge@1.1, agree: 0.9, catch: 0.8 }
+
+  # A new version that passes the gate is tried beside the one that serves, on live tickets, before a person may publish
+  # it. Nobody knows the right answers to those, so where the two decide differently a person says which is right, and
+  # nothing is published while one they called worse stands (slice 2, decision 35).
+  - entry: pkg:outcome/support-reply@1.0
+    expectation:
+      evals:
+        chance: 0.05
+        none-lost: [refund outside window, hand to a person]
+      live: { compared: 20 }

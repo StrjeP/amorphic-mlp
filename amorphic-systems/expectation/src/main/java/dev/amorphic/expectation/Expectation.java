@@ -24,14 +24,20 @@ import java.util.List;
  * before its happy path proposes promotion. Null when the expectation is not a trial's. {@code fallback} says how
  * long this recipe is held as the fallback once another replaces it, per cycle ({@link Fallback}); null if it says
  * nothing. {@code evals} is the gate a new version of one of its steps must pass on cases with known answers before it is
- * tried beside what serves ({@link EvalGate}); null if it has none.
+ * tried beside what serves ({@link EvalGate}); null if it has none. {@code live} is how long it is then tried for
+ * ({@link Live}); null if it doesn't say.
  *
  * <p>Every real expectation has a time boundary, and the absence of an arrival is a state to act on: {@link #judge}
  * says where a cycle stands at a moment, whether or not anything has arrived. Only an outcome that isn't made in cycles,
  * and so has nothing to be late for, may leave the deadline out, and then only where {@code evals} says what is expected.
  */
 public record Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
-        Match match, Fallback fallback, EvalGate evals) {
+        Match match, Fallback fallback, EvalGate evals, Live live) {
+
+    public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
+            Match match, Fallback fallback, EvalGate evals) {
+        this(quality, deadline, happy, unhappy, match, fallback, evals, null);
+    }
 
     public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
             Match match, Fallback fallback) {
@@ -93,6 +99,19 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         public Match {
             if (runs < 1) {
                 throw new IllegalArgumentException("a match is over one run or more");
+            }
+        }
+    }
+
+    /**
+     * For a version on trial whose answers may rightly differ from the serving one's: how many live requests both must
+     * have answered before it may be published. Unlike a {@link Match}, they needn't be the same.
+     */
+    public record Live(int compared) {
+
+        public Live {
+            if (compared < 1) {
+                throw new IllegalArgumentException("a live trial compares one request or more");
             }
         }
     }
@@ -209,6 +228,9 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         if (evals != null) {
             o.set("evals", evals.json());
         }
+        if (live != null) {
+            o.putObject("live").put("compared", live.compared());
+        }
         return o;
     }
 
@@ -231,6 +253,7 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         Match match = n.has("match") ? new Match(n.path("match").path("runs").asInt()) : null;
         Fallback fallback = n.has("fallback") ? Fallback.read(n.path("fallback")) : null;
         EvalGate evals = n.has("evals") ? EvalGate.read(n.path("evals")) : null;
-        return new Expectation(quality, deadline, happy, unhappy, match, fallback, evals);
+        Live live = n.has("live") ? new Live(n.path("live").path("compared").asInt()) : null;
+        return new Expectation(quality, deadline, happy, unhappy, match, fallback, evals, live);
     }
 }

@@ -15,7 +15,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** The eval set, {@code tickets/eval.yaml}: tickets with their right answers, in slices, in the file's order. */
+/**
+ * A file of tickets, in its order: the eval set, {@code tickets/eval.yaml}, with right answers and slices, or the live ones,
+ * {@code tickets/live.yaml}, with neither.
+ */
 public final class Tickets {
 
     private record EvalSet(String address, List<Ticket> tickets) {}
@@ -34,11 +37,11 @@ public final class Tickets {
                 }
             }
         } catch (IOException e) {
-            throw new UncheckedIOException("cannot read the eval set " + file, e);
+            throw new UncheckedIOException("cannot read the tickets " + file, e);
         }
     }
 
-    /** Which version of the eval set this is, with a hash of it: an edit that forgot to change the version still shows. */
+    /** Which version of the set this is, with a hash of it: an edit that forgot to change the version still shows. */
     public Address address() {
         return address;
     }

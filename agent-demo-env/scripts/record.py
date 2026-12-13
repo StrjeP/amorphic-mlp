@@ -19,6 +19,13 @@ The judge reads the replies a person has been given to mark (scripts/mark.py), a
     uv run agent-demo-env/scripts/record.py --judge
     uv run agent-demo-env/scripts/record.py --judge --score
 
+The live tickets have no right answers, so they are recorded and not scored. While a version is tried beside the one that
+serves, both answer them. Then the judge reads the replies to tickets the two decided the same and worded differently:
+
+    uv run agent-demo-env/scripts/record.py --live
+    uv run agent-demo-env/scripts/record.py --live --candidate policy@1.1
+    uv run agent-demo-env/scripts/record.py --live --candidate policy@1.1 --wording
+
 It reads the key from GROQ_API_KEY, or GEMINI_API_KEY for a Gemini model. Use an account or project without billing:
 with billing the same calls may be charged. Only the invented tickets are sent, never a real customer's words (people
 at Google may read what Gemini's free tier is sent), and never the right answers.
@@ -283,6 +290,41 @@ def score(tickets: list, results: dict) -> None:
               + "; ".join(f"{d} (clause {c})" for d, c in got))
 
 
+def show_live(tickets: list, results: dict) -> None:
+    print(f"\n{len({key[0] for key in results})} of {len(tickets)} live tickets fully recorded:")
+    for (ticket, _), got in results.items():
+        print(f"  {ticket}  {got['decision']} (clause {got['clause']})")
+
+
+def reworded(tickets: list, steps: dict, candidate: dict) -> list:
+    """The replies the judge is asked about: both of each pair decided the same and worded differently, from what is
+    recorded. Where the right answer is known, only if they are right, as the app asks."""
+    held, cases = Recorder(None, 1), []
+    for ticket in tickets:
+        for run in range(1, runs_of(ticket) + 1):
+            try:
+                pair = [answer_ticket(held, which, ticket, run) for which in (steps, candidate)]
+            except Stopped:
+                continue
+            was, now = pair
+            decided = (was["decision"], was["clause"])
+            right = ticket.get("answer")
+            if decided != (now["decision"], now["clause"]) or was["reply"] == now["reply"] \
+                    or right and decided != (right["decision"], right.get("clause")):
+                continue
+            cases += [{"case": f"{ticket['id']}, run {run}, {whose}", "ticket": ticket["id"], "run": run, **reply}
+                      for whose, reply in zip(("published", "candidate"), pair)]
+    return cases
+
+
+def show_wording(cases: list, verdicts: dict) -> None:
+    print(f"\n{len(verdicts)} of {len(cases)} replies judged.")
+    for case in cases:
+        if case["case"] in verdicts:
+            verdict = verdicts[case["case"]]
+            print(f"  {case['case']}: {'send' if verdict['problem'] == 'none' else verdict['problem']}. {verdict['finding']}")
+
+
 def lines_of(path: Path) -> list:
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
@@ -329,6 +371,9 @@ def main() -> int:
     what.add_argument("--slice", help="the slice of the eval set to record")
     what.add_argument("--judge", nargs="?", const=next(iter(JUDGES)), choices=JUDGES,
                       help="record the judge on its round of judge/replies.jsonl; the latest version, or the one named")
+    what.add_argument("--live", action="store_true", help="record the live tickets")
+    parser.add_argument("--wording", action="store_true",
+                        help="record the judge on the replies that --candidate and the published version word differently")
     parser.add_argument("--limit", type=int, help="only the first so many tickets")
     parser.add_argument("--candidate", help="a step's new version to record in place of the published one, as policy@1.1")
     parser.add_argument("--model", choices=MODELS, help="default: gpt-oss-120b, and for the judge " + JUDGE_MODEL)
@@ -339,9 +384,14 @@ def main() -> int:
     args = parser.parse_args()
 
     everything = yaml.safe_load((ENV / "tickets" / "eval.yaml").read_text())["tickets"]
-    args.model = args.model or (JUDGE_MODEL if args.judge else next(iter(MODELS)))
+    if args.wording and not args.candidate:
+        parser.error("--wording compares a --candidate with the published version")
+    if args.wording and args.model:
+        parser.error("--wording asks the judge, whose model is set")
+    args.model = args.model or (JUDGE_MODEL if args.judge or args.wording else next(iter(MODELS)))
     args.per_minute = args.per_minute or (JUDGE_PER_MINUTE if args.model == JUDGE_MODEL else 5)
-    tickets = [t for t in everything if t["slice"] == args.slice][:args.limit]
+    live = yaml.safe_load((ENV / "tickets" / "live.yaml").read_text())["tickets"]
+    tickets = (live if args.live else [t for t in everything if t["slice"] == args.slice])[:args.limit]
     if args.judge:
         if args.candidate:
             parser.error("--candidate is for a step of the pipeline, not the judge")
@@ -360,10 +410,22 @@ def main() -> int:
             parser.error(f"no prompt {args.candidate}; there are: "
                          + ", ".join(sorted(p.stem for p in (ENV / "prompts").glob("*.md"))))
         versions[step] = version
-    steps = {step: Instance(step, versions[step], args.model, args.thinking) for step in STEPS}
+    model = next(iter(MODELS)) if args.wording else args.model
+    steps = {step: Instance(step, versions[step], model, args.thinking) for step in STEPS}
+    if args.wording:
+        published = {step: Instance(step, PUBLISHED, model, args.thinking) for step in STEPS}
+        by_id = {t["id"]: t for t in tickets}
+        judge = Instance("judge", next(iter(JUDGES)), args.model, args.thinking)
+        cases = reworded(tickets, published, steps)
+        if not cases:
+            print("Nothing for the judge to read: no recorded pair is decided the same and worded differently.")
+            return 0
+        work = [(case["case"], lambda recorder, case=case: judge_reply(recorder, judge, by_id[case["ticket"]], case))
+                for case in cases]
+        return record(args, work, 1, [judge], lambda results: show_wording(cases, results))
     work = [((ticket["id"], run), lambda recorder, t=ticket, n=run: answer_ticket(recorder, steps, t, n))
             for ticket in tickets for run in range(1, runs_of(ticket) + 1)]
-    return record(args, work, len(STEPS), list(steps.values()), lambda results: score(tickets, results))
+    return record(args, work, len(STEPS), list(steps.values()), lambda results: (show_live if args.live else score)(tickets, results))
 
 
 class Shown(Exception):

@@ -34,8 +34,6 @@ class SupportTest {
     @Autowired
     Evals evals;
     @Autowired
-    Catalogue catalogue;
-    @Autowired
     SupportSteps steps;
 
     @Test
@@ -93,6 +91,7 @@ class SupportTest {
 
     @Test
     void everythingThatAnswersIsInTheCatalogueAndTheDataTeamsCodeIsThereUnused() {
+        Catalogue catalogue = Catalogue.load(Path.of(System.getProperty("agent.env"), "catalogue.yaml"));
         Catalogue workshop = Catalogue.load(Path.of(System.getProperty("agent.env"), "workshop.yaml"));
         assertThat(java.util.stream.Stream.concat(versions(catalogue).stream(), versions(workshop).stream()))
                 .containsAll(steps.running());

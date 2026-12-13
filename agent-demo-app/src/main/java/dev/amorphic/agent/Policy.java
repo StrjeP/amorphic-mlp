@@ -20,6 +20,11 @@ public final class Policy {
         }
     }
 
+    /** Every clause, in order, each with its number first. */
+    public List<String> clauses() {
+        return lines.stream().filter(l -> l.matches("\\d+\\. .*")).toList();
+    }
+
     /** The clause as the policy has it, its number first. */
     public Optional<String> clause(int number) {
         return lines.stream().filter(l -> l.startsWith(number + ". ")).findFirst();

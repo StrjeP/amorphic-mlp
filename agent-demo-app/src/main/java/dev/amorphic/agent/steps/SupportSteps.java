@@ -150,6 +150,11 @@ public final class SupportSteps implements Router {
         return run.failed() && run.failure().reason().startsWith(Prompt.NOT_RECORDED);
     }
 
+    /** The same of a run beside the one that serves, which only says in words what stopped it. */
+    public static boolean notRecorded(Run.RecipeShadow beside) {
+        return !beside.ok() && beside.error().contains("': " + Prompt.NOT_RECORDED);
+    }
+
     @Override
     public Routing begin() {
         return new Routing() {

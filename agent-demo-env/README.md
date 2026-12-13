@@ -45,7 +45,22 @@ one, customer by customer, and see whether the governor holds it:
 ./agent-demo candidates
 ```
 
-Only its first answers are recorded, so for now it says it is waiting.
+It says it is waiting, since not every ticket has been recorded with the new version yet.
+
+A version that passes on every ticket is tried on live ones (`tickets/live.yaml`), beside the version that serves.
+Customers still get today's answers. The governor proposes each move, and nothing happens until you approve it:
+
+| Step | Command |
+|---|---|
+| See what the governor proposes | `./agent-demo candidates` |
+| Start the trial | `./agent-demo approve try-policy-1.1` |
+| Let both versions answer the live tickets | `./agent-demo live` |
+| Read a ticket the two decided differently | `./agent-demo live L-002` |
+| Say which answer is right | `./agent-demo live L-002 new` (or `old`, `both`, `neither`) |
+| Publish it, or stop the trial | `./agent-demo approve publish-policy-1.1` or `stop-policy-1.1` |
+| See what was approved, and why | `./agent-demo decisions` |
+
+The live tickets aren't recorded yet, so the trial can't be followed here for now.
 
 `./agent-demo down` stops the app and removes what it wrote.
 
@@ -55,6 +70,7 @@ Only its first answers are recorded, so for now it says it is waiting.
 |---|---|
 | `policy.md` | The shop's returns policy, in numbered clauses |
 | `tickets/eval.yaml` | 275 tickets with their right answers, in six slices |
+| `tickets/live.yaml` | 20 tickets nobody has worked out the answers to, for trying a new version |
 | `prompts/` | The four prompts, and the judge's |
 | `catalogue.yaml`, `schemas/` | The steps, the model they run on, who owns each, and the recipe |
 | `workshop.yaml` | New versions of the steps, not yet published |
@@ -78,6 +94,21 @@ To record a new version of one step, beside the other three as they are:
 
 ```bash
 uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate policy@1.1
+```
+
+To record the live tickets with the published version, then with the new one, then the judge reading any replies the two
+worded differently:
+
+```bash
+uv run agent-demo-env/scripts/record.py --live
+```
+
+```bash
+uv run agent-demo-env/scripts/record.py --live --candidate policy@1.1
+```
+
+```bash
+uv run agent-demo-env/scripts/record.py --live --candidate policy@1.1 --wording
 ```
 
 ## Can the judge be trusted?

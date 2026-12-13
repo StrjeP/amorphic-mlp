@@ -20,8 +20,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -138,11 +136,9 @@ public final class Judge {
         ObjectNode body = Envelope.body();
         body.putObject("recording").put("ticket", ticket.id()).put("run", run);
         body.set("ticket", ticket.seen());
-        JsonNode delivered = ticket.order() == null ? null : ticket.order().get("delivered");
-        if (delivered != null && !delivered.isNull()) {
+        if (ticket.days() != null) {
             // Counting days is a job for code, not a model.
-            body.put("days_since_delivery",
-                    ChronoUnit.DAYS.between(LocalDate.parse(delivered.asText()), LocalDate.parse(ticket.received())));
+            body.put("days_since_delivery", ticket.days());
         }
         for (String field : List.of("decision", "clause", "reply")) {
             body.set(field, reply.path(field));

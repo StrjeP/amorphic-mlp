@@ -10,6 +10,7 @@ APP_PORT="${APP_PORT:-8300}"
 APP_URL="${APP_URL:-http://localhost:$APP_PORT}"
 DEMO_NAME="${DEMO_NAME:-./demo}"
 DEFAULT_TICKET="T-0205"
+APPROVER="${DEMO_APPROVER:-you}"
 
 die() { echo "demo: $*" >&2; exit 1; }
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
@@ -175,6 +176,11 @@ cmd_candidates() {
   [[ "$n" -gt 0 ]] || { echo "The workshop has no new version."; return; }
   for ((i = 0; i < n; i++)); do
     one="$(jq ".[$i]" <<<"$out")"
+    if jq -e '.judged == null' <<<"$one" >/dev/null; then
+      say "$(jq -r '.candidate' <<<"$one")"
+      jq -r '(if .stage == "PUBLISHED" then "Published: " else "Withdrawn: " end) + (.reasons | join("; "))' <<<"$one" | fold -s -w 110
+      continue
+    fi
     say "$(jq -r '.judged | "\(.candidate), against \(.published)"' <<<"$one")"
     echo "Compared on $(jq -r '.judged | "\(.compared) of \(.cases)"' <<<"$one") tickets, those both have been recorded answering."
     if jq -e '.judged.compared > 0' <<<"$one" >/dev/null; then
@@ -197,10 +203,93 @@ cmd_candidates() {
            elif .judged == 0 then " The judge hasn'\''t been recorded reading the other \($new) yet."
            else " Of the other \($new), the judge has read \(.judged): \(.lost | length) it would no longer send, \(.gained | length) it would now." end)' \
       <<<"$one" | fold -s -w 110
+    jq -r '.trial // empty
+      | "\nOn trial beside what serves: \(.compared) of \(.needed) live tickets answered by both, \(.same) of them decided the same.",
+        (if (.different | length) > 0 then "\nDecided differently:" else empty end),
+        (.different[] | "  \(.ticket)  today: \(.was.decision); new: \(.now.decision); "
+          + (if .read == null then "nobody has said which is right"
+             else "\(.by) said " + ({NEW: "the new one is right", OLD: "today'\''s is right", BOTH: "either would do", NEITHER: "neither is right"}[.read]) end)),
+        (.wording | select(.replies > .same) | "The wording: \(.replies - .same) replies differ, and the judge has read \(.judged): \(.lost | length) it would no longer send, \(.gained | length) it would now.")' \
+      <<<"$one"
     echo
-    jq -r '(if .judged.state == "HELD" then "Held. " elif .judged.state == "READY" then "Ready to be tried beside what serves: " else "Waiting: " end)
+    jq -r '(if .judged.state == "HELD" or any(.trial.different[]?; .read == "OLD") then "Held: " elif .stage == "ON_TRIAL" then "Where it stands: " elif .judged.state == "READY" then "Ready to be tried beside what serves: " else "Waiting: " end)
       + (.reasons | join("; ")) + "."' <<<"$one" | fold -s -w 110
+    jq -r --arg demo "$DEMO_NAME" '.proposal // empty | "\nThe governor proposes: \(.what)\nIt rests on this:", (.evidence[] | "  " + .),
+      "To approve it: \($demo) approve \(.id)"' <<<"$one" | fold -s -w 110
   done
+}
+
+# Answers the live tickets; with a ticket, shows the two answers to it; with a word as well, says which is right.
+cmd_live() {
+  need jq
+  local ticket="${1:-}" better="${2:-}" out
+  app_up || cmd_up
+  if [[ -n "$better" ]]; then
+    out="$(ask -X POST "$APP_URL/live/$ticket/reading?better=$better&by=$(jq -rn --arg a "$APPROVER" '$a | @uri')")"
+    echo "Noted for $ticket: $better. To see where the trial stands: $DEMO_NAME candidates"
+    return
+  fi
+  if [[ -n "$ticket" ]]; then
+    out="$(ask "$APP_URL/live/$ticket")"
+    say "Ticket $ticket, written $(jq -r '.ticket.received' <<<"$out")"
+    jq -r '.ticket.message' <<<"$out" | sed 's/^/  /'
+    jq -r 'def pounds: . * 100 | round | "£\(. / 100 | floor).\(. % 100 | tostring | if length < 2 then "0" + . else . end)";
+      .ticket.order // empty | "The shop'\''s record: \(.ref), due \(.promised)" + (if .delivered then ", delivered \(.delivered)" else ", not delivered yet" end)
+      + ", delivery \(.delivery_fee | pounds)", (.items[] | "  \(.name), \(.price | pounds)" + (if .sale then ", bought in a sale" elif .personalised then ", personalised" else "" end))' <<<"$out"
+    jq -r '.days // empty | "The customer wrote \(.) days after delivery."' <<<"$out"
+    say "Today's answer, the one the customer gets: $(jq -r "$JQ_WORDS"'.answers.served | said(.decision; .clause)' <<<"$out")"
+    jq -r '.answers.served.reply' <<<"$out" | fold -s -w 100 | sed 's/^/  /'
+    if jq -e '.answers.beside == null' <<<"$out" >/dev/null; then
+      echo
+      echo "No other version is being tried."
+      return
+    fi
+    say "The new version's answer: $(jq -r "$JQ_WORDS"'.answers.beside | said(.decision; .clause)' <<<"$out")"
+    jq -r '.answers.beside.reply' <<<"$out" | fold -s -w 100 | sed 's/^/  /'
+    say "The policy"
+    jq -r '.policy[] | gsub("\\*\\*"; "")' <<<"$out" | fold -s -w 100 | sed 's/^/  /'
+    if jq -e '.answers | .served.decision != .beside.decision or .served.clause != .beside.clause' <<<"$out" >/dev/null; then
+      echo
+      echo "Which is right? $DEMO_NAME live $ticket new   (or: old, both, neither)"
+    fi
+    return
+  fi
+  out="$(ask -X POST "$APP_URL/live")"
+  say "Live tickets: $(jq '.arrived | length' <<<"$out") of $(jq '.tickets' <<<"$out") answered"
+  if jq -e '(.arrived | length) > 0' <<<"$out" >/dev/null; then
+    jq -r "$JQ_WORDS"'(["ticket", "the customer is told", "the new version would say", ""] | @tsv),
+      (.arrived[] | [.ticket, said(.served.decision; .served.clause),
+        (if .beside == null then "-" else said(.beside.decision; .beside.clause) end),
+        (if .beside == null or (.served.decision == .beside.decision and .served.clause == .beside.clause) then "" else "different" end)] | @tsv)' \
+      <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+    echo
+    echo "To read one: $DEMO_NAME live <ticket>"
+  fi
+  jq -r '.notRecorded | select(length > 0) | "The model hasn'\''t been recorded answering \(length) of them yet, so they are left out."' <<<"$out"
+}
+
+# Approves what the governor proposes.
+cmd_approve() {
+  need jq
+  local id="${1:-}" out
+  [[ -n "$id" ]] || die "say which proposal; $DEMO_NAME candidates shows them"
+  app_up || cmd_up
+  out="$(ask -X POST "$APP_URL/proposals/$id/approve?by=$(jq -rn --arg a "$APPROVER" '$a | @uri')")"
+  say "Approved by $(jq -r '.by' <<<"$out"): $id"
+  jq -r '"Added to the catalogues:", (.changes[] | "  " + .)' <<<"$out"
+  case "$id" in
+    try-*) echo; echo "Next, live tickets for both to answer: $DEMO_NAME live" ;;
+  esac
+}
+
+# What has been approved, by whom, and on what evidence.
+cmd_decisions() {
+  need jq
+  local out
+  app_up || cmd_up
+  out="$(ask "$APP_URL/decisions")"
+  [[ "$(jq 'length' <<<"$out")" -gt 0 ]] || { echo "Nothing has been approved yet."; return; }
+  jq -r '.[] | "\(.at[0:16] | sub("T"; " "))  \(.by) approved \(.proposal)", "  \(.what)", (.evidence[] | "  " + .)' <<<"$out" | fold -s -w 110
 }
 
 # Stops the app this run started, and removes what it wrote.
@@ -237,7 +326,12 @@ its customers are invented. The model's answers are real, and were recorded: no 
   evals [slice]         run the eval set, and count what is right, wrong and unsteady in each slice; with a slice's
                         name, list its mistakes
   candidates            compare each new version in the workshop with the published one: the customers lost and gained,
-                        and whether the governor holds it
+                        whether the governor holds it, and what it proposes next
+  live                  answer the live tickets, with any version on trial answering beside the one that serves
+  live <ticket>         the two answers to one live ticket, with what is needed to choose between them
+  live <ticket> <word>  say which is right: new, old, both or neither
+  approve <proposal>    approve what the governor proposes (DEMO_APPROVER says who; default you)
+  decisions             what has been approved, and the evidence it rested on
   judge                 how far the judge of replies agrees with a person, and where they differ
   mark [--again]        check replies by hand, on a page with one small question at a time; the judge is scored against your marks
                         (--again starts over)
@@ -252,6 +346,9 @@ case "$cmd" in
   run)   cmd_run "$@" ;;
   evals) cmd_evals "$@" ;;
   candidates) cmd_candidates ;;
+  live)  cmd_live "$@" ;;
+  approve) cmd_approve "$@" ;;
+  decisions) cmd_decisions ;;
   judge) cmd_judge ;;
   mark)  cmd_mark "$@" ;;
   down)  cmd_down ;;

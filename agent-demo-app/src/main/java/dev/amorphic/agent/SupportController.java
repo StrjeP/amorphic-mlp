@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,7 +15,10 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * {@code POST /runs?ticket=} answers one ticket; {@code GET /evals} runs the eval set;
  * {@code GET /judge} says how far the judge of replies agrees with a person;
- * {@code GET /candidates} says how each version in the workshop compares with the published one, and what the governor says.
+ * {@code GET /candidates} says how each version in the workshop compares with the published one, and what the governor says
+ * and proposes; {@code POST /proposals/{id}/approve?by=} approves it, and {@code GET /decisions} lists what was approved.
+ * {@code POST /live} answers the live tickets; {@code GET /live/{ticket}} shows the two answers to one, and
+ * {@code POST /live/{ticket}/reading?better=&by=} says which is right.
  */
 @RestController
 class SupportController {
@@ -25,15 +29,19 @@ class SupportController {
     private final Governor governor;
     private final Judge judge;
     private final EvalRunLog evalRuns;
+    private final Live live;
+    private final Policy policy;
 
     SupportController(Tickets tickets, Support support, Evals evals, Governor governor, Judge judge,
-            EvalRunLog evalRuns) {
+            EvalRunLog evalRuns, Live live, Policy policy) {
         this.tickets = tickets;
         this.support = support;
         this.evals = evals;
         this.governor = governor;
         this.judge = judge;
         this.evalRuns = evalRuns;
+        this.live = live;
+        this.policy = policy;
     }
 
     /** @param judged what the judge says of the reply, or null if the decision is wrong or the judge hasn't read it */
@@ -62,6 +70,50 @@ class SupportController {
         return governor.look();
     }
 
+    @PostMapping("/live")
+    Live.Stream live() {
+        return live.arrive();
+    }
+
+    /**
+     * Everything a person needs to say which of two answers to a ticket is right.
+     *
+     * @param days    since delivery, or null if it hasn't been delivered or there is no order
+     * @param policy  every clause, since an answer may be wrong for a clause neither names
+     */
+    record Two(Ticket ticket, Long days, Live.Arrived answers, List<String> policy) {}
+
+    @GetMapping("/live/{ticket}")
+    Two live(@PathVariable("ticket") String id) {
+        Ticket ticket = live.ticket(id);
+        Live.Arrived answers = live.answers(id)
+                .orElseThrow(() -> new IllegalArgumentException(id + " hasn't been answered yet"));
+        return new Two(ticket, ticket.days(), answers, policy.clauses());
+    }
+
+    @PostMapping("/live/{ticket}/reading")
+    Two read(@PathVariable("ticket") String id, @RequestParam("better") String better,
+            @RequestParam(name = "by", defaultValue = "you") String by) {
+        Live.Better word;
+        try {
+            word = Live.Better.valueOf(better.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("say new, old, both or neither; not '" + better + "'");
+        }
+        live.read(id, word, by);
+        return live(id);
+    }
+
+    @PostMapping("/proposals/{id}/approve")
+    Governor.Decision approve(@PathVariable("id") String id, @RequestParam(name = "by", defaultValue = "you") String by) {
+        return governor.approve(id, by);
+    }
+
+    @GetMapping("/decisions")
+    List<Governor.Decision> decisions() {
+        return governor.decisions();
+    }
+
     /** Every eval run kept as evidence, oldest first. */
     @GetMapping("/evidence")
     List<EvalRunLog.Entry> evidence() {
@@ -77,5 +129,10 @@ class SupportController {
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<Map<String, String>> refused(IllegalArgumentException e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    ResponseEntity<Map<String, String>> wrong(IllegalStateException e) {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", e.getMessage()));
     }
 }

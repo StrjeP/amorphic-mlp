@@ -2,7 +2,7 @@
 
 **Status:** pass 1, draft, 13 December 2026. Written by Claude from decisions 8, 15, 25 and 26 of the agent demo's plan (`docs/agent-pipeline-demo-plan.md`) and from the code, which came first this time. What has been settled with the user is at the end.
 
-**Pass 1** covers comparing two instances on cases with known answers. **Pass 2** (section 10, the same day) covers comparing two answers by judgement, and what a judge must show first. Comparing on live traffic comes later.
+**Pass 1** covers comparing two instances on cases with known answers. **Pass 2** (section 10, the same day) covers comparing two answers by judgement, and what a judge must show first. **Pass 3** (section 11, the same day) covers the trial on live requests that follows.
 
 Builds on [spec 01](01-consistent-addressing.md) (versions and instances), [spec 03](03-topology.md) (who answered), [spec 04](04-composition.md) (recipes) and [spec 05](05-catalogue.md) (the catalogue and the workshop). The words are those of `docs/terminology.md`. The examples here are a greeter, as in the framework's tests.
 
@@ -104,8 +104,7 @@ An expectation has a deadline, because an outcome made in cycles can be late (de
 ## 8. Out of scope for pass 1
 
 - Comparing answers by judgement, and the judge's own evidence: pass 2, section 10.
-- Live traffic: shadow comparisons, and sampling them.
-- Proposals and approvals from the gate's answer.
+- Live requests, and proposals and approvals: pass 3, section 11. Sampling them is still to come.
 - Eval sets as entries in the catalogue. They are addressed, and a run names the address, but nothing looks one up yet.
 - Cases joining an eval set, and judging what is published again when they do.
 
@@ -148,10 +147,39 @@ Until the judge meets its bar, its verdicts don't count in any comparison. That 
 
 `Comparison` and `Agreement`, in `:expectation`, hold this. The agent demo keeps a judge's agreement as an eval run: a case is right where the judge said what the person said, and the slices are what the person said.
 
+## 11. The trial on live requests (pass 3)
+
+A candidate that is ready (section 6) is tried: the published recipe with the candidate in place of one step is added to the workshop at stage shadow, so it answers every request beside the published one, and no caller gets its answer (spec 04, section 10). One candidate is tried at a time, so that a difference can be put down to it.
+
+Nobody knows the right answers to live requests, so the two answers are compared with each other, by the schema's comparison:
+
+- **The same in every exact field.** The wording is compared as section 10 says. The result is shown and holds nothing.
+- **Different in an exact field.** A person says which answer is right: the new one, the old one, both or neither. They may change their mind, and their last word counts. Their word is about one pair of answers, so if either instance changes it doesn't carry over.
+
+The expectation says how many live requests both must have answered:
+
+```yaml
+expectation:
+  evals: { chance: 0.05, none-lost: [farewells] }
+  live: { compared: 20 }
+```
+
+This isn't `match`, which counts results that must be the same. A fix is meant to differ somewhere.
+
+| The governor proposes | When |
+|---|---|
+| **to try it** | It is ready, and nothing else is on trial. |
+| **to publish it** | The gate still doesn't hold it, enough live requests are compared, every difference has been read, and the old answer was preferred on none. |
+| **to stop the trial** | The gate holds it, or a person preferred the old answer somewhere. The version and its recipe are withdrawn, with the evidence as the reason. |
+
+Each move waits for a person. The evidence is looked at again when they approve, and the decision is recorded with who approved it and what it rested on.
+
+`Expectation.live`, in `:expectation`, holds the number. The trial and the proposals are in the agent demo for now (`Live`, `Governor`).
+
 ## Decisions
 
 13 December 2026, with the user:
 
 - **A change to several steps is judged as a recipe.** Where a candidate changes more than one step, the recipe itself is what is judged, against the published recipe, and the evidence is about the recipe. Nothing is put down to any one of its steps. (Not built yet: today a candidate is one step. The agent demo needs it when two steps move to a smaller model together.)
-- **Changing the gate needs the outcome's owner.** Any change to an outcome's gate, looser or tighter, is approved by whoever owns the outcome, and recorded with who approved it. (Not built yet: it comes with approvals, in slice 2 of the agent demo.)
+- **Changing the gate needs the outcome's owner.** Any change to an outcome's gate, looser or tighter, is approved by whoever owns the outcome, and recorded with who approved it. (Not built yet: the approvals of section 11 are any one person's.)
 - **A hold by chance waits until its slice is complete,** with a warning until then. A loss where none may be lost holds at once. Judging several slices still holds a good candidate by bad luck a little more often than judging one, which is accepted: a hold only means a person looks again.

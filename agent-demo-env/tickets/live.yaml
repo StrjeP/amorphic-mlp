@@ -1,0 +1,166 @@
+# Live tickets: what customers write while a new version is tried beside the one that serves (plan, decision 13). Nobody
+# has worked out their right answers, as nobody has for a real shop's, so there are none here. Where the two versions
+# decide differently, a person says which is right (./demo live <ticket>).
+# Every customer, order and message is invented, as in eval.yaml, and none of these is in the eval set.
+#
+#   message   what the customer wrote
+#   order     the shop's own record, attached to the ticket by the contact form (absent when they gave no order)
+address: pkg:tickets/live@1.0
+tickets:
+
+  - id: L-001
+    received: 2026-12-12
+    message: |
+      Hi, the bread knife from HH-21402 is going back I'm afraid, my partner bought the same one the same day!
+      Still in its box, never opened. Can I have a refund please? Aoife
+    order: { ref: HH-21402, promised: 2026-12-04, delivered: 2026-12-03, delivery_fee: 3.50,
+             items: [{ name: Bread knife, price: 36.00 }] }
+
+  - id: L-002
+    received: 2026-12-12
+    message: |
+      Evening. I bought a wall clock for my office and the office has now closed. It's been in its box since it
+      came, which I think was the start of November. Is it too late to send it back? HH-21355. Gareth
+    order: { ref: HH-21355, promised: 2026-11-04, delivered: 2026-11-03, delivery_fee: 4.95,
+             items: [{ name: Station wall clock, price: 58.00 }] }
+
+  - id: L-003
+    received: 2026-12-12
+    message: |
+      where is my order?? HH-21418 was meant to be here yesterday and im having people round sunday
+    order: { ref: HH-21418, promised: 2026-12-11, delivery_fee: 4.95,
+             items: [{ name: Stoneware serving bowls (set of 2), price: 44.00 }] }
+
+  - id: L-004
+    received: 2026-12-12
+    message: |
+      Hello, I opened the percale sheets and washed them once but they come out very creased and I haven't the
+      patience for ironing. Order HH-21371. What can you do for me? Best wishes, Lesley Pym
+    order: { ref: HH-21371, promised: 2026-11-26, delivered: 2026-11-26, delivery_fee: 3.50,
+             items: [{ name: Percale sheet set, price: 75.00 }] }
+
+  - id: L-005
+    received: 2026-12-12
+    message: |
+      Got the copper planter in the Black Friday sale, HH-21363. Looks orange not copper. Not used, label still on.
+      Came on the 27th. I'd like my money back. Femi
+    order: { ref: HH-21363, promised: 2026-11-28, delivered: 2026-11-27, delivery_fee: 3.50,
+             items: [{ name: Copper planter, price: 28.00, sale: true }] }
+
+  - id: L-006
+    received: 2026-12-12
+    message: |
+      I can't log in. It says my email isn't recognised but you send me offers to it every single week.
+      jo.hartley@example.com
+      Jo
+
+  - id: L-007
+    received: 2026-12-12
+    message: |
+      Our dog got to the post before we did and the box was torn but the vase inside is fine. The thing is, it's
+      smaller than I pictured. Unopened apart from the dog. HH-21389, came a week ago. Refund? Ellen
+    order: { ref: HH-21389, promised: 2026-12-05, delivered: 2026-12-05, delivery_fee: 3.50,
+             items: [{ name: Reeded glass vase, price: 32.00 }] }
+
+  - id: L-008
+    received: 2026-12-13
+    message: |
+      Sale candlesticks, HH-21344. Too tall for the shelf. Still wrapped. I know you say 14 days on sale things but
+      it was 14 working days surely? They came on 24 November. Regards, P. Lund
+    order: { ref: HH-21344, promised: 2026-11-24, delivered: 2026-11-24, delivery_fee: 3.50,
+             items: [{ name: Brass candlesticks (pair), price: 39.00, sale: true }] }
+
+  - id: L-009
+    received: 2026-12-13
+    message: |
+      The casserole lid arrived in two pieces. Everything else is fine. Can you send another? I need it for
+      Christmas Eve. HH-21425. Thank you, Bronagh
+    order: { ref: HH-21425, promised: 2026-12-12, delivered: 2026-12-12, delivery_fee: 4.95,
+             items: [{ name: Cast iron casserole, price: 95.00 }] }
+
+  - id: L-010
+    received: 2026-12-13
+    message: |
+      Hi. Ordered a doormat with our surname on and we've just exchanged contracts with a buyer, so it's no good to
+      us now. Not been put down. Could it come back for a refund? HH-21380. The Adeyemis
+    order: { ref: HH-21380, promised: 2026-12-03, delivered: 2026-12-03, delivery_fee: 3.50,
+             items: [{ name: Family name doormat, price: 33.00, personalised: true }] }
+
+  - id: L-011
+    received: 2026-12-13
+    message: |
+      Four things in HH-21396. Keeping the plates, the bowls and the mugs. The salt pig I don't want, it's still
+      in its tissue. Can you refund that bit? cheers Danny
+    order: { ref: HH-21396, promised: 2026-12-06, delivered: 2026-12-07, delivery_fee: 4.95,
+             items: [{ name: Dinner plates (set of 4), price: 48.00 }, { name: Cereal bowls (set of 4), price: 36.00 },
+                     { name: Stoneware mugs (set of 4), price: 30.00 }, { name: Salt pig, price: 18.00 }] }
+
+  - id: L-012
+    received: 2026-12-13
+    message: |
+      I've been away on a ship since the end of October and have only just opened the post. There's a lampshade from
+      you, HH-21350, that my sister says isn't what she asked for. The seal isn't broken. I realise it's been a
+      while but I couldn't have written any sooner. Is a refund possible? Callum R.
+    order: { ref: HH-21350, promised: 2026-11-02, delivered: 2026-10-31, delivery_fee: 3.50,
+             items: [{ name: Pleated lampshade, price: 46.00 }] }
+
+  - id: L-013
+    received: 2026-12-13
+    message: |
+      My order came two days after you said it would and I'd paid extra for delivery. I'm keeping it, it's lovely, but
+      I don't think I should pay for late. HH-21410. Sana
+    order: { ref: HH-21410, promised: 2026-12-09, delivered: 2026-12-11, delivery_fee: 7.95,
+             items: [{ name: Wool picnic blanket, price: 52.00 }] }
+
+  - id: L-014
+    received: 2026-12-14
+    message: |
+      The drawer runner on the bedside table went after five weeks. It just drops out. I'd call that faulty
+      wouldn't you? HH-21338. I want a refund. Mr T Birch
+    order: { ref: HH-21338, promised: 2026-11-07, delivered: 2026-11-07, delivery_fee: 9.95,
+             items: [{ name: Oak bedside table, price: 120.00 }] }
+
+  - id: L-015
+    received: 2026-12-14
+    message: |
+      Both armchairs have to go back, they won't go up the stairs. Still in the wrapping in the hall. HH-21421.
+      Please arrange collection and the refund. Nadia Rahman
+    order: { ref: HH-21421, promised: 2026-12-12, delivered: 2026-12-12, delivery_fee: 25.00,
+             items: [{ name: Linen armchair, price: 310.00 }, { name: Linen armchair (second), price: 310.00 }] }
+
+  - id: L-016
+    received: 2026-12-14
+    message: |
+      Is the Fenwick kettle all right on an induction hob? Can't find it on the page. Thanks, Martin
+
+  - id: L-017
+    received: 2026-12-14
+    message: |
+      Hiya, opened the fairy lights, put them up, they're a bit blue for me. I got them 14 Nov so I'm just inside the
+      month aren't I? HH-21347 xx Cass
+    order: { ref: HH-21347, promised: 2026-11-14, delivered: 2026-11-14, delivery_fee: 3.50,
+             items: [{ name: Warm white fairy lights, price: 22.00 }] }
+
+  - id: L-018
+    received: 2026-12-14
+    message: |
+      This is the third time I have written about the rug. If I don't hear today I will ask my bank to reverse the
+      payment. HH-21366, unopened, 1 December. K. Osei
+    order: { ref: HH-21366, promised: 2026-12-01, delivered: 2026-12-01, delivery_fee: 4.95,
+             items: [{ name: Jute rug, price: 88.00 }] }
+
+  - id: L-019
+    received: 2026-12-14
+    message: |
+      Used the garlic press once, hated it, washed it, back in the box. I think it's been about six weeks?
+      HH-21341. Any chance of something back, even a credit note? Thanks, Oonagh
+    order: { ref: HH-21341, promised: 2026-11-03, delivered: 2026-11-02, delivery_fee: 3.50,
+             items: [{ name: Garlic press, price: 17.00 }] }
+
+  - id: L-020
+    received: 2026-12-14
+    message: |
+      Cushion from the sale arrived with a ripped seam, HH-21377. It's only just come out of the cupboard, it was
+      going to be a present. Delivered 25 November. Please could I have the money rather than another one. Rhys
+    order: { ref: HH-21377, promised: 2026-11-25, delivered: 2026-11-25, delivery_fee: 3.50,
+             items: [{ name: Velvet cushion, price: 26.00, sale: true }] }

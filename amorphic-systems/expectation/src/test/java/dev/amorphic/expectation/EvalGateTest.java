@@ -163,6 +163,15 @@ class EvalGateTest {
     }
 
     @Test
+    void anExpectationSaysHowManyLiveRequestsATrialTakes() {
+        Expectation e = new Expectation(List.of(), null, List.of(), List.of(), null, null, GATE, new Expectation.Live(20));
+
+        assertThat(Expectation.read(e.json())).isEqualTo(e);
+        assertThat(e.json().path("live").path("compared").asInt()).isEqualTo(20);
+        assertThatThrownBy(() -> new Expectation.Live(0)).hasMessageContaining("one request or more");
+    }
+
+    @Test
     void anExpectationMayBeAGateAndNoDeadlineButNotNeither() {
         Expectation e = new Expectation(List.of(), null, List.of(), List.of(), null, null, GATE);
 

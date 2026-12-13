@@ -4,13 +4,16 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.envelope.Envelope;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 /**
- * One ticket of the eval set. A step is only ever sent what the shop would have: when it came, the message and the
+ * One ticket, of the eval set or a live one. A step is only ever sent what the shop would have: when it came, the message and the
  * order's record ({@link #seen()}), never the answer.
  *
  * @param order    the shop's record of the order, or null when the customer gave none
- * @param answer   the right answer, written by hand from the policy
+ * @param slice    the kind of ticket it is, or null for a live one, which nobody has sorted
+ * @param answer   the right answer, written by hand from the policy, or null for a live ticket: nobody knows it
  * @param unsteady whether a model may answer it differently on different runs, so it is recorded three times
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -25,6 +28,13 @@ public record Ticket(String id, String slice, String received, String message, J
 
     public int runs() {
         return unsteady ? UNSTEADY_RUNS : 1;
+    }
+
+    /** How many days after delivery the customer wrote, or null when nothing was delivered or they gave no order. */
+    Long days() {
+        JsonNode delivered = order == null ? null : order.get("delivered");
+        return delivered == null || delivered.isNull() ? null
+                : ChronoUnit.DAYS.between(LocalDate.parse(delivered.asText()), LocalDate.parse(received));
     }
 
     public ObjectNode seen() {

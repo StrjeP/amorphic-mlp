@@ -1,9 +1,9 @@
 package dev.amorphic.agent;
 
 import dev.amorphic.addressing.Address;
-import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.composer.Recipe;
+import dev.amorphic.composer.Recipes;
 import dev.amorphic.expectation.Comparison;
 import dev.amorphic.expectation.EvalGate;
 import dev.amorphic.expectation.EvalRun;
@@ -16,8 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * New versions of the pipeline's steps, waiting in the workshop. Each is put through the eval set in the published
@@ -54,13 +54,23 @@ public final class Candidates {
      * @param lost    the tickets whose reply was fit to send and now isn't, gained the other way round
      * @param trusted whether the judge meets its bar; if not, its verdicts count for nothing, and neither list has any
      */
-    public record Wording(int replies, int same, int judged, List<String> lost, List<String> gained, boolean trusted) {}
+    public record Wording(int replies, int same, int judged, List<String> lost, List<String> gained, boolean trusted) {
+
+        /** @param found the tickets with each result, none of them decided differently */
+        static Wording of(Map<Comparison.Result, List<String>> found, boolean trusted) {
+            Function<Comparison.Result, List<String>> of = r -> found.getOrDefault(r, List.of());
+            int replies = found.values().stream().mapToInt(List::size).sum();
+            int same = of.apply(Comparison.Result.SAME).size();
+            return new Wording(replies, same, replies - same - of.apply(Comparison.Result.NOT_JUDGED).size(),
+                    trusted ? of.apply(Comparison.Result.LOST) : List.of(),
+                    trusted ? of.apply(Comparison.Result.GAINED) : List.of(), trusted);
+        }
+    }
 
     /** An eval run, and the answers it was made from. */
     private record Tried(EvalRun run, Evals.Report report) {}
 
-    private final CatalogueCopy published;
-    private final CatalogueCopy workshop;
+    private final Supplier<CatalogueCopy> published;
     private final Evals evals;
     /** The support pipeline run by a given recipe. */
     private final Function<Recipe, Support> pipelines;
@@ -74,10 +84,9 @@ public final class Candidates {
      * @param instances who answers for a step's address
      * @param evalSet   which eval set, pinned to a version
      */
-    public Candidates(CatalogueCopy published, CatalogueCopy workshop, Evals evals, Function<Recipe, Support> pipelines,
+    public Candidates(Supplier<CatalogueCopy> published, Evals evals, Function<Recipe, Support> pipelines,
             Function<Address, String> instances, Address evalSet, Judge judge, EvalRunLog log, Clock clock) {
         this.published = published;
-        this.workshop = workshop;
         this.evals = evals;
         this.pipelines = pipelines;
         this.instances = instances;
@@ -87,24 +96,32 @@ public final class Candidates {
         this.clock = clock;
     }
 
-    /** Every version in the workshop, judged, in the order they were added. */
-    public List<Judged> judge() {
-        return workshop.catalogue().capabilities().values().stream()
-                .flatMap(c -> c.versions() == null ? Stream.empty() : c.versions().stream())
-                .map(Catalogue.Version::address).map(this::judge).toList();
+    /** The recipe that serves. */
+    Recipe serving() {
+        return Recipes.among(() -> published.get().catalogue().outcomes()).recipe(Support.OUTCOME, null).chosen()
+                .orElseThrow(() -> new IllegalStateException("no recipe is published for " + Support.OUTCOME));
     }
 
-    private Judged judge(Address candidate) {
-        Recipe recipe = published.catalogue().outcomes().stream().filter(r -> Support.OUTCOME.matches(r.address()))
-                .findFirst().orElseThrow(() -> new IllegalStateException("no recipe is published for " + Support.OUTCOME));
-        Recipe.Step step = recipe.steps().stream()
+    /** The step of {@code recipe} that {@code candidate} would replace. */
+    static Recipe.Step step(Recipe recipe, Address candidate) {
+        return recipe.steps().stream()
                 .filter(s -> s.capability().kind().equals(candidate.kind()) && s.capability().name().equals(candidate.name()))
                 .findFirst().orElseThrow(() -> new IllegalStateException(candidate + " isn't a step of " + recipe.address()));
+    }
+
+    Address evalSet() {
+        return evalSet;
+    }
+
+    /** {@code candidate}, through the eval set, against the step it would replace. */
+    public Judged judge(Address candidate) {
+        Recipe recipe = serving();
+        Recipe.Step step = step(recipe, candidate);
         Tried before = run(recipe, step.name());
         Tried now = run(with(recipe, step, candidate), step.name());
         log.keep(clock.instant(), before.run());
         log.keep(clock.instant(), now.run());
-        return judge(gate(recipe.address()), before.run(), now.run(), evals.sizes(), wording(before.report(), now.report()));
+        return judge(gate(recipe), before.run(), now.run(), evals.sizes(), wording(before.report(), now.report()));
     }
 
     /** Judges {@code now} against {@code before} over the tickets both have answered; {@code sizes} is how many each slice has. */
@@ -143,24 +160,27 @@ public final class Candidates {
                         .add(ticket.runs() == 1 ? ticket.id() : ticket.id() + ", run " + run);
             }
         }
-        Function<Comparison.Result, List<String>> of = r -> found.getOrDefault(r, List.of());
-        int replies = found.values().stream().mapToInt(List::size).sum();
-        int same = of.apply(Comparison.Result.SAME).size();
-        boolean trusted = judge.trusted();
-        return new Wording(replies, same, replies - same - of.apply(Comparison.Result.NOT_JUDGED).size(),
-                trusted ? of.apply(Comparison.Result.LOST) : List.of(),
-                trusted ? of.apply(Comparison.Result.GAINED) : List.of(), trusted);
+        return Wording.of(found, judge.trusted());
     }
 
     private static Set<String> ids(EvalRun run) {
         return run.cases().stream().map(EvalRun.Case::id).collect(Collectors.toSet());
     }
 
-    private EvalGate gate(Address recipe) {
-        return published.entries().stream().filter(e -> e.address().equals(recipe))
+    /** What is expected of {@code recipe}'s outcome. */
+    Expectation expectation(Recipe recipe) {
+        return published.get().entries().stream().filter(e -> e.address().equals(recipe.address()))
                 .filter(e -> e.aspects().containsKey("expectation"))
-                .map(e -> Expectation.read(e.aspects().get("expectation").body()).evals()).filter(g -> g != null)
-                .findFirst().orElseThrow(() -> new IllegalStateException("the expectation of " + recipe + " has no evals gate"));
+                .map(e -> Expectation.read(e.aspects().get("expectation").body()))
+                .findFirst().orElseThrow(() -> new IllegalStateException(recipe.address() + " has no expectation"));
+    }
+
+    private EvalGate gate(Recipe recipe) {
+        EvalGate gate = expectation(recipe).evals();
+        if (gate == null) {
+            throw new IllegalStateException("the expectation of " + recipe.address() + " has no evals gate");
+        }
+        return gate;
     }
 
     private static Recipe with(Recipe recipe, Recipe.Step replaced, Address candidate) {
