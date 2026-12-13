@@ -58,7 +58,7 @@ Comparing two scores is not enough, because a better total can hide harm to part
 
 Tickets that both versions get right, or both get wrong, say nothing about which is better, so they are left out. Tickets a version answers differently on different occasions are set aside and reported, as they could fall on either side by luck.
 
-An early trial shows why this matters. The same tickets were also put through a smaller model, with the same four prompts (before the last of them was reworded). It scored better, with 23 right against 17. Counted customer by customer, it gained 9 and lost 3. Those 3 customers would be answered correctly today and wrongly tomorrow.
+The smaller of the two models recorded shows why this matters. Given the same late refunds and the same four prompts, it scores better than the larger one, with 22 right against 17. Counted customer by customer, it gains 10 and loses 5. Those 5 customers are answered correctly today and would not be tomorrow: one would be promised a refund that is not owed, and two would be sent free replacements.
 
 ## When is a loss more than bad luck?
 
@@ -94,7 +94,7 @@ The first is the customer with the steamer basket. The second lists every mistak
 
 - Only two kinds of ticket are recorded. Partial refunds do much better than late ones, with 27 of 30 right. How the pipeline does on the other four is not known.
 - The new policy prompt has been tried on 11 of the late refunds so far. It has gained 6 customers and lost none, with 1 set aside as unsteady. Whether it goes too far will show in the partial refunds, which it has not met yet.
-- Nothing judges the wording of a reply yet, only the decision and the clause.
+- Nothing judges the wording of a reply yet, only the decision and the clause, and that leaves a gap. Of the 30 replies about partial refunds, 10 from the larger model and 5 from the smaller quote an amount in dollars or euros, from a shop that sells in pounds. Every one of them counts as right today.
 - The 275 tickets are invented, and their right answers were worked out from the policy, then checked by a script that applies the same rules. Real customers will write things that nobody thought of, which is why a new version will also have to run beside the published one on live tickets before it can replace it.
 
 ## Where it leads

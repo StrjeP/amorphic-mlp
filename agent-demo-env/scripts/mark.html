@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Would you send this reply?</title>
+<style>
+  :root { --ink: #1f2328; --soft: #59636e; --line: #d1d9e0; --back: #f4f6f8; --card: #fff; --now: #0b5cad; --lit: #fff1b8; --rule: #e6f0fb;
+          --yes: #1a7f37; --no: #b42318; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #e6edf3; --soft: #9da7b3; --line: #3d444d; --back: #0d1117; --card: #161b22; --now: #6cb2ff; --lit: #5c4a00; --rule: #12304f;
+            --yes: #2c8c46; --no: #c93c32; }
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; padding: 12px 16px 24px; background: var(--back); color: var(--ink); font: 15px/1.45 system-ui, sans-serif }
+  header { display: flex; gap: 12px; align-items: center; max-width: 1200px; margin: 0 auto 10px }
+  progress { flex: 1; height: 10px; accent-color: var(--now) }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 12px; max-width: 1200px; margin: auto; align-items: start }
+  section, .question { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px }
+  h2 { font-size: 13px; margin: 0 0 6px; color: var(--soft); font-weight: 600 }
+  .words { white-space: pre-wrap; overflow-wrap: anywhere }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 0 }
+  dt { color: var(--soft) } dd { margin: 0; font-weight: 600 }
+  ol { margin: 0; padding-left: 22px; font-size: 14px; color: var(--soft) }
+  ol .applies { background: var(--rule); color: var(--ink); font-weight: 600; border-radius: 4px; padding: 3px 6px; margin: 2px 0 2px -6px }
+  mark { background: var(--lit); color: inherit; border-radius: 3px; padding: 0 2px }
+  .question { opacity: .55; padding: 8px 14px; margin-bottom: 8px } .question.now { opacity: 1; border: 2px solid var(--now) }
+  .question p { margin: 2px 0 } .hint { color: var(--soft); font-size: 13px }
+  .buttons { display: none; gap: 10px; margin: 8px 0 2px } .now .buttons { display: flex }
+  button { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; background: var(--card); color: var(--ink); cursor: pointer }
+  .buttons button { flex: 1; color: #fff; font-weight: 600; border: 0 } .yes { background: var(--yes) } .no { background: var(--no) }
+  #rest { max-width: 520px; margin: 12vh auto; text-align: center } #rest h1 { font-size: 22px }
+</style>
+<header><button id="back">Back</button><span id="count"></span><progress id="bar"></progress></header>
+<div id="rest" hidden></div>
+<main id="main" hidden>
+  <div>
+    <section><h2>The customer's email</h2><div class="words" id="message"></div></section>
+    <section><h2>The order and the dates</h2><dl id="facts"></dl></section>
+    <section><h2>Our rules (the one that applies is picked out)</h2><ol id="rules"></ol></section>
+  </div>
+  <div>
+    <section><h2>We decided (already checked, and right)</h2><strong id="decision"></strong></section>
+    <section><h2>Our reply: would you send it?</h2><div class="words" id="reply"></div></section>
+    <div id="questions"></div>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const make = (tag, text, kind) => { const e = document.createElement(tag); e.textContent = text ?? ""; if (kind) e.className = kind; return e; };
+  let shown, at = 0, resting = false, busy = false;
+
+  async function send(path, body) {
+    if (busy) return;
+    busy = true;
+    try {
+      const got = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const before = shown?.done;
+      shown = await got.json();
+      at = 0;
+      resting = path === "/mark" && shown.done > before && shown.done % 10 === 0;
+      draw();
+      scrollTo(0, 0);
+    } catch {
+      $("count").textContent = "Not saved: the marking tool has stopped. Start it again and reload this page.";
+    } finally { busy = false; }
+  }
+
+  function draw() {
+    const over = shown.done === shown.of;
+    $("count").textContent = over ? `All ${shown.of} done` : `Reply ${shown.done + 1} of ${shown.of}`;
+    $("bar").max = shown.of; $("bar").value = shown.done;
+    $("back").disabled = !at && !shown.done;
+    $("main").hidden = over || resting; $("rest").hidden = !over && !resting;
+    if (over || resting) {
+      const go = make("button", "Next ten"); go.onclick = () => { resting = false; draw(); };
+      $("rest").replaceChildren(make("h1", over ? "All done, thank you" : `${shown.done} done, and saved`),
+        make("p", over ? "You can close this page." : "A good place for a break. You can close this page and come back to it."), ...(over ? [] : [go]));
+      return;
+    }
+    $("message").textContent = shown.message;
+    $("facts").replaceChildren(...shown.facts.flatMap(([name, value]) => [make("dt", name), make("dd", value)]));
+    $("rules").replaceChildren(...Object.entries(shown.rules).map(([n, rule]) => make("li", rule, +n === shown.applies ? "applies" : "")));
+    $("decision").textContent = shown.decision;
+    const kind = { Money: "money", Extras: "offer" }[shown.questions[at].name];
+    $("reply").replaceChildren(...shown.reply.map(p => p.kind && p.kind === kind ? make("mark", p.text) : document.createTextNode(p.text)));
+    $("questions").replaceChildren(...shown.questions.map((q, n) => {
+      const box = make("div", "", "question" + (n === at ? " now" : ""));
+      box.append(make("strong", `${n < at ? "\u2713 " : ""}${q.name}: ${q.ask}`));
+      if (n !== at) return box;
+      const list = make("dl"); (q.compare ?? []).forEach(([name, value]) => list.append(make("dt", name), make("dd", value)));
+      const yes = make("button", "Yes, fine (y)", "yes"), no = make("button", "No, something is wrong (n)", "no");
+      yes.onclick = () => choose(true); no.onclick = () => choose(false);
+      const buttons = make("div", "", "buttons"); buttons.append(yes, no);
+      box.append(list, make("p", q.hint, "hint"), buttons);
+      return box;
+    }));
+  }
+
+  function choose(fine) {
+    if (busy || $("main").hidden) return;
+    if (!fine) return send("/mark", { case: shown.case, problem: shown.questions[at].problem });
+    if (at + 1 < shown.questions.length) { at++; draw(); } else send("/mark", { case: shown.case, problem: "none" });
+  }
+  function back() { if (busy) return; if (resting) resting = false; if (at) { at--; draw(); } else if (shown.done) send("/back", {}); }
+
+  $("back").onclick = back;
+  addEventListener("keydown", e => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "y") choose(true); else if (e.key === "n") choose(false); else if (e.key === "b") back();
+  });
+  send("/state");
+</script>
+</html>

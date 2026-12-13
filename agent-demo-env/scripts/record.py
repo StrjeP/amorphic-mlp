@@ -14,6 +14,11 @@ A step's new version is recorded in place of the published one, beside the other
 
     uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate policy@1.1
 
+The judge reads the replies a person has been given to mark (scripts/mark.py), and is scored against their marks:
+
+    uv run agent-demo-env/scripts/record.py --judge
+    uv run agent-demo-env/scripts/record.py --judge --score
+
 It reads the key from GROQ_API_KEY, or GEMINI_API_KEY for a Gemini model. Use an account or project without billing:
 with billing the same calls may be charged. Only the invented tickets are sent, never a real customer's words (people
 at Google may read what Gemini's free tier is sent), and never the right answers.
@@ -37,13 +42,17 @@ import yaml
 
 ENV = Path(__file__).resolve().parent.parent
 # Models with a free tier in December 2026, and who serves them.
-MODELS = {"openai/gpt-oss-120b": "groq", "openai/gpt-oss-20b": "groq",
+MODELS = {"openai/gpt-oss-120b": "groq", "openai/gpt-oss-20b": "groq", "qwen/qwen3.8-27b": "groq",
           "gemini-3.8-flash": "gemini", "gemini-3.5-flash-lite": "gemini", "gemini-3.1-flash-lite": "gemini"}
 KEYS = {"groq": "GROQ_API_KEY", "gemini": "GEMINI_API_KEY"}
 MAX_TOKENS = {"groq": 2000, "gemini": 4000}  # Groq may count what a call could use against its limit for the minute
-WAITS = (65, 65)  # seconds to wait when told to slow down or the service is busy, before giving up
+WAITS = (65,) * 6  # seconds to wait when told to slow down or the service is busy, if it doesn't say, before giving up
 LONGEST_WAIT = 300  # told to wait longer than this, it is the day's limit
 UNSTEADY_RUNS = 3
+JUDGE_MODEL = "qwen/qwen3.8-27b"  # from another maker than the models it judges, so it never marks its own work
+JUDGE_MAX_TOKENS, JUDGE_PER_MINUTE = 950, 0.95  # Groq's free plan lets this model write 1,000 tokens a minute
+# Each version of the judge, and the round of marked replies it is tested on: a new one needs replies not seen before.
+JUDGES = {"1.1": 2, "1.0": 1}
 PUBLISHED = "1.0"  # the version of every step in the published recipe
 
 
@@ -75,7 +84,12 @@ ANSWERS = {
         decision=one_of("refund", "partial refund", "replace", "refuse", "answer", "hand to a person"),
         clause=CLAUSE,
         reply={"type": "string"}),
+    "judge": record_of(
+        # What it found comes first, so that the name rests on it. Groq has the fields written in the alphabet's order.
+        finding={"type": "string"},
+        problem=one_of("wrong fact", "promises too much", "unclear or unkind", "none")),
 }
+STEPS = ("classify", "extract", "policy", "draft")  # the pipeline; the judge stands outside it
 
 
 def fingerprint(sent: dict) -> str:
@@ -94,7 +108,7 @@ class Refused(Exception):
 
 class Instance:
     def __init__(self, step: str, version: str, model: str, thinking: str):
-        self.step, self.model, self.thinking = step, model, thinking
+        self.step, self.version, self.model, self.thinking = step, version, model, thinking
         prompt = (ENV / "prompts" / f"{step}@{version}.md").read_text()
         self.prompt = prompt.replace("{policy}", (ENV / "policy.md").read_text())
         whole = json.dumps([self.prompt, ANSWERS[step], model, thinking], sort_keys=True)
@@ -119,9 +133,11 @@ def gemini_request(instance: Instance, sent: str) -> dict:
 
 
 def groq_request(instance: Instance, sent: str) -> dict:
-    return {"model": instance.model,
+    # Qwen puts its thinking in the answer unless told not to, and the gpt-oss models refuse the setting.
+    hidden = {"reasoning_format": "hidden"} if instance.model.startswith("qwen/") else {}
+    return {"model": instance.model, **hidden,
             "messages": [{"role": "system", "content": instance.prompt}, {"role": "user", "content": sent}],
-            "reasoning_effort": instance.thinking, "max_completion_tokens": MAX_TOKENS["groq"],
+            "reasoning_effort": instance.thinking, "max_completion_tokens": JUDGE_MAX_TOKENS if instance.model == JUDGE_MODEL else MAX_TOKENS["groq"],
             "response_format": {"type": "json_schema", "json_schema": {
                 "name": instance.step, "strict": True, "schema": without_limits(ANSWERS[instance.step])}}}
 
@@ -184,13 +200,14 @@ class Recorder:
                     raise Stopped("the answer didn't fit its schema") from None
                 if status != 429 and (status is None or status < 500):
                     raise
-                print(f"  refused ({status}): {error}", flush=True)
                 told = getattr(getattr(error, "response", None), "headers", {}).get("retry-after")
                 told = float(told) + 1 if told and told.replace(".", "", 1).isdigit() else None
                 if wait is None or (told or 0) > LONGEST_WAIT:
+                    print(f"  refused ({status}): {error}", flush=True)
                     raise Refused(status) from error
                 wait = told or wait
-                print(f"  waiting {wait:.0f} seconds", flush=True)
+                print(f"  {'at the limit for this minute' if status == 429 else 'the service is busy'}: "
+                      f"waiting {wait:.0f} seconds, then carrying on", flush=True)
                 time.sleep(wait)
 
     def ask(self, instance: Instance, ticket: str, run: int, sent: dict) -> dict:
@@ -265,43 +282,107 @@ def score(tickets: list, results: dict) -> None:
               + "; ".join(f"{d} (clause {c})" for d, c in got))
 
 
+def lines_of(path: Path) -> list:
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def judge_reply(recorder: Recorder, judge: Instance, ticket: dict, case: dict) -> dict:
+    """The judge is sent what the shop knew, its decision and the reply, and never whose reply it is or the marks."""
+    seen = {"received": ticket["received"], "message": ticket["message"], "order": ticket.get("order")}
+    # Counting days is a job for code, not a model: version 1.0 was left to count them, and got one wrong.
+    counted = {} if judge.version == "1.0" or not ticket.get("order") else {
+        "days_since_delivery": (ticket["received"] - ticket["order"]["delivered"]).days}
+    return recorder.ask(judge, ticket["id"], case["run"], {
+        "ticket": seen, **counted, "decision": case["decision"], "clause": case["clause"], "reply": case["reply"]})
+
+
+def score_judge(cases: list, verdicts: dict) -> None:
+    ours = {case["case"] for case in cases}
+    marks = {mark["case"]: mark["problem"] for mark in lines_of(ENV / "judge" / "marks.jsonl") if mark["case"] in ours}
+    both = [case for case in cases if case["case"] in verdicts and case["case"] in marks]
+    print(f"\n{len(cases)} replies: {len(marks)} marked by a person, {len(verdicts)} judged, {len(both)} by both.")
+    if not both:
+        return
+    held = [c for c in both if marks[c["case"]] != "none"]
+    caught = [c for c in held if verdicts[c["case"]]["problem"] != "none"]
+    alarms = [c for c in both if marks[c["case"]] == "none" and verdicts[c["case"]]["problem"] != "none"]
+    agreed = len(both) - (len(held) - len(caught)) - len(alarms)
+    print(f"They agree on {agreed} of {len(both)}.")
+    print(f"Of {len(held)} the person would not send, the judge caught {len(caught)}. "
+          f"Of {len(both) - len(held)} they would send, it held {len(alarms)}.")
+    for case in both:
+        verdict, mark = verdicts[case["case"]], marks[case["case"]]
+        if (verdict["problem"] == "none") != (mark == "none"):
+            print(f"\n  {case['case']}  {case['ticket']}  the person: {'send' if mark == 'none' else mark}; "
+                  f"the judge: {'send' if verdict['problem'] == 'none' else verdict['problem']}. {verdict['finding']}")
+            print("    " + " ".join(case["reply"].split()))
+
+
 def runs_of(ticket: dict) -> int:
     return UNSTEADY_RUNS if ticket.get("unsteady") else 1
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--slice", required=True, help="the slice of the eval set to record")
+    what = parser.add_mutually_exclusive_group(required=True)
+    what.add_argument("--slice", help="the slice of the eval set to record")
+    what.add_argument("--judge", nargs="?", const=next(iter(JUDGES)), choices=JUDGES,
+                      help="record the judge on its round of judge/replies.jsonl; the latest version, or the one named")
     parser.add_argument("--limit", type=int, help="only the first so many tickets")
     parser.add_argument("--candidate", help="a step's new version to record in place of the published one, as policy@1.1")
-    parser.add_argument("--model", default=next(iter(MODELS)), choices=MODELS)
+    parser.add_argument("--model", choices=MODELS, help="default: gpt-oss-120b, and for the judge " + JUDGE_MODEL)
     parser.add_argument("--thinking", default="medium", choices=["low", "medium", "high"])
-    parser.add_argument("--per-minute", type=float, default=5, help="calls a minute; stay under your account's limit")
+    parser.add_argument("--per-minute", type=float, help="calls a minute, to stay under your account's limit; default: 5, and for the judge's model 0.95")
     parser.add_argument("--dry-run", action="store_true", help="show the first request and the size of the run; call nothing")
     parser.add_argument("--score", action="store_true", help="score what is recorded; call nothing")
     args = parser.parse_args()
 
     everything = yaml.safe_load((ENV / "tickets" / "eval.yaml").read_text())["tickets"]
+    args.model = args.model or (JUDGE_MODEL if args.judge else next(iter(MODELS)))
+    args.per_minute = args.per_minute or (JUDGE_PER_MINUTE if args.model == JUDGE_MODEL else 5)
     tickets = [t for t in everything if t["slice"] == args.slice][:args.limit]
+    if args.judge:
+        if args.candidate:
+            parser.error("--candidate is for a step of the pipeline, not the judge")
+        cases = [c for c in lines_of(ENV / "judge" / "replies.jsonl") if c["round"] == JUDGES[args.judge]][:args.limit]
+        by_id = {t["id"]: t for t in everything}
+        judge = Instance("judge", args.judge, args.model, args.thinking)
+        work = [(case["case"], lambda recorder, case=case: judge_reply(recorder, judge, by_id[case["ticket"]], case))
+                for case in cases]
+        return record(args, work, 1, [judge], lambda results: score_judge(cases, results))
     if not tickets:
         parser.error("no such slice; there are: " + ", ".join(dict.fromkeys(t["slice"] for t in everything)))
-    versions = dict.fromkeys(ANSWERS, PUBLISHED)
+    versions = dict.fromkeys(STEPS, PUBLISHED)
     if args.candidate:
         step, _, version = args.candidate.partition("@")
-        if step not in ANSWERS or not (ENV / "prompts" / f"{args.candidate}.md").exists():
+        if step not in STEPS or not (ENV / "prompts" / f"{args.candidate}.md").exists():
             parser.error(f"no prompt {args.candidate}; there are: "
                          + ", ".join(sorted(p.stem for p in (ENV / "prompts").glob("*.md"))))
         versions[step] = version
-    steps = {step: Instance(step, versions[step], args.model, args.thinking) for step in ANSWERS}
-    work = [(ticket, run) for ticket in tickets for run in range(1, runs_of(ticket) + 1)]
+    steps = {step: Instance(step, versions[step], args.model, args.thinking) for step in STEPS}
+    work = [((ticket["id"], run), lambda recorder, t=ticket, n=run: answer_ticket(recorder, steps, t, n))
+            for ticket in tickets for run in range(1, runs_of(ticket) + 1)]
+    return record(args, work, len(STEPS), list(steps.values()), lambda results: score(tickets, results))
 
-    print(f"{len(tickets)} tickets, {len(work)} runs through 4 steps: up to {len(work) * 4} calls to {args.model} "
-          f"with {args.thinking} thinking.")
+
+class Shown(Exception):
+    """A dry run stops at the first request, which it carries."""
+
+
+class DryRun(Recorder):
+    def ask(self, instance, ticket, run, sent):
+        raise Shown(instance.request(sent))
+
+
+def record(args, work: list, each: int, instances: list, score_them) -> int:
+    """Does each piece of work, a name and what asks for it, then scores whatever is recorded."""
+    print(f"{len(work)} runs: up to {len(work) * each} calls to {args.model} with {args.thinking} thinking.")
     if args.dry_run:
-        ticket = tickets[0]
-        seen = {"received": ticket["received"], "message": ticket["message"], "order": ticket.get("order")}
-        print("\nThe first call would be:\n" + json.dumps(steps["classify"].request({"ticket": seen}), indent=2, ensure_ascii=False))
-        print("\nInstances: " + ", ".join(step.name for step in steps.values()))
+        try:
+            work[0][1](DryRun(None, args.per_minute))
+        except Shown as first:
+            print("\nThe first call would be:\n" + json.dumps(first.args[0], indent=2, ensure_ascii=False))
+        print("\nInstances: " + ", ".join(instance.name for instance in instances))
         return 0
 
     client = None
@@ -311,17 +392,21 @@ def main() -> int:
             print(f"No key: set {KEYS[service]} first. Nothing was sent.")
             return 1
         client = {"groq": Groq, "gemini": Gemini}[service]()
-        print(f"At {args.per_minute:g} calls a minute, up to {len(work) * 4 / args.per_minute:.0f} minutes if your daily "
-              "quota allows it. Ctrl-C stops it; what is recorded is kept.", flush=True)
+        print(f"At {args.per_minute:g} calls a minute, up to {len(work) * each / args.per_minute:.0f} minutes if your "
+              "daily quota allows it. Ctrl-C stops it; what is recorded is kept.", flush=True)
     recorder = Recorder(client, args.per_minute)
     results, stopped, ended = {}, [], None
-    for at, (ticket, run) in enumerate(work, 1):
+    for at, (name, ask) in enumerate(work, 1):
+        label = name if isinstance(name, str) else name[0]
         try:
-            results[(ticket["id"], run)] = answer_ticket(recorder, steps, ticket, run)
+            got = results[name] = ask(recorder)
             if client:
-                print(f"  {at}/{len(work)}  {ticket['id']}  {results[(ticket['id'], run)]['decision']}", flush=True)
+                said = got.get("decision") or ("send" if got["problem"] == "none" else got["problem"])
+                print(f"  {at}/{len(work)}  {label}  {said}", flush=True)
         except Stopped as why:
-            stopped.append(f"{ticket['id']} run {run}: {why}")
+            stopped.append(f"{label}: {why}")
+            if client:
+                print(f"  {at}/{len(work)}  {label}  skipped: {why}", flush=True)
         except Refused as refused:
             ended = ("A limit is still reached; the message above says which. If it is the daily one, run the "
                      "same command again tomorrow." if refused.args[0] == 429 else "The service is busy. Try again later.")
@@ -330,7 +415,7 @@ def main() -> int:
             ended = "Stopped. Run the same command again to carry on."
             break
         except Exception as error:  # a refused key or no network: the rest would fail the same way
-            ended = f"Stopped at {ticket['id']}: {type(error).__name__}: {error}"
+            ended = f"Stopped at {label}: {type(error).__name__}: {error}"
             break
     if client:
         print(f"\n{recorder.sent} calls sent, {recorder.calls} answered, {recorder.tokens:,} tokens.")
@@ -338,7 +423,7 @@ def main() -> int:
             print(f"{len(stopped)} runs did not finish:\n  " + "\n  ".join(stopped[:10]))
         if ended:
             print(ended)
-    score(tickets, results)
+    score_them(results)
     return 1 if ended else 0
 
 

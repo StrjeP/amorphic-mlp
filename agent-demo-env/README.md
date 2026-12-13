@@ -55,12 +55,14 @@ Only its first answers are recorded, so for now it says it is waiting.
 |---|---|
 | `policy.md` | The shop's returns policy, in numbered clauses |
 | `tickets/eval.yaml` | 275 tickets with their right answers, in six slices |
-| `prompts/` | The four prompts |
+| `prompts/` | The four prompts, and the judge's |
 | `catalogue.yaml`, `schemas/` | The steps, the model they run on, who owns each, and the recipe |
 | `workshop.yaml` | New versions of the steps, not yet published |
 | `instances.yaml` | The prompts that answer, each known by a hash |
 | `recordings/` | What the model answered, one file for each prompt on each model |
 | `scripts/check-tickets.py` | Works every right answer out again from the policy, to catch slips |
+| `judge/` | Recorded replies, and a person's marks on them |
+| `scripts/mark.py` | Asks a person which of those replies they would send |
 | `scripts/record.py` | Asks the model, and records what it says |
 
 ## Making more recordings
@@ -77,5 +79,27 @@ To record a new version of one step, beside the other three as they are:
 ```bash
 uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate policy@1.1
 ```
+
+## Can the judge be trusted?
+
+Decisions and clauses are compared exactly. The wording of a reply needs a judge, which is a model too, so it has to
+earn its trust. A person says which replies they would send, the judge is asked the same under the same rules
+(`prompts/judge@1.1.md`), and the two are compared. The judge is `qwen3.8-27b`, from another maker than the models
+whose replies it reads.
+
+```bash
+./agent-demo mark
+```
+
+That opens a page on your own computer (port 8310), with everything needed to decide beside each reply.
+
+```bash
+uv run agent-demo-env/scripts/record.py --judge
+```
+
+Mark the replies before looking at what the judge said. The first judge agreed with a person on 36 of 40, but caught only
+7 of the 9 replies the person would not send. The bar is 8, so it isn't trusted yet, and nothing rests on it.
+Version 1.1, told one more rule and given the day count, was tested on 20 replies neither had seen. It agreed on 18 and
+caught all 7 the person would not send, which meets its bar with nothing to spare.
 
 The app reads the recordings when it starts, so run `./agent-demo down` before looking at new ones.

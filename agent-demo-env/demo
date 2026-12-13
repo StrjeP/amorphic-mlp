@@ -188,6 +188,12 @@ cmd_down() {
   echo "Stopped, and what it wrote is removed."
 }
 
+# Marks replies by hand, one small question at a time. It needs neither the app nor a model.
+cmd_mark() {
+  need uv
+  uv run -q "$ENV_DIR/scripts/mark.py" "$@"
+}
+
 usage() {
   cat <<TEXT
 usage: $DEMO_NAME <command>
@@ -202,6 +208,8 @@ its customers are invented. The model's answers are real, and were recorded: no 
                         name, list its mistakes
   candidates            compare each new version in the workshop with the published one: the customers lost and gained,
                         and whether the governor holds it
+  mark [--again]        check replies by hand, on a page with one small question at a time; the judge is scored against your marks
+                        (--again starts over)
   down                  stop the app and remove what it wrote (.run/)
 TEXT
 }
@@ -213,6 +221,7 @@ case "$cmd" in
   run)   cmd_run "$@" ;;
   evals) cmd_evals "$@" ;;
   candidates) cmd_candidates ;;
+  mark)  cmd_mark "$@" ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;
   *) usage; exit 1 ;;
