@@ -31,7 +31,7 @@ import java.util.stream.Stream;
 public final class Disk {
 
     private final Path root;
-    private final long size;
+    private long size;
     private Consumer<String> onRead = ref -> {};
     /** Each file, as a reference, and its size; null until they are counted. */
     private TreeMap<Path, Long> counted;
@@ -41,6 +41,14 @@ public final class Disk {
             throw new IllegalArgumentException("a disk has a size; got " + size);
         }
         this.root = root.toAbsolutePath().normalize();
+        this.size = size;
+    }
+
+    /** Gives the disk another size, once more storage has been bought. What is on it must still fit. */
+    synchronized void resize(long size) {
+        if (size < usage().used()) {
+            throw new IllegalArgumentException("what is on the disk doesn't fit in " + kb(size));
+        }
         this.size = size;
     }
 

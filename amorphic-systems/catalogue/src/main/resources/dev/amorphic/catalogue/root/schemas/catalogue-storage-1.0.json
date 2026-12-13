@@ -7,6 +7,7 @@
   "required": ["size", "delay", "price"],
   "properties": {
     "size": { "type": "integer", "minimum": 1, "description": "in bytes" },
+    "step": { "type": "integer", "minimum": 1, "description": "more can be had this many bytes at a time; left out where its size is what it is" },
     "delay": {
       "type": "string",
       "pattern": "^PT(?=[0-9])([0-9]+H)?([0-9]+M)?([0-9]+(\\.[0-9]+)?S)?$",

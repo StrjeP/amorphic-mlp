@@ -38,11 +38,15 @@ def next: strptime("%Y-%m-%d") | mktime + 86400 | strftime("%a %d %b %Y");
 def dataset: sub("^pkg:dataset/"; "") | sub("\\?.*$"; "");
 def plain: dataset | gsub("-"; " ");
 def who: if startswith("pkg:") then capture("/(?<n>[^@]+)").n | "the " + gsub("-"; " ") else . end;
-def pence: . * 100 | if . < 1 then "less than a penny" elif round == 1 then "1 penny" else "\(round) pence" end;
+def pence: . * 100 | if . >= 100 then (round | "£\(. / 100 | floor).\(. % 100 | tostring | if length == 1 then "0" + . else . end)") elif . < 1 then "less than a penny" elif round == 1 then "1 penny" else "\(round) pence" end;
 def period: if . == "always" then . else [scan("([0-9]+)([YMWD])") | (.[0] | tonumber) as $n
   | "\($n) " + {Y: "year", M: "month", W: "week", D: "day"}[.[1]] + (if $n == 1 then "" else "s" end)] | join(" ") end;
 def name: capture("/(?<n>[^@]+)@").n | gsub("-"; " ");
+def period_of: (.keep | period) as $k | (if .keep == "always" then "keep always" else "keep for \($k)" end)
+  + (if .quick == null or .quick == .keep then ", and quick to read all that time" elif .quick == "P0D" then ", and it needn\u0027t be quick to read" else ", and quick to read for \(.quick | period)" end);
+def day_or_name: if test("^[0-9]{4}-") then day else . end;
 def nights: if . == 1 then "1 night" else "\(.) nights" end;
+def what: if .undated then "everything in \(.dataset | dataset), \(.items) files" else "the \(.dataset | plain) for \(.items | nights)" end;
 def bar(size; mark): (. * 40 / size | floor) as $n | if $n > 0 then mark * $n else "" end;
 '
 
@@ -148,16 +152,18 @@ cmd_data() {
     (.kinds[] | [(.dataset | sub("^pkg:dataset/"; "")), (.all.bytes | mb),
       (if .ask then "nobody has said" else .retention
         | (if .keep == "always" then "keep always" else "keep for \(.keep | period)" end)
-          + (if .quick == .keep then "" else ", quick to read for \(.quick | period)" end)
+          + (if .quick == .keep then "" elif .quick == "P0D" then ", needn\u0027t be quick to read" else ", quick to read for \(.quick | period)" end)
           + (if .rebuild then "; can be made again from the \(.rebuild.from | map(sub("^pkg:dataset/"; "")) | join(" and "))" else "" end) end),
       (.owner // "nobody")] | @tsv)' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   say "So, if room is needed"
   echo
   jq -r "$JQ_WORDS"'.kinds[] | (.dataset | sub("^pkg:dataset/"; "")) as $name
+    | .undated as $undated | def count: if $undated then "\(.) files" else nights end;
+    .
     | if .ask then [$name, "\(.all.bytes | mb)", "ask: nobody has said how long to keep it"] else
-        (select(.delete.items > 0) | [$name, "\(.delete.bytes | mb)", "may be deleted: \(.delete.items | nights) older than it needs to be kept"]),
-        (select(.move.items > 0) | [$name, "\(.move.bytes | mb)", "may move to slower storage: \(.move.items | nights) that needn\u0027t be quick to read"]),
-        (select(.stay.items > 0) | [$name, "\(.stay.bytes | mb)", "stays: \(.stay.items | nights)"]) end
+        (select(.delete.items > 0) | [$name, "\(.delete.bytes | mb)", "may be deleted: \(.delete.items | count) older than it needs to be kept"]),
+        (select(.move.items > 0) | [$name, "\(.move.bytes | mb)", "may move to slower storage: \(.move.items | count) that needn\u0027t be quick to read"]),
+        (select(.stay.items > 0) | [$name, "\(.stay.bytes | mb)", "stays: \(.stay.items | count)"]) end
     | @tsv' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   echo
   echo "Nothing has been changed. This is only what the specifications allow."
@@ -180,6 +186,9 @@ show_governor() {
         (if $said then "The disk is full. The first warning came after the night of \($since | day), and named \($said | day)."
          else "The disk is full, and there were too few nights to see it coming." end),
         (.hurts[] | "What that stops: the \(.outcome | name), due by \(.due) each morning.")
+      elif $standing.tight and ($standing.tight.full | not) and ($inadvance or .state == "FINE") then
+        "Less than a tenth of the disk will be free on the night of \($standing.tight.on | day), \($standing.tight.nights | nights) away.",
+        "That is after deleting and moving all that the data\u0027s owners allow."
       elif ($inadvance and $standing.enough) then
         "Nothing for you to do. With what you have approved in advance, "
           + (if $on then "the disk is full on the night of \($on | day), \($nights | nights) away." else "the disk doesn\u0027t fill within a year." end)
@@ -187,9 +196,11 @@ show_governor() {
         (if .fullOn then "Nothing to do yet. At this rate the disk is full on the night of \(.fullOn | day), \(.nights | nights) away."
          else "Nothing to do. The disk isn\u0027t filling." end)
       else
-        (if $inadvance then "Even with what you have approved in advance, the disk will be full on the night of \($on | day), \($nights | nights) away."
+        (if $inadvance and $standing.shortOn then
+            "Even with what you have approved in advance, less than a tenth of the disk will be free on the night of \($standing.shortOn | day), \($standing.shortIn | nights) away."
+              , (if $on then "It will be full on the night of \($on | day)." else empty end)
          else "The disk will be full on the night of \($on | day), \($nights | nights) away." end),
-        (.hurts[] | "What that stops: the \(.outcome | name), due by \(.due) on \($on | next)."),
+        (select($on) | .hurts[] | "What that stops: the \(.outcome | name), due by \(.due) on \($on | next)."),
         "What this rests on: the last \(.over) nights, which took \(.perNight / 1000 | round) KB each."
       end' <<<"$out"
   jq -r --arg demo "$DEMO_NAME" "$JQ_WORDS"'.approvals | select(length > 0) | "", "Approved in advance:",
@@ -206,21 +217,29 @@ uri() { jq -rn --arg a "$1" '$a | @uri'; }
 show_proposals() {
   local out
   out="$(ask "$APP_URL/proposals")"
-  jq -r --arg demo "$DEMO_NAME" "$JQ_WORDS"'.[]
-    | (if .fullOn then "full on the night of \(.fullOn | day) instead" else "no longer filling" end) as $then
-    | ((.items | length | nights) + ", \(.items[0] | day)" + (if (.items | length) > 1 then " to \(.items[-1] | day)" else "" end)) as $which
+  jq -r --arg demo "$DEMO_NAME" --argjson done "$(ask "$APP_URL/decisions")" "$JQ_WORDS"'.[]
+    | (if .fullOn then "full on the night of \(.fullOn | day) instead" else "with room to spare for a year" end) as $then
+    | (if .action == "buy" then "" elif .undated then "everything in \(.dataset | dataset), \(.items | length) files"
+       else "the \(.dataset | plain) for \(.items | length | nights), \(.items[0] | day_or_name)" + (if (.items | length) > 1 then " to \(.items[-1] | day_or_name)" else "" end) end) as $which
     | "",
       if .action == "delete" then
-        "It proposes: delete the \(.dataset | plain) for \($which).",
+        "It proposes: delete \($which).",
         "  Room it makes:     \(.bytes | mb)",
         "  The disk would be: \($then)",
         "  In use:            " + (if (.spared | length) == 0 then "none of them, as far as anyone has said"
             else (.spared | map(.item) | unique | length | nights) + " left out" end),
-        (.spared[] | "                     \(.item | day): \(.by | who), \(.why)"),
+        (.spared[] | "                     \(.item | day_or_name): \(.by | who), \(.why)"),
         "  Can it be undone:  no" + (if (.rebuild | length) > 0 then ", but they can be made again from the \(.rebuild | map(plain) | join(" and "))" else "" end),
         "  Who must agree:    \(.approver), who owns the data"
+      elif .action == "buy" then
+        "It proposes: buy \(.bytes | mb) more storage, so the disk holds \(.purchase.size | mb).",
+        "  Why that much:     \(.purchase.needed | mb) keeps a tenth free for the next year, and it is sold \(.purchase.step | mb) at a time",
+        "  What it costs:     \(.purchase.monthly - .purchase.before | pence) more a month: \(.purchase.monthly | pence) instead of \(.purchase.before | pence) (the prices are invented)",
+        "  What came first:   " + ($done | map(select(.action == "delete") | .made) | add // 0 | mb) + " deleted, and "
+          + ($done | map(select(.action == "move" or .action == "undo") | .made) | add // 0 | mb) + " moved to slower storage",
+        "  Who must agree:    you, in charge of the system"
       else
-        "It proposes: move the \(.dataset | plain) for \($which), to slower storage.",
+        "It proposes: move \($which), to slower storage.",
         "  Room it makes:     \(.bytes | mb)",
         "  The disk would be: \($then)",
         "  Where they go:     still found by the same name; each file takes \(.to.delayMillis / 1000) seconds longer to come",
@@ -229,7 +248,13 @@ show_proposals() {
         "  Who must agree:    you, in charge of the system"
       end,
       "To approve it: \($demo) approve \(.id)",
-      "To approve this kind of change from now on: add --always"' <<<"$out"
+      (select(.action != "buy") | "To approve this kind of change from now on: add --always")' <<<"$out"
+  ask "$APP_URL/questions" | jq -r --arg demo "$DEMO_NAME" "$JQ_WORDS"'.[] | "",
+    "It asks: what is in \(.dataset | dataset), and what does it need? Nobody has said, so it can\u0027t be moved or deleted.",
+    "  What it holds:     \(.bytes | mb), in \(.items) files",
+    "  Why it asks now:   if this needn\u0027t be kept, or needn\u0027t be quick to read, there may be nothing to buy",
+    "  Who can say:       \(.owner // "whoever owns it")",
+    "To answer it: \($demo) answer \(.dataset | dataset)"'
 }
 
 # Approves what the governor proposes, as whoever must agree to it unless --as says otherwise.
@@ -252,7 +277,15 @@ cmd_approve() {
     as="$(jq -r --arg id "$id" '.[] | select(.id == $id) | .approver' <<<"$proposals")"
   fi
   out="$(ask -X POST "$APP_URL/proposals/$(uri "$id")/approve?by=$(uri "$APPROVER")&as=$(uri "${as:-nobody}")&always=$always")"
-  say "$(jq -r "$JQ_WORDS"'"\(if .action == "delete" then "Deleted" else "Moved to slower storage" end): the \(.dataset | plain) for \(.items | nights)"' <<<"$out")"
+  say "$(jq -r "$JQ_WORDS"'if .action == "buy" then "Bought: \(.made | mb) more storage"
+    else "\(if .action == "delete" then "Deleted" else "Moved to slower storage" end): \(what)" end' <<<"$out")"
+  if [[ "$(jq -r '.action' <<<"$out")" == "buy" ]]; then
+    echo "Approved by $(jq -r '.by' <<<"$out"), in charge of the system."
+    echo "The catalogue now says the disk holds more, and so it does. Nothing was paid: the prices are invented."
+    show_disk
+    show_governor
+    return
+  fi
   jq -r --arg demo "$DEMO_NAME" --arg always "$always" "$JQ_WORDS"'"Approved by \(.by), " + (if .action == "delete" then "as \(.as), who owns the data." else "in charge of the system." end),
     "Room promised: \(.promised | mb). Room made: \(.made | mb)" + (if .made < .promised then ", less than it promised." else ", as it promised." end),
     (.spared[] | "Left alone: \(.item | day) (\(.by | who): \(.why))"),
@@ -276,6 +309,57 @@ cmd_ask_again() {
   show_governor
 }
 
+# "1 year", "90 days" or "always", as the catalogue writes it: P1Y, P90D, always.
+as_period() {
+  local said
+  said="$(tr '[:upper:]' '[:lower:]' <<<"$1")"
+  if [[ "$said" == "always" ]]; then
+    echo always
+  elif [[ "$said" =~ ^([0-9]+)\ *(year|month|week|day)s?$ ]]; then
+    echo "P${BASH_REMATCH[1]}$(cut -c1 <<<"${BASH_REMATCH[2]}" | tr '[:lower:]' '[:upper:]')"
+  else
+    die "'$1' isn't a time: say it like \"1 year\", \"90 days\" or \"always\""
+  fi
+}
+
+# Says what a kind of data nobody has described is, and what it needs. Asks for whatever isn't given.
+cmd_answer() {
+  need jq
+  local dataset="${1:-}" owner="" what="" keep="" quick="" out url
+  [[ -n "$dataset" ]] || die "say which data, such as $DEMO_NAME answer exports-old"
+  shift
+  while [[ $# -gt 0 ]]; do
+    [[ $# -gt 1 ]] || die "$1 needs something after it"
+    case "$1" in
+      --owner) owner="$2" ;;
+      --what) what="$2" ;;
+      --keep) keep="$2" ;;
+      --quick) quick="$2" ;;
+      *) die "answer takes --owner, --what, --keep and --quick, not '$1'" ;;
+    esac
+    shift 2
+  done
+  app_up || cmd_up
+  if [[ -z "$owner" || -z "$what" || -z "$keep" || -z "$quick" ]]; then
+    [[ -t 0 ]] || die "say --owner, --what, --keep and --quick; run it in a terminal to be asked each in turn"
+    [[ -n "$owner" ]] || read -r -p "Whose is it? (such as finance) " owner
+    [[ -n "$what" ]] || read -r -p "What is it? (such as: Exports the accountants open every month) " what
+    [[ -n "$keep" ]] || read -r -p "How long must it be kept? (such as 1 year, 90 days, always) " keep
+    [[ -n "$quick" ]] || read -r -p "Must it be quick to read all that time? (yes, no, or how long, such as 90 days) " quick
+  fi
+  keep="$(as_period "$keep")"
+  url="$APP_URL/questions/$(uri "$dataset")/answer?by=$(uri "$APPROVER")&owner=$(uri "$owner")&description=$(uri "$what")&keep=$keep"
+  case "$quick" in
+    yes|y) ;;
+    no|n) url="$url&quick=P0D" ;;
+    *) quick="$(as_period "$quick")"; url="$url&quick=$quick" ;;
+  esac
+  out="$(ask -X POST "$url")"
+  say "$(jq -r "$JQ_WORDS"'"Recorded: \(.dataset | dataset) belongs to \(.as)"' <<<"$out")"
+  jq -r "$JQ_WORDS"'"What it needs: \(.needs | period_of).", "It is in the catalogue now, so nobody is asked again."' <<<"$out"
+  show_governor
+}
+
 # Undoes a move: brings back to the disk what it took to slower storage.
 cmd_undo() {
   need jq
@@ -283,7 +367,7 @@ cmd_undo() {
   [[ -n "$id" ]] || die "say which move, such as $DEMO_NAME undo move-orders-to-2026-11-01; $DEMO_NAME decisions shows them"
   app_up || cmd_up
   out="$(ask -X POST "$APP_URL/proposals/$(uri "$id")/undo?by=$(uri "$APPROVER")")"
-  say "Back on the disk: the $(jq -r "$JQ_WORDS"'"\(.dataset | plain) for \(.items | nights), which take \(-.made | mb)"' <<<"$out")"
+  say "Back on the disk: $(jq -r "$JQ_WORDS"'"\(what), which take \(-.made | mb)"' <<<"$out")"
   jq -r 'select(.stopped) | "It stopped part of the way: \(.stopped)"' <<<"$out"
   show_disk
   show_governor
@@ -304,7 +388,7 @@ cmd_read() {
     (select(.gone and (.gone.rebuild | length) > 0) | (.gone.rebuild | map(plain) | join(" and ")) as $from
       | if .sourceKept then "It can be made again from the \($from) of the same night, which are still here."
         else "It was made from the \($from) of the same night, which aren\u0027t here either." end),
-    (select(.place == "pkg:location/slower-storage") | "It has moved to slower storage, so its \(.files | length) files took \(.millis / 100 | round / 10) seconds to come.",
+    (select(.place == "pkg:location/slower-storage") | "It has moved to slower storage, so \(if (.files | length) == 1 then "its file" else "its \(.files | length) files" end) took \(.millis / 100 | round / 10) seconds to come.",
       (if .asMoved then "It is the same as the day it moved: its hash matches." else "It is NOT the same as the day it moved: its hash differs." end)),
     (.files[] | "\(.file), \(.lines) lines:", (.first[] | "  " + .))' <<<"$out"
 }
@@ -333,7 +417,7 @@ show_in_advance() {
   jq -r --arg from "$2" "$JQ_WORDS"'map(select(.standing and .after >= $from)) | select(length > 0)
     | "", "Done without asking, as approved in advance:",
       (group_by([.action, .dataset]) | sort_by(.[0].after)[]
-        | "  \(if .[0].action == "delete" then "deleted" else "moved" end) the \(.[0].dataset | plain) for \(map(.items) | add | nights), \(map(.made) | add | mb), in \(length) \(if length == 1 then "go" else "goes" end)",
+        | "  \(if .[0].action == "delete" then "deleted" else "moved" end) \({undated: .[0].undated, dataset: .[0].dataset, items: (map(.items) | add)} | what), \(map(.made) | add | mb), in \(length) \(if length == 1 then "go" else "goes" end)",
           (map(select(.stopped))[] | "  stopped after \(.after | day): \(.stopped)"))' <<<"$1"
 }
 
@@ -344,12 +428,16 @@ cmd_decisions() {
   app_up || cmd_up
   out="$(ask "$APP_URL/decisions")"
   [[ "$(jq 'length' <<<"$out")" -gt 0 ]] || { echo "Nothing has been approved yet."; return; }
-  jq -r "$JQ_WORDS"'.[] | select(.standing | not) | "After the night of \(.after | day), \(.by) " + (if .action == "undo" then "undid \(.proposal)." elif .action == "move" then "approved \(.proposal)." else "approved \(.proposal), as \(.as)." end),
-    "  \({delete: "Deleted:     the", move: "Moved:       the", undo: "Moved back:  the"}[.action]) \(.dataset | plain) for \(.items | nights)" + (if (.spared | length) > 0 then ", leaving \(.spared | map(.item) | unique | length) in use" else "" end),
+  jq -r "$JQ_WORDS"'.[] | select(.standing | not)
+    | if .action == "answer" then "After the night of \(.after | day), \(.by) said what \(.dataset | dataset) needs, for \(.as).",
+        "  It needs:    \(.needs | period_of)"
+      else "After the night of \(.after | day), \(.by) " + (if .action == "undo" then "undid \(.proposal)." elif .action == "move" or .action == "buy" then "approved \(.proposal)." else "approved \(.proposal), as \(.as)." end),
+    (select(.action == "buy") | "  Bought:      \(.made | mb) more storage"),
+    (select(.action != "buy") | "  \({delete: "Deleted:     ", move: "Moved:       ", undo: "Moved back:  "}[.action])\(what)" + (if (.spared | length) > 0 then ", leaving \(.spared | map(.item) | unique | length) in use" else "" end)),
     "  Room:        " + (if .action == "undo" then "\(-.made | mb) taken" else "\(.promised | mb) promised, \(.made | mb) made" end),
     (select(.stopped) | "  Stopped:     \(.stopped)"),
-    "  Disk full:   " + (if .fullOnBefore then "\(.fullOnBefore | day) before" else "already" end)
-      + ", " + (if .fullOnAfter then "\(.fullOnAfter | day) after" else "no longer filling after" end)' <<<"$out"
+    "  Disk full:   " + (if .fullOnBefore then "\(.fullOnBefore | day) before" elif .alreadyFull then "already" else "not within a year before" end)
+      + ", " + (if .fullOnAfter then "\(.fullOnAfter | day) after" elif .fullOnBefore or .alreadyFull then "no longer filling after" else "nor after" end) end' <<<"$out"
   show_in_advance "$out" 2000-01-01
 }
 
@@ -401,10 +489,12 @@ on a disk of 40 MB, small on purpose. The governor measures the disk each night 
   data            each kind of data on the disk, what it needs, and so what may be done with it
   forecast        how the disk has filled, week by week, and where it is heading
   approve <proposal> [--always] [--as <owner>]
-                  approve what the governor proposes: a deletion as the data's owner, a move as whoever is in
-                  charge (DEMO_APPROVER says who; default you). --always approves that kind from now on
+                  approve what the governor proposes: a deletion as the data's owner, a move or a
+                  purchase as whoever is in charge (DEMO_APPROVER says who; default you). --always approves that kind from now on
   ask-again <kind>
                   take back an approval given with --always, such as ask-again delete-working-copies
+  answer <data>   say what data nobody has described is, whose, and what it needs: it asks, or give it
+                  --owner finance --what "Old exports" --keep "1 year" --quick yes (or no, or "90 days")
   undo <move>     bring back to the disk what a move took to slower storage, if it fits
   reserve <data> <night> <why>
                   keep one night's data from being deleted, such as reserve working-copies 2026-11-10 "still checking"
@@ -429,6 +519,7 @@ case "$cmd" in
   forecast) cmd_forecast ;;
   approve) cmd_approve "$@" ;;
   ask-again) cmd_ask_again "$@" ;;
+  answer) cmd_answer "$@" ;;
   undo)  cmd_undo "$@" ;;
   reserve) cmd_reserve "$@" ;;
   release) cmd_release "$@" ;;

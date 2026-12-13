@@ -41,7 +41,7 @@ and `./agent-demo evals` scores the pipeline as it is ([README](agent-demo-env/R
 The system forecasts the night it runs out, and makes room with the cheapest thing the data's own specification
 allows: delete, move to cheaper storage, ask the owner, and buy more last. Its plan is
 [docs/capacity-demo-plan.md](docs/capacity-demo-plan.md). So far, `./capacity-demo until 2026-12-03` runs to the first
-warning, and `./capacity-demo forecast` draws it. It deletes and moves; asking and buying are next ([README](capacity-demo-env/README.md)).
+warning, and `./capacity-demo forecast` draws it. It deletes, moves, asks and buys; a tour is next ([README](capacity-demo-env/README.md)).
 
 Each launcher runs its demo's own script (`pipeline-demo-env/demo`, `amorphic-demo-env/demo`), so any command
 works from the root as well: `./pipeline-demo help` lists them, and `./pipeline-demo down` stops the demo and

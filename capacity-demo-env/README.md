@@ -4,7 +4,7 @@
 
 Every night the shops' orders arrive, and a sales report is made by morning. The disk is slowly filling. The
 governor sees it three weeks before it hurts anyone, and makes room by deleting what needn't be kept, then by
-moving what needn't be quick to read. Asking about data nobody has described, and buying more, are next.
+moving what needn't be quick to read, then asking about what nobody has described. It buys more storage last.
 
 It needs Java 21, curl and jq. There is no Docker and no cloud account.
 
@@ -253,71 +253,128 @@ then on, while approving one of them. Start again with `./capacity-demo down`, a
 ```
 
 ```bash
-./capacity-demo until 2027-02-26
+./capacity-demo until 2027-02-13
 ```
 
 ```
-85 nights run: Fri 04 Dec 2026 to Fri 26 Feb 2027
+72 nights run: Fri 04 Dec 2026 to Sat 13 Feb 2027
 The report arrived every morning.
 
 Done without asking, as approved in advance:
-  deleted the working copies for 85 nights, 42.7 MB, in 30 goes
+  deleted the working copies for 72 nights, 30.7 MB, in 17 goes
 ```
 
 The old copies went as they came of age, and nobody was asked. The same things are checked each time, so whatever is in
-use or reserved is left alone. The governor counts all this in when it looks ahead, and speaks up when it isn't enough:
+use or reserved is left alone. The governor counts all this in when it looks ahead, and speaks up when that won't keep a
+tenth of the disk free:
 
 ```
 The governor
-Even with what you have approved in advance, the disk will be full on the night of Fri 19 Mar 2027, 21 nights away.
+Even with what you have approved in advance, less than a tenth of the disk will be free on the night of Sat 06 Mar 2027, 21 nights away.
+It will be full on the night of Fri 19 Mar 2027.
 What that stops: the daily sales report, due by 07:00 on Sat 20 Mar 2027.
-What this rests on: the last 14 nights, which took 1228 KB each.
+What this rests on: the last 14 nights, which took 1229 KB each.
 
 Approved in advance:
   delete the working copies once they needn't be kept (you, since Thu 03 Dec 2026)
 
-It proposes: move the orders for 59 nights, Thu 01 Oct 2026 to Sat 28 Nov 2026, to slower storage.
-  Room it makes:     6.0 MB
-  The disk would be: full on the night of Thu 08 Apr 2027 instead
+It proposes: move the orders for 46 nights, Thu 01 Oct 2026 to Sun 15 Nov 2026, to slower storage.
+  Room it makes:     4.7 MB
+  The disk would be: full on the night of Sun 04 Apr 2027 instead
   Where they go:     still found by the same name; each file takes 0.2 seconds longer to come
-  What it costs:     6 pence more a month; the disk costs the same however full it is
+  What it costs:     5 pence more a month; the disk costs the same however full it is
   Can it be undone:  yes, while the disk has room for them
   Who must agree:    you, in charge of the system
-To approve it: ./capacity-demo approve move-orders-to-2026-11-28
+To approve it: ./capacity-demo approve move-orders-to-2026-11-15
 To approve this kind of change from now on: add --always
 ```
 
 ```bash
-./capacity-demo approve move-orders-to-2026-11-28 --always
+./capacity-demo approve move-orders-to-2026-11-15 --always
+```
+
+To be asked again, take one back. It also stops by itself if the data's specification or its owner changes, since that
+isn't what you said yes to, and if you undo such a move. This takes one back, so leave it for now if you are following
+the story:
+
+```bash
+./capacity-demo ask-again delete-working-copies
+```
+
+## Ask, then buy
+
+Nobody has ever said what is in `exports-old`, so it has been left alone. By the middle of March, deleting and moving
+aren't enough to keep a tenth of the disk free, and the governor asks:
+
+```bash
+./capacity-demo until 2027-03-18
+```
+
+```
+It asks: what is in exports-old, and what does it need? Nobody has said, so it can't be moved or deleted.
+  What it holds:     4.8 MB, in 8 files
+  Why it asks now:   if this needn't be kept, or needn't be quick to read, there may be nothing to buy
+  Who can say:       whoever owns it
+To answer it: ./capacity-demo answer exports-old
+```
+
+That command asks you four short questions. Here is one set of answers, given all at once:
+
+```bash
+./capacity-demo answer exports-old --owner finance --what "Old exports, which the accountants open every month." --keep "1 year" --quick yes
+```
+
+```
+Recorded: exports-old belongs to finance
+What it needs: keep for 1 year, and quick to read all that time.
+It is in the catalogue now, so nobody is asked again.
+```
+
+So it has to stay where it is, and only now is there something to buy:
+
+```
+It proposes: buy 10.0 MB more storage, so the disk holds 50.0 MB.
+  Why that much:     44.0 MB keeps a tenth free for the next year, and it is sold 10.0 MB at a time
+  What it costs:     £1.00 more a month: £5.00 instead of £4.00 (the prices are invented)
+  What came first:   79.3 MB deleted, and 8.0 MB moved to slower storage
+  Who must agree:    you, in charge of the system
+To approve it: ./capacity-demo approve buy-disk-of-50-mb
 ```
 
 ```bash
-./capacity-demo until 2027-05-31
+./capacity-demo approve buy-disk-of-50-mb
 ```
 
-Every report arrives. `./capacity-demo decisions` shows what you were asked, and what was done without asking:
+```bash
+./capacity-demo until 2027-09-30
+```
+
+Every report arrives, to the last night there is. `./capacity-demo decisions` shows the few things you were asked, and what
+was done without asking:
 
 ```
 After the night of Thu 03 Dec 2026, you approved delete-working-copies-to-2026-11-26, as reporting.
   Deleted:     the working copies for 57 nights
   Room:        17.8 MB promised, 17.8 MB made
   Disk full:   Thu 24 Dec 2026 before, Fri 05 Feb 2027 after
-After the night of Fri 26 Feb 2027, you approved move-orders-to-2026-11-28.
-  Moved:       the orders for 59 nights
-  Room:        6.0 MB promised, 6.0 MB made
-  Disk full:   Fri 19 Mar 2027 before, Thu 08 Apr 2027 after
+After the night of Sat 13 Feb 2027, you approved move-orders-to-2026-11-15.
+  Moved:       the orders for 46 nights
+  Room:        4.7 MB promised, 4.7 MB made
+  Disk full:   Fri 19 Mar 2027 before, Sun 04 Apr 2027 after
+After the night of Thu 18 Mar 2027, you said what exports-old needs, for finance.
+  It needs:    keep for 1 year, and quick to read all that time
+After the night of Thu 18 Mar 2027, you approved buy-disk-of-50-mb.
+  Bought:      10.0 MB more storage
+  Room:        10.0 MB promised, 10.0 MB made
+  Disk full:   not within a year before, nor after
 
 Done without asking, as approved in advance:
-  deleted the working copies for 179 nights, 130.8 MB, in 124 goes
-  moved the orders for 94 nights, 16.8 MB, in 94 goes
+  deleted the working copies for 301 nights, 245.0 MB, in 246 goes
+  moved the orders for 229 nights, 54.7 MB, in 229 goes
 ```
 
-To be asked again, take one back. It also stops by itself if the data's specification or its owner changes, since that
-isn't what you said yes to, and if you undo such a move:
-
-```bash
-./capacity-demo ask-again delete-working-copies
-```
+Had you said that `exports-old` needn't be quick to read (`--quick no`), it would have moved to slower storage, and
+nothing would have been bought.
 
 ## Or do nothing, and see if it was right
 
@@ -355,4 +412,5 @@ To stop it, and start again from the first night next time:
 |---|---|
 | The files, and every read and write | The shops, their customers and their orders |
 | The limit: a write that doesn't fit fails | The size of the disk, 40 MB, small on purpose |
+| Buying: the disk then takes 50 MB | The prices. Nothing is paid |
 | The measurements, the forecast, and whether the report arrived | The dates: months of nights run in seconds |

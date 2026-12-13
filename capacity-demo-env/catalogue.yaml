@@ -154,3 +154,7 @@ changes:
       request: pkg:schema/copied@1.0
       requires: { copy: "pkg:schema/item-copy@1.0 is checked, named" }
       ensures: { moved: pkg:schema/item-moved@1.0 }
+
+  # More of the disk can be bought, 10 MB at a time (slice 5).
+  - entry: pkg:location/disk
+    storage: { size: 40000000, step: 10000000, delay: PT0S, price: { amount: 0.10, currency: GBP } }

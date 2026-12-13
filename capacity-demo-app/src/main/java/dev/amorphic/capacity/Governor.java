@@ -97,7 +97,7 @@ public final class Governor {
     /** Room somebody made after {@code night}: {@code bytes} fewer on the disk than it measured then. */
     record Room(LocalDate night, long bytes) {}
 
-    private record Rules(int actWithin, int nights, int atLeast) {}
+    private record Rules(int actWithin, int keepFree, int nights, int atLeast) {}
 
     /** Measures the disk after {@code night}, and works out where it is heading. */
     Outlook after(Nights.Night night) {
@@ -133,9 +133,10 @@ public final class Governor {
         return all.isEmpty() ? Optional.empty() : Optional.of(all.get(all.size() - 1));
     }
 
-    /** How things stand now: after the last night, and after any room made since. */
+    /** How things stand now: after the last night, and after any room made or storage bought since. */
     Optional<Outlook> now() {
-        return last().map(l -> room.all().stream().noneMatch(r -> r.night().equals(l.night())) ? l : look(l.night(), false));
+        return last().map(l -> room.all().stream().noneMatch(r -> r.night().equals(l.night()))
+                && l.size() == disk.usage().size() ? l : look(l.night(), false));
     }
 
     /** The line it draws from how things stand now, or nothing with too few nights to tell. */
@@ -146,6 +147,11 @@ public final class Governor {
     /** How many nights ahead it speaks up. */
     int actWithin() {
         return rules().actWithin();
+    }
+
+    /** How much of the disk it keeps free, as a percentage. */
+    int keepFree() {
+        return rules().keepFree();
     }
 
     /** The first night that wouldn't fit if {@code bytes} of room were made now, if it would still be heading there. */
@@ -233,7 +239,7 @@ public final class Governor {
     private Rules rules() {
         try {
             JsonNode n = YAML.readTree(rules.toFile());
-            return new Rules(number(n, "act-within"), number(n.path("forecast"), "nights"),
+            return new Rules(number(n, "act-within"), number(n, "keep-free"), number(n.path("forecast"), "nights"),
                     number(n.path("forecast"), "at-least"));
         } catch (IOException e) {
             throw new UncheckedIOException("can't read the governor's rules in " + rules, e);
@@ -242,7 +248,7 @@ public final class Governor {
 
     private static int number(JsonNode n, String field) {
         if (!n.path(field).isInt() || n.path(field).asInt() < 1) {
-            throw new IllegalArgumentException("the governor's rules need '" + field + "', a number of nights");
+            throw new IllegalArgumentException("the governor's rules need '" + field + "', a whole number");
         }
         return n.path(field).asInt();
     }

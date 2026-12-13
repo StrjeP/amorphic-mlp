@@ -89,7 +89,8 @@ final class Moves {
         return Optional.of(new Proposals.Proposal(id, Proposals.MOVE, kind.dataset(), Proposals.IN_CHARGE,
                 items.stream().map(Disk.Item::name).toList(), bytes, List.of(), List.of(),
                 null,
-                new Proposals.To(Store.SLOWER.toString(), to.delay().toMillis(), to.monthly(bytes), to.currency())));
+                new Proposals.To(Store.SLOWER.toString(), to.delay().toMillis(), to.monthly(bytes), to.currency()), null,
+                Proposals.undated(items)));
     }
 
     /**

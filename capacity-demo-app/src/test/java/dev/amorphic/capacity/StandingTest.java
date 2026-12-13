@@ -64,8 +64,9 @@ class StandingTest extends Wired {
         }
 
         assertThat(asked).containsExactly(Proposals.DELETE, Proposals.MOVE);
-        assertThat(standing.view().enough()).isTrue();
         assertThat(disk.usage().used()).isLessThan(40_000_000);
+        assertThat(standing.view().fullOn()).isNull();
+        assertThat(proposals.question()).as("it fits, with less than a tenth to spare").isPresent();
     }
 
     @Test
@@ -74,9 +75,13 @@ class StandingTest extends Wired {
         approveAlways();
         Standing.View warned = null;
         LocalDate on = null;
+        LocalDate shortOn = null;
         Nights.Night last = null;
         while (last == null || last.met()) {
             last = nights.run();
+            if (shortOn == null && last.used() > 36_000_000) {
+                shortOn = last.night();
+            }
             if (warned == null && proposals.now().isPresent()) {
                 warned = standing.view();
                 on = last.night();
@@ -86,8 +91,9 @@ class StandingTest extends Wired {
         }
 
         assertThat(warned).as("it asked for more before the disk filled").isNotNull();
-        assertThat(ChronoUnit.DAYS.between(on, last.night())).isBetween(18L, 24L);
-        assertThat(ChronoUnit.DAYS.between(warned.fullOn(), last.night())).isBetween(-3L, 3L);
+        assertThat(ChronoUnit.DAYS.between(on, shortOn)).isBetween(18L, 24L);
+        assertThat(ChronoUnit.DAYS.between(warned.shortOn(), shortOn)).isBetween(-3L, 3L);
+        assertThat(ChronoUnit.DAYS.between(warned.fullOn(), last.night())).isBetween(-3L, 3L); // and after that it fills
     }
 
     @Test
@@ -135,9 +141,10 @@ class StandingTest extends Wired {
         Files.copy(env.resolve("catalogue.yaml"), changed.resolve("catalogue.yaml"));
         Files.writeString(changed.resolve("catalogue.yaml"), "\n  - entry: " + COPIES + "\n    " + aspect + "\n",
                 StandardOpenOption.APPEND);
-        try (FileCatalogue other = config.catalogue(changed)) {
+        try (FileCatalogue other = config.catalogue(changed, changed.resolve("records"))) {
             var copy = other.current();
-            return new Standing(new Holdings(disk, () -> copy), governor, disk, uses, records);
+            Holdings now = new Holdings(disk, () -> copy, records);
+            return new Standing(now, governor, new Ahead(now, governor, disk, uses), records);
         }
     }
 

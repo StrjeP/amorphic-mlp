@@ -136,6 +136,23 @@ class NightController {
         }
     }
 
+    /** What the governor has to ask, because nobody has said. */
+    @GetMapping("/questions")
+    List<Proposals.Question> questions() {
+        synchronized (nights) {
+            return proposals.question().stream().toList();
+        }
+    }
+
+    /** Says what a kind of data is and needs: {@code by} is who says so, {@code owner} whose the data is. */
+    @PostMapping("/questions/{dataset}/answer")
+    Proposals.Decision answer(@PathVariable String dataset, @RequestParam String by, @RequestParam String owner,
+            @RequestParam String keep, @RequestParam(required = false) String quick, @RequestParam String description) {
+        synchronized (nights) {
+            return proposals.answer(Address.of("dataset", dataset), by, owner, keep, quick, description);
+        }
+    }
+
     @GetMapping("/decisions")
     List<Proposals.Decision> decisions() {
         return proposals.decisions();

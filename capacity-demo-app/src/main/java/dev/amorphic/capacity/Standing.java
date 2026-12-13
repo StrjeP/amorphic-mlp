@@ -1,13 +1,10 @@
 package dev.amorphic.capacity;
 
 import dev.amorphic.addressing.Address;
-import dev.amorphic.delivery.Retention;
 import dev.amorphic.delivery.Retention.Allows;
-import dev.amorphic.measure.Forecast;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -26,20 +23,15 @@ import java.util.Set;
  */
 final class Standing {
 
-    private static final int HORIZON = 365;
-    private static final int SAMPLE = 7;
-
     private final Holdings holdings;
     private final Governor governor;
-    private final Disk disk;
-    private final Uses uses;
+    private final Ahead ahead;
     private final Lines<Given> lines;
 
-    Standing(Holdings holdings, Governor governor, Disk disk, Uses uses, Path records) {
+    Standing(Holdings holdings, Governor governor, Ahead ahead, Path records) {
         this.holdings = holdings;
         this.governor = governor;
-        this.disk = disk;
-        this.uses = uses;
+        this.ahead = ahead;
         this.lines = new Lines<>(records.resolve("standing.jsonl"), Given.class);
     }
 
@@ -61,11 +53,14 @@ final class Standing {
     /**
      * What is approved in advance, and where the disk is heading with it.
      *
-     * @param enough whether the disk stays clear of full for longer than the governor needs to act, so nobody is asked
-     *               for more
-     * @param fullOn the first night that won't fit even so, or null if there is none within a year
+     * @param enough  whether the disk keeps free what the rules say for longer than the governor needs to act, so nobody
+     *                is asked for more
+     * @param shortOn the first night that leaves less free than that, or null if there is none within a year
+     * @param fullOn  the first night that won't fit even so, or null if there is none within a year
+     * @param tight   when too little will be free whatever is approved, or null if that isn't coming soon
      */
-    record View(List<Held> approvals, boolean enough, LocalDate fullOn, Integer nights) {}
+    record View(List<Held> approvals, boolean enough, LocalDate shortOn, Integer shortIn, LocalDate fullOn, Integer nights,
+            Ahead.Tight tight) {}
 
     static String id(String action, Address dataset) {
         return action + "-" + dataset.name();
@@ -121,13 +116,20 @@ final class Standing {
     synchronized View view() {
         List<Held> approvals = all().values().stream().map(g -> new Held(g, holds(g))).toList();
         Governor.Outlook now = governor.now().orElse(null);
-        Forecast line = governor.line().orElse(null);
-        if (now == null || line == null || now.state() == Governor.State.FULL || approvals.stream().noneMatch(Held::holds)) {
-            return new View(approvals, false, null, null);
+        Ahead.Tight tight = ahead.tight().orElse(null);
+        if (now == null || governor.line().isEmpty() || now.state() == Governor.State.FULL
+                || approvals.stream().noneMatch(Held::holds)) {
+            return new View(approvals, false, null, null, null, null, tight);
         }
-        LocalDate fullOn = fullOn(now.night(), Math.max(0, line.perDay()), approvals, 0);
-        Integer nights = fullOn == null ? null : (int) ChronoUnit.DAYS.between(now.night(), fullOn);
-        return new View(approvals, nights == null || nights > governor.actWithin(), fullOn, nights);
+        LocalDate fullOn = fullOnIf(0);
+        LocalDate shortOn = fullOnIf(-ahead.keep());
+        Integer shortIn = away(now.night(), shortOn);
+        return new View(approvals, shortIn == null || shortIn > governor.actWithin(), shortOn, shortIn, fullOn,
+                away(now.night(), fullOn), tight);
+    }
+
+    private static Integer away(LocalDate night, LocalDate then) {
+        return then == null ? null : (int) ChronoUnit.DAYS.between(night, then);
     }
 
     /**
@@ -135,66 +137,14 @@ final class Standing {
      * if the disk isn't heading there.
      */
     synchronized LocalDate fullOnIf(long room) {
-        List<Held> approvals = all().values().stream().map(g -> new Held(g, holds(g))).filter(Held::holds).toList();
-        if (approvals.isEmpty()) {
-            return governor.fullOnIf(room).orElse(null);
-        }
-        return governor.line().map(f -> fullOn(governor.now().orElseThrow().night(), Math.max(0, f.perDay()), approvals,
-                room)).orElse(null);
-    }
-
-    /** One night's item of a kind some approval covers: what it takes, and what may be done with it without asking. */
-    private record Going(Retention retention, Set<Allows> covered, LocalDate made, double bytes) {}
-
-    /**
-     * The first night that won't fit if each night adds {@code perNight} and, after it, whatever an approval covers
-     * goes as it comes of age. A coming night's items are taken to be the same share of it as in the last few nights.
-     */
-    private LocalDate fullOn(LocalDate night, double perNight, List<Held> approvals, long room) {
         Map<String, Set<Allows>> covered = new HashMap<>();
-        approvals.stream().filter(Held::holds).map(Held::given).forEach(g -> covered
+        all().values().stream().filter(this::holds).forEach(g -> covered
                 .computeIfAbsent(Address.parse(g.dataset()).name(), k -> new HashSet<>())
                 .add(g.action().equals(Proposals.DELETE) ? Allows.DELETE : Allows.MOVE));
-        Map<String, Retention> retention = new HashMap<>();
-        Map<String, Set<String>> reserved = new HashMap<>();
-        covered.keySet().forEach(folder -> {
-            Address dataset = Address.of("dataset", folder);
-            retention.put(folder, holdings.retention(dataset).orElseThrow());
-            reserved.put(folder, uses.reservedItems(dataset));
-        });
-
-        List<Going> going = new ArrayList<>();
-        Map<String, Long> recent = new HashMap<>();
-        long all = 0;
-        for (Disk.Item i : disk.items()) {
-            LocalDate made = Holdings.made(i).orElse(null);
-            if (made == null) {
-                continue;
-            }
-            if (made.isAfter(night.minusDays(SAMPLE))) {
-                recent.merge(i.folder(), i.bytes(), Long::sum);
-                all += i.bytes();
-            }
-            if (covered.containsKey(i.folder()) && !reserved.get(i.folder()).contains(i.name())) {
-                going.add(new Going(retention.get(i.folder()), covered.get(i.folder()), made, i.bytes()));
-            }
+        if (covered.isEmpty()) {
+            return governor.fullOnIf(room).orElse(null);
         }
-        double used = disk.usage().used() - room;
-        long size = disk.usage().size();
-        for (LocalDate d = night.plusDays(1); !d.isAfter(night.plusDays(HORIZON)); d = d.plusDays(1)) {
-            used += perNight;
-            if (used > size) {
-                return d;
-            }
-            for (String folder : covered.keySet()) {
-                double share = all == 0 ? 0 : (double) recent.getOrDefault(folder, 0L) / all;
-                going.add(new Going(retention.get(folder), covered.get(folder), d, share * perNight));
-            }
-            LocalDate today = d;
-            List<Going> now = going.stream().filter(g -> g.covered().contains(g.retention().allows(g.made(), today))).toList();
-            used -= now.stream().mapToDouble(Going::bytes).sum();
-            going.removeIf(g -> g.covered().contains(g.retention().allows(g.made(), today)));
-        }
-        return null;
+        long size = ahead.size() + room;
+        return ahead.walk(covered).stream().filter(p -> p.used() > size).map(Governor.Point::night).findFirst().orElse(null);
     }
 }

@@ -6,6 +6,10 @@
 # Speak up when the disk would be full within this many nights.
 act-within: 21
 
+# Keep this much of the disk free, as a percentage. When less will be, though all that the data's owners allow is
+# deleted or moved as it comes of age, ask about what nobody has described, and then buy storage.
+keep-free: 10
+
 # The line is drawn through this many of the latest nights, and not before there are at least this many.
 forecast:
   nights: 14

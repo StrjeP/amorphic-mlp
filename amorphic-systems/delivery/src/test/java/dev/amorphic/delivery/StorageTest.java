@@ -18,5 +18,20 @@ class StorageTest {
         assertThat(attic.delay()).isEqualTo(Duration.ofMillis(1500));
         assertThat(attic.monthly(2_500_000)).isEqualByComparingTo("0.05");
         assertThat(attic.currency()).isEqualTo("GBP");
+        assertThat(attic.holding(5_000_000)).contains(attic);
+        assertThat(attic.holding(5_000_001)).as("the attic is as big as it is").isEmpty();
+    }
+
+    @Test
+    void shelvesComeAFewAtATimeSoTheSmallestThatHoldsItAllIsAWholeNumberOfThem() throws Exception {
+        Storage shelves = Storage.read(new ObjectMapper().readTree("""
+                {"size": 5000000, "step": 2000000, "delay": "PT0S", "price": {"amount": 0.1, "currency": "GBP"}}"""));
+
+        Storage more = shelves.holding(5_000_001).orElseThrow();
+        assertThat(more.size()).isEqualTo(7_000_000);
+        assertThat(shelves.holding(7_000_000)).contains(more);
+        assertThat(shelves.holding(7_000_001).orElseThrow().size()).isEqualTo(9_000_000);
+        assertThat(more.monthly()).isEqualByComparingTo("0.7");
+        assertThat(Storage.read(more.json())).isEqualTo(more);
     }
 }

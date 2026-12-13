@@ -2,6 +2,7 @@ package dev.amorphic.capacity;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Instance;
+import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.composer.Recipes;
@@ -10,12 +11,17 @@ import dev.amorphic.delivery.Storage;
 import dev.amorphic.envelope.InstanceRef;
 import dev.amorphic.measure.MeasurementLog;
 import dev.amorphic.topology.TopologyLog;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,8 +39,26 @@ class CapacityConfig {
     }
 
     @Bean(destroyMethod = "close")
-    FileCatalogue catalogue(@Value("${capacity.env}") Path env) {
-        return new FileCatalogue(env.resolve("catalogue.yaml"), CATALOGUE).start(Duration.ofSeconds(1));
+    FileCatalogue catalogue(@Value("${capacity.env}") Path env, @Value("${capacity.records}") Path records)
+            throws IOException {
+        return new FileCatalogue(copied(env, records), CATALOGUE).writers(Set.of(Proposals.GOVERNOR))
+                .start(Duration.ofSeconds(1));
+    }
+
+    /** The run's own copy of the catalogue, made on first start: what people answer and buy is added to it. */
+    private static Path copied(Path env, Path records) throws IOException {
+        Path copy = records.resolve("catalogue.yaml");
+        if (!Files.exists(copy)) {
+            Files.createDirectories(records.resolve("schemas"));
+            try (Stream<Path> schemas = Files.list(env.resolve("schemas"))) {
+                for (Path schema : schemas.toList()) {
+                    Files.copy(schema, records.resolve("schemas").resolve(schema.getFileName()),
+                            StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+            Files.copy(env.resolve("catalogue.yaml"), copy);
+        }
+        return copy;
     }
 
     /** The disk, of the size the catalogue says it is. */
@@ -45,7 +69,9 @@ class CapacityConfig {
 
     Disk disk(Path records, long size) {
         Disk disk = new Disk(records.resolve("disk"), size);
-        OldExports.on(disk);
+        if (!Files.exists(records.resolve("nights.jsonl"))) {
+            OldExports.on(disk); // it was there before the first night, and may have moved since
+        }
         return disk;
     }
 
@@ -56,7 +82,12 @@ class CapacityConfig {
     }
 
     private static Storage storage(FileCatalogue catalogue, Address location) {
-        return catalogue.current().entries().stream().filter(e -> e.address().equals(location)
+        return storage(catalogue.current(), location);
+    }
+
+    /** What {@code location} is as storage, as the catalogue has it. */
+    static Storage storage(CatalogueCopy catalogue, Address location) {
+        return catalogue.entries().stream().filter(e -> e.address().equals(location)
                 && e.aspects().containsKey("storage")).findFirst().map(e -> Storage.read(e.aspects().get("storage").body()))
                 .orElseThrow(() -> new IllegalStateException("the catalogue doesn't say what " + location + " is as storage"));
     }
@@ -75,8 +106,8 @@ class CapacityConfig {
     }
 
     @Bean
-    Holdings holdings(Disk disk, FileCatalogue catalogue) {
-        return new Holdings(disk, catalogue::current);
+    Holdings holdings(Disk disk, FileCatalogue catalogue, @Value("${capacity.records}") Path records) {
+        return new Holdings(disk, catalogue::current, records);
     }
 
     @Bean
@@ -116,15 +147,19 @@ class CapacityConfig {
     }
 
     @Bean
-    Standing standing(Holdings holdings, Governor governor, Disk disk, Uses uses,
-            @Value("${capacity.records}") Path records) {
-        return new Standing(holdings, governor, disk, uses, records);
+    Ahead ahead(Holdings holdings, Governor governor, Disk disk, Uses uses) {
+        return new Ahead(holdings, governor, disk, uses);
+    }
+
+    @Bean
+    Standing standing(Holdings holdings, Governor governor, Ahead ahead, @Value("${capacity.records}") Path records) {
+        return new Standing(holdings, governor, ahead, records);
     }
 
     @Bean
     Proposals proposals(Holdings holdings, Governor governor, Store store, Deletions deletions, Moves moves,
-            Standing standing, @Value("${capacity.records}") Path records) {
-        return new Proposals(holdings, governor, store, deletions, moves, standing, records);
+            Standing standing, Ahead ahead, FileCatalogue catalogue, @Value("${capacity.records}") Path records) {
+        return new Proposals(holdings, governor, store, deletions, moves, standing, ahead, catalogue, records);
     }
 
     @Bean

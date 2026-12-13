@@ -5,6 +5,7 @@ import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.Entry;
 import dev.amorphic.delivery.Retention;
 import dev.amorphic.delivery.Retention.Allows;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
@@ -23,10 +24,29 @@ final class Holdings {
 
     private final Disk disk;
     private final Supplier<CatalogueCopy> catalogue;
+    private final Lines<Seen> seen;
 
-    Holdings(Disk disk, Supplier<CatalogueCopy> catalogue) {
+    Holdings(Disk disk, Supplier<CatalogueCopy> catalogue, Path records) {
         this.disk = disk;
         this.catalogue = catalogue;
+        this.seen = new Lines<>(records.resolve("first-seen.jsonl"), Seen.class);
+    }
+
+    /** An item whose name doesn't say which night it is for, and the first night it was on the disk. */
+    record Seen(String folder, String name, LocalDate night) {}
+
+    /** Notes the items whose names don't say how old they are, the first night they are there. */
+    void notice(LocalDate night) {
+        disk.items().stream().filter(i -> since(i).isEmpty()).forEach(i -> seen.add(new Seen(i.folder(), i.name(), night)));
+    }
+
+    /**
+     * The day an item's age is counted from: the night it is for, or where its name doesn't say, the first night it was
+     * seen here. It can only be older than that, so nothing goes too soon.
+     */
+    Optional<LocalDate> since(Disk.Item item) {
+        return made(item).or(() -> seen.all().stream().filter(s -> s.folder().equals(item.folder())
+                && s.name().equals(item.name())).map(Seen::night).findFirst());
     }
 
     /** How many items, and how much room they take. */
@@ -44,10 +64,11 @@ final class Holdings {
      * @param stay      what must stay where it is; everything, until somebody says otherwise
      * @param move      what must be kept, and needn't be quick to read
      * @param delete    what needn't be kept
+     * @param undated   whether its items' names don't say which night they are for
      * @param ask       whether somebody has to be asked: its specification says nothing of how long it is kept
      */
     record Kind(String dataset, String description, String owner, Object retention, Part all, Part stay, Part move,
-            Part delete, boolean ask) {}
+            Part delete, boolean ask, boolean undated) {}
 
     /** Every kind of data on the disk as it stood after {@code night}, the largest first. */
     record View(LocalDate night, long size, long used, List<Kind> kinds) {}
@@ -92,12 +113,12 @@ final class Holdings {
         return new Kind(dataset.toString(), about == null ? null : about.path("description").asText(),
                 about == null ? null : about.path("owner").asText(), retention == null ? null : retention.json(),
                 Part.of(items), part(allowed, Allows.STAY), part(allowed, Allows.MOVE), part(allowed, Allows.DELETE),
-                retention == null);
+                retention == null, Proposals.undated(items));
     }
 
     /** What may be done with one item. Where nobody has said, or its age can't be told, it stays. */
-    private static Allows allows(Retention retention, Disk.Item item, LocalDate night) {
-        Optional<LocalDate> made = made(item);
+    private Allows allows(Retention retention, Disk.Item item, LocalDate night) {
+        Optional<LocalDate> made = since(item);
         return retention == null || made.isEmpty() ? Allows.STAY : retention.allows(made.get(), night);
     }
 
