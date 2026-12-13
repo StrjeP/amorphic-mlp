@@ -1,0 +1,15 @@
+server:
+  port: ${APP_PORT:8400}
+capacity:
+  # The demo's environment: its catalogue (catalogue.yaml). ./demo passes its own.
+  env: ../capacity-demo-env
+  # Where the app writes: the disk (disk/), and beside it the records of what happened, which take no room on it.
+  # The disk's size is in the catalogue (pkg:location/disk).
+  records: build/records
+  # The app's own identity, for the parts its steps run as (spec 01).
+  instance: capacity-app-dev
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

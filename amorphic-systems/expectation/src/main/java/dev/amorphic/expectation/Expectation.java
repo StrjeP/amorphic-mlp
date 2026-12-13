@@ -23,13 +23,26 @@ import java.util.List;
  * <p>{@code match} is for a recipe on trial beside the one serving: how many cycles in a row its result must match
  * before its happy path proposes promotion. Null when the expectation is not a trial's. {@code fallback} says how
  * long this recipe is held as the fallback once another replaces it, per cycle ({@link Fallback}); null if it says
- * nothing.
+ * nothing. {@code evals} is the gate a new version of one of its steps must pass on cases with known answers before it is
+ * tried beside what serves ({@link EvalGate}); null if it has none. {@code live} is how long it is then tried for
+ * ({@link Live}); null if it doesn't say.
  *
  * <p>Every real expectation has a time boundary, and the absence of an arrival is a state to act on: {@link #judge}
- * says where a cycle stands at a moment, whether or not anything has arrived.
+ * says where a cycle stands at a moment, whether or not anything has arrived. Only an outcome that isn't made in cycles,
+ * and so has nothing to be late for, may leave the deadline out, and then only where {@code evals} says what is expected.
  */
 public record Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
-        Match match, Fallback fallback) {
+        Match match, Fallback fallback, EvalGate evals, Live live) {
+
+    public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
+            Match match, Fallback fallback, EvalGate evals) {
+        this(quality, deadline, happy, unhappy, match, fallback, evals, null);
+    }
+
+    public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
+            Match match, Fallback fallback) {
+        this(quality, deadline, happy, unhappy, match, fallback, null);
+    }
 
     public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
             Match match) {
@@ -40,7 +53,7 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         quality = quality == null ? List.of() : List.copyOf(quality);
         happy = happy == null ? List.of() : List.copyOf(happy);
         unhappy = unhappy == null ? List.of() : List.copyOf(unhappy);
-        if (deadline == null) {
+        if (deadline == null && evals == null) {
             throw new IllegalArgumentException("an expectation has a deadline: every real expectation has a time"
                     + " boundary");
         }
@@ -90,6 +103,19 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         }
     }
 
+    /**
+     * For a version on trial whose answers may rightly differ from the serving one's: how many live requests both must
+     * have answered before it may be published. Unlike a {@link Match}, they needn't be the same.
+     */
+    public record Live(int compared) {
+
+        public Live {
+            if (compared < 1) {
+                throw new IllegalArgumentException("a live trial compares one request or more");
+            }
+        }
+    }
+
     /** What arrived for a cycle: when, and the quality facts it carries. */
     public record Arrival(Instant at, Quality quality) {
 
@@ -133,6 +159,9 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
      * {@code zone}, each the first at or after the cycle's start.
      */
     public Verdict judge(Instant start, ZoneId zone, Arrival arrival, Instant now) {
+        if (deadline == null) {
+            throw new IllegalStateException("this expectation has no deadline, so no cycle can be judged by it");
+        }
         Instant chase = deadline.chase(start, zone);
         Instant giveUp = deadline.giveUp(start, zone);
         if (arrival == null || arrival.at().isAfter(now)) {
@@ -184,7 +213,10 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
     public ObjectNode json() {
         ObjectNode o = JsonNodeFactory.instance.objectNode();
         quality.forEach(o.putArray("quality")::add);
-        o.putObject("deadline").put("chase", deadline.chase().toString()).put("give-up", deadline.giveUp().toString());
+        if (deadline != null) {
+            o.putObject("deadline").put("chase", deadline.chase().toString())
+                    .put("give-up", deadline.giveUp().toString());
+        }
         happy.forEach(a -> o.withArray("happy").add(a.word()));
         unhappy.forEach(a -> o.withArray("unhappy").add(a.word()));
         if (match != null) {
@@ -192,6 +224,12 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         }
         if (fallback != null) {
             o.set("fallback", fallback.json());
+        }
+        if (evals != null) {
+            o.set("evals", evals.json());
+        }
+        if (live != null) {
+            o.putObject("live").put("compared", live.compared());
         }
         return o;
     }
@@ -214,6 +252,8 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         }
         Match match = n.has("match") ? new Match(n.path("match").path("runs").asInt()) : null;
         Fallback fallback = n.has("fallback") ? Fallback.read(n.path("fallback")) : null;
-        return new Expectation(quality, deadline, happy, unhappy, match, fallback);
+        EvalGate evals = n.has("evals") ? EvalGate.read(n.path("evals")) : null;
+        Live live = n.has("live") ? new Live(n.path("live").path("compared").asInt()) : null;
+        return new Expectation(quality, deadline, happy, unhappy, match, fallback, evals, live);
     }
 }

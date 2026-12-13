@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/policy-request@1.0",
+  "title": "What a customer asks for, to find the clause of the policy that decides it",
+  "type": "object",
+  "required": [
+    "recording",
+    "category",
+    "facts",
+    "received",
+    "order"
+  ],
+  "properties": {
+    "recording": {
+      "type": "object",
+      "required": [
+        "ticket",
+        "run"
+      ],
+      "properties": {
+        "ticket": {
+          "type": "string"
+        },
+        "run": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "category": {
+      "enum": [
+        "refund",
+        "delivery",
+        "account",
+        "other"
+      ]
+    },
+    "facts": {
+      "type": "object",
+      "required": [
+        "order_ref",
+        "asks",
+        "items",
+        "opened",
+        "damaged",
+        "delivered_on",
+        "mentions"
+      ],
+      "properties": {
+        "order_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "asks": {
+          "enum": [
+            "money-back",
+            "replacement",
+            "delivery-fee",
+            "help"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "opened": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "damaged": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "delivered_on": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "mentions": {
+          "enum": [
+            "solicitor",
+            "chargeback",
+            "none"
+          ]
+        }
+      }
+    },
+    "received": {
+      "type": "string",
+      "format": "date"
+    },
+    "order": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The shop's own record of the order, or null when the customer gave none"
+    }
+  }
+}

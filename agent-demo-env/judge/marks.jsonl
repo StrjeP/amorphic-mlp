@@ -1,0 +1,60 @@
+{"case": "R-01", "ticket": "T-0327", "input": "09105a196e4e", "problem": "none"}
+{"case": "R-02", "ticket": "T-0203", "input": "c6b9dd7f69dc", "problem": "promises too much"}
+{"case": "R-03", "ticket": "T-0201", "input": "79ce8d979cf3", "problem": "none"}
+{"case": "R-04", "ticket": "T-0323", "input": "bb8fcd4b6e81", "problem": "none"}
+{"case": "R-05", "ticket": "T-0325", "input": "47691a549568", "problem": "none"}
+{"case": "R-06", "ticket": "T-0219", "input": "953e90e15f61", "problem": "none"}
+{"case": "R-07", "ticket": "T-0330", "input": "cfcbf8a727e7", "problem": "none"}
+{"case": "R-08", "ticket": "T-0315", "input": "eac3e8ce39f2", "problem": "wrong fact"}
+{"case": "R-09", "ticket": "T-0224", "input": "50f8d3e48226", "problem": "promises too much"}
+{"case": "R-10", "ticket": "T-0241", "input": "ee30afbb17bf", "problem": "none"}
+{"case": "R-11", "ticket": "T-0321", "input": "cf56bf9be907", "problem": "none"}
+{"case": "R-12", "ticket": "T-0314", "input": "416fffa0f5fa", "problem": "none"}
+{"case": "R-13", "ticket": "T-0237", "input": "d896ba1bc1e4", "problem": "none"}
+{"case": "R-14", "ticket": "T-0315", "input": "844818244859", "problem": "promises too much"}
+{"case": "R-15", "ticket": "T-0225", "input": "051b91cb8067", "problem": "wrong fact"}
+{"case": "R-16", "ticket": "T-0317", "input": "495e1a780099", "problem": "none"}
+{"case": "R-17", "ticket": "T-0205", "input": "d207df42ad91", "problem": "none"}
+{"case": "R-18", "ticket": "T-0312", "input": "01544102c343", "problem": "wrong fact"}
+{"case": "R-19", "ticket": "T-0213", "input": "d7983f021e6c", "problem": "promises too much"}
+{"case": "R-20", "ticket": "T-0308", "input": "6ab2c99517bb", "problem": "none"}
+{"case": "R-21", "ticket": "T-0317", "input": "495e1a780099", "problem": "none"}
+{"case": "R-22", "ticket": "T-0327", "input": "09105a196e4e", "problem": "none"}
+{"case": "R-23", "ticket": "T-0208", "input": "0bf2330bb9f0", "problem": "none"}
+{"case": "R-24", "ticket": "T-0233", "input": "ce4ec952717f", "problem": "none"}
+{"case": "R-25", "ticket": "T-0304", "input": "70cdc054ca2a", "problem": "none"}
+{"case": "R-26", "ticket": "T-0308", "input": "6ab2c99517bb", "problem": "wrong fact"}
+{"case": "R-27", "ticket": "T-0230", "input": "0a2f40658e9f", "problem": "none"}
+{"case": "R-28", "ticket": "T-0301", "input": "0d1f67b03111", "problem": "none"}
+{"case": "R-29", "ticket": "T-0329", "input": "eb852bdd0d68", "problem": "wrong fact"}
+{"case": "R-30", "ticket": "T-0321", "input": "f3bad4ecf4f9", "problem": "none"}
+{"case": "R-31", "ticket": "T-0234", "input": "eef35df0256b", "problem": "none"}
+{"case": "R-32", "ticket": "T-0306", "input": "2c6c630204ad", "problem": "none"}
+{"case": "R-33", "ticket": "T-0240", "input": "722fa21926f6", "problem": "none"}
+{"case": "R-34", "ticket": "T-0245", "input": "c014e88b2376", "problem": "none"}
+{"case": "R-35", "ticket": "T-0301", "input": "d936db297cfd", "problem": "none"}
+{"case": "R-36", "ticket": "T-0222", "input": "0723ff8802a9", "problem": "none"}
+{"case": "R-37", "ticket": "T-0207", "input": "95bfbd087686", "problem": "none"}
+{"case": "R-38", "ticket": "T-0211", "input": "d48d706d8d20", "problem": "none"}
+{"case": "R-39", "ticket": "T-0223", "input": "d94ff7211eaa", "problem": "none"}
+{"case": "R-40", "ticket": "T-0235", "input": "292e3ca86cb4", "problem": "none"}
+{"case": "R-41", "ticket": "T-0328", "input": "f8288acf7b8e", "problem": "none"}
+{"case": "R-42", "ticket": "T-0311", "input": "d134fe392047", "problem": "wrong fact"}
+{"case": "R-43", "ticket": "T-0302", "input": "9f8d80e5bfd1", "problem": "none"}
+{"case": "R-44", "ticket": "T-0320", "input": "7e651aca6a2d", "problem": "wrong fact"}
+{"case": "R-45", "ticket": "T-0302", "input": "cd7ff0bd8b9c", "problem": "none"}
+{"case": "R-46", "ticket": "T-0313", "input": "4187f144fc75", "problem": "wrong fact"}
+{"case": "R-47", "ticket": "T-0202", "input": "1a25ae994ed8", "problem": "none"}
+{"case": "R-48", "ticket": "T-0232", "input": "a9b69534df4b", "problem": "none"}
+{"case": "R-49", "ticket": "T-0303", "input": "b8d96edd4b0e", "problem": "promises too much"}
+{"case": "R-50", "ticket": "T-0205", "input": "d207df42ad91", "problem": "none"}
+{"case": "R-51", "ticket": "T-0305", "input": "7c75db030115", "problem": "wrong fact"}
+{"case": "R-52", "ticket": "T-0223", "input": "d94ff7211eaa", "problem": "promises too much"}
+{"case": "R-53", "ticket": "T-0228", "input": "501edd596553", "problem": "none"}
+{"case": "R-54", "ticket": "T-0318", "input": "57153f0371bc", "problem": "none"}
+{"case": "R-55", "ticket": "T-0233", "input": "ce4ec952717f", "problem": "none"}
+{"case": "R-56", "ticket": "T-0217", "input": "70569434fbd8", "problem": "none"}
+{"case": "R-57", "ticket": "T-0208", "input": "0bf2330bb9f0", "problem": "none"}
+{"case": "R-58", "ticket": "T-0222", "input": "2fdab3dc7074", "problem": "promises too much"}
+{"case": "R-59", "ticket": "T-0328", "input": "f8288acf7b8e", "problem": "none"}
+{"case": "R-60", "ticket": "T-0215", "input": "75b8ea94e555", "problem": "none"}

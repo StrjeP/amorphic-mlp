@@ -253,6 +253,14 @@ Built for the data pipeline demo's slice 3. A plan was always a graph in its dat
 - **A result may be gathered from several steps** (`Recipe.Result`: a schema and a field expression per field). `PlanRecipe` gathers the wants when the last step doesn't hold them all, each from the latest dataset holding it, under `pkg:schema/<outcome>-result@1.0`, so a plan whose wants end on separate branches (breakfast: bread and tea) is a recipe.
 - The plan stays a sequence: the search doesn't change, and the plan's address doesn't either.
 
+### A step waits for what was done to its data (13 December 2026)
+
+Found by the capacity demo's first planned move (copy, check, point the name, remove the original). The plan's order was right, but its recipe ran the last three side by side. A check or an update passes its dataset through, and the recipe told every later step to take that dataset from where it first appeared, so nothing made them wait. The last step looked for itself and refused, so nothing was lost.
+
+Now a step takes the dataset from the last check or update that passed it through (`wash.pan`, not `input.pan`). A test of the planner's had the fault written into it: a salad tossed from the unwashed lettuce. Plans and their addresses don't change, only the recipes made from them.
+
+Still open: a step that only reads a dataset doesn't hold up a later update of it, since the recipe has no way to say "after" without taking something. No plan here does that yet.
+
 ## Bundles (10 December 2026)
 
 Built for the data pipeline demo's slice 4: composed actions, for steps that share one pass over their data.

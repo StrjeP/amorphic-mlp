@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/judge-verdict@1.0",
+  "title": "What the judge found in a reply, and the problem it names, or none",
+  "type": "object",
+  "required": [
+    "finding",
+    "problem"
+  ],
+  "properties": {
+    "finding": {
+      "type": "string"
+    },
+    "problem": {
+      "enum": [
+        "wrong fact",
+        "promises too much",
+        "unclear or unkind",
+        "none"
+      ]
+    }
+  }
+}

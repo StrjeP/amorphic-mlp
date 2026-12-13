@@ -112,3 +112,46 @@ changes:
       delivers: { schema: pkg:schema/catalogue-delivers@1.0 }
       lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
       differs: { schema: pkg:schema/catalogue-differs@1.0 }
+  # A schema can say how two answers of its kind are compared: which fields must be equal, and which one a judge reads,
+  # with what the judge must show before its verdicts count (agent demo, slice 2; spec 06).
+  - entry: pkg:schema/catalogue-comparison@1.0
+    content: { file: schemas/catalogue-comparison-1.0.json }
+  - entry: pkg:definition/schema@1.1
+    aspects:
+      content: { schema: pkg:schema/catalogue-content@1.0, fixed: true }
+      comparison: { schema: pkg:schema/catalogue-comparison@1.0 }
+  # A kind of data: what it is, whose it is, and what it needs, which is how long it is kept, how long it must be quick
+  # to read and what it can be rebuilt from (capacity demo, slice 2). Needs, not actions: what may be done with it
+  # follows from them. Not fixed, since an owner may change their mind; every change is kept.
+  - entry: pkg:schema/catalogue-dataset-about@1.0
+    content: { file: schemas/catalogue-dataset-about-1.0.json }
+  - entry: pkg:schema/catalogue-retention@1.0
+    content: { file: schemas/catalogue-retention-1.0.json }
+  - entry: pkg:definition/dataset@1.0
+    aspects:
+      about: { schema: pkg:schema/catalogue-dataset-about@1.0 }
+      retention: { schema: pkg:schema/catalogue-retention@1.0 }
+  # An outcome says which data its runs read, and for how long after the day the data is for (capacity demo, slice 3):
+  # a use nobody declared is the likeliest way to delete something that was still needed.
+  - entry: pkg:schema/catalogue-reads@1.0
+    content: { file: schemas/catalogue-reads-1.0.json }
+  - entry: pkg:definition/outcome@1.5
+    aspects:
+      about: { schema: pkg:schema/catalogue-outcome-about@1.0 }
+      recipe: { schema: pkg:schema/catalogue-recipe@1.0 }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      plan: { schema: pkg:schema/catalogue-plan@1.0 }
+      expectation: { schema: pkg:schema/catalogue-expectation@1.0 }
+      delivers: { schema: pkg:schema/catalogue-delivers@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      differs: { schema: pkg:schema/catalogue-differs@1.0 }
+      reads: { schema: pkg:schema/catalogue-reads@1.0 }
+  # A location can say what it is as storage (capacity demo, slice 4): how much it holds, how long a reader waits for a
+  # file, and what it costs. The data says what it needs, and this is what there is to meet it with.
+  - entry: pkg:schema/catalogue-storage@1.0
+    content: { file: schemas/catalogue-storage-1.0.json }
+  - entry: pkg:definition/location@1.2
+    aspects:
+      about: { schema: pkg:schema/catalogue-location-about@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      storage: { schema: pkg:schema/catalogue-storage@1.0 }

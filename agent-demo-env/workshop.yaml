@@ -1,0 +1,11 @@
+# The agent demo's workshop (spec 05, pass 5), pkg:catalogue/support-workshop: new versions on their way in, each private
+# to whoever made it until the evidence lets it out. Nothing here answers a customer.
+#
+# A log of changes, like catalogue.yaml: add a change at the end, never edit or remove an earlier one.
+changes:
+  - entry: pkg:support/policy
+    about: { kind: capability, description: "Names the clause of the returns policy that decides the request." }
+  - entry: pkg:support/policy@1.1?model=gpt-oss-120b
+    note: "Says what to do when a return comes too late. Written from the 27 wrong answers recorded for refunds outside the window: every one followed policy 1.0 saying that no clause applies."
+    placement: { locations: [local] }
+    visibility: { stage: private, callers: [refiner] }

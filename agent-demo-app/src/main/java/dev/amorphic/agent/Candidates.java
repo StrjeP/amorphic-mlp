@@ -1,0 +1,203 @@
+package dev.amorphic.agent;
+
+import dev.amorphic.addressing.Address;
+import dev.amorphic.catalogue.CatalogueCopy;
+import dev.amorphic.composer.Recipe;
+import dev.amorphic.composer.Recipes;
+import dev.amorphic.expectation.Comparison;
+import dev.amorphic.expectation.EvalGate;
+import dev.amorphic.expectation.EvalRun;
+import dev.amorphic.expectation.EvalRunLog;
+import dev.amorphic.expectation.Expectation;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+/**
+ * New versions of the pipeline's steps, waiting in the workshop. Each is put through the eval set in the published
+ * recipe, in place of the step it would replace, so that nothing differs between the two runs but that step. The gate in
+ * the outcome's expectation then says whether it is held. Every run is kept as evidence.
+ */
+public final class Candidates {
+
+    /** Where a candidate stands. */
+    public enum State {
+        /** The gate holds it: it would leave customers worse off. */
+        HELD,
+        /** Nothing holds it so far, but not every ticket of the eval set has been answered by both. */
+        WAITING,
+        /** Every ticket is compared and nothing holds it: it may be tried beside what serves. */
+        READY
+    }
+
+    /**
+     * @param compared how many of the eval set's {@code cases} both have answered, the only ones compared
+     * @param slices   what changed, for each slice with a ticket compared
+     * @param wording  how the replies compare where both decided right
+     */
+    public record Judged(Address candidate, String instance, Address published, String publishedInstance, int cases,
+            int compared, State state, EvalGate gate, List<EvalGate.Slice> slices, Wording wording) {}
+
+    /**
+     * The wording of the replies to tickets both decided right. It is shown, and never holds: the judge is trusted only where
+     * a person sees what it says (decision 33).
+     *
+     * @param replies how many replies are compared
+     * @param same    how many are word for word the same, so there is nothing to judge
+     * @param judged  how many of the others the judge has read both of
+     * @param lost    the tickets whose reply was fit to send and now isn't, gained the other way round
+     * @param trusted whether the judge meets its bar; if not, its verdicts count for nothing, and neither list has any
+     */
+    public record Wording(int replies, int same, int judged, List<String> lost, List<String> gained, boolean trusted) {
+
+        /** @param found the tickets with each result, none of them decided differently */
+        static Wording of(Map<Comparison.Result, List<String>> found, boolean trusted) {
+            Function<Comparison.Result, List<String>> of = r -> found.getOrDefault(r, List.of());
+            int replies = found.values().stream().mapToInt(List::size).sum();
+            int same = of.apply(Comparison.Result.SAME).size();
+            return new Wording(replies, same, replies - same - of.apply(Comparison.Result.NOT_JUDGED).size(),
+                    trusted ? of.apply(Comparison.Result.LOST) : List.of(),
+                    trusted ? of.apply(Comparison.Result.GAINED) : List.of(), trusted);
+        }
+    }
+
+    /** An eval run, and the answers it was made from. */
+    private record Tried(EvalRun run, Evals.Report report) {}
+
+    private final Supplier<CatalogueCopy> published;
+    private final Evals evals;
+    /** The support pipeline run by a given recipe. */
+    private final Function<Recipe, Support> pipelines;
+    private final Function<Address, String> instances;
+    private final Address evalSet;
+    private final Judge judge;
+    private final EvalRunLog log;
+    private final Clock clock;
+
+    /**
+     * @param instances who answers for a step's address
+     * @param evalSet   which eval set, pinned to a version
+     */
+    public Candidates(Supplier<CatalogueCopy> published, Evals evals, Function<Recipe, Support> pipelines,
+            Function<Address, String> instances, Address evalSet, Judge judge, EvalRunLog log, Clock clock) {
+        this.published = published;
+        this.evals = evals;
+        this.pipelines = pipelines;
+        this.instances = instances;
+        this.evalSet = evalSet;
+        this.judge = judge;
+        this.log = log;
+        this.clock = clock;
+    }
+
+    /** The recipe that serves. */
+    Recipe serving() {
+        return Recipes.among(() -> published.get().catalogue().outcomes()).recipe(Support.OUTCOME, null).chosen()
+                .orElseThrow(() -> new IllegalStateException("no recipe is published for " + Support.OUTCOME));
+    }
+
+    /** The step of {@code recipe} that {@code candidate} would replace. */
+    static Recipe.Step step(Recipe recipe, Address candidate) {
+        return recipe.steps().stream()
+                .filter(s -> s.capability().kind().equals(candidate.kind()) && s.capability().name().equals(candidate.name()))
+                .findFirst().orElseThrow(() -> new IllegalStateException(candidate + " isn't a step of " + recipe.address()));
+    }
+
+    Address evalSet() {
+        return evalSet;
+    }
+
+    /** {@code candidate}, through the eval set, against the step it would replace. */
+    public Judged judge(Address candidate) {
+        Recipe recipe = serving();
+        Recipe.Step step = step(recipe, candidate);
+        Tried before = run(recipe, step.name());
+        Tried now = run(with(recipe, step, candidate), step.name());
+        log.keep(clock.instant(), before.run());
+        log.keep(clock.instant(), now.run());
+        return judge(gate(recipe), before.run(), now.run(), evals.sizes(), wording(before.report(), now.report()));
+    }
+
+    /** Judges {@code now} against {@code before} over the tickets both have answered; {@code sizes} is how many each slice has. */
+    static Judged judge(EvalGate gate, EvalRun before, EvalRun now, Map<String, Integer> sizes, Wording wording) {
+        if (!before.beside().equals(now.beside())) {
+            throw new IllegalArgumentException(now.instance() + " and " + before.instance()
+                    + " were run beside different steps, so a difference can't be put down to either");
+        }
+        Set<String> both = ids(before);
+        both.retainAll(ids(now));
+        EvalRun was = before.only(both);
+        // A slice with nothing compared yet can't have lost anyone; until it has, the candidate waits.
+        Set<String> present = was.cases().stream().map(EvalRun.Case::slice).collect(Collectors.toSet());
+        List<EvalGate.Slice> slices = new EvalGate(gate.chance(), gate.noneLost().stream().filter(present::contains)
+                .collect(Collectors.toSet())).judge(was, now.only(both), sizes).slices();
+        int cases = sizes.values().stream().mapToInt(Integer::intValue).sum();
+        State state = slices.stream().anyMatch(s -> s.held() != EvalGate.Held.NOT_HELD) ? State.HELD
+                : both.size() < cases ? State.WAITING : State.READY;
+        return new Judged(now.realises(), now.instance(), before.realises(), before.instance(), cases, both.size(), state,
+                gate, slices, wording);
+    }
+
+    private Wording wording(Evals.Report before, Evals.Report now) {
+        Map<String, Evals.Result> after = now.results().stream().collect(Collectors.toMap(Evals.Result::ticket, r -> r));
+        Map<Comparison.Result, List<String>> found = new EnumMap<>(Comparison.Result.class);
+        for (Evals.Result was : before.results()) {
+            Evals.Result is = after.get(was.ticket());
+            if (was.verdict() != Evals.Verdict.RIGHT || is.verdict() != Evals.Verdict.RIGHT) {
+                continue;
+            }
+            Ticket ticket = evals.ticket(was.ticket());
+            for (int i = 0; i < was.runs().size(); i++) {
+                int run = i + 1;
+                found.computeIfAbsent(judge.comparison().compare(was.runs().get(i).given(), is.runs().get(i).given(),
+                        reply -> judge.verdict(ticket, run, reply).map(Judge.Verdict::fit)), r -> new ArrayList<>())
+                        .add(ticket.runs() == 1 ? ticket.id() : ticket.id() + ", run " + run);
+            }
+        }
+        return Wording.of(found, judge.trusted());
+    }
+
+    private static Set<String> ids(EvalRun run) {
+        return run.cases().stream().map(EvalRun.Case::id).collect(Collectors.toSet());
+    }
+
+    /** What is expected of {@code recipe}'s outcome. */
+    Expectation expectation(Recipe recipe) {
+        return published.get().entries().stream().filter(e -> e.address().equals(recipe.address()))
+                .filter(e -> e.aspects().containsKey("expectation"))
+                .map(e -> Expectation.read(e.aspects().get("expectation").body()))
+                .findFirst().orElseThrow(() -> new IllegalStateException(recipe.address() + " has no expectation"));
+    }
+
+    private EvalGate gate(Recipe recipe) {
+        EvalGate gate = expectation(recipe).evals();
+        if (gate == null) {
+            throw new IllegalStateException("the expectation of " + recipe.address() + " has no evals gate");
+        }
+        return gate;
+    }
+
+    private static Recipe with(Recipe recipe, Recipe.Step replaced, Address candidate) {
+        return new Recipe(recipe.address(), recipe.input(), recipe.description(), recipe.steps().stream()
+                .map(s -> s != replaced ? s
+                        : new Recipe.Step(s.name(), candidate, s.schema(), s.each(), s.passThrough(), s.with())).toList());
+    }
+
+    /** The eval set through {@code recipe}, as evidence about whoever answers {@code step}: the tickets recorded so far. */
+    private Tried run(Recipe recipe, String step) {
+        Address address = recipe.step(step).capability();
+        Set<String> beside = recipe.steps().stream().filter(s -> !s.name().equals(step))
+                .map(s -> instances.apply(s.capability())).collect(Collectors.toSet());
+        Evals.Report report = evals.run(pipelines.apply(recipe));
+        List<EvalRun.Case> cases = report.results().stream()
+                .filter(r -> r.verdict() != Evals.Verdict.NOT_RECORDED)
+                .map(r -> new EvalRun.Case(r.ticket(), r.slice(), EvalRun.Result.valueOf(r.verdict().name()))).toList();
+        return new Tried(new EvalRun(instances.apply(address), address, beside, evalSet, cases), report);
+    }
+}

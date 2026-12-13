@@ -29,14 +29,17 @@ subprojects {
     }
 }
 
-// Dependencies go one way: a demo may depend on the framework, never the reverse, and the two demos never depend
+// Dependencies go one way: a demo may depend on the framework, never the reverse, and the demos never depend
 // on each other. A framework project is any project whose directory is under amorphic-systems/; a project whose
-// directory starts with pipeline-demo- belongs to the data pipeline demo; every other project to the pricing demo.
+// directory starts with pipeline-demo- belongs to the data pipeline demo, with agent-demo- to the agent demo,
+// with capacity-demo- to the capacity demo, and every other project to the pricing demo.
 val frameworkDir = rootProject.file("amorphic-systems").toPath()
 fun isFramework(p: Project) = p.projectDir.toPath().startsWith(frameworkDir)
 fun demoOf(p: Project): String? = when {
     isFramework(p) -> null
     rootProject.projectDir.toPath().relativize(p.projectDir.toPath()).toString().startsWith("pipeline-demo-") -> "pipeline"
+    rootProject.projectDir.toPath().relativize(p.projectDir.toPath()).toString().startsWith("agent-demo-") -> "agent"
+    rootProject.projectDir.toPath().relativize(p.projectDir.toPath()).toString().startsWith("capacity-demo-") -> "capacity"
     else -> "pricing"
 }
 
@@ -61,7 +64,7 @@ val frameworkDependencyViolations = provider {
 
 val checkFrameworkDependencies by tasks.registering {
     group = "verification"
-    description = "Fails if a project under amorphic-systems/ depends on a demo, or one demo depends on the other."
+    description = "Fails if a project under amorphic-systems/ depends on a demo, or one demo depends on another."
     val violations = frameworkDependencyViolations
     doLast {
         val found = violations.get()

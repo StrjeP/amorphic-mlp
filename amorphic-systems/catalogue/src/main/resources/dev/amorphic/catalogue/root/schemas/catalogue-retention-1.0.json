@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-retention@1.0",
+  "title": "What a kind of data needs: how long it is kept, how long it must be quick to read, and what it can be rebuilt from",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["keep"],
+  "properties": {
+    "keep": { "$ref": "#/$defs/period", "description": "kept at least this long after the day it is for" },
+    "quick": { "$ref": "#/$defs/period", "description": "quick to read for this long; as long as it is kept, if not said" },
+    "rebuild": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from"],
+      "properties": {
+        "from": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^pkg:dataset/[^@?]+$" } }
+      }
+    }
+  },
+  "$defs": {
+    "period": {
+      "type": "string",
+      "pattern": "^(always|P(?=[0-9])([0-9]+Y)?([0-9]+M)?([0-9]+W)?([0-9]+D)?)$",
+      "description": "an ISO 8601 period in whole days or longer, such as P7Y or P90D, or always"
+    }
+  }
+}

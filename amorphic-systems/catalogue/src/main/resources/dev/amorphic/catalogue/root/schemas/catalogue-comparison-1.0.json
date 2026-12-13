@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-comparison@1.0",
+  "title": "How two answers of a schema are compared: the fields that must be equal, and the one a judge reads, with the shares of agreement with a person, and of unfit answers caught, the judge must show first",
+  "type": "object",
+  "additionalProperties": false,
+  "minProperties": 1,
+  "properties": {
+    "exact": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1, "uniqueItems": true },
+    "judged": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "by", "agree", "catch"],
+      "properties": {
+        "field": { "type": "string", "minLength": 1 },
+        "by": { "type": "string", "pattern": "^pkg:" },
+        "agree": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "catch": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    }
+  }
+}

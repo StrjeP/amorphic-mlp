@@ -1,0 +1,16 @@
+# The governor's rules for the disk. Edited by hand; read each time the governor looks.
+#
+# Each night the bytes used are measured. The governor draws a straight line through the latest measurements and works
+# out the first night that won't fit. It speaks up when that is near enough to matter, with time left to act.
+
+# Speak up when the disk would be full within this many nights.
+act-within: 21
+
+# Keep this much of the disk free, as a percentage. When less will be, though all that the data's owners allow is
+# deleted or moved as it comes of age, ask about what nobody has described, and then buy storage.
+keep-free: 10
+
+# The line is drawn through this many of the latest nights, and not before there are at least this many.
+forecast:
+  nights: 14
+  at-least: 7

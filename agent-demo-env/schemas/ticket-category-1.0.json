@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/ticket-category@1.0",
+  "title": "What a ticket is about",
+  "type": "object",
+  "required": [
+    "category"
+  ],
+  "properties": {
+    "category": {
+      "enum": [
+        "refund",
+        "delivery",
+        "account",
+        "other"
+      ]
+    }
+  }
+}

@@ -1,0 +1,144 @@
+# The agent demo
+
+A third demo, beside the pricing tour and the data pipeline demo, built on the same framework
+(`amorphic-systems/`). The plan, its story and its decisions are in
+[`docs/agent-pipeline-demo-plan.md`](../docs/agent-pipeline-demo-plan.md), and
+[an article](../docs/articles/judging-the-answer.md) explains how the judging works. It is being built: what works so
+far is the pipeline as the shop runs it today, and a count of what it gets wrong.
+
+Hearth & Hollow is an online homeware shop. When a customer writes in, four steps run, each a prompt on a large
+language model: say what the ticket is about, take out the facts, find the clause of the returns policy that applies,
+and draft the reply. The shop, its policy and its customers are invented. The model's answers are real.
+
+**No model is called when you run it, and nothing is spent.** Every answer was recorded beforehand and is kept in
+`recordings/`. Where an answer isn't recorded, the run stops and says so.
+
+## Run it
+
+You need Java 21, `jq` and `curl`. No Docker. From the top of the repository:
+
+```bash
+./agent-demo run
+```
+
+It builds and starts the app (port 8300; `APP_PORT` moves it), then shows a ticket going through the four steps, the
+reply, and what the policy says the answer should be. This one goes wrong:
+
+```bash
+./agent-demo run T-0219
+```
+
+To score the whole pipeline against the tickets with known answers, then list one slice's mistakes:
+
+```bash
+./agent-demo evals
+```
+
+```bash
+./agent-demo evals "refund outside window"
+```
+
+A fix for those mistakes, a new version of the policy step, is waiting in the workshop. To compare it with the published
+one, customer by customer, and see whether the governor holds it:
+
+```bash
+./agent-demo candidates
+```
+
+It says it is waiting, since not every ticket has been recorded with the new version yet.
+
+A version that passes on every ticket is tried on live ones (`tickets/live.yaml`), beside the version that serves.
+Customers still get today's answers. The governor proposes each move, and nothing happens until you approve it:
+
+| Step | Command |
+|---|---|
+| See what the governor proposes | `./agent-demo candidates` |
+| Start the trial | `./agent-demo approve try-policy-1.1` |
+| Let both versions answer the live tickets | `./agent-demo live` |
+| Read a ticket the two decided differently | `./agent-demo live L-002` |
+| Say which answer is right | `./agent-demo live L-002 new` (or `old`, `both`, `neither`) |
+| Publish it, or stop the trial | `./agent-demo approve publish-policy-1.1` or `stop-policy-1.1` |
+| See what was approved, and why | `./agent-demo decisions` |
+
+The live tickets aren't recorded yet, so the trial can't be followed here for now.
+
+`./agent-demo down` stops the app and removes what it wrote.
+
+## What is here
+
+| Path | What it is |
+|---|---|
+| `policy.md` | The shop's returns policy, in numbered clauses |
+| `tickets/eval.yaml` | 275 tickets with their right answers, in six slices |
+| `tickets/live.yaml` | 20 tickets nobody has worked out the answers to, for trying a new version |
+| `prompts/` | The four prompts, and the judge's |
+| `catalogue.yaml`, `schemas/` | The steps, the model they run on, who owns each, and the recipe |
+| `workshop.yaml` | New versions of the steps, not yet published |
+| `instances.yaml` | The prompts that answer, each known by a hash |
+| `recordings/` | What the model answered, one file for each prompt on each model |
+| `scripts/check-tickets.py` | Works every right answer out again from the policy, to catch slips |
+| `judge/` | Recorded replies, and a person's marks on them |
+| `scripts/mark.py` | Asks a person which of those replies they would send |
+| `scripts/record.py` | Asks the model, and records what it says |
+
+## Making more recordings
+
+Only whoever maintains the demo needs this. It calls a real model with your own key, which you set in your own terminal
+(`GROQ_API_KEY`). It picks up where it left off, so it is safe to stop and run again:
+
+```bash
+uv run agent-demo-env/scripts/record.py --slice "partial refund"
+```
+
+To record a new version of one step, beside the other three as they are:
+
+```bash
+uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate policy@1.1
+```
+
+To record the live tickets with the published version, then with the new one, then the judge reading any replies the two
+worded differently:
+
+```bash
+uv run agent-demo-env/scripts/record.py --live
+```
+
+```bash
+uv run agent-demo-env/scripts/record.py --live --candidate policy@1.1
+```
+
+```bash
+uv run agent-demo-env/scripts/record.py --live --candidate policy@1.1 --wording
+```
+
+## Can the judge be trusted?
+
+Decisions and clauses are compared exactly. The wording of a reply needs a judge, which is a model too, so it has to
+earn its trust. A person said which replies they would send, the judge was asked the same under the same rules
+(`prompts/judge@1.1.md`), and the two are compared. The judge is `qwen3.8-27b`, from another maker than the models
+whose replies it reads.
+
+```bash
+./agent-demo judge
+```
+
+It must agree on 9 replies in 10, and catch 8 in 10 of those the person would not send. The first judge agreed on 36 of
+40 but caught only 7 of 9, so it was withdrawn. Version 1.1, told one more rule and given the day count, was tested on
+20 replies neither had seen. It agreed on 18 and caught all 7, which meets the bar with nothing to spare.
+
+Where the judge has read a reply, `./agent-demo run` says what it thought: try `T-0205`, then `T-0313`.
+
+To mark replies yourself, and to record the judge reading them (which needs a key, as above):
+
+```bash
+./agent-demo mark
+```
+
+```bash
+uv run agent-demo-env/scripts/record.py --judge
+```
+
+The first opens a page on your own computer (port 8310), with everything needed to decide beside each reply. Mark the
+replies before looking at what the judge said.
+
+The app reads the recordings when it starts, so run `./agent-demo down` before looking at new ones.

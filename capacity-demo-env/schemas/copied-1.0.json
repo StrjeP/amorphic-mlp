@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/copied@1.0",
+  "title": "A step of a move after the first: the copy it works on",
+  "type": "object",
+  "required": [
+    "copy"
+  ],
+  "properties": {
+    "copy": {
+      "type": "object",
+      "required": [
+        "item",
+        "from",
+        "to",
+        "hash",
+        "approval"
+      ],
+      "properties": {
+        "item": {
+          "type": "string",
+          "pattern": "^pkg:dataset/[^@?]+\\?id=.+$"
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^pkg:location/[^@?]+$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^pkg:location/[^@?]+$"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "approval": {
+          "type": "object",
+          "required": [
+            "proposal",
+            "by"
+          ],
+          "properties": {
+            "proposal": {
+              "type": "string"
+            },
+            "by": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

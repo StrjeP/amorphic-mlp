@@ -1,0 +1,172 @@
+package dev.amorphic.agent.steps;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+import dev.amorphic.access.LocalBinding;
+import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.Instance;
+import dev.amorphic.agent.Policy;
+import dev.amorphic.agent.data.DataSteps;
+import dev.amorphic.composer.CompositionException;
+import dev.amorphic.composer.Recipe;
+import dev.amorphic.composer.Router;
+import dev.amorphic.composer.Run;
+import dev.amorphic.envelope.Aspect;
+import dev.amorphic.envelope.Envelope;
+import dev.amorphic.envelope.InstanceRef;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.UnaryOperator;
+
+/**
+ * The prompts that answer tickets, from {@code instances.yaml}, each hosted by the app and reached by a local binding.
+ * The judge is one too, though no recipe uses it: it reads replies ({@link #ask}).
+ * Beside them run the data team's two steps, which are code ({@link DataSteps}).
+ * Also the composer's router: a step is served by the first instance whose address it matches. There is one routing
+ * generation, since nothing moves yet.
+ */
+public final class SupportSteps implements Router {
+
+    private record Declared(String identity, String realises, String prompt, @JsonProperty("tested-on") Integer testedOn) {}
+
+    private record Instances(List<Declared> instances) {}
+
+    private record Serving(Address address, Router.Leg leg, Integer testedOn) {}
+
+    private static final Address FIRST_JUDGE = Address.parse("pkg:support/judge@1.0");
+
+    private final List<Serving> serving;
+
+    public SupportSteps(Instance self, Path env, Policy policy) {
+        Map<String, Address> replies = Map.of(
+                "classify", Address.parse("pkg:schema/ticket-category@1.0"),
+                "extract", Address.parse("pkg:schema/ticket-facts@1.0"),
+                "policy", Address.parse("pkg:schema/policy-clause@1.0"),
+                "draft", Address.parse("pkg:schema/support-reply@1.0"),
+                "judge", Address.parse("pkg:schema/judge-verdict@1.0"));
+        Set<String> seen = new HashSet<>();
+        List<Serving> all = new ArrayList<>(read(env.resolve("instances.yaml")).stream().map(d -> {
+            Address address = Address.parse(d.realises());
+            Address reply = replies.get(address.name());
+            if (reply == null) {
+                throw new IllegalArgumentException("instances.yaml: " + d.identity() + " realises " + address
+                        + ", which isn't a step of the support pipeline");
+            }
+            if (!seen.add(d.identity())) {
+                throw new IllegalArgumentException("instances.yaml declares " + d.identity() + " twice");
+            }
+            if (!Files.exists(env.resolve(d.prompt()))) {
+                throw new IllegalArgumentException("instances.yaml: " + d.identity() + " has no prompt at " + d.prompt());
+            }
+            UnaryOperator<ObjectNode> sent = switch (address.name()) {
+                case "draft" -> body -> withWords(body, policy);
+                // Judge 1.0 was left to count the days itself.
+                case "judge" -> FIRST_JUDGE.matches(address) ? body -> body.without("days_since_delivery") : UnaryOperator.identity();
+                default -> UnaryOperator.identity();
+            };
+            Prompt prompt = new Prompt(d.identity(),
+                    new Recordings(env.resolve("recordings").resolve(d.identity() + ".jsonl")), reply, sent);
+            InstanceRef who = InstanceRef.of(new Instance(d.identity(), address, self));
+            return new Serving(address, new Router.Leg("serve", address, "local", null, who, false,
+                    new LocalBinding(prompt)), d.testedOn());
+        }).toList());
+        DataSteps.all().forEach((address, handler) -> all.add(new Serving(address, new Router.Leg("serve", address,
+                "local", null, InstanceRef.of(Instance.part(self, address.name(), address)), false,
+                new LocalBinding(handler)), null)));
+        this.serving = List.copyOf(all);
+    }
+
+    private static List<Declared> read(Path file) {
+        try {
+            return new ObjectMapper(new YAMLFactory()).readValue(file.toFile(), Instances.class).instances();
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot read the instances " + file, e);
+        }
+    }
+
+    /** The draft is sent the clause's words, not its number. */
+    private static ObjectNode withWords(ObjectNode body, Policy policy) {
+        JsonNode clause = body.path("clause");
+        body.put("clause", clause.isInt() ? policy.clause(clause.asInt()).orElse(null) : null);
+        return body;
+    }
+
+    /** The addresses running here. */
+    public List<Address> running() {
+        return serving.stream().map(Serving::address).toList();
+    }
+
+    /** Who answers for {@code address}: the instance's identity. */
+    public String instance(Address address) {
+        return serving(address).leg().expected().identity();
+    }
+
+    /** The full address {@code address} is served at. */
+    public Address realises(Address address) {
+        return serving(address).address();
+    }
+
+    /** The round of marked replies that a judge is tested on. */
+    public int testedOn(Address judge) {
+        Integer round = serving(judge).testedOn();
+        if (round == null) {
+            throw new IllegalStateException("instances.yaml doesn't say which replies " + instance(judge) + " is tested on");
+        }
+        return round;
+    }
+
+    /** Asks {@code address} directly, outside any recipe: its answer, or empty if it isn't recorded. */
+    public Optional<JsonNode> ask(Address address, Aspect request) {
+        Router.Leg leg = serving(address).leg();
+        Envelope reply = leg.invoker().invoke(leg.resolved(), Envelope.request(request)).envelope();
+        if (!reply.isError()) {
+            return Optional.of(reply.primary().body());
+        }
+        String reason = reply.errorReason().orElse("");
+        if (reason.startsWith(Prompt.NOT_RECORDED)) {
+            return Optional.empty();
+        }
+        throw new IllegalStateException(address + ": " + reason);
+    }
+
+    private Serving serving(Address address) {
+        return serving.stream().filter(s -> address.matches(s.address())).findFirst()
+                .orElseThrow(() -> new CompositionException("nothing in the app serves " + address));
+    }
+
+    /** Whether {@code run} stopped because an answer it needed isn't recorded, rather than because something broke. */
+    public static boolean notRecorded(Run run) {
+        return run.failed() && run.failure().reason().startsWith(Prompt.NOT_RECORDED);
+    }
+
+    /** The same of a run beside the one that serves, which only says in words what stopped it. */
+    public static boolean notRecorded(Run.RecipeShadow beside) {
+        return !beside.ok() && beside.error().contains("': " + Prompt.NOT_RECORDED);
+    }
+
+    @Override
+    public Routing begin() {
+        return new Routing() {
+            @Override
+            public long generation() {
+                return 1;
+            }
+
+            @Override
+            public Route route(Recipe.Step step) {
+                return Route.of(serving(step.capability()).leg());
+            }
+        };
+    }
+}

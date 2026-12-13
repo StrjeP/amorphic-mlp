@@ -1,0 +1,160 @@
+# The capacity demo's catalogue (spec 05): the nightly sales report, the steps that make it, and where it lands.
+#
+# A log of changes: add a change at the end, never edit or remove an earlier one. See
+# amorphic-demo-env/catalogue.yaml for what each sort of entry and aspect means.
+changes:
+  - policy: { accept-undeclared: false }
+
+  - entry: pkg:schema/night@1.0
+    content: { file: schemas/night-1.0.json }
+  - entry: pkg:schema/orders@1.0
+    content: { file: schemas/orders-1.0.json }
+  - entry: pkg:schema/daily-sales-report@1.0
+    content: { file: schemas/daily-sales-report-1.0.json }
+
+  - entry: pkg:capacity/land-orders
+    about: { kind: capability, description: "Keeps the night's order files, as the shops sent them." }
+  - entry: pkg:capacity/land-orders@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:capacity/gather-orders
+    about: { kind: capability, description: "Puts the shops' files together in one, a working copy." }
+  - entry: pkg:capacity/gather-orders@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:capacity/remove-duplicates
+    about: { kind: capability, description: "Removes orders sent twice, leaving a working copy." }
+  - entry: pkg:capacity/remove-duplicates@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:capacity/add-regions
+    about: { kind: capability, description: "Adds each customer's region to their orders, leaving a working copy." }
+  - entry: pkg:capacity/add-regions@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:capacity/sum-by-region
+    about: { kind: capability, description: "Sums the night's sales by region: the report." }
+  - entry: pkg:capacity/sum-by-region@1.0?lang=java
+    placement: { locations: [local] }
+
+  - entry: pkg:location/sales-report
+    about: { description: "The daily sales report, read each morning.", owner: reporting, environments: [live] }
+
+  # The report, each morning by 07:00. A morning without one is a breach: absence is a state, not an error message.
+  - entry: pkg:outcome/daily-sales-report@1.0
+    about: { description: "The night's sales by region." }
+    delivers: { location: pkg:location/sales-report }
+    expectation:
+      quality: [deduplicated]
+      deadline: { chase: "06:00", give-up: "07:00" }
+      happy: [deliver]
+      unhappy: [tell-owners]
+    recipe:
+      input: pkg:schema/night@1.0
+      steps:
+        - name: land
+          capability: pkg:capacity/land-orders
+          schema: pkg:schema/night@1.0
+          with: { night: input.night }
+        - name: gather
+          capability: pkg:capacity/gather-orders
+          schema: pkg:schema/orders@1.0
+          with: { orders: land.orders, night: input.night }
+        - name: remove-duplicates
+          capability: pkg:capacity/remove-duplicates
+          schema: pkg:schema/orders@1.0
+          with: { orders: gather.orders, night: input.night }
+        - name: add-regions
+          capability: pkg:capacity/add-regions
+          schema: pkg:schema/orders@1.0
+          with: { orders: remove-duplicates.orders, night: input.night }
+        - name: sum
+          capability: pkg:capacity/sum-by-region
+          schema: pkg:schema/orders@1.0
+          with: { orders: add-regions.orders, night: input.night }
+
+  # The disk everything above is written to. The governor measures how much of it is used each night.
+  - entry: pkg:location/disk
+    about: { description: "The disk: the shops' orders, the working copies, the reports, and whatever else is on it.", environments: [live] }
+
+  # What each kind of data needs (slice 2), said by its owner: how long it is kept, how long it must be quick to read,
+  # and whether it can be made again. A folder on the disk is a kind of data. One of them has no entry here.
+  - entry: pkg:dataset/orders
+    about: { description: "The shops' orders, as they were sent.", owner: intake }
+    retention: { keep: P7Y, quick: P90D }
+  - entry: pkg:dataset/working-copies
+    about: { description: "Copies made on the way to the report.", owner: reporting }
+    retention: { keep: P7D, rebuild: { from: [pkg:dataset/orders] } }
+  - entry: pkg:dataset/daily-sales-report
+    about: { description: "The reports themselves.", owner: reporting }
+    retention: { keep: always }
+
+  # What the report's runs read (slice 3): a night's orders and working copies, on that night only. Anything else that
+  # reads the data must say so too, since what nobody declares can't be checked before something is deleted.
+  - entry: pkg:outcome/daily-sales-report@1.0
+    reads:
+      datasets:
+        - { dataset: pkg:dataset/orders, for: P1D }
+        - { dataset: pkg:dataset/working-copies, for: P1D }
+
+  # The storage there is (slice 4): how much it holds in bytes, how long a reader waits for each file, and what a
+  # megabyte costs each month. The prices are invented.
+  - entry: pkg:location/disk
+    storage: { size: 40000000, delay: PT0S, price: { amount: 0.10, currency: GBP } }
+  - entry: pkg:location/slower-storage
+    about: { description: "Slower, cheaper storage, for data that must be kept and needn't be quick to read.", environments: [live] }
+    storage: { size: 1000000000, delay: PT0.2S, price: { amount: 0.01, currency: GBP } }
+
+  # Moving one item, in four steps. Each contract says what must be true first, so the order isn't written anywhere: the
+  # planner works it out, and no plan can remove an original before its copy is checked and its name shows the copy,
+  # or move anything that nobody approved.
+  - entry: pkg:schema/item@1.0
+    content: { file: schemas/item-1.0.json }
+  - entry: pkg:schema/place@1.0
+    content: { file: schemas/place-1.0.json }
+  - entry: pkg:schema/approval@1.0
+    content: { file: schemas/approval-1.0.json }
+  - entry: pkg:schema/item-copy@1.0
+    content: { file: schemas/item-copy-1.0.json }
+  - entry: pkg:schema/item-moved@1.0
+    content: { file: schemas/item-moved-1.0.json }
+  - entry: pkg:schema/move@1.0
+    content: { file: schemas/move-1.0.json }
+  - entry: pkg:schema/copied@1.0
+    content: { file: schemas/copied-1.0.json }
+  - entry: pkg:schema/moved@1.0
+    content: { file: schemas/moved-1.0.json }
+  - entry: pkg:capacity/copy-item
+    about: { kind: capability, description: "Copies one item of data to another place, and notes the original's hash." }
+  - entry: pkg:capacity/copy-item@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/move@1.0
+      requires: { item: pkg:schema/item@1.0, to: pkg:schema/place@1.0, approval: pkg:schema/approval@1.0 }
+      ensures: { copy: pkg:schema/item-copy@1.0 }
+  - entry: pkg:capacity/check-copy
+    about: { kind: capability, description: "Compares a copy's hash with its original's, and stops the move if they differ." }
+  - entry: pkg:capacity/check-copy@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/copied@1.0
+      kind: update
+      requires: { copy: pkg:schema/item-copy@1.0 }
+      ensures: { copy: pkg:schema/item-copy@1.0 is checked }
+  - entry: pkg:capacity/point-name
+    about: { kind: capability, description: "Points the item's name at the copy, so whoever asks for it is given the copy." }
+  - entry: pkg:capacity/point-name@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/copied@1.0
+      kind: update
+      requires: { copy: pkg:schema/item-copy@1.0 is checked }
+      ensures: { copy: pkg:schema/item-copy@1.0 is named }
+  - entry: pkg:capacity/remove-original
+    about: { kind: capability, description: "Removes the original, once the item's name shows a checked copy." }
+  - entry: pkg:capacity/remove-original@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/copied@1.0
+      requires: { copy: "pkg:schema/item-copy@1.0 is checked, named" }
+      ensures: { moved: pkg:schema/item-moved@1.0 }
+
+  # More of the disk can be bought, 10 MB at a time (slice 5).
+  - entry: pkg:location/disk
+    storage: { size: 40000000, step: 10000000, delay: PT0S, price: { amount: 0.10, currency: GBP } }

@@ -64,6 +64,32 @@ class PlanRecipeTest {
     }
 
     @Test
+    void aStepWaitsForTheUpdatesAndChecksThePlanPutBeforeIt() {
+        Address ask = Address.parse("pkg:schema/pan-request@1.0");
+        Clause pan = Clause.parse("pkg:schema/pan@1.0");
+        Clause clean = Clause.parse("pkg:schema/pan@1.0 is clean");
+        Clause hot = Clause.parse("pkg:schema/pan@1.0 is hot");
+        Clause egg = Clause.parse("pkg:schema/egg@1.0");
+        List<Action> actions = List.of(
+                Action.of("pkg:amorphic/wash@1.0", new Contract(ask, Map.of("pan", pan), Map.of("pan", clean),
+                        Contract.Kind.UPDATE, Map.of())),
+                Action.of("pkg:amorphic/heat@1.0", new Contract(ask, Map.of("pan", clean), Map.of("pan", hot),
+                        Contract.Kind.UPDATE, Map.of())),
+                Action.of("pkg:amorphic/fry@1.0", new Contract(ask,
+                        Map.of("pan", Clause.parse("pkg:schema/pan@1.0 is clean, hot")), Map.of("egg", egg))));
+        Problem problem = new Problem("egg", Map.of("pan", pan), Set.of(egg), actions,
+                Set.copyOf(actions.stream().map(Action::address).toList()), "test");
+        Plan plan = ((PlanResult.Found) Planner.plan(problem)).plan();
+
+        Recipe recipe = PlanRecipe.of(OUTCOME, INGREDIENTS, "An egg.", problem, plan);
+
+        assertThat(recipe.step("wash").with()).isEqualTo(Map.of("pan", "input.pan"));
+        assertThat(recipe.step("heat").with()).isEqualTo(Map.of("pan", "wash.pan"));
+        assertThat(recipe.step("fry").with()).isEqualTo(Map.of("pan", "heat.pan"));
+        assertThat(recipe.waves()).containsExactly(List.of("wash"), List.of("heat"), List.of("fry"));
+    }
+
+    @Test
     void aResultFromTheLastStepIsNotGathered() {
         assertThat(recipeFor("bread.yaml").result()).isNull();
     }

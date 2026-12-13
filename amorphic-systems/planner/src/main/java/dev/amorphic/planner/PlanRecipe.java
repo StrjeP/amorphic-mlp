@@ -4,6 +4,7 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Visibility;
 import dev.amorphic.composer.Recipe;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,10 @@ import java.util.Map;
  * a field of the input ({@code input.flour}) or of an earlier step's reply ({@code prove.dough}). Unless the planner
  * chose otherwise, that is the latest dataset that satisfies the field, so a step gets the most worked-on value
  * (proved dough rather than the dough it was proved from).
+ *
+ * <p>A check or an update passes its dataset through, so every step after it that uses the same dataset takes it from
+ * there ({@code wash.pan} rather than {@code input.pan}). Otherwise nothing in the recipe would make the later step
+ * wait, and it could run beside the very check the plan put before it.
  *
  * <p>A recipe's result is its last step's output when the last step ensures every want. Otherwise the result is
  * gathered ({@link Recipe.Result}): one field per want, taken from the latest dataset that holds it, under the schema
@@ -51,9 +56,22 @@ public final class PlanRecipe {
         // dataset the plan gives it, named as a recipe names it (input.<field> or <step>.<field>).
         List<String> names = plan.names();
         List<Recipe.Step> steps = new ArrayList<>();
+        // Where each dataset was last handed on by a step that passes it through, once one has.
+        Map<String, String> handedOn = new HashMap<>();
+        Datasets named = plan.held();
         for (int i = 0; i < plan.steps().size(); i++) {
             Action action = plan.steps().get(i);
-            Map<String, String> with = new LinkedHashMap<>(new java.util.TreeMap<>(plan.with().get(i)));
+            Map<String, String> with = new LinkedHashMap<>();
+            new java.util.TreeMap<>(plan.with().get(i)).forEach((field, source) -> {
+                String dataset = named.resolve(source);
+                with.put(field, handedOn.getOrDefault(dataset, dataset));
+            });
+            if (action.contract().passesThrough()) {
+                String step = names.get(i);
+                Map<String, String> given = plan.with().get(i);
+                action.contract().ensures().keySet()
+                        .forEach(field -> handedOn.put(named.resolve(given.get(field)), step + "." + field));
+            }
             // Ask for the major: every version in it keeps the contract, so the routing may serve, shadow or canary
             // any of them. The plan's own choice is kept as planned, so serving another is seen as a departure.
             Address major = action.address().at(action.major() + ".*");
@@ -78,7 +96,8 @@ public final class PlanRecipe {
                     .toList()) {
                 String source = held.candidates(want).get(0);
                 String field = source.substring(source.indexOf('.') + 1);
-                gather.put(gather.containsKey(field) ? source.replace('.', '-') : field, source);
+                gather.put(gather.containsKey(field) ? source.replace('.', '-') : field,
+                        handedOn.getOrDefault(source, source));
             }
             result = new Recipe.Result(Address.of("schema", outcome.name() + "-result").at("1.0"), gather);
         }

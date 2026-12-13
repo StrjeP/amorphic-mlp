@@ -6,8 +6,8 @@ The code as described in [The Governor](docs/articles/the-governor.md) article i
 
 ## Run a demo
 
-Amorphic systems are built to change shape safely. There are three demos, each adding a capability to the one
-before: two you can run, and a third planned. These will keep growing, towards the full system, its tooling, and how
+Amorphic systems are built to change shape safely. There are four demos, each adding a capability to the one
+before: two are finished, and two are being built. These will keep growing, towards the full system, its tooling, and how
 others extend it.
 
 **Moving the work: the foundation.** A pricing capability moves from a Python service to a Java service and then into
@@ -29,11 +29,23 @@ minutes for the tour; needs Java 21, jq and python3):
 ./pipeline-demo tour
 ```
 
-**Judging the answer: the system adds what is missing.** Planned. The steps are prompts on language models, so two
+**Judging the answer: the system adds what is missing.** Being built. The steps are prompts on language models, so two
 good answers are rarely the same text and each must be judged, and when the evidence shows the shape is unsafe the system proposes
 a new safeguard the pipeline never had, found in the catalogue or, where none exists, raised as a demand and built to
-order by a coding agent. It runs on recorded responses, so nobody spends tokens. Its plan is
-[docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md); `./agent-demo` points to it for now.
+order by a coding agent. It runs on recorded responses, so nobody spends tokens. Read
+[how the judging works](docs/articles/judging-the-answer.md). Its plan is
+[docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md). So far, `./agent-demo run` answers a ticket
+and `./agent-demo evals` scores the pipeline as it is ([README](agent-demo-env/README.md)).
+
+**Making room: the system sees a shortage coming.** A nightly report runs on a disk that slowly fills. The system names
+the night it runs out, three weeks ahead, and makes room with the cheapest thing the data's own specification allows:
+delete, move to cheaper storage, ask the owner, and buy more last. Storage is finished; memory is still to come. Follow
+[its guide](docs/capacity-guide.md), or read [its plan](docs/capacity-demo-plan.md) (about five minutes for the tour;
+needs Java 21, curl and jq):
+
+```bash
+./capacity-demo tour
+```
 
 Each launcher runs its demo's own script (`pipeline-demo-env/demo`, `amorphic-demo-env/demo`), so any command
 works from the root as well: `./pipeline-demo help` lists them, and `./pipeline-demo down` stops the demo and
@@ -54,6 +66,7 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 
 - [What this demo shows](docs/articles/what-this-demo-shows.md): the isomorphic, polymorphic and amorphic framing, with a storyboard of every step.
 - [Reshaping the pipeline](docs/articles/reshaping-the-pipeline.md): what the data pipeline demo shows, panel by panel: the planner proposes the shape, and evidence and the teams who own the work earn it.
+- [Judging the answer](docs/articles/judging-the-answer.md): how evidence works when the steps are prompts: customers lost and gained, and when a loss is more than bad luck. The demo is still being built.
 - [The Governor: Letting Evidence Reshape a System](docs/articles/the-governor.md): the wider argument the demo is a first step towards.
 
 ## Layout
@@ -64,6 +77,9 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 | `pricing-calc-java/pricing-calc-core/` | Plain-Java library (1.0 has the planted HALF_UP bug, 1.1 has the fix and a regression test) | Java 21, Gradle |
 | `pricing-calc-java/pricing-calc-service/` | Spring Boot REST wrapper over core | Java 21, Gradle |
 | `amorphic-demo-app/` | Calling app: asks the composer for outcomes (`/quote`, `/accounts/{account}/value`); routing with shadow and canary, `/evidence`, the inventory, governor and planner endpoints | Java 21, Spring Boot 3, Gradle |
+| `agent-demo-app/` | The agent demo's app: a support pipeline of four prompts on a language model, answering from recordings (`agent-demo-env/` holds its catalogue, policy, tickets, prompts and recordings) | Java 21, Spring Boot 3, Gradle |
+| `amorphic-systems/measure/` | Measurements of what a system runs on, kept over time, and a straight-line forecast of when one passes a limit (the capacity demo) | Java 21, Gradle |
+| `capacity-demo-app/` | The capacity demo's app: a nightly sales report and the disk it fills (`capacity-demo-env/` holds its catalogue and commands) | Java 21, Spring Boot 3, Gradle |
 | `amorphic-systems/addressing/` | Consistent addressing (spec 01): addresses, versions and ranges, instances, and the resolver (walking-skeleton slice 1) | Java 21, Gradle |
 | `amorphic-systems/envelope/` | The envelope (spec 02): a header plus self-describing aspects, and its JSON form (walking-skeleton slice 2) | Java 21, Gradle |
 | `amorphic-systems/access/` | Uniform access (spec 02): one `invoke(address, envelope)`, with local, remote and adapter bindings (walking-skeleton slice 2) | Java 21, Gradle |

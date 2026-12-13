@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/night@1.0",
+  "title": "Which night's data to work on",
+  "type": "object",
+  "required": ["night"],
+  "properties": {
+    "night": { "type": "string", "format": "date" }
+  }
+}
