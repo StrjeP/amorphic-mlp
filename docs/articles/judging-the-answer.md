@@ -43,7 +43,7 @@ One of them wanted to return a steamer basket, and wrote that this was day 29, s
 
 Each step's answer is recorded along with the exact prompt that gave it, so a wrong reply can be traced back to the step where it went wrong.
 
-All 27 wrong answers have the same beginning. The policy step was asked which clause applied, and it answered that none did. Its prompt never says what to do when a return comes too late, and the model seems to have read "the customer does not qualify under this clause" as "this clause does not apply". The draft step was then left without a rule to follow, and it improvised. Whenever the policy step did name the right clause, the decision was right.
+All 27 wrong answers pass through the same point. The policy step was asked which clause applied, and it answered that none did. Its prompt never says what to do when a return comes too late, and the model seems to have read "the customer does not qualify under this clause" as "this clause does not apply". The draft step was then left without a rule to follow, and it improvised. Whenever the policy step did name the right clause, the decision was right.
 
 The obvious place to look is the reply, since that is what the customer sees, but the prompt that needs attention is one step earlier.
 
@@ -58,7 +58,11 @@ Comparing two scores is not enough, because a better total can hide harm to part
 
 Tickets that both versions get right, or both get wrong, say nothing about which is better, so they are left out. Tickets a version answers differently on different occasions are set aside and reported, as they could fall on either side by luck.
 
-The smaller of the two models recorded shows why this matters. Given the same late refunds and the same four prompts, it scores better than the larger one, with 22 right against 17. Counted customer by customer, it gains 10 and loses 5. Those 5 customers are answered correctly today and would not be tomorrow: one would be promised a refund that is not owed, and two would be sent free replacements.
+The new prompt has now been tried on all 45 of the late refunds, and it answers 40 of them correctly, against 17 today. It gains 22 customers and loses none, and 1 is set aside as unsteady. All 11 customers whose tickets were decided as a refund or a replacement they were not owed are now refused, as the policy says they should be.
+
+Five are still answered wrongly, as they are today. Three are refused, as they should be, with the wrong clause named or none at all. The other two went wrong before the policy step was reached: the classify step took a request for money back to be a question about delivery, and the policy step, told the same, found no clause to apply. One of those two customers is still told that a hall table can be returned for a full refund, a month after it arrived.
+
+The smaller of the two models recorded shows why people have to be counted as well as scores. Given the same late refunds and the same four prompts, it scores better than the larger one, with 22 right against 17. Counted customer by customer, it gains 10 and loses 5. Those 5 customers are answered correctly today and would not be tomorrow: one would be promised a refund that is not owed, and two would be sent free replacements.
 
 ## When is a loss more than bad luck?
 
@@ -93,8 +97,8 @@ The first is the customer with the steamer basket. The second lists every mistak
 ## What it does not show yet
 
 - Only two kinds of ticket are recorded. Partial refunds do much better than late ones, with 27 of 30 right. How the pipeline does on the other four is not known.
-- The new policy prompt has been tried on 11 of the late refunds so far. It has gained 6 customers and lost none, with 1 set aside as unsteady. Whether it goes too far will show in the partial refunds, which it has not met yet.
-- Nothing judges the wording of a reply yet, only the decision and the clause, and that leaves a gap. Of the 30 replies about partial refunds, 10 from the larger model and 5 from the smaller quote an amount in dollars or euros, from a shop that sells in pounds. Every one of them counts as right today.
+- The new policy prompt has been tried on the late refunds only, which are the tickets it was written to fix. Whether it goes too far will show in the partial refunds, which it has not met yet, and the governor keeps it waiting until all 275 tickets have been compared.
+- The score counts only the decision and the clause, and that leaves a gap. A second model now reads the wording of replies whose decision is right, and its verdicts are shown, but they do not yet change the score or hold a new version back. Of the 30 replies about partial refunds, 10 from the larger model and 5 from the smaller quote an amount in dollars or euros, from a shop that sells in pounds. Every one of them counts as right today.
 - The 275 tickets are invented, and their right answers were worked out from the policy, then checked by a script that applies the same rules. Real customers will write things that nobody thought of, which is why a new version will also have to run beside the published one on live tickets before it can replace it.
 
 ## Where it leads
