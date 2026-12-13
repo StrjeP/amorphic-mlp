@@ -68,3 +68,7 @@ changes:
           capability: pkg:capacity/sum-by-region
           schema: pkg:schema/orders@1.0
           with: { orders: add-regions.orders, night: input.night }
+
+  # The disk everything above is written to. The governor measures how much of it is used each night.
+  - entry: pkg:location/disk
+    about: { description: "The disk: the shops' orders, the working copies, the reports, and whatever else is on it.", environments: [live] }

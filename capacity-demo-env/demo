@@ -29,6 +29,10 @@ ask() {
 JQ_WORDS='
 def mb: (. / 100000 | round) as $t | "\($t / 10 | floor).\($t % 10) MB";
 def day: strptime("%Y-%m-%d") | strftime("%a %d %b %Y");
+def next: strptime("%Y-%m-%d") | mktime + 86400 | strftime("%a %d %b %Y");
+def name: capture("/(?<n>[^@]+)@").n | gsub("-"; " ");
+def nights: if . == 1 then "1 night" else "\(.) nights" end;
+def bar(size; mark): (. * 40 / size | floor) as $n | if $n > 0 then mark * $n else "" end;
 '
 
 cmd_up() {
@@ -77,6 +81,7 @@ cmd_run() {
     echo "Why: $(jq -r '.[0].failure' <<<"$out")"
   fi
   show_disk
+  show_governor
 }
 
 # Runs every night up to a date, and says which mornings had no report.
@@ -97,6 +102,7 @@ cmd_until() {
         ($bad | map(select(.failure | startswith("step \u0027land\u0027"))) | length | select(. > 0)
           | "On \(.) of those nights there was no room even to keep the shops\u0027 orders.") end' <<<"$out"
   show_disk
+  show_governor
 }
 
 show_disk() {
@@ -113,6 +119,48 @@ cmd_disk() {
   need jq
   app_up || cmd_up
   show_disk
+  show_governor
+}
+
+# What the governor says, in a few lines. Nothing before the first night.
+show_governor() {
+  local out
+  out="$(curl -sS "$APP_URL/forecast")" || die "the app didn't answer"
+  jq -e 'has("now")' <<<"$out" >/dev/null || return 0
+  say "The governor"
+  jq -r "$JQ_WORDS"'.since as $since | .said as $said | .now
+    | if .state == "TOO_SOON" then "Too few nights measured to say where the disk is heading."
+      elif .state == "FULL" then
+        (if $said then "The disk is full. The first warning came after the night of \($since | day), and named \($said | day)."
+         else "The disk is full, and there were too few nights to see it coming." end),
+        (.hurts[] | "What that stops: the \(.outcome | name), due by \(.due) each morning.")
+      elif .state == "FINE" then
+        (if .fullOn then "Nothing to do yet. At this rate the disk is full on the night of \(.fullOn | day), \(.nights | nights) away."
+         else "Nothing to do. The disk isn\u0027t filling." end)
+      else
+        "The disk will be full on the night of \(.fullOn | day), \(.nights | nights) away.",
+        (.fullOn as $on | .hurts[] | "What that stops: the \(.outcome | name), due by \(.due) on \($on | next)."),
+        "What this rests on: the last \(.over) nights, which took \(.perNight / 1000 | round) KB each."
+      end' <<<"$out"
+}
+
+# How full the disk has been, week by week, and where the line goes from here.
+cmd_forecast() {
+  need jq
+  local out
+  app_up || cmd_up
+  out="$(ask "$APP_URL/forecast")"
+  say "The disk, week by week: # measured, - forecast"
+  echo
+  jq -r "$JQ_WORDS"'.now.size as $size
+    | (.measured | [to_entries[] | select((.key + 1) % 7 == 0) | .value] + [.[-1]] | unique_by(.night)[]
+        | [(.night | day), (.used | mb), "|" + (.used | bar($size; "#"))]),
+      (.ahead | select(length > 0) | [to_entries[] | select((.key + 1) % 7 == 0) | .value] + [.[-1]] | unique_by(.night)[]
+        | [(.night | day), (.used | mb), "|" + (.used | [., $size] | min | bar($size; "-"))
+            + (if .used > $size then "  full" else "" end)])
+    | @tsv' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  jq -r "$JQ_WORDS"'"", "The disk holds \(.now.size | mb), the full width."' <<<"$out"
+  show_governor
 }
 
 # Stops the app this run started, and removes what it wrote.
@@ -136,11 +184,12 @@ usage: $DEMO_NAME <command>
 
 Making room: every night the shops' orders arrive and a sales report is made by morning, and the disk slowly fills.
 The shops and their orders are invented, and the nights are simulated, so months take seconds. The files are real,
-on a disk of 40 MB, small on purpose.
+on a disk of 40 MB, small on purpose. The governor measures the disk each night and says when it will run out.
 
   run             run the next night, and show its report and the disk (the first is 2026-10-01)
   until <night>   run every night up to this one, such as 2026-12-05
-  disk            how full the disk is, and with what
+  disk            how full the disk is, and with what, and what the governor says
+  forecast        how the disk has filled, week by week, and where it is heading
   up              start the app (the others start it when needed)
   down            stop it and remove what it wrote, to start again from the first night
 TEXT
@@ -153,6 +202,7 @@ case "$cmd" in
   run)   cmd_run ;;
   until) cmd_until "$@" ;;
   disk)  cmd_disk ;;
+  forecast) cmd_forecast ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;
   *) usage; exit 1 ;;

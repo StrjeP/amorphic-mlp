@@ -32,8 +32,11 @@ public final class Disk {
 
     /** A write that didn't fit. Nothing of it was written. */
     public static final class Full extends RuntimeException {
+        /** How its message starts, wherever it is quoted. */
+        static final String SAYS = "the disk is full";
+
         Full(String ref, long needed, long free) {
-            super("the disk is full: " + ref + " needs " + kb(needed) + " and " + kb(free) + " is free");
+            super(SAYS + ": " + ref + " needs " + kb(needed) + " and " + kb(free) + " is free");
         }
     }
 

@@ -45,12 +45,15 @@ public final class Nights {
     private final Disk disk;
     private final DeliveryLog deliveries;
     private final Lines<Night> nights;
+    private final Governor governor;
 
-    Nights(Composer composer, Supplier<CatalogueCopy> catalogue, Disk disk, DeliveryLog deliveries, Path records) {
+    Nights(Composer composer, Supplier<CatalogueCopy> catalogue, Disk disk, DeliveryLog deliveries, Governor governor,
+            Path records) {
         this.composer = composer;
         this.catalogue = catalogue;
         this.disk = disk;
         this.deliveries = deliveries;
+        this.governor = governor;
         this.nights = new Lines<>(records.resolve("nights.jsonl"), Night.class);
     }
 
@@ -73,6 +76,11 @@ public final class Nights {
 
         public boolean met() {
             return Expectation.State.MET.name().equalsIgnoreCase(verdict);
+        }
+
+        /** Whether the disk refused a write. */
+        boolean diskFull() {
+            return failure != null && failure.contains(Disk.Full.SAYS);
         }
     }
 
@@ -108,6 +116,7 @@ public final class Nights {
                 run.failure() == null ? null : "step '" + run.failure().step() + "': " + run.failure().reason(),
                 disk.usage().used());
         nights.add(done);
+        governor.after(done);
         return done;
     }
 

@@ -17,6 +17,9 @@ dependencies {
     implementation(project(":catalogue"))
     implementation(project(":delivery"))
     implementation(project(":expectation"))
+    implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
+    // The disk measured each night, and the line drawn forward (slice 1).
+    implementation(project(":measure"))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
 

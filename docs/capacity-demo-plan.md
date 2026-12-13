@@ -1,6 +1,6 @@
 # Capacity Demo: Plan
 
-**Status: building.** Planned and slice 0 built, 13 December 2026. The decisions the user has made are marked; the rest are suggestions.
+**Status: building.** Planned, and slices 0 and 1 built, 13 December 2026. The decisions the user has made are marked; the rest are suggestions.
 
 A fourth demo in this repo, after the pricing tour, the data pipeline demo and the agent demo. Its working name is **Making room**. In the series: *Moving the work* changes shapes safely, *Reshaping the pipeline* proposes the shape, *Judging the answer* adds what the shape lacks, and this one notices that the system is running out of something and makes room before anyone is hurt.
 
@@ -158,7 +158,7 @@ The user confirmed three of the suggestions below the same day: the approvals (5
 | Data with an address, a hash and a place | `Dataset` in `:delivery`, for delivered reports. Its place is written once, so moving is new |
 | Kinds of data in the catalogue | Missing. `pkg:dataset/<name>` would be read as a capability today: it needs a `DATASET` sort and a definition beside the location's |
 | Storage in the catalogue | Locations exist (`pkg:location/<name>`). Size, speed and price are a new aspect on them |
-| Measurements over time, and a forecast | Missing |
+| Measurements over time, and a forecast | Built in slice 1: `:measure` (`amorphic-systems/measure`) |
 | Uses and reservations | Missing. The pipeline demo works out which staging locations are unused, in its own code |
 | Choosing and proposing | Each demo's governor has its own rules; proposals, approvals and recorded decisions are a pattern to follow |
 | Planning a change to the system | Sketched in `docs/planner-plan.md`, not built. The order of a move suits it well: removing the original **requires** `copy is checked` and `address is moved` |
@@ -206,4 +206,5 @@ Each has a suggestion, and can wait for its slice.
 | Slice | State |
 |---|---|
 | 0 | Built 13 December 2026: `capacity-demo-app/` (port 8400) and `capacity-demo-env/`, with `./capacity-demo run`, `until <night>`, `disk` and `down`. Five steps make the report from the demo's own catalogue, leaving three working copies a night; `Disk` is a folder that refuses a write that doesn't fit; each night is judged by the outcome's expectation (by 07:00). Left alone, the report arrives for 84 nights and fails on 24 December |
-| 1 to 7 | Not started |
+| 1 | Built 13 December 2026: `:measure` (`Measurement`, an append-only `MeasurementLog`, and `Forecast`, a straight line sloped by the latest measurements and drawn on from the last; tested on a water butt). The demo's `Governor` measures the disk after each night and reads its rules from `governor-rules.yaml` (act within 21 nights; a line through 14, and not before 7). It names the first night that won't fit, the outcome that stops, and what that rests on, and keeps what it said each night. `./capacity-demo forecast` draws it. It first warns after 3 December, and names 24 December on every one of the 21 nights from then. The sample orders are steady, so this shows the forecast working and is no test of it on uneven data; the jump in January is that |
+| 2 to 7 | Not started |

@@ -17,10 +17,12 @@ class NightController {
 
     private final Nights nights;
     private final Disk disk;
+    private final Governor governor;
 
-    NightController(Nights nights, Disk disk) {
+    NightController(Nights nights, Disk disk, Governor governor) {
         this.nights = nights;
         this.disk = disk;
+        this.governor = governor;
     }
 
     /** Runs the next night, or every night up to {@code until}. */
@@ -37,6 +39,12 @@ class NightController {
     @GetMapping("/disk")
     Disk.Usage disk() {
         return disk.usage();
+    }
+
+    /** What the governor says now: where the disk is heading, since when it has said so, and the line it draws. */
+    @GetMapping("/forecast")
+    Governor.Says forecast() {
+        return governor.says().orElseThrow(() -> new IllegalStateException("no night has run yet, so nothing is measured"));
     }
 
     @ExceptionHandler(DateTimeParseException.class)

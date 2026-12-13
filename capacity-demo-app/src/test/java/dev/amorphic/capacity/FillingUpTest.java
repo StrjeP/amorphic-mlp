@@ -23,12 +23,14 @@ class FillingUpTest {
     private final FileCatalogue catalogue = new CapacityConfig().catalogue(Path.of(System.getProperty("capacity.env")));
 
     private Disk disk;
+    private Governor governor;
 
     private Nights nights(long size) {
         disk = new CapacityConfig().disk(records, size);
         Instance self = new CapacityConfig().self("test-app");
         Composer composer = new CapacityConfig().composer(catalogue, disk, self, Runnable::run, records);
-        return new CapacityConfig().nights(composer, catalogue, disk, records);
+        governor = new CapacityConfig().governor(disk, catalogue, Path.of(System.getProperty("capacity.env")), records);
+        return new CapacityConfig().nights(composer, catalogue, disk, governor, records);
     }
 
     @org.junit.jupiter.api.AfterEach
@@ -78,6 +80,47 @@ class FillingUpTest {
 
         LocalDate failed = ran.stream().filter(n -> !n.met()).findFirst().orElseThrow().night();
         assertThat(failed).isBetween("2026-12-24", "2026-12-29");
+    }
+
+    @Test
+    void theGovernorNamesTheNightThreeWeeksAheadAndIsRightToWithinADay() {
+        List<Nights.Night> ran = nights(40_000_000).until(LocalDate.of(2026, 12, 31));
+
+        LocalDate failed = ran.stream().filter(n -> !n.met()).findFirst().orElseThrow().night();
+        List<Governor.Outlook> warned = governor.outlooks().stream()
+                .filter(o -> o.state() == Governor.State.FILLING).toList();
+        assertThat(warned.get(0).nights()).isEqualTo(21);
+        assertThat(warned.get(0).night()).isBetween(failed.minusDays(22), failed.minusDays(20));
+        assertThat(warned).allSatisfy(o -> assertThat(o.fullOn()).isBetween(failed.minusDays(1), failed.plusDays(1)));
+        assertThat(warned.get(0).hurts()).singleElement().satisfies(h -> {
+            assertThat(h.outcome()).isEqualTo("pkg:outcome/daily-sales-report@1.0");
+            assertThat(h.due()).isEqualTo("07:00");
+        });
+        assertThat(governor.outlooks()).filteredOn(o -> o.night().isBefore(warned.get(0).night()))
+                .allSatisfy(o -> assertThat(o.state()).isIn(Governor.State.TOO_SOON, Governor.State.FINE));
+    }
+
+    @Test
+    void theGovernorSaysWhenItIsTooSoonToTellAndWhenTheDiskIsAlreadyFull() {
+        Nights nights = nights(8_000_000);
+        assertThat(governor.says()).isEmpty();
+
+        nights.until(LocalDate.of(2026, 10, 6));
+        assertThat(governor.says().orElseThrow().now().state()).isEqualTo(Governor.State.TOO_SOON);
+        assertThat(governor.says().orElseThrow().ahead()).isEmpty();
+
+        nights.run();
+        Governor.Says filling = governor.says().orElseThrow();
+        assertThat(filling.now().state()).isEqualTo(Governor.State.FILLING);
+        assertThat(filling.since()).isEqualTo(filling.now().night());
+
+        Nights.Night full = nights.run();
+        Governor.Says says = governor.says().orElseThrow();
+        assertThat(full.met()).isFalse();
+        assertThat(full.night()).isEqualTo(filling.now().fullOn());
+        assertThat(says.now().state()).isEqualTo(Governor.State.FULL);
+        assertThat(says.since()).isEqualTo(filling.now().night()); // it had been saying so since the night before
+        assertThat(says.said()).isEqualTo(full.night());
     }
 
     @Test

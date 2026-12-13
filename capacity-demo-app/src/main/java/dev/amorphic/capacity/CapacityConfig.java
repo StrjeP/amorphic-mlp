@@ -7,6 +7,7 @@ import dev.amorphic.composer.Composer;
 import dev.amorphic.composer.Recipes;
 import dev.amorphic.delivery.DeliveryLog;
 import dev.amorphic.envelope.InstanceRef;
+import dev.amorphic.measure.MeasurementLog;
 import dev.amorphic.topology.TopologyLog;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -56,8 +57,16 @@ class CapacityConfig {
     }
 
     @Bean
-    Nights nights(Composer composer, FileCatalogue catalogue, Disk disk, @Value("${capacity.records}") Path records) {
+    Governor governor(Disk disk, FileCatalogue catalogue, @Value("${capacity.env}") Path env,
+            @Value("${capacity.records}") Path records) {
+        return new Governor(disk, new MeasurementLog(records.resolve("measurements.jsonl")), catalogue::current,
+                env.resolve("governor-rules.yaml"), records);
+    }
+
+    @Bean
+    Nights nights(Composer composer, FileCatalogue catalogue, Disk disk, Governor governor,
+            @Value("${capacity.records}") Path records) {
         return new Nights(composer, catalogue::current, disk, new DeliveryLog(records.resolve("deliveries.jsonl")),
-                records);
+                governor, records);
     }
 }
