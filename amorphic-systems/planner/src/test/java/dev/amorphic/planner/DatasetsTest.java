@@ -99,7 +99,9 @@ class DatasetsTest {
         Recipe recipe = PlanRecipe.of(Address.parse("pkg:outcome/salad@1.0"), REQUEST, "A washed salad.",
                 salad.problem(), plan);
         assertThat(recipe.step("wash").with().get("food")).isNotEqualTo(recipe.step("wash-2").with().get("food"));
-        assertThat(recipe.step("toss").with().values()).containsExactlyInAnyOrder("input.lettuce", "input.tomato");
+        // As each wash hands it on: were they taken from the input, tossing wouldn't wait for the washing.
+        assertThat(recipe.step("toss").with().values()).containsExactlyInAnyOrder("wash.food", "wash-2.food");
+        assertThat(recipe.waves().get(0)).containsExactlyInAnyOrder("wash", "wash-2");
         assertThat(recipe.step("rinse").with()).containsEntry("salad", "toss.salad");
     }
 
