@@ -11,6 +11,7 @@ import dev.amorphic.catalogue.CatalogueLog;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.composer.Recipes;
 import dev.amorphic.envelope.InstanceRef;
+import dev.amorphic.expectation.Comparison;
 import dev.amorphic.expectation.EvalRunLog;
 import dev.amorphic.topology.TopologyLog;
 import java.nio.file.Path;
@@ -80,16 +81,31 @@ class AgentConfig {
         return new Evals(tickets, new Support(composer(catalogue, steps, background, self, null)));
     }
 
+    /** Every eval run, kept as evidence: the candidates', and the judge's own. */
+    @Bean
+    EvalRunLog evalRuns(@Value("${agent.records}") Path records) {
+        return new EvalRunLog(records.resolve("eval-runs.jsonl"));
+    }
+
+    /** The judge the catalogue names, in how it says two support replies are compared. */
+    @Bean
+    Judge judge(CatalogueCopy published, SupportSteps steps, Tickets tickets, EvalRunLog evalRuns, @Value("${agent.env}") Path env) {
+        Comparison comparison = published.entries().stream().filter(e -> e.address().equals(Support.REPLY))
+                .filter(e -> e.aspects().containsKey("comparison")).findFirst()
+                .map(e -> Comparison.read(e.aspects().get("comparison").body()))
+                .orElseThrow(() -> new IllegalStateException("the catalogue doesn't say how two of " + Support.REPLY + " are compared"));
+        return new Judge(comparison, published.catalogue(), steps, tickets, env.resolve("judge"), evalRuns, Clock.systemUTC());
+    }
+
     /** The workshop is read here, not shared as a bean: nothing but the judging of candidates may look in it. */
     @Bean
     Candidates candidates(CatalogueCopy published, Tickets tickets, Evals evals, SupportSteps steps, ExecutorService background,
-            Instance self, @Value("${agent.env}") Path env, @Value("${agent.records}") Path records) {
+            Instance self, Judge judge, EvalRunLog evalRuns, @Value("${agent.env}") Path env) {
         CatalogueCopy workshop = CatalogueLog.read(env.resolve("workshop.yaml"))
                 .fold(Address.of("catalogue", "support-workshop"));
         return new Candidates(published, workshop, evals, recipe -> new Support(new Composer(
                 Recipes.among(() -> List.of(recipe)), steps, background, null, InstanceRef.of(self), Clock.systemUTC())),
-                steps::instance, tickets.address(),
-                new EvalRunLog(records.resolve("eval-runs.jsonl")), Clock.systemUTC());
+                steps::instance, tickets.address(), judge, evalRuns, Clock.systemUTC());
     }
 
     @Bean

@@ -26,6 +26,6 @@ tasks.withType<Test>().configureEach {
     // The demo's environment: its catalogue, policy, tickets and recordings.
     val env = rootProject.file("agent-demo-env")
     systemProperty("agent.env", env.absolutePath)
-    inputs.files(fileTree(env) { include("*.yaml", "*.md", "schemas/**", "prompts/**", "tickets/**", "recordings/**") })
+    inputs.files(fileTree(env) { include("*.yaml", "*.md", "schemas/**", "prompts/**", "tickets/**", "recordings/**", "judge/*.jsonl") })
         .withPropertyName("agentEnv").withPathSensitivity(PathSensitivity.RELATIVE)
 }

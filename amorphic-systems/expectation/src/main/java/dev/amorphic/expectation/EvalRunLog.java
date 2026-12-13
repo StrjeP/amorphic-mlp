@@ -54,6 +54,13 @@ public final class EvalRunLog {
         held.add(new Entry(at, run));
     }
 
+    /** Keeps {@code run}, unless it has no cases or the last one of its instance said the very same. */
+    public synchronized void keep(Instant at, EvalRun run) {
+        if (!run.cases().isEmpty() && latest(run.instance()).filter(e -> e.run().equals(run)).isEmpty()) {
+            append(at, run);
+        }
+    }
+
     /** Every run, oldest first. */
     public synchronized List<Entry> entries() {
         return List.copyOf(held);

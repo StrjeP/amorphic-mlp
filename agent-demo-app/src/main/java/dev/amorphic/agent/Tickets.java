@@ -43,7 +43,7 @@ public final class Tickets {
         return address;
     }
 
-    private static String hash(byte[] bytes) {
+    static String hash(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)).substring(0, 12);
         } catch (NoSuchAlgorithmException e) {

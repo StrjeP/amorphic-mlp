@@ -4,11 +4,14 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.composer.Recipe;
+import dev.amorphic.expectation.Comparison;
 import dev.amorphic.expectation.EvalGate;
 import dev.amorphic.expectation.EvalRun;
 import dev.amorphic.expectation.EvalRunLog;
 import dev.amorphic.expectation.Expectation;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,9 +39,25 @@ public final class Candidates {
     /**
      * @param compared how many of the eval set's {@code cases} both have answered, the only ones compared
      * @param slices   what changed, for each slice with a ticket compared
+     * @param wording  how the replies compare where both decided right
      */
     public record Judged(Address candidate, String instance, Address published, String publishedInstance, int cases,
-            int compared, State state, EvalGate gate, List<EvalGate.Slice> slices) {}
+            int compared, State state, EvalGate gate, List<EvalGate.Slice> slices, Wording wording) {}
+
+    /**
+     * The wording of the replies to tickets both decided right. It is shown, and never holds: the judge is trusted only where
+     * a person sees what it says (decision 33).
+     *
+     * @param replies how many replies are compared
+     * @param same    how many are word for word the same, so there is nothing to judge
+     * @param judged  how many of the others the judge has read both of
+     * @param lost    the tickets whose reply was fit to send and now isn't, gained the other way round
+     * @param trusted whether the judge meets its bar; if not, its verdicts count for nothing, and neither list has any
+     */
+    public record Wording(int replies, int same, int judged, List<String> lost, List<String> gained, boolean trusted) {}
+
+    /** An eval run, and the answers it was made from. */
+    private record Tried(EvalRun run, Evals.Report report) {}
 
     private final CatalogueCopy published;
     private final CatalogueCopy workshop;
@@ -47,6 +66,7 @@ public final class Candidates {
     private final Function<Recipe, Support> pipelines;
     private final Function<Address, String> instances;
     private final Address evalSet;
+    private final Judge judge;
     private final EvalRunLog log;
     private final Clock clock;
 
@@ -55,13 +75,14 @@ public final class Candidates {
      * @param evalSet   which eval set, pinned to a version
      */
     public Candidates(CatalogueCopy published, CatalogueCopy workshop, Evals evals, Function<Recipe, Support> pipelines,
-            Function<Address, String> instances, Address evalSet, EvalRunLog log, Clock clock) {
+            Function<Address, String> instances, Address evalSet, Judge judge, EvalRunLog log, Clock clock) {
         this.published = published;
         this.workshop = workshop;
         this.evals = evals;
         this.pipelines = pipelines;
         this.instances = instances;
         this.evalSet = evalSet;
+        this.judge = judge;
         this.log = log;
         this.clock = clock;
     }
@@ -79,15 +100,15 @@ public final class Candidates {
         Recipe.Step step = recipe.steps().stream()
                 .filter(s -> s.capability().kind().equals(candidate.kind()) && s.capability().name().equals(candidate.name()))
                 .findFirst().orElseThrow(() -> new IllegalStateException(candidate + " isn't a step of " + recipe.address()));
-        EvalRun before = run(recipe, step.name());
-        EvalRun now = run(with(recipe, step, candidate), step.name());
-        keep(before);
-        keep(now);
-        return judge(gate(recipe.address()), before, now, evals.sizes());
+        Tried before = run(recipe, step.name());
+        Tried now = run(with(recipe, step, candidate), step.name());
+        log.keep(clock.instant(), before.run());
+        log.keep(clock.instant(), now.run());
+        return judge(gate(recipe.address()), before.run(), now.run(), evals.sizes(), wording(before.report(), now.report()));
     }
 
     /** Judges {@code now} against {@code before} over the tickets both have answered; {@code sizes} is how many each slice has. */
-    static Judged judge(EvalGate gate, EvalRun before, EvalRun now, Map<String, Integer> sizes) {
+    static Judged judge(EvalGate gate, EvalRun before, EvalRun now, Map<String, Integer> sizes, Wording wording) {
         if (!before.beside().equals(now.beside())) {
             throw new IllegalArgumentException(now.instance() + " and " + before.instance()
                     + " were run beside different steps, so a difference can't be put down to either");
@@ -103,7 +124,32 @@ public final class Candidates {
         State state = slices.stream().anyMatch(s -> s.held() != EvalGate.Held.NOT_HELD) ? State.HELD
                 : both.size() < cases ? State.WAITING : State.READY;
         return new Judged(now.realises(), now.instance(), before.realises(), before.instance(), cases, both.size(), state,
-                gate, slices);
+                gate, slices, wording);
+    }
+
+    private Wording wording(Evals.Report before, Evals.Report now) {
+        Map<String, Evals.Result> after = now.results().stream().collect(Collectors.toMap(Evals.Result::ticket, r -> r));
+        Map<Comparison.Result, List<String>> found = new EnumMap<>(Comparison.Result.class);
+        for (Evals.Result was : before.results()) {
+            Evals.Result is = after.get(was.ticket());
+            if (was.verdict() != Evals.Verdict.RIGHT || is.verdict() != Evals.Verdict.RIGHT) {
+                continue;
+            }
+            Ticket ticket = evals.ticket(was.ticket());
+            for (int i = 0; i < was.runs().size(); i++) {
+                int run = i + 1;
+                found.computeIfAbsent(judge.comparison().compare(was.runs().get(i).given(), is.runs().get(i).given(),
+                        reply -> judge.verdict(ticket, run, reply).map(Judge.Verdict::fit)), r -> new ArrayList<>())
+                        .add(ticket.runs() == 1 ? ticket.id() : ticket.id() + ", run " + run);
+            }
+        }
+        Function<Comparison.Result, List<String>> of = r -> found.getOrDefault(r, List.of());
+        int replies = found.values().stream().mapToInt(List::size).sum();
+        int same = of.apply(Comparison.Result.SAME).size();
+        boolean trusted = judge.trusted();
+        return new Wording(replies, same, replies - same - of.apply(Comparison.Result.NOT_JUDGED).size(),
+                trusted ? of.apply(Comparison.Result.LOST) : List.of(),
+                trusted ? of.apply(Comparison.Result.GAINED) : List.of(), trusted);
     }
 
     private static Set<String> ids(EvalRun run) {
@@ -124,24 +170,14 @@ public final class Candidates {
     }
 
     /** The eval set through {@code recipe}, as evidence about whoever answers {@code step}: the tickets recorded so far. */
-    private EvalRun run(Recipe recipe, String step) {
+    private Tried run(Recipe recipe, String step) {
         Address address = recipe.step(step).capability();
         Set<String> beside = recipe.steps().stream().filter(s -> !s.name().equals(step))
                 .map(s -> instances.apply(s.capability())).collect(Collectors.toSet());
-        List<EvalRun.Case> cases = evals.run(pipelines.apply(recipe)).results().stream()
+        Evals.Report report = evals.run(pipelines.apply(recipe));
+        List<EvalRun.Case> cases = report.results().stream()
                 .filter(r -> r.verdict() != Evals.Verdict.NOT_RECORDED)
                 .map(r -> new EvalRun.Case(r.ticket(), r.slice(), EvalRun.Result.valueOf(r.verdict().name()))).toList();
-        return new EvalRun(instances.apply(address), address, beside, evalSet, cases);
-    }
-
-    /** Keeps the run as evidence, unless the last one of the instance said the very same. */
-    private void keep(EvalRun run) {
-        if (!run.cases().isEmpty() && log.latest(run.instance()).filter(e -> e.run().equals(run)).isEmpty()) {
-            log.append(clock.instant(), run);
-        }
-    }
-
-    public List<EvalRunLog.Entry> evidence() {
-        return log.entries();
+        return new Tried(new EvalRun(instances.apply(address), address, beside, evalSet, cases), report);
     }
 }

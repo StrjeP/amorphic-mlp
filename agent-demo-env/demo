@@ -100,6 +100,29 @@ cmd_run() {
   echo
   jq -r "$JQ_WORDS"'if .right then "Right: the policy says \(right(.ticket.answer))."
     else "Wrong: the policy says \(right(.ticket.answer)). The shop said \(said(.answered.decision; .answered.clause))." end' <<<"$out"
+  jq -r '.judged // empty | if .problem == null then "The judge would send this reply."
+    else "The judge would not send this reply (\(.problem)): \(.finding)" end' <<<"$out" | fold -s -w 110
+}
+
+# How far each version of the judge agrees with a person, and the replies they differ on.
+cmd_judge() {
+  need jq
+  local out
+  app_up || cmd_up
+  out="$(ask "$APP_URL/judge")"
+  say "Can the judge be trusted?"
+  echo "A person read some replies and said which they would send. The judge was asked the same, without seeing the marks."
+  echo
+  jq -r '(["judge", "replies", "agreed", "person would hold", "judge caught", ""] | @tsv),
+    (.[] | [(.judge | capture("judge@(?<v>[0-9.]+)").v), .compared, .agreed, .unfit, .caught,
+      (if .trusted then "trusted" elif .compared < .replies then "not yet: \(.compared) of \(.replies) read by both" else "not trusted" end)
+      + (if .withdrawn then ", withdrawn" else "" end)] | @tsv)' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  echo
+  jq -r '.[] | select(.asked) | "To be trusted, it must agree on \(.bar.agree * 10 | round) replies in 10, and catch \(.bar.caught * 10 | round) in 10 of those the person would not send."' <<<"$out"
+  jq -r '.[] | select(.asked) | select(.differ | length > 0) | "\nWhere judge \(.judge | capture("judge@(?<v>[0-9.]+)").v) and the person differ:",
+    (.differ[] | "\n  \(.id), ticket \(.ticket)",
+      "  The person: \(.person // "send it")",
+      "  The judge:  \(.judge.problem // "send it"). \(.judge.finding)")' <<<"$out" | fold -s -w 110
 }
 
 # Runs the eval set and shows each slice; with a slice's name, lists its mistakes.
@@ -167,6 +190,13 @@ cmd_candidates() {
       echo
       echo "Lost: answered right today, and wrong by the new version. Gained: the other way round."
     fi
+    jq -r '.judged.wording | select(.replies > 0) | (.replies - .same) as $new
+      | "\nThe wording, where both decided right: \(.replies) replies, \(.same) of them word for word the same."
+        + (if $new == 0 then ""
+           elif .trusted | not then " The judge isn'\''t trusted, so the other \($new) can'\''t be compared."
+           elif .judged == 0 then " The judge hasn'\''t been recorded reading the other \($new) yet."
+           else " Of the other \($new), the judge has read \(.judged): \(.lost | length) it would no longer send, \(.gained | length) it would now." end)' \
+      <<<"$one" | fold -s -w 110
     echo
     jq -r '(if .judged.state == "HELD" then "Held. " elif .judged.state == "READY" then "Ready to be tried beside what serves: " else "Waiting: " end)
       + (.reasons | join("; ")) + "."' <<<"$one" | fold -s -w 110
@@ -208,6 +238,7 @@ its customers are invented. The model's answers are real, and were recorded: no 
                         name, list its mistakes
   candidates            compare each new version in the workshop with the published one: the customers lost and gained,
                         and whether the governor holds it
+  judge                 how far the judge of replies agrees with a person, and where they differ
   mark [--again]        check replies by hand, on a page with one small question at a time; the judge is scored against your marks
                         (--again starts over)
   down                  stop the app and remove what it wrote (.run/)
@@ -221,6 +252,7 @@ case "$cmd" in
   run)   cmd_run "$@" ;;
   evals) cmd_evals "$@" ;;
   candidates) cmd_candidates ;;
+  judge) cmd_judge ;;
   mark)  cmd_mark "$@" ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;

@@ -4,6 +4,7 @@
 #              the model. Change any of them and it is another instance
 #   realises   the catalogue address it is an instance of
 #   prompt     the text the model was given
+#   tested-on  for a judge: the round of judge/replies.jsonl it is tested on, none of which it had seen before
 #
 # An instance answers from recordings/<identity>.jsonl: no model is called while the demo runs. scripts/record.py
 # names the instances (--dry-run prints them) and makes the recordings.
@@ -24,3 +25,12 @@ instances:
   - identity: policy-1.1-0e4b91291aa8
     realises: pkg:support/policy@1.1?model=gpt-oss-120b
     prompt: prompts/policy@1.1.md
+  # The judge, which reads replies and answers no customer. 1.0 is withdrawn, and kept for its evidence.
+  - identity: judge-1.0-aea1f17d2e90
+    realises: pkg:support/judge@1.0?model=qwen3.8-27b
+    prompt: prompts/judge@1.0.md
+    tested-on: 1
+  - identity: judge-1.1-673323d47b68
+    realises: pkg:support/judge@1.1?model=qwen3.8-27b
+    prompt: prompts/judge@1.1.md
+    tested-on: 2

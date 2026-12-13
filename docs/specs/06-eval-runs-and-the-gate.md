@@ -2,7 +2,7 @@
 
 **Status:** pass 1, draft, 13 December 2026. Written by Claude from decisions 8, 15, 25 and 26 of the agent demo's plan (`docs/agent-pipeline-demo-plan.md`) and from the code, which came first this time. What has been settled with the user is at the end.
 
-**Pass 1** covers comparing two instances on cases with known answers. Comparing on live traffic, and comparing answers by judgement, come later.
+**Pass 1** covers comparing two instances on cases with known answers. **Pass 2** (section 10, the same day) covers comparing two answers by judgement, and what a judge must show first. Comparing on live traffic comes later.
 
 Builds on [spec 01](01-consistent-addressing.md) (versions and instances), [spec 03](03-topology.md) (who answered), [spec 04](04-composition.md) (recipes) and [spec 05](05-catalogue.md) (the catalogue and the workshop). The words are those of `docs/terminology.md`. The examples here are a greeter, as in the framework's tests.
 
@@ -103,7 +103,7 @@ An expectation has a deadline, because an outcome made in cycles can be late (de
 
 ## 8. Out of scope for pass 1
 
-- Comparing answers by judgement, and the judge's own evidence.
+- Comparing answers by judgement, and the judge's own evidence: pass 2, section 10.
 - Live traffic: shadow comparisons, and sampling them.
 - Proposals and approvals from the gate's answer.
 - Eval sets as entries in the catalogue. They are addressed, and a run names the address, but nothing looks one up yet.
@@ -112,6 +112,41 @@ An expectation has a deadline, because an outcome made in cycles can be late (de
 ## 9. Where it is built
 
 `:expectation` has `EvalRun`, `EvalRunLog` and `EvalGate`, tested on greetings and farewells. `Expectation.evals` reads the gate from the catalogue's `expectation` aspect (`pkg:schema/catalogue-expectation@1.0`). Running a candidate in the published recipe, and the three states of section 6, are in the agent demo for now (`Candidates`), and move to the framework when a second demo needs them.
+
+## 10. Comparing by judgement (pass 2)
+
+Some answers are prose, and two good ones are seldom the same text. How two answers of a schema are compared is said once, on the schema's catalogue entry, in its `comparison` aspect (`pkg:schema/catalogue-comparison@1.0`, root definition `pkg:definition/schema@1.1`):
+
+```yaml
+- entry: pkg:schema/greeting@1.0
+  comparison:
+    exact: [to]
+    judged: { field: words, by: pkg:demo/ear@1.0, agree: 0.9, catch: 0.8 }
+```
+
+- **The exact fields come first.** Where one differs, the answers are different and nothing is judged.
+- **The same words aren't judged.** The judge is asked only when the judged field differs.
+- **The judge reads one answer at a time,** and says whether it is fit to give. It never sees the two side by side, so it can't favour the first, or the longer. Its two words then make the comparison:
+
+| Before | Now | |
+|---|---|---|
+| fit | fit | both fit |
+| fit | not fit | lost |
+| not fit | fit | gained |
+| not fit | not fit | neither fit |
+
+- **A missing word is said to be missing.** If the judge hasn't answered about either one, the two are not judged.
+
+**The judge is a catalogued version like any other,** named at one version, since another version may judge differently. Its own evidence is **agreement**: what it says of answers that a person has marked too. The comparison sets the bar, in two shares:
+
+- `agree`: of all the answers, those on which it says what the person said;
+- `catch`: of the answers the person would not give, those it would not give either.
+
+Both are needed. Where nearly every answer is fit, a judge that passes everything agrees nearly always and catches nothing. If the person marked none unfit, the bar isn't met, since nothing shows that the judge catches any.
+
+Until the judge meets its bar, its verdicts don't count in any comparison. That says something about the judge and nothing about the candidate, which is neither held nor helped by it. A new version of a judge is tested on answers the earlier one wasn't, or it would be fitted to them.
+
+`Comparison` and `Agreement`, in `:expectation`, hold this. The agent demo keeps a judge's agreement as an eval run: a case is right where the judge said what the person said, and the slices are what the person said.
 
 ## Decisions
 

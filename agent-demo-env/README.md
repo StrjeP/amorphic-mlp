@@ -83,23 +83,31 @@ uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candid
 ## Can the judge be trusted?
 
 Decisions and clauses are compared exactly. The wording of a reply needs a judge, which is a model too, so it has to
-earn its trust. A person says which replies they would send, the judge is asked the same under the same rules
+earn its trust. A person said which replies they would send, the judge was asked the same under the same rules
 (`prompts/judge@1.1.md`), and the two are compared. The judge is `qwen3.8-27b`, from another maker than the models
 whose replies it reads.
+
+```bash
+./agent-demo judge
+```
+
+It must agree on 9 replies in 10, and catch 8 in 10 of those the person would not send. The first judge agreed on 36 of
+40 but caught only 7 of 9, so it was withdrawn. Version 1.1, told one more rule and given the day count, was tested on
+20 replies neither had seen. It agreed on 18 and caught all 7, which meets the bar with nothing to spare.
+
+Where the judge has read a reply, `./agent-demo run` says what it thought: try `T-0205`, then `T-0313`.
+
+To mark replies yourself, and to record the judge reading them (which needs a key, as above):
 
 ```bash
 ./agent-demo mark
 ```
 
-That opens a page on your own computer (port 8310), with everything needed to decide beside each reply.
-
 ```bash
 uv run agent-demo-env/scripts/record.py --judge
 ```
 
-Mark the replies before looking at what the judge said. The first judge agreed with a person on 36 of 40, but caught only
-7 of the 9 replies the person would not send. The bar is 8, so it isn't trusted yet, and nothing rests on it.
-Version 1.1, told one more rule and given the day count, was tested on 20 replies neither had seen. It agreed on 18 and
-caught all 7 the person would not send, which meets its bar with nothing to spare.
+The first opens a page on your own computer (port 8310), with everything needed to decide beside each reply. Mark the
+replies before looking at what the judge said.
 
 The app reads the recordings when it starts, so run `./agent-demo down` before looking at new ones.

@@ -42,6 +42,10 @@ public final class Governor {
                     ? j.compared() + " of " + j.cases() + " tickets compared so far, and nothing holds it yet"
                     : "all " + j.cases() + " tickets compared, and nothing holds it");
         }
+        if (j.wording() != null && !j.wording().lost().isEmpty()) {
+            out.add("the judge would no longer send " + j.wording().lost().size() + (j.wording().lost().size() == 1 ? " reply" : " replies")
+                    + " it would send today (" + String.join("; ", j.wording().lost()) + "), for a person to read");
+        }
         return out;
     }
 }

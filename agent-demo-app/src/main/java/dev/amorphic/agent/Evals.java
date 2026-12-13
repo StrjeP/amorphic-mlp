@@ -48,6 +48,10 @@ public final class Evals {
         return run(support);
     }
 
+    Ticket ticket(String id) {
+        return tickets.ticket(id).orElseThrow();
+    }
+
     /** How many tickets each slice of the eval set has. */
     public Map<String, Integer> sizes() {
         Map<String, Integer> sizes = new LinkedHashMap<>();

@@ -14,6 +14,7 @@ import java.util.List;
 public final class Support {
 
     static final Address OUTCOME = Address.parse("pkg:outcome/support-reply@1.*");
+    static final Address REPLY = Address.parse("pkg:schema/support-reply@1.0");
     private static final Address TICKET = Address.parse("pkg:schema/support-ticket@1.0");
 
     private final Composer composer;
@@ -37,6 +38,11 @@ public final class Support {
 
         public boolean matches(Ticket.Answer right) {
             return right.decision().equals(decision) && java.util.Objects.equals(right.clause(), clause);
+        }
+
+        /** The decision, its clause and the reply, as the pipeline gave them ({@code support-reply}). */
+        ObjectNode given() {
+            return Envelope.body().put("decision", decision).put("clause", clause).put("reply", reply);
         }
     }
 

@@ -52,6 +52,7 @@ UNSTEADY_RUNS = 3
 JUDGE_MODEL = "qwen/qwen3.8-27b"  # from another maker than the models it judges, so it never marks its own work
 JUDGE_MAX_TOKENS, JUDGE_PER_MINUTE = 950, 0.95  # Groq's free plan lets this model write 1,000 tokens a minute
 # Each version of the judge, and the round of marked replies it is tested on: a new one needs replies not seen before.
+# The app reads the same from instances.yaml (tested-on).
 JUDGES = {"1.1": 2, "1.0": 1}
 PUBLISHED = "1.0"  # the version of every step in the published recipe
 
@@ -290,7 +291,7 @@ def judge_reply(recorder: Recorder, judge: Instance, ticket: dict, case: dict) -
     """The judge is sent what the shop knew, its decision and the reply, and never whose reply it is or the marks."""
     seen = {"received": ticket["received"], "message": ticket["message"], "order": ticket.get("order")}
     # Counting days is a job for code, not a model: version 1.0 was left to count them, and got one wrong.
-    counted = {} if judge.version == "1.0" or not ticket.get("order") else {
+    counted = {} if judge.version == "1.0" or not (ticket.get("order") or {}).get("delivered") else {
         "days_since_delivery": (ticket["received"] - ticket["order"]["delivered"]).days}
     return recorder.ask(judge, ticket["id"], case["run"], {
         "ticket": seen, **counted, "decision": case["decision"], "clause": case["clause"], "reply": case["reply"]})

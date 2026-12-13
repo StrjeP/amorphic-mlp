@@ -115,3 +115,28 @@ changes:
       evals:
         chance: 0.05
         none-lost: [refund outside window, hand to a person]
+
+  # The judge reads the wording of replies, where two good ones are rarely the same text (slice 2, decisions 29 to 34).
+  # It is a step like the others, on a model from another maker than the ones whose replies it reads.
+  - entry: pkg:schema/judge-request@1.0
+    content: { file: schemas/judge-request-1.0.json }
+  - entry: pkg:schema/judge-verdict@1.0
+    content: { file: schemas/judge-verdict-1.0.json }
+  - entry: pkg:model/qwen3.8-27b
+    about: { kind: capability, description: "Alibaba's open model of 27 billion parameters. Its answers here were recorded on Groq in December 2026." }
+    owner: { name: alibaba }
+  - entry: pkg:support/judge
+    about: { kind: capability, description: "Says whether a reply is fit to send as it stands, and if not, the first thing wrong with it." }
+    owner: { name: support }
+  - entry: pkg:support/judge@1.0?model=qwen3.8-27b
+    placement: { locations: [local] }
+    lifecycle: { withdrawn: "Agreed with a person on 36 of 40 replies, but caught only 7 of the 9 they would not send; its bar is 8." }
+  - entry: pkg:support/judge@1.1?model=qwen3.8-27b
+    placement: { locations: [local] }
+
+  # How two support replies are compared: the decision and its clause exactly, the wording by the judge. The judge's
+  # verdicts count only while it agrees with a person on 9 replies in 10, and catches 8 in 10 of those they wouldn't send.
+  - entry: pkg:schema/support-reply@1.0
+    comparison:
+      exact: [decision, clause]
+      judged: { field: reply, by: pkg:support/judge@1.1, agree: 0.9, catch: 0.8 }

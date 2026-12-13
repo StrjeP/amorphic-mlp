@@ -112,3 +112,11 @@ changes:
       delivers: { schema: pkg:schema/catalogue-delivers@1.0 }
       lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
       differs: { schema: pkg:schema/catalogue-differs@1.0 }
+  # A schema can say how two answers of its kind are compared: which fields must be equal, and which one a judge reads,
+  # with what the judge must show before its verdicts count (agent demo, slice 2; spec 06).
+  - entry: pkg:schema/catalogue-comparison@1.0
+    content: { file: schemas/catalogue-comparison-1.0.json }
+  - entry: pkg:definition/schema@1.1
+    aspects:
+      content: { schema: pkg:schema/catalogue-content@1.0, fixed: true }
+      comparison: { schema: pkg:schema/catalogue-comparison@1.0 }
