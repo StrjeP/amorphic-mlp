@@ -56,11 +56,11 @@ class SupportTest {
 
     @Test
     void aSaleItemReturnedTooLateIsRefundedBecauseNoClauseWasNamed() {
-        Support.Answered a = support.answer(tickets.ticket("T-0242").orElseThrow(), 1);
+        Support.Answered a = support.answer(tickets.ticket("T-0219").orElseThrow(), 1);
 
         assertThat(a.steps().get(2).answer().path("clause").isNull()).isTrue();
         assertThat(a.decision()).isEqualTo("refund");
-        assertThat(tickets.ticket("T-0242").orElseThrow().answer().decision()).isEqualTo("refuse");
+        assertThat(tickets.ticket("T-0219").orElseThrow().answer().decision()).isEqualTo("refuse");
     }
 
     @Test
@@ -84,10 +84,11 @@ class SupportTest {
                 "partial refund", "delivery", "account", "hand to a person");
         assertThat(report.slices()).extracting(Evals.Slice::cases).containsExactly(60, 45, 30, 60, 40, 40);
         assertThat(report.slices().get(1)).isEqualTo(new Evals.Slice(OUTSIDE, 45, 45, 17, 27, 1));
+        assertThat(report.slices().get(2)).isEqualTo(new Evals.Slice("partial refund", 30, 30, 27, 2, 1));
         assertThat(report.results().stream().filter(r -> r.slice().equals(OUTSIDE)))
-                .filteredOn(r -> r.kind() == Evals.Kind.GIVEN_AWAY).hasSize(10);
+                .filteredOn(r -> r.kind() == Evals.Kind.GIVEN_AWAY).hasSize(11);
         assertThat(report.results().stream().filter(r -> r.slice().equals(OUTSIDE)))
-                .filteredOn(r -> r.kind() == Evals.Kind.HANDED_OVER).hasSize(10);
+                .filteredOn(r -> r.kind() == Evals.Kind.HANDED_OVER).hasSize(5);
     }
 
     @Test

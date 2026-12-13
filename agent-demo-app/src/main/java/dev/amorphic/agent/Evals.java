@@ -48,9 +48,11 @@ public final class Evals {
         return run(support);
     }
 
-    /** How many tickets the eval set has. */
-    public int size() {
-        return tickets.all().size();
+    /** How many tickets each slice of the eval set has. */
+    public Map<String, Integer> sizes() {
+        Map<String, Integer> sizes = new LinkedHashMap<>();
+        tickets.all().forEach(t -> sizes.merge(t.slice(), 1, Integer::sum));
+        return sizes;
     }
 
     /** The eval set through another pipeline: a candidate's. */

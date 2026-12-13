@@ -21,9 +21,9 @@ import java.util.stream.Collectors;
  * @param instance the identity of what answered
  * @param realises the address it is an instance of
  * @param beside   the identities of whatever else answered in the same runs, so a difference can be put down to this one
- * @param evalSet  which cases, and which version of them: runs over different sets can't be compared
+ * @param evalSet  the address of the cases, pinned to a version of them: runs over different sets can't be compared
  */
-public record EvalRun(String instance, Address realises, Set<String> beside, String evalSet, List<Case> cases) {
+public record EvalRun(String instance, Address realises, Set<String> beside, Address evalSet, List<Case> cases) {
 
     public enum Result {
         RIGHT, WRONG,
@@ -45,6 +45,9 @@ public record EvalRun(String instance, Address realises, Set<String> beside, Str
         if (instance == null || realises == null || evalSet == null) {
             throw new IllegalArgumentException("an eval run names what answered, what it realises and the eval set");
         }
+        if (!evalSet.isPinned()) {
+            throw new IllegalArgumentException("an eval run says which version of the eval set it used; got " + evalSet);
+        }
         beside = beside == null ? Set.of() : java.util.Collections.unmodifiableSet(new TreeSet<>(beside));
         cases = List.copyOf(cases);
         cases.stream().collect(Collectors.groupingBy(Case::id, Collectors.counting())).forEach((id, n) -> {
@@ -61,7 +64,7 @@ public record EvalRun(String instance, Address realises, Set<String> beside, Str
 
     public ObjectNode json() {
         ObjectNode o = JsonNodeFactory.instance.objectNode().put("instance", instance)
-                .put("realises", realises.toString()).put("eval-set", evalSet);
+                .put("realises", realises.toString()).put("eval-set", evalSet.toString());
         beside.forEach(o.putArray("beside")::add);
         ArrayNode all = o.putArray("cases");
         cases.forEach(c -> all.addObject().put("id", c.id()).put("slice", c.slice())
@@ -76,7 +79,7 @@ public record EvalRun(String instance, Address realises, Set<String> beside, Str
         n.path("cases").forEach(c -> cases.add(new Case(c.path("id").asText(null), c.path("slice").asText(null),
                 Result.valueOf(c.path("result").asText().toUpperCase(Locale.ROOT)))));
         return new EvalRun(n.path("instance").asText(null), Address.parse(n.path("realises").asText()), beside,
-                n.path("eval-set").asText(null), cases);
+                Address.parse(n.path("eval-set").asText()), cases);
     }
 
     Map<String, Case> byId() {

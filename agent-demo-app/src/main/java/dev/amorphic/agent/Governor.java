@@ -35,6 +35,9 @@ public final class Governor {
                     : ": chance would do this about 1 time in " + s.oneTimeIn()));
         }
         if (out.isEmpty()) {
+            j.slices().stream().filter(EvalGate.Slice::losingSoFar).forEach(s -> out.add("losing more than it gains so far in \""
+                    + s.name() + "\" (" + s.lost().size() + " lost, " + s.gained().size() + " gained, " + s.cases() + " of "
+                    + s.of() + " compared), which is judged once all " + s.of() + " are"));
             out.add(j.compared() < j.cases()
                     ? j.compared() + " of " + j.cases() + " tickets compared so far, and nothing holds it yet"
                     : "all " + j.cases() + " tickets compared, and nothing holds it");

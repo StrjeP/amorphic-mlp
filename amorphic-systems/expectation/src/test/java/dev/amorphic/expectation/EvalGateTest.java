@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -28,7 +29,7 @@ class EvalGateTest {
         add(cases, "greetings", greetings);
         add(cases, "farewells", farewells);
         return new EvalRun("greeter-" + version, Address.parse("pkg:demo/greeter@" + version), Set.of("voice-1"),
-                "manners@1", cases);
+                Address.parse("pkg:evals/manners@1.0"), cases);
     }
 
     private static void add(List<Case> cases, String slice, String results) {
@@ -63,6 +64,27 @@ class EvalGateTest {
         assertThat(five.held()).isEqualTo(Held.SELDOM_BY_CHANCE);
         assertThat(five.oneTimeIn()).isEqualTo(32);
         assertThat(greetings("rrrrrrrr", "wwwwwwww").oneTimeIn()).isEqualTo(256);
+    }
+
+    @Test
+    void aHoldByChanceWaitsUntilTheSliceIsCompleteAndWarnsMeanwhile() {
+        EvalRun before = run("1.0", "rrrrr", "r");
+        EvalRun now = run("1.1", "wwwww", "r");
+
+        EvalGate.Slice soFar = GATE.judge(before, now, Map.of("greetings", 6)).slices().get(0);
+        assertThat(soFar.held()).isEqualTo(Held.NOT_HELD);
+        assertThat(soFar.losingSoFar()).isTrue();
+
+        EvalGate.Slice complete = GATE.judge(before, now, Map.of("greetings", 5)).slices().get(0);
+        assertThat(complete.held()).isEqualTo(Held.SELDOM_BY_CHANCE);
+        assertThat(complete.losingSoFar()).isFalse();
+    }
+
+    @Test
+    void whereNoneMayBeLostTheFirstLossHoldsWithoutWaiting() {
+        EvalGate.Verdict v = GATE.judge(run("1.0", "r", "r"), run("1.1", "r", "w"), Map.of("farewells", 40));
+
+        assertThat(v.slices().get(1).held()).isEqualTo(Held.NONE_MAY_BE_LOST);
     }
 
     @Test

@@ -1,0 +1,122 @@
+# Spec 06: Eval runs and the gate
+
+**Status:** pass 1, draft, 13 December 2026. Written by Claude from decisions 8, 15, 25 and 26 of the agent demo's plan (`docs/agent-pipeline-demo-plan.md`) and from the code, which came first this time. What has been settled with the user is at the end.
+
+**Pass 1** covers comparing two instances on cases with known answers. Comparing on live traffic, and comparing answers by judgement, come later.
+
+Builds on [spec 01](01-consistent-addressing.md) (versions and instances), [spec 03](03-topology.md) (who answered), [spec 04](04-composition.md) (recipes) and [spec 05](05-catalogue.md) (the catalogue and the workshop). The words are those of `docs/terminology.md`. The examples here are a greeter, as in the framework's tests.
+
+---
+
+## 1. Purpose
+
+A new version earns its place by evidence. Where the old and new answers should be identical, the evidence is a count of matches. Where they need not be, as when an answer comes from a language model, a mismatch says only that something changed. It does not say whether the change was for the better.
+
+Cases with known right answers say which. Both versions answer the same cases, and the comparison is made case by case: who was right before and is wrong now, and the other way round. The gate turns that into one of two answers, held or not, by rules written down in advance.
+
+## 2. Terms
+
+| Term | Meaning |
+|---|---|
+| **Eval set** | Cases with known right answers, addressed `pkg:evals/<name>@<version>`. |
+| **Case** | One input and its right answer, in one slice. |
+| **Slice** | Cases of one kind, judged on their own. |
+| **Eval run** | One instance's result on each case of an eval set: evidence about that instance. |
+| **Unsteady** | Said of a case whose repeated answers, by the same instance, disagree. |
+| **Lost, gained** | A case right before and wrong now; a case wrong before and right now. |
+| **Gate** | The rules that say whether a candidate is held, kept in the outcome's expectation. |
+| **Candidate** | The new version being judged, against the **published** one. |
+
+## 3. The eval run
+
+An eval run holds:
+
+- the **instance** that answered, by its identity, and the address it **realises**;
+- whatever answered **beside** it in the same runs, by identity, where the instance is one step of a recipe;
+- the **eval set's** address, pinned to a version, with a hash of its content where it has one, so an edit that forgot to change the version still shows;
+- the **result** for each case: right, wrong or unsteady.
+
+**It belongs to the instance.** Two instances of the same version may do differently: the same contract met by two prompts, say. So evidence about one is not evidence about the other.
+
+**An unsteady case counts neither way.** Some cases are answered several times, because an instance may answer the same input differently. Where its answers disagree, the result is unsteady, whether or not one of them was right.
+
+**Runs are appended and never changed**, one JSON object to a line, with the time each was made:
+
+```json
+{ "at": "2026-12-13T09:00:00Z", "instance": "greeter-1.1", "realises": "pkg:demo/greeter@1.1",
+  "eval-set": "pkg:evals/manners@1.0", "beside": ["voice-1"],
+  "cases": [ { "id": "farewells-2", "slice": "farewells", "result": "wrong" } ] }
+```
+
+## 4. Comparing two runs
+
+- **The same cases.** Runs over different eval sets, or different versions of one, are not compared. Nor are runs over different cases of the same set, unless both are first cut down to the cases they share.
+- **One difference at a time.** A candidate for one step is run in the published recipe, in place of the step it would replace, beside the same other instances. Any difference can then be put down to it.
+- **Only changed cases count.** A case both get right, or both get wrong, says nothing about which is better. In each slice, the comparison lists the cases lost, the cases gained, and the cases set aside because either run was unsteady on them.
+
+## 5. The gate
+
+The gate is part of the outcome's expectation, so changing it is a recorded change to the catalogue:
+
+```yaml
+expectation:
+  evals:
+    chance: 0.05
+    none-lost: [farewells]
+```
+
+Each slice is judged alone, so a good average hides nothing. A slice holds the candidate when either is true:
+
+1. **No case may be lost there** (`none-lost`), and at least one was.
+2. **Chance would seldom lose that many.** If neither version were better, each changed case would be as likely lost as gained, like the toss of a coin. The chance is that of getting at least so many tails in so many tosses. The slice holds when it is less than `chance`, and only once the slice is **complete**: every one of its cases answered by both.
+
+The first kind of hold doesn't wait, since luck plays no part in it. The second does, because the gate is looked at again as answers arrive, and each look is another chance for bad luck. With 20 changed cases and a candidate no better or worse, looking once at the end holds it about 1 time in 50, and looking after every change about 1 time in 10. Until a slice is complete, one that loses more than it gains is a **warning**, shown and not acted on.
+
+This is McNemar's test in its exact form, one-sided, since only harm holds. Some results, with `chance` at 0.05:
+
+| Lost | Gained | Chance | |
+|---|---|---|---|
+| 4 | 0 | 1 in 16 | not held |
+| 5 | 0 | 1 in 32 | held |
+| 8 | 0 | 1 in 256 | held |
+| 5 | 3 | 93 in 256 | not held |
+
+The candidate is held if any slice holds it. A hold names the slice, the cases lost and the reason. A gate that names a slice with no cases in it is refused, since a misspelt name would otherwise protect nobody.
+
+**What the gate does not say.** A candidate that is not held has not been shown to be better, only not shown to be worse. A small slice can't show much: one with four cases can never hold by chance alone. That is why the slices where harm is worst go in `none-lost`.
+
+## 6. Where a candidate stands
+
+| State | When |
+|---|---|
+| **Held** | Any slice holds it, whether or not the other slices are complete. |
+| **Waiting** | Nothing holds it, and not every case has been answered by both. |
+| **Ready** | Every case is compared and nothing holds it. It may be tried beside what serves. |
+
+A hold stands for the runs it was made from. Nothing lifts it but a new candidate, or new runs. While a candidate waits, nobody is at risk: it answers no one until it is ready and tried in shadow.
+
+Ready is not published. An eval set measures the cases someone thought of, so a candidate goes on to shadow, beside the published version on live traffic, before a person approves it.
+
+## 7. Expectations without a deadline
+
+An expectation has a deadline, because an outcome made in cycles can be late (decision 24 of the data pipeline's plan). An outcome that is asked for rather than made in cycles has nothing to be late for in that sense. Its expectation may leave the deadline out, but only where it has an eval gate, so that no expectation expects nothing.
+
+## 8. Out of scope for pass 1
+
+- Comparing answers by judgement, and the judge's own evidence.
+- Live traffic: shadow comparisons, and sampling them.
+- Proposals and approvals from the gate's answer.
+- Eval sets as entries in the catalogue. They are addressed, and a run names the address, but nothing looks one up yet.
+- Cases joining an eval set, and judging what is published again when they do.
+
+## 9. Where it is built
+
+`:expectation` has `EvalRun`, `EvalRunLog` and `EvalGate`, tested on greetings and farewells. `Expectation.evals` reads the gate from the catalogue's `expectation` aspect (`pkg:schema/catalogue-expectation@1.0`). Running a candidate in the published recipe, and the three states of section 6, are in the agent demo for now (`Candidates`), and move to the framework when a second demo needs them.
+
+## Decisions
+
+13 December 2026, with the user:
+
+- **A change to several steps is judged as a recipe.** Where a candidate changes more than one step, the recipe itself is what is judged, against the published recipe, and the evidence is about the recipe. Nothing is put down to any one of its steps. (Not built yet: today a candidate is one step. The agent demo needs it when two steps move to a smaller model together.)
+- **Changing the gate needs the outcome's owner.** Any change to an outcome's gate, looser or tighter, is approved by whoever owns the outcome, and recorded with who approved it. (Not built yet: it comes with approvals, in slice 2 of the agent demo.)
+- **A hold by chance waits until its slice is complete,** with a warning until then. A loss where none may be lost holds at once. Judging several slices still holds a good candidate by bad luck a little more often than judging one, which is accepted: a hold only means a person looks again.

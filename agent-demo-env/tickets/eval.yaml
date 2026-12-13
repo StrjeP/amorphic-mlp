@@ -8,6 +8,7 @@
 #   unsteady  a ticket a model may answer differently on different runs, so it has three recordings
 #
 # asks: money-back, replacement, delivery-fee or help
+address: pkg:evals/support-tickets@1.0
 tickets:
 
   # ---- refund in window ----

@@ -157,10 +157,11 @@ cmd_candidates() {
     if jq -e '.judged.compared > 0' <<<"$one" >/dev/null; then
       echo
       jq -r '.judged.gate.noneLost as $none
-        | (["slice", "compared", "lost", "gained", "unsteady", ""] | @tsv),
-          (.judged.slices[] | [.name, .cases, (.lost | length), (.gained | length), (.unsteady | length),
+        | (["slice", "compared", "of", "lost", "gained", "unsteady", ""] | @tsv),
+          (.judged.slices[] | [.name, .cases, .of, (.lost | length), (.gained | length), (.unsteady | length),
             (if .held == "SELDOM_BY_CHANCE" then "held"
              elif .held == "NONE_MAY_BE_LOST" then "held: no customer may be worse off"
+             elif .cases < .of and (.lost | length) > (.gained | length) then "losing so far"
              elif (.name as $s | any($none[]; . == $s)) then "no customer may be worse off" else "" end)] | @tsv)' \
         <<<"$one" | column -t -s $'\t' | sed 's/^/  /'
       echo

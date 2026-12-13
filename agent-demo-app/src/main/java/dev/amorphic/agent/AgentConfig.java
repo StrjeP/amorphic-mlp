@@ -13,13 +13,8 @@ import dev.amorphic.composer.Recipes;
 import dev.amorphic.envelope.InstanceRef;
 import dev.amorphic.expectation.EvalRunLog;
 import dev.amorphic.topology.TopologyLog;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -87,29 +82,19 @@ class AgentConfig {
 
     /** The workshop is read here, not shared as a bean: nothing but the judging of candidates may look in it. */
     @Bean
-    Candidates candidates(CatalogueCopy published, Evals evals, SupportSteps steps, ExecutorService background,
-            Instance self, @Value("${agent.env}") Path env, @Value("${agent.records}") Path records) throws IOException {
+    Candidates candidates(CatalogueCopy published, Tickets tickets, Evals evals, SupportSteps steps, ExecutorService background,
+            Instance self, @Value("${agent.env}") Path env, @Value("${agent.records}") Path records) {
         CatalogueCopy workshop = CatalogueLog.read(env.resolve("workshop.yaml"))
                 .fold(Address.of("catalogue", "support-workshop"));
         return new Candidates(published, workshop, evals, recipe -> new Support(new Composer(
                 Recipes.among(() -> List.of(recipe)), steps, background, null, InstanceRef.of(self), Clock.systemUTC())),
-                steps::instance, "support-tickets#" + hash(env.resolve("tickets/eval.yaml")),
+                steps::instance, tickets.address(),
                 new EvalRunLog(records.resolve("eval-runs.jsonl")), Clock.systemUTC());
     }
 
     @Bean
     Governor governor(Candidates candidates) {
         return new Governor(candidates);
-    }
-
-    /** Names a version of the eval set: change a ticket and runs over the old one are no longer compared. */
-    private static String hash(Path file) throws IOException {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file)))
-                    .substring(0, 12);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private static Composer composer(Catalogue catalogue, SupportSteps steps, ExecutorService background, Instance self,

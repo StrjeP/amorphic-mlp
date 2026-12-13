@@ -10,6 +10,7 @@ import dev.amorphic.expectation.EvalRunLog;
 import dev.amorphic.expectation.Expectation;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -45,16 +46,16 @@ public final class Candidates {
     /** The support pipeline run by a given recipe. */
     private final Function<Recipe, Support> pipelines;
     private final Function<Address, String> instances;
-    private final String evalSet;
+    private final Address evalSet;
     private final EvalRunLog log;
     private final Clock clock;
 
     /**
      * @param instances who answers for a step's address
-     * @param evalSet   which eval set, and which version of it
+     * @param evalSet   which eval set, pinned to a version
      */
     public Candidates(CatalogueCopy published, CatalogueCopy workshop, Evals evals, Function<Recipe, Support> pipelines,
-            Function<Address, String> instances, String evalSet, EvalRunLog log, Clock clock) {
+            Function<Address, String> instances, Address evalSet, EvalRunLog log, Clock clock) {
         this.published = published;
         this.workshop = workshop;
         this.evals = evals;
@@ -82,11 +83,11 @@ public final class Candidates {
         EvalRun now = run(with(recipe, step, candidate), step.name());
         keep(before);
         keep(now);
-        return judge(gate(recipe.address()), before, now, evals.size());
+        return judge(gate(recipe.address()), before, now, evals.sizes());
     }
 
-    /** Judges {@code now} against {@code before} over the tickets both have answered, out of {@code cases} in the set. */
-    static Judged judge(EvalGate gate, EvalRun before, EvalRun now, int cases) {
+    /** Judges {@code now} against {@code before} over the tickets both have answered; {@code sizes} is how many each slice has. */
+    static Judged judge(EvalGate gate, EvalRun before, EvalRun now, Map<String, Integer> sizes) {
         if (!before.beside().equals(now.beside())) {
             throw new IllegalArgumentException(now.instance() + " and " + before.instance()
                     + " were run beside different steps, so a difference can't be put down to either");
@@ -97,7 +98,8 @@ public final class Candidates {
         // A slice with nothing compared yet can't have lost anyone; until it has, the candidate waits.
         Set<String> present = was.cases().stream().map(EvalRun.Case::slice).collect(Collectors.toSet());
         List<EvalGate.Slice> slices = new EvalGate(gate.chance(), gate.noneLost().stream().filter(present::contains)
-                .collect(Collectors.toSet())).judge(was, now.only(both)).slices();
+                .collect(Collectors.toSet())).judge(was, now.only(both), sizes).slices();
+        int cases = sizes.values().stream().mapToInt(Integer::intValue).sum();
         State state = slices.stream().anyMatch(s -> s.held() != EvalGate.Held.NOT_HELD) ? State.HELD
                 : both.size() < cases ? State.WAITING : State.READY;
         return new Judged(now.realises(), now.instance(), before.realises(), before.instance(), cases, both.size(), state,

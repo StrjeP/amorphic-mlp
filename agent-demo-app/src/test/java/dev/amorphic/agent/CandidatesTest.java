@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -97,22 +98,28 @@ class CandidatesTest {
         assertThat(candidates.evidence()).hasSize(2);
         EvalRun published = candidates.evidence().get(0).run();
         assertThat(published.instance()).startsWith("policy-1.0-");
+        assertThat(published.evalSet().toString()).matches("pkg:evals/support-tickets@1\\.0\\?hash=[0-9a-f]{12}");
         assertThat(published.beside()).hasSize(3).noneMatch(b -> b.startsWith("policy"));
         assertThat(candidates.evidence().get(1).run().beside()).isEqualTo(published.beside());
     }
 
     static final EvalGate GATE = new EvalGate(0.05, Set.of(OUTSIDE));
 
+    static final Address SET = Address.parse("pkg:evals/support-tickets@1.0");
+
+    static final Map<String, Integer> SIZES = Map.of("partial refund", 30, OUTSIDE, 1);
+    static final Map<String, Integer> MORE = Map.of("partial refund", 31, OUTSIDE, 1);
+
     static EvalRun run(String version, int partialRight) {
         List<Case> cases = new java.util.ArrayList<>(IntStream.range(0, 30).mapToObj(i -> new Case("T-" + (300 + i),
                 "partial refund", i < partialRight ? Result.RIGHT : Result.WRONG)).toList());
         cases.add(new Case("T-200", OUTSIDE, Result.RIGHT));
-        return new EvalRun("policy-" + version, Address.parse("pkg:support/policy@" + version), Set.of("draft-1.0"), "set", cases);
+        return new EvalRun("policy-" + version, Address.parse("pkg:support/policy@" + version), Set.of("draft-1.0"), SET, cases);
     }
 
     @Test
     void aFixThatGoesTooFarIsHeldNamingTheCustomers() {
-        Judged j = Candidates.judge(GATE, run("1.0", 30), run("1.1", 22), 31);
+        Judged j = Candidates.judge(GATE, run("1.0", 30), run("1.1", 22), SIZES);
 
         assertThat(j.state()).isEqualTo(State.HELD);
         assertThat(Governor.reasons(j)).singleElement().asString()
@@ -121,19 +128,29 @@ class CandidatesTest {
     }
 
     @Test
+    void untilItsSliceIsCompleteItOnlyWarns() {
+        Judged j = Candidates.judge(GATE, run("1.0", 30), run("1.1", 22), MORE);
+
+        assertThat(j.state()).isEqualTo(State.WAITING);
+        assertThat(Governor.reasons(j)).containsExactly("losing more than it gains so far in \"partial refund\" (8 lost,"
+                + " 0 gained, 30 of 31 compared), which is judged once all 31 are",
+                "31 of 32 tickets compared so far, and nothing holds it yet");
+    }
+
+    @Test
     void oneCustomerIsEnoughWhereNoneMayBeWorseOff() {
         EvalRun before = run("1.0", 30);
-        EvalRun now = new EvalRun("policy-1.1", Address.parse("pkg:support/policy@1.1"), before.beside(), "set",
+        EvalRun now = new EvalRun("policy-1.1", Address.parse("pkg:support/policy@1.1"), before.beside(), SET,
                 before.cases().stream().map(c -> c.slice().equals(OUTSIDE) ? new Case(c.id(), c.slice(), Result.WRONG) : c).toList());
 
-        assertThat(Governor.reasons(Candidates.judge(GATE, before, now, 31))).containsExactly("1 customer answered right"
+        assertThat(Governor.reasons(Candidates.judge(GATE, before, now, SIZES))).containsExactly("1 customer answered right"
                 + " today would be answered wrong, in \"" + OUTSIDE + "\" (T-200): no customer there may be worse off");
     }
 
     @Test
     void nothingHeldIsReadyOnlyOnceEveryTicketIsCompared() {
-        assertThat(Candidates.judge(GATE, run("1.0", 20), run("1.1", 30), 31).state()).isEqualTo(State.READY);
-        assertThat(Candidates.judge(GATE, run("1.0", 20), run("1.1", 30), 275).state()).isEqualTo(State.WAITING);
-        assertThat(Candidates.judge(GATE, run("1.0", 20), run("1.1", 30).only(Set.of()), 31).state()).isEqualTo(State.WAITING);
+        assertThat(Candidates.judge(GATE, run("1.0", 20), run("1.1", 30), SIZES).state()).isEqualTo(State.READY);
+        assertThat(Candidates.judge(GATE, run("1.0", 20), run("1.1", 30), MORE).state()).isEqualTo(State.WAITING);
+        assertThat(Candidates.judge(GATE, run("1.0", 20), run("1.1", 30).only(Set.of()), SIZES).state()).isEqualTo(State.WAITING);
     }
 }

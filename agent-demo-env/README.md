@@ -2,8 +2,9 @@
 
 A third demo, beside the pricing tour and the data pipeline demo, built on the same framework
 (`amorphic-systems/`). The plan, its story and its decisions are in
-[`docs/agent-pipeline-demo-plan.md`](../docs/agent-pipeline-demo-plan.md). It is being built: what works so far is the
-pipeline as the shop runs it today, and a count of what it gets wrong.
+[`docs/agent-pipeline-demo-plan.md`](../docs/agent-pipeline-demo-plan.md), and
+[an article](../docs/articles/judging-the-answer.md) explains how the judging works. It is being built: what works so
+far is the pipeline as the shop runs it today, and a count of what it gets wrong.
 
 Hearth & Hollow is an online homeware shop. When a customer writes in, four steps run, each a prompt on a large
 language model: say what the ticket is about, take out the facts, find the clause of the returns policy that applies,
@@ -24,7 +25,7 @@ It builds and starts the app (port 8300; `APP_PORT` moves it), then shows a tick
 reply, and what the policy says the answer should be. This one goes wrong:
 
 ```bash
-./agent-demo run T-0242
+./agent-demo run T-0219
 ```
 
 To score the whole pipeline against the tickets with known answers, then list one slice's mistakes:
@@ -44,7 +45,7 @@ one, customer by customer, and see whether the governor holds it:
 ./agent-demo candidates
 ```
 
-Its answers aren't recorded yet, so for now it says it is waiting.
+Only its first answers are recorded, so for now it says it is waiting.
 
 `./agent-demo down` stops the app and removes what it wrote.
 

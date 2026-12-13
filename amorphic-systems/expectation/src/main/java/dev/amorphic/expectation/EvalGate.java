@@ -19,7 +19,8 @@ import java.util.Set;
  * <p>A slice holds the candidate when chance alone would seldom lose that many against so few gained. If neither were
  * better, each changed case would be as likely lost as gained, like a coin toss, so the chance is that of at least so
  * many tails in so many tosses (McNemar's test, in its exact form, one-sided). A slice where no case may be lost at all
- * ({@link #noneLost}) holds on the first. An unsteady case, in either run, counts on neither side.
+ * ({@link #noneLost}) holds on the first. A hold by chance waits until the slice is complete, every case answered by
+ * both: looking again after each answer would give bad luck many more tries at holding a good candidate. An unsteady case, in either run, counts on neither side.
  *
  * <pre>{ "chance": 0.05, "none-lost": ["farewells"] }</pre>
  *
@@ -39,25 +40,37 @@ public record EvalGate(double chance, Set<String> noneLost) {
         NOT_HELD,
         /** A case was lost in a slice where none may be. */
         NONE_MAY_BE_LOST,
-        /** Chance would seldom lose that many. */
+        /** The slice is complete, and chance would seldom lose that many. */
         SELDOM_BY_CHANCE
     }
 
     /**
      * What changed in one slice.
      *
+     * @param cases    how many cases were compared
+     * @param of       how many cases the slice has in all
      * @param lost     the cases right before and wrong now
      * @param gained   the cases wrong before and right now
      * @param unsteady the cases set aside, unsteady in either run
      * @param chance   how often chance alone would lose at least this many of the changed cases; 1 when none is lost
      */
-    public record Slice(String name, int cases, List<String> lost, List<String> gained, List<String> unsteady,
+    public record Slice(String name, int cases, int of, List<String> lost, List<String> gained, List<String> unsteady,
             double chance, Held held) {
 
         public Slice {
             lost = List.copyOf(lost);
             gained = List.copyOf(gained);
             unsteady = List.copyOf(unsteady);
+        }
+
+        /** Whether every case of the slice has been answered by both. */
+        public boolean complete() {
+            return cases == of;
+        }
+
+        /** Not complete, and losing more than it gains: a warning, never a hold. */
+        public boolean losingSoFar() {
+            return !complete() && lost.size() > gained.size();
         }
 
         /** The chance as people say it: 256, for "1 time in 256". */
@@ -83,6 +96,15 @@ public record EvalGate(double chance, Set<String> noneLost) {
      * @throws IllegalArgumentException if they weren't put through the same cases, or the gate names a slice they lack
      */
     public Verdict judge(EvalRun published, EvalRun candidate) {
+        return judge(published, candidate, Map.of());
+    }
+
+    /**
+     * As {@link #judge(EvalRun, EvalRun)}, for runs that may not be finished.
+     *
+     * @param sizes how many cases each slice has in all; a slice it doesn't name is taken to be complete
+     */
+    public Verdict judge(EvalRun published, EvalRun candidate, Map<String, Integer> sizes) {
         Map<String, Case> now = candidate.byId();
         if (!published.evalSet().equals(candidate.evalSet()) || !published.byId().keySet().equals(now.keySet())) {
             throw new IllegalArgumentException(candidate.instance() + " and " + published.instance()
@@ -99,10 +121,14 @@ public record EvalGate(double chance, Set<String> noneLost) {
             throw new IllegalArgumentException("the gate allows no case lost in '" + s + "', and no case is in it");
         });
         return new Verdict(published, candidate,
-                slices.entrySet().stream().map(e -> slice(e.getKey(), e.getValue(), now)).toList());
+                slices.entrySet().stream().map(e -> slice(e.getKey(), e.getValue(), now,
+                        sizes.getOrDefault(e.getKey(), e.getValue().size()))).toList());
     }
 
-    private Slice slice(String name, List<Case> before, Map<String, Case> now) {
+    private Slice slice(String name, List<Case> before, Map<String, Case> now, int of) {
+        if (before.size() > of) {
+            throw new IllegalArgumentException("'" + name + "' has " + of + " cases, and the runs have " + before.size());
+        }
         List<String> lost = new ArrayList<>();
         List<String> gained = new ArrayList<>();
         List<String> unsteady = new ArrayList<>();
@@ -116,8 +142,8 @@ public record EvalGate(double chance, Set<String> noneLost) {
         }
         double p = chanceOf(lost.size(), lost.size() + gained.size());
         Held held = !lost.isEmpty() && noneLost.contains(name) ? Held.NONE_MAY_BE_LOST
-                : p < chance ? Held.SELDOM_BY_CHANCE : Held.NOT_HELD;
-        return new Slice(name, before.size(), lost, gained, unsteady, p, held);
+                : before.size() == of && p < chance ? Held.SELDOM_BY_CHANCE : Held.NOT_HELD;
+        return new Slice(name, before.size(), of, lost, gained, unsteady, p, held);
     }
 
     /** How often {@code tosses} of a fair coin give at least {@code tails} tails. */
