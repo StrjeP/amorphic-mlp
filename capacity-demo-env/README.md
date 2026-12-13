@@ -2,8 +2,9 @@
 
 **Being built.** The plan is [docs/capacity-demo-plan.md](../docs/capacity-demo-plan.md).
 
-Every night the shops' orders arrive, and a sales report is made by morning. The disk is slowly filling. So far the
-demo shows the problem, and the governor seeing it three weeks before it hurts anyone. Making room is next.
+Every night the shops' orders arrive, and a sales report is made by morning. The disk is slowly filling. The
+governor sees it three weeks before it hurts anyone, and makes room by deleting what needn't be kept. Moving data to
+cheaper storage, asking about data nobody has described, and buying more are next.
 
 It needs Java 21, curl and jq. There is no Docker and no cloud account.
 
@@ -78,7 +79,82 @@ So, if room is needed
 Nothing has been changed. This is only what the specifications allow.
 ```
 
-## Do nothing, and see if it was right
+## Make room
+
+The governor doesn't only warn. `./capacity-demo disk` ends with what it proposes:
+
+```
+The governor
+The disk will be full on the night of Thu 24 Dec 2026, 21 nights away.
+What that stops: the daily sales report, due by 07:00 on Fri 25 Dec 2026.
+What this rests on: the last 14 nights, which took 420 KB each.
+
+It proposes: delete the working copies for 57 nights, Thu 01 Oct 2026 to Thu 26 Nov 2026.
+  Room it makes:     17.8 MB
+  The disk would be: full on the night of Fri 05 Feb 2027 instead
+  In use:            none of them, as far as anyone has said
+  Can it be undone:  no, but they can be made again from the orders
+  Who must agree:    reporting, who owns the data
+To approve it: ./capacity-demo approve delete-working-copies-to-2026-11-26
+```
+
+You are the data's owner here, so say yes:
+
+```bash
+./capacity-demo approve delete-working-copies-to-2026-11-26
+```
+
+```
+Deleted: the working copies for 57 nights
+Approved by you, as reporting, who owns the data.
+Room promised: 17.8 MB. Room made: 17.8 MB, as it promised.
+
+The disk: 13.5 MB of 40.0 MB used, 26.5 MB free
+  [################..................................]
+
+  orders              6.5 MB  448 files
+  exports-old         4.8 MB  8 files
+  working-copies      2.2 MB  21 files
+  daily-sales-report  0.0 MB  64 files
+
+The governor
+Nothing to do yet. At this rate the disk is full on the night of Fri 05 Feb 2027, 64 nights away.
+```
+
+Then let Christmas come:
+
+```bash
+./capacity-demo until 2026-12-24
+```
+
+The report arrives every morning. A night that was deleted still says what became of it:
+
+```bash
+./capacity-demo read working-copies 2026-10-01
+```
+
+```
+pkg:dataset/working-copies?id=2026-10-01
+It isn't here any more.
+Deleted after the night of Thu 03 Dec 2026, approved by you as reporting.
+It was 3 files, 313 KB.
+It can be made again from the orders of the same night, which are still here.
+```
+
+Nothing is deleted while anything uses it. To keep a night you are still looking at, reserve it before you approve, and
+release it when you have finished:
+
+```bash
+./capacity-demo reserve working-copies 2026-11-10 "still checking it"
+```
+
+```bash
+./capacity-demo release working-copies 2026-11-10
+```
+
+## Or do nothing, and see if it was right
+
+Start again from the first night with `./capacity-demo down`, and leave the governor's warning alone:
 
 ```bash
 ./capacity-demo until 2026-12-23

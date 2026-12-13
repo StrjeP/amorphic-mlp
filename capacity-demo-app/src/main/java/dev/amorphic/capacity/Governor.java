@@ -17,12 +17,14 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * Watches the disk. After each night it measures what is used, draws the line forward, and says whether the disk will
  * fill soon enough to matter, what that would hurt, and what the warning rests on. What it said each night is kept, so
- * a forecast can be held against what happened. It proposes nothing yet (slices 3 to 5).
+ * a forecast can be held against what happened. What it proposes is {@link Deletions}.
  */
 public final class Governor {
 
@@ -37,6 +39,7 @@ public final class Governor {
     private final Supplier<CatalogueCopy> catalogue;
     private final Path rules;
     private final Lines<Outlook> outlooks;
+    private final Lines<Room> room;
 
     Governor(Disk disk, MeasurementLog measurements, Supplier<CatalogueCopy> catalogue, Path rules, Path records) {
         this.disk = disk;
@@ -44,6 +47,7 @@ public final class Governor {
         this.catalogue = catalogue;
         this.rules = rules;
         this.outlooks = new Lines<>(records.resolve("outlooks.jsonl"), Outlook.class);
+        this.room = new Lines<>(records.resolve("room-made.jsonl"), Room.class);
         rules();
     }
 
@@ -90,24 +94,52 @@ public final class Governor {
      */
     public record Says(Outlook now, LocalDate since, LocalDate said, List<Point> measured, List<Point> ahead) {}
 
+    /** Room somebody made after {@code night}: {@code bytes} fewer on the disk than it measured then. */
+    record Room(LocalDate night, long bytes) {}
+
     private record Rules(int actWithin, int nights, int atLeast) {}
 
     /** Measures the disk after {@code night}, and works out where it is heading. */
     Outlook after(Nights.Night night) {
-        Disk.Usage usage = disk.usage();
-        measurements.append(new Measurement(DISK, USED, night.night(), usage.used()));
-        Rules rules = rules();
-        Optional<Forecast> forecast = forecast(rules);
-        LocalDate fullOn = night.diskFull() ? null : forecast.flatMap(f -> f.passes(usage.size())).orElse(null);
-        Integer away = fullOn == null ? null : (int) ChronoUnit.DAYS.between(night.night(), fullOn);
-        State state = night.diskFull() ? State.FULL
-                : forecast.isEmpty() ? State.TOO_SOON
-                : away != null && away <= rules.actWithin() ? State.FILLING : State.FINE;
-        Outlook outlook = new Outlook(night.night(), state, usage.used(), usage.size(),
-                forecast.map(f -> Math.round(f.perDay())).orElse(null), forecast.map(Forecast::over).orElse(0), fullOn,
-                away, state == State.FILLING || state == State.FULL ? hurts() : List.of());
+        measurements.append(new Measurement(DISK, USED, night.night(), disk.usage().used()));
+        Outlook outlook = look(night.night(), night.diskFull());
         outlooks.add(outlook);
         return outlook;
+    }
+
+    /** Notes the room made since the last night, so the next forecast starts from what is there now. */
+    void roomMade(long bytes) {
+        room.add(new Room(last().orElseThrow().night(), bytes));
+    }
+
+    /** Where the disk is heading as it stands now, {@code full} if the last night's write was refused. */
+    private Outlook look(LocalDate night, boolean full) {
+        Disk.Usage usage = disk.usage();
+        Rules rules = rules();
+        Optional<Forecast> forecast = forecast(rules);
+        LocalDate fullOn = full ? null : forecast.flatMap(f -> f.passes(usage.size())).orElse(null);
+        Integer away = fullOn == null ? null : (int) ChronoUnit.DAYS.between(night, fullOn);
+        State state = full ? State.FULL
+                : forecast.isEmpty() ? State.TOO_SOON
+                : away != null && away <= rules.actWithin() ? State.FILLING : State.FINE;
+        return new Outlook(night, state, usage.used(), usage.size(),
+                forecast.map(f -> Math.round(f.perDay())).orElse(null), forecast.map(Forecast::over).orElse(0), fullOn,
+                away, state == State.FILLING || state == State.FULL ? hurts() : List.of());
+    }
+
+    private Optional<Outlook> last() {
+        List<Outlook> all = outlooks.all();
+        return all.isEmpty() ? Optional.empty() : Optional.of(all.get(all.size() - 1));
+    }
+
+    /** How things stand now: after the last night, and after any room made since. */
+    Optional<Outlook> now() {
+        return last().map(l -> room.all().stream().noneMatch(r -> r.night().equals(l.night())) ? l : look(l.night(), false));
+    }
+
+    /** The first night that wouldn't fit if {@code bytes} of room were made now, if it would still be heading there. */
+    Optional<LocalDate> fullOnIf(long bytes) {
+        return forecast(rules()).flatMap(f -> f.passes(disk.usage().size() + bytes));
     }
 
     /** What the governor said after each night, oldest first. */
@@ -121,9 +153,9 @@ public final class Governor {
         if (all.isEmpty()) {
             return Optional.empty();
         }
-        Outlook now = all.get(all.size() - 1);
+        Outlook now = now().orElseThrow();
         Outlook first = null;
-        for (int i = all.size() - 1; i >= 0 && speaksUp(all.get(i)); i--) {
+        for (int i = all.size() - 1; speaksUp(now) && i >= 0 && speaksUp(all.get(i)); i--) {
             first = all.get(i);
         }
         List<Point> ahead = new ArrayList<>();
@@ -139,12 +171,43 @@ public final class Governor {
                 measurements.of(DISK, USED).stream().map(m -> new Point(m.on(), m.amount())).toList(), ahead));
     }
 
-    private static boolean speaksUp(Outlook o) {
+    static boolean speaksUp(Outlook o) {
         return o.state() == State.FILLING || o.state() == State.FULL;
     }
 
+    /**
+     * The measurements, with the room made since each taken off it: what is left is what the nights themselves added,
+     * so a deletion doesn't look like a disk that is emptying.
+     */
+    private List<Measurement> asItIsNow() {
+        List<Room> made = room.all();
+        return measurements.of(DISK, USED).stream().map(m -> new Measurement(m.of(), m.measure(), m.on(), m.amount()
+                - made.stream().filter(r -> !r.night().isBefore(m.on())).mapToLong(Room::bytes).sum())).toList();
+    }
+
+    /**
+     * The line through the latest nights in a row on which the disk took what it was given. Nights it refused say
+     * nothing of how fast it fills, so they are left out, and the line goes on from how things stand now.
+     */
     private Optional<Forecast> forecast(Rules rules) {
-        return Forecast.of(measurements.of(DISK, USED), rules.nights(), rules.atLeast());
+        List<Measurement> all = asItIsNow();
+        if (all.isEmpty()) {
+            return Optional.empty();
+        }
+        Set<LocalDate> full = outlooks.all().stream().filter(o -> o.state() == State.FULL).map(Outlook::night)
+                .collect(Collectors.toSet());
+        Optional<Forecast> latest = Optional.empty();
+        List<Measurement> run = new ArrayList<>();
+        for (Measurement m : all) {
+            if (full.contains(m.on())) {
+                run.clear();
+            } else {
+                run.add(m);
+                Optional<Forecast> here = Forecast.of(run, rules.nights(), rules.atLeast());
+                latest = here.isPresent() ? here : latest;
+            }
+        }
+        return latest.map(f -> f.startingAt(all.get(all.size() - 1)));
     }
 
     /** The outcomes that are delivered, all of which are made on the one disk. */

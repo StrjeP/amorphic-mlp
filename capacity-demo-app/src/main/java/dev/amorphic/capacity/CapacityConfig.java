@@ -69,9 +69,25 @@ class CapacityConfig {
     }
 
     @Bean
-    Nights nights(Composer composer, FileCatalogue catalogue, Disk disk, Governor governor,
+    DeliveryLog deliveries(@Value("${capacity.records}") Path records) {
+        return new DeliveryLog(records.resolve("deliveries.jsonl"));
+    }
+
+    @Bean
+    Uses uses(FileCatalogue catalogue, DeliveryLog deliveries, Disk disk, Holdings holdings,
             @Value("${capacity.records}") Path records) {
-        return new Nights(composer, catalogue::current, disk, new DeliveryLog(records.resolve("deliveries.jsonl")),
-                governor, records);
+        return new Uses(catalogue::current, deliveries, disk, holdings, records);
+    }
+
+    @Bean
+    Deletions deletions(Disk disk, Holdings holdings, Uses uses, Governor governor,
+            @Value("${capacity.records}") Path records) {
+        return new Deletions(disk, holdings, uses, governor, records);
+    }
+
+    @Bean
+    Nights nights(Composer composer, FileCatalogue catalogue, Disk disk, DeliveryLog deliveries, Governor governor,
+            @Value("${capacity.records}") Path records) {
+        return new Nights(composer, catalogue::current, disk, deliveries, governor, records);
     }
 }

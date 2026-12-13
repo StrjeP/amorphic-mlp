@@ -9,6 +9,7 @@ RUN_DIR="${RUN_DIR:-$ENV_DIR/.run}"
 APP_PORT="${APP_PORT:-8400}"
 APP_URL="${APP_URL:-http://localhost:$APP_PORT}"
 DEMO_NAME="${DEMO_NAME:-./demo}"
+APPROVER="${DEMO_APPROVER:-you}"
 
 die() { echo "demo: $*" >&2; exit 1; }
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
@@ -19,8 +20,12 @@ app_up() { curl -fsS "$APP_URL/actuator/health" >/dev/null 2>&1; }
 ask() {
   local out
   out="$(curl -sS "$@")" || die "the app didn't answer"
-  if jq -e 'type == "object" and has("error")' <<<"$out" >/dev/null; then
+  jq -e . >/dev/null 2>&1 <<<"$out" || die "the app couldn't make sense of that"
+  if jq -e 'type == "object" and has("error") and (has("status") | not)' <<<"$out" >/dev/null; then
     die "$(jq -r '.error' <<<"$out")"
+  fi
+  if jq -e 'type == "object" and has("error") and has("status")' <<<"$out" >/dev/null; then
+    die "the app couldn't do that: $(jq -r '.error' <<<"$out")"
   fi
   printf '%s' "$out"
 }
@@ -30,6 +35,9 @@ JQ_WORDS='
 def mb: (. / 100000 | round) as $t | "\($t / 10 | floor).\($t % 10) MB";
 def day: strptime("%Y-%m-%d") | strftime("%a %d %b %Y");
 def next: strptime("%Y-%m-%d") | mktime + 86400 | strftime("%a %d %b %Y");
+def dataset: sub("^pkg:dataset/"; "") | sub("\\?.*$"; "");
+def plain: dataset | gsub("-"; " ");
+def who: if startswith("pkg:") then capture("/(?<n>[^@]+)").n | "the " + gsub("-"; " ") else . end;
 def period: if . == "always" then . else [scan("([0-9]+)([YMWD])") | (.[0] | tonumber) as $n
   | "\($n) " + {Y: "year", M: "month", W: "week", D: "day"}[.[1]] + (if $n == 1 then "" else "s" end)] | join(" ") end;
 def name: capture("/(?<n>[^@]+)@").n | gsub("-"; " ");
@@ -171,6 +179,96 @@ show_governor() {
         (.fullOn as $on | .hurts[] | "What that stops: the \(.outcome | name), due by \(.due) on \($on | next)."),
         "What this rests on: the last \(.over) nights, which took \(.perNight / 1000 | round) KB each."
       end' <<<"$out"
+  show_proposals
+}
+
+# What the governor proposes, and how to say yes.
+show_proposals() {
+  local out
+  out="$(ask "$APP_URL/proposals")"
+  jq -r --arg demo "$DEMO_NAME" "$JQ_WORDS"'.[] | "",
+    "It proposes: delete the \(.dataset | plain) for \(.items | length | nights), \(.items[0] | day) to \(.items[-1] | day).",
+    "  Room it makes:     \(.bytes | mb)",
+    "  The disk would be: " + (if .fullOn then "full on the night of \(.fullOn | day) instead" else "no longer filling" end),
+    "  In use:            " + (if (.spared | length) == 0 then "none of them, as far as anyone has said"
+        else (.spared | map(.item) | unique | length | nights) + " left out" end),
+    (.spared[] | "                     \(.item | day): \(.by | who), \(.why)"),
+    "  Can it be undone:  no" + (if (.rebuild | length) > 0 then ", but they can be made again from the \(.rebuild | map(plain) | join(" and "))" else "" end),
+    "  Who must agree:    \(.owner), who owns the data",
+    "To approve it: \($demo) approve \(.id)"' <<<"$out"
+}
+
+uri() { jq -rn --arg a "$1" '$a | @uri'; }
+
+# Approves what the governor proposes, as the data's owner unless --as says otherwise.
+cmd_approve() {
+  need jq
+  local id="${1:-}" as="" out proposals
+  [[ -n "$id" ]] || die "say which proposal; $DEMO_NAME disk shows them"
+  [[ "${2:-}" == "--as" ]] && as="${3:-}"
+  app_up || cmd_up
+  if [[ -z "$as" ]]; then
+    proposals="$(ask "$APP_URL/proposals")"
+    as="$(jq -r --arg id "$id" '.[] | select(.id == $id) | .owner' <<<"$proposals")"
+  fi
+  out="$(ask -X POST "$APP_URL/proposals/$(uri "$id")/approve?by=$(uri "$APPROVER")&as=$(uri "${as:-nobody}")")"
+  say "Deleted: the $(jq -r "$JQ_WORDS"'"\(.dataset | plain) for \(.items | nights)"' <<<"$out")"
+  jq -r "$JQ_WORDS"'"Approved by \(.by), as \(.as), who owns the data.",
+    "Room promised: \(.promised | mb). Room made: \(.made | mb)" + (if .made < .promised then ", less than it promised." else ", as it promised." end),
+    (.spared[] | "Left alone: \(.item | day) (\(.by | who): \(.why))")' <<<"$out"
+  show_disk
+  show_governor
+}
+
+# Looks for one night's item of a kind of data: what is there, or what became of it.
+cmd_read() {
+  need jq
+  local dataset="${1:-}" item="${2:-}" out
+  [[ -n "$item" ]] || die "say what and which night, such as $DEMO_NAME read working-copies 2026-10-01"
+  app_up || cmd_up
+  out="$(ask "$APP_URL/data/$(uri "$dataset")/$(uri "$item")")"
+  say "$(jq -r '.item' <<<"$out")"
+  jq -r "$JQ_WORDS"'if .gone then (.item | capture("id=(?<n>.*)$").n) as $night | .gone
+      | "It isn\u0027t here any more.", "Deleted after the night of \(.after | day), approved by \(.by) as \(.as).",
+        "It was \(.files) files, \(.bytes / 1000 | round) KB."
+      else empty end,
+    (select(.gone and (.gone.rebuild | length) > 0) | (.gone.rebuild | map(plain) | join(" and ")) as $from
+      | if .sourceKept then "It can be made again from the \($from) of the same night, which are still here."
+        else "It was made from the \($from) of the same night, which aren\u0027t here either." end),
+    (.files[] | "\(.file), \(.lines) lines:", (.first[] | "  " + .))' <<<"$out"
+}
+
+# Keeps one night's item from being deleted, until it is released.
+cmd_reserve() {
+  need jq
+  local dataset="${1:-}" item="${2:-}" why="${3:-}"
+  [[ -n "$why" ]] || die "say what, which night and why: $DEMO_NAME reserve working-copies 2026-11-10 \"still checking it\""
+  app_up || cmd_up
+  ask -X POST "$APP_URL/data/$(uri "$dataset")/$(uri "$item")/reservation?by=$(uri "$APPROVER")&why=$(uri "$why")" >/dev/null
+  echo "Reserved: the $dataset for $item won't be deleted until you release them."
+}
+
+cmd_release() {
+  need jq
+  local dataset="${1:-}" item="${2:-}"
+  [[ -n "$item" ]] || die "say what and which night: $DEMO_NAME release working-copies 2026-11-10"
+  app_up || cmd_up
+  ask -X DELETE "$APP_URL/data/$(uri "$dataset")/$(uri "$item")/reservation?by=$(uri "$APPROVER")" >/dev/null
+  echo "Released: the $dataset for $item may be deleted once they needn't be kept."
+}
+
+# What has been approved, and what came of it.
+cmd_decisions() {
+  need jq
+  local out
+  app_up || cmd_up
+  out="$(ask "$APP_URL/decisions")"
+  [[ "$(jq 'length' <<<"$out")" -gt 0 ]] || { echo "Nothing has been approved yet."; return; }
+  jq -r "$JQ_WORDS"'.[] | "After the night of \(.after | day), \(.by) approved \(.proposal), as \(.as).",
+    "  Deleted:     the \(.dataset | plain) for \(.items | nights)" + (if (.spared | length) > 0 then ", leaving \(.spared | map(.item) | unique | length) in use" else "" end),
+    "  Room:        \(.promised | mb) promised, \(.made | mb) made",
+    "  Disk full:   " + (if .fullOnBefore then "\(.fullOnBefore | day) before" else "already" end)
+      + ", " + (if .fullOnAfter then "\(.fullOnAfter | day) after" else "no longer filling after" end)' <<<"$out"
 }
 
 # How full the disk has been, week by week, and where the line goes from here.
@@ -220,6 +318,15 @@ on a disk of 40 MB, small on purpose. The governor measures the disk each night 
   disk            how full the disk is, and with what, and what the governor says
   data            each kind of data on the disk, what it needs, and so what may be done with it
   forecast        how the disk has filled, week by week, and where it is heading
+  approve <proposal> [--as <owner>]
+                  approve what the governor proposes, as the data's owner (DEMO_APPROVER says who; default you)
+  reserve <data> <night> <why>
+                  keep one night's data from being deleted, such as reserve working-copies 2026-11-10 "still checking"
+  release <data> <night>
+                  let it go again
+  read <data> <night>
+                  one night's data: what is there, or what became of it
+  decisions       what has been approved, and what came of it
   up              start the app (the others start it when needed)
   down            stop it and remove what it wrote, to start again from the first night
 TEXT
@@ -234,6 +341,11 @@ case "$cmd" in
   disk)  cmd_disk ;;
   data)  cmd_data ;;
   forecast) cmd_forecast ;;
+  approve) cmd_approve "$@" ;;
+  reserve) cmd_reserve "$@" ;;
+  release) cmd_release "$@" ;;
+  read)  cmd_read "$@" ;;
+  decisions) cmd_decisions ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;
   *) usage; exit 1 ;;

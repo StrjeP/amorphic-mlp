@@ -38,7 +38,7 @@ order by a coding agent. It runs on recorded responses, so nobody spends tokens.
 and `./agent-demo evals` scores the pipeline as it is ([README](agent-demo-env/README.md)).
 
 **Making room: the system sees a shortage coming.** Being built. A nightly report runs on a disk that slowly fills.
-The system forecasts the night it runs out, and will then make room with the cheapest thing the data's own specification
+The system forecasts the night it runs out, and makes room with the cheapest thing the data's own specification
 allows: delete, move to cheaper storage, ask the owner, and buy more last. Its plan is
 [docs/capacity-demo-plan.md](docs/capacity-demo-plan.md). So far, `./capacity-demo until 2026-12-03` runs to the first
 warning, and `./capacity-demo forecast` draws it ([README](capacity-demo-env/README.md)).

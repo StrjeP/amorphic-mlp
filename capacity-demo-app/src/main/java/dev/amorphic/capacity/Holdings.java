@@ -60,6 +60,20 @@ final class Holdings {
         return new View(night, usage.size(), usage.used(), kinds);
     }
 
+    /** What {@code dataset}'s entry says it needs, or nothing if nobody has said. */
+    Optional<Retention> retention(Address dataset) {
+        return catalogue.get().entries().stream().filter(e -> e.address().equals(dataset)
+                && e.aspects().containsKey("retention")).findFirst()
+                .map(e -> Retention.read(e.aspects().get("retention").body()));
+    }
+
+    /** The items of {@code dataset} that needn't be kept after {@code night}, oldest first. */
+    List<Disk.Item> deletable(Address dataset, LocalDate night) {
+        Retention retention = retention(dataset).orElse(null);
+        return disk.items().stream().filter(i -> i.folder().equals(dataset.name())
+                && allows(retention, i, night) == Allows.DELETE).toList();
+    }
+
     private Kind kind(String folder, List<Disk.Item> items, LocalDate night) {
         Address dataset = Address.of("dataset", folder);
         Entry entry = catalogue.get().entries().stream().filter(e -> e.address().equals(dataset)).findFirst().orElse(null);
@@ -81,7 +95,7 @@ final class Holdings {
     }
 
     /** The night an item is for: its name. */
-    private static Optional<LocalDate> made(Disk.Item item) {
+    static Optional<LocalDate> made(Disk.Item item) {
         try {
             return Optional.of(LocalDate.parse(item.name()));
         } catch (DateTimeParseException e) {

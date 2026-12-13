@@ -44,6 +44,11 @@ public record Forecast(Measurement from, double perDay, int over) {
         return Optional.of(new Forecast(latest.get(latest.size() - 1), together / spread, latest.size()));
     }
 
+    /** The same rise, drawn on from {@code now}: for when the latest measurements say nothing of the rise. */
+    public Forecast startingAt(Measurement now) {
+        return new Forecast(now, perDay, over);
+    }
+
     /** The amount on {@code day}, if the line holds. */
     public long on(LocalDate day) {
         return Math.round(from.amount() + perDay * (day.toEpochDay() - from.on().toEpochDay()));

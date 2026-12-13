@@ -1,12 +1,15 @@
 package dev.amorphic.capacity;
 
+import dev.amorphic.addressing.Address;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,12 +22,16 @@ class NightController {
     private final Disk disk;
     private final Governor governor;
     private final Holdings holdings;
+    private final Uses uses;
+    private final Deletions deletions;
 
-    NightController(Nights nights, Disk disk, Governor governor, Holdings holdings) {
+    NightController(Nights nights, Disk disk, Governor governor, Holdings holdings, Uses uses, Deletions deletions) {
         this.nights = nights;
         this.disk = disk;
         this.governor = governor;
         this.holdings = holdings;
+        this.uses = uses;
+        this.deletions = deletions;
     }
 
     /** Runs the next night, or every night up to {@code until}. */
@@ -53,6 +60,46 @@ class NightController {
     @GetMapping("/forecast")
     Governor.Says forecast() {
         return governor.says().orElseThrow(() -> new IllegalStateException("no night has run yet, so nothing is measured"));
+    }
+
+    /** An item by its name, such as the working copies for a night: what is there, or what became of it. */
+    @GetMapping("/data/{dataset}/{item}")
+    Deletions.Found item(@PathVariable String dataset, @PathVariable String item) {
+        return deletions.find(Address.of("dataset", dataset), item);
+    }
+
+    /** Reserves an item, so it isn't deleted until it is released. */
+    @PostMapping("/data/{dataset}/{item}/reservation")
+    Uses.Reservation reserve(@PathVariable String dataset, @PathVariable String item, @RequestParam String by,
+            @RequestParam String why) {
+        synchronized (nights) {
+            return uses.reserve(Address.of("dataset", dataset), item, by, why);
+        }
+    }
+
+    @DeleteMapping("/data/{dataset}/{item}/reservation")
+    Uses.Reservation release(@PathVariable String dataset, @PathVariable String item, @RequestParam String by) {
+        synchronized (nights) {
+            return uses.release(Address.of("dataset", dataset), item, by);
+        }
+    }
+
+    @GetMapping("/proposals")
+    List<Deletions.Proposal> proposals() {
+        return deletions.proposals();
+    }
+
+    /** Approves a proposal: {@code by} is who, {@code as} the owner they answer for. No night runs meanwhile. */
+    @PostMapping("/proposals/{id}/approve")
+    Deletions.Decision approve(@PathVariable String id, @RequestParam String by, @RequestParam String as) {
+        synchronized (nights) {
+            return deletions.approve(id, by, as);
+        }
+    }
+
+    @GetMapping("/decisions")
+    List<Deletions.Decision> decisions() {
+        return deletions.decisions();
     }
 
     @ExceptionHandler(DateTimeParseException.class)

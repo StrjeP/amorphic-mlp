@@ -55,6 +55,17 @@ class RetentionTest {
     }
 
     @Test
+    void aReaderNeedsAnItemForAsLongAsItSays() throws Exception {
+        var reads = Reads.read(new ObjectMapper().readTree("""
+                {"datasets": [{"dataset": "pkg:dataset/day-list", "for": "P1D"},
+                              {"dataset": "pkg:dataset/recipes", "for": "always"}]}"""));
+
+        assertThat(reads.get(0).needs(MADE, MADE)).isTrue();
+        assertThat(reads.get(0).needs(MADE, MADE.plusDays(1))).isFalse();
+        assertThat(reads.get(1).needs(MADE, MADE.plusYears(50))).isTrue();
+    }
+
+    @Test
     void itReadsBackAsItWasWritten() throws Exception {
         Retention r = read("{\"keep\": \"always\", \"quick\": \"P90D\", \"rebuild\": {\"from\": [\"pkg:dataset/order-book\"]}}");
 

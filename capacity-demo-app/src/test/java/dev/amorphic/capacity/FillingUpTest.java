@@ -30,7 +30,7 @@ class FillingUpTest {
         Instance self = new CapacityConfig().self("test-app");
         Composer composer = new CapacityConfig().composer(catalogue, disk, self, Runnable::run, records);
         governor = new CapacityConfig().governor(disk, catalogue, Path.of(System.getProperty("capacity.env")), records);
-        return new CapacityConfig().nights(composer, catalogue, disk, governor, records);
+        return new CapacityConfig().nights(composer, catalogue, disk, new CapacityConfig().deliveries(records), governor, records);
     }
 
     @org.junit.jupiter.api.AfterEach

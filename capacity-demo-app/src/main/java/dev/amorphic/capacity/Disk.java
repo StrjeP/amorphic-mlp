@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
@@ -21,6 +22,7 @@ public final class Disk {
 
     private final Path root;
     private final long size;
+    private Consumer<String> onRead = ref -> {};
 
     public Disk(Path root, long size) {
         if (size <= 0) {
@@ -69,11 +71,51 @@ public final class Disk {
     }
 
     public String read(String ref) {
+        onRead.accept(ref);
         try {
             return Files.readString(resolve(ref), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException("can't read " + ref, e);
         }
+    }
+
+    /** Tells {@code listener} of each file read, so what is declared can be held against what is done. */
+    void onRead(Consumer<String> listener) {
+        this.onRead = listener;
+    }
+
+    /** The files of {@code item}, as references, in name order. */
+    synchronized List<String> files(Item item) {
+        try (Stream<Path> files = Files.walk(root.resolve(item.folder()))) {
+            return files.filter(Files::isRegularFile).map(f -> root.relativize(f))
+                    .filter(f -> f.getNameCount() > 1 && name(f.getName(1)).equals(item.name()))
+                    .map(f -> f.toString().replace('\\', '/')).sorted().toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("can't list " + item.folder() + "/" + item.name(), e);
+        }
+    }
+
+    /**
+     * Removes {@code item} for good: its files, and its folder once empty. Only what is on this disk can be named, and
+     * whether it should go is decided before this.
+     */
+    synchronized void delete(Item item) {
+        for (String ref : files(item)) {
+            Path file = resolve(ref);
+            try {
+                Files.delete(file);
+                Path folder = file.getParent();
+                if (!folder.equals(root.resolve(item.folder())) && list(root.relativize(folder).toString()).isEmpty()) {
+                    Files.delete(folder);
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException("can't delete " + ref, e);
+            }
+        }
+    }
+
+    private static String name(Path item) {
+        return item.getFileName().toString().replaceFirst("\\.csv$", "");
     }
 
     /** The files in {@code folder}, as references, in name order. */
@@ -100,8 +142,7 @@ public final class Disk {
                 for (Path f : files.filter(Files::isRegularFile).toList()) {
                     Path ref = root.relativize(f);
                     Path item = ref.getNameCount() > 1 ? ref.subpath(0, 2) : ref;
-                    String name = item.getFileName().toString().replaceFirst("\\.csv$", "");
-                    items.merge(item, new Item(item.getName(0).toString(), name, 1, Files.size(f)),
+                    items.merge(item, new Item(item.getName(0).toString(), name(item), 1, Files.size(f)),
                             (a, b) -> new Item(a.folder(), a.name(), a.files() + b.files(), a.bytes() + b.bytes()));
                 }
             } catch (IOException e) {

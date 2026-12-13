@@ -84,3 +84,11 @@ changes:
   - entry: pkg:dataset/daily-sales-report
     about: { description: "The reports themselves.", owner: reporting }
     retention: { keep: always }
+
+  # What the report's runs read (slice 3): a night's orders and working copies, on that night only. Anything else that
+  # reads the data must say so too, since what nobody declares can't be checked before something is deleted.
+  - entry: pkg:outcome/daily-sales-report@1.0
+    reads:
+      datasets:
+        - { dataset: pkg:dataset/orders, for: P1D }
+        - { dataset: pkg:dataset/working-copies, for: P1D }

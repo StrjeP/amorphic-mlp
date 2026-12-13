@@ -69,6 +69,14 @@ class ForecastTest {
     }
 
     @Test
+    void theSameRiseCanBeDrawnOnFromElsewhere() {
+        Forecast f = Forecast.of(litres(100, 110, 120), 14, 3).orElseThrow()
+                .startingAt(new Measurement(BUTT, "litres", LocalDate.of(2026, 4, 1), 0)); // emptied
+
+        assertThat(f.passes(200)).contains(LocalDate.of(2026, 4, 22));
+    }
+
+    @Test
     void alreadyOverIsTheNextDay() {
         assertThat(Forecast.of(litres(190, 200, 210), 14, 3).orElseThrow().passes(200))
                 .contains(LocalDate.of(2026, 3, 4));

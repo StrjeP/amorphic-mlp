@@ -1,6 +1,6 @@
 # Capacity Demo: Plan
 
-**Status: building.** Planned, and slices 0 to 2 built, 13 December 2026. The decisions the user has made are marked; the rest are suggestions.
+**Status: building.** Planned, and slices 0 to 3 built, 13 December 2026. The decisions the user has made are marked; the rest are suggestions.
 
 A fourth demo in this repo, after the pricing tour, the data pipeline demo and the agent demo. Its working name is **Making room**. In the series: *Moving the work* changes shapes safely, *Reshaping the pipeline* proposes the shape, *Judging the answer* adds what the shape lacks, and this one notices that the system is running out of something and makes room before anyone is hurt.
 
@@ -85,9 +85,9 @@ The sizes are measured from slice 0: one night's orders are about 102 KB, and th
 | | Disk used | When it fills |
 |---|---|---|
 | On 3 December 2026, after 64 nights | 31.4 MB of 40 | 24 December |
-| Working copies older than 7 days deleted | 13.5 MB | Not for months |
+| Working copies older than 7 days deleted, once | 13.6 MB | 5 February 2027: new copies go on piling up |
 
-Then the business grows. From 25 January 2027 three times as many orders arrive each night.
+Then the business grows. From 25 January 2027 three times as many orders arrive each night. These rows take old working copies to be deleted as they pass 7 days. Today that takes an approval each time, which is why decision 5 ends where it does.
 
 | What is done | The result |
 |---|---|
@@ -97,7 +97,7 @@ Then the business grows. From 25 January 2027 three times as many orders arrive 
 | The old folder must stay, and stay quick to read | 10 MB more storage is needed, to keep a tenth free |
 | None of this, and storage bought instead | 249 MB needed by the end of June, and still growing |
 
-The first row is what slice 0 does when left alone: the report fails on Christmas Eve. From the next night it is worse, because there is no room even to keep the shops' orders. The other rows are worked out from the measured sizes, and the tour will print what its own runs measure.
+The first table is what the demo does. Left alone, the report fails on Christmas Eve. From the next night it is worse, because there is no room even to keep the shops' orders. The second table is worked out from the measured sizes, and the tour will print what its own runs measure.
 
 ## Storyboard sketch
 
@@ -138,9 +138,9 @@ The user confirmed three of the suggestions below the same day: the approvals (5
 ## Suggested
 
 4. **The specification states needs, not actions.** How long to keep, how long it must be quick, and what it can be rebuilt from. The governor works out the action from those and from the storage there is.
-5. **Every proposal waits for a person at first.** A deletion needs the data's owner. A move or a purchase needs the person in charge. Later, an owner could approve a whole kind of deletion in advance.
+5. **Every proposal waits for a person at first.** A deletion needs the data's owner. A move or a purchase needs the person in charge. Later, an owner could approve a whole kind of deletion in advance: slice 3 shows the need, since copies made after a deletion pile up until the next one is proposed.
 6. **The cheapest allowed option goes first:** delete what needn't be kept, move what needn't be quick, ask, then buy. One proposal at a time, with a new forecast after each.
-7. **Uses are declared and checked before any deletion,** and checked again at the moment of deleting, since approval may come days later. Whatever can't be checked counts as in use.
+7. **Uses are declared and checked before any deletion,** and checked again at the moment of deleting, since approval may come days later. Whatever can't be checked counts as in use: an outcome says which data its runs read and for how long (`reads`), and a kind of data that no outcome says it reads is never proposed for deletion.
 8. **The disk is a folder with a size limit that the demo enforces.** The files are real, and so are the writes, the copies, the hashes and the failure when it is full. Cheap storage is a second folder, with a delay on reading. Prices are invented, and the tour says so. No Docker and no cloud account.
 9. **The forecast is a straight line through the last 14 nights,** which anyone can check with a ruler. It says so when there are too few nights to tell. Seasons and sudden jumps will catch it out, and the demo shows how it corrects itself after the jump in January.
 10. **The sample orders are made as each night runs,** the same every time, and aren't kept in the repository: there would be about 270 nights of them. The three times as many orders come from twelve more shops opening.
@@ -155,7 +155,7 @@ The user confirmed three of the suggestions below the same day: the approvals (5
 | Kinds of data in the catalogue | Built in slice 2: a `DATASET` sort, `pkg:definition/dataset@1.0` and `Retention` |
 | Storage in the catalogue | Locations exist (`pkg:location/<name>`). Size, speed and price are a new aspect on them |
 | Measurements over time, and a forecast | Built in slice 1: `:measure` (`amorphic-systems/measure`) |
-| Uses and reservations | Missing. The pipeline demo works out which staging locations are unused, in its own code |
+| Uses and reservations | Built in slice 3: the catalogue's `reads` aspect, and `Uses` in the demo. The pipeline demo works out which staging locations are unused, in its own code |
 | Choosing and proposing | Each demo's governor has its own rules; proposals, approvals and recorded decisions are a pattern to follow |
 | Planning a change to the system | Sketched in `docs/planner-plan.md`, not built. The order of a move suits it well: removing the original **requires** `copy is checked` and `address is moved` |
 | Amounts in a plan | Missing. The planner knows named facts, such as "the copy is checked". It can't reason that 10 MB is enough, so the governor does the sums |
@@ -204,4 +204,5 @@ Each has a suggestion, and can wait for its slice.
 | 0 | Built 13 December 2026: `capacity-demo-app/` (port 8400) and `capacity-demo-env/`, with `./capacity-demo run`, `until <night>`, `disk` and `down`. Five steps make the report from the demo's own catalogue, leaving three working copies a night; `Disk` is a folder that refuses a write that doesn't fit; each night is judged by the outcome's expectation (by 07:00). Left alone, the report arrives for 84 nights and fails on 24 December |
 | 1 | Built 13 December 2026: `:measure` (`Measurement`, an append-only `MeasurementLog`, and `Forecast`, a straight line sloped by the latest measurements and drawn on from the last; tested on a water butt). The demo's `Governor` measures the disk after each night and reads its rules from `governor-rules.yaml` (act within 21 nights; a line through 14, and not before 7). It names the first night that won't fit, the outcome that stops, and what that rests on, and keeps what it said each night. `./capacity-demo forecast` draws it. It first warns after 3 December, and names 24 December on every one of the 21 nights from then. The sample orders are steady, so this shows the forecast working and is no test of it on uneven data; the jump in January is that |
 | 2 | Built 13 December 2026: the root catalogue knows datasets (`pkg:dataset/<name>`: `about` with an owner, and `retention`), and `Retention` in `:delivery` says what an item's age allows: stay, move or delete (tested on a bakery's papers). The demo's catalogue describes three kinds of data, and `exports-old` has no entry. `./capacity-demo data` lists them, with what may be done. On 3 December that is 17.8 MB of working copies that may be deleted, no orders old enough to move, and one folder to ask about. Nothing is changed, and nothing has checked yet that the copies aren't in use |
-| 3 to 7 | Not started |
+| 3 | Built 13 December 2026. The root catalogue's outcomes may say what they read (`pkg:definition/outcome@1.5`, `reads`; `Reads` in `:delivery`), and a test holds the report's own runs to it. `Uses` finds what still uses an item: a run that may read it, a location showing it, kept data that would be made again from it, a person who reserved it. `Deletions` proposes only when the disk is running out; the data's owner approves; a proposal may shrink after it is shown and never grows; each item leaves a line first (what it was, its hash, who approved, what it can be made from); and the room made is measured against the room promised. The forecast takes room made off the nights before it, so a deletion doesn't look like a disk that is emptying, and leaves out nights the disk refused. `./capacity-demo approve`, `reserve`, `release`, `read`, `decisions`. Approved on 3 December, it frees 17.8 MB, moves the date from 24 December to 5 February, and the Christmas report arrives. A test makes a deleted night again from its orders and gets the same hash |
+| 4 to 7 | Not started |

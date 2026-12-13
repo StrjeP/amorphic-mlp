@@ -131,3 +131,18 @@ changes:
     aspects:
       about: { schema: pkg:schema/catalogue-dataset-about@1.0 }
       retention: { schema: pkg:schema/catalogue-retention@1.0 }
+  # An outcome says which data its runs read, and for how long after the day the data is for (capacity demo, slice 3):
+  # a use nobody declared is the likeliest way to delete something that was still needed.
+  - entry: pkg:schema/catalogue-reads@1.0
+    content: { file: schemas/catalogue-reads-1.0.json }
+  - entry: pkg:definition/outcome@1.5
+    aspects:
+      about: { schema: pkg:schema/catalogue-outcome-about@1.0 }
+      recipe: { schema: pkg:schema/catalogue-recipe@1.0 }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      plan: { schema: pkg:schema/catalogue-plan@1.0 }
+      expectation: { schema: pkg:schema/catalogue-expectation@1.0 }
+      delivers: { schema: pkg:schema/catalogue-delivers@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      differs: { schema: pkg:schema/catalogue-differs@1.0 }
+      reads: { schema: pkg:schema/catalogue-reads@1.0 }
