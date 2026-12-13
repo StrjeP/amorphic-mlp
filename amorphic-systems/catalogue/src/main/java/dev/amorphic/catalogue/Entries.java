@@ -77,7 +77,7 @@ public final class Entries {
                         outcomes.add(o);
                     }
                 }
-                case DEFINITION, CATALOGUE, LOCATION -> {
+                case DEFINITION, CATALOGUE, LOCATION, DATASET -> {
                     // Definitions and links are the catalogue's own; readers of the typed view don't need them.
                 }
                 case SCHEMA -> {

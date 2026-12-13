@@ -18,11 +18,13 @@ class NightController {
     private final Nights nights;
     private final Disk disk;
     private final Governor governor;
+    private final Holdings holdings;
 
-    NightController(Nights nights, Disk disk, Governor governor) {
+    NightController(Nights nights, Disk disk, Governor governor, Holdings holdings) {
         this.nights = nights;
         this.disk = disk;
         this.governor = governor;
+        this.holdings = holdings;
     }
 
     /** Runs the next night, or every night up to {@code until}. */
@@ -39,6 +41,12 @@ class NightController {
     @GetMapping("/disk")
     Disk.Usage disk() {
         return disk.usage();
+    }
+
+    /** Each kind of data on the disk, and what its specification says may be done with it, after the last night run. */
+    @GetMapping("/data")
+    Holdings.View data() {
+        return holdings.view(nights.next().minusDays(1));
     }
 
     /** What the governor says now: where the disk is heading, since when it has said so, and the line it draws. */

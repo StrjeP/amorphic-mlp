@@ -72,3 +72,15 @@ changes:
   # The disk everything above is written to. The governor measures how much of it is used each night.
   - entry: pkg:location/disk
     about: { description: "The disk: the shops' orders, the working copies, the reports, and whatever else is on it.", environments: [live] }
+
+  # What each kind of data needs (slice 2), said by its owner: how long it is kept, how long it must be quick to read,
+  # and whether it can be made again. A folder on the disk is a kind of data. One of them has no entry here.
+  - entry: pkg:dataset/orders
+    about: { description: "The shops' orders, as they were sent.", owner: intake }
+    retention: { keep: P7Y, quick: P90D }
+  - entry: pkg:dataset/working-copies
+    about: { description: "Copies made on the way to the report.", owner: reporting }
+    retention: { keep: P7D, rebuild: { from: [pkg:dataset/orders] } }
+  - entry: pkg:dataset/daily-sales-report
+    about: { description: "The reports themselves.", owner: reporting }
+    retention: { keep: always }

@@ -30,6 +30,8 @@ JQ_WORDS='
 def mb: (. / 100000 | round) as $t | "\($t / 10 | floor).\($t % 10) MB";
 def day: strptime("%Y-%m-%d") | strftime("%a %d %b %Y");
 def next: strptime("%Y-%m-%d") | mktime + 86400 | strftime("%a %d %b %Y");
+def period: if . == "always" then . else [scan("([0-9]+)([YMWD])") | (.[0] | tonumber) as $n
+  | "\($n) " + {Y: "year", M: "month", W: "week", D: "day"}[.[1]] + (if $n == 1 then "" else "s" end)] | join(" ") end;
 def name: capture("/(?<n>[^@]+)@").n | gsub("-"; " ");
 def nights: if . == 1 then "1 night" else "\(.) nights" end;
 def bar(size; mark): (. * 40 / size | floor) as $n | if $n > 0 then mark * $n else "" end;
@@ -122,6 +124,33 @@ cmd_disk() {
   show_governor
 }
 
+# Each kind of data on the disk, and what its specification says may be done with it. Nothing is changed.
+cmd_data() {
+  need jq
+  local out
+  app_up || cmd_up
+  out="$(ask "$APP_URL/data")"
+  say "What is on the disk after the night of $(jq -r "$JQ_WORDS"'.night | day' <<<"$out"), and what its specification says"
+  echo
+  jq -r "$JQ_WORDS"'(["data", "size", "what it needs", "owner"] | @tsv),
+    (.kinds[] | [(.dataset | sub("^pkg:dataset/"; "")), (.all.bytes | mb),
+      (if .ask then "nobody has said" else .retention
+        | (if .keep == "always" then "keep always" else "keep for \(.keep | period)" end)
+          + (if .quick == .keep then "" else ", quick to read for \(.quick | period)" end)
+          + (if .rebuild then "; can be made again from the \(.rebuild.from | map(sub("^pkg:dataset/"; "")) | join(" and "))" else "" end) end),
+      (.owner // "nobody")] | @tsv)' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  say "So, if room is needed"
+  echo
+  jq -r "$JQ_WORDS"'.kinds[] | (.dataset | sub("^pkg:dataset/"; "")) as $name
+    | if .ask then [$name, "\(.all.bytes | mb)", "ask: nobody has said how long to keep it"] else
+        (select(.delete.items > 0) | [$name, "\(.delete.bytes | mb)", "may be deleted: \(.delete.items | nights) older than it needs to be kept"]),
+        (select(.move.items > 0) | [$name, "\(.move.bytes | mb)", "may move to slower storage: \(.move.items | nights) that needn\u0027t be quick to read"]),
+        (select(.stay.items > 0) | [$name, "\(.stay.bytes | mb)", "stays: \(.stay.items | nights)"]) end
+    | @tsv' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  echo
+  echo "Nothing has been changed. This is only what the specifications allow."
+}
+
 # What the governor says, in a few lines. Nothing before the first night.
 show_governor() {
   local out
@@ -189,6 +218,7 @@ on a disk of 40 MB, small on purpose. The governor measures the disk each night 
   run             run the next night, and show its report and the disk (the first is 2026-10-01)
   until <night>   run every night up to this one, such as 2026-12-05
   disk            how full the disk is, and with what, and what the governor says
+  data            each kind of data on the disk, what it needs, and so what may be done with it
   forecast        how the disk has filled, week by week, and where it is heading
   up              start the app (the others start it when needed)
   down            stop it and remove what it wrote, to start again from the first night
@@ -202,6 +232,7 @@ case "$cmd" in
   run)   cmd_run ;;
   until) cmd_until "$@" ;;
   disk)  cmd_disk ;;
+  data)  cmd_data ;;
   forecast) cmd_forecast ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;

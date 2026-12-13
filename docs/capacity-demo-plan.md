@@ -1,6 +1,6 @@
 # Capacity Demo: Plan
 
-**Status: building.** Planned, and slices 0 and 1 built, 13 December 2026. The decisions the user has made are marked; the rest are suggestions.
+**Status: building.** Planned, and slices 0 to 2 built, 13 December 2026. The decisions the user has made are marked; the rest are suggestions.
 
 A fourth demo in this repo, after the pricing tour, the data pipeline demo and the agent demo. Its working name is **Making room**. In the series: *Moving the work* changes shapes safely, *Reshaping the pipeline* proposes the shape, *Judging the answer* adds what the shape lacks, and this one notices that the system is running out of something and makes room before anyone is hurt.
 
@@ -34,23 +34,19 @@ Each kind of data has an entry in the catalogue, with an owner and a `retention`
 
 ```yaml
 - entry: pkg:dataset/orders
-  aspects:
-    about: { schema: "pkg:schema/catalogue-dataset-about@1.0", body: { description: The shops' orders, owner: intake } }
-    retention:
-      schema: pkg:schema/catalogue-retention@1.0
-      body:
-        keep: P7Y        # for at least seven years (ISO 8601 periods)
-        quick: P90D      # quick to read for the first 90 days
+  about: { description: "The shops' orders, as they were sent.", owner: intake }
+  retention: { keep: P7Y, quick: P90D }     # kept seven years, quick to read for the first 90 days
 
 - entry: pkg:dataset/working-copies
-  aspects:
-    about: { schema: "pkg:schema/catalogue-dataset-about@1.0", body: { description: Copies made on the way to the report, owner: reporting } }
-    retention:
-      schema: pkg:schema/catalogue-retention@1.0
-      body:
-        keep: P7D
-        rebuild: { from: ["pkg:dataset/orders"] }
+  about: { description: "Copies made on the way to the report.", owner: reporting }
+  retention: { keep: P7D, rebuild: { from: [pkg:dataset/orders] } }
+
+- entry: pkg:dataset/daily-sales-report
+  about: { description: "The reports themselves.", owner: reporting }
+  retention: { keep: always }
 ```
+
+Data that doesn't say how long it must be quick must be quick for as long as it is kept, so nothing moves by accident.
 
 What the governor may do follows from that:
 
@@ -156,7 +152,7 @@ The user confirmed three of the suggestions below the same day: the approvals (5
 |---|---|
 | Nights, a report and its deadline | `Expectation` and its deadline in `:expectation`, and `DeliveryLog` in `:delivery`. The nights themselves are the pipeline demo's code, so this demo writes a simpler version |
 | Data with an address, a hash and a place | `Dataset` in `:delivery`, for delivered reports. Its place is written once, so moving is new |
-| Kinds of data in the catalogue | Missing. `pkg:dataset/<name>` would be read as a capability today: it needs a `DATASET` sort and a definition beside the location's |
+| Kinds of data in the catalogue | Built in slice 2: a `DATASET` sort, `pkg:definition/dataset@1.0` and `Retention` |
 | Storage in the catalogue | Locations exist (`pkg:location/<name>`). Size, speed and price are a new aspect on them |
 | Measurements over time, and a forecast | Built in slice 1: `:measure` (`amorphic-systems/measure`) |
 | Uses and reservations | Missing. The pipeline demo works out which staging locations are unused, in its own code |
@@ -186,7 +182,7 @@ Slices 0 to 3 are worth showing alone: a shortage seen early and put right witho
 
 Each has a suggestion, and can wait for its slice.
 
-1. **Data that must be deleted** (slice 2). Customer data often has a longest time as well as a shortest, whatever the space. *Suggested:* allow a `keep-no-longer-than` in the specification from the start, and leave acting on it for later. It is a legal duty, not a way to make room.
+1. **Data that must be deleted** (slice 2). Customer data often has a longest time as well as a shortest, whatever the space. *Left out of slice 2:* a limit that nothing acts on would look like a promise. When it is wanted, `retention` gains it in a later version of its schema. It is a legal duty, not a way to make room.
 2. **How much room is enough** (slice 1). *Decided, 13 December 2026:* act when the disk will be full within 21 days, and aim to keep a tenth free. Both are in the governor's rules, where they can be changed.
 3. **Who pays for a rebuild** (slice 3). Deleting copies is free until someone wants one back. *Suggested:* the proposal says what a rebuild takes, and nothing more for now.
 4. **Rebuilt, but not the same** (slice 3). If a step has changed since, a rebuilt copy may differ. *Suggested:* compare its hash with the recorded one, and say when they differ.
@@ -207,4 +203,5 @@ Each has a suggestion, and can wait for its slice.
 |---|---|
 | 0 | Built 13 December 2026: `capacity-demo-app/` (port 8400) and `capacity-demo-env/`, with `./capacity-demo run`, `until <night>`, `disk` and `down`. Five steps make the report from the demo's own catalogue, leaving three working copies a night; `Disk` is a folder that refuses a write that doesn't fit; each night is judged by the outcome's expectation (by 07:00). Left alone, the report arrives for 84 nights and fails on 24 December |
 | 1 | Built 13 December 2026: `:measure` (`Measurement`, an append-only `MeasurementLog`, and `Forecast`, a straight line sloped by the latest measurements and drawn on from the last; tested on a water butt). The demo's `Governor` measures the disk after each night and reads its rules from `governor-rules.yaml` (act within 21 nights; a line through 14, and not before 7). It names the first night that won't fit, the outcome that stops, and what that rests on, and keeps what it said each night. `./capacity-demo forecast` draws it. It first warns after 3 December, and names 24 December on every one of the 21 nights from then. The sample orders are steady, so this shows the forecast working and is no test of it on uneven data; the jump in January is that |
-| 2 to 7 | Not started |
+| 2 | Built 13 December 2026: the root catalogue knows datasets (`pkg:dataset/<name>`: `about` with an owner, and `retention`), and `Retention` in `:delivery` says what an item's age allows: stay, move or delete (tested on a bakery's papers). The demo's catalogue describes three kinds of data, and `exports-old` has no entry. `./capacity-demo data` lists them, with what may be done. On 3 December that is 17.8 MB of working copies that may be deleted, no orders old enough to move, and one folder to ask about. Nothing is changed, and nothing has checked yet that the copies aren't in use |
+| 3 to 7 | Not started |

@@ -120,3 +120,14 @@ changes:
     aspects:
       content: { schema: pkg:schema/catalogue-content@1.0, fixed: true }
       comparison: { schema: pkg:schema/catalogue-comparison@1.0 }
+  # A kind of data: what it is, whose it is, and what it needs, which is how long it is kept, how long it must be quick
+  # to read and what it can be rebuilt from (capacity demo, slice 2). Needs, not actions: what may be done with it
+  # follows from them. Not fixed, since an owner may change their mind; every change is kept.
+  - entry: pkg:schema/catalogue-dataset-about@1.0
+    content: { file: schemas/catalogue-dataset-about-1.0.json }
+  - entry: pkg:schema/catalogue-retention@1.0
+    content: { file: schemas/catalogue-retention-1.0.json }
+  - entry: pkg:definition/dataset@1.0
+    aspects:
+      about: { schema: pkg:schema/catalogue-dataset-about@1.0 }
+      retention: { schema: pkg:schema/catalogue-retention@1.0 }

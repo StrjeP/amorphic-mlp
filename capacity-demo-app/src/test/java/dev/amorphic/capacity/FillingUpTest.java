@@ -123,6 +123,40 @@ class FillingUpTest {
         assertThat(says.said()).isEqualTo(full.night());
     }
 
+    private static Holdings.Kind kind(Holdings.View view, String name) {
+        return view.kinds().stream().filter(k -> k.dataset().equals("pkg:dataset/" + name)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void eachKindOfDataSaysWhatMayBeDoneWithIt() {
+        nights(40_000_000).until(LocalDate.of(2026, 12, 3));
+        Holdings.View view = new CapacityConfig().holdings(disk, catalogue).view(LocalDate.of(2026, 12, 3));
+
+        Holdings.Kind copies = kind(view, "working-copies");
+        assertThat(copies.owner()).isEqualTo("reporting");
+        assertThat(copies.stay().items()).isEqualTo(7); // a week of them is kept
+        assertThat(copies.delete().items()).isEqualTo(57);
+        Holdings.Kind orders = kind(view, "orders");
+        assertThat(orders.stay()).isEqualTo(orders.all()); // none is ninety days old
+        assertThat(kind(view, "daily-sales-report").stay().items()).isEqualTo(64);
+        assertThat(view.kinds().stream().mapToLong(k -> k.all().bytes()).sum()).isEqualTo(disk.usage().used());
+
+        Holdings.Kind later = kind(new CapacityConfig().holdings(disk, catalogue).view(LocalDate.of(2026, 12, 30)), "orders");
+        assertThat(later.move().items()).isEqualTo(1); // the first night's, ninety days on
+        assertThat(later.delete().items()).isZero();
+    }
+
+    @Test
+    void whatNobodyHasDescribedStaysAndSomebodyIsAsked() {
+        nights(40_000_000).run();
+        Holdings.Kind old = kind(new CapacityConfig().holdings(disk, catalogue).view(LocalDate.of(2030, 1, 1)), "exports-old");
+
+        assertThat(old.ask()).isTrue();
+        assertThat(old.owner()).isNull();
+        assertThat(old.retention()).isNull();
+        assertThat(old.stay()).isEqualTo(old.all());
+    }
+
     @Test
     void fromLateJanuaryThreeTimesAsManyShopsSendOrders() {
         Shops shops = new Shops();

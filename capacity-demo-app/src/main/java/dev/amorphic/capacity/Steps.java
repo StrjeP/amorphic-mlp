@@ -33,7 +33,7 @@ final class Steps implements Router {
     static final String KIND = "capacity";
     static final String ORDERS = "orders";
     static final String WORKING = "working-copies";
-    static final String REPORTS = "reports";
+    static final String REPORTS = "daily-sales-report";
 
     private static final Address ORDERS_SCHEMA = Address.parse("pkg:schema/orders@1.0");
     private static final Address REPORT_SCHEMA = Address.parse("pkg:schema/daily-sales-report@1.0");

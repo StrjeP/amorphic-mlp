@@ -49,6 +49,35 @@ What this rests on: the last 14 nights, which took 420 KB each.
 The forecast is a straight line through the last 14 nights, which you can check with a ruler. The governor speaks up
 when the disk would be full within 21 nights. Both numbers are in [governor-rules.yaml](governor-rules.yaml).
 
+## What could be done about it
+
+Each kind of data says what it needs in the [catalogue](catalogue.yaml): how long it is kept, how long it must be quick
+to read, and whether it can be made again. What may be done with it follows from that:
+
+```bash
+./capacity-demo data
+```
+
+```
+What is on the disk after the night of Thu 03 Dec 2026, and what its specification says
+
+  data                size     what it needs                                       owner
+  working-copies      20.1 MB  keep for 7 days; can be made again from the orders  reporting
+  orders              6.5 MB   keep for 7 years, quick to read for 90 days         intake
+  exports-old         4.8 MB   nobody has said                                     nobody
+  daily-sales-report  0.0 MB   keep always                                         reporting
+
+So, if room is needed
+
+  working-copies      17.8 MB  may be deleted: 57 nights older than it needs to be kept
+  working-copies      2.2 MB   stays: 7 nights
+  orders              6.5 MB   stays: 64 nights
+  exports-old         4.8 MB   ask: nobody has said how long to keep it
+  daily-sales-report  0.0 MB   stays: 64 nights
+
+Nothing has been changed. This is only what the specifications allow.
+```
+
 ## Do nothing, and see if it was right
 
 ```bash

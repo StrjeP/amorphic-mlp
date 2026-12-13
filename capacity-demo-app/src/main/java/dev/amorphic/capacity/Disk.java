@@ -89,6 +89,28 @@ public final class Disk {
         }
     }
 
+    /** One item of data: what is directly inside a first folder, a night's files or a single file, named without its ending. */
+    public record Item(String folder, String name, int files, long bytes) {}
+
+    /** Everything on the disk, item by item. */
+    public synchronized List<Item> items() {
+        Map<Path, Item> items = new TreeMap<>();
+        if (Files.isDirectory(root)) {
+            try (Stream<Path> files = Files.walk(root)) {
+                for (Path f : files.filter(Files::isRegularFile).toList()) {
+                    Path ref = root.relativize(f);
+                    Path item = ref.getNameCount() > 1 ? ref.subpath(0, 2) : ref;
+                    String name = item.getFileName().toString().replaceFirst("\\.csv$", "");
+                    items.merge(item, new Item(item.getName(0).toString(), name, 1, Files.size(f)),
+                            (a, b) -> new Item(a.folder(), a.name(), a.files() + b.files(), a.bytes() + b.bytes()));
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException("can't list the disk at " + root, e);
+            }
+        }
+        return List.copyOf(items.values());
+    }
+
     public synchronized Usage usage() {
         Map<String, Held> held = new TreeMap<>();
         if (Files.isDirectory(root)) {

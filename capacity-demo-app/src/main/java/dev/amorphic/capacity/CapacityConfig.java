@@ -57,6 +57,11 @@ class CapacityConfig {
     }
 
     @Bean
+    Holdings holdings(Disk disk, FileCatalogue catalogue) {
+        return new Holdings(disk, catalogue::current);
+    }
+
+    @Bean
     Governor governor(Disk disk, FileCatalogue catalogue, @Value("${capacity.env}") Path env,
             @Value("${capacity.records}") Path records) {
         return new Governor(disk, new MeasurementLog(records.resolve("measurements.jsonl")), catalogue::current,

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-dataset-about@1.0",
+  "title": "A kind of data: what it is, and who owns it",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["description", "owner"],
+  "properties": {
+    "description": { "type": "string", "minLength": 1 },
+    "owner": { "type": "string", "minLength": 1 }
+  }
+}
