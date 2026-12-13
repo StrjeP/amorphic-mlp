@@ -10,6 +10,7 @@ APP_PORT="${APP_PORT:-8400}"
 APP_URL="${APP_URL:-http://localhost:$APP_PORT}"
 DEMO_NAME="${DEMO_NAME:-./demo}"
 APPROVER="${DEMO_APPROVER:-you}"
+export DEMO_NAME
 
 die() { echo "demo: $*" >&2; exit 1; }
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
@@ -470,7 +471,7 @@ cmd_down() {
       for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
     fi
   fi
-  rm -rf "${RUN_DIR:?}/records" "$RUN_DIR/app.pid" "$RUN_DIR/app.log"
+  rm -rf "${RUN_DIR:?}/records" "$RUN_DIR/app.pid" "$RUN_DIR/app.log" "$RUN_DIR/tour.log"
   rmdir "$RUN_DIR" 2>/dev/null || true
   echo "Stopped, and what it wrote is removed."
 }
@@ -483,6 +484,8 @@ Making room: every night the shops' orders arrive and a sales report is made by 
 The shops and their orders are invented, and the nights are simulated, so months take seconds. The files are real,
 on a disk of 40 MB, small on purpose. The governor measures the disk each night and says when it will run out.
 
+  tour [--no-pause]  the whole story in seven panels, in plain words, from a fresh run (about five minutes;
+                  Enter approves each proposal)
   run             run the next night, and show its report and the disk (the first is 2026-10-01)
   until <night>   run every night up to this one, such as 2026-12-05
   disk            how full the disk is, and with what, and what the governor says
@@ -511,6 +514,7 @@ TEXT
 cmd="${1:-help}"
 shift || true
 case "$cmd" in
+  tour)  exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
   up)    cmd_up ;;
   run)   cmd_run ;;
   until) cmd_until "$@" ;;

@@ -37,11 +37,15 @@ order by a coding agent. It runs on recorded responses, so nobody spends tokens.
 [docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md). So far, `./agent-demo run` answers a ticket
 and `./agent-demo evals` scores the pipeline as it is ([README](agent-demo-env/README.md)).
 
-**Making room: the system sees a shortage coming.** Being built. A nightly report runs on a disk that slowly fills.
-The system forecasts the night it runs out, and makes room with the cheapest thing the data's own specification
-allows: delete, move to cheaper storage, ask the owner, and buy more last. Its plan is
-[docs/capacity-demo-plan.md](docs/capacity-demo-plan.md). So far, `./capacity-demo until 2026-12-03` runs to the first
-warning, and `./capacity-demo forecast` draws it. It deletes, moves, asks and buys; a tour is next ([README](capacity-demo-env/README.md)).
+**Making room: the system sees a shortage coming.** A nightly report runs on a disk that slowly fills. The system names
+the night it runs out, three weeks ahead, and makes room with the cheapest thing the data's own specification allows:
+delete, move to cheaper storage, ask the owner, and buy more last. Storage is finished; memory is still to come. Follow
+[its guide](docs/capacity-guide.md), or read [its plan](docs/capacity-demo-plan.md) (about five minutes for the tour;
+needs Java 21, curl and jq):
+
+```bash
+./capacity-demo tour
+```
 
 Each launcher runs its demo's own script (`pipeline-demo-env/demo`, `amorphic-demo-env/demo`), so any command
 works from the root as well: `./pipeline-demo help` lists them, and `./pipeline-demo down` stops the demo and

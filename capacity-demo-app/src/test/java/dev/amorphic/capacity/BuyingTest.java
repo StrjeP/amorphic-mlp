@@ -96,6 +96,27 @@ class BuyingTest extends Wired {
     }
 
     @Test
+    void aQuestionNobodyAnswersDoesntHoldUpStorageOnceTheDiskWouldFill() {
+        asked();
+        // A smaller disk, so that what must stay soon doesn't fit at all.
+        long small = 35_900_000;
+        var now = CapacityConfig.storage(catalogue.current(), Store.DISK);
+        catalogue.append(Proposals.GOVERNOR, Store.DISK, java.util.Map.of("storage", new dev.amorphic.delivery.Storage(small,
+                now.step(), now.delay(), now.price(), now.currency()).json()), "For this test.");
+        disk.resize(small);
+
+        assertThat(standing.view().tight().full()).isTrue();
+        assertThat(proposals.question()).as("it still asks").isPresent();
+        Proposals.Proposal p = proposals.now().orElseThrow();
+        assertThat(p.action()).isEqualTo(Proposals.BUY);
+        proposals.approve(p.id(), "you", Proposals.IN_CHARGE, false);
+
+        nights.until(LocalDate.of(2027, 6, 1));
+        assertThat(nights.all()).allSatisfy(n -> assertThat(n.met()).isTrue());
+        assertThat(disk.list(OldExports.FOLDER)).as("what nobody described is left alone").hasSize(8);
+    }
+
+    @Test
     void anAnswerCanComeBeforeTheQuestionAndHasToMakeSense() {
         assertThatThrownBy(() -> answer("P1Y", null)).hasMessageContaining("no night has run");
         nights.run();
