@@ -6,8 +6,8 @@ The code as described in [The Governor](docs/articles/the-governor.md) article i
 
 ## Run a demo
 
-Amorphic systems are built to change shape safely. There are three demos, each adding a capability to the one
-before: two you can run, and a third planned. These will keep growing, towards the full system, its tooling, and how
+Amorphic systems are built to change shape safely. There are four demos, each adding a capability to the one
+before: two are finished, and two are being built. These will keep growing, towards the full system, its tooling, and how
 others extend it.
 
 **Moving the work: the foundation.** A pricing capability moves from a Python service to a Java service and then into
@@ -36,6 +36,12 @@ order by a coding agent. It runs on recorded responses, so nobody spends tokens.
 [how the judging works](docs/articles/judging-the-answer.md). Its plan is
 [docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md). So far, `./agent-demo run` answers a ticket
 and `./agent-demo evals` scores the pipeline as it is ([README](agent-demo-env/README.md)).
+
+**Making room: the system sees a shortage coming.** Being built. A nightly report runs on a disk that slowly fills.
+The system will forecast the night it runs out, then make room with the cheapest thing the data's own specification
+allows: delete, move to cheaper storage, ask the owner, and buy more last. Its plan is
+[docs/capacity-demo-plan.md](docs/capacity-demo-plan.md). So far, `./capacity-demo until 2026-12-24` fills the disk
+and shows the report failing ([README](capacity-demo-env/README.md)).
 
 Each launcher runs its demo's own script (`pipeline-demo-env/demo`, `amorphic-demo-env/demo`), so any command
 works from the root as well: `./pipeline-demo help` lists them, and `./pipeline-demo down` stops the demo and
@@ -68,6 +74,7 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 | `pricing-calc-java/pricing-calc-service/` | Spring Boot REST wrapper over core | Java 21, Gradle |
 | `amorphic-demo-app/` | Calling app: asks the composer for outcomes (`/quote`, `/accounts/{account}/value`); routing with shadow and canary, `/evidence`, the inventory, governor and planner endpoints | Java 21, Spring Boot 3, Gradle |
 | `agent-demo-app/` | The agent demo's app: a support pipeline of four prompts on a language model, answering from recordings (`agent-demo-env/` holds its catalogue, policy, tickets, prompts and recordings) | Java 21, Spring Boot 3, Gradle |
+| `capacity-demo-app/` | The capacity demo's app: a nightly sales report and the disk it fills (`capacity-demo-env/` holds its catalogue and commands) | Java 21, Spring Boot 3, Gradle |
 | `amorphic-systems/addressing/` | Consistent addressing (spec 01): addresses, versions and ranges, instances, and the resolver (walking-skeleton slice 1) | Java 21, Gradle |
 | `amorphic-systems/envelope/` | The envelope (spec 02): a header plus self-describing aspects, and its JSON form (walking-skeleton slice 2) | Java 21, Gradle |
 | `amorphic-systems/access/` | Uniform access (spec 02): one `invoke(address, envelope)`, with local, remote and adapter bindings (walking-skeleton slice 2) | Java 21, Gradle |

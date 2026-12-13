@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# capacity-demo: the capacity demo, "Making room" (a nightly report, and the disk it fills), run from the top of the
+# repository.
+# The same as capacity-demo-env/demo, which is where the commands are; ./capacity-demo help lists them.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export DEMO_NAME="./capacity-demo"
+exec "$ROOT/capacity-demo-env/demo" "$@"

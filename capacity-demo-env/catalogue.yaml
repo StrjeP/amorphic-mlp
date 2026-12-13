@@ -1,0 +1,70 @@
+# The capacity demo's catalogue (spec 05): the nightly sales report, the steps that make it, and where it lands.
+#
+# A log of changes: add a change at the end, never edit or remove an earlier one. See
+# amorphic-demo-env/catalogue.yaml for what each sort of entry and aspect means.
+changes:
+  - policy: { accept-undeclared: false }
+
+  - entry: pkg:schema/night@1.0
+    content: { file: schemas/night-1.0.json }
+  - entry: pkg:schema/orders@1.0
+    content: { file: schemas/orders-1.0.json }
+  - entry: pkg:schema/daily-sales-report@1.0
+    content: { file: schemas/daily-sales-report-1.0.json }
+
+  - entry: pkg:capacity/land-orders
+    about: { kind: capability, description: "Keeps the night's order files, as the shops sent them." }
+  - entry: pkg:capacity/land-orders@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:capacity/gather-orders
+    about: { kind: capability, description: "Puts the shops' files together in one, a working copy." }
+  - entry: pkg:capacity/gather-orders@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:capacity/remove-duplicates
+    about: { kind: capability, description: "Removes orders sent twice, leaving a working copy." }
+  - entry: pkg:capacity/remove-duplicates@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:capacity/add-regions
+    about: { kind: capability, description: "Adds each customer's region to their orders, leaving a working copy." }
+  - entry: pkg:capacity/add-regions@1.0?lang=java
+    placement: { locations: [local] }
+  - entry: pkg:capacity/sum-by-region
+    about: { kind: capability, description: "Sums the night's sales by region: the report." }
+  - entry: pkg:capacity/sum-by-region@1.0?lang=java
+    placement: { locations: [local] }
+
+  - entry: pkg:location/sales-report
+    about: { description: "The daily sales report, read each morning.", owner: reporting, environments: [live] }
+
+  # The report, each morning by 07:00. A morning without one is a breach: absence is a state, not an error message.
+  - entry: pkg:outcome/daily-sales-report@1.0
+    about: { description: "The night's sales by region." }
+    delivers: { location: pkg:location/sales-report }
+    expectation:
+      quality: [deduplicated]
+      deadline: { chase: "06:00", give-up: "07:00" }
+      happy: [deliver]
+      unhappy: [tell-owners]
+    recipe:
+      input: pkg:schema/night@1.0
+      steps:
+        - name: land
+          capability: pkg:capacity/land-orders
+          schema: pkg:schema/night@1.0
+          with: { night: input.night }
+        - name: gather
+          capability: pkg:capacity/gather-orders
+          schema: pkg:schema/orders@1.0
+          with: { orders: land.orders, night: input.night }
+        - name: remove-duplicates
+          capability: pkg:capacity/remove-duplicates
+          schema: pkg:schema/orders@1.0
+          with: { orders: gather.orders, night: input.night }
+        - name: add-regions
+          capability: pkg:capacity/add-regions
+          schema: pkg:schema/orders@1.0
+          with: { orders: remove-duplicates.orders, night: input.night }
+        - name: sum
+          capability: pkg:capacity/sum-by-region
+          schema: pkg:schema/orders@1.0
+          with: { orders: add-regions.orders, night: input.night }

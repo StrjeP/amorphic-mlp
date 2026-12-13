@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# demo: drive the capacity demo, "Making room" (docs/capacity-demo-plan.md).
+# Run ./demo help for usage.
+set -euo pipefail
+
+ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(git -C "$ENV_DIR" rev-parse --show-toplevel)"
+RUN_DIR="${RUN_DIR:-$ENV_DIR/.run}"
+APP_PORT="${APP_PORT:-8400}"
+APP_URL="${APP_URL:-http://localhost:$APP_PORT}"
+DEMO_NAME="${DEMO_NAME:-./demo}"
+
+die() { echo "demo: $*" >&2; exit 1; }
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+need() { command -v "$1" >/dev/null || die "needs $1 on the PATH"; }
+app_up() { curl -fsS "$APP_URL/actuator/health" >/dev/null 2>&1; }
+
+# Asks the app, and stops with its own words if it refuses.
+ask() {
+  local out
+  out="$(curl -sS "$@")" || die "the app didn't answer"
+  if jq -e 'type == "object" and has("error")' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  printf '%s' "$out"
+}
+
+# Sizes as the demo shows them: 1 MB is a million bytes.
+JQ_WORDS='
+def mb: (. / 100000 | round) as $t | "\($t / 10 | floor).\($t % 10) MB";
+def day: strptime("%Y-%m-%d") | strftime("%a %d %b %Y");
+'
+
+cmd_up() {
+  if app_up; then
+    echo "The app is already up at $APP_URL."
+    return
+  fi
+  need java
+  mkdir -p "$RUN_DIR/records"
+  say "Building the app"
+  (cd "$REPO_ROOT" && ./gradlew -q :capacity-demo-app:bootJar)
+  local jar
+  jar="$(ls "$REPO_ROOT"/capacity-demo-app/build/libs/capacity-demo-app-*.jar | grep -v plain | head -1)"
+  say "Starting the app on $APP_URL"
+  APP_PORT="$APP_PORT" nohup java -jar "$jar" \
+    --capacity.env="$ENV_DIR" \
+    --capacity.records="$RUN_DIR/records" \
+    --capacity.instance=capacity-app \
+    >"$RUN_DIR/app.log" 2>&1 &
+  echo $! >"$RUN_DIR/app.pid"
+  for _ in $(seq 1 60); do
+    if app_up; then
+      echo "Up. Its log is $RUN_DIR/app.log."
+      return
+    fi
+    kill -0 "$(cat "$RUN_DIR/app.pid")" 2>/dev/null || die "the app stopped while starting; see $RUN_DIR/app.log"
+    sleep 1
+  done
+  die "the app didn't answer within a minute; see $RUN_DIR/app.log"
+}
+
+# Runs the next night and shows its report.
+cmd_run() {
+  need jq
+  local out report
+  app_up || cmd_up
+  out="$(ask -X POST "$APP_URL/nights")"
+  say "The night of $(jq -r "$JQ_WORDS"'.[0].night | day' <<<"$out")"
+  report="$(jq -r '.[0].report // empty' <<<"$out")"
+  if [[ -n "$report" ]]; then
+    echo "The report arrived. Sales by region:"
+    echo
+    column -t -s, "$RUN_DIR/records/disk/$report" | sed 's/^/  /'
+  else
+    echo "No report in the morning."
+    echo "Why: $(jq -r '.[0].failure' <<<"$out")"
+  fi
+  show_disk
+}
+
+# Runs every night up to a date, and says which mornings had no report.
+cmd_until() {
+  need jq
+  local last="${1:-}" out
+  [[ -n "$last" ]] || die "say which night to run to, such as $DEMO_NAME until 2026-12-05"
+  app_up || cmd_up
+  out="$(ask -X POST "$APP_URL/nights?until=$(jq -rn --arg d "$last" '$d | @uri')")"
+  say "$(jq -r "$JQ_WORDS"'if length == 1 then "1 night run: \(.[0].night | day)"
+    else "\(length) nights run: \(.[0].night | day) to \(.[-1].night | day)" end' <<<"$out")"
+  jq -r "$JQ_WORDS"'map(select(.verdict != "met")) as $bad
+    | if ($bad | length) == 0 then "The report arrived every morning."
+      else (if ($bad | length) == length then "No report arrived after any of them."
+          else "The report arrived after \(length - ($bad | length)) of them, and not after the other \($bad | length)." end),
+        "The first to fail was the night of \($bad[0].night | day).",
+        "Why: \($bad[0].failure)",
+        ($bad | map(select(.failure | startswith("step \u0027land\u0027"))) | length | select(. > 0)
+          | "On \(.) of those nights there was no room even to keep the shops\u0027 orders.") end' <<<"$out"
+  show_disk
+}
+
+show_disk() {
+  local out
+  out="$(ask "$APP_URL/disk")"
+  say "The disk: $(jq -r "$JQ_WORDS"'"\(.used | mb) of \(.size | mb) used, \(.free | mb) free"' <<<"$out")"
+  jq -r '(.used * 50 / .size | floor) as $n | "  [" + ("#" * $n // "") + ("." * (50 - $n) // "") + "]"' <<<"$out"
+  echo
+  jq -r "$JQ_WORDS"'.held[] | [.folder, (.bytes | mb), (if .files == 1 then "1 file" else "\(.files) files" end)] | @tsv' <<<"$out" \
+    | column -t -s $'\t' | sed 's/^/  /'
+}
+
+cmd_disk() {
+  need jq
+  app_up || cmd_up
+  show_disk
+}
+
+# Stops the app this run started, and removes what it wrote.
+cmd_down() {
+  if [[ -f "$RUN_DIR/app.pid" ]]; then
+    local pid
+    pid="$(cat "$RUN_DIR/app.pid")"
+    if ps -p "$pid" -o command= 2>/dev/null | grep -q capacity-demo-app; then
+      kill "$pid" 2>/dev/null || true
+      for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+    fi
+  fi
+  rm -rf "${RUN_DIR:?}/records" "$RUN_DIR/app.pid" "$RUN_DIR/app.log"
+  rmdir "$RUN_DIR" 2>/dev/null || true
+  echo "Stopped, and what it wrote is removed."
+}
+
+usage() {
+  cat <<TEXT
+usage: $DEMO_NAME <command>
+
+Making room: every night the shops' orders arrive and a sales report is made by morning, and the disk slowly fills.
+The shops and their orders are invented, and the nights are simulated, so months take seconds. The files are real,
+on a disk of 40 MB, small on purpose.
+
+  run             run the next night, and show its report and the disk (the first is 2026-10-01)
+  until <night>   run every night up to this one, such as 2026-12-05
+  disk            how full the disk is, and with what
+  up              start the app (the others start it when needed)
+  down            stop it and remove what it wrote, to start again from the first night
+TEXT
+}
+
+cmd="${1:-help}"
+shift || true
+case "$cmd" in
+  up)    cmd_up ;;
+  run)   cmd_run ;;
+  until) cmd_until "$@" ;;
+  disk)  cmd_disk ;;
+  down)  cmd_down ;;
+  help|-h|--help) usage ;;
+  *) usage; exit 1 ;;
+esac
