@@ -112,6 +112,7 @@ cmd_until() {
         "Why: \($bad[0].failure)",
         ($bad | map(select(.failure | startswith("step \u0027land\u0027"))) | length | select(. > 0)
           | "On \(.) of those nights there was no room even to keep the shops\u0027 orders.") end' <<<"$out"
+  show_in_advance "$(ask "$APP_URL/decisions")" "$(jq -r '.[0].night' <<<"$out")"
   show_disk
   show_governor
 }
@@ -162,26 +163,40 @@ cmd_data() {
   echo "Nothing has been changed. This is only what the specifications allow."
 }
 
-# What the governor says, in a few lines. Nothing before the first night.
+# What the governor says, in a few lines. Nothing before the first night. Where something is approved in advance, what it
+# says counts that in.
 show_governor() {
-  local out
+  local out standing
   out="$(curl -sS "$APP_URL/forecast")" || die "the app didn't answer"
   jq -e 'has("now")' <<<"$out" >/dev/null || return 0
+  standing="$(ask "$APP_URL/standing")"
   say "The governor"
-  jq -r "$JQ_WORDS"'.since as $since | .said as $said | .now
+  jq -r --argjson standing "$standing" "$JQ_WORDS"'.since as $since | .said as $said | .now
+    | ($standing.approvals | map(select(.holds)) | length > 0) as $inadvance
+    | (if $inadvance then $standing.fullOn else .fullOn end) as $on
+    | (if $inadvance then $standing.nights else .nights end) as $nights
     | if .state == "TOO_SOON" then "Too few nights measured to say where the disk is heading."
       elif .state == "FULL" then
         (if $said then "The disk is full. The first warning came after the night of \($since | day), and named \($said | day)."
          else "The disk is full, and there were too few nights to see it coming." end),
         (.hurts[] | "What that stops: the \(.outcome | name), due by \(.due) each morning.")
+      elif ($inadvance and $standing.enough) then
+        "Nothing for you to do. With what you have approved in advance, "
+          + (if $on then "the disk is full on the night of \($on | day), \($nights | nights) away." else "the disk doesn\u0027t fill within a year." end)
       elif .state == "FINE" then
         (if .fullOn then "Nothing to do yet. At this rate the disk is full on the night of \(.fullOn | day), \(.nights | nights) away."
          else "Nothing to do. The disk isn\u0027t filling." end)
       else
-        "The disk will be full on the night of \(.fullOn | day), \(.nights | nights) away.",
-        (.fullOn as $on | .hurts[] | "What that stops: the \(.outcome | name), due by \(.due) on \($on | next)."),
+        (if $inadvance then "Even with what you have approved in advance, the disk will be full on the night of \($on | day), \($nights | nights) away."
+         else "The disk will be full on the night of \($on | day), \($nights | nights) away." end),
+        (.hurts[] | "What that stops: the \(.outcome | name), due by \(.due) on \($on | next)."),
         "What this rests on: the last \(.over) nights, which took \(.perNight / 1000 | round) KB each."
       end' <<<"$out"
+  jq -r --arg demo "$DEMO_NAME" "$JQ_WORDS"'.approvals | select(length > 0) | "", "Approved in advance:",
+    (.[] | .holds as $holds | .given
+      | (if .action == "delete" then "delete the \(.dataset | plain) once they needn\u0027t be kept" else "move the \(.dataset | plain) once they needn\u0027t be quick to read" end) as $what
+      | if $holds then "  \($what) (\(.by), since \(.since | day))"
+        else "  no longer: \($what). What they need, or whose they are, has changed since, so it asks." end)' <<<"$standing"
   show_proposals
 }
 
@@ -213,29 +228,51 @@ show_proposals() {
         "  Can it be undone:  yes, while the disk has room for them",
         "  Who must agree:    you, in charge of the system"
       end,
-      "To approve it: \($demo) approve \(.id)"' <<<"$out"
+      "To approve it: \($demo) approve \(.id)",
+      "To approve this kind of change from now on: add --always"' <<<"$out"
 }
 
 # Approves what the governor proposes, as whoever must agree to it unless --as says otherwise.
 cmd_approve() {
   need jq
-  local id="${1:-}" as="" out proposals
+  local id="${1:-}" as="" always=false out proposals
   [[ -n "$id" ]] || die "say which proposal; $DEMO_NAME disk shows them"
-  [[ "${2:-}" == "--as" ]] && as="${3:-}"
+  shift
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --as) as="${2:-}"; shift ;;
+      --always) always=true ;;
+      *) die "approve takes --as <owner> and --always, not '$1'" ;;
+    esac
+    shift || true
+  done
   app_up || cmd_up
   if [[ -z "$as" ]]; then
     proposals="$(ask "$APP_URL/proposals")"
     as="$(jq -r --arg id "$id" '.[] | select(.id == $id) | .approver' <<<"$proposals")"
   fi
-  out="$(ask -X POST "$APP_URL/proposals/$(uri "$id")/approve?by=$(uri "$APPROVER")&as=$(uri "${as:-nobody}")")"
+  out="$(ask -X POST "$APP_URL/proposals/$(uri "$id")/approve?by=$(uri "$APPROVER")&as=$(uri "${as:-nobody}")&always=$always")"
   say "$(jq -r "$JQ_WORDS"'"\(if .action == "delete" then "Deleted" else "Moved to slower storage" end): the \(.dataset | plain) for \(.items | nights)"' <<<"$out")"
-  jq -r --arg demo "$DEMO_NAME" "$JQ_WORDS"'"Approved by \(.by), " + (if .action == "delete" then "as \(.as), who owns the data." else "in charge of the system." end),
+  jq -r --arg demo "$DEMO_NAME" --arg always "$always" "$JQ_WORDS"'"Approved by \(.by), " + (if .action == "delete" then "as \(.as), who owns the data." else "in charge of the system." end),
     "Room promised: \(.promised | mb). Room made: \(.made | mb)" + (if .made < .promised then ", less than it promised." else ", as it promised." end),
     (.spared[] | "Left alone: \(.item | day) (\(.by | who): \(.why))"),
     (select(.stopped) | "It stopped part of the way: \(.stopped)", "Nothing is lost. The rest are where they were, and approving it again goes on from there."),
+    (select($always == "true" and (.stopped | not)) | "From now on this is done without asking, whenever room is needed, with the same checks each time.",
+      "To be asked again: \($demo) ask-again \(.action)-\(.dataset | dataset)"),
     (select(.action == "move") | "Every copy was checked against its original before the original was removed.",
       "To bring them back: \($demo) undo \(.proposal)")' <<<"$out"
   show_disk
+  show_governor
+}
+
+# Takes back an approval given in advance, so the governor asks each time.
+cmd_ask_again() {
+  need jq
+  local id="${1:-}" out
+  [[ -n "$id" ]] || die "say which, such as $DEMO_NAME ask-again delete-working-copies; $DEMO_NAME disk shows them"
+  app_up || cmd_up
+  out="$(ask -X DELETE "$APP_URL/standing/$(uri "$id")?by=$(uri "$APPROVER")")"
+  jq -r "$JQ_WORDS"'"The governor will ask again before it \(if .action == "delete" then "deletes" else "moves" end) any \(.dataset | plain)."' <<<"$out"
   show_governor
 }
 
@@ -291,6 +328,15 @@ cmd_release() {
   echo "Released: the $dataset for $item may be deleted once they needn't be kept."
 }
 
+# What was done since a night without asking, as approved in advance.
+show_in_advance() {
+  jq -r --arg from "$2" "$JQ_WORDS"'map(select(.standing and .after >= $from)) | select(length > 0)
+    | "", "Done without asking, as approved in advance:",
+      (group_by([.action, .dataset]) | sort_by(.[0].after)[]
+        | "  \(if .[0].action == "delete" then "deleted" else "moved" end) the \(.[0].dataset | plain) for \(map(.items) | add | nights), \(map(.made) | add | mb), in \(length) \(if length == 1 then "go" else "goes" end)",
+          (map(select(.stopped))[] | "  stopped after \(.after | day): \(.stopped)"))' <<<"$1"
+}
+
 # What has been approved, and what came of it.
 cmd_decisions() {
   need jq
@@ -298,12 +344,13 @@ cmd_decisions() {
   app_up || cmd_up
   out="$(ask "$APP_URL/decisions")"
   [[ "$(jq 'length' <<<"$out")" -gt 0 ]] || { echo "Nothing has been approved yet."; return; }
-  jq -r "$JQ_WORDS"'.[] | "After the night of \(.after | day), \(.by) " + (if .action == "undo" then "undid \(.proposal)." elif .action == "move" then "approved \(.proposal)." else "approved \(.proposal), as \(.as)." end),
+  jq -r "$JQ_WORDS"'.[] | select(.standing | not) | "After the night of \(.after | day), \(.by) " + (if .action == "undo" then "undid \(.proposal)." elif .action == "move" then "approved \(.proposal)." else "approved \(.proposal), as \(.as)." end),
     "  \({delete: "Deleted:     the", move: "Moved:       the", undo: "Moved back:  the"}[.action]) \(.dataset | plain) for \(.items | nights)" + (if (.spared | length) > 0 then ", leaving \(.spared | map(.item) | unique | length) in use" else "" end),
     "  Room:        " + (if .action == "undo" then "\(-.made | mb) taken" else "\(.promised | mb) promised, \(.made | mb) made" end),
     (select(.stopped) | "  Stopped:     \(.stopped)"),
     "  Disk full:   " + (if .fullOnBefore then "\(.fullOnBefore | day) before" else "already" end)
       + ", " + (if .fullOnAfter then "\(.fullOnAfter | day) after" else "no longer filling after" end)' <<<"$out"
+  show_in_advance "$out" 2000-01-01
 }
 
 # How full the disk has been, week by week, and where the line goes from here.
@@ -353,9 +400,11 @@ on a disk of 40 MB, small on purpose. The governor measures the disk each night 
   disk            how full the disk is, and with what, and what the governor says
   data            each kind of data on the disk, what it needs, and so what may be done with it
   forecast        how the disk has filled, week by week, and where it is heading
-  approve <proposal> [--as <owner>]
+  approve <proposal> [--always] [--as <owner>]
                   approve what the governor proposes: a deletion as the data's owner, a move as whoever is in
-                  charge (DEMO_APPROVER says who; default you)
+                  charge (DEMO_APPROVER says who; default you). --always approves that kind from now on
+  ask-again <kind>
+                  take back an approval given with --always, such as ask-again delete-working-copies
   undo <move>     bring back to the disk what a move took to slower storage, if it fits
   reserve <data> <night> <why>
                   keep one night's data from being deleted, such as reserve working-copies 2026-11-10 "still checking"
@@ -379,6 +428,7 @@ case "$cmd" in
   data)  cmd_data ;;
   forecast) cmd_forecast ;;
   approve) cmd_approve "$@" ;;
+  ask-again) cmd_ask_again "$@" ;;
   undo)  cmd_undo "$@" ;;
   reserve) cmd_reserve "$@" ;;
   release) cmd_release "$@" ;;

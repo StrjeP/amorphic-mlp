@@ -51,8 +51,7 @@ final class Deletions {
         }
         long bytes = bytes(items);
         return Optional.of(new Proposals.Proposal(id, Proposals.DELETE, kind.dataset(), kind.owner(),
-                items.stream().map(Disk.Item::name).toList(), bytes, spared, rebuild(dataset),
-                governor.fullOnIf(bytes).orElse(null), null));
+                items.stream().map(Disk.Item::name).toList(), bytes, spared, rebuild(dataset), null, null));
     }
 
     /** Deletes what {@code p} covers, which was worked out a moment ago: what has come to use since is already left out. */

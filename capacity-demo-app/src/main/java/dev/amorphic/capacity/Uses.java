@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -64,6 +65,11 @@ final class Uses {
         Reservation r = new Reservation(dataset.toString(), item, by, null);
         reservations.add(r);
         return r;
+    }
+
+    /** The items of {@code dataset} somebody has reserved. */
+    synchronized Set<String> reservedItems(Address dataset) {
+        return Set.copyOf(reserved(dataset).keySet());
     }
 
     private Map<String, Reservation> reserved(Address dataset) {

@@ -25,13 +25,16 @@ import java.util.stream.Stream;
  * A disk: a folder that holds no more than its size (decision 8). The files are real, and a write that doesn't fit
  * fails, as it would on a full disk. What is on it is sorted by its first folder, such as {@code orders}.
  *
- * <p>Room is counted from the files themselves each time, so the figure is what is there, not what was meant to be.
+ * <p>Room is counted from the files themselves, on start and again each night ({@link #recount}), and kept up with each
+ * write and deletion between, so the figure is what is there, not what was meant to be.
  */
 public final class Disk {
 
     private final Path root;
     private final long size;
     private Consumer<String> onRead = ref -> {};
+    /** Each file, as a reference, and its size; null until they are counted. */
+    private TreeMap<Path, Long> counted;
 
     public Disk(Path root, long size) {
         if (size <= 0) {
@@ -74,6 +77,7 @@ public final class Disk {
             }
             Files.createDirectories(file.getParent());
             Files.write(file, bytes);
+            count().put(root.relativize(file), (long) bytes.length);
         } catch (IOException e) {
             throw new UncheckedIOException("can't write " + ref, e);
         }
@@ -121,6 +125,7 @@ public final class Disk {
             Path file = resolve(ref);
             try {
                 Files.delete(file);
+                count().remove(root.relativize(file));
                 Path folder = file.getParent();
                 if (!folder.equals(root.resolve(item.folder())) && list(root.relativize(folder).toString()).isEmpty()) {
                     Files.delete(folder);
@@ -188,24 +193,37 @@ public final class Disk {
                 held.values().stream().sorted(Comparator.comparingLong(Held::bytes).reversed()).toList());
     }
 
-    /** Gives each file on the disk, as a reference, and its size. */
+    /** Counts the files again, in case anything else has changed them. */
+    synchronized void recount() {
+        counted = null;
+    }
+
     private void each(BiConsumer<Path, Long> file) {
-        if (!Files.isDirectory(root)) {
-            return;
+        count().forEach(file);
+    }
+
+    private TreeMap<Path, Long> count() {
+        if (counted != null) {
+            return counted;
         }
-        try {
-            Files.walkFileTree(root, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult visitFile(Path f, BasicFileAttributes about) {
-                    if (about.isRegularFile()) {
-                        file.accept(root.relativize(f), about.size());
+        TreeMap<Path, Long> found = new TreeMap<>();
+        if (Files.isDirectory(root)) {
+            try {
+                Files.walkFileTree(root, new SimpleFileVisitor<>() {
+                    @Override
+                    public FileVisitResult visitFile(Path f, BasicFileAttributes about) {
+                        if (about.isRegularFile()) {
+                            found.put(root.relativize(f), about.size());
+                        }
+                        return FileVisitResult.CONTINUE;
                     }
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-        } catch (IOException e) {
-            throw new UncheckedIOException("can't list the disk at " + root, e);
+                });
+            } catch (IOException e) {
+                throw new UncheckedIOException("can't list the disk at " + root, e);
+            }
         }
+        counted = found;
+        return counted;
     }
 
     private Path resolve(String ref) {

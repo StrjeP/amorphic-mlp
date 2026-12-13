@@ -101,6 +101,7 @@ public final class Governor {
 
     /** Measures the disk after {@code night}, and works out where it is heading. */
     Outlook after(Nights.Night night) {
+        disk.recount();
         measurements.append(new Measurement(DISK, USED, night.night(), disk.usage().used()));
         Outlook outlook = look(night.night(), night.diskFull());
         outlooks.add(outlook);
@@ -135,6 +136,16 @@ public final class Governor {
     /** How things stand now: after the last night, and after any room made since. */
     Optional<Outlook> now() {
         return last().map(l -> room.all().stream().noneMatch(r -> r.night().equals(l.night())) ? l : look(l.night(), false));
+    }
+
+    /** The line it draws from how things stand now, or nothing with too few nights to tell. */
+    Optional<Forecast> line() {
+        return forecast(rules());
+    }
+
+    /** How many nights ahead it speaks up. */
+    int actWithin() {
+        return rules().actWithin();
     }
 
     /** The first night that wouldn't fit if {@code bytes} of room were made now, if it would still be heading there. */

@@ -46,14 +46,17 @@ public final class Nights {
     private final DeliveryLog deliveries;
     private final Lines<Night> nights;
     private final Governor governor;
+    private final Runnable afterwards;
 
+    /** @param afterwards what is done once a night has been measured: what was approved in advance */
     Nights(Composer composer, Supplier<CatalogueCopy> catalogue, Store store, DeliveryLog deliveries, Governor governor,
-            Path records) {
+            Runnable afterwards, Path records) {
         this.composer = composer;
         this.catalogue = catalogue;
         this.store = store;
         this.deliveries = deliveries;
         this.governor = governor;
+        this.afterwards = afterwards;
         this.nights = new Lines<>(records.resolve("nights.jsonl"), Night.class);
     }
 
@@ -117,6 +120,7 @@ public final class Nights {
                 store.disk().usage().used());
         nights.add(done);
         governor.after(done);
+        afterwards.run();
         return done;
     }
 

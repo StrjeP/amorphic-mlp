@@ -116,14 +116,26 @@ class CapacityConfig {
     }
 
     @Bean
-    Proposals proposals(Holdings holdings, Governor governor, Store store, Deletions deletions, Moves moves,
+    Standing standing(Holdings holdings, Governor governor, Disk disk, Uses uses,
             @Value("${capacity.records}") Path records) {
-        return new Proposals(holdings, governor, store, deletions, moves, records);
+        return new Standing(holdings, governor, disk, uses, records);
+    }
+
+    @Bean
+    Proposals proposals(Holdings holdings, Governor governor, Store store, Deletions deletions, Moves moves,
+            Standing standing, @Value("${capacity.records}") Path records) {
+        return new Proposals(holdings, governor, store, deletions, moves, standing, records);
     }
 
     @Bean
     Nights nights(Composer composer, FileCatalogue catalogue, Store store, DeliveryLog deliveries, Governor governor,
-            @Value("${capacity.records}") Path records) {
-        return new Nights(composer, catalogue::current, store, deliveries, governor, records);
+            Proposals proposals, @Value("${capacity.records}") Path records) {
+        return new Nights(composer, catalogue::current, store, deliveries, governor, proposals::afterNight, records);
+    }
+
+    /** Nights after which nothing is done that nobody asked for. */
+    Nights nights(Composer composer, FileCatalogue catalogue, Store store, DeliveryLog deliveries, Governor governor,
+            Path records) {
+        return new Nights(composer, catalogue::current, store, deliveries, governor, () -> {}, records);
     }
 }

@@ -96,6 +96,7 @@ It proposes: delete the working copies for 57 nights, Thu 01 Oct 2026 to Thu 26 
   Can it be undone:  no, but they can be made again from the orders
   Who must agree:    reporting, who owns the data
 To approve it: ./capacity-demo approve delete-working-copies-to-2026-11-26
+To approve this kind of change from now on: add --always
 ```
 
 You are the data's owner here, so say yes:
@@ -185,6 +186,7 @@ It proposes: move the orders for 32 nights, Thu 01 Oct 2026 to Sun 01 Nov 2026, 
   Can it be undone:  yes, while the disk has room for them
   Who must agree:    you, in charge of the system
 To approve it: ./capacity-demo approve move-orders-to-2026-11-01
+To approve this kind of change from now on: add --always
 ```
 
 ```bash
@@ -235,6 +237,86 @@ works it out. A move can be undone, while the disk has room:
 
 ```bash
 ./capacity-demo undo move-orders-to-2026-11-01
+```
+
+## Say yes once
+
+With three times the orders, there is something to approve nearly every night. So you can approve a kind of change from
+then on, while approving one of them. Start again with `./capacity-demo down`, and add `--always`:
+
+```bash
+./capacity-demo until 2026-12-03
+```
+
+```bash
+./capacity-demo approve delete-working-copies-to-2026-11-26 --always
+```
+
+```bash
+./capacity-demo until 2027-02-26
+```
+
+```
+85 nights run: Fri 04 Dec 2026 to Fri 26 Feb 2027
+The report arrived every morning.
+
+Done without asking, as approved in advance:
+  deleted the working copies for 85 nights, 42.7 MB, in 30 goes
+```
+
+The old copies went as they came of age, and nobody was asked. The same things are checked each time, so whatever is in
+use or reserved is left alone. The governor counts all this in when it looks ahead, and speaks up when it isn't enough:
+
+```
+The governor
+Even with what you have approved in advance, the disk will be full on the night of Fri 19 Mar 2027, 21 nights away.
+What that stops: the daily sales report, due by 07:00 on Sat 20 Mar 2027.
+What this rests on: the last 14 nights, which took 1228 KB each.
+
+Approved in advance:
+  delete the working copies once they needn't be kept (you, since Thu 03 Dec 2026)
+
+It proposes: move the orders for 59 nights, Thu 01 Oct 2026 to Sat 28 Nov 2026, to slower storage.
+  Room it makes:     6.0 MB
+  The disk would be: full on the night of Thu 08 Apr 2027 instead
+  Where they go:     still found by the same name; each file takes 0.2 seconds longer to come
+  What it costs:     6 pence more a month; the disk costs the same however full it is
+  Can it be undone:  yes, while the disk has room for them
+  Who must agree:    you, in charge of the system
+To approve it: ./capacity-demo approve move-orders-to-2026-11-28
+To approve this kind of change from now on: add --always
+```
+
+```bash
+./capacity-demo approve move-orders-to-2026-11-28 --always
+```
+
+```bash
+./capacity-demo until 2027-05-31
+```
+
+Every report arrives. `./capacity-demo decisions` shows what you were asked, and what was done without asking:
+
+```
+After the night of Thu 03 Dec 2026, you approved delete-working-copies-to-2026-11-26, as reporting.
+  Deleted:     the working copies for 57 nights
+  Room:        17.8 MB promised, 17.8 MB made
+  Disk full:   Thu 24 Dec 2026 before, Fri 05 Feb 2027 after
+After the night of Fri 26 Feb 2027, you approved move-orders-to-2026-11-28.
+  Moved:       the orders for 59 nights
+  Room:        6.0 MB promised, 6.0 MB made
+  Disk full:   Fri 19 Mar 2027 before, Thu 08 Apr 2027 after
+
+Done without asking, as approved in advance:
+  deleted the working copies for 179 nights, 130.8 MB, in 124 goes
+  moved the orders for 94 nights, 16.8 MB, in 94 goes
+```
+
+To be asked again, take one back. It also stops by itself if the data's specification or its owner changes, since that
+isn't what you said yes to, and if you undo such a move:
+
+```bash
+./capacity-demo ask-again delete-working-copies
 ```
 
 ## Or do nothing, and see if it was right

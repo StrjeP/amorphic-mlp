@@ -130,7 +130,7 @@ class MovingTest extends Wired {
                 if (now.action().equals(Proposals.MOVE)) {
                     p = now;
                 } else {
-                    proposals.approve(now.id(), "you", "reporting"); // the cheapest goes first
+                    proposals.approve(now.id(), "you", "reporting", false); // the cheapest goes first
                 }
             }
         }
@@ -140,9 +140,9 @@ class MovingTest extends Wired {
                 i -> assertThat(LocalDate.parse(i).plusDays(90)).isBeforeOrEqualTo(night));
         assertThat(p.to().monthly()).isBetween(new java.math.BigDecimal("0.01"), new java.math.BigDecimal("0.10"));
         String id = p.id();
-        assertThatThrownBy(() -> proposals.approve(id, "you", "intake")).hasMessageContaining("in charge");
+        assertThatThrownBy(() -> proposals.approve(id, "you", "intake", false)).hasMessageContaining("in charge");
 
-        Proposals.Decision d = proposals.approve(id, "you", Proposals.IN_CHARGE);
+        Proposals.Decision d = proposals.approve(id, "you", Proposals.IN_CHARGE, false);
 
         assertThat(d.stopped()).isNull();
         assertThat(d.items()).isEqualTo(p.items().size());

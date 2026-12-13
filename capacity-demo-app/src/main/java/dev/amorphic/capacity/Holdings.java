@@ -67,6 +67,13 @@ final class Holdings {
                 .map(e -> Retention.read(e.aspects().get("retention").body()));
     }
 
+    /** Whose {@code dataset} is, or nothing if nobody has said. */
+    Optional<String> owner(Address dataset) {
+        return catalogue.get().entries().stream().filter(e -> e.address().equals(dataset)
+                && e.aspects().containsKey("about")).findFirst()
+                .map(e -> e.aspects().get("about").body().path("owner").asText(null));
+    }
+
     /** The items of {@code dataset} on the disk that {@code what} is allowed for after {@code night}, oldest first. */
     List<Disk.Item> allowed(Address dataset, LocalDate night, Allows what) {
         Retention retention = retention(dataset).orElse(null);

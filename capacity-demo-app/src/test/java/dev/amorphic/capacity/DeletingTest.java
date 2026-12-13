@@ -44,7 +44,7 @@ class DeletingTest extends Wired {
         assertThat(p.items()).hasSize(57).first().isEqualTo("2026-10-01");
         long used = disk.usage().used();
 
-        Proposals.Decision d = proposals.approve(p.id(), "you", "reporting");
+        Proposals.Decision d = proposals.approve(p.id(), "you", "reporting", false);
 
         assertThat(d.made()).isEqualTo(d.promised()).isEqualTo(p.bytes()).isEqualTo(used - disk.usage().used());
         assertThat(d.fullOnBefore()).isEqualTo("2026-12-24");
@@ -67,7 +67,7 @@ class DeletingTest extends Wired {
         Proposals.Proposal p = proposed();
         assertThat(p.items()).hasSize(56).doesNotContain("2026-11-10");
         assertThat(p.spared()).containsExactly(new Uses.Use("2026-11-10", "you", "still checking it"));
-        proposals.approve(p.id(), "you", "reporting");
+        proposals.approve(p.id(), "you", "reporting", false);
         assertThat(deletions.find(COPIES, "2026-11-10").files()).hasSize(3);
 
         uses.release(COPIES, "2026-11-10", "you");
@@ -80,7 +80,7 @@ class DeletingTest extends Wired {
         String id = proposed().id();
         uses.reserve(COPIES, "2026-10-05", "finance", "a question about that Monday");
 
-        Proposals.Decision d = proposals.approve(id, "you", "reporting");
+        Proposals.Decision d = proposals.approve(id, "you", "reporting", false);
 
         assertThat(d.items()).isEqualTo(56);
         assertThat(d.spared()).extracting(Uses.Use::item).containsExactly("2026-10-05");
@@ -94,7 +94,7 @@ class DeletingTest extends Wired {
         String id = proposed().id();
         uses.release(COPIES, "2026-11-10", "you");
 
-        assertThat(proposals.approve(id, "you", "reporting").items()).isEqualTo(56);
+        assertThat(proposals.approve(id, "you", "reporting", false).items()).isEqualTo(56);
 
         assertThat(deletions.find(COPIES, "2026-11-10").gone()).isNull();
     }
@@ -105,9 +105,9 @@ class DeletingTest extends Wired {
         String id = proposed().id();
         long used = disk.usage().used();
 
-        assertThatThrownBy(() -> proposals.approve(id, "you", "intake")).hasMessageContaining("belong to reporting");
+        assertThatThrownBy(() -> proposals.approve(id, "you", "intake", false)).hasMessageContaining("belong to reporting");
         nights.run();
-        assertThatThrownBy(() -> proposals.approve(id, "you", "reporting")).hasMessageContaining("is proposed now");
+        assertThatThrownBy(() -> proposals.approve(id, "you", "reporting", false)).hasMessageContaining("is proposed now");
 
         assertThat(disk.usage().used()).isGreaterThan(used);
         assertThat(proposals.decisions()).isEmpty();
@@ -119,7 +119,7 @@ class DeletingTest extends Wired {
         Disk.Item first = holdings.allowed(COPIES, WARNED, Allows.DELETE).get(0);
         String hash = disk.hash(first);
         List<String> files = disk.files(first);
-        proposals.approve(proposed().id(), "you", "reporting");
+        proposals.approve(proposed().id(), "you", "reporting", false);
 
         Deletions.Found found = deletions.find(COPIES, "2026-10-01");
         assertThat(found.files()).isEmpty();
@@ -184,7 +184,7 @@ class DeletingTest extends Wired {
         nights.until(LocalDate.of(2027, 1, 2));
         assertThat(governor.now().orElseThrow().state()).isEqualTo(Governor.State.FULL);
 
-        Proposals.Decision d = proposals.approve(proposed().id(), "you", "reporting");
+        Proposals.Decision d = proposals.approve(proposed().id(), "you", "reporting", false);
 
         assertThat(d.fullOnBefore()).isNull();
         assertThat(governor.now().orElseThrow().state()).isEqualTo(Governor.State.FINE);

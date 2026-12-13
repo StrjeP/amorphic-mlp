@@ -88,7 +88,7 @@ final class Moves {
         Storage to = store.slowerStorage();
         return Optional.of(new Proposals.Proposal(id, Proposals.MOVE, kind.dataset(), Proposals.IN_CHARGE,
                 items.stream().map(Disk.Item::name).toList(), bytes, List.of(), List.of(),
-                governor.fullOnIf(bytes).orElse(null),
+                null,
                 new Proposals.To(Store.SLOWER.toString(), to.delay().toMillis(), to.monthly(bytes), to.currency())));
     }
 

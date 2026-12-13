@@ -26,9 +26,10 @@ class NightController {
     private final Deletions deletions;
     private final Store store;
     private final Proposals proposals;
+    private final Standing standing;
 
     NightController(Nights nights, Disk disk, Governor governor, Holdings holdings, Uses uses, Deletions deletions,
-            Store store, Proposals proposals) {
+            Store store, Proposals proposals, Standing standing) {
         this.nights = nights;
         this.disk = disk;
         this.governor = governor;
@@ -37,6 +38,7 @@ class NightController {
         this.deletions = deletions;
         this.store = store;
         this.proposals = proposals;
+        this.standing = standing;
     }
 
     /** Runs the next night, or every night up to {@code until}. */
@@ -100,11 +102,29 @@ class NightController {
         return proposals.now().stream().toList();
     }
 
-    /** Approves a proposal: {@code by} is who, {@code as} the owner they answer for, or in-charge. No night runs meanwhile. */
+    /** Approves a proposal: {@code by} is who, {@code as} the owner they answer for, or in-charge. With {@code always},
+     * the same kind of change is approved from now on. No night runs meanwhile. */
     @PostMapping("/proposals/{id}/approve")
-    Proposals.Decision approve(@PathVariable String id, @RequestParam String by, @RequestParam String as) {
+    Proposals.Decision approve(@PathVariable String id, @RequestParam String by, @RequestParam String as,
+            @RequestParam(defaultValue = "false") boolean always) {
         synchronized (nights) {
-            return proposals.approve(id, by, as);
+            return proposals.approve(id, by, as, always);
+        }
+    }
+
+    /** What is approved in advance, and where the disk is heading with it. */
+    @GetMapping("/standing")
+    Standing.View standing() {
+        synchronized (nights) {
+            return standing.view();
+        }
+    }
+
+    /** Takes back an approval given in advance, so the governor asks again. */
+    @DeleteMapping("/standing/{id}")
+    Standing.Given takeBack(@PathVariable String id, @RequestParam String by) {
+        synchronized (nights) {
+            return standing.takeBack(id, by, nights.next().minusDays(1));
         }
     }
 
