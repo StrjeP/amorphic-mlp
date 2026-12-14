@@ -59,8 +59,8 @@ and `./agent-demo evals` scores the pipeline as it is ([README](agent-demo-env/R
 **Making room: the system sees a shortage coming.** A nightly report runs on a disk that slowly fills. The system names
 the night it runs out, three weeks ahead, and makes room with the cheapest thing the data's own specification allows:
 delete, move to cheaper storage, ask the owner, and buy more last. In a second
-story a program runs short of memory, and its replacement has to prove itself before it takes over. Follow
-[its guide](docs/capacity-guide.md), or read [its plan](docs/capacity-demo-plan.md) (about five minutes for each tour;
+story a program runs short of memory, and its replacement has to prove itself before it takes over. Read
+[what it shows](docs/articles/making-room.md), follow [its guide](docs/capacity-guide.md), or read [its plan](docs/capacity-demo-plan.md) (about five minutes for each tour;
 needs Java 21, curl and jq):
 
 ```bash
@@ -91,6 +91,7 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 - [What this demo shows](docs/articles/what-this-demo-shows.md): the isomorphic, polymorphic and amorphic framing, with a storyboard of every step.
 - [Reshaping the pipeline](docs/articles/reshaping-the-pipeline.md): what the data pipeline demo shows, panel by panel: the planner proposes the shape, and evidence and the teams who own the work earn it.
 - [Judging the answer](docs/articles/judging-the-answer.md): how evidence works when the steps are prompts: customers lost and gained, and when a loss is more than bad luck. The demo is still being built.
+- [Making room](docs/articles/making-room.md): a shortage seen three weeks ahead, and room made by what the data's owners allow, with buying last. Then the same for memory.
 - [The Governor: Letting Evidence Reshape a System](docs/articles/the-governor.md): the wider argument the demo is a first step towards.
 
 ## Layout

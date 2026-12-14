@@ -1,10 +1,10 @@
 # Reshaping the Pipeline: What the Data Pipeline Demo Shows
 
-![Three demos, each adding a capability to the one before](images/pipeline/series.svg)
+![Four demos, each building on the others](images/pipeline/series.svg)
 
-Amorphic systems are built to change shape safely. The first demo, [Moving the work](what-this-demo-shows.md), is the foundation: a pricing capability moves from a Python service to a Java service and then into the app that calls it, and each move is proved correct on live traffic before it serves anyone. A person designs each new shape, and the evidence earns it.
+Amorphic systems are built to change shape safely. The first demo, [Moving the work](what-this-demo-shows.md), is the foundation: a pricing capability moves from a Python service to a Java service and then into the app that calls it, and each move is proved correct on live traffic before it serves anyone. A person designs each of those moves, and the evidence earns it. At the end, the planner finds one cheaper recipe, three steps inside a single app.
 
-**This demo extends shape-shifting with the planner.** Putting the pieces together becomes the system's job. The shape is machine-generated from the contracts of the work available, it is adopted through evidence gathered night by night, and it is earned from the people who own the work it changes.
+**This demo gives the planner a whole pipeline, owned by four teams.** Putting the pieces together becomes the system's job. The shape is machine-generated from the contracts of the work available, it is adopted through evidence gathered night by night, and it is earned from the people who own the work it changes.
 
 The capabilities it shows:
 
@@ -102,14 +102,14 @@ The fix was proved over three nights, but the reports before it still counted re
 | | Moving the work | Reshaping the pipeline |
 |---|---|---|
 | What changes shape | Where one capability runs | How a whole pipeline is put together |
-| Who devises the new shape | A person | The planner, from the contracts |
+| Who devises the new shape | A person designs the moves; the planner finds one recipe at the end | The planner, for the whole pipeline, across four teams' work |
 | What proves it | Every answer compared on live traffic | Every night's report compared, against an expectation with deadlines |
 | Who approves | One person | Every team whose work it changes |
 | Going live | Routing changes | Moving the report's name to data already proved |
 | Going back | Routing changes back | The fallback, held per cycle until each cycle lets it go |
 | When the answer should change | Not covered | The fix declares where it differs, rows are signed off, history is corrected |
 
-The moves are the same moves: shadow, trial, publish, fall back, retire, each proposed by the governor from the evidence and approved by people. What is new is who draws the shape. The planner proposes it, and the evidence and the teams decide whether it is earned.
+The moves are the same moves: shadow, trial, publish, fall back, retire, each proposed by the governor from the evidence and approved by people. What is new is how much of the shape the planner draws, and whose work it crosses. The planner proposes it, and the evidence and the teams decide whether it is earned.
 
 ## What it does not show yet
 
@@ -123,7 +123,9 @@ The demo keeps some things simple, and they are worth saying plainly:
 
 ## Where it leads
 
-The third demo, [Judging the answer](judging-the-answer.md), takes the same moves to a pipeline whose steps are prompts on language models. There two good answers are rarely the same text, so the comparison becomes a judgement, and the system goes one step further: when the evidence shows the shape is unsafe, the governor and the planner propose a new safeguard the pipeline never had, and where nothing in the catalogue can meet it, the system raises a demand that a coding agent builds to order. Its plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md).
+The third demo, [Judging the answer](judging-the-answer.md), is still being built. It takes the same moves to a pipeline whose steps are prompts on language models. There two good answers are rarely the same text, so the comparison becomes a judgement, and the plan is for the system to go one step further: when the evidence shows the shape is unsafe, the governor and the planner propose a new safeguard the pipeline never had, and where nothing in the catalogue can meet it, the system raises a demand that a coding agent builds to order. Its plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md).
+
+The fourth, [Making room](making-room.md), starts from a measurement. A disk is slowly filling, and the system names the night it will be full, then makes room with the cheapest thing the data's owners allow.
 
 After these come the full system, its tooling, and how others extend it. The wider argument is in [The Governor: Letting Evidence Reshape a System](the-governor.md).
 

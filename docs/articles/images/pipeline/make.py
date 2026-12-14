@@ -1,4 +1,4 @@
-"""Draws the pictures for docs/articles/reshaping-the-pipeline.md: python3 make.py docs/articles/images/pipeline"""
+"""Draws the pictures for docs/articles/reshaping-the-pipeline.md, and the series picture its neighbours share: python3 make.py docs/articles/images/pipeline"""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from svgkit import *
@@ -13,35 +13,37 @@ def save(name, svg):
 
 # ---------------------------------------------------------------- the series
 def series(here_at=1, name="series.svg"):
-    s = Svg(760, 300, "Three demos, each adding a capability to the one before")
-    cols = [
-        ("Moving the work", "the foundation" if here_at != 0 else "this demo, the foundation", "Shapes change safely",
+    s = Svg(760, 420, "Four demos, each building on the others")
+    demos = [
+        ("Moving the work", "the foundation", "Shapes change safely",
          ["one address, many implementations", "shadow, canary, promote, retire", "every move proved on live traffic"],
-         "a person designs the shape", False),
-        ("Reshaping the pipeline", "this demo" if here_at == 1 else "next", "The system proposes the shape",
+         "a person designs the moves; the planner finds one recipe", True),
+        ("Reshaping the pipeline", "", "The system proposes the shape",
          ["the planner devises it from contracts", "adopted through evidence", "earned from the teams who own it"],
-         "the system proposes it", True),
-        ("Judging the answer", "planned", "The system adds what is missing",
+         "the planner draws a whole pipeline", True),
+        ("Judging the answer", "being built", "The system adds what is missing",
          ["answers judged, not compared as text", "evals as evidence, by slice", "a new safeguard, proposed"],
          "the system extends it", False),
+        ("Making room", "", "The system sees a shortage coming",
+         ["a forecast, three weeks ahead", "the data says what may happen to it", "delete, move, ask, and buy last"],
+         "what it runs on changes, before it runs out", True),
     ]
-    x, w, gap = 24, 220, 26
-    for i, (title, tag, adds, items, who, _) in enumerate(cols):
+    x, y, w, h, gap = 24, 54, 346, 156, 20
+    for i, (title, status, adds, items, shape, finished) in enumerate(demos):
         here = i == here_at
-        cx = x + i * (w + gap)
-        s.rect(cx, 60, w, 200, fill=BLUE_BG if here else PAPER, stroke=BLUE if here else EDGE,
-               sw=2 if here else 1.25, dash=None if i < 2 else "5 4")
-        s.label(cx + 16, 84, tag, fill=BLUE if here else EDGE)
-        s.text(cx + 16, 106, title, size=14, weight=600)
-        s.text(cx + 16, 132, adds, size=12, weight=600, fill=BLUE if here else INK)
+        cx, cy = x + (i % 2) * (w + gap), y + (i // 2) * (h + gap)
+        s.rect(cx, cy, w, h, fill=BLUE_BG if here else PAPER, stroke=BLUE if here else EDGE,
+               sw=2 if here else 1.25, dash=None if finished else "5 4")
+        tag = ", ".join(t for t in [str(i + 1), "this demo" if here else "", status] if t)
+        s.label(cx + 16, cy + 22, tag, fill=BLUE if here else EDGE)
+        s.text(cx + 16, cy + 43, title, size=14, weight=600)
+        s.text(cx + 16, cy + 63, adds, size=12, weight=600, fill=BLUE if here else INK)
         for j, it in enumerate(items):
-            s.circle(cx + 20, 155 + j * 22, 2.5, SUB)
-            s.sub(cx + 30, 159 + j * 22, it, size=11)
-        s.label(cx + 16, 232, "the shape", fill=EDGE)
-        s.sub(cx + 16, 248, who, size=11)
-        if i < 2:
-            s.line(cx + w + 3, 160, cx + w + gap - 3, 160, arrow="edge")
-    s.sub(24, 284, "Each builds on the one before. After these: the full system, its tooling, and how others extend it.", size=11.5)
+            s.circle(cx + 20, cy + 79 + j * 18, 2.5, SUB)
+            s.sub(cx + 30, cy + 83 + j * 18, it, size=11)
+        s.label(cx + 16, cy + 144, "the shape", fill=EDGE)
+        s.sub(cx + 80, cy + 144, shape, size=10.5)
+    s.sub(24, 406, "After these: the full system, its tooling, and how others extend it.", size=11.5)
     save(name, s)
 
 
@@ -431,5 +433,5 @@ def corrected():
     save("corrected.svg", s)
 
 
-series(); series(0, "series-foundation.svg"); cover(); as_it_is(False); as_it_is(True); planned(); shadow(); publish(); fallback(); retired(); differs(); corrected()
+series(); series(0, "series-foundation.svg"); series(3, "series-making-room.svg"); cover(); as_it_is(False); as_it_is(True); planned(); shadow(); publish(); fallback(); retired(); differs(); corrected()
 print("done")

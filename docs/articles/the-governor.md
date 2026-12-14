@@ -4,6 +4,8 @@
 
 *Part 1 of Realising the System, giving shape to amorphic systems, one working piece at a time. The ideas come from the [Amorphic Systems series](https://medium.com/@stephen.james.price/amorphic-systems-a-map-of-the-series-and-why-its-one-idea-not-fourteen-5aad6932a998).*
 
+*A note on versions, December 2026: the demo has moved on since this was written. The code as described here is at the tag [`mlp/102`](https://github.com/StrjeP/amorphic-mlp/tree/mlp/102). In the current version, Java 2.0 and 2.1 are called 1.0 and 1.1, and a longer tour has the governor propose the moves.*
+
 ![A centrifugal governor drawn inside a feedback loop](images/governor-cover.png)
 
 **TL;DR**
@@ -123,12 +125,12 @@ Where answers can be compared, shadow the new version and prove it before it ser
 
 The demo uses a pricing function because it is easy to check, but the loop is general. Address the thing that changes, route traffic to it, gather evidence, and let a governor decide the shape. The same loop resonates across other domains:
 
-- **AI agents.** Answers aren't deterministic, so the comparison judges closeness, not exactness: the same loop with a looser definition of "matched". Addresses carry the model, prompt and tool versions, and evals are the evidence. A step served by a frontier model can fold into a smaller model or plain code once evidenced, and fold back out if it drifts.
-- **Data pipelines.** A new transform can be shadowed against the existing output before it takes over. This is also where the pattern is hardest: writes and state have to migrate, not just traffic.
-- **Infrastructure and cost.** Where work runs, on CPU or GPU, in which region, on which instance type, is another shape the governor can choose, with cost as a feedback signal rather than a monthly report.
+- **AI agents.** Answers aren't deterministic, so the comparison judges closeness, not exactness: the same loop with a looser definition of "matched". Addresses carry the model, prompt and tool versions, and evals are the evidence. A step served by a frontier model can fold into a smaller model or plain code once evidenced, and fold back out if it drifts. [Judging the answer](judging-the-answer.md) makes a start on this.
+- **Data pipelines.** A new transform can be shadowed against the existing output before it takes over. This is also where the pattern is hardest: writes and state have to migrate, not just traffic. [Reshaping the pipeline](reshaping-the-pipeline.md) shadows a nightly report; live writes are still to come.
+- **Infrastructure and cost.** Where work runs, on CPU or GPU, in which region, on which instance type, is another shape the governor can choose, with cost as a feedback signal rather than a monthly report. [Making room](making-room.md) starts with storage and memory.
 - **Dependencies.** A patched library or a retired model version is forced change. It still has to earn its place, only under time pressure.
 
-Each of these deserves its own treatment. The point here is that they share one loop.
+Each of these deserves its own treatment, and three of them now have a first demo. The point here is that they share one loop.
 
 ## Summing up
 

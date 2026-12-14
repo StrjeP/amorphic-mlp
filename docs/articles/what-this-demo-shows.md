@@ -1,6 +1,6 @@
 # Moving the Work: What the Pricing Demo Shows
 
-![Three demos, each adding a capability to the one before](images/pipeline/series-foundation.svg)
+![Four demos, each building on the others](images/pipeline/series-foundation.svg)
 
 Amorphic systems are built to change shape safely, and this demo shows the foundation: a pricing capability moves from a Python service to a Java service and then into the app that calls it, and each move is proved correct on live traffic before it serves anyone. Programming languages, web services and code inside the app are all ways to realise the same capability, and each is available to be reviewed, replaced or brought closer. The key is evidenced change: correctness proved in the live environment, one step at a time.
 
@@ -13,7 +13,7 @@ The capabilities it shows:
 - **A cheaper path, found.** The planner finds a cheaper way to value an account from the contracts in the catalogue, and its recipe is proved beside the published one before it serves.
 - **The tooling moves too.** The catalogue, inventory and governor run in-process or as their own services.
 
-To see it, run `./pricing-demo tour` from the top of the repository (about ten minutes; Docker, curl and jq). The second demo, [Reshaping the pipeline](reshaping-the-pipeline.md), builds on this one: there the system proposes the shape itself.
+To see it, run `./pricing-demo tour` from the top of the repository (about ten minutes; Docker, curl and jq). The second demo, [Reshaping the pipeline](reshaping-the-pipeline.md), builds on this one: there the planner goes from finding one recipe to drawing a whole pipeline.
 
 ## Isomorphic, polymorphic, amorphic
 
@@ -29,7 +29,7 @@ The demo tells this as three goals, one after another. Each is reached in small 
 2. **Fold the Java service into the app, for performance.** The same steps again: the module inside the app is checked against the service, serves a share, then everyone, and the service is retired. The network hop goes, and there is one app to run. This is the one move that redeploys the app.
 3. **Reach the same result for less, with a plan that was devised, not designed.** The account report makes one pricing call for each holding. Nobody redesigns it. A planner reads the contracts in the catalogue, what each step needs and gives, and works out a shorter path to the same answer: three calls, however many holdings. Its recipe is checked beside the published one on live traffic, and is published only once every total has matched.
 
-The third goal is where this is heading. The first two move code to where it runs best. The third changes how the work is done, from a goal and the contracts available, with no one drawing the new design. The planner is the part of this work with the most room to grow.
+The third goal is where this is heading. The first two move code to where it runs best. The third changes how the work is done, from a goal and the contracts available, with no one drawing the new design. The planner is the part of this work with the most room to grow, and [Reshaping the pipeline](reshaping-the-pipeline.md) takes it further.
 
 For the build itself, see the [plan](../amorphic-mlp-plan.md), the [story of the steps](../story.md), the [step-by-step guide](../guide.md) and the [demo walkthrough](../../amorphic-demo-env/README.md).
 
@@ -140,6 +140,8 @@ The same address is bound locally for the original app and remotely for everyone
 ## Closing
 
 The demo is the first turn of a larger loop, with a person approving every move: evidence-gated progressive delivery, contracts that presume remote, and a governor that reshapes the system to meet demand. That argument is written up in [The Governor: Letting Evidence Reshape a System](the-governor.md).
+
+Three more demos follow this one: [Reshaping the pipeline](reshaping-the-pipeline.md), [Judging the answer](judging-the-answer.md) and [Making room](making-room.md).
 
 ## A note on LLM assistance
 
