@@ -100,11 +100,39 @@ cmd_services() {
     | awk -F'\t' '{ printf "  %-12s used by %s\n", $1, $2 }'
 }
 
+DAYS='def day: strptime("%Y-%m-%d") | strftime("%A %d %B %Y") | sub(" 0"; " ");'
+
+cmd_builds() {
+  cmd_up
+  say "What is running, and what is inside each build"
+  ask "$APP_URL/builds" | jq -r '.[] | "  \(.service | . + " " * (12 - length)) build \(.build)  "
+    + (if .contains == [] then "no libraries" else .contains | join(", ") end)'
+}
+
+cmd_notice() {
+  cmd_up
+  local found
+  found="$(ask "$APP_URL/notices/long-dates")"
+  say "$(jq -r "$DAYS"' "\(.arrived | day): a notice arrives"' <<<"$found")"
+  jq -r "$DAYS"'
+    "  \(.says)\n  Fixed in \(.fixed). Everything that contains it must be patched by \(.by | day).",
+    "",
+    "  What contains it:",
+    (.contain[] | "    \(.service | . + " " * (12 - length)) \(.faces | . + " " * (10 - length)) build \(.build)  "
+      + if (.way | length) == 1 then "uses \(.way[0].library)"
+        else "uses \(.way[0].library) (\(.way[0].supplier)), which uses \(.way[1:] | map(.library) | join(", which uses "))" end),
+    "",
+    "  Not affected: \(.clear | join(", ")).",
+    "  \(.contain | length) of \((.contain | length) + (.clear | length)) running builds contain it."' <<<"$found"
+}
+
 usage() {
   cat <<EOF
-Patched by Friday: a shop's six small services. Built so far: the services themselves (slice 1).
+Patched by Friday: a shop's six small services. Built so far: the services, and what is inside them (slices 1 and 2).
 
   $DEMO_NAME run        send each service a day's requests
+  $DEMO_NAME notice     the notice arrives: which running builds contain the library
+  $DEMO_NAME builds     what is running, and what is inside each build
   $DEMO_NAME cases      send each service its recorded cases
   $DEMO_NAME services   list the services
   $DEMO_NAME up         build and start the app (port $APP_PORT)
@@ -117,6 +145,8 @@ need jq
 case "${1:-help}" in
   run) cmd_run ;;
   cases) cmd_cases ;;
+  notice) cmd_notice ;;
+  builds) cmd_builds ;;
   services) cmd_services ;;
   up) cmd_up ;;
   down) cmd_down ;;

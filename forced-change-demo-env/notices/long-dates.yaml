@@ -1,0 +1,6 @@
+# The notice that starts the story. The library is invented; this is nobody's real advisory.
+affects: [pkg:library/tidy-dates@1.4]
+fixed: pkg:library/tidy-dates@1.5
+arrived: 2027-03-01
+by: 2027-03-05
+says: tidy-dates has a hole in it. A very long date keeps it busy for ever.

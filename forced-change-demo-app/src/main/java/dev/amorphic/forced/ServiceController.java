@@ -16,18 +16,31 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class ServiceController {
 
-    record Shown(String name, String faces, List<String> uses) {
+    record Shown(String name, String faces) {
     }
 
     private final Services services;
 
-    ServiceController(Services services) {
+    private final Notices notices;
+
+    ServiceController(Services services, Notices notices) {
         this.services = services;
+        this.notices = notices;
+    }
+
+    @GetMapping("/builds")
+    List<Notices.Running> builds() {
+        return notices.running();
+    }
+
+    @GetMapping("/notices/{name}")
+    Notices.Found notice(@PathVariable String name) throws IOException {
+        return notices.find(name);
     }
 
     @GetMapping("/services")
     List<Shown> services() {
-        return services.all().stream().map(s -> new Shown(s.name(), s.faces(), s.uses())).toList();
+        return services.all().stream().map(s -> new Shown(s.name(), s.faces())).toList();
     }
 
     @PostMapping("/services/{name}")
