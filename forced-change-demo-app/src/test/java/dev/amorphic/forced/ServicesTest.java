@@ -40,9 +40,27 @@ class ServicesTest {
 
     @Test
     void aBuildHoldsItsOwnLibrariesAndThoseTheyUse() throws IOException {
-        assertEquals(List.of("labelkit-1.0", "tidy-dates-1.4"), services.service("labels").contains());
-        assertEquals(List.of("tidy-dates-1.4"), services.service("returns").contains());
-        assertEquals(List.of(), services.service("stock-count").contains());
+        assertEquals(List.of("labelkit@1.0", "tidy-dates@1.4"), contents("labels"));
+        assertEquals(List.of("tidy-dates@1.4"), contents("returns"));
+        assertEquals(List.of(), contents("stock-count"));
+    }
+
+    @Test
+    void theNoticeIsAboutFiveRunningBuildsOneThroughASupplier() throws IOException {
+        Notices.Found found = new Notices(ENV.resolve("notices"), services).find("long-dates");
+
+        assertEquals(List.of("checkout", "delivery", "gift-cards", "returns", "labels"),
+                found.contain().stream().map(Notices.Containing::service).toList());
+        assertEquals(List.of("stock-count"), found.clear());
+        assertEquals(List.of(new Notices.Step("labelkit 1.0", "LabelKit Ltd"), new Notices.Step("tidy-dates 1.4", "tidy")),
+                found.contain().get(4).way());
+    }
+
+    private static List<String> contents(String service) {
+        return services.service(service).build().contains().stream()
+                .map(part -> part.address().name() + "@" + part.address().version().orElseThrow())
+                .sorted()
+                .toList();
     }
 
     @Test
@@ -54,7 +72,7 @@ class ServicesTest {
 
     @Test
     void theSameSourceGivesTheSameBytes(@TempDir Path again) throws IOException {
-        for (Path jar : new Builds(ENV, again).build("labels", List.of("labelkit@1.0"))) {
+        for (Path jar : new Builds(ENV, again).build("labels", "1.0", List.of("labelkit@1.0"))) {
             assertEquals(-1, Files.mismatch(jar, builds.resolve("labels").resolve(jar.getFileName())));
         }
     }

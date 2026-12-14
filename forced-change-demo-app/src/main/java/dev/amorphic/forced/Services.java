@@ -3,6 +3,7 @@ package dev.amorphic.forced;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+import dev.amorphic.builds.Build;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -23,11 +24,11 @@ final class Services {
     /** The order the shop's services are told in: those customers reach first. */
     private static final List<String> FACES = List.of("customers", "staff", "warehouse");
 
-    /** A service as declared in services/NAME/service.yaml: who uses it, what answers, and the libraries it uses. */
-    record Declared(String faces, @JsonProperty("class") String type, List<String> uses) {
+    /** A service as declared in services/NAME/service.yaml: its version, who uses it, what answers and what it asks for. */
+    record Declared(String version, String faces, @JsonProperty("class") String type, List<String> uses) {
     }
 
-    record Service(String name, String faces, List<String> uses, List<String> contains, Method answering) {
+    record Service(String name, String faces, Build build, Method answering) {
 
         String answer(List<String> request) {
             try {
@@ -65,12 +66,11 @@ final class Services {
         for (Path folder : declared) {
             String name = folder.getFileName().toString();
             Declared service = YAML.readValue(folder.resolve("service.yaml").toFile(), Declared.class);
-            List<Path> build = building.build(name, service.uses());
+            List<Path> build = building.build(name, service.version(), service.uses());
             try {
                 Method answering = Builds.load(build).loadClass(service.type()).getMethod("answer", List.class);
-                all.add(new Service(name, service.faces(), service.uses(),
-                        build.stream().skip(1).map(jar -> jar.getFileName().toString().replace(".jar", "")).toList(),
-                        answering));
+                all.add(new Service(name, service.faces(),
+                        Build.read(build.get(0), build.subList(1, build.size())), answering));
             } catch (ReflectiveOperationException missing) {
                 throw new IllegalStateException(name + " has no " + service.type() + ".answer(List)", missing);
             }

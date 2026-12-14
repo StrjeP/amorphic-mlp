@@ -1,3 +1,4 @@
+version: "1.0"
 faces: staff
 class: returns.Returns
 uses: [tidy-dates@1.4]

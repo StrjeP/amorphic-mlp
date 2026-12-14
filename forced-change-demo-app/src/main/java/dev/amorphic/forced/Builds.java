@@ -2,6 +2,8 @@ package dev.amorphic.forced;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+import dev.amorphic.addressing.Address;
+import dev.amorphic.builds.Stamp;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -13,13 +15,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
 import java.util.stream.Stream;
 import javax.tools.ToolProvider;
 
 /**
  * Turns source into builds. A build is what runs: a folder holding a service's jar and the jar of every library it
  * contains, its own and those they use in turn. Each is loaded apart from the others, so two builds may hold different
- * versions of one library.
+ * versions of one library. Every jar says in its manifest what it is and what it uses ({@link Stamp}).
  */
 final class Builds {
 
@@ -39,14 +42,15 @@ final class Builds {
     }
 
     /** Builds a service from its sources and returns the jars of the build, the service's own first. */
-    List<Path> build(String service, List<String> uses) throws IOException {
+    List<Path> build(String service, String version, List<String> uses) throws IOException {
         List<Path> contents = new ArrayList<>();
         for (String use : uses) {
             add(use, contents);
         }
         Path folder = out.resolve(service);
         Path jar = folder.resolve(service + ".jar");
-        compile(env.resolve("services").resolve(service).resolve("src"), contents, jar);
+        compile(env.resolve("services").resolve(service).resolve("src"), contents, jar,
+                Stamp.manifest(Address.parse("pkg:service/" + service + "@" + version), "", addresses(uses)));
         List<Path> build = new ArrayList<>(List.of(jar));
         for (Path library : contents) {
             Path copy = folder.resolve(library.getFileName());
@@ -77,7 +81,8 @@ final class Builds {
         Path jar = libraries.get(use);
         if (jar == null) {
             jar = out.resolve("libraries").resolve(parts[0] + "-" + parts[1] + ".jar");
-            compile(source.resolve("src"), needs, jar);
+            compile(source.resolve("src"), needs, jar, Stamp.manifest(
+                    Address.parse("pkg:library/" + use), library.supplier(), addresses(library.uses())));
             libraries.put(use, jar);
         }
         for (Path one : Stream.concat(Stream.of(jar), needs.stream()).toList()) {
@@ -87,7 +92,11 @@ final class Builds {
         }
     }
 
-    private static void compile(Path sources, List<Path> classpath, Path jar) throws IOException {
+    private static List<Address> addresses(List<String> libraries) {
+        return libraries.stream().map(use -> Address.parse("pkg:library/" + use)).toList();
+    }
+
+    private static void compile(Path sources, List<Path> classpath, Path jar, Manifest manifest) throws IOException {
         Path classes = Files.createTempDirectory("build");
         List<String> arguments = new ArrayList<>(List.of("-proc:none", "--release", "21", "-d", classes.toString()));
         if (!classpath.isEmpty()) {
@@ -109,13 +118,20 @@ final class Builds {
         // Entries in order and without the time of day, so the same source always gives the same bytes.
         try (var into = new JarOutputStream(Files.newOutputStream(jar));
                 Stream<Path> found = Files.walk(classes)) {
+            into.putNextEntry(entry("META-INF/MANIFEST.MF"));
+            manifest.write(into);
+            into.closeEntry();
             for (Path file : found.filter(Files::isRegularFile).sorted().toList()) {
-                var entry = new JarEntry(classes.relativize(file).toString().replace('\\', '/'));
-                entry.setTimeLocal(java.time.LocalDateTime.of(2027, 1, 1, 0, 0));
-                into.putNextEntry(entry);
+                into.putNextEntry(entry(classes.relativize(file).toString().replace('\\', '/')));
                 Files.copy(file, into);
                 into.closeEntry();
             }
         }
+    }
+
+    private static JarEntry entry(String name) {
+        var entry = new JarEntry(name);
+        entry.setTimeLocal(java.time.LocalDateTime.of(2027, 1, 1, 0, 0));
+        return entry;
     }
 }

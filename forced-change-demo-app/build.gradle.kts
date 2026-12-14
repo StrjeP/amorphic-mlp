@@ -4,10 +4,12 @@ plugins {
 }
 
 // The forced change demo's app, "Patched by Friday" (docs/forced-change-demo-plan.md): a shop's six small services.
-// It depends on the framework only, never on another demo; slice 1 needs none of the framework yet.
+// It depends on the framework only, never on another demo.
 version = "0.1.0"
 
 dependencies {
+    // What is inside each build, and which builds a notice is about (slice 2).
+    implementation(project(":builds"))
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
