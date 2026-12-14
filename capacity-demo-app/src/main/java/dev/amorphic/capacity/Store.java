@@ -106,6 +106,16 @@ final class Store {
     }
 
     String read(String ref) {
+        return waited(ref).read(ref);
+    }
+
+    /** Where the file {@code ref} is, for a program of its own to read. */
+    Path file(String ref) {
+        return waited(ref).file(ref);
+    }
+
+    /** The place {@code ref} is found, once it has come. */
+    private Disk waited(String ref) {
         Address place = placeOf(ref);
         if (place.equals(SLOWER)) {
             try {
@@ -115,7 +125,7 @@ final class Store {
                 throw new IllegalStateException("stopped while waiting for " + ref, e);
             }
         }
-        return at(place).read(ref);
+        return at(place);
     }
 
     List<String> list(String folder) {

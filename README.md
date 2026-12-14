@@ -7,7 +7,7 @@ The code as described in [The Governor](docs/articles/the-governor.md) article i
 ## Run a demo
 
 Amorphic systems are built to change shape safely. There are four demos, each adding a capability to the one
-before: two are finished, and two are being built. These will keep growing, towards the full system, its tooling, and how
+before: three are finished, and one is being built. These will keep growing, towards the full system, its tooling, and how
 others extend it.
 
 **Moving the work: the foundation.** A pricing capability moves from a Python service to a Java service and then into
@@ -39,12 +39,17 @@ and `./agent-demo evals` scores the pipeline as it is ([README](agent-demo-env/R
 
 **Making room: the system sees a shortage coming.** A nightly report runs on a disk that slowly fills. The system names
 the night it runs out, three weeks ahead, and makes room with the cheapest thing the data's own specification allows:
-delete, move to cheaper storage, ask the owner, and buy more last. Storage is finished; memory is still to come. Follow
-[its guide](docs/capacity-guide.md), or read [its plan](docs/capacity-demo-plan.md) (about five minutes for the tour;
+delete, move to cheaper storage, ask the owner, and buy more last. In a second
+story a program runs short of memory, and its replacement has to prove itself before it takes over. Follow
+[its guide](docs/capacity-guide.md), or read [its plan](docs/capacity-demo-plan.md) (about five minutes for each tour;
 needs Java 21, curl and jq):
 
 ```bash
 ./capacity-demo tour
+```
+
+```bash
+./capacity-demo tour memory
 ```
 
 Each launcher runs its demo's own script (`pipeline-demo-env/demo`, `amorphic-demo-env/demo`), so any command

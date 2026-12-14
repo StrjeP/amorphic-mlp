@@ -4,19 +4,15 @@
 # weeks ahead and makes room with the cheapest thing the data's owners allow: delete, move, ask, and buy last.
 # Simulated nights run from 2026-10-01 to 2027-09-30. The detail goes to .run/tour.log.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/tour-lib.sh"
 
-ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUN_DIR="${RUN_DIR:-$ENV_DIR/.run}"
-APP_URL="${APP_URL:-http://localhost:${APP_PORT:-8400}}"
-DEMO="$ENV_DIR/demo"
-DEMO_NAME="${DEMO_NAME:-./demo}"
-LOG="$RUN_DIR/tour.log"
 PAUSE=true
 QUICK=""
 
 usage() {
   cat <<EOF
 Usage: $DEMO_NAME tour [--no-pause] [--quick yes|no]
+       $DEMO_NAME tour memory, for the second story (--help says more)
 
 Tells the storage story in seven panels, in about five minutes, starting from a fresh run (it stops a running demo
 and removes what it wrote first). You are in charge: the governor sees the disk filling and proposes what to do, and
@@ -40,46 +36,6 @@ done
 [[ -t 0 && -t 1 ]] || PAUSE=false
 command -v jq >/dev/null || { echo "tour: needs jq on the PATH" >&2; exit 1; }
 
-bold()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
-dim()   { printf '\033[2m%s\033[0m\n' "$*"; }
-green() { printf '\033[32m%s\033[0m\n' "$*"; }
-red()   { printf '\033[31m%s\033[0m\n' "$*"; }
-para()  { printf '%s\n' "$*" | fold -s -w 100 | sed 's/ *$//'; }
-note()  { printf '%s\n' "$*" | fold -s -w 96 | sed -e 's/ *$//' -e '1s/^/  /' -e '2,$s/^/    /'; }
-
-pause() {
-  if [[ "$PAUSE" == true ]]; then
-    printf '\n'
-    read -r -p "${1:-Press Enter to go on} (Ctrl-C to stop) " _
-  fi
-}
-
-WORDS='
-def mb: (. / 100000 | round) as $t | "\($t / 10 | floor).\($t % 10) MB";
-def day: strptime("%Y-%m-%d") | strftime("%e %B %Y") | ltrimstr(" ");
-def money: . * 100 | round | if . < 1 then "less than a penny" elif . == 1 then "1 penny" elif . < 100 then "\(.) pence"
-  else "£\(. / 100 | floor).\(. % 100 | tostring | if length == 1 then "0" + . else . end)" end;
-'
-
-# Runs a demo command with its output in the log. On failure, shows the end of the log and stops.
-run() {
-  printf '\n$ %s %s\n' "$DEMO_NAME" "$*" >> "$LOG"
-  if ! "$DEMO" "$@" >> "$LOG" 2>&1; then
-    red "  $DEMO_NAME $* failed. The end of $LOG:"
-    tail -15 "$LOG" | sed 's/^/    /'
-    exit 1
-  fi
-}
-
-get() { curl -fsS "$APP_URL$1"; }
-
-# Runs every night up to one, quietly, and says so in a line.
-until_night() {
-  printf '  Every night runs, up to %s ' "$(jq -rn --arg d "$1" "$WORDS"'$d | day')"
-  run until "$1"
-  echo "... done"
-}
-
 # How the report and the disk have fared so far.
 tally() {
   get /nights | jq -r '(map(select(.verdict == "met")) | length) as $met
@@ -88,9 +44,6 @@ tally() {
   get /disk | jq -r "$WORDS"'(.used * 40 / .size | floor) as $n
     | "  The disk: [" + ("#" * $n // "") + ("." * (40 - $n) // "") + "] \(.used | mb) of \(.size | mb)"'
 }
-
-SUMMARY=()
-row() { SUMMARY+=("$(printf '  %-3s %-46s %s' "$1" "$2" "$3")"); }
 
 # The id of what is proposed now, which must be of the kind the story expects.
 proposed() {
@@ -118,14 +71,7 @@ approve() {
     | "  Approved. Room promised: \(.promised | mb). Room made: \(.made | mb)."' | while IFS= read -r l; do green "$l"; done
 }
 
-"$DEMO" down >/dev/null 2>&1 || true
-if curl -fsS -m 2 "$APP_URL/actuator/health" >/dev/null 2>&1; then
-  red "Something else is answering at $APP_URL, so the tour can't start fresh. Stop it, or set APP_PORT to another port." >&2
-  exit 1
-fi
-mkdir -p "$RUN_DIR"
-: > "$LOG"
-
+start_fresh
 clear 2>/dev/null || true
 bold "Making room: a narrated tour"
 echo
@@ -283,7 +229,7 @@ tally
 # --- The end -------------------------------------------------------------------------------
 bold "What just happened"
 printf '  %-3s %-46s %s\n' "" "What was done" "What the evidence said"
-for r in "${SUMMARY[@]}"; do echo "$r"; done
+rows
 
 printf '\n$ %s decisions\n' "$DEMO_NAME" >> "$LOG"; "$DEMO" decisions >> "$LOG" 2>&1
 d="$(get /decisions)"
@@ -304,3 +250,11 @@ para "What saved the money was the data's owners saying what they need."
 echo
 dim "To do each step by hand, follow docs/capacity-guide.md. To look around now: $DEMO_NAME decisions."
 dim "To stop it: $DEMO_NAME down."
+
+if [[ "$PAUSE" == true ]]; then
+  echo
+  para "There is a second story, about five minutes long: a program that runs short of memory."
+  read -r -p "Go on to it? It starts afresh. (yes or no) " said || said=no
+  case "$said" in [Yy]|[Yy][Ee][Ss]) exec "$(dirname "${BASH_SOURCE[0]}")/tour-memory.sh" ;; esac
+fi
+dim "To see it later: $DEMO_NAME tour memory."

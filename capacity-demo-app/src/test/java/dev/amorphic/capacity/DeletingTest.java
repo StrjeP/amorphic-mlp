@@ -7,6 +7,7 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.delivery.Reads;
+import dev.amorphic.measure.MeasurementLog;
 import dev.amorphic.delivery.Retention.Allows;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -135,9 +136,13 @@ class DeletingTest extends Wired {
         Disk other = new Disk(again.resolve("disk"), 40_000_000);
         FileCatalogue same = catalogue;
         Store elsewhere = config.store(other, same, again);
-        Composer composer = config.composer(same, elsewhere, config.self("again"), Runnable::run, again);
+        MeasurementLog measured = config.measurements(again);
+        Memory itsMemory = config.memory(same, measured, elsewhere, env, again);
+        Composer composer = config.composer(same, elsewhere, config.self("again"), Runnable::run, itsMemory, job, again);
         disk.list("orders/2026-10-01").forEach(f -> other.write(f, disk.read(f)));
-        config.nights(composer, same, elsewhere, config.deliveries(again), config.governor(other, same, env, again), again).run();
+        config.nights(composer, same, elsewhere, config.deliveries(again),
+                config.governor(other, same, measured, env, again),
+                config.programs(same, itsMemory, again), again).run();
         assertThat(files).allSatisfy(f -> assertThat(Files.exists(again.resolve("disk").resolve(f))).isTrue());
         assertThat(other.hash(first)).isEqualTo(hash);
     }
