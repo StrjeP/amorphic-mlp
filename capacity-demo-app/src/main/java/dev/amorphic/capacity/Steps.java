@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Instance;
+import dev.amorphic.delivery.Dataset;
 import dev.amorphic.envelope.Quality;
 import java.math.BigDecimal;
 import java.nio.file.Path;
@@ -14,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.LongSupplier;
+import java.util.function.ToLongFunction;
 
 /**
  * The sales report's five steps, run in the app, and the customers' report's one, which starts a program of its own. The first keeps the orders as the shops
@@ -38,10 +39,10 @@ final class Steps extends Parts {
     private final Store store;
     private final Shops shops;
     private final Job job;
-    private final LongSupplier memory;
+    private final ToLongFunction<Address> memory;
 
-    /** @param memory how much memory the customers' report's program may use, in bytes */
-    Steps(Instance self, Store store, Shops shops, Job job, LongSupplier memory) {
+    /** @param memory how much memory a program may use, in bytes, where it runs */
+    Steps(Instance self, Store store, Shops shops, Job job, ToLongFunction<Address> memory) {
         this.job = job;
         this.memory = memory;
         this.store = store;
@@ -51,7 +52,10 @@ final class Steps extends Parts {
         add(self, "remove-duplicates", ORDERS_SCHEMA, this::removeDuplicates);
         add(self, "add-regions", ORDERS_SCHEMA, this::addRegions);
         add(self, "sum-by-region", REPORT_SCHEMA, this::sum);
-        add(self, "total-by-customer", CUSTOMERS_SCHEMA, this::totalByCustomer);
+        add(self, "total-by-customer", CUSTOMERS_SCHEMA, totalByCustomer(Job.ALL_AT_ONCE, Memory.PROGRAM));
+        add(self, "total-by-customer", "1.1?lang=java", CUSTOMERS_SCHEMA, totalByCustomer(Job.BY_ROW, Memory.PROGRAM));
+        add(self, "total-by-customer", "1.0?lang=java&size=large", CUSTOMERS_SCHEMA,
+                totalByCustomer(Job.ALL_AT_ONCE, Memory.LARGE_PROGRAM));
     }
 
     private void land(JsonNode request, ObjectNode reply, List<Quality.Fact> facts) {
@@ -99,8 +103,15 @@ final class Steps extends Parts {
         reply.put("report", ref);
     }
 
-    /** Hands the last 90 nights' orders to the program, and keeps the report it makes. */
-    private void totalByCustomer(JsonNode request, ObjectNode reply, List<Quality.Fact> facts) {
+    private Work totalByCustomer(String program, Address where) {
+        return (request, reply, facts) -> totalByCustomer(program, where, request, reply, facts);
+    }
+
+    /**
+     * Hands the last 90 nights' orders to the program, and keeps the report it makes. The file is named by its hash, so
+     * two programs that make the same report write the same file.
+     */
+    private void totalByCustomer(String program, Address where, JsonNode request, ObjectNode reply, List<Quality.Fact> facts) {
         LocalDate night = LocalDate.parse(night(request));
         List<Path> files = new ArrayList<>();
         int nights = 0;
@@ -112,8 +123,8 @@ final class Steps extends Parts {
         if (store.list(ORDERS + "/" + night).isEmpty()) {
             throw new IllegalStateException("the orders for " + night + " aren't there, so it would be a day short");
         }
-        Job.Made made = job.run(files, memory.getAsLong());
-        String ref = CUSTOMERS + "/" + night + ".csv";
+        Job.Made made = job.run(program, files, memory.applyAsLong(where));
+        String ref = CUSTOMERS + "/" + night + "/" + Dataset.hash(made.report()).substring(0, 12) + ".csv";
         store.write(ref, made.report());
         facts.add(Quality.Fact.of(ref, "deduplicated", true, Map.of("rows", made.orders(), "removed", made.twice())));
         reply.put("report", ref).put("nights", nights).put("orders", made.orders()).put("held", made.held());

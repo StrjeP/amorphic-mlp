@@ -214,9 +214,9 @@ final class Proposals {
 
     /** Starts the customers' report, which the catalogue describes and nobody has asked for yet, from {@code night} on. */
     synchronized void startCustomers(String by, LocalDate night) {
-        Entry outcome = catalogue.current().entries().stream().filter(e -> Nights.CUSTOMERS.matches(e.address()))
+        Entry outcome = catalogue.current().entries().stream().filter(e -> e.address().equals(Memory.FIRST))
                 .findFirst().orElseThrow(() -> new IllegalStateException("the catalogue has no customers' report"));
-        if (Nights.started(outcome)) {
+        if (catalogue.current().entries().stream().anyMatch(e -> Nights.CUSTOMERS.matches(e.address()) && Nights.started(e))) {
             throw new IllegalStateException("the customers' report has already started");
         }
         add(outcome.address(), Map.of("visibility", JsonNodeFactory.instance.objectNode().put("stage", "everyone")),

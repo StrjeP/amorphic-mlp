@@ -205,4 +205,59 @@ changes:
       memory: { schema: pkg:schema/memory@1.0 }
   - entry: pkg:location/customer-spend-program
     about: { description: "Where the customers' report's program runs.", owner: marketing, environments: [live] }
-    memory: { limit: 160000000 }
+    memory: { limit: 160000000, step: 20000000, price: { amount: 0.05, currency: GBP } }
+
+  # The ways out when that program runs short (slice 8). Memory can't be added to a running program, so each is another
+  # version of the outcome, private until somebody approves a trial: then it is at stage shadow, and runs beside the
+  # one in use. Its expectation says how many nights its reports must match.
+  - entry: pkg:capacity/total-by-customer@1.1?lang=java
+    note: "The same report, read one order at a time, so more orders need no more memory."
+    placement: { locations: [local] }
+  - entry: pkg:outcome/customer-spend@1.1
+    about: { description: "What each customer has spent over the last 90 days." }
+    visibility: { stage: private, callers: [governor] }
+    delivers: { location: pkg:location/customer-spend }
+    expectation:
+      quality: [deduplicated]
+      deadline: { chase: "06:00", give-up: "07:00" }
+      match: { runs: 7 }
+      happy: [deliver]
+      unhappy: [tell-owners]
+    reads:
+      datasets:
+        - { dataset: pkg:dataset/orders, for: P90D }
+    recipe:
+      input: pkg:schema/night@1.0
+      steps:
+        - name: total
+          capability: "pkg:capacity/total-by-customer@1.1"
+          schema: pkg:schema/night@1.0
+          with: { night: input.night }
+
+  # The same program as 1.0, where it may use more. How much more is worked out when it is proposed, and written here
+  # in the run's own catalogue once it is approved.
+  - entry: pkg:location/customer-spend-program-large
+    about: { description: "Where the customers' report's program runs with more memory.", owner: marketing, environments: [live] }
+  - entry: pkg:capacity/total-by-customer@1.0?lang=java&size=large
+    note: "As 1.0, in a bigger program."
+    placement: { locations: [local] }
+  - entry: pkg:outcome/customer-spend@1.2
+    about: { description: "What each customer has spent over the last 90 days." }
+    visibility: { stage: private, callers: [governor] }
+    delivers: { location: pkg:location/customer-spend }
+    expectation:
+      quality: [deduplicated]
+      deadline: { chase: "06:00", give-up: "07:00" }
+      match: { runs: 7 }
+      happy: [deliver]
+      unhappy: [tell-owners]
+    reads:
+      datasets:
+        - { dataset: pkg:dataset/orders, for: P90D }
+    recipe:
+      input: pkg:schema/night@1.0
+      steps:
+        - name: total
+          capability: "pkg:capacity/total-by-customer@1.0?size=large"
+          schema: pkg:schema/night@1.0
+          with: { night: input.night }

@@ -137,11 +137,12 @@ class DeletingTest extends Wired {
         FileCatalogue same = catalogue;
         Store elsewhere = config.store(other, same, again);
         MeasurementLog measured = config.measurements(again);
-        Memory itsMemory = config.memory(same, measured, env, again);
+        Memory itsMemory = config.memory(same, measured, elsewhere, env, again);
         Composer composer = config.composer(same, elsewhere, config.self("again"), Runnable::run, itsMemory, job, again);
         disk.list("orders/2026-10-01").forEach(f -> other.write(f, disk.read(f)));
         config.nights(composer, same, elsewhere, config.deliveries(again),
-                config.governor(other, same, measured, env, again), itsMemory, again).run();
+                config.governor(other, same, measured, env, again),
+                config.programs(same, itsMemory, again), again).run();
         assertThat(files).allSatisfy(f -> assertThat(Files.exists(again.resolve("disk").resolve(f))).isTrue());
         assertThat(other.hash(first)).isEqualTo(hash);
     }

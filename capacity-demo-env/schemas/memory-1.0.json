@@ -1,17 +1,42 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pkg:schema/memory@1.0",
-  "title": "How much memory a program that runs here may use",
+  "title": "How much memory a program that runs here may use, and what it costs",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "limit"
+    "limit",
+    "price"
   ],
   "properties": {
     "limit": {
       "type": "integer",
       "minimum": 1,
       "description": "in bytes"
+    },
+    "step": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "a bigger one can be had this many bytes at a time; left out where its size is what it is"
+    },
+    "price": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "amount",
+        "currency"
+      ],
+      "properties": {
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "for one megabyte (a million bytes), each month"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
     }
   }
 }

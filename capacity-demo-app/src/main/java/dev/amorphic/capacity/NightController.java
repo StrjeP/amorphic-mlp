@@ -28,9 +28,11 @@ class NightController {
     private final Proposals proposals;
     private final Standing standing;
     private final Memory memory;
+    private final Programs programs;
 
     NightController(Nights nights, Disk disk, Governor governor, Holdings holdings, Uses uses, Deletions deletions,
-            Store store, Proposals proposals, Standing standing, Memory memory) {
+            Store store, Proposals proposals, Standing standing, Memory memory,
+            Programs programs) {
         this.nights = nights;
         this.disk = disk;
         this.governor = governor;
@@ -41,6 +43,7 @@ class NightController {
         this.proposals = proposals;
         this.standing = standing;
         this.memory = memory;
+        this.programs = programs;
     }
 
     /** Runs the next night, or every night up to {@code until}. */
@@ -88,7 +91,36 @@ class NightController {
     Map<String, Object> start(@RequestParam String by) {
         synchronized (nights) {
             proposals.startCustomers(by, nights.next());
-            return Map.of("from", nights.next(), "limit", memory.limit());
+            return Map.of("from", nights.next(), "limit", memory.limit(Memory.FIRST));
+        }
+    }
+
+    /** The ways out when the customers' report runs short of memory: what is on trial, proposed or turned down. */
+    @GetMapping("/programs")
+    Programs.View programs() {
+        synchronized (nights) {
+            return programs.view();
+        }
+    }
+
+    @GetMapping("/programs/decisions")
+    List<Programs.Decision> programDecisions() {
+        return programs.decisions();
+    }
+
+    /** Approves a trial, or that the one on trial takes over. No night runs meanwhile. */
+    @PostMapping("/programs/{id}/approve")
+    Programs.Decision approveProgram(@PathVariable String id, @RequestParam String by) {
+        synchronized (nights) {
+            return programs.approve(id, by);
+        }
+    }
+
+    @PostMapping("/programs/{id}/decline")
+    Programs.Decision declineProgram(@PathVariable String id, @RequestParam String by,
+            @RequestParam(required = false) String why) {
+        synchronized (nights) {
+            return programs.decline(id, by, why);
         }
     }
 

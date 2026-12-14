@@ -101,7 +101,7 @@ class CapacityConfig {
     Composer composer(FileCatalogue catalogue, Store store, Instance self, Executor background, Memory memory,
             @Value("${capacity.job}") Path job, @Value("${capacity.records}") Path records) {
         return new Composer(Recipes.among(() -> catalogue.current().catalogue().outcomes()),
-                new Steps(self, store, new Shops(), new Job(job), memory::limit), background, new TopologyLog(records.resolve("topology.jsonl")),
+                new Steps(self, store, new Shops(), new Job(job), memory::limitAt), background, new TopologyLog(records.resolve("topology.jsonl")),
                 InstanceRef.of(self), Clock.systemUTC());
     }
 
@@ -112,9 +112,14 @@ class CapacityConfig {
     }
 
     @Bean
-    Memory memory(FileCatalogue catalogue, MeasurementLog measurements, @Value("${capacity.env}") Path env,
+    Memory memory(FileCatalogue catalogue, MeasurementLog measurements, Store store, @Value("${capacity.env}") Path env,
             @Value("${capacity.records}") Path records) {
-        return new Memory(catalogue::current, measurements, env.resolve("governor-rules.yaml"), records);
+        return new Memory(catalogue::current, measurements, store, env.resolve("governor-rules.yaml"), records);
+    }
+
+    @Bean
+    Programs programs(FileCatalogue catalogue, Memory memory, @Value("${capacity.records}") Path records) {
+        return new Programs(catalogue, memory, records);
     }
 
     @Bean
@@ -176,13 +181,13 @@ class CapacityConfig {
 
     @Bean
     Nights nights(Composer composer, FileCatalogue catalogue, Store store, DeliveryLog deliveries, Governor governor,
-            Memory memory, Proposals proposals, @Value("${capacity.records}") Path records) {
-        return new Nights(composer, catalogue::current, store, deliveries, governor, memory, proposals::afterNight, records);
+            Programs programs, Proposals proposals, @Value("${capacity.records}") Path records) {
+        return new Nights(composer, catalogue::current, store, deliveries, governor, programs, proposals::afterNight, records);
     }
 
     /** Nights after which nothing is done that nobody asked for. */
     Nights nights(Composer composer, FileCatalogue catalogue, Store store, DeliveryLog deliveries, Governor governor,
-            Memory memory, Path records) {
-        return new Nights(composer, catalogue::current, store, deliveries, governor, memory, () -> {}, records);
+            Programs programs, Path records) {
+        return new Nights(composer, catalogue::current, store, deliveries, governor, programs, () -> {}, records);
     }
 }

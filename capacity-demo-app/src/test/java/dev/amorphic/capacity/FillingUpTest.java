@@ -37,11 +37,12 @@ class FillingUpTest {
         Instance self = new CapacityConfig().self("test-app");
         Path env = Path.of(System.getProperty("capacity.env"));
         MeasurementLog measurements = new CapacityConfig().measurements(records);
-        Memory memory = new CapacityConfig().memory(catalogue, measurements, env, records);
+        Memory memory = new CapacityConfig().memory(catalogue, measurements, store, env, records);
         Composer composer = new CapacityConfig().composer(catalogue, store, self, Runnable::run, memory,
                 Path.of(System.getProperty("capacity.job")), records);
         governor = new CapacityConfig().governor(disk, catalogue, measurements, env, records);
-        return new CapacityConfig().nights(composer, catalogue, store, new CapacityConfig().deliveries(records), governor, memory, records);
+        return new CapacityConfig().nights(composer, catalogue, store, new CapacityConfig().deliveries(records), governor,
+                new CapacityConfig().programs(catalogue, memory, records), records);
     }
 
     @org.junit.jupiter.api.AfterEach

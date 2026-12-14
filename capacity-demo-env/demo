@@ -48,6 +48,7 @@ def period_of: (.keep | period) as $k | (if .keep == "always" then "keep always"
 def day_or_name: if test("^[0-9]{4}-") then day else . end;
 def nights: if . == 1 then "1 night" else "\(.) nights" end;
 def what: if .undated then "everything in \(.dataset | dataset), \(.items) files" else "the \(.dataset | plain) for \(.items | nights)" end;
+def option: if . == "LEANER" then "the leaner program" else "the bigger program" end;
 def bar(size; mark): (. * 40 / size | floor) as $n | if $n > 0 then mark * $n else "" end;
 '
 
@@ -119,6 +120,10 @@ show_customers() {
   echo
   { head -1 "$RUN_DIR/records/disk/$report"; tail -n +2 "$RUN_DIR/records/disk/$report" | sort -t, -k3 -rn | sed -n 1,5p; } \
     | column -t -s, | sed 's/^/  /'
+  jq -r "$JQ_WORDS"'.[0].customers.trial // empty | "",
+    if .failure then "The program on trial beside it made no report: \(.failure)"
+    elif .same then "The program on trial beside it made exactly the same report, holding \(.held | mb)."
+    else "The program on trial beside it made a different report." end' <<<"$1"
 }
 
 # Starts the customers' report, from the next night on.
@@ -164,6 +169,7 @@ show_memory() {
     | if .state == "TOO_SOON" then "Too few nights measured to say where it is heading."
       elif .state == "FINE" then
         (if .tightOn then "Nothing to do yet. At this rate less than a tenth is free on the night of \(.tightOn | day), \(.nights | nights) away."
+         elif .perNight > 50000 then "Nothing to do. It is still growing, but as busy as the shops are now it needs \(.most | mb) at most, which leaves a tenth free."
          else "Nothing to do. It isn\u0027t growing." end)
       else
         (if .state == "TIGHTENING" then
@@ -177,6 +183,61 @@ show_memory() {
         "What that stops: the customers\u0027 report, due by 07:00. The sales report doesn\u0027t share its memory.",
         (select(.state == "TIGHTENING") | "What this rests on: the last \(.over) nights, each needing \(.perNight / 100000 | round / 10) MB more than the one before.")
       end' <<<"$out"
+  show_programs
+}
+
+# The ways out of a shortage of memory: what is on trial, and what the governor proposes.
+show_programs() {
+  ask "$APP_URL/programs" | jq -r --arg demo "$DEMO_NAME" "$JQ_WORDS"'
+    def yes: "To approve it: \($demo) approve \(.id)", "To say no: \($demo) decline \(.id)";
+    def what_it_is: if .option == "LEANER" then "It makes the same report, but reads one order at a time instead of all 90 days at once."
+      else "It is the same program, with \(.limit | mb) of memory. Memory can\u0027t be added to a running program, so this is a replacement." end;
+    def cost: if .option == "LEANER" then "  What it costs:     nothing more" else
+      (select(.needed) | "  Why that much:     \(.needed | mb) leaves a tenth free once all 90 days are as busy as the last week"),
+      "  What it costs:     \(.monthly - .before | pence) more a month: \(.monthly | pence) instead of \(.before | pence) (the prices are invented)" end;
+    (.stopped // empty | "", "The trial of \(.option | option) was stopped after the night of \(.after | day).", "  Why: \(.why)"),
+    (.trial // empty | select(.held) | "", "On trial: \(.option | option), beside the one in use.",
+      "  Same report:       \(if .matched >= .needs then "\(.matched) nights, and it needed \(.needs)" else "\(.matched) of the \(.needs) nights it needs" end)",
+      "  Memory it held:    \(.held | mb) at most" + (if .current then "; the one in use held \(.current | mb)" else "" end)),
+    (.trial // empty | select(.held | not) | "", "On trial from tonight: \(.option | option), beside the one in use."),
+    (.proposals[] | "",
+      if .action == "TRY" then
+        "It proposes: try \(if .option == "LEANER" then "a leaner program" else "a bigger program" end) beside the one in use, for 7 nights.",
+        what_it_is, "  What changes now:  nothing. The report still comes from the program in use", cost, yes
+      elif .trial and .trial.matched >= .trial.needs then
+        "It proposes: let \(.option | option) take over.",
+        "  What it rests on:  \(.trial.matched) nights, and the same report every time",
+        "  Memory it held:    \(.trial.held | mb) at most; the one in use held \(.trial.current | mb)",
+        cost, yes
+      else
+        "It proposes: let \(.option | option) take over now.", what_it_is,
+        "  What it rests on:  \(if .trial and .trial.matched > 0 then "\(.trial.matched) nights with the same report, fewer than the \(.trial.needs) it should have" else "no nights compared" end). The one in use makes no report now, so there is nothing to compare with",
+        cost, yes
+      end),
+    (select((.proposals | length) == 0 and .trial == null and (.declined | length) > 0)
+      | "", "You said no to every way out it has. To change your mind:", (.declined[] | "  \($demo) approve \(.id)"))'
+}
+
+# Approves a trial of another program for the customers' report, or that it takes over.
+cmd_approve_program() {
+  local out
+  [[ $# -eq 1 ]] || die "a change of program is approved one at a time, with nothing after its name"
+  out="$(ask -X POST "$APP_URL/programs/$(uri "$1")/approve?by=$(uri "$APPROVER")")"
+  jq -r "$JQ_WORDS"'if .action == "TRY" then "On trial: \(.option | option).",
+      "Each night from tonight it makes the report too, and the two are compared. People still get the report from the program in use."
+    else "Taken over: \(.option | option) makes the report from tonight.", "The other one has stopped. The catalogue records who approved it." end' <<<"$out"
+  show_memory
+}
+
+# Turns down a trial of another program, or that it takes over.
+cmd_decline() {
+  need jq
+  local id="${1:-}" why="${2:-}" out
+  [[ "$id" == try-* || "$id" == switch-to-* ]] || die "say which: a change of program can be turned down, such as try-leaner-program; the rest just wait until you approve them"
+  app_up || cmd_up
+  out="$(ask -X POST "$APP_URL/programs/$(uri "$id")/decline?by=$(uri "$APPROVER")&why=$(uri "$why")")"
+  jq -r "$JQ_WORDS"'"Turned down: \(.option | option)."' <<<"$out"
+  show_memory
 }
 
 # Runs every night up to a date, and says which mornings had no report.
@@ -349,6 +410,11 @@ cmd_approve() {
   need jq
   local id="${1:-}" as="" always=false out proposals
   [[ -n "$id" ]] || die "say which proposal; $DEMO_NAME disk shows them"
+  if [[ "$id" == try-* || "$id" == switch-to-* ]]; then
+    app_up || cmd_up
+    cmd_approve_program "$@"
+    return
+  fi
   shift
   while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -511,10 +577,11 @@ show_in_advance() {
 # What has been approved, and what came of it.
 cmd_decisions() {
   need jq
-  local out
+  local out programs
   app_up || cmd_up
   out="$(ask "$APP_URL/decisions")"
-  [[ "$(jq 'length' <<<"$out")" -gt 0 ]] || { echo "Nothing has been approved yet."; return; }
+  programs="$(ask "$APP_URL/programs/decisions")"
+  [[ "$(jq 'length' <<<"$out")" -gt 0 || "$(jq 'length' <<<"$programs")" -gt 0 ]] || { echo "Nothing has been approved yet."; return; }
   jq -r "$JQ_WORDS"'.[] | select(.standing | not)
     | if .action == "answer" then "After the night of \(.after | day), \(.by) said what \(.dataset | dataset) needs, for \(.as).",
         "  It needs:    \(.needs | period_of)"
@@ -526,6 +593,14 @@ cmd_decisions() {
     "  Disk full:   " + (if .fullOnBefore then "\(.fullOnBefore | day) before" elif .alreadyFull then "already" else "not within a year before" end)
       + ", " + (if .fullOnAfter then "\(.fullOnAfter | day) after" elif .fullOnBefore or .alreadyFull then "no longer filling after" else "nor after" end) end' <<<"$out"
   show_in_advance "$out" 2000-01-01
+  jq -r "$JQ_WORDS"'select(length > 0) | "", "The customers\u0027 report\u0027s program:", (.[]
+    | "After the night of \(.after | day), " + (if .action == "TRY" then "\(.by) approved a trial of \(.option | option)."
+        elif .action == "SWITCH" then "\(.by) approved that \(.option | option) takes over."
+        elif .action == "DECLINE" then "\(.by) turned down \(.option | option)."
+        else "the governor stopped the trial of \(.option | option)." end),
+      (select(.why) | "  Why:         \(.why)"),
+      (select(.option == "BIGGER" and (.action == "TRY" or .action == "SWITCH")) | "  Memory:      \(.limit | mb)"),
+      (select(.trial and .trial.held) | "  Compared:    \(.trial.matched) nights with the same report. It held \(.trial.held | mb) at most" + (if .trial.current then "; the other held \(.trial.current | mb)" else "" end)))' <<<"$programs"
 }
 
 # How full the disk has been, week by week, and where the line goes from here.
@@ -582,6 +657,8 @@ on a disk of 40 MB, small on purpose. The governor measures the disk each night 
                   purchase as whoever is in charge (DEMO_APPROVER says who; default you). --always approves that kind from now on
   ask-again <kind>
                   take back an approval given with --always, such as ask-again delete-working-copies
+  decline <proposal> [why]
+                  turn down a change of program for the customers' report, such as try-leaner-program
   answer <data>   say what data nobody has described is, whose, and what it needs: it asks, or give it
                   --owner finance --what "Old exports" --keep "1 year" --quick yes (or no, or "90 days")
   undo <move>     bring back to the disk what a move took to slower storage, if it fits
@@ -594,7 +671,7 @@ on a disk of 40 MB, small on purpose. The governor measures the disk each night 
   start customer-spend
                   start a second report, for marketing: what each customer has spent over the last 90 days. Its program
                   has a limit of 160 MB of memory, and needs more each night once the new shops open
-  memory          how much memory that program has held, and where it is heading
+  memory          how much memory that program has held, where it is heading, and the ways out
   decisions       what has been approved, and what came of it
   up              start the app (the others start it when needed)
   down            stop it and remove what it wrote, to start again from the first night
@@ -620,6 +697,7 @@ case "$cmd" in
   read)  cmd_read "$@" ;;
   start) cmd_start "$@" ;;
   memory) cmd_memory ;;
+  decline) cmd_decline "$@" ;;
   decisions) cmd_decisions ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;

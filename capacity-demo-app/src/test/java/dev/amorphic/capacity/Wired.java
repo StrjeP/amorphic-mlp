@@ -35,6 +35,7 @@ abstract class Wired {
     MoveSteps steps;
     Moves moves;
     Memory memory;
+    Programs programs;
 
     @BeforeEach
     void start() throws IOException {
@@ -42,7 +43,8 @@ abstract class Wired {
         disk = config.disk(records, 40_000_000);
         store = config.store(disk, catalogue, records);
         MeasurementLog measurements = config.measurements(records);
-        memory = config.memory(catalogue, measurements, env, records);
+        memory = config.memory(catalogue, measurements, store, env, records);
+        programs = config.programs(catalogue, memory, records);
         Instance self = config.self("test-app");
         Composer composer = config.composer(catalogue, store, self, Runnable::run, memory, job, records);
         DeliveryLog deliveries = config.deliveries(records);
@@ -55,7 +57,7 @@ abstract class Wired {
         ahead = config.ahead(holdings, governor, disk, uses);
         standing = config.standing(holdings, governor, ahead, records);
         proposals = config.proposals(holdings, governor, store, deletions, moves, standing, ahead, catalogue, records);
-        nights = config.nights(composer, catalogue, store, deliveries, governor, memory, proposals, records);
+        nights = config.nights(composer, catalogue, store, deliveries, governor, programs, proposals, records);
     }
 
     @AfterEach

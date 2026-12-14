@@ -39,7 +39,7 @@ and `./agent-demo evals` scores the pipeline as it is ([README](agent-demo-env/R
 
 **Making room: the system sees a shortage coming.** A nightly report runs on a disk that slowly fills. The system names
 the night it runs out, three weeks ahead, and makes room with the cheapest thing the data's own specification allows:
-delete, move to cheaper storage, ask the owner, and buy more last. Storage is finished; memory is still to come. Follow
+delete, move to cheaper storage, ask the owner, and buy more last. Storage is finished; memory works by hand, with its tour still to come. Follow
 [its guide](docs/capacity-guide.md), or read [its plan](docs/capacity-demo-plan.md) (about five minutes for the tour;
 needs Java 21, curl and jq):
 

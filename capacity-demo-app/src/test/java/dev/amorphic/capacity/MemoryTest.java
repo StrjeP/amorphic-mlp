@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import dev.amorphic.catalogue.FileCatalogue;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,8 +23,8 @@ class MemoryTest extends Wired {
     }
 
     private void limit(long bytes) {
-        JsonNode memory = JsonNodeFactory.instance.objectNode().put("limit", bytes);
-        assertThat(catalogue.append(Proposals.GOVERNOR, Memory.PROGRAM, Map.of("memory", memory), "a test"))
+        JsonNode changed = memory.aspect(Memory.PROGRAM).deepCopy().put("limit", bytes);
+        assertThat(catalogue.append(Proposals.GOVERNOR, Memory.PROGRAM, Map.of("memory", changed), "a test"))
                 .isInstanceOf(FileCatalogue.Added.class);
     }
 

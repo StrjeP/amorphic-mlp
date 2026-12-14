@@ -20,6 +20,9 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -39,6 +42,8 @@ public final class Nights {
     static final Address CUSTOMERS = Address.parse("pkg:outcome/customer-spend@1.*");
     private static final Address NIGHT = Address.parse("pkg:schema/night@1.0");
     private static final ZoneId ZONE = ZoneId.of("Europe/London");
+    /** How long to wait for a version on trial, in minutes: longer than its program is given. */
+    private static final int WAIT = 3;
     private static final LocalTime STARTS = LocalTime.of(2, 0);
 
     private final Composer composer;
@@ -47,18 +52,18 @@ public final class Nights {
     private final DeliveryLog deliveries;
     private final Lines<Night> nights;
     private final Governor governor;
-    private final Memory memory;
+    private final Programs programs;
     private final Runnable afterwards;
 
     /** @param afterwards what is done once a night has been measured: what was approved in advance */
     Nights(Composer composer, Supplier<CatalogueCopy> catalogue, Store store, DeliveryLog deliveries, Governor governor,
-            Memory memory, Runnable afterwards, Path records) {
+            Programs programs, Runnable afterwards, Path records) {
         this.composer = composer;
         this.catalogue = catalogue;
         this.store = store;
         this.deliveries = deliveries;
         this.governor = governor;
-        this.memory = memory;
+        this.programs = programs;
         this.afterwards = afterwards;
         this.nights = new Lines<>(records.resolve("nights.jsonl"), Night.class);
     }
@@ -94,11 +99,13 @@ public final class Nights {
     /**
      * The customers' report of one night, judged as the sales report is.
      *
+     * @param recipe the version of the report that was in use
      * @param nights how many nights' orders it covers, up to 90, or null if there was none
      * @param held   the most memory its program held, in bytes, or null if that isn't known
+     * @param trial  how the one on trial beside it went, or null if none is, or there was no report to compare with
      */
-    public record Customers(String verdict, List<String> why, String report, String dataset, String failure,
-            Integer nights, Long held) {
+    public record Customers(String recipe, String verdict, List<String> why, String report, String dataset, String failure,
+            Integer nights, Long held, Beside trial) {
 
         public Customers {
             why = List.copyOf(why);
@@ -112,6 +119,14 @@ public final class Nights {
             return failure != null && failure.contains(Job.OutOfMemory.SAYS);
         }
     }
+
+    /**
+     * The report that another version made beside it on the same night.
+     *
+     * @param same    whether the two reports are the same, or null if it made none
+     * @param failure why it made none, or null
+     */
+    public record Beside(String recipe, Boolean same, String failure, Long held) {}
 
     /** Whether an outcome's runs have started: one that nobody has asked for yet is private. */
     static boolean started(Entry outcome) {
@@ -144,20 +159,41 @@ public final class Nights {
         Made sales = make(SALES, night);
         Made customers = customersStarted() ? make(CUSTOMERS, night) : null;
         Night done = new Night(night, sales.verdict(), sales.why(), sales.report(), sales.dataset(), sales.failure(),
-                store.disk().usage().used(), customers == null ? null : new Customers(customers.verdict(), customers.why(),
+                store.disk().usage().used(), customers == null ? null : new Customers(customers.recipe(), customers.verdict(), customers.why(),
                         customers.report(), customers.dataset(), customers.failure(), number(customers, "nights", JsonNode::asInt),
-                        number(customers, "held", JsonNode::asLong)));
+                        number(customers, "held", JsonNode::asLong), customers.beside()));
         nights.add(done);
         governor.after(done);
         if (customers != null) {
-            memory.after(night, done.customers());
+            programs.after(night, done.customers());
         }
         afterwards.run();
         return done;
     }
 
     /** One report of one night: made, delivered if there is one, and judged. */
-    private record Made(String verdict, List<String> why, String report, String dataset, String failure, JsonNode result) {}
+    private record Made(String recipe, String verdict, List<String> why, String report, String dataset, String failure,
+            JsonNode result, Beside beside) {}
+
+    /** How the version on trial went beside {@code run}, once it has finished, if there is one. */
+    private static Beside beside(Run run) {
+        Run.RecipeShadow other;
+        try {
+            other = run.completed().get(WAIT, TimeUnit.MINUTES).recipeShadow();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("stopped while the version on trial was running", e);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IllegalStateException("the version on trial didn't finish", e);
+        }
+        if (other == null) {
+            return null;
+        }
+        String recipe = other.recipe().address().toString();
+        // A report's file is named by its hash, so the same name is the same report.
+        return other.ok() ? new Beside(recipe, other.result().path("report").equals(run.result().path("report")), null,
+                other.result().path("held").asLong()) : new Beside(recipe, null, other.error(), null);
+    }
 
     private static <T> T number(Made made, String field, Function<JsonNode, T> as) {
         return made.result() == null || !made.result().has(field) ? null : as.apply(made.result().get(field));
@@ -174,9 +210,9 @@ public final class Nights {
         Expectation.Verdict verdict = entries.expectation().judge(night.plusDays(1).atStartOfDay(ZONE).toInstant(), ZONE,
                 delivered == null ? null : new Expectation.Arrival(delivered.at(), delivered.quality()),
                 night.plusDays(2).atStartOfDay(ZONE).toInstant());
-        return new Made(verdict.state().name().toLowerCase(java.util.Locale.ROOT), verdict.reasons(), report,
+        return new Made(run.recipe().address().toString(), verdict.state().name().toLowerCase(java.util.Locale.ROOT), verdict.reasons(), report,
                 delivered == null ? null : delivered.dataset().id().toString(),
-                run.failure() == null ? null : "step '" + run.failure().step() + "': " + run.failure().reason(), result);
+                run.failure() == null ? null : "step '" + run.failure().step() + "': " + run.failure().reason(), result, beside(run));
     }
 
     /** Runs every night up to and including {@code last}. */

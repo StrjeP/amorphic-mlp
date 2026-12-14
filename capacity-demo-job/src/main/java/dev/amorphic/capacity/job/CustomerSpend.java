@@ -61,7 +61,8 @@ public final class CustomerSpend {
         System.err.println("orders=" + counted + " twice=" + (sent.size() - seen.size()) + " held=" + held);
     }
 
-    private static long held() {
+    /** What Java is holding, once it has cleared away what is no longer needed. */
+    static long held() {
         System.gc();
         return Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
     }
