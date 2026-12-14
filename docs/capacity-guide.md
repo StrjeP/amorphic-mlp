@@ -11,7 +11,9 @@ This guide takes you through a simulated year, one command at a time. You will s
 4. ask about the one folder nobody has ever described;
 5. buy a little more storage, last of all.
 
-Allow about 20 minutes, or five for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
+A [second story](#a-second-story-running-short-of-memory) then does the same for memory.
+
+Allow about 20 minutes for the first story, or five for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
 captured on 13 December 2026. The orders are made up the same way every time, so your figures will match. For the why
 behind it, read [the plan](capacity-demo-plan.md).
 
@@ -506,6 +508,273 @@ To approve this kind of change from now on: add --always
 
 From the next night there isn't room even to keep the shops' orders.
 
+## A second story: running short of memory
+
+A disk can be made bigger. Memory can't be added to a program that is already running, so the program has to be
+replaced, and the new one should prove itself first. Every output here was captured on 14 December 2026, and some show
+only the part that matters. Your memory figures may differ a little in the last digit, since they are measured.
+
+For the short version, about five minutes long:
+
+```bash
+./capacity-demo tour memory
+```
+
+To do it by hand, start afresh, and run the first story's nights quickly up to 13 February 2027:
+
+```bash
+./capacity-demo down
+```
+
+```bash
+./capacity-demo until 2026-12-03
+```
+
+```bash
+./capacity-demo approve delete-working-copies-to-2026-11-26 --always
+```
+
+```bash
+./capacity-demo until 2027-02-13
+```
+
+```bash
+./capacity-demo approve move-orders-to-2026-11-15 --always
+```
+
+```bash
+./capacity-demo answer exports-old --owner finance --what "Old exports. Hardly anyone opens them." --keep "1 year" --quick no
+```
+
+### 8. One more report
+
+Twelve more shops are open, and marketing asks for one more report each morning: what each customer has spent over the
+last 90 days.
+
+```bash
+./capacity-demo start customer-spend
+```
+
+```text
+Started: the customers' report
+From the night of Sun 14 Feb 2027, marketing gets one more report each morning: what each customer has
+spent over the last 90 days. Its program reads all 90 days at once, and may use 160.0 MB of memory.
+```
+
+```bash
+./capacity-demo run
+```
+
+```text
+The customers' report arrived too, from 90 nights of orders. Its program held 87.9 MB of memory.
+The five who spent most:
+
+  customer_id  orders  spent
+  C0121        741     45985.72
+  C0107        718     45859.26
+  C0223        722     45759.11
+  C0029        745     45700.84
+  C0068        698     45056.09
+```
+
+The limit is real. The report is made by a separate program, started each night, and Java stops it if it needs more.
+How much it may use is in the [catalogue](../capacity-demo-env/catalogue.yaml).
+
+### 9. See it coming
+
+```bash
+./capacity-demo until 2027-03-08
+```
+
+```bash
+./capacity-demo memory
+```
+
+```text
+The customers' report's memory: # measured, - forecast
+
+  Sun 14 Feb 2027  87.9 MB   |#####################
+  Sun 21 Feb 2027  96.8 MB   |########################
+  Sun 28 Feb 2027  104.6 MB  |##########################
+  Sun 07 Mar 2027  113.1 MB  |############################
+  Mon 08 Mar 2027  116.4 MB  |#############################
+  Mon 15 Mar 2027  125.7 MB  |-------------------------------
+  Mon 22 Mar 2027  134.9 MB  |---------------------------------
+  Mon 29 Mar 2027  144.2 MB  |------------------------------------  less than a tenth free
+
+The program may use 160.0 MB, the full width.
+
+The governor, on the customers' report's memory
+Less than a tenth of its memory will be free on the night of Mon 29 Mar 2027, 21 nights away.
+Soon after that the program runs out, and no report is made.
+What that stops: the customers' report, due by 07:00. The sales report doesn't share its memory.
+What this rests on: the last 14 nights, each needing 1.3 MB more than the one before.
+
+It proposes: try a leaner program beside the one in use, for 7 nights.
+It makes the same report, but reads one order at a time instead of all 90 days at once.
+  What changes now:  nothing. The report still comes from the program in use
+  What it costs:     nothing more
+To approve it: ./capacity-demo approve try-leaner-program
+To say no: ./capacity-demo decline try-leaner-program
+```
+
+Each night a small old day drops out of the 90, and a day three times the size comes in. The governor names the night
+there is too little to spare, and not the night the program fails, because Java can't use the last of its memory.
+
+### 10. Try the cheapest way out beside it
+
+There is another version of the program, which reads one order at a time. It should make the same report with far less
+memory, but that is only a claim. Let it run beside the one in use:
+
+```bash
+./capacity-demo approve try-leaner-program
+```
+
+```text
+On trial: the leaner program.
+Each night from tonight it makes the report too, and the two are compared. People still get the report from the program in use.
+```
+
+```bash
+./capacity-demo until 2027-03-15
+```
+
+```bash
+./capacity-demo memory
+```
+
+```text
+On trial: the leaner program, beside the one in use.
+  Same report:       7 nights, and it needed 7
+  Memory it held:    4.2 MB at most; the one in use held 125.0 MB
+
+It proposes: let the leaner program take over.
+  What it rests on:  7 nights, and the same report every time
+  Memory it held:    4.2 MB at most; the one in use held 125.0 MB
+  What it costs:     nothing more
+To approve it: ./capacity-demo approve switch-to-leaner-program
+To say no: ./capacity-demo decline switch-to-leaner-program
+```
+
+Had one night's report been different, the governor would have stopped the trial itself.
+
+### 11. Let it take over
+
+```bash
+./capacity-demo approve switch-to-leaner-program
+```
+
+```text
+Taken over: the leaner program makes the report from tonight.
+The other one has stopped. The catalogue records who approved it.
+
+The governor, on the customers' report's memory
+Nothing to do. It isn't growing.
+```
+
+Now let the night pass that would have failed, 12 April. The old exports may be slow to read, so when the disk needs
+the room, the governor proposes moving them:
+
+```bash
+./capacity-demo until 2027-03-18
+```
+
+```bash
+./capacity-demo approve move-exports-old-to-export-08
+```
+
+```bash
+./capacity-demo until 2027-04-30
+```
+
+```text
+43 nights run: Fri 19 Mar 2027 to Fri 30 Apr 2027
+The report arrived every morning.
+
+The customers' report arrived every morning too.
+```
+
+```bash
+./capacity-demo memory
+```
+
+```text
+The program may use 160.0 MB, the full width.
+
+The governor, on the customers' report's memory
+Nothing to do. It isn't growing.
+```
+
+And the decisions, with what each one rested on:
+
+```bash
+./capacity-demo decisions
+```
+
+```text
+The customers' report's program:
+After the night of Mon 08 Mar 2027, you approved a trial of the leaner program.
+After the night of Mon 15 Mar 2027, you approved that the leaner program takes over.
+  Compared:    7 nights with the same report. It held 4.2 MB at most; the other held 125.0 MB
+```
+
+### Try the second story differently
+
+Each of these starts from step 9, so start afresh and come back to it.
+
+**Say no, and see the next way out.** The governor then offers the same program with more memory:
+
+```bash
+./capacity-demo decline try-leaner-program "I would rather keep the program we know"
+```
+
+```text
+It proposes: try a bigger program beside the one in use, for 7 nights.
+It is the same program, with 200.0 MB of memory. Memory can't be added to a running program, so this is a replacement.
+  What changes now:  nothing. The report still comes from the program in use
+  Why that much:     196.9 MB leaves a tenth free once all 90 days are as busy as the last week
+  What it costs:     £2.00 more a month: £10.00 instead of £8.00 (the prices are invented)
+To approve it: ./capacity-demo approve try-bigger-program
+To say no: ./capacity-demo decline try-bigger-program
+```
+
+It has the same seven-night trial. `./capacity-demo tour memory --leaner no` shows how it ends.
+
+**Do nothing, and see if the warning was right.** Approve nothing more, and carry on:
+
+```bash
+./capacity-demo until 2027-04-13
+```
+
+```text
+36 nights run: Tue 09 Mar 2027 to Tue 13 Apr 2027
+The report arrived every morning.
+
+The customers' report arrived after 34 of 36 nights.
+The first to fail was the night of Mon 12 Apr 2027.
+Why: step 'total': the program ran out of memory: it may use 160 MB, and needed more
+```
+
+```bash
+./capacity-demo memory
+```
+
+```text
+The governor, on the customers' report's memory
+The program has run out of memory every night since Mon 12 Apr 2027, so no report was made.
+The first warning came after the night of Mon 08 Mar 2027, and named Mon 29 Mar 2027.
+What that stops: the customers' report, due by 07:00. The sales report doesn't share its memory.
+
+It proposes: let the leaner program take over now.
+It makes the same report, but reads one order at a time instead of all 90 days at once.
+  What it rests on:  no nights compared. The one in use makes no report now, so there is nothing to compare with
+  What it costs:     nothing more
+To approve it: ./capacity-demo approve switch-to-leaner-program
+To say no: ./capacity-demo decline switch-to-leaner-program
+```
+
+With no report to compare with, a trial would show nothing. So it proposes the switch at once, and says so.
+
 ## When you're done
 
 This stops the app and removes everything the demo wrote:
@@ -519,6 +788,6 @@ This stops the app and removes everything the demo wrote:
 | Real | Made up |
 |---|---|
 | The files, and every read and write | The shops, their customers and their orders |
-| The limit: a write that doesn't fit fails | The size of the disk, 40 MB, small on purpose |
+| The limits: a write that doesn't fit fails, and a program that needs too much memory is stopped | The size of the disk, 40 MB, small on purpose |
 | Buying: the disk then takes 50 MB | The prices. Nothing is paid |
 | The measurements, the forecast, and whether the report arrived | The dates: a year of nights runs in about a minute |
