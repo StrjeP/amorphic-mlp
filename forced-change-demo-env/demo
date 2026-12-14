@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# demo: drive the forced change demo, "Patched by Friday" (docs/forced-change-demo-plan.md).
+# Run ./demo help for usage.
+set -euo pipefail
+
+ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(git -C "$ENV_DIR" rev-parse --show-toplevel)"
+RUN_DIR="${RUN_DIR:-$ENV_DIR/.run}"
+APP_PORT="${APP_PORT:-8500}"
+APP_URL="${APP_URL:-http://localhost:$APP_PORT}"
+DEMO_NAME="${DEMO_NAME:-./demo}"
+TODAY=2027-03-01
+
+die() { echo "demo: $*" >&2; exit 1; }
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+need() { command -v "$1" >/dev/null || die "needs $1 on the PATH"; }
+app_up() { curl -fsS "$APP_URL/actuator/health" >/dev/null 2>&1; }
+
+# Asks the app, and stops with its own words if it refuses.
+ask() {
+  local out
+  out="$(curl -sS "$@")" || die "the app didn't answer"
+  jq -e . >/dev/null 2>&1 <<<"$out" || die "the app couldn't make sense of that"
+  if jq -e 'type == "object" and has("error")' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  printf '%s' "$out"
+}
+
+cmd_up() {
+  if app_up; then
+    echo "The app is already up at $APP_URL."
+    return
+  fi
+  need java
+  mkdir -p "$RUN_DIR/records"
+  say "Building the app"
+  (cd "$REPO_ROOT" && ./gradlew -q :forced-change-demo-app:bootJar)
+  local jar
+  jar="$(ls "$REPO_ROOT"/forced-change-demo-app/build/libs/forced-change-demo-app-*.jar | grep -v plain | head -1)"
+  say "Starting the app on $APP_URL, which builds the six services"
+  APP_PORT="$APP_PORT" nohup java -jar "$jar" \
+    --forced.env="$ENV_DIR" \
+    --forced.records="$RUN_DIR/records" \
+    >"$RUN_DIR/app.log" 2>&1 &
+  echo $! >"$RUN_DIR/app.pid"
+  for _ in $(seq 1 60); do
+    if app_up; then
+      echo "Up. Its log is $RUN_DIR/app.log."
+      return
+    fi
+    kill -0 "$(cat "$RUN_DIR/app.pid")" 2>/dev/null || die "the app stopped while starting; see $RUN_DIR/app.log"
+    sleep 1
+  done
+  die "the app didn't start; see $RUN_DIR/app.log"
+}
+
+cmd_down() {
+  if [[ -f "$RUN_DIR/app.pid" ]]; then
+    kill "$(cat "$RUN_DIR/app.pid")" 2>/dev/null || true
+  fi
+  rm -rf "$RUN_DIR"
+  echo "The app is stopped and its records are removed."
+}
+
+# What was sent to each service and how much of it was answered right.
+table() {
+  jq -r '.[] | [.service, .faces, (.requests | tostring), ((.requests - (.wrong | length)) | tostring)] | @tsv' \
+    | awk -F'\t' 'BEGIN { printf "  %-12s %-10s %8s %7s\n", "service", "used by", "requests", "right" }
+                  { printf "  %-12s %-10s %8d %7d\n", $1, $2, $3, $4; all += $3; right += $4 }
+                  END { printf "\n  %d of %d answered right.\n", right, all }'
+}
+
+wrong() { jq -r '.[] | .service as $s | .wrong[] | "  \($s): \(.request | join(", ")) should be \(.should), was \(.was)"'; }
+
+sent() {
+  local out
+  out="$(ask -X POST "$APP_URL/$1")"
+  table <<<"$out"
+  wrong <<<"$out"
+  jq -e 'all(.[]; .wrong == [])' <<<"$out" >/dev/null
+}
+
+cmd_run() {
+  cmd_up
+  say "Monday 1 March 2027: a day's requests"
+  sent "days/$TODAY"
+}
+
+cmd_cases() {
+  cmd_up
+  say "Each service's recorded cases"
+  sent cases
+}
+
+cmd_services() {
+  cmd_up
+  say "The shop's services"
+  ask "$APP_URL/services" | jq -r '.[] | [.name, .faces] | @tsv' \
+    | awk -F'\t' '{ printf "  %-12s used by %s\n", $1, $2 }'
+}
+
+usage() {
+  cat <<EOF
+Patched by Friday: a shop's six small services. Built so far: the services themselves (slice 1).
+
+  $DEMO_NAME run        send each service a day's requests
+  $DEMO_NAME cases      send each service its recorded cases
+  $DEMO_NAME services   list the services
+  $DEMO_NAME up         build and start the app (port $APP_PORT)
+  $DEMO_NAME down       stop it and remove its records
+EOF
+}
+
+need curl
+need jq
+case "${1:-help}" in
+  run) cmd_run ;;
+  cases) cmd_cases ;;
+  services) cmd_services ;;
+  up) cmd_up ;;
+  down) cmd_down ;;
+  help|-h|--help) usage ;;
+  *) die "unknown command: $1 (try $DEMO_NAME help)" ;;
+esac

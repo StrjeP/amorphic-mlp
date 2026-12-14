@@ -1,0 +1,3 @@
+faces: warehouse
+class: labels.Labels
+uses: [labelkit@1.0]

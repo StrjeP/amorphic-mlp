@@ -1,0 +1,22 @@
+plugins {
+    id("org.springframework.boot")
+    id("io.spring.dependency-management")
+}
+
+// The forced change demo's app, "Patched by Friday" (docs/forced-change-demo-plan.md): a shop's six small services.
+// It depends on the framework only, never on another demo; slice 1 needs none of the framework yet.
+version = "0.1.0"
+
+dependencies {
+    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+}
+
+tasks.withType<Test>().configureEach {
+    // The demo's environment: its libraries, services, cases and requests.
+    val environment = rootProject.file("forced-change-demo-env")
+    inputs.files(fileTree(environment) { exclude(".run/**", "slice0/**") })
+    systemProperty("forced.env", environment.absolutePath)
+}
