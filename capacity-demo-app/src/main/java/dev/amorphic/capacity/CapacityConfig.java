@@ -98,11 +98,23 @@ class CapacityConfig {
     }
 
     @Bean
-    Composer composer(FileCatalogue catalogue, Store store, Instance self, Executor background,
-            @Value("${capacity.records}") Path records) {
+    Composer composer(FileCatalogue catalogue, Store store, Instance self, Executor background, Memory memory,
+            @Value("${capacity.job}") Path job, @Value("${capacity.records}") Path records) {
         return new Composer(Recipes.among(() -> catalogue.current().catalogue().outcomes()),
-                new Steps(self, store, new Shops()), background, new TopologyLog(records.resolve("topology.jsonl")),
+                new Steps(self, store, new Shops(), new Job(job), memory::limit), background, new TopologyLog(records.resolve("topology.jsonl")),
                 InstanceRef.of(self), Clock.systemUTC());
+    }
+
+    /** Every measurement, of the disk and of memory. */
+    @Bean
+    MeasurementLog measurements(@Value("${capacity.records}") Path records) {
+        return new MeasurementLog(records.resolve("measurements.jsonl"));
+    }
+
+    @Bean
+    Memory memory(FileCatalogue catalogue, MeasurementLog measurements, @Value("${capacity.env}") Path env,
+            @Value("${capacity.records}") Path records) {
+        return new Memory(catalogue::current, measurements, env.resolve("governor-rules.yaml"), records);
     }
 
     @Bean
@@ -111,9 +123,9 @@ class CapacityConfig {
     }
 
     @Bean
-    Governor governor(Disk disk, FileCatalogue catalogue, @Value("${capacity.env}") Path env,
+    Governor governor(Disk disk, FileCatalogue catalogue, MeasurementLog measurements, @Value("${capacity.env}") Path env,
             @Value("${capacity.records}") Path records) {
-        return new Governor(disk, new MeasurementLog(records.resolve("measurements.jsonl")), catalogue::current,
+        return new Governor(disk, measurements, catalogue::current,
                 env.resolve("governor-rules.yaml"), records);
     }
 
@@ -164,13 +176,13 @@ class CapacityConfig {
 
     @Bean
     Nights nights(Composer composer, FileCatalogue catalogue, Store store, DeliveryLog deliveries, Governor governor,
-            Proposals proposals, @Value("${capacity.records}") Path records) {
-        return new Nights(composer, catalogue::current, store, deliveries, governor, proposals::afterNight, records);
+            Memory memory, Proposals proposals, @Value("${capacity.records}") Path records) {
+        return new Nights(composer, catalogue::current, store, deliveries, governor, memory, proposals::afterNight, records);
     }
 
     /** Nights after which nothing is done that nobody asked for. */
     Nights nights(Composer composer, FileCatalogue catalogue, Store store, DeliveryLog deliveries, Governor governor,
-            Path records) {
-        return new Nights(composer, catalogue::current, store, deliveries, governor, () -> {}, records);
+            Memory memory, Path records) {
+        return new Nights(composer, catalogue::current, store, deliveries, governor, memory, () -> {}, records);
     }
 }

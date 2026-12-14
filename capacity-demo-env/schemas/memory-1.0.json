@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/memory@1.0",
+  "title": "How much memory a program that runs here may use",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "limit"
+  ],
+  "properties": {
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "in bytes"
+    }
+  }
+}

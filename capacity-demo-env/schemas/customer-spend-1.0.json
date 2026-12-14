@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/customer-spend@1.0",
+  "title": "The customers' report, by reference: what each customer has spent over the last 90 days",
+  "type": "object",
+  "required": [
+    "report"
+  ],
+  "properties": {
+    "report": {
+      "type": "string",
+      "description": "the report's place in the store"
+    },
+    "nights": {
+      "type": "integer",
+      "description": "how many nights' orders it covers"
+    },
+    "orders": {
+      "type": "integer",
+      "description": "how many orders it counts"
+    },
+    "held": {
+      "type": "integer",
+      "description": "the most memory the program held, in bytes"
+    }
+  }
+}

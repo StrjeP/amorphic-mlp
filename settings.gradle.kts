@@ -7,7 +7,7 @@ rootProject.name = "amorphic-mlp"
 include("pricing-calc-core", "pricing-calc-service", "amorphic-demo-app", "addressing", "envelope", "access",
     "inventory-core", "inventory-service", "governor-core", "governor-service", "topology", "composer",
     "catalogue", "catalogue-service", "planner", "expectation", "delivery", "pipeline-demo-app", "agent-demo-app",
-    "capacity-demo-app", "measure")
+    "capacity-demo-app", "capacity-demo-job", "measure")
 project(":pricing-calc-core").projectDir = file("pricing-calc-java/pricing-calc-core")
 project(":pricing-calc-service").projectDir = file("pricing-calc-java/pricing-calc-service")
 project(":amorphic-demo-app").projectDir = file("amorphic-demo-app")

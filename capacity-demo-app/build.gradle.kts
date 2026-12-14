@@ -28,4 +28,7 @@ dependencies {
 tasks.withType<Test>().configureEach {
     // The demo's environment: its catalogue.
     systemProperty("capacity.env", rootProject.file("capacity-demo-env").absolutePath)
+    // The customers' report's program: started, never depended on.
+    inputs.files(project(":capacity-demo-job").tasks.named("jar"))
+    systemProperty("capacity.job", rootProject.file("capacity-demo-job/build/libs/capacity-demo-job.jar").absolutePath)
 }

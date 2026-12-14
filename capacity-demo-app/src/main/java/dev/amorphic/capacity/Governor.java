@@ -1,16 +1,11 @@
 package dev.amorphic.capacity;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.expectation.Expectation;
 import dev.amorphic.measure.Forecast;
 import dev.amorphic.measure.Measurement;
 import dev.amorphic.measure.MeasurementLog;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -31,7 +26,6 @@ public final class Governor {
     static final Address DISK = Address.parse("pkg:location/disk");
     static final String USED = "bytes-used";
 
-    private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
     private static final int AHEAD = 60;
 
     private final Disk disk;
@@ -96,8 +90,6 @@ public final class Governor {
 
     /** Room somebody made after {@code night}: {@code bytes} fewer on the disk than it measured then. */
     record Room(LocalDate night, long bytes) {}
-
-    private record Rules(int actWithin, int keepFree, int nights, int atLeast) {}
 
     /** Measures the disk after {@code night}, and works out where it is heading. */
     Outlook after(Nights.Night night) {
@@ -230,26 +222,13 @@ public final class Governor {
     /** The outcomes that are delivered, all of which are made on the one disk. */
     private List<Hurt> hurts() {
         return catalogue.get().entries().stream()
-                .filter(e -> e.aspects().containsKey("delivers") && e.aspects().containsKey("expectation"))
+                .filter(e -> e.aspects().containsKey("delivers") && e.aspects().containsKey("expectation") && Nights.started(e))
                 .map(e -> new Hurt(e.address().toString(), e.aspects().get("about").body().path("description").asText(),
                         Expectation.read(e.aspects().get("expectation").body()).deadline().giveUp().toString()))
                 .toList();
     }
 
     private Rules rules() {
-        try {
-            JsonNode n = YAML.readTree(rules.toFile());
-            return new Rules(number(n, "act-within"), number(n, "keep-free"), number(n.path("forecast"), "nights"),
-                    number(n.path("forecast"), "at-least"));
-        } catch (IOException e) {
-            throw new UncheckedIOException("can't read the governor's rules in " + rules, e);
-        }
-    }
-
-    private static int number(JsonNode n, String field) {
-        if (!n.path(field).isInt() || n.path(field).asInt() < 1) {
-            throw new IllegalArgumentException("the governor's rules need '" + field + "', a whole number");
-        }
-        return n.path(field).asInt();
+        return Rules.read(rules);
     }
 }

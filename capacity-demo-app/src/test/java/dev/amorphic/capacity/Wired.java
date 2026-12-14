@@ -4,6 +4,7 @@ import dev.amorphic.addressing.Instance;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.delivery.DeliveryLog;
+import dev.amorphic.measure.MeasurementLog;
 import java.io.IOException;
 import java.nio.file.Path;
 import org.junit.jupiter.api.AfterEach;
@@ -17,6 +18,7 @@ abstract class Wired {
     Path records;
 
     final CapacityConfig config = new CapacityConfig();
+    final Path job = Path.of(System.getProperty("capacity.job"));
     final Path env = Path.of(System.getProperty("capacity.env"));
 
     FileCatalogue catalogue;
@@ -32,16 +34,19 @@ abstract class Wired {
     Ahead ahead;
     MoveSteps steps;
     Moves moves;
+    Memory memory;
 
     @BeforeEach
     void start() throws IOException {
         catalogue = config.catalogue(env, records);
         disk = config.disk(records, 40_000_000);
         store = config.store(disk, catalogue, records);
+        MeasurementLog measurements = config.measurements(records);
+        memory = config.memory(catalogue, measurements, env, records);
         Instance self = config.self("test-app");
-        Composer composer = config.composer(catalogue, store, self, Runnable::run, records);
+        Composer composer = config.composer(catalogue, store, self, Runnable::run, memory, job, records);
         DeliveryLog deliveries = config.deliveries(records);
-        governor = config.governor(disk, catalogue, env, records);
+        governor = config.governor(disk, catalogue, measurements, env, records);
         holdings = config.holdings(disk, catalogue, records);
         uses = config.uses(catalogue, deliveries, store, holdings, records);
         deletions = config.deletions(store, holdings, uses, governor, records);
@@ -50,7 +55,7 @@ abstract class Wired {
         ahead = config.ahead(holdings, governor, disk, uses);
         standing = config.standing(holdings, governor, ahead, records);
         proposals = config.proposals(holdings, governor, store, deletions, moves, standing, ahead, catalogue, records);
-        nights = config.nights(composer, catalogue, store, deliveries, governor, proposals, records);
+        nights = config.nights(composer, catalogue, store, deliveries, governor, memory, proposals, records);
     }
 
     @AfterEach

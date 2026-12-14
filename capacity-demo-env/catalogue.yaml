@@ -158,3 +158,51 @@ changes:
   # More of the disk can be bought, 10 MB at a time (slice 5).
   - entry: pkg:location/disk
     storage: { size: 40000000, step: 10000000, delay: PT0S, price: { amount: 0.10, currency: GBP } }
+
+  # Act 2, memory (slice 7). A second report, for marketing: what each customer has spent over the last 90 days. It is
+  # private until somebody starts it (./demo start customer-spend), so nothing of act 1 changes until then.
+  - entry: pkg:schema/customer-spend@1.0
+    content: { file: schemas/customer-spend-1.0.json }
+  - entry: pkg:capacity/total-by-customer
+    about: { kind: capability, description: "Totals what each customer has spent over the last 90 days." }
+  - entry: pkg:capacity/total-by-customer@1.0?lang=java
+    note: "Starts a program of its own, which reads all 90 days into memory at once."
+    placement: { locations: [local] }
+  - entry: pkg:dataset/customer-spend
+    about: { description: "The customers' reports.", owner: marketing }
+    retention: { keep: always }
+  - entry: pkg:location/customer-spend
+    about: { description: "The customers' report, read each morning.", owner: marketing, environments: [live] }
+  - entry: pkg:outcome/customer-spend@1.0
+    about: { description: "What each customer has spent over the last 90 days." }
+    visibility: { stage: private, callers: [marketing] }
+    delivers: { location: pkg:location/customer-spend }
+    expectation:
+      quality: [deduplicated]
+      deadline: { chase: "06:00", give-up: "07:00" }
+      happy: [deliver]
+      unhappy: [tell-owners]
+    reads:
+      datasets:
+        - { dataset: pkg:dataset/orders, for: P90D }
+    recipe:
+      input: pkg:schema/night@1.0
+      steps:
+        - name: total
+          capability: pkg:capacity/total-by-customer
+          schema: pkg:schema/night@1.0
+          with: { night: input.night }
+
+  # How much memory a program may use is said of the place it runs. The root doesn't have this aspect, so this
+  # catalogue adds it: its schema, then a later definition that keeps every aspect of the one before.
+  - entry: pkg:schema/memory@1.0
+    content: { file: schemas/memory-1.0.json }
+  - entry: pkg:definition/location@1.3
+    aspects:
+      about: { schema: pkg:schema/catalogue-location-about@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      storage: { schema: pkg:schema/catalogue-storage@1.0 }
+      memory: { schema: pkg:schema/memory@1.0 }
+  - entry: pkg:location/customer-spend-program
+    about: { description: "Where the customers' report's program runs.", owner: marketing, environments: [live] }
+    memory: { limit: 160000000 }

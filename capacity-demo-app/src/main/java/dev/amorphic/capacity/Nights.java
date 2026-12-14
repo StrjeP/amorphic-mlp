@@ -3,6 +3,7 @@ package dev.amorphic.capacity;
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.CatalogueCopy;
+import dev.amorphic.catalogue.Entry;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.composer.Run;
 import dev.amorphic.delivery.Dataset;
@@ -19,6 +20,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -33,10 +35,9 @@ public final class Nights {
     /** The last night a request may run to: the story ends with the summer, and the shops are only open so far. */
     static final LocalDate LAST = LocalDate.of(2027, 9, 30);
 
-    private static final Address OUTCOME = Address.parse("pkg:outcome/daily-sales-report@1.*");
+    private static final Address SALES = Address.parse("pkg:outcome/daily-sales-report@1.*");
+    static final Address CUSTOMERS = Address.parse("pkg:outcome/customer-spend@1.*");
     private static final Address NIGHT = Address.parse("pkg:schema/night@1.0");
-    private static final Address REPORT = Address.parse("pkg:schema/daily-sales-report@1.0");
-    private static final String REPORT_NAME = "daily-sales-report";
     private static final ZoneId ZONE = ZoneId.of("Europe/London");
     private static final LocalTime STARTS = LocalTime.of(2, 0);
 
@@ -46,16 +47,18 @@ public final class Nights {
     private final DeliveryLog deliveries;
     private final Lines<Night> nights;
     private final Governor governor;
+    private final Memory memory;
     private final Runnable afterwards;
 
     /** @param afterwards what is done once a night has been measured: what was approved in advance */
     Nights(Composer composer, Supplier<CatalogueCopy> catalogue, Store store, DeliveryLog deliveries, Governor governor,
-            Runnable afterwards, Path records) {
+            Memory memory, Runnable afterwards, Path records) {
         this.composer = composer;
         this.catalogue = catalogue;
         this.store = store;
         this.deliveries = deliveries;
         this.governor = governor;
+        this.memory = memory;
         this.afterwards = afterwards;
         this.nights = new Lines<>(records.resolve("nights.jsonl"), Night.class);
     }
@@ -69,9 +72,10 @@ public final class Nights {
      * @param dataset the delivered report's inventory id, or null
      * @param failure what stopped the run, or null
      * @param used    the bytes on the disk after it
+     * @param customers how the customers' report went, or null before anyone asked for it
      */
     public record Night(LocalDate night, String verdict, List<String> why, String report, String dataset,
-            String failure, long used) {
+            String failure, long used, Customers customers) {
 
         public Night {
             why = List.copyOf(why);
@@ -85,6 +89,39 @@ public final class Nights {
         boolean diskFull() {
             return failure != null && failure.contains(Disk.Full.SAYS);
         }
+    }
+
+    /**
+     * The customers' report of one night, judged as the sales report is.
+     *
+     * @param nights how many nights' orders it covers, up to 90, or null if there was none
+     * @param held   the most memory its program held, in bytes, or null if that isn't known
+     */
+    public record Customers(String verdict, List<String> why, String report, String dataset, String failure,
+            Integer nights, Long held) {
+
+        public Customers {
+            why = List.copyOf(why);
+        }
+
+        public boolean met() {
+            return Expectation.State.MET.name().equalsIgnoreCase(verdict);
+        }
+
+        boolean outOfMemory() {
+            return failure != null && failure.contains(Job.OutOfMemory.SAYS);
+        }
+    }
+
+    /** Whether an outcome's runs have started: one that nobody has asked for yet is private. */
+    static boolean started(Entry outcome) {
+        return !outcome.aspects().containsKey("visibility")
+                || "everyone".equals(outcome.aspects().get("visibility").body().path("stage").asText());
+    }
+
+    private boolean customersStarted() {
+        return catalogue.get().entries().stream()
+                .anyMatch(e -> CUSTOMERS.matches(e.address()) && started(e));
     }
 
     /** Every night so far, oldest first. */
@@ -104,7 +141,30 @@ public final class Nights {
         if (night.isAfter(LAST)) {
             throw new IllegalStateException("the story ends with the night of " + LAST);
         }
-        Run run = composer.run(OUTCOME, Envelope.request(new Aspect(NIGHT,
+        Made sales = make(SALES, night);
+        Made customers = customersStarted() ? make(CUSTOMERS, night) : null;
+        Night done = new Night(night, sales.verdict(), sales.why(), sales.report(), sales.dataset(), sales.failure(),
+                store.disk().usage().used(), customers == null ? null : new Customers(customers.verdict(), customers.why(),
+                        customers.report(), customers.dataset(), customers.failure(), number(customers, "nights", JsonNode::asInt),
+                        number(customers, "held", JsonNode::asLong)));
+        nights.add(done);
+        governor.after(done);
+        if (customers != null) {
+            memory.after(night, done.customers());
+        }
+        afterwards.run();
+        return done;
+    }
+
+    /** One report of one night: made, delivered if there is one, and judged. */
+    private record Made(String verdict, List<String> why, String report, String dataset, String failure, JsonNode result) {}
+
+    private static <T> T number(Made made, String field, Function<JsonNode, T> as) {
+        return made.result() == null || !made.result().has(field) ? null : as.apply(made.result().get(field));
+    }
+
+    private Made make(Address outcome, LocalDate night) {
+        Run run = composer.run(outcome, Envelope.request(new Aspect(NIGHT,
                 Envelope.body().put("night", night.toString()))));
         JsonNode result = run.failed() ? null : run.result();
         String report = result == null ? null : result.path("report").asText(null);
@@ -114,14 +174,9 @@ public final class Nights {
         Expectation.Verdict verdict = entries.expectation().judge(night.plusDays(1).atStartOfDay(ZONE).toInstant(), ZONE,
                 delivered == null ? null : new Expectation.Arrival(delivered.at(), delivered.quality()),
                 night.plusDays(2).atStartOfDay(ZONE).toInstant());
-        Night done = new Night(night, verdict.state().name().toLowerCase(java.util.Locale.ROOT), verdict.reasons(),
-                report, delivered == null ? null : delivered.dataset().id().toString(),
-                run.failure() == null ? null : "step '" + run.failure().step() + "': " + run.failure().reason(),
-                store.disk().usage().used());
-        nights.add(done);
-        governor.after(done);
-        afterwards.run();
-        return done;
+        return new Made(verdict.state().name().toLowerCase(java.util.Locale.ROOT), verdict.reasons(), report,
+                delivered == null ? null : delivered.dataset().id().toString(),
+                run.failure() == null ? null : "step '" + run.failure().step() + "': " + run.failure().reason(), result);
     }
 
     /** Runs every night up to and including {@code last}. */
@@ -142,7 +197,9 @@ public final class Nights {
     private Delivery deliver(LocalDate night, Run run, String report, Address location) {
         Instant landed = night.plusDays(1).atTime(STARTS).atZone(ZONE).toInstant().plus(run.took());
         String cycle = night.toString();
-        Dataset dataset = new Dataset(Dataset.id(REPORT_NAME, cycle, deliveries.count(REPORT_NAME, cycle) + 1), REPORT,
+        String name = run.recipe().address().name();
+        Dataset dataset = new Dataset(Dataset.id(name, cycle, deliveries.count(name, cycle) + 1),
+                Address.parse("pkg:schema/" + name + "@1.0"),
                 report, Dataset.hash(store.read(report).getBytes(StandardCharsets.UTF_8)));
         Delivery d = new Delivery(location, Delivery.LIVE, cycle, dataset, run.recipe().address(), run.request().id(),
                 landed, run.quality());

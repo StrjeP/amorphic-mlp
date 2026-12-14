@@ -6,6 +6,7 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Instance;
 import dev.amorphic.envelope.Quality;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -13,9 +14,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.LongSupplier;
 
 /**
- * The report's five steps, run in the app. The first keeps the orders as the shops
+ * The sales report's five steps, run in the app, and the customers' report's one, which starts a program of its own. The first keeps the orders as the shops
  * sent them; the next three each leave a working copy on the disk; the last writes the report. Data is passed by
  * reference: a step is sent where the orders are, never the rows. They read by name, so it makes no difference to them where the data is kept.
  */
@@ -24,14 +26,24 @@ final class Steps extends Parts {
     static final String ORDERS = "orders";
     static final String WORKING = "working-copies";
     static final String REPORTS = "daily-sales-report";
+    static final String CUSTOMERS = "customer-spend";
+    /** How many nights the customers' report covers, the last of them included. */
+    static final int COVERS = 90;
 
     private static final Address ORDERS_SCHEMA = Address.parse("pkg:schema/orders@1.0");
     private static final Address REPORT_SCHEMA = Address.parse("pkg:schema/daily-sales-report@1.0");
 
+    private static final Address CUSTOMERS_SCHEMA = Address.parse("pkg:schema/customer-spend@1.0");
+
     private final Store store;
     private final Shops shops;
+    private final Job job;
+    private final LongSupplier memory;
 
-    Steps(Instance self, Store store, Shops shops) {
+    /** @param memory how much memory the customers' report's program may use, in bytes */
+    Steps(Instance self, Store store, Shops shops, Job job, LongSupplier memory) {
+        this.job = job;
+        this.memory = memory;
         this.store = store;
         this.shops = shops;
         add(self, "land-orders", ORDERS_SCHEMA, this::land);
@@ -39,6 +51,7 @@ final class Steps extends Parts {
         add(self, "remove-duplicates", ORDERS_SCHEMA, this::removeDuplicates);
         add(self, "add-regions", ORDERS_SCHEMA, this::addRegions);
         add(self, "sum-by-region", REPORT_SCHEMA, this::sum);
+        add(self, "total-by-customer", CUSTOMERS_SCHEMA, this::totalByCustomer);
     }
 
     private void land(JsonNode request, ObjectNode reply, List<Quality.Fact> facts) {
@@ -84,6 +97,26 @@ final class Steps extends Parts {
         String ref = REPORTS + "/" + night(request) + ".csv";
         store.write(ref, report.toString());
         reply.put("report", ref);
+    }
+
+    /** Hands the last 90 nights' orders to the program, and keeps the report it makes. */
+    private void totalByCustomer(JsonNode request, ObjectNode reply, List<Quality.Fact> facts) {
+        LocalDate night = LocalDate.parse(night(request));
+        List<Path> files = new ArrayList<>();
+        int nights = 0;
+        for (LocalDate d = night.minusDays(COVERS - 1); !d.isAfter(night); d = d.plusDays(1)) {
+            List<String> sent = store.list(ORDERS + "/" + d);
+            sent.forEach(f -> files.add(store.file(f)));
+            nights += sent.isEmpty() ? 0 : 1;
+        }
+        if (store.list(ORDERS + "/" + night).isEmpty()) {
+            throw new IllegalStateException("the orders for " + night + " aren't there, so it would be a day short");
+        }
+        Job.Made made = job.run(files, memory.getAsLong());
+        String ref = CUSTOMERS + "/" + night + ".csv";
+        store.write(ref, made.report());
+        facts.add(Quality.Fact.of(ref, "deduplicated", true, Map.of("rows", made.orders(), "removed", made.twice())));
+        reply.put("report", ref).put("nights", nights).put("orders", made.orders()).put("held", made.held());
     }
 
     private String copy(JsonNode request, String name, String header, List<String> rows) {

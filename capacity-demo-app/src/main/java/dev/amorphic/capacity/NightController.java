@@ -27,9 +27,10 @@ class NightController {
     private final Store store;
     private final Proposals proposals;
     private final Standing standing;
+    private final Memory memory;
 
     NightController(Nights nights, Disk disk, Governor governor, Holdings holdings, Uses uses, Deletions deletions,
-            Store store, Proposals proposals, Standing standing) {
+            Store store, Proposals proposals, Standing standing, Memory memory) {
         this.nights = nights;
         this.disk = disk;
         this.governor = governor;
@@ -39,6 +40,7 @@ class NightController {
         this.store = store;
         this.proposals = proposals;
         this.standing = standing;
+        this.memory = memory;
     }
 
     /** Runs the next night, or every night up to {@code until}. */
@@ -73,6 +75,21 @@ class NightController {
     @GetMapping("/forecast")
     Governor.Says forecast() {
         return governor.says().orElseThrow(() -> new IllegalStateException("no night has run yet, so nothing is measured"));
+    }
+
+    /** What the governor says of the customers' report's memory: an empty object before it has run. */
+    @GetMapping("/memory")
+    Object memory() {
+        return memory.says().<Object>map(s -> s).orElse(Map.of());
+    }
+
+    /** Starts the customers' report, from the next night on. */
+    @PostMapping("/outcomes/customer-spend/start")
+    Map<String, Object> start(@RequestParam String by) {
+        synchronized (nights) {
+            proposals.startCustomers(by, nights.next());
+            return Map.of("from", nights.next(), "limit", memory.limit());
+        }
     }
 
     /** An item by its name, such as the working copies for a night: what is there, or what became of it. */

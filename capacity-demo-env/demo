@@ -42,7 +42,7 @@ def who: if startswith("pkg:") then capture("/(?<n>[^@]+)").n | "the " + gsub("-
 def pence: . * 100 | if . >= 100 then (round | "£\(. / 100 | floor).\(. % 100 | tostring | if length == 1 then "0" + . else . end)") elif . < 1 then "less than a penny" elif round == 1 then "1 penny" else "\(round) pence" end;
 def period: if . == "always" then . else [scan("([0-9]+)([YMWD])") | (.[0] | tonumber) as $n
   | "\($n) " + {Y: "year", M: "month", W: "week", D: "day"}[.[1]] + (if $n == 1 then "" else "s" end)] | join(" ") end;
-def name: capture("/(?<n>[^@]+)@").n | gsub("-"; " ");
+def name: capture("/(?<n>[^@]+)@").n | if . == "customer-spend" then "customers\u0027 report" else gsub("-"; " ") end;
 def period_of: (.keep | period) as $k | (if .keep == "always" then "keep always" else "keep for \($k)" end)
   + (if .quick == null or .quick == .keep then ", and quick to read all that time" elif .quick == "P0D" then ", and it needn\u0027t be quick to read" else ", and quick to read for \(.quick | period)" end);
 def day_or_name: if test("^[0-9]{4}-") then day else . end;
@@ -59,13 +59,14 @@ cmd_up() {
   need java
   mkdir -p "$RUN_DIR/records"
   say "Building the app"
-  (cd "$REPO_ROOT" && ./gradlew -q :capacity-demo-app:bootJar)
+  (cd "$REPO_ROOT" && ./gradlew -q :capacity-demo-app:bootJar :capacity-demo-job:jar)
   local jar
   jar="$(ls "$REPO_ROOT"/capacity-demo-app/build/libs/capacity-demo-app-*.jar | grep -v plain | head -1)"
   say "Starting the app on $APP_URL"
   APP_PORT="$APP_PORT" nohup java -jar "$jar" \
     --capacity.env="$ENV_DIR" \
     --capacity.records="$RUN_DIR/records" \
+    --capacity.job="$REPO_ROOT/capacity-demo-job/build/libs/capacity-demo-job.jar" \
     --capacity.instance=capacity-app \
     >"$RUN_DIR/app.log" 2>&1 &
   echo $! >"$RUN_DIR/app.pid"
@@ -96,8 +97,86 @@ cmd_run() {
     echo "No report in the morning."
     echo "Why: $(jq -r '.[0].failure' <<<"$out")"
   fi
+  show_customers "$out"
   show_disk
   show_governor
+  show_memory
+}
+
+# The customers' report of one night, once it has started: the five who spent most, and the memory it took.
+show_customers() {
+  local report
+  jq -e '.[0].customers' <<<"$1" >/dev/null || return 0
+  report="$(jq -r '.[0].customers.report // empty' <<<"$1")"
+  echo
+  if [[ -z "$report" ]]; then
+    echo "The customers' report didn't arrive."
+    echo "Why: $(jq -r '.[0].customers.failure' <<<"$1")"
+    return
+  fi
+  jq -r "$JQ_WORDS"'.[0].customers | "The customers\u0027 report arrived too, from \(.nights | nights) of orders. Its program held \(.held | mb) of memory.",
+    "The five who spent most:"' <<<"$1"
+  echo
+  { head -1 "$RUN_DIR/records/disk/$report"; tail -n +2 "$RUN_DIR/records/disk/$report" | sort -t, -k3 -rn | sed -n 1,5p; } \
+    | column -t -s, | sed 's/^/  /'
+}
+
+# Starts the customers' report, from the next night on.
+cmd_start() {
+  need jq
+  local out
+  [[ "${1:-}" == "customer-spend" ]] || die "say what to start: $DEMO_NAME start customer-spend"
+  app_up || cmd_up
+  out="$(ask -X POST "$APP_URL/outcomes/customer-spend/start?by=$(uri "$APPROVER")")"
+  say "Started: the customers' report"
+  jq -r "$JQ_WORDS"'"From the night of \(.from | day), marketing gets one more report each morning: what each customer has",
+    "spent over the last 90 days. Its program reads all 90 days at once, and may use \(.limit | mb) of memory."' <<<"$out"
+}
+
+# What the customers' report's program holds in memory, night by night, and where that is heading.
+cmd_memory() {
+  need jq
+  local out
+  app_up || cmd_up
+  out="$(ask "$APP_URL/memory")"
+  jq -e 'has("now")' <<<"$out" >/dev/null || { echo "The customers' report hasn't run yet. To start it: $DEMO_NAME start customer-spend"; return; }
+  say "The customers' report's memory: # measured, - forecast"
+  echo
+  jq -r "$JQ_WORDS"'.now.limit as $size | (.now.limit - .now.keep) as $most
+    | (.measured | select(length > 0) | [to_entries[] | select(.key % 7 == 0) | .value] + [.[-1]] | unique_by(.night)[]
+        | [(.night | day), (.used | mb), "|" + (.used | bar($size; "#"))]),
+      (.ahead | select(length > 0) | [to_entries[] | select((.key + 1) % 7 == 0) | .value] + [.[-1]] | unique_by(.night)[]
+        | [(.night | day), (.used | mb), "|" + (.used | [., $size] | min | bar($size; "-"))
+            + (if .used > $most then "  less than a tenth free" else "" end)]),
+      (select(.outSince) | [(.outSince | day), "-", "|  ran out of memory" + (if .outSince == .now.night then "" else ", and has every night since" end)])
+    | @tsv' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  jq -r "$JQ_WORDS"'"", "The program may use \(.now.limit | mb), the full width."' <<<"$out"
+  show_memory
+}
+
+# What the governor says of the customers' report's memory, once it has run.
+show_memory() {
+  local out
+  out="$(ask "$APP_URL/memory")"
+  jq -e 'has("now")' <<<"$out" >/dev/null || return 0
+  say "The governor, on the customers' report's memory"
+  jq -r "$JQ_WORDS"'.since as $since | .said as $said | .outSince as $out | .now
+    | if .state == "TOO_SOON" then "Too few nights measured to say where it is heading."
+      elif .state == "FINE" then
+        (if .tightOn then "Nothing to do yet. At this rate less than a tenth is free on the night of \(.tightOn | day), \(.nights | nights) away."
+         else "Nothing to do. It isn\u0027t growing." end)
+      else
+        (if .state == "TIGHTENING" then
+           "Less than a tenth of its memory will be free on the night of \(.tightOn | day), \(.nights | nights) away.",
+           "Soon after that the program runs out, and no report is made."
+         elif .state == "TIGHT" then
+           "Less than a tenth of its memory is free: it holds \(.held | mb) of \(.limit | mb). It could run out any night now."
+         elif $out == .night then "The program ran out of memory, so no report was made."
+         else "The program has run out of memory every night since \($out | day), so no report was made." end),
+        (select(.state != "TIGHTENING" and $said) | "The first warning came after the night of \($since | day), and named \($said | day)."),
+        "What that stops: the customers\u0027 report, due by 07:00. The sales report doesn\u0027t share its memory.",
+        (select(.state == "TIGHTENING") | "What this rests on: the last \(.over) nights, each needing \(.perNight / 100000 | round / 10) MB more than the one before.")
+      end' <<<"$out"
 }
 
 # Runs every night up to a date, and says which mornings had no report.
@@ -117,9 +196,16 @@ cmd_until() {
         "Why: \($bad[0].failure)",
         ($bad | map(select(.failure | startswith("step \u0027land\u0027"))) | length | select(. > 0)
           | "On \(.) of those nights there was no room even to keep the shops\u0027 orders.") end' <<<"$out"
+  jq -r "$JQ_WORDS"'map(select(.customers)) as $ran | ($ran | map(select(.customers.verdict != "met"))) as $bad
+    | select($ran | length > 0) | "",
+      (if ($bad | length) == 0 then "The customers\u0027 report arrived every morning too."
+       else "The customers\u0027 report arrived after \(($ran | length) - ($bad | length)) of \($ran | length | nights).",
+         "The first to fail was the night of \($bad[0].night | day).",
+         "Why: \($bad[0].customers.failure)" end)' <<<"$out"
   show_in_advance "$(ask "$APP_URL/decisions")" "$(jq -r '.[0].night' <<<"$out")"
   show_disk
   show_governor
+  show_memory
 }
 
 show_disk() {
@@ -505,6 +591,10 @@ on a disk of 40 MB, small on purpose. The governor measures the disk each night 
                   let it go again
   read <data> <night>
                   one night's data: what is there, or what became of it
+  start customer-spend
+                  start a second report, for marketing: what each customer has spent over the last 90 days. Its program
+                  has a limit of 160 MB of memory, and needs more each night once the new shops open
+  memory          how much memory that program has held, and where it is heading
   decisions       what has been approved, and what came of it
   up              start the app (the others start it when needed)
   down            stop it and remove what it wrote, to start again from the first night
@@ -528,6 +618,8 @@ case "$cmd" in
   reserve) cmd_reserve "$@" ;;
   release) cmd_release "$@" ;;
   read)  cmd_read "$@" ;;
+  start) cmd_start "$@" ;;
+  memory) cmd_memory ;;
   decisions) cmd_decisions ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;
