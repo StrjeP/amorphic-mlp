@@ -1,0 +1,3 @@
+faces: customers
+class: delivery.Delivery
+uses: [tidy-dates@1.4]

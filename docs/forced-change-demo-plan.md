@@ -1,6 +1,6 @@
 # Forced Change Demo: Plan
 
-**Status: draft.** Nothing is built. The decisions the user has made are marked; the rest are suggestions, including every service, date and library named here.
+**Status: draft.** Slice 0, the test, and slice 1, the six services, are built. The decisions the user has made are marked; the rest are suggestions, including every service, date and library named here.
 
 A fifth demo in this repo. Its working name is **Patched by Friday**. In the series: *Moving the work* changes shapes safely, *Reshaping the pipeline* proposes the shape, *Judging the answer* adds what the shape lacks, *Making room* sees a shortage coming, and this one has to change by a date that somebody else set.
 
@@ -12,13 +12,13 @@ The reader is in charge of a shop's six small services. They work, and nobody wa
 
 In the other demos, waiting is safe. If the evidence isn't there, the governor holds and the old version carries on. **Here the old version is the danger, so every day of holding has a cost.**
 
-The patch isn't only a new version number either. The library's fix renamed some methods, so the services' code must change too. That is work for a coding AI, but asking it to rewrite each service in turn pays for the same thinking again and again. Instead, **the AI writes the change once, as a tool, and the tool does the work after that.**
+The patch isn't only a new version number either. The library's fix renamed some methods, so the services' code must change too. That is work for a coding AI, but asking it to rewrite each service in turn leaves six answers that may not agree. Instead, **the AI writes the change once, as a tool, and the tool makes the same change everywhere.** So one catch can be put right once, and applied to every service.
 
 The reader wants three things:
 
 1. **Everything patched by Friday,** or a person knowingly accepting what isn't.
 2. **No customer given a wrong answer by the patch,** shown by evidence.
-3. **Pay for the thinking once.**
+3. **The same change made everywhere,** so what one service teaches, all of them get.
 
 ## What this demo shows that the others don't
 
@@ -40,6 +40,8 @@ The reader wants three things:
 |---|---|---|
 | **The rewrite** | It makes the intended change to code | Once for each version of the rewrite, then reused |
 | **The patched build** | This service still gives the right answers | Every time, by every build |
+
+On tokens, the claim is modest. Slice 0 found that writing a rewrite cost more than changing two small services directly, and would break even at about the fourth. The demo shows the counts as they are and doesn't lead with a saving.
 
 So the AI is never trusted directly. A poor rewrite costs time and tokens, and still has to get past both. This makes a wrong answer much less likely, not impossible: live comparison can only catch what live requests contain. Panel 6 is about exactly that.
 
@@ -66,7 +68,7 @@ A rewrite is proved when:
 - running it a second time changes nothing more;
 - it passes every example of the versions before it, except those of a version that has been withdrawn.
 
-The last one is the rule the planner already applies to contracts: within a major, a later version promises no less than an earlier one, and withdrawing a version is how a wrong promise is put right. The demo needs both halves. Rewrite 1.1 adds to 1.0 and breaks nothing. Rewrite 1.2 corrects an example that 1.0 and 1.1 had wrong (`parse(text)` becoming plain `read(text)`), so both are withdrawn, with the caught case as the reason.
+The last one is the rule the planner already applies to contracts: within a major, a later version promises no less than an earlier one, and withdrawing a version is how a wrong promise is put right. Rewrite 1.1 corrects an example that 1.0 had wrong (`parse(text)` becoming plain `read(text)`), so 1.0 is withdrawn, with the caught case as the reason.
 
 ### What a rewrite may not do
 
@@ -102,9 +104,9 @@ So 1.5 still reads `31/08/2027` correctly, since there is no month 31. It reads 
 | Service | Faces | How it uses the library | What happens |
 |---|---|---|---|
 | **checkout** | Customers | `parseIso` | The first. The AI writes rewrite 1.0 from it |
-| **delivery** | Customers | `parseIso`, passed as a method reference | 1.0 misses this form and the build fails. Rewrite 1.1 |
-| **gift-cards** | Staff, about six calls a day | `parse`, on expiry dates | Patched with 1.1. Every recorded card expires at the end of a month, so nothing shows |
-| **returns** | Staff, at the tills | `parse`, on dates of purchase | Patched with 1.1. Caught by live comparison. Rewrite 1.2 states the order |
+| **delivery** | Customers | `parseIso`, passed as a method reference | Patched with 1.0, which handles this form too |
+| **gift-cards** | Staff, about six calls a day | `parse`, on expiry dates | Patched with 1.0. Every recorded card expires at the end of a month, so nothing shows |
+| **returns** | Staff, at the tills | `parse`, on dates of purchase | Patched with 1.0. Caught by live comparison. Rewrite 1.1 states the order |
 | **labels** | Warehouse | Not directly: it is inside a supplier's label library | Nothing of ours to rewrite, and the supplier has no fix yet |
 | **stock-count** | Warehouse | Doesn't | Left alone |
 
@@ -119,15 +121,15 @@ So 1.5 still reads `31/08/2027` correctly, since there is no month 31. It reads 
 | 1 | **Where is it?** (Monday) | The notice names a library. The inventory names five running builds that contain it, one of them through a supplier's library |
 | 2 | **What's the plan?** | A goal, "nothing running contains `tidy-dates` 1.4", and a plan that takes the services customers can reach first. No rewrite is catalogued, so the AI must write one |
 | 3 | **Written once** (Tuesday) | Rewrite 1.0, its examples and what it cost. checkout is patched, compared beside the old build, and takes over |
-| 4 | **Used again, and improved** | delivery shows a gap; 1.1 fills it for far fewer tokens. checkout is checked again and nothing differs |
+| 4 | **Used again** | delivery is written differently, and the same rewrite patches it with no tokens spent |
 | 5 | **The quiet one** (Wednesday) | Six calls a day would take weeks to count as evidence. The recorded requests are replayed instead, and gift-cards goes through with no tokens spent |
 
 ### Act 2 · The deadline
 
 | # | Panel | What the reader sees |
 |---|---|---|
-| 6 | **The caught one** (Thursday) | returns passes every recorded case, then differs on a live one. The governor holds it and says what another day costs. Rewrite 1.2 states the day comes first, 1.0 and 1.1 are withdrawn, and the case joins the recorded ones |
-| 7 | **One catch, every service** | 1.2 goes back over the earlier work. checkout and delivery don't change. **gift-cards does**: it had the same fault, live since Wednesday, and no customer had met it yet |
+| 6 | **The caught one** (Thursday) | returns passes every recorded case, then differs on a live one. The governor holds it and says what another day costs. Rewrite 1.1 states the day comes first, 1.0 is withdrawn, and the case joins the recorded ones |
+| 7 | **One catch, every service** | 1.1 goes back over the earlier work. checkout and delivery don't change. **gift-cards does**: it had the same fault, live since Wednesday, and no customer had met it yet |
 | 8 | **The one we can't patch** (Friday) | labels waits on its supplier. The reader chooses: the older label service, which doesn't contain the library; printing turned off; or the risk accepted until a date |
 | 9 | **What it took** | What was patched and when, what was accepted and by whom, and the tokens spent beside what writing each change separately cost |
 
@@ -138,6 +140,8 @@ Panel 7 also admits something: gift-cards went live with a fault, on evidence th
 ## Decided
 
 1. **The AI prepares, proves, reuses and improves a rewrite** with OpenRewrite, so tokens are saved while it stays safe (the user's idea).
+
+   After slice 0 (14 December 2026) the user agreed to go on with a changed claim: the demo's point is one change made everywhere and put right everywhere, with the token counts shown and not led with.
 2. **A test comes first:** one library, two tiny services, and a real rewrite written by an AI for the first and reused on the second. Nothing else is built until it has worked.
 
 ## Suggested
@@ -188,7 +192,7 @@ Each slice ends with the other demos' tours still passing unchanged. Framework w
 1. **The name.** "Patched by Friday" is easy to picture, but the others are *Moving*, *Reshaping*, *Judging* and *Making*.
 2. **Which AI writes the rewrite,** and does the demo say which (slice 0)?
 3. **Will the trap survive?** A good AI may ask which order the dates are in, or read the library's code and see it (slice 0, suggestion 7).
-4. **Are patched services really compiled during the tour?** It is more honest and may be slow. Old and new builds need different versions of the same library at once, so each must be kept apart from the others (slice 1).
+4. ~~**Are patched services really compiled during the tour?**~~ Yes (slice 1): the app builds all six as it starts, in about a second, each loaded apart from the others.
 5. **How is the cost of holding put into words?** "One more day with the hole open, on a service customers can reach" may be enough. A number would look more exact than it is (slice 6).
 6. **Should the hole be shown?** A very long date, tried on the old build and the new, would prove the patch closes it. The old build must then be stopped safely (slice 3).
 
@@ -203,4 +207,5 @@ Each slice ends with the other demos' tours still passing unchanged. Framework w
 
 | Slice | Notes |
 |---|---|
-| 0 | Not started. To check first: whether OpenRewrite's own test kit checks that a second run changes nothing (its [testing page](https://docs.openrewrite.org/authoring-recipes/recipe-testing) describes before-and-after and no-change examples, but not that), and that a rewrite needs the old library to hand to recognise its calls |
+| 0 | Run on 14 December 2026 (`forced-change-demo-env/slice0/`, `gemini-3.8-flash`, one run of each, answers in `recordings/`). **What worked:** a YAML rewrite written from checkout patched returns with no AI; both compile; the recorded cases pass and the live request is refused, so the month-first trap survived (question 3, for this model). The model's direct changes made the same mistake. **What didn't:** reuse cost more, 4,207 tokens for the rewrite against 2,670 to change both services directly (1,419 and 1,251). The rewrite would pay for itself at the fourth service of this size, before counting any improvements to it. The user decided to go on (decision 1). To check: whether OpenRewrite's own test kit checks that a second run changes nothing (its [testing page](https://docs.openrewrite.org/authoring-recipes/recipe-testing) describes before-and-after and no-change examples, but not that), and that a rewrite needs the old library to hand to recognise its calls |
+| 1 | Built 14 December 2026. `:forced-change-demo-app` (port 8500, no Docker) and `forced-change-demo-env/`: the six services, each declared in a `service.yaml` with the libraries it uses; `tidy-dates` 1.4 and 1.5 and the supplier's `labelkit`; recorded cases; and Monday's 296 requests, their right answers worked out by `scripts/make-requests.py` and not by the services. The app builds each service into a folder of jars, with every library it contains, and the same source gives the same bytes. `./forced-change-demo run` answers all 296 right. Gift cards run to the end of a month, which is why its cases can't show the trap. Also learnt: the rewrite from slice 0 handles delivery's method reference, so the gap panel 4 had relied on doesn't exist. |

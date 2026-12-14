@@ -1,0 +1,3 @@
+faces: customers
+class: checkout.Checkout
+uses: [tidy-dates@1.4]
