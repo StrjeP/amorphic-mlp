@@ -21,10 +21,13 @@ instances:
   - identity: draft-1.0-c8a345ec97f3
     realises: pkg:support/draft@1.0?model=gpt-oss-120b
     prompt: prompts/draft@1.0.md
-  # In the workshop: a new version of the policy step, judged before it is ever tried (./demo candidates).
+  # In the workshop: new versions of two steps, each judged before it is ever tried (./demo candidates).
   - identity: policy-1.1-0e4b91291aa8
     realises: pkg:support/policy@1.1?model=gpt-oss-120b
     prompt: prompts/policy@1.1.md
+  - identity: draft-1.1-5e41336c2d99
+    realises: pkg:support/draft@1.1?model=gpt-oss-120b
+    prompt: prompts/draft@1.1.md
   # The judge, which reads replies and answers no customer. 1.0 is withdrawn, and kept for its evidence.
   - identity: judge-1.0-aea1f17d2e90
     realises: pkg:support/judge@1.0?model=qwen3.8-27b
