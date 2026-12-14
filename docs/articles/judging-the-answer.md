@@ -1,6 +1,6 @@
 # Judging the Answer: How Evidence Works When the Steps Are Prompts
 
-*The demo behind this article is still being built. The examples and figures here are real recorded answers, gathered on 12 and 13 December 2026 for two of the six kinds of ticket, and the rest are still to come.*
+*The demo behind this article is still being built. The examples and figures here are real recorded answers, gathered between 12 and 14 December 2026 for two of the six kinds of ticket, and the rest are still to come.*
 
 The first two demos rest on an exact comparison. In [Moving the work](what-this-demo-shows.md), a new version of a pricing step is proved by giving the same price, to the penny, as the one it would replace. In [Reshaping the pipeline](reshaping-the-pipeline.md), two reports match when they have the same hash. Both can ask a simple question: are these the same?
 
@@ -62,6 +62,10 @@ The new prompt has now been tried on all 45 of the late refunds, and it answers 
 
 Five are still answered wrongly, as they are today. Three are refused, as they should be, with the wrong clause named or none at all. The other two went wrong before the policy step was reached: the classify step took a request for money back to be a question about delivery, and the policy step, told the same, found no clause to apply. One of those two customers is still told that a hall table can be returned for a full refund, a month after it arrived.
 
+That left the worry about partial refunds. The shop gives back 80% on an item that has been opened, and a prompt that had become too strict might have refused those customers altogether. It has now been tried on all 30 of them, and it chose the same clause as the published prompt every time, so nobody is lost and nobody is gained. On the two kinds recorded so far, the new prompt is better for 22 customers and worse for none.
+
+It also leaves the mistakes in that group where they were: two customers are answered wrongly by both versions, and a third is answered differently on different occasions. All three had used the item and did not like it (a kettle with a noisy whistle, a yoga mat that slips, a candle that smells wrong), and the extract step recorded the item as having arrived damaged. The policy step, told that, named the clause for damaged goods, and the reply offered a full refund. The third customer shows it most clearly, as the answer was right on the one occasion when extract did not say the candle was damaged. A better policy prompt cannot repair a fact that was wrong when it arrived.
+
 The smaller of the two models recorded shows why people have to be counted as well as scores. Given the same late refunds and the same four prompts, it scores better than the larger one, with 22 right against 17. Counted customer by customer, it gains 10 and loses 5. Those 5 customers are answered correctly today and would not be tomorrow: one would be promised a refund that is not owed, and two would be sent free replacements.
 
 ## When is a loss more than bad luck?
@@ -97,7 +101,7 @@ The first is the customer with the steamer basket. The second lists every mistak
 ## What it does not show yet
 
 - Only two kinds of ticket are recorded. Partial refunds do much better than late ones, with 27 of 30 right. How the pipeline does on the other four is not known.
-- The new policy prompt has been tried on the late refunds only, which are the tickets it was written to fix. Whether it goes too far will show in the partial refunds, which it has not met yet, and the governor keeps it waiting until all 275 tickets have been compared.
+- The new policy prompt has been tried on those same two kinds, 75 tickets in all. It could still do harm in the other four, and the governor keeps it waiting until all 275 have been compared.
 - The score counts only the decision and the clause, and that leaves a gap. A second model now reads the wording of replies whose decision is right, and its verdicts are shown, but they do not yet change the score or hold a new version back. Of the 30 replies about partial refunds, 10 from the larger model and 5 from the smaller quote an amount in dollars or euros, from a shop that sells in pounds. Every one of them counts as right today.
 - The 275 tickets are invented, and their right answers were worked out from the policy, then checked by a script that applies the same rules. Real customers will write things that nobody thought of, which is why a new version will also have to run beside the published one on live tickets before it can replace it.
 
