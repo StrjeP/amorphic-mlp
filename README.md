@@ -1,3 +1,22 @@
+# Amorphic Systems
+
+Amorphic systems are built to change shape safely, and this project is where I am trying to build working examples in the open.
+
+The ideas that underpin this approach have evolved over the years, I've worked with AI Assistant to try turn my sometimes chaotic tumbling thoughts into a collection of articles. These articles are part of a digital garden with changes appearing when I get a chance and learn what is practical.
+https://medium.com/@stephen.james.price/amorphic-systems-a-map-of-the-series-and-why-its-one-idea-not-fourteen-5aad6932a998
+
+## Series of Demonstrations
+
+The intention is to realise a working Minimum Loveable Product, by building demonstrations of capabilities. The intention is for each to build upon the others to avoid overloading with the entire set of ideas. Also, the demonstrations aim to show how the approach travels, it isn't just applications.
+
+The code is AI generated at the moment, when I have the walking skeleton that is loveable, the refinement will begin.
+
+---
+
+The ai generated notes below - will re-write when I get a chance.
+
+---
+
 # amorphic-mlp
 
 A minimal, runnable demo of an "amorphic" capability. `pricing-calc` starts out as a Python service, gets re-implemented in Java, earns trust through shadow and canary traffic, and is then folded into the calling app the same way. Then a planner finds a cheaper way to value an account from the contracts in the catalogue, and its recipe is proved in shadow before it is published. The full plan is in [docs/amorphic-mlp-plan.md](docs/amorphic-mlp-plan.md). For the high-level narrative, see [docs/story.md](docs/story.md).
