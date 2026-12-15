@@ -1,0 +1,4 @@
+version: "1.0"
+faces: staff
+class: giftcards.GiftCards
+uses: [tidy-dates@1.5]

@@ -49,11 +49,12 @@ final class Services {
     }
 
     private final Path env;
-    private final Map<String, Service> services;
+    private final Builds building;
+    private final Map<String, Service> services = new LinkedHashMap<>();
 
-    private Services(Path env, Map<String, Service> services) {
+    private Services(Path env, Builds building) {
         this.env = env;
-        this.services = services;
+        this.building = building;
     }
 
     static Services start(Path env, Path builds) throws IOException {
@@ -61,24 +62,35 @@ final class Services {
         try (Stream<Path> found = Files.list(env.resolve("services"))) {
             declared = found.filter(Files::isDirectory).toList();
         }
-        var building = new Builds(env, builds);
+        var services = new Services(env, new Builds(env, builds));
         List<Service> all = new ArrayList<>();
         for (Path folder : declared) {
             String name = folder.getFileName().toString();
-            Declared service = YAML.readValue(folder.resolve("service.yaml").toFile(), Declared.class);
-            List<Path> build = building.build(name, service.version(), service.uses());
-            try {
-                Method answering = Builds.load(build).loadClass(service.type()).getMethod("answer", List.class);
-                all.add(new Service(name, service.faces(),
-                        Build.read(build.get(0), build.subList(1, build.size())), answering));
-            } catch (ReflectiveOperationException missing) {
-                throw new IllegalStateException(name + " has no " + service.type() + ".answer(List)", missing);
-            }
+            all.add(services.load(name, folder, name));
         }
         all.sort(java.util.Comparator.<Service>comparingInt(s -> FACES.indexOf(s.faces())).thenComparing(Service::name));
-        Map<String, Service> byName = new LinkedHashMap<>();
-        all.forEach(service -> byName.put(service.name(), service));
-        return new Services(env, byName);
+        all.forEach(services::serve);
+        return services;
+    }
+
+    /**
+     * Builds a service from a folder holding its service.yaml and src, and loads it. It serves nothing until
+     * {@link #serve} says so.
+     */
+    Service load(String name, Path folder, String into) throws IOException {
+        Declared service = YAML.readValue(folder.resolve("service.yaml").toFile(), Declared.class);
+        List<Path> build = building.build(name, service.version(), service.uses(), folder.resolve("src"), into);
+        try {
+            Method answering = Builds.load(build).loadClass(service.type()).getMethod("answer", List.class);
+            return new Service(name, service.faces(), Build.read(build.get(0), build.subList(1, build.size())), answering);
+        } catch (ReflectiveOperationException missing) {
+            throw new IllegalStateException(name + " has no " + service.type() + ".answer(List)", missing);
+        }
+    }
+
+    /** From now on this build answers for its service. */
+    void serve(Service service) {
+        services.put(service.name(), service);
     }
 
     List<Service> all() {
@@ -91,6 +103,21 @@ final class Services {
             throw new IllegalArgumentException("There is no service " + name);
         }
         return service;
+    }
+
+    /** A day's requests to one service, without their right answers. */
+    List<List<String>> requests(String name, String day) throws IOException {
+        return requests(env.resolve("requests").resolve(day).resolve(name + ".tsv"));
+    }
+
+    static List<List<String>> requests(Path file) throws IOException {
+        if (!Files.exists(file)) {
+            throw new IllegalArgumentException("There are no requests in " + file);
+        }
+        return Files.readAllLines(file).stream().map(line -> {
+            List<String> fields = Arrays.asList(line.split("\t"));
+            return List.copyOf(fields.subList(0, fields.size() - 1));
+        }).toList();
     }
 
     /** Sends every service a day's requests. */

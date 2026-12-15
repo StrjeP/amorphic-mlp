@@ -41,15 +41,20 @@ final class Builds {
         this.out = out;
     }
 
-    /** Builds a service from its sources and returns the jars of the build, the service's own first. */
-    List<Path> build(String service, String version, List<String> uses) throws IOException {
+    /**
+     * Builds a service and returns the jars of the build, the service's own first.
+     *
+     * @param sources where its code is
+     * @param into    the folder the build is put in, so a patched build sits beside the one serving
+     */
+    List<Path> build(String service, String version, List<String> uses, Path sources, String into) throws IOException {
         List<Path> contents = new ArrayList<>();
         for (String use : uses) {
             add(use, contents);
         }
-        Path folder = out.resolve(service);
+        Path folder = out.resolve(into);
         Path jar = folder.resolve(service + ".jar");
-        compile(env.resolve("services").resolve(service).resolve("src"), contents, jar,
+        compile(sources, contents, jar,
                 Stamp.manifest(Address.parse("pkg:service/" + service + "@" + version), "", addresses(uses)));
         List<Path> build = new ArrayList<>(List.of(jar));
         for (Path library : contents) {

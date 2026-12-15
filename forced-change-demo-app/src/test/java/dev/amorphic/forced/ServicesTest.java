@@ -72,7 +72,7 @@ class ServicesTest {
 
     @Test
     void theSameSourceGivesTheSameBytes(@TempDir Path again) throws IOException {
-        for (Path jar : new Builds(ENV, again).build("labels", "1.0", List.of("labelkit@1.0"))) {
+        for (Path jar : new Builds(ENV, again).build("labels", "1.0", List.of("labelkit@1.0"), ENV.resolve("services/labels/src"), "labels")) {
             assertEquals(-1, Files.mismatch(jar, builds.resolve("labels").resolve(jar.getFileName())));
         }
     }

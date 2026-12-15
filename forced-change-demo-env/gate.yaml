@@ -1,0 +1,3 @@
+# What a patched build must show before it may take over: every recorded case right, and this many requests compared
+# with the build serving, none answered differently.
+comparisons: 100

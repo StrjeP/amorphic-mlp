@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Makes a day's requests for each service, with the right answer to each, worked out here and not by the services.
+"""Makes each day's requests for each service, with the right answer to each, worked out here and not by the services.
 
     python3 forced-change-demo-env/scripts/make-requests.py
 
-The same every time. The files are kept in the repository; run this again only to change them.
+The same every time. The files are kept in the repository; run this again only to change them. requests/history holds
+what a quiet service was sent before the notice arrived, to be sent again.
 """
 import random
 from datetime import date, timedelta
 from pathlib import Path
 
 ENV = Path(__file__).resolve().parent.parent
-TODAY = date(2027, 3, 1)  # the Monday the notice arrives
+MONDAY = date(2027, 3, 1)  # the day the notice arrives
 
 
 def written(day):
@@ -18,45 +19,45 @@ def written(day):
     return day.strftime("%d/%m/%Y")
 
 
-def ago(random_, most):
-    return TODAY - timedelta(days=random_.randint(0, most))
+def ago(today, random_, most):
+    return today - timedelta(days=random_.randint(0, most))
 
 
-def end_of_month(months_from_now):
-    month = TODAY.month - 1 + months_from_now
-    first_after = date(TODAY.year + (month + 1) // 12, (month + 1) % 12 + 1, 1)
+def end_of_month(today, months_from_now):
+    month = today.month - 1 + months_from_now
+    first_after = date(today.year + (month + 1) // 12, (month + 1) % 12 + 1, 1)
     return first_after - timedelta(days=1)
 
 
-def checkout(r):
-    ordered = ago(r, 3)
+def checkout(r, today):
+    ordered = ago(today, r, 3)
     day = ordered + timedelta(days=2)
     while day.weekday() > 4:
         day += timedelta(days=1)
     return [ordered.isoformat(), day.isoformat()]
 
 
-def delivery(r):
-    orders = [ago(r, 9) for _ in range(r.randint(1, 5))]
+def delivery(r, today):
+    orders = [ago(today, r, 9) for _ in range(r.randint(1, 5))]
     return [" ".join(d.isoformat() for d in orders), min(orders).isoformat()]
 
 
-def gift_cards(r):
-    expires = end_of_month(r.randint(-2, 10))  # a card runs to the end of a month
-    return [written(expires), TODAY.isoformat(), "accepted" if TODAY <= expires else "expired"]
+def gift_cards(r, today):
+    expires = end_of_month(today, r.randint(-2, 10))  # a card runs to the end of a month
+    return [written(expires), today.isoformat(), "accepted" if today <= expires else "expired"]
 
 
-def returns(r):
-    bought = ago(r, 45)
-    return [written(bought), TODAY.isoformat(), "allowed" if (TODAY - bought).days <= 28 else "refused"]
+def returns(r, today):
+    bought = ago(today, r, 45)
+    return [written(bought), today.isoformat(), "allowed" if (today - bought).days <= 28 else "refused"]
 
 
-def labels(r):
-    packed, keeps = ago(r, 2), r.choice([2, 3, 5, 7, 14])
+def labels(r, today):
+    packed, keeps = ago(today, r, 2), r.choice([2, 3, 5, 7, 14])
     return [packed.isoformat(), str(keeps), f"USE BY {(packed + timedelta(days=keeps)).isoformat()}"]
 
 
-def stock_count(r):
+def stock_count(r, today):
     expected = r.randint(4, 60)
     counted = expected + r.choice([0, 0, 0, 0, -1, -2, 1])
     difference = counted - expected
@@ -67,10 +68,22 @@ def stock_count(r):
 DAY = {"checkout": (checkout, 120), "delivery": (delivery, 40), "gift-cards": (gift_cards, 6),
        "returns": (returns, 30), "labels": (labels, 80), "stock-count": (stock_count, 20)}
 
+def lines(make, how_many, r, today):
+    return "".join("\t".join(make(r, today)) + "\n" for _ in range(how_many))
+
+
 if __name__ == "__main__":
-    folder = ENV / "requests" / TODAY.isoformat()
-    folder.mkdir(parents=True, exist_ok=True)
-    for service, (make, how_many) in DAY.items():
-        r = random.Random(service)
-        (folder / f"{service}.tsv").write_text("".join("\t".join(make(r)) + "\n" for _ in range(how_many)))
-        print(f"{service}: {how_many} requests")
+    for day in (MONDAY, MONDAY + timedelta(days=1)):
+        folder = ENV / "requests" / day.isoformat()
+        folder.mkdir(parents=True, exist_ok=True)
+        for service, (make, how_many) in DAY.items():
+            r = random.Random(service if day == MONDAY else f"{service} {day}")
+            (folder / f"{service}.tsv").write_text(lines(make, how_many, r, day))
+            print(f"{day} {service}: {how_many} requests")
+    # gift-cards gets six a day: what it was sent over the 17 days before the notice.
+    make, how_many = DAY["gift-cards"]
+    r = random.Random("gift-cards history")
+    (ENV / "requests" / "history").mkdir(parents=True, exist_ok=True)
+    (ENV / "requests" / "history" / "gift-cards.tsv").write_text(
+        "".join(lines(make, how_many, r, MONDAY - timedelta(days=ago_)) for ago_ in range(17, 0, -1)))
+    print(f"history gift-cards: {17 * how_many} requests")

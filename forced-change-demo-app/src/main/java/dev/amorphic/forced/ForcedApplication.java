@@ -1,6 +1,5 @@
 package dev.amorphic.forced;
 
-import dev.amorphic.builds.BuildLog;
 import java.io.IOException;
 import java.nio.file.Path;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,13 +14,18 @@ public class ForcedApplication {
         SpringApplication.run(ForcedApplication.class, args);
     }
 
-    /** Every service, built and loaded as the app starts, and each build recorded. */
+    /** Every service, built and loaded as the app starts. */
     @Bean
     Services services(@Value("${forced.env}") Path env, @Value("${forced.records}") Path records) throws IOException {
         Services services = Services.start(env, records.resolve("builds"));
-        var log = new BuildLog(records.resolve("builds.jsonl"));
-        services.all().forEach(service -> log.record(service.build()));
         return services;
+    }
+
+    /** Which builds there have been, what each has shown, and which of them serve. */
+    @Bean
+    Trials trials(@Value("${forced.env}") Path env, @Value("${forced.records}") Path records, Services services)
+            throws IOException {
+        return new Trials(env, records, services);
     }
 
     @Bean

@@ -1,0 +1,4 @@
+version: "1.0"
+faces: customers
+class: checkout.Checkout
+uses: [tidy-dates@1.5]
