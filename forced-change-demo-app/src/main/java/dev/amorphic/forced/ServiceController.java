@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -23,9 +24,32 @@ class ServiceController {
 
     private final Notices notices;
 
-    ServiceController(Services services, Notices notices) {
+    private final Trials trials;
+
+    ServiceController(Services services, Notices notices, Trials trials) {
         this.services = services;
         this.notices = notices;
+        this.trials = trials;
+    }
+
+    @PostMapping("/trials/{service}")
+    Trials.Trial patch(@PathVariable String service) throws IOException {
+        return trials.patch(service);
+    }
+
+    @GetMapping("/trials")
+    List<Trials.Trial> trials() throws IOException {
+        return trials.all();
+    }
+
+    @PostMapping("/trials/{service}/replay")
+    Trials.Trial replay(@PathVariable String service) throws IOException {
+        return trials.replay(service);
+    }
+
+    @PostMapping("/trials/{service}/take-over")
+    Trials.Decision takeOver(@PathVariable String service, @RequestParam String by) throws IOException {
+        return trials.takeOver(service, by);
     }
 
     @GetMapping("/builds")
@@ -49,8 +73,8 @@ class ServiceController {
     }
 
     @PostMapping("/days/{day}")
-    List<Services.Sent> day(@PathVariable LocalDate day) throws IOException {
-        return services.day(day);
+    Trials.Day day(@PathVariable LocalDate day) throws IOException {
+        return trials.day(day);
     }
 
     @PostMapping("/cases")

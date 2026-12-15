@@ -83,8 +83,64 @@ sent() {
 
 cmd_run() {
   cmd_up
-  say "Monday 1 March 2027: a day's requests"
-  sent "days/$TODAY"
+  local out day="${1:-$TODAY}"
+  out="$(ask -X POST "$APP_URL/days/$day")"
+  say "$(jq -rn --arg d "$day" "$DAYS"' "\($d | day): a day\u0027s requests"')"
+  jq '.sent' <<<"$out" | table
+  jq '.sent' <<<"$out" | wrong
+  jq -r '.compared[] | "  \(.service): the patched build was sent the same \(.compared) and answered \(.differ) differently" +
+    (if .counted then "." else ". This day was already counted." end),
+    (.differs[] | "    \(.request | join(", ")): serving says \(.wanted), patched says \(.got)")' <<<"$out"
+  jq -e '.sent | all(.[]; .wrong == [])' <<<"$out" >/dev/null
+}
+
+# Where patched builds stand, in words.
+standing() {
+  jq -r '.[] | .standing as $s | "  \(.service)",
+    "    build serving before   \(.serving)",
+    "    patched build          \(.patched)",
+    "    recorded cases         " + (if $s.cases == 0 then "not run" else "\($s.casesRight) of \($s.cases) right" end),
+    "    requests compared      \($s.compared) (\($s.needed) needed), \($s.differs | length) answered differently",
+    "    " + (if .took then "It has taken over."
+      elif $s.state == "EARNED" then "It has earned it, and may take over."
+      elif $s.state == "HELD" then "Held: it answered differently."
+      elif $s.state == "FAILED_CASES" then "Held: a recorded case is wrong."
+      elif (($s.needed - $s.compared) > .aDay * 2) and .recorded > 0
+        then "At \(.aDay) requests a day that is \((($s.needed - $s.compared) / .aDay) | ceil) more days. Replay the \(.recorded) recorded ones."
+      else "Not yet: it needs more requests compared." end)'
+}
+
+cmd_patch() {
+  [[ -n "${1:-}" ]] || die "which service? $DEMO_NAME patch checkout"
+  cmd_up
+  local out
+  out="$(ask -X POST "$APP_URL/trials/$1")"
+  say "A patched $1, changed by hand. The one serving goes on answering."
+  jq '[.]' <<<"$out" | standing
+}
+
+cmd_replay() {
+  [[ -n "${1:-}" ]] || die "which service? $DEMO_NAME replay gift-cards"
+  cmd_up
+  local out
+  out="$(ask -X POST "$APP_URL/trials/$1/replay")"
+  say "$1: its recorded requests, sent again to both builds"
+  jq '[.]' <<<"$out" | standing
+}
+
+cmd_evidence() {
+  cmd_up
+  local out
+  out="$(ask "$APP_URL/trials")"
+  say "Patched builds, and what each has shown"
+  if jq -e '. == []' <<<"$out" >/dev/null; then echo "  Nothing has been patched."; else standing <<<"$out"; fi
+}
+
+cmd_take_over() {
+  [[ -n "${1:-}" ]] || die "which service? $DEMO_NAME take-over checkout"
+  cmd_up
+  ask -X POST "$APP_URL/trials/$1/take-over?by=${DEMO_APPROVER:-you}" \
+    | jq -r '"  \(.service): the patched build \(.build[0:8]) now serves, approved by \(.by)."'
 }
 
 cmd_cases() {
@@ -128,9 +184,13 @@ cmd_notice() {
 
 usage() {
   cat <<EOF
-Patched by Friday: a shop's six small services. Built so far: the services, and what is inside them (slices 1 and 2).
+Patched by Friday: a shop's six small services. Built so far: the services, what is inside them, and patched builds earning their place (slices 1 to 3).
 
-  $DEMO_NAME run        send each service a day's requests
+  $DEMO_NAME run [day]  send each service a day's requests (2027-03-01, or 2027-03-02)
+  $DEMO_NAME patch X    try a patched build of a service beside the one serving (checkout, gift-cards)
+  $DEMO_NAME replay X   send a quiet service's recorded requests to both builds
+  $DEMO_NAME evidence   where each patched build stands
+  $DEMO_NAME take-over X  have a patched build serve, if it has earned it
   $DEMO_NAME notice     the notice arrives: which running builds contain the library
   $DEMO_NAME builds     what is running, and what is inside each build
   $DEMO_NAME cases      send each service its recorded cases
@@ -143,7 +203,11 @@ EOF
 need curl
 need jq
 case "${1:-help}" in
-  run) cmd_run ;;
+  run) cmd_run "${2:-}" ;;
+  patch) cmd_patch "${2:-}" ;;
+  replay) cmd_replay "${2:-}" ;;
+  evidence) cmd_evidence ;;
+  take-over) cmd_take_over "${2:-}" ;;
   cases) cmd_cases ;;
   notice) cmd_notice ;;
   builds) cmd_builds ;;
