@@ -22,3 +22,12 @@ tasks.withType<Test>().configureEach {
     inputs.files(fileTree(environment) { exclude(".run/**", "slice0/**") })
     systemProperty("forced.env", environment.absolutePath)
 }
+
+// Rewrites are run by OpenRewrite (Apache 2.0 licensed parts only: core, Java and YAML), shut in by Rewriting.
+val rewrite = "8.90.4"
+dependencies {
+    implementation("org.openrewrite:rewrite-core:$rewrite")
+    implementation("org.openrewrite:rewrite-java:$rewrite")
+    implementation("org.openrewrite:rewrite-java-21:$rewrite")
+    implementation("org.openrewrite:rewrite-yaml:$rewrite")
+}

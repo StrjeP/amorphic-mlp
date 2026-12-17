@@ -26,15 +26,33 @@ class ServiceController {
 
     private final Trials trials;
 
-    ServiceController(Services services, Notices notices, Trials trials) {
+    private final Patching patching;
+
+    ServiceController(Services services, Notices notices, Trials trials, Patching patching) {
         this.services = services;
         this.notices = notices;
         this.trials = trials;
+        this.patching = patching;
     }
 
-    @PostMapping("/trials/{service}")
-    Trials.Trial patch(@PathVariable String service) throws IOException {
-        return trials.patch(service);
+    @PostMapping("/rewrites")
+    Patching.Listed writeRewrite() throws IOException {
+        return patching.write();
+    }
+
+    @PostMapping("/rewrites/prove")
+    Patching.Listed proveRewrite() throws IOException {
+        return patching.prove();
+    }
+
+    @PostMapping("/rewrites/apply/{service}")
+    Patching.Listed applyRewrite(@PathVariable String service) throws IOException {
+        return patching.apply(service);
+    }
+
+    @GetMapping("/rewrites")
+    List<Patching.Listed> rewrites() throws IOException {
+        return patching.all();
     }
 
     @GetMapping("/trials")

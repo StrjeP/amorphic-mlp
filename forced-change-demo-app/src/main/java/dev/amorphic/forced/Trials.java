@@ -19,7 +19,8 @@ import java.util.Map;
 
 /**
  * Patched builds on trial. The build serving goes on answering while the patched one is sent the same requests, and a
- * person may have it take over once it has earned that. So far a patch is written by hand, in patched/SERVICE.
+ * person may have it take over once it has earned that. A patch is a rewrite applied to a service (Patching), kept in
+ * the run's records.
  */
 final class Trials {
 
@@ -65,7 +66,7 @@ final class Trials {
         restore();
     }
 
-    /** Builds the patched source, runs its recorded cases and puts it on trial. */
+    /** Builds the patched source (already written to the run's records), runs its recorded cases and puts it on trial. */
     synchronized Trial patch(String name) throws IOException {
         Held already = held.get(name);
         if (already != null) {
@@ -167,10 +168,10 @@ final class Trials {
     }
 
     private Services.Service build(String name) throws IOException {
-        Path source = env.resolve("patched").resolve(name);
+        Path source = records.resolve("patched").resolve(name);
         services.service(name);
         if (!Files.isDirectory(source)) {
-            throw new IllegalArgumentException("There is no patch for " + name);
+            throw new IllegalArgumentException("There is no patched source for " + name);
         }
         Services.Service patched = services.load(name, source, name + "-patched");
         builds.record(patched.build());

@@ -110,13 +110,43 @@ standing() {
       else "Not yet: it needs more requests compared." end)'
 }
 
-cmd_patch() {
-  [[ -n "${1:-}" ]] || die "which service? $DEMO_NAME patch checkout"
+# A rewrite, in words: who wrote it, what it cost, whether it is proved, and where it has been used.
+rewrite_words() {
+  jq -r '.[] | "  \(.address)",
+    "    reads code using       \(.from), writes code using \(.to)",
+    "    written by             \(.by), \(.tokens) tokens (once)",
+    "    state                  \(.state)" + (if .state == "proved" then " (\(.changed) examples changed as said, \(.left) left alone, and a second run found nothing to do)" else "" end),
+    (if (.uses | length) == 0 then "    used on                nothing yet" else
+      "    used on                \(.uses | map(.service) | join(", ")), 0 tokens each",
+      (.uses[] | "      \(.service): without a rewrite, the AI changing it cost " +
+        (if .directly == null then "(never recorded)" else "\(.directly) tokens" end))
+    end)'
+}
+
+cmd_rewrite() {
+  local what="${1:-list}" out
   cmd_up
-  local out
-  out="$(ask -X POST "$APP_URL/trials/$1")"
-  say "A patched $1, changed by hand. The one serving goes on answering."
-  jq '[.]' <<<"$out" | standing
+  case "$what" in
+    write)
+      out="$(ask -X POST "$APP_URL/rewrites")"
+      say "The rewrite the AI wrote, taken from its recording. The demo never calls a model."
+      jq '[.]' <<<"$out" | rewrite_words ;;
+    prove)
+      out="$(ask -X POST "$APP_URL/rewrites/prove")"
+      say "Proved against its examples, and one more it must leave alone"
+      jq '[.]' <<<"$out" | rewrite_words ;;
+    apply)
+      [[ -n "${2:-}" ]] || die "which service? $DEMO_NAME rewrite apply checkout"
+      out="$(ask -X POST "$APP_URL/rewrites/apply/$2")"
+      say "$2: the rewrite applied, with no AI. The patched build starts with no evidence; the one serving goes on answering."
+      jq '[.]' <<<"$out" | rewrite_words
+      ask "$APP_URL/trials" | jq --arg s "$2" '[.[] | select(.service == $s)]' | standing ;;
+    list)
+      out="$(ask "$APP_URL/rewrites")"
+      say "Rewrites"
+      if jq -e '. == []' <<<"$out" >/dev/null; then echo "  None yet."; else rewrite_words <<<"$out"; fi ;;
+    *) die "$DEMO_NAME rewrite write | prove | apply <service> | list" ;;
+  esac
 }
 
 cmd_replay() {
@@ -184,10 +214,13 @@ cmd_notice() {
 
 usage() {
   cat <<EOF
-Patched by Friday: a shop's six small services. Built so far: the services, what is inside them, and patched builds earning their place (slices 1 to 3).
+Patched by Friday: a shop's six small services. Built so far: the services, what is inside them, patched builds earning their place, and a rewrite written once and used again (slices 1 to 4).
 
   $DEMO_NAME run [day]  send each service a day's requests (2027-03-01, or 2027-03-02)
-  $DEMO_NAME patch X    try a patched build of a service beside the one serving (checkout, gift-cards)
+  $DEMO_NAME rewrite write          take the AI's recorded rewrite of the library into the log
+  $DEMO_NAME rewrite prove          prove it against its examples
+  $DEMO_NAME rewrite apply X        patch a service with it, no AI: the patched build goes on trial
+  $DEMO_NAME rewrite list           the rewrites, what they cost and where they were used
   $DEMO_NAME replay X   send a quiet service's recorded requests to both builds
   $DEMO_NAME evidence   where each patched build stands
   $DEMO_NAME take-over X  have a patched build serve, if it has earned it
@@ -204,7 +237,7 @@ need curl
 need jq
 case "${1:-help}" in
   run) cmd_run "${2:-}" ;;
-  patch) cmd_patch "${2:-}" ;;
+  rewrite) cmd_rewrite "${2:-}" "${3:-}" ;;
   replay) cmd_replay "${2:-}" ;;
   evidence) cmd_evidence ;;
   take-over) cmd_take_over "${2:-}" ;;
