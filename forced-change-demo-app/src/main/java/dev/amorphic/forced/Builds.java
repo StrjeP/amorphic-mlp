@@ -65,6 +65,12 @@ final class Builds {
         return build;
     }
 
+    /** The jar of a library, built if it hasn't been: name@version. */
+    Path library(String use) throws IOException {
+        add(use, new ArrayList<>());
+        return libraries.get(use);
+    }
+
     /** A loader that sees the build and the JDK, and nothing of the app or of any other build. */
     static ClassLoader load(List<Path> build) throws IOException {
         List<URL> urls = new ArrayList<>();

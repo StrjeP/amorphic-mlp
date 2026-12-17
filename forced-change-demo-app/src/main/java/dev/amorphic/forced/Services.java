@@ -93,6 +93,10 @@ final class Services {
         services.put(service.name(), service);
     }
 
+    Builds builds() {
+        return building;
+    }
+
     List<Service> all() {
         return List.copyOf(services.values());
     }
