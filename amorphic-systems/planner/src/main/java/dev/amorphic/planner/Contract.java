@@ -22,7 +22,8 @@ import java.util.TreeSet;
  *   <li>{@code requires}: each field of that request and the clause its value must satisfy. The caller (the planner)
  *       must not schedule the action unless every one holds.</li>
  *   <li>{@code ensures}: each field of the reply and the clause its value then satisfies. If one doesn't, the action
- *       is at fault.</li>
+ *       is at fault.
+ *       A transform whose reply is one thing, with no field to name it by, ensures {@link #WHOLE}: the reply itself.</li>
  *   <li>{@code kind}: a {@link Kind#CHECK check} passes its data through untouched or stops the run, so each field it
  *       ensures is the very dataset it was sent in the field of that name, now known to hold more: what it ensures
  *       is <em>found</em> on the data, not made so. An {@link Kind#UPDATE update} also passes the same dataset
@@ -37,6 +38,9 @@ import java.util.TreeSet;
  */
 public record Contract(Address request, Map<String, Clause> requires, Map<String, Clause> ensures, Kind kind,
         Map<String, Keep> keeps) {
+
+    /** The field that stands for a whole reply: a step that ensures it gives a dataset known by the step's name alone. */
+    public static final String WHOLE = "*";
 
     /** Whether an action confirms its data, changes it in place, or makes new data. */
     public enum Kind {
@@ -94,6 +98,10 @@ public record Contract(Address request, Map<String, Clause> requires, Map<String
         }
         requires = fields(requires, "requires");
         ensures = fields(ensures, "ensures");
+        if (requires.containsKey(WHOLE)) {
+            throw new IllegalArgumentException("requires: an action is sent its data field by field, so '" + WHOLE
+                    + "' can only be ensured");
+        }
         if (ensures.isEmpty()) {
             throw new IllegalArgumentException("a contract must ensure something");
         }

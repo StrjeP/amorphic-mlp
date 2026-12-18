@@ -11,6 +11,7 @@ import dev.amorphic.composer.Recipes;
 import dev.amorphic.envelope.InstanceRef;
 import dev.amorphic.expectation.Comparison;
 import dev.amorphic.expectation.EvalRunLog;
+import dev.amorphic.planner.Clause;
 import dev.amorphic.topology.TopologyLog;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,10 +36,11 @@ class AgentConfig {
 
     static final Address APP = Address.parse("pkg:support/agent-demo-app@0.1?lang=java");
 
-    /** Addresses are text in what the app answers. */
+    /** Addresses and clauses are text in what the app answers. */
     @Bean
     SimpleModule addresses() {
-        return new SimpleModule("addresses").addSerializer(Address.class, ToStringSerializer.instance);
+        return new SimpleModule("addresses").addSerializer(Address.class, ToStringSerializer.instance)
+                .addSerializer(Clause.class, ToStringSerializer.instance);
     }
 
     @Bean
@@ -148,9 +150,15 @@ class AgentConfig {
     }
 
     @Bean
-    Governor governor(FileCatalogue published, FileCatalogue workshop, Candidates candidates, Live live,
+    Wants wants(@Value("${agent.env}") Path env, FileCatalogue published, FileCatalogue workshop, Candidates candidates, Evals evals,
+            SupportSteps steps) {
+        return new Wants(env, published, workshop, candidates::serving, evals, steps.running(), candidates.evalSet());
+    }
+
+    @Bean
+    Governor governor(FileCatalogue published, FileCatalogue workshop, Candidates candidates, Live live, Wants wants,
             @Value("${agent.records}") Path records) {
-        return new Governor(published, workshop, candidates, live, records, Clock.systemUTC());
+        return new Governor(published, workshop, candidates, live, wants, records, Clock.systemUTC());
     }
 
     private static Composer composer(Recipes recipes, SupportSteps steps, ExecutorService background, Instance self,

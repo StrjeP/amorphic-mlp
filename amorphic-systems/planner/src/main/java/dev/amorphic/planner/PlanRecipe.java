@@ -87,7 +87,7 @@ public final class PlanRecipe {
         Datasets held = plan.held();
         List<Clause> outputs = new ArrayList<>();
         last.contract().ensures().keySet().forEach(field -> held.get(last.contract().passesThrough()
-                ? plan.with().get(lastIndex).get(field) : names.get(lastIndex) + "." + field).ifPresent(outputs::add));
+                ? plan.with().get(lastIndex).get(field) : Datasets.output(names.get(lastIndex), field)).ifPresent(outputs::add));
         Recipe.Result result = null;
         if (!Facts.of(outputs).unsatisfied(problem.want()).isEmpty()) {
             // Gathered instead: each want from the latest dataset holding it, named by its field.

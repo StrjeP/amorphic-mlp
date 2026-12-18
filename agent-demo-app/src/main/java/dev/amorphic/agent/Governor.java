@@ -26,7 +26,8 @@ import java.util.stream.Stream;
 /**
  * What the governor says of each version in the workshop, and the next move it proposes. A version that passes the gate on
  * the eval set is proposed for a trial beside what serves; one that then does as well on live tickets is proposed for
- * publishing; one on trial that turns out worse, for stopping. Nothing moves until a person approves, and each approval is
+ * publishing; one on trial that turns out worse, for stopping. It also proposes what the outcome should ask for that it
+ * doesn't, and a step to meet it where there is none ({@link Wants}). Nothing moves until a person approves, and each approval is
  * recorded with the evidence it rested on.
  */
 public final class Governor {
@@ -37,10 +38,14 @@ public final class Governor {
     /** How far a version has come. */
     public enum Stage { PRIVATE, ON_TRIAL, PUBLISHED, WITHDRAWN }
 
-    public enum Move { TRY, PUBLISH, STOP }
+    public enum Move { TRY, PUBLISH, STOP, WANT, DEMAND }
 
-    /** @param evidence what it rests on, in words, naming the instances and tickets */
-    public record Proposal(String id, Move move, Address candidate, String what, List<String> evidence) {}
+    /**
+     * @param candidate the version it is about; for a want, the outcome
+     * @param evidence  what it rests on, in words, naming the instances and tickets
+     * @param owner     who must approve it, or null when it needs no one in particular
+     */
+    public record Proposal(String id, Move move, Address candidate, String what, List<String> evidence, String owner) {}
 
     /**
      * @param judged   how it does on the eval set, or null once it is published or withdrawn
@@ -51,29 +56,35 @@ public final class Governor {
     public record Finding(Address candidate, Stage stage, Candidates.Judged judged, Live.Trial trial, List<String> reasons,
             Proposal proposal) {}
 
-    /** @param changes what was added to which catalogue */
+    /**
+     * @param changes what was added to which catalogue
+     * @param as      whose approval it was, where it needed an owner's, or null
+     */
     public record Decision(Instant at, String by, String proposal, Move move, String candidate, String what,
-            List<String> evidence, List<String> changes) {}
+            List<String> evidence, List<String> changes, String as) {}
 
     private final FileCatalogue published;
     private final FileCatalogue workshop;
     private final Candidates candidates;
     private final Live live;
+    private final Wants wants;
     private final Lines<Decision> decisions;
     private final Clock clock;
 
-    public Governor(FileCatalogue published, FileCatalogue workshop, Candidates candidates, Live live, Path records, Clock clock) {
+    public Governor(FileCatalogue published, FileCatalogue workshop, Candidates candidates, Live live, Wants wants,
+            Path records, Clock clock) {
         this.published = published;
         this.workshop = workshop;
         this.candidates = candidates;
         this.live = live;
+        this.wants = wants;
         this.decisions = new Lines<>(records.resolve("decisions.jsonl"), Decision.class);
         this.clock = clock;
     }
 
-    /** Every version in the workshop, in the order they were added. */
+    /** Every version in the workshop that somebody has built, in the order they were added. */
     public synchronized List<Finding> look() {
-        List<Catalogue.Version> versions = versions(workshop.current()).toList();
+        List<Catalogue.Version> versions = versions(workshop.current()).filter(v -> !v.isPlanned()).toList();
         Optional<Address> onTrial = versions.stream().filter(v -> stage(v) == Stage.ON_TRIAL)
                 .map(Catalogue.Version::address).findFirst();
         return versions.stream().map(v -> find(v, onTrial)).toList();
@@ -129,7 +140,7 @@ public final class Governor {
 
     private static Proposal proposal(Move move, Address candidate, String what, List<String> evidence) {
         return new Proposal(move.name().toLowerCase() + "-" + candidate.name() + "-" + candidate.version().orElseThrow(),
-                move, candidate, what, List.copyOf(evidence));
+                move, candidate, what, List.copyOf(evidence), null);
     }
 
     /** The recipe in the workshop that tries {@code candidate}. */
@@ -146,17 +157,25 @@ public final class Governor {
     /**
      * Makes the move {@code id} proposes, if it is still proposed: the evidence is looked at again first.
      *
-     * @throws IllegalArgumentException if it isn't proposed now
+     * @param as whose approval it is, or null; a proposal about what someone owns needs theirs
+     * @throws IllegalArgumentException if it isn't proposed now, or is for someone else to approve
      */
-    public synchronized Decision approve(String id, String by) {
-        Proposal p = look().stream().map(Finding::proposal).filter(x -> x != null && x.id().equals(id)).findFirst()
+    public synchronized Decision approve(String id, String by, String as) {
+        Proposal p = Stream.concat(wants.look().stream().map(Wants.Want::proposal), look().stream().map(Finding::proposal))
+                .filter(x -> x != null && x.id().equals(id)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("nothing called " + id + " is proposed now"));
+        if (p.owner() != null && !p.owner().equals(as)) {
+            throw new IllegalArgumentException(id + " is for " + p.owner() + " to approve, since they own the rules it would"
+                    + " follow" + (as == null ? "" : "; not " + as));
+        }
         List<String> changes = switch (p.move()) {
             case TRY -> beginTrial(p, by);
             case PUBLISH -> publish(p, by);
             case STOP -> stop(p, by);
+            case WANT -> List.of(add(published, p.candidate(), wants.withWant(p.id()), "A new want.", by));
+            case DEMAND -> demand(p, by + " for " + as);
         };
-        Decision d = new Decision(clock.instant(), by, p.id(), p.move(), p.candidate().toString(), p.what(), p.evidence(), changes);
+        Decision d = new Decision(clock.instant(), by, p.id(), p.move(), p.candidate().toString(), p.what(), p.evidence(), changes, p.owner());
         decisions.add(d);
         return d;
     }
@@ -188,9 +207,26 @@ public final class Governor {
         version.remove("visibility");
         Map<String, JsonNode> outcome = aspects(workshop, recipe);
         outcome.remove("visibility");
+        // A want approved while it was on trial is wanted of it too.
+        JsonNode wanted = aspects(published, candidates.serving().address()).get("wants");
+        if (wanted != null) {
+            outcome.put("wants", wanted);
+        }
         // The version first: a recipe naming one the catalogue doesn't hold would stop every ticket.
         return List.of(add(published, p.candidate(), version, "Published after its trial.", by),
                 add(published, recipe, outcome, "Published after its trial, with " + p.candidate() + ".", by));
+    }
+
+    /** A version in the workshop that nobody has built yet: what it must do, and why it is asked for. */
+    private List<String> demand(Proposal p, String by) {
+        Wants.Asked asked = wants.asked(p.id());
+        Address capability = Address.of(p.candidate().kind(), p.candidate().name());
+        List<String> changes = new ArrayList<>();
+        if (workshop.current().entries().stream().noneMatch(e -> e.address().equals(capability))) {
+            changes.add(add(workshop, capability, asked.capability(), "Asked for.", by));
+        }
+        changes.add(add(workshop, p.candidate(), asked.version(), "Asked for: nobody has built it yet.", by));
+        return changes;
     }
 
     private List<String> stop(Proposal p, String by) {

@@ -155,3 +155,24 @@ changes:
       about: { schema: pkg:schema/catalogue-location-about@1.0 }
       lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
       storage: { schema: pkg:schema/catalogue-storage@1.0 }
+  # An outcome says what its result must satisfy, whichever recipe gives it (agent demo, slice 4): a want added here can
+  # leave the recipe that serves short of it.
+  - entry: pkg:schema/catalogue-wants@1.0
+    content: { file: schemas/catalogue-wants-1.0.json }
+  - entry: pkg:definition/outcome@1.6
+    aspects:
+      about: { schema: pkg:schema/catalogue-outcome-about@1.0 }
+      recipe: { schema: pkg:schema/catalogue-recipe@1.0 }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      plan: { schema: pkg:schema/catalogue-plan@1.0 }
+      expectation: { schema: pkg:schema/catalogue-expectation@1.0 }
+      delivers: { schema: pkg:schema/catalogue-delivers@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      differs: { schema: pkg:schema/catalogue-differs@1.0 }
+      reads: { schema: pkg:schema/catalogue-reads@1.0 }
+      wants: { schema: pkg:schema/catalogue-wants@1.0 }
+  # A demand is a version nobody has built, with why it is asked for beside its contract (agent demo, slice 4). Only the
+  # schema is here: a catalogue that raises demands names the aspect in a version definition of its own, as one that
+  # wants costs does, since catalogues already have definitions of their own at 1.1.
+  - entry: pkg:schema/catalogue-demand@1.0
+    content: { file: schemas/catalogue-demand-1.0.json }

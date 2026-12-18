@@ -54,7 +54,7 @@ a new safeguard the pipeline never had, found in the catalogue or, where none ex
 order by a coding agent. It runs on recorded responses, so nobody spends tokens. Read
 [how the judging works](docs/articles/judging-the-answer.md). Its plan is
 [docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md). So far, `./agent-demo run` answers a ticket,
-`./agent-demo evals` scores the pipeline as it is, and `./agent-demo candidates` judges the new prompts ([README](agent-demo-env/README.md)).
+`./agent-demo evals` scores the pipeline as it is, and `./agent-demo candidates` judges the new prompts, and `./agent-demo wants` shows a step the pipeline turns out to need ([README](agent-demo-env/README.md)).
 
 **Making room: the system sees a shortage coming.** A nightly report runs on a disk that slowly fills. The system names
 the night it runs out, three weeks ahead, and makes room with the cheapest thing the data's own specification allows:

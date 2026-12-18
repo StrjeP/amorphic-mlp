@@ -268,17 +268,69 @@ cmd_live() {
   jq -r '.notRecorded | select(length > 0) | "The model hasn'\''t been recorded answering \(length) of them yet, so they are left out."' <<<"$out"
 }
 
-# Approves what the governor proposes.
+# What the outcome should ask for that the pipeline doesn't do, and what the governor proposes about it.
+cmd_wants() {
+  need jq
+  local out n i one state
+  app_up || cmd_up
+  out="$(ask "$APP_URL/wants")"
+  n="$(jq 'length' <<<"$out")"
+  [[ "$n" -gt 0 ]] || { echo "The mistakes call for nothing new."; return; }
+  for ((i = 0; i < n; i++)); do
+    one="$(jq ".[$i]" <<<"$out")"
+    state="$(jq -r '.state' <<<"$one")"
+    say "The mistakes behind it"
+    jq -r '"\(.mistakes | length) of \(.cases) tickets. \(.why)"' <<<"$one"
+    echo
+    jq -r "$JQ_WORDS"'(["kind of ticket", "how many", "for example", "the shop said", "the rules say"] | @tsv),
+      (.mistakes | group_by(.slice) | sort_by(-length) | .[] | [.[0].slice, length, .[0].ticket, .[0].decision, right(.[0].right)] | @tsv)' \
+      <<<"$one" | column -t -s $'\t' | sed 's/^/  /'
+    case "$state" in
+      PROPOSED)
+        say "The governor proposes"
+        echo "From now on, every reply must be $(jq -r '.name' <<<"$one")."
+        echo "Customers see no change yet: this says what the pipeline has to do, and nothing does it today."
+        ;;
+      UNMET | DEMANDED)
+        say "Does the pipeline do this?"
+        echo "You asked for every reply to be $(jq -r '.name' <<<"$one"). Today's recipe doesn't do that."
+        jq -e '.demand != null' <<<"$one" >/dev/null || { echo "Something in the catalogue could, but no recipe uses it yet."; continue; }
+        echo "The planner looked for another recipe, and nothing in the catalogue can do it."
+        if [[ "$state" == UNMET ]]; then say "So a new step is needed"; else say "Asked for, and not built yet"; fi
+        jq -r 'def plain: {"support-reply": "the reply and its decision", ticket: "the ticket and the order", facts: "the facts taken from it",
+            clause: "the clause that applies"}[.] // .;
+          "  step        \(.demand.specification)",
+          "  sits after  \(.demand.after // "the ticket" | capture("^pkg:[^/]+/(?<n>[^@]+)") | .n)",
+          "  is sent     " + ([.demand.contract.requires | keys_unsorted[] | plain] | join(", ")),
+          "  gives back  the same reply, now known to be \(.name); or it stops it",
+          "  rules of    \(.owner)"' <<<"$one"
+        ;;
+      MET) say "The pipeline does this now"; continue ;;
+    esac
+    jq -r --arg demo "$DEMO_NAME" '.proposal // empty | "\nTo approve it" + (if .owner then ", for \(.owner), who own the rules" else "" end)
+      + ": \($demo) approve \(.id)" + (if .owner then " --as \(.owner)" else "" end)' <<<"$one"
+  done
+}
+
+# Approves what the governor proposes, for whoever owns it where that matters.
 cmd_approve() {
   need jq
-  local id="${1:-}" out
-  [[ -n "$id" ]] || die "say which proposal; $DEMO_NAME candidates shows them"
+  local id="" as="" out
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --as) [[ -n "${2:-}" ]] || die "say who approves it: --as finance"; as="$2"; shift 2 ;;
+      *) id="$1"; shift ;;
+    esac
+  done
+  [[ -n "$id" ]] || die "say which proposal; $DEMO_NAME candidates and $DEMO_NAME wants show them"
   app_up || cmd_up
-  out="$(ask -X POST "$APP_URL/proposals/$id/approve?by=$(jq -rn --arg a "$APPROVER" '$a | @uri')")"
-  say "Approved by $(jq -r '.by' <<<"$out"): $id"
+  out="$(ask -X POST "$APP_URL/proposals/$id/approve?by=$(jq -rn --arg a "$APPROVER" '$a | @uri')${as:+&as=$(jq -rn --arg a "$as" '$a | @uri')}")"
+  say "Approved by $(jq -r '.by + (if .as then " for \(.as)" else "" end)' <<<"$out"): $id"
   jq -r '"Added to the catalogues:", (.changes[] | "  " + .)' <<<"$out"
   case "$id" in
     try-*) echo; echo "Next, live tickets for both to answer: $DEMO_NAME live" ;;
+    want-*) echo; echo "Next, whether anything can do it: $DEMO_NAME wants" ;;
+    build-*) echo; echo "Next, someone has to build it. Until then, customers are answered as before." ;;
   esac
 }
 
@@ -289,7 +341,7 @@ cmd_decisions() {
   app_up || cmd_up
   out="$(ask "$APP_URL/decisions")"
   [[ "$(jq 'length' <<<"$out")" -gt 0 ]] || { echo "Nothing has been approved yet."; return; }
-  jq -r '.[] | "\(.at[0:16] | sub("T"; " "))  \(.by) approved \(.proposal)", "  \(.what)", (.evidence[] | "  " + .)' <<<"$out" | fold -s -w 110
+  jq -r '.[] | "\(.at[0:16] | sub("T"; " "))  \(.by)\(if .as then " for \(.as)" else "" end) approved \(.proposal)", "  \(.what)", (.evidence[] | "  " + .)' <<<"$out" | fold -s -w 110
 }
 
 # Stops the app this run started, and removes what it wrote.
@@ -330,7 +382,9 @@ its customers are invented. The model's answers are real, and were recorded: no 
   live                  answer the live tickets, with any version on trial answering beside the one that serves
   live <ticket>         the two answers to one live ticket, with what is needed to choose between them
   live <ticket> <word>  say which is right: new, old, both or neither
-  approve <proposal>    approve what the governor proposes (DEMO_APPROVER says who; default you)
+  wants                 what the mistakes show the pipeline should do and doesn't, and what would have to be built
+  approve <proposal> [--as <owner>]
+                        approve what the governor proposes (DEMO_APPROVER says who; default you); some are for an owner
   decisions             what has been approved, and the evidence it rested on
   judge                 how far the judge of replies agrees with a person, and where they differ
   mark [--again]        check replies by hand, on a page with one small question at a time; the judge is scored against your marks
@@ -347,6 +401,7 @@ case "$cmd" in
   evals) cmd_evals "$@" ;;
   candidates) cmd_candidates ;;
   live)  cmd_live "$@" ;;
+  wants) cmd_wants ;;
   approve) cmd_approve "$@" ;;
   decisions) cmd_decisions ;;
   judge) cmd_judge ;;

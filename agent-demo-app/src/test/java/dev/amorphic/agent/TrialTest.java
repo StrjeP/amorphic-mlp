@@ -48,7 +48,7 @@ class TrialTest {
     private final List<AutoCloseable> open = new ArrayList<>();
 
     /** The app's parts, put together as it does. */
-    record App(Governor governor, Live live, Support support, Tickets tickets, FileCatalogue published, FileCatalogue workshop) {}
+    record App(Governor governor, Wants wants, Live live, Support support, Tickets tickets, FileCatalogue published, FileCatalogue workshop) {}
 
     @BeforeEach
     void environment() throws IOException {
@@ -94,7 +94,8 @@ class TrialTest {
         Judge judge = config.judge(published, steps, tickets, runs, env);
         Candidates candidates = config.candidates(published, tickets, evals, steps, background, self, judge, runs);
         Live live = config.live(env, support, recipes, steps, judge, records);
-        return new App(config.governor(published, workshop, candidates, live, records), live, support, tickets, published, workshop);
+        Wants wants = config.wants(env, published, workshop, candidates, evals, steps);
+        return new App(config.governor(published, workshop, candidates, live, wants, records), wants, live, support, tickets, published, workshop);
     }
 
     @AfterEach
@@ -123,7 +124,7 @@ class TrialTest {
         assertThat(ready.proposal().id()).isEqualTo(TRY);
         assertThat(ready.proposal().evidence()).singleElement().asString().contains("281 of the 281", "gains 1 and loses 0");
 
-        app.governor().approve(TRY, "you");
+        app.governor().approve(TRY, "you", null);
         assertThat(look(app).stage()).isEqualTo(Stage.ON_TRIAL);
         assertThat(look(app).proposal()).isNull();
         assertThat(look(app).reasons()).contains("0 of the 20 live tickets a trial needs have been answered by both");
@@ -147,9 +148,9 @@ class TrialTest {
         App again = start();
         again.live().read("L-008", Better.NEW, "you");
         assertThat(look(again).proposal().id()).isEqualTo(PUBLISH);
-        assertThatThrownBy(() -> again.governor().approve(STOP, "you")).hasMessageContaining("nothing called " + STOP);
+        assertThatThrownBy(() -> again.governor().approve(STOP, "you", null)).hasMessageContaining("nothing called " + STOP);
 
-        again.governor().approve(PUBLISH, "you");
+        again.governor().approve(PUBLISH, "you", null);
         assertThat(look(again).stage()).isEqualTo(Stage.PUBLISHED);
         Ticket fixed = again.tickets().ticket(FIXED).orElseThrow();
         Support.Both both = again.support().both(fixed, 1);
@@ -166,11 +167,11 @@ class TrialTest {
     @Test
     void aTrialAPersonCallsWorseIsStoppedAndItsVersionWithdrawn() throws IOException {
         App app = start();
-        app.governor().approve(TRY, "you");
+        app.governor().approve(TRY, "you", null);
         app.live().arrive();
         app.live().read("L-002", Better.OLD, "you");
 
-        app.governor().approve(STOP, "you");
+        app.governor().approve(STOP, "you", null);
 
         assertThat(look(app).stage()).isEqualTo(Stage.WITHDRAWN);
         assertThat(look(app).reasons()).singleElement().asString().contains("today's answer is right on 1 (L-002)");
@@ -182,7 +183,7 @@ class TrialTest {
         App app = start();
         app.live().arrive();
         assertThatThrownBy(() -> app.live().read("L-001", Better.NEW, "you")).hasMessageContaining("aren't two answers");
-        app.governor().approve(TRY, "you");
+        app.governor().approve(TRY, "you", null);
         app.live().arrive();
         assertThatThrownBy(() -> app.live().read("L-001", Better.NEW, "you")).hasMessageContaining("the same way");
         assertThat(Set.of(app.live().answers("L-001").orElseThrow().beside().decision())).containsExactly("answer");

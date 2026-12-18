@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-demand@1.0",
+  "title": "Why a version nobody has built is asked for: the outcome it is for, the clause nothing ensures, the step it would follow, who owns what it encodes, the eval set it must pass and the cases that called for it",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["outcome", "meets", "owner"],
+  "properties": {
+    "outcome": { "type": "string", "pattern": "^pkg:outcome/" },
+    "meets": { "type": "string", "pattern": "^pkg:schema/[^@ ]+@[0-9.]+ is .+$" },
+    "after": { "type": "string", "pattern": "^pkg:" },
+    "owner": { "type": "string", "minLength": 1 },
+    "evals": { "type": "string", "pattern": "^pkg:evals/" },
+    "cases": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+  }
+}

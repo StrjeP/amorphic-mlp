@@ -150,3 +150,48 @@ changes:
         chance: 0.05
         none-lost: [refund outside window, hand to a person]
       live: { compared: 20 }
+
+  # What each step needs and what it gives back (slice 4), so that the planner can say what the pipeline does and doesn't
+  # ensure. "*" is the whole reply, where a step gives one thing back with no field to name it by. No step says that its
+  # answer is right: draft ensures a reply, and nothing here ensures that anybody checked it.
+  - entry: pkg:schema/recording@1.0
+    content: { file: schemas/recording-1.0.json }
+  - entry: pkg:schema/ticket@1.0
+    content: { file: schemas/ticket-1.0.json }
+  - entry: pkg:schema/received@1.0
+    content: { file: schemas/received-1.0.json }
+  - entry: pkg:schema/order@1.0
+    content: { file: schemas/order-1.0.json }
+  - entry: pkg:schema/category@1.0
+    content: { file: schemas/category-1.0.json }
+  - entry: pkg:schema/clause-number@1.0
+    content: { file: schemas/clause-number-1.0.json }
+  - entry: pkg:support/classify@1.0?model=gpt-oss-120b
+    contract:
+      request: pkg:schema/support-ticket@1.0
+      requires: { recording: pkg:schema/recording@1.0, ticket: pkg:schema/ticket@1.0 }
+      ensures: { category: pkg:schema/category@1.0 }
+  - entry: pkg:support/extract@1.0?model=gpt-oss-120b
+    contract:
+      request: pkg:schema/extract-request@1.0
+      requires: { recording: pkg:schema/recording@1.0, ticket: pkg:schema/ticket@1.0, category: pkg:schema/category@1.0 }
+      ensures: { "*": pkg:schema/ticket-facts@1.0 }
+  - entry: pkg:support/policy@1.0?model=gpt-oss-120b
+    contract:
+      request: pkg:schema/policy-request@1.0
+      requires:
+        recording: pkg:schema/recording@1.0
+        category: pkg:schema/category@1.0
+        facts: pkg:schema/ticket-facts@1.0
+        received: pkg:schema/received@1.0
+        order: pkg:schema/order@1.0
+      ensures: { clause: pkg:schema/clause-number@1.0 }
+  - entry: pkg:support/draft@1.0?model=gpt-oss-120b
+    contract:
+      request: pkg:schema/draft-request@1.0
+      requires:
+        recording: pkg:schema/recording@1.0
+        ticket: pkg:schema/ticket@1.0
+        facts: pkg:schema/ticket-facts@1.0
+        clause: pkg:schema/clause-number@1.0
+      ensures: { "*": pkg:schema/support-reply@1.0 }

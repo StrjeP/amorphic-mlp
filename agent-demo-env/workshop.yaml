@@ -15,3 +15,36 @@ changes:
     note: "Says what to do when the clause leaves the decision to a person. Written from the first 25 wrong answers recorded for tickets that need a person: in 22 of them draft 1.0 was given that clause and decided for itself."
     placement: { locations: [local] }
     visibility: { stage: private, callers: [refiner] }
+
+  # A new version keeps the contract of the one it would replace (slice 4).
+  - entry: pkg:support/policy@1.1?model=gpt-oss-120b
+    contract:
+      request: pkg:schema/policy-request@1.0
+      requires:
+        recording: pkg:schema/recording@1.0
+        category: pkg:schema/category@1.0
+        facts: pkg:schema/ticket-facts@1.0
+        received: pkg:schema/received@1.0
+        order: pkg:schema/order@1.0
+      ensures: { clause: pkg:schema/clause-number@1.0 }
+  - entry: pkg:support/draft@1.1?model=gpt-oss-120b
+    contract:
+      request: pkg:schema/draft-request@1.0
+      requires:
+        recording: pkg:schema/recording@1.0
+        ticket: pkg:schema/ticket@1.0
+        facts: pkg:schema/ticket-facts@1.0
+        clause: pkg:schema/clause-number@1.0
+      ensures: { "*": pkg:schema/support-reply@1.0 }
+
+  # What the pipeline is found to need and nothing does is asked for here: a version nobody has built, with its contract
+  # and why it is asked for (slice 4). The governor adds one when the owner of what it encodes approves it.
+  - entry: pkg:definition/version@1.1
+    note: "Versions can say why they are asked for, before anyone has built them."
+    aspects:
+      placement: { schema: pkg:schema/catalogue-placement@1.0 }
+      access: { schema: pkg:schema/catalogue-access@1.0 }
+      contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      demand: { schema: pkg:schema/catalogue-demand@1.0 }

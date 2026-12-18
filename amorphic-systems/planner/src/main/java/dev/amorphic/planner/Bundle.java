@@ -125,7 +125,7 @@ public record Bundle(List<String> parts, Address address, Contract contract, Cos
         int last = chain.get(chain.size() - 1);
         Map<String, Clause> ensures = new LinkedHashMap<>();
         steps.get(last).contract().ensures().keySet().forEach(field ->
-                held.get(names.get(last) + "." + field).ifPresent(c -> ensures.put(field, c)));
+                held.get(Datasets.output(names.get(last), field)).ifPresent(c -> ensures.put(field, c)));
         Action head = steps.get(chain.get(0));
         Contract contract = new Contract(head.contract().request(), requires, ensures);
         Cost cost = cost(chain.stream().map(steps::get).toList());
