@@ -1,113 +1,108 @@
-# Judging the Answer: How Evidence Works When the Steps Are Prompts
+# Judging the Answer: What the Agent Demo Shows
 
-*The demo behind this article is still being built. The examples and figures here are real recorded answers, gathered between 12 and 14 December 2026 for two of the six kinds of ticket, and the rest are still to come.*
+![Four demos, each building on the others](images/pipeline/series-judging.svg)
 
-The first two demos rest on an exact comparison. In [Moving the work](what-this-demo-shows.md), a new version of a pricing step is proved by giving the same price, to the penny, as the one it would replace. In [Reshaping the pipeline](reshaping-the-pipeline.md), two reports match when they have the same hash. Both can ask a simple question: are these the same?
+**TL;DR**
 
-This demo takes the same moves to a pipeline whose steps are prompts on a language model. Two good replies to a customer are rarely the same text, and the same prompt can answer the same customer differently on two occasions. The question has to change before any of the moves can work.
+- **Two good replies are rarely the same text**, so when the steps are prompts on a language model, the decision is compared exactly and the wording is judged apart.
+- **A better score can hide harm.** Each change is judged customer by customer: who was answered correctly before and would not be now?
+- **Tests are not enough on their own.** A new prompt gained 22 customers and lost none in 275 tests, and on a live ticket it would then have promised a £645 refund that a person should decide.
+- **A mistake becomes a test.** That ticket led to six new tests, and they now stop the same prompt before any customer is involved.
+
+The first two demos ask a simple question of a new version: is its answer the same? [Moving the work](what-this-demo-shows.md) compares prices to the penny, and [Reshaping the pipeline](reshaping-the-pipeline.md) compares reports by their hash. This demo makes the same moves (try it, compare it, publish it or withdraw it) where that question no longer works.
+
+It is still being built, and what follows is the first act. From the top of the repository, `./agent-demo evals` scores the pipeline and `./agent-demo candidates` judges the new prompts (Java 21, curl and jq). The shop and its customers are invented. The answers are real, recorded from an open model, so running the demo calls no model and costs nothing.
 
 ## You have just taken charge
 
-Hearth & Hollow is an online homeware shop (invented, as are its customers). When a customer writes in, four steps run, each of them a prompt:
+Hearth & Hollow sells homeware online. When a customer writes in, four prompts run one after another:
 
 | Step | What it does |
 |---|---|
 | **classify** | says what the ticket is about |
-| **extract** | takes out the facts: the order, the items, what the customer wants |
-| **policy** | finds the clause of the returns policy that decides the request |
+| **extract** | takes out the facts |
+| **policy** | finds the clause of the returns policy that applies |
 | **draft** | makes the decision and writes the reply |
 
-You have inherited this pipeline along with a worry. Some customers have been promised refunds they were not entitled to, and nobody can say how many, why, or whether the last change to a prompt helped.
+Some customers have been promised refunds they were not owed. Nobody can say how many, or why, or whether the last change to a prompt helped.
 
 You want three things: no customer given a wrong answer, shown by evidence; less to pay for each ticket; and changes that earn their place before they reach anyone.
 
-## Splitting the answer in two
-
-Comparing whole replies as text would tell you very little. The draft step is therefore asked for three things separately: the decision (refund, partial refund, replace, refuse, answer, or hand to a person), the number of the policy clause it rests on, and the reply itself.
-
-The decision and the clause can be compared exactly, because there are only so many of each. The reply is prose and needs a judgement, which comes later in the demo. A surprising amount can be learnt from the first two alone.
-
 ## Finding out how bad it is
 
-The shop has a set of 275 tickets whose right answers are known, worked out from the policy by hand. They are grouped by kind, such as refunds asked for in time, refunds asked for too late, and tickets that need a person. Putting them through the pipeline gives a score for each kind, so that a problem with one kind of customer cannot hide behind a good average.
+The shop has 281 test tickets whose right answers were worked out from the policy. The decision (refund, refuse, pass to a person and so on) and the clause it rests on can be compared exactly, so each ticket is right or wrong. They are scored by kind, so that a problem with one kind of customer cannot hide behind a good average.
 
-The first kind to be recorded was refunds asked for too late (or on items that cannot be returned), where the right answer is to refuse. Of those 45 customers:
+![Today's pipeline: good on most kinds of ticket, poor on two](images/judging/scores.svg)
 
-- 17 were answered correctly
-- 27 were answered wrongly: 10 were promised money they were not owed, 1 was promised a replacement, 5 were passed to a person for no reason, and most of the others were refused without the shop naming the rule it relied on
-- 1 was answered differently on different occasions
-
-One of them wanted to return a steamer basket, and wrote that this was day 29, so it should count as in time. The basket had been bought in a sale, and sale items can only be returned within 14 days. The reply was friendly, well written and wrong: it said that a full refund had already been processed. Reading that reply on its own, it would be easy to approve.
+Of the 45 customers who asked too late, 11 were promised money or a replacement they were not owed.
 
 ## Finding out why
 
-Each step's answer is recorded along with the exact prompt that gave it, so a wrong reply can be traced back to the step where it went wrong.
+Every step's answer is recorded, so a wrong reply can be traced back to where it went wrong.
 
-All 27 wrong answers pass through the same point. The policy step was asked which clause applied, and it answered that none did. Its prompt never says what to do when a return comes too late, and the model seems to have read "the customer does not qualify under this clause" as "this clause does not apply". The draft step was then left without a rule to follow, and it improvised. Whenever the policy step did name the right clause, the decision was right.
+![One wrong reply, traced back to the step that caused it](images/judging/traced.svg)
 
-The obvious place to look is the reply, since that is what the customer sees, but the prompt that needs attention is one step earlier.
+All 27 wrong answers to late refunds pass through the same point: the policy step said that no clause applied. Its prompt never says what to do when a return comes too late, so the draft step was left without a rule, and it improvised. The customer sees the reply, but the prompt that needs attention is one step earlier.
 
 ## Lost and gained
 
-A new policy prompt has been written, and the difficult question is whether it is better. Fixing one kind of ticket can easily break another. A prompt that has learnt to be strict about late returns may also start refusing customers who are owed a partial refund.
+A new policy prompt was written to fix this. Comparing two scores would not show whether it is safe, as a better total can hide harm to particular people. Both versions answer the same tickets instead, and the demo counts the customers whose answer changed:
 
-Comparing two scores is not enough, because a better total can hide harm to particular people. Both versions are put through the same tickets instead, and the demo counts the customers whose answer changed:
+- **gained:** wrong today, and right with the new version
+- **lost:** right today, and wrong with the new version
 
-- **lost:** answered correctly today, and wrongly by the new version
-- **gained:** answered wrongly today, and correctly by the new version
+![The new policy prompt on late refunds, customer by customer](images/judging/lost-and-gained.svg)
 
-Tickets that both versions get right, or both get wrong, say nothing about which is better, so they are left out. Tickets a version answers differently on different occasions are set aside and reported, as they could fall on either side by luck.
+The smaller model shows why this matters. With today's prompts it scores better than the larger one on these same tickets, 22 right against 17, but it gains 10 customers and loses 5.
 
-The new prompt has now been tried on all 45 of the late refunds, and it answers 40 of them correctly, against 17 today. It gains 22 customers and loses none, and 1 is set aside as unsteady. All 11 customers whose tickets were decided as a refund or a replacement they were not owed are now refused, as the policy says they should be.
+## How much harm is too much?
 
-Five are still answered wrongly, as they are today. Three are refused, as they should be, with the wrong clause named or none at all. The other two went wrong before the policy step was reached: the classify step took a request for money back to be a question about delivery, and the policy step, told the same, found no clause to apply. One of those two customers is still told that a hall table can be returned for a full refund, a month after it arrived.
+Language models are not perfectly steady, so one or two lost customers may mean very little. There are two rules, kept in the catalogue:
 
-That left the worry about partial refunds. The shop gives back 80% on an item that has been opened, and a prompt that had become too strict might have refused those customers altogether. It has now been tried on all 30 of them, and it chose the same clause as the published prompt every time, so nobody is lost and nobody is gained. On the two kinds recorded so far, the new prompt is better for 22 customers and worse for none.
+- **Where the harm is serious, none may be lost.** This covers refunds asked for too late, and tickets that a person must decide.
+- **Elsewhere, the loss must be more than bad luck.** If the new version were no better or worse, each changed customer would be as likely to be lost as gained, like the toss of a coin. A version is held when luck alone would do that badly less than 1 time in 20. (Statisticians know this as McNemar's test.)
 
-It also leaves the mistakes in that group where they were: two customers are answered wrongly by both versions, and a third is answered differently on different occasions. All three had used the item and did not like it (a kettle with a noisy whistle, a yoga mat that slips, a candle that smells wrong), and the extract step recorded the item as having arrived damaged. The policy step, told that, named the clause for damaged goods, and the reply offered a full refund. The third customer shows it most clearly, as the answer was right on the one occasion when extract did not say the candle was damaged. A better policy prompt cannot repair a fact that was wrong when it arrived.
+## Passed, and then stopped
 
-The smaller of the two models recorded shows why people have to be counted as well as scores. Given the same late refunds and the same four prompts, it scores better than the larger one, with 22 right against 17. Counted customer by customer, it gains 10 and loses 5. Those 5 customers are answered correctly today and would not be tomorrow: one would be promised a refund that is not owed, and two would be sent free replacements.
+On the first 275 tests the new policy prompt gained 22 customers and lost none. That earned it a trial, in which it answered 20 live tickets beside the published prompt while customers went on receiving today's answers.
 
-## When is a loss more than bad luck?
+![Passed every test, stopped by one customer, and now caught by the tests](images/judging/caught.svg)
 
-Language models are not perfectly steady, so a lost customer or two may mean very little. The demo needs a fair way of deciding when there are too many, and a coin is enough to explain it.
+Nobody knows the right answers to live tickets, so a person decides wherever the two versions differ. One customer was returning two armchairs, still wrapped, for £620 plus delivery. Anything over £250 is for a person to decide. Today's prompts refused, which was wrong. The new prompt would have promised the money, which is worse, as a promise is hard to take back. The new version was withdrawn.
 
-Suppose the new version were neither better nor worse. Each customer whose answer changed would then be as likely to be lost as gained, like the toss of a coin. If five changed and all five were lost, that would be like tossing five tails in a row, which happens about 1 time in 32. Eight out of eight would happen about 1 time in 256.
+The tests had missed it because they held too few ordinary, polite returns where the sum was the only problem. Six were added, and they now hold the same prompt on their own. Today's prompts get only 2 of the six right, which nobody knew either.
 
-The governor holds a new version when luck alone would do that badly less than 1 time in 20. (Statisticians know this as McNemar's test.) Gains count as well: five lost against three gained could quite easily be chance, and is not held. This is judged once every ticket of that kind has been compared, as looking after each one would give bad luck many more opportunities.
+## A second fix, and the same lesson
 
-For some kinds of ticket, the harm is too great to leave to a question of chance. Where money may be promised to someone who is not owed it, or where a person should be dealing with the matter, a single lost customer is enough to hold the new version. By that rule the smaller model would be held, despite its better score.
+The draft step had a fault of its own. Told correctly that a person should decide, it often decided anyway. One paragraph was added to its prompt to stop that, and on those tickets it went from 13 right to 42 out of 46.
 
-These rules are kept in the catalogue with the outcome they protect, so changing them is a recorded change like any other.
+![Two fixes: each good where it was aimed, each held for harm elsewhere](images/judging/two-fixes.svg)
 
-## What is recorded, and what is not
+It then lost 7 account customers. They had made simple requests, such as a change of surname, and the new prompt passed them to a person. It appears to have become too cautious, though that has not been tested.
 
-The demo never calls a model. Every answer was recorded beforehand from an open model, `gpt-oss-120b`, and is kept in the repository, so running the demo costs nothing and gives the same result on every machine.
+Both prompts looked like clear improvements on the tickets they were written for. The harm was somewhere else each time, and only the other tickets could show it.
 
-Each recorded answer is matched to exactly what the model was sent. If an earlier step changes what it says, the recorded answers after it no longer fit, and the demo stops and says that it has no answer. It does not pass off the answer to one question as the answer to another.
+## What carries over, and what is new
 
-To see it for yourself, from the top of the repository (Java 21, jq and curl):
+| | The first two demos | Judging the answer |
+|---|---|---|
+| What is compared | Prices, or whole reports | The decision and its clause; the wording is judged apart |
+| What counts as a match | The same answer | No customer worse off, beyond what luck explains |
+| On live traffic | Both answers must agree | A person says which is right where they differ |
+| After a mistake | The new version is fixed or withdrawn | The same, and the mistake becomes a test |
 
-```bash
-./agent-demo run T-0219
-```
-
-```bash
-./agent-demo evals "refund outside window"
-```
-
-The first is the customer with the steamer basket. The second lists every mistake in that group.
+The governor plays the same part: it proposes from the evidence, a person approves, and each decision is recorded with what it rested on.
 
 ## What it does not show yet
 
-- Only two kinds of ticket are recorded. Partial refunds do much better than late ones, with 27 of 30 right. How the pipeline does on the other four is not known.
-- The new policy prompt has been tried on those same two kinds, 75 tickets in all. It could still do harm in the other four, and the governor keeps it waiting until all 275 have been compared.
-- The score counts only the decision and the clause, and that leaves a gap. A second model now reads the wording of replies whose decision is right, and its verdicts are shown, but they do not yet change the score or hold a new version back. Of the 30 replies about partial refunds, 10 from the larger model and 5 from the smaller quote an amount in dollars or euros, from a shop that sells in pounds. Every one of them counts as right today.
-- The 275 tickets are invented, and their right answers were worked out from the policy, then checked by a script that applies the same rules. Real customers will write things that nobody thought of, which is why a new version will also have to run beside the published one on live tickets before it can replace it.
+- Neither new prompt is serving, so today's mistakes are still being made.
+- The wording does not count yet. A second model reads the replies, and its verdicts are shown, but they cannot hold a version back. Some replies quote dollars, from a shop that sells in pounds, and still count as right.
+- The tickets are invented, and there are only 20 live ones. Real customers will write things nobody thought of.
+- The answers came from one model on two providers, Groq and Cerebras, which do not always agree. They matched on 9 of 10 partial refunds, and on about half of 10 late ones, where today's prompts are least steady.
 
 ## Where it leads
 
-So far the demo carries the familiar moves into a setting where answers have to be judged. Its larger aim is for the system to add what is missing. Better prompts make mistakes less likely, but they do not rule them out, and the shop's own rules could have caught every one of those ten refunds. In the acts to come, the governor will propose that every refund must be checked against the policy before it is sent. Where no such check exists, the system will ask for one to be built, and the new check will have to earn its place as any other change does.
+Better prompts make mistakes less likely, but they do not rule them out, and the shop's own rules could have caught every one of those refunds. In the next act the governor will propose that each refund is checked against the policy before it is sent. Where no such check exists, the system will ask for one to be built, and the new check will have to earn its place as any other change does.
 
 The plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md), and the wider argument is in [The Governor: Letting Evidence Reshape a System](the-governor.md).
 
