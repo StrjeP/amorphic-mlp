@@ -28,7 +28,10 @@ class ServiceController {
 
     private final Patching patching;
 
-    ServiceController(Services services, Notices notices, Trials trials, Patching patching) {
+    private final Planning planning;
+
+    ServiceController(Services services, Notices notices, Trials trials, Patching patching, Planning planning) {
+        this.planning = planning;
         this.services = services;
         this.notices = notices;
         this.trials = trials;
@@ -68,6 +71,11 @@ class ServiceController {
     @PostMapping("/trials/{service}/take-over")
     Trials.Decision takeOver(@PathVariable String service, @RequestParam String by) throws IOException {
         return trials.takeOver(service, by);
+    }
+
+    @GetMapping("/plan/{notice}")
+    Planning.Planned plan(@PathVariable String notice) throws IOException {
+        return planning.plan(notice);
     }
 
     @GetMapping("/builds")

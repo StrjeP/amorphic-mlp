@@ -212,9 +212,34 @@ cmd_notice() {
     "  \(.contain | length) of \((.contain | length) + (.clear | length)) running builds contain it."' <<<"$found"
 }
 
+# 1234567 as 1,234,567.
+COMMAS='def commas: tostring | if length > 3 then .[:-3] + "," + .[-3:] else . end;'
+
+cmd_plan() {
+  cmd_up
+  local out
+  out="$(ask "$APP_URL/plan/long-dates")"
+  say "What's the plan?"
+  jq -r "$COMMAS"' "  Goal: \(.goal).",
+    "  The rewrite: \(.rewrite).",
+    (if (.already | length) > 0 then "  Already patched and on trial: \(.already | join(", "))." else empty end),
+    "",
+    (if (.steps | length) == 0 then "  Nothing left to plan." else
+      "  The plan (\(.plan | sub("hash=(?<h>.{12}).*"; "hash=\(.h)"))), weighed in the AI\u0027s tokens:",
+      (.steps[] | "    \(.number). \(.does)" +
+        (if .service != null then " (\(.faces))" else "" end)
+        + (if .tokens > 0 then "   \(.tokens | commas) tokens" + (if .estimated then ", estimated" else "" end) else "" end)),
+      "",
+      "  It spends \(.tokens | commas) tokens. It chose to \(.chose)." end),
+    (if .directly != null then
+      "  Changing each by itself would cost about \(.directly.tokens | commas) tokens (recorded for \(.directly.measured | join(" and ")); estimated for \(.directly.estimated | join(" and ")), as the average of the recorded ones)." else empty end),
+    (.cannot[] | "",
+      "  No plan for \(.service) (\(.faces)): \(.why).")' <<<"$out"
+}
+
 usage() {
   cat <<EOF
-Patched by Friday: a shop's six small services. Built so far: the services, what is inside them, patched builds earning their place, and a rewrite written once and used again (slices 1 to 4).
+Patched by Friday: a shop's six small services. Built so far: the services, what is inside them, patched builds earning their place, and a rewrite written once and used again (slices 1 to 5).
 
   $DEMO_NAME run [day]  send each service a day's requests (2027-03-01, or 2027-03-02)
   $DEMO_NAME rewrite write          take the AI's recorded rewrite of the library into the log
@@ -224,6 +249,7 @@ Patched by Friday: a shop's six small services. Built so far: the services, what
   $DEMO_NAME replay X   send a quiet service's recorded requests to both builds
   $DEMO_NAME evidence   where each patched build stands
   $DEMO_NAME take-over X  have a patched build serve, if it has earned it
+  $DEMO_NAME plan       the goal, and a plan for it weighed in tokens
   $DEMO_NAME notice     the notice arrives: which running builds contain the library
   $DEMO_NAME builds     what is running, and what is inside each build
   $DEMO_NAME cases      send each service its recorded cases
@@ -243,6 +269,7 @@ case "${1:-help}" in
   take-over) cmd_take_over "${2:-}" ;;
   cases) cmd_cases ;;
   notice) cmd_notice ;;
+  plan) cmd_plan ;;
   builds) cmd_builds ;;
   services) cmd_services ;;
   up) cmd_up ;;
