@@ -433,5 +433,5 @@ def corrected():
     save("corrected.svg", s)
 
 
-series(); series(0, "series-foundation.svg"); series(3, "series-making-room.svg"); cover(); as_it_is(False); as_it_is(True); planned(); shadow(); publish(); fallback(); retired(); differs(); corrected()
+series(); series(0, "series-foundation.svg"); series(2, "series-judging.svg"); series(3, "series-making-room.svg"); cover(); as_it_is(False); as_it_is(True); planned(); shadow(); publish(); fallback(); retired(); differs(); corrected()
 print("done")

@@ -53,8 +53,8 @@ good answers are rarely the same text and each must be judged, and when the evid
 a new safeguard the pipeline never had, found in the catalogue or, where none exists, raised as a demand and built to
 order by a coding agent. It runs on recorded responses, so nobody spends tokens. Read
 [how the judging works](docs/articles/judging-the-answer.md). Its plan is
-[docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md). So far, `./agent-demo run` answers a ticket
-and `./agent-demo evals` scores the pipeline as it is ([README](agent-demo-env/README.md)).
+[docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md). So far, `./agent-demo run` answers a ticket,
+`./agent-demo evals` scores the pipeline as it is, and `./agent-demo candidates` judges the new prompts ([README](agent-demo-env/README.md)).
 
 **Making room: the system sees a shortage coming.** A nightly report runs on a disk that slowly fills. The system names
 the night it runs out, three weeks ahead, and makes room with the cheapest thing the data's own specification allows:
