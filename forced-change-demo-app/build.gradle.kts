@@ -10,6 +10,9 @@ version = "0.1.0"
 dependencies {
     // What is inside each build, and which builds a notice is about (slice 2).
     implementation(project(":builds"))
+    // Planning what to do about a notice, weighed in tokens (slice 5).
+    implementation(project(":planner"))
+    implementation(project(":addressing"))
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")

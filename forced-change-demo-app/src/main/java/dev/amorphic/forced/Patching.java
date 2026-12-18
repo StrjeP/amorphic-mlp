@@ -20,8 +20,8 @@ final class Patching {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     static final Address ADDRESS = Address.parse("pkg:rewrite/tidy-dates-upgrade@1.0");
-    private static final String FROM = "tidy-dates@1.4";
-    private static final String TO = "tidy-dates@1.5";
+    static final String FROM = "tidy-dates@1.4";
+    static final String TO = "tidy-dates@1.5";
 
     /** What a rewrite has cost and saved: tokens spent writing it, and per use what the AI would have spent without it. */
     record Saving(String service, int tokens, Integer directly, String build) {
@@ -124,14 +124,44 @@ final class Patching {
                 standing.changed(), standing.left(), standing.reason(), uses, saved);
     }
 
+    Path folder(String service) {
+        return env.resolve("services").resolve(service);
+    }
+
+    /** What the AI's recorded work cost: writing the rewrite, and changing a service by itself where that was recorded. */
+    record Recorded(int rewrite, java.util.Map<String, Integer> directly) {
+    }
+
+    Recorded recorded() throws IOException {
+        JsonNode recorded = recording();
+        java.util.Map<String, Integer> directly = new java.util.LinkedHashMap<>();
+        recorded.get("directly").fields().forEachRemaining(entry -> {
+            if (entry.getValue().isObject()) {
+                directly.put(entry.getKey(),
+                        entry.getValue().get("input").asInt() + entry.getValue().get("output").asInt());
+            }
+        });
+        return new Recorded(recorded.get("tokens").get("input").asInt() + recorded.get("tokens").get("output").asInt(),
+                directly);
+    }
+
+    /** The state of the rewrite in the log, or null when it hasn't been written. */
+    Rewrites.State state() {
+        try {
+            return rewrites.standing(ADDRESS).state();
+        } catch (IllegalArgumentException notWritten) {
+            return null;
+        }
+    }
+
     private JsonNode recording() throws IOException {
         return JSON.readTree(env.resolve("recordings").resolve("tidy-dates-rewrite-1.0.json").toFile());
     }
 
-    private record Declared(List<String> uses) {
+    record Declared(List<String> uses) {
     }
 
-    private static Declared declared(Path folder) throws IOException {
+    static Declared declared(Path folder) throws IOException {
         var yaml = new ObjectMapper(new com.fasterxml.jackson.dataformat.yaml.YAMLFactory());
         JsonNode service = yaml.readTree(folder.resolve("service.yaml").toFile());
         List<String> uses = new ArrayList<>();

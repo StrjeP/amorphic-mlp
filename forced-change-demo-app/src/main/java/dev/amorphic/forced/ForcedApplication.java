@@ -35,6 +35,11 @@ public class ForcedApplication {
     }
 
     @Bean
+    Planning planning(Notices notices, Services services, Trials trials, Patching patching) {
+        return new Planning(notices, services, trials, patching);
+    }
+
+    @Bean
     Notices notices(@Value("${forced.env}") Path env, Services services) {
         return new Notices(env.resolve("notices"), services);
     }
