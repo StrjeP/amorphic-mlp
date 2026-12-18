@@ -69,7 +69,7 @@ The live tickets aren't recorded yet, so the trial can't be followed here for no
 | Path | What it is |
 |---|---|
 | `policy.md` | The shop's returns policy, in numbered clauses |
-| `tickets/eval.yaml` | 275 tickets with their right answers, in six slices |
+| `tickets/eval.yaml` | 281 tickets with their right answers, in six slices |
 | `tickets/live.yaml` | 20 tickets nobody has worked out the answers to, for trying a new version |
 | `prompts/` | The four prompts, and the judge's |
 | `catalogue.yaml`, `schemas/` | The steps, the model they run on, who owns each, and the recipe |

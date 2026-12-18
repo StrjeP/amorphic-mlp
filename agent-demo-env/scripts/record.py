@@ -1,8 +1,8 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["groq>=1.7,<2", "google-genai>=3.9,<4", "pyyaml"]
+# dependencies = ["groq>=1.7,<2", "cerebras-cloud-sdk>=1,<2", "google-genai>=3.9,<4", "pyyaml"]
 # ///
-"""Records a model's answers to the tickets, on Groq's or Gemini's free tier. The maintainer's tool.
+"""Records a model's answers to the tickets, on Groq's, Cerebras's or Gemini's free tier. The maintainer's tool.
 
 The demo itself never calls a model; it answers from what this script recorded (agent plan, decision 5).
 
@@ -26,7 +26,15 @@ serves, both answer them. Then the judge reads the replies to tickets the two de
     uv run agent-demo-env/scripts/record.py --live --candidate policy@1.1
     uv run agent-demo-env/scripts/record.py --live --candidate policy@1.1 --wording
 
-It reads the key from GROQ_API_KEY, or GEMINI_API_KEY for a Gemini model. Use an account or project without billing:
+gpt-oss-120b can also be asked on Cerebras, which allows more a day. The recordings are the same instance's, since
+the instance is the prompt, schema, thinking and model; each line says who served it. Check first that it answers as
+Groq did: --check asks again about tickets already recorded, writes to recordings-check/ (which the demo never reads),
+and shows where the two differ:
+
+    uv run agent-demo-env/scripts/record.py --provider cerebras --slice "refund outside window" --check --limit 10
+    uv run agent-demo-env/scripts/record.py --provider cerebras --slice "delivery"
+
+It reads the key from GROQ_API_KEY, CEREBRAS_API_KEY with --provider cerebras, or GEMINI_API_KEY for a Gemini model. Use an account or project without billing:
 with billing the same calls may be charged. Only the invented tickets are sent, never a real customer's words (people
 at Google may read what Gemini's free tier is sent), and never the right answers.
 
@@ -51,8 +59,9 @@ ENV = Path(__file__).resolve().parent.parent
 # Models with a free tier in December 2026, and who serves them.
 MODELS = {"openai/gpt-oss-120b": "groq", "openai/gpt-oss-20b": "groq", "qwen/qwen3.8-27b": "groq",
           "gemini-3.8-flash": "gemini", "gemini-3.5-flash-lite": "gemini", "gemini-3.1-flash-lite": "gemini"}
-KEYS = {"groq": "GROQ_API_KEY", "gemini": "GEMINI_API_KEY"}
-MAX_TOKENS = {"groq": 2000, "gemini": 4000}  # Groq may count what a call could use against its limit for the minute
+KEYS = {"groq": "GROQ_API_KEY", "cerebras": "CEREBRAS_API_KEY", "gemini": "GEMINI_API_KEY"}
+ON_CEREBRAS = {"openai/gpt-oss-120b": "gpt-oss-120b"}  # what Cerebras calls the models it also serves
+MAX_TOKENS = {"groq": 2000, "cerebras": 2000, "gemini": 4000}  # Groq may count what a call could use against its limit for the minute
 WAITS = (65,) * 6  # seconds to wait when told to slow down or the service is busy, if it doesn't say, before giving up
 LONGEST_WAIT = 300  # told to wait longer than this, it is the day's limit
 UNSTEADY_RUNS = 3
@@ -121,6 +130,7 @@ class Instance:
         self.prompt = prompt.replace("{policy}", (ENV / "policy.md").read_text())
         whole = json.dumps([self.prompt, ANSWERS[step], model, thinking], sort_keys=True)
         self.name = f"{step}-{version}-{hashlib.sha256(whole.encode()).hexdigest()[:12]}"
+        self.service = MODELS[model]
         self.realises = f"pkg:support/{step}@{version}?model={model.split('/')[-1]}"
         self.path = ENV / "recordings" / f"{self.name}.jsonl"
         self.held = {}
@@ -130,7 +140,7 @@ class Instance:
                 self.held[(row["ticket"], row["run"], row["input"])] = row
 
     def request(self, sent: dict) -> dict:
-        return REQUESTS[MODELS[self.model]](self, json.dumps(sent, indent=2, ensure_ascii=False, default=str))
+        return REQUESTS[self.service](self, json.dumps(sent, indent=2, ensure_ascii=False, default=str))
 
 
 def gemini_request(instance: Instance, sent: str) -> dict:
@@ -157,7 +167,11 @@ def without_limits(schema):
     return schema
 
 
-REQUESTS = {"gemini": gemini_request, "groq": groq_request}
+def cerebras_request(instance: Instance, sent: str) -> dict:
+    return {**groq_request(instance, sent), "model": ON_CEREBRAS[instance.model]}
+
+
+REQUESTS = {"gemini": gemini_request, "groq": groq_request, "cerebras": cerebras_request}
 
 
 class Gemini:
@@ -185,6 +199,14 @@ class Groq:
         ended = got.choices[0].finish_reason
         return got.choices[0].message.content, None if ended == "stop" else ended, {
             "input": got.usage.prompt_tokens, "output": got.usage.completion_tokens - thinking, "thinking": thinking}
+
+
+class Cerebras(Groq):
+    """The same shape of request and reply as Groq's."""
+
+    def __init__(self):
+        from cerebras.cloud.sdk import Cerebras as Client
+        self.client = Client(max_retries=0, warm_tcp_connection=False)
 
 
 class Recorder:
@@ -238,7 +260,7 @@ class Recorder:
         if answer.get("clause") is not None and answer["clause"] not in range(1, 9):
             raise Stopped(f"{instance.step} named clause {answer['clause']}, which doesn't exist")
         row = {"ticket": ticket, "run": run, "input": key[2], "answer": answer, "realises": instance.realises,
-               "tokens": tokens, "ms": ms, "at": datetime.now(UTC).isoformat(timespec="seconds")}
+               "tokens": tokens, "ms": ms, "provider": instance.service, "at": datetime.now(UTC).isoformat(timespec="seconds")}
         instance.path.parent.mkdir(exist_ok=True)
         with instance.path.open("a") as file:
             file.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -381,6 +403,9 @@ def main() -> int:
     parser.add_argument("--per-minute", type=float, help="calls a minute, to stay under your account's limit; default: 5, and for the judge's model 0.95")
     parser.add_argument("--dry-run", action="store_true", help="show the first request and the size of the run; call nothing")
     parser.add_argument("--score", action="store_true", help="score what is recorded; call nothing")
+    parser.add_argument("--provider", choices=["cerebras"], help="ask Cerebras for gpt-oss-120b, in place of Groq")
+    parser.add_argument("--check", action="store_true",
+                        help="ask --provider again about recorded tickets, keep the answers apart and compare")
     args = parser.parse_args()
 
     everything = yaml.safe_load((ENV / "tickets" / "eval.yaml").read_text())["tickets"]
@@ -390,6 +415,10 @@ def main() -> int:
         parser.error("--wording asks the judge, whose model is set")
     args.model = args.model or (JUDGE_MODEL if args.judge or args.wording else next(iter(MODELS)))
     args.per_minute = args.per_minute or (JUDGE_PER_MINUTE if args.model == JUDGE_MODEL else 5)
+    if args.provider and (args.model not in ON_CEREBRAS or args.judge or args.wording):
+        parser.error("--provider cerebras serves only " + ", ".join(ON_CEREBRAS))
+    if args.check and (not args.provider or args.judge or args.wording or args.live or args.score):
+        parser.error("--check goes with --provider and --slice, with or without --candidate and --limit")
     live = yaml.safe_load((ENV / "tickets" / "live.yaml").read_text())["tickets"]
     tickets = (live if args.live else [t for t in everything if t["slice"] == args.slice])[:args.limit]
     if args.judge:
@@ -423,9 +452,50 @@ def main() -> int:
         work = [(case["case"], lambda recorder, case=case: judge_reply(recorder, judge, by_id[case["ticket"]], case))
                 for case in cases]
         return record(args, work, 1, [judge], lambda results: show_wording(cases, results))
+    if args.check:
+        return check(args, tickets, versions, steps)
+    for instance in steps.values():
+        instance.service = args.provider or instance.service
     work = [((ticket["id"], run), lambda recorder, t=ticket, n=run: answer_ticket(recorder, steps, t, n))
             for ticket in tickets for run in range(1, runs_of(ticket) + 1)]
     return record(args, work, len(STEPS), list(steps.values()), lambda results: (show_live if args.live else score)(tickets, results))
+
+
+def check(args, tickets: list, versions: dict, recorded: dict) -> int:
+    """Asks the provider afresh about tickets already recorded, and shows where its decisions differ."""
+    before = {}
+    for ticket in tickets:
+        for run in range(1, runs_of(ticket) + 1):
+            try:
+                before[(ticket["id"], run)] = answer_ticket(Recorder(None, args.per_minute), recorded, ticket, run)
+            except Stopped:
+                pass
+    apart = {step: Instance(step, versions[step], args.model, args.thinking) for step in STEPS}
+    for instance in apart.values():
+        instance.service = args.provider
+        instance.path = ENV / "recordings-check" / args.provider / f"{instance.name}.jsonl"
+        instance.held = {}
+        if instance.path.exists():  # carrying on a check that stopped part way
+            for line in instance.path.read_text().splitlines():
+                row = json.loads(line)
+                instance.held[(row["ticket"], row["run"], row["input"])] = row
+        instance.path.parent.mkdir(parents=True, exist_ok=True)
+    by_id = {t["id"]: t for t in tickets}
+    work = [(key, lambda recorder, t=by_id[key[0]], n=key[1]: answer_ticket(recorder, apart, t, n)) for key in before]
+    if not work:
+        print("Nothing to check: none of these tickets is recorded yet.")
+        return 1
+
+    def compare(results: dict) -> None:
+        said = lambda got: (got["category"], got["policy_clause"], got["decision"], got["clause"])
+        differ = [key for key in results if said(results[key]) != said(before[key])]
+        print(f"\n{len(results)} of {len(before)} runs compared: {len(results) - len(differ)} the same, "
+              f"{len(differ)} different.")
+        print("Compared: category, the policy step's clause, the decision and its clause. Not the reply's words.")
+        for key in differ:
+            print(f"  {key[0]} run {key[1]}: recorded {said(before[key])}, {args.provider} {said(results[key])}")
+
+    return record(args, work, len(STEPS), list(apart.values()), compare)
 
 
 class Shown(Exception):
@@ -450,11 +520,11 @@ def record(args, work: list, each: int, instances: list, score_them) -> int:
 
     client = None
     if not args.score:
-        service = MODELS[args.model]
+        service = args.provider or MODELS[args.model]
         if not os.environ.get(KEYS[service]):
             print(f"No key: set {KEYS[service]} first. Nothing was sent.")
             return 1
-        client = {"groq": Groq, "gemini": Gemini}[service]()
+        client = {"groq": Groq, "cerebras": Cerebras, "gemini": Gemini}[service]()
         print(f"At {args.per_minute:g} calls a minute, up to {len(work) * each / args.per_minute:.0f} minutes if your "
               "daily quota allows it. Ctrl-C stops it; what is recorded is kept.", flush=True)
     recorder = Recorder(client, args.per_minute)

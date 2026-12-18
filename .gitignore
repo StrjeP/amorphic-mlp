@@ -22,3 +22,4 @@ pipeline-demo-env/.run/
 agent-demo-env/.run/
 capacity-demo-env/.run/
 agent-demo-env/judge/marks-set-aside-*.jsonl
+agent-demo-env/recordings-check/

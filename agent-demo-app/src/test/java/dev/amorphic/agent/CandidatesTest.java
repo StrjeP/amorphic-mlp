@@ -82,7 +82,7 @@ class CandidatesTest {
         assertThat(f.judged().candidate()).hasToString("pkg:support/policy@1.1?model=gpt-oss-120b");
         assertThat(f.judged().published()).hasToString("pkg:support/policy@1.0");
         assertThat(f.judged().compared()).isEqualTo(recorded - 1);
-        assertThat(f.judged().cases()).isEqualTo(275);
+        assertThat(f.judged().cases()).isEqualTo(281);
         assertThat(f.judged().slices()).allSatisfy(s -> {
             assertThat(s.lost()).isEmpty();
             assertThat(s.gained()).isEmpty();
