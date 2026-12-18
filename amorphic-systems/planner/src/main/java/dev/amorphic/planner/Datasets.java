@@ -14,7 +14,8 @@ import java.util.TreeSet;
 /**
  * What is held at a point in a plan, dataset by dataset (decision 18 of the data pipeline plan). A dataset is known by
  * where it comes from: a field of the input ({@code input.flour}) or of a step's output ({@code prove.dough}), the
- * same expressions a recipe uses. Facts belong to a dataset, not to a schema: washing one pan doesn't wash the other.
+ * same expressions a recipe uses. A step that gives one thing back, with no field for it, names it alone
+ * ({@code prove}, {@link Contract#WHOLE}). Facts belong to a dataset, not to a schema: washing one pan doesn't wash the other.
  *
  * <p>Datasets are kept in the order they appeared, so the latest (the most worked-on) can be preferred. Nothing is
  * ever taken away: a check or an update adds conditions to the dataset it was sent, a transform adds a new dataset.
@@ -233,7 +234,7 @@ public final class Datasets {
                     }
                 }
                 Clause out = Clause.of(ensured.schema(), conditions);
-                String source = step + "." + e.getKey();
+                String source = output(step, e.getKey());
                 if (held.values().stream().noneMatch(out::heldBy)) {
                     added = true;
                 }
@@ -244,6 +245,11 @@ public final class Datasets {
         }
         return new Applied(new Datasets(next, nextOrigins, Map.copyOf(nextAliases)), added, outputs, already,
                 List.copyOf(found));
+    }
+
+    /** The dataset that {@code step} gives back in {@code field}, named as a recipe names it. */
+    static String output(String step, String field) {
+        return field.equals(Contract.WHOLE) ? step : step + "." + field;
     }
 
     /** A step name for {@code action} not used yet among {@code taken}: its name, else its name with -2, -3... */

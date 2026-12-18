@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/recording@1.0",
+  "title": "Which recording of a ticket to answer from",
+  "type": "object",
+  "required": [
+    "ticket",
+    "run"
+  ],
+  "properties": {
+    "ticket": {
+      "type": "string"
+    },
+    "run": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

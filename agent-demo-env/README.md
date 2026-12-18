@@ -62,6 +62,22 @@ Customers still get today's answers. The governor proposes each move, and nothin
 
 The live tickets aren't recorded yet, so the trial can't be followed here for now.
 
+## Ask for a step nobody has built
+
+The mistakes can also show that the pipeline should do something it doesn't. On 24 of the 281 tickets it promised money
+or goods that the shop's own rules don't allow. The governor proposes that every reply must be checked against the policy.
+Once you approve that, the planner looks for a way to do it, finds that nothing in the catalogue can, and works out what the
+missing step would have to do. Finance own the refund rules, so that approval has to be theirs:
+
+| Step | Command |
+|---|---|
+| See what the mistakes call for | `./agent-demo wants` |
+| Ask for it of every reply | `./agent-demo approve want-policy-checked` |
+| See that nothing does it, and what is missing | `./agent-demo wants` |
+| Ask for the missing step to be built | `./agent-demo approve build-refund-rule --as finance` |
+
+Nothing changes for customers: the step is asked for, and not built yet.
+
 `./agent-demo down` stops the app and removes what it wrote.
 
 ## What is here
@@ -74,6 +90,8 @@ The live tickets aren't recorded yet, so the trial can't be followed here for no
 | `prompts/` | The four prompts, and the judge's |
 | `catalogue.yaml`, `schemas/` | The steps, the model they run on, who owns each, and the recipe |
 | `workshop.yaml` | New versions of the steps, not yet published |
+| `governor-rules.yaml` | Which kinds of mistake call for something more from every reply, and whose rules they break |
+| `problems.yaml` | What the planner starts from when a ticket comes in |
 | `instances.yaml` | The prompts that answer, each known by a hash |
 | `recordings/` | What the model answered, one file for each prompt on each model |
 | `scripts/check-tickets.py` | Works every right answer out again from the policy, to catch slips |

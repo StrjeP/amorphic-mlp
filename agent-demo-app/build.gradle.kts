@@ -19,6 +19,7 @@ dependencies {
     implementation(project(":composer"))
     implementation(project(":catalogue"))
     implementation(project(":expectation"))
+    implementation(project(":planner"))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
 

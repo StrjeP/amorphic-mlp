@@ -1,0 +1,249 @@
+package dev.amorphic.agent;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+import dev.amorphic.addressing.Address;
+import dev.amorphic.catalogue.CatalogueCopy;
+import dev.amorphic.catalogue.Entry;
+import dev.amorphic.catalogue.FileCatalogue;
+import dev.amorphic.composer.Recipe;
+import dev.amorphic.planner.Action;
+import dev.amorphic.planner.Clause;
+import dev.amorphic.planner.Contract;
+import dev.amorphic.planner.Demand;
+import dev.amorphic.planner.PlanResult;
+import dev.amorphic.planner.Planner;
+import dev.amorphic.planner.Problem;
+import dev.amorphic.planner.Replay;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+/**
+ * What the outcome should ask for and doesn't. The rules in {@code governor-rules.yaml} say which kind of mistake calls for
+ * which want; the eval set says whether it happens. Once a person has approved a want, the recipe that serves is replayed
+ * against it, and the planner looks for one that meets it. Where nothing in the catalogue can, what is missing is demanded: a
+ * specification, worked out from the contracts, for someone to build.
+ */
+public final class Wants {
+
+    /** Which recording of a ticket to answer from has no bearing on whether the answer is right. */
+    private static final String RECORDING = "recording";
+
+    private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
+    private static final JsonNodeFactory F = JsonNodeFactory.instance;
+
+    private record Build(Address specification, Address request, String description, String owner) {}
+
+    private record Rule(String name, Clause want, Set<String> given, int wrong, String why, Build demand) {}
+
+    private record Asks(Map<String, Clause> have, Set<Clause> want) {}
+
+    /** How far a want has come. */
+    public enum State {
+        /** The mistakes call for it, and nobody has approved it. */
+        PROPOSED,
+        /** The outcome asks for it, and no recipe can give it. */
+        UNMET,
+        /** Someone has been asked to build what is missing. */
+        DEMANDED,
+        /** The recipe that serves meets it. */
+        MET
+    }
+
+    /** A ticket that went wrong the way a rule describes. */
+    public record Mistake(String ticket, String slice, Ticket.Answer right, String decision, Integer clause) {}
+
+    /**
+     * @param mistakes what calls for it, in the recipe that serves now
+     * @param recipe   the recipe that serves
+     * @param missing  what nothing in the catalogue ensures, or empty before the planner was asked
+     * @param demand   what is asked for, proposed or approved, or null
+     * @param owner    who owns the rules it would follow
+     */
+    public record Want(String name, Clause clause, State state, String why, List<Mistake> mistakes, int cases, Address recipe,
+            List<Clause> missing, Demand demand, String owner, Governor.Proposal proposal) {}
+
+    /** What a demand adds to the workshop: the aspects of the capability, and of the version nobody has built. */
+    record Asked(Map<String, JsonNode> capability, Map<String, JsonNode> version) {}
+
+    private final FileCatalogue published;
+    private final FileCatalogue workshop;
+    private final Supplier<Recipe> serving;
+    private final Evals evals;
+    private final Set<Address> running;
+    private final Address evalSet;
+    private final List<Rule> rules;
+    private final Asks asks;
+
+    /** @param running what the app runs: a plan can use nothing else */
+    Wants(Path env, FileCatalogue published, FileCatalogue workshop, Supplier<Recipe> serving, Evals evals, List<Address> running,
+            Address evalSet) {
+        this.published = published;
+        this.workshop = workshop;
+        this.serving = serving;
+        this.evals = evals;
+        this.running = Set.copyOf(running);
+        this.evalSet = evalSet;
+        this.rules = rules(read(env.resolve("governor-rules.yaml")));
+        this.asks = asks(read(env.resolve("problems.yaml")));
+    }
+
+    private static JsonNode read(Path file) {
+        try {
+            return YAML.readTree(file.toFile());
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot read " + file, e);
+        }
+    }
+
+    private static List<Rule> rules(JsonNode file) {
+        List<Rule> out = new ArrayList<>();
+        file.path("wants").forEach(r -> {
+            JsonNode d = r.path("demand");
+            Set<String> given = new LinkedHashSet<>();
+            r.path("given").forEach(g -> given.add(g.asText()));
+            out.add(new Rule(r.path("name").asText(), Clause.parse(r.path("want").asText()), given, r.path("wrong").asInt(),
+                    r.path("why").asText(), new Build(Address.parse(d.path("specification").asText()),
+                            Address.parse(d.path("request").asText()), d.path("description").asText(), d.path("owner").asText())));
+        });
+        return List.copyOf(out);
+    }
+
+    private static Asks asks(JsonNode file) {
+        JsonNode p = file.path("problems").path(Support.OUTCOME.name());
+        Map<String, Clause> have = new LinkedHashMap<>();
+        p.path("have").properties().forEach(e -> have.put(e.getKey(), Clause.parse(e.getValue().asText())));
+        Set<Clause> want = new LinkedHashSet<>();
+        p.path("want").forEach(w -> want.add(Clause.parse(w.asText())));
+        return new Asks(have, want);
+    }
+
+    /** Each want that the mistakes call for, or that the outcome already asks for, in the order of the rules. */
+    public List<Want> look() {
+        Recipe recipe = serving.get();
+        Evals.Report report = evals.run();
+        return rules.stream().flatMap(r -> look(r, recipe, report).stream()).toList();
+    }
+
+    private Optional<Want> look(Rule rule, Recipe recipe, Evals.Report report) {
+        List<Mistake> mistakes = mistakes(rule, report);
+        int cases = (int) report.results().stream().filter(r -> r.verdict() != Evals.Verdict.NOT_RECORDED).count();
+        Set<Clause> wanted = wanted(recipe.address());
+        if (!wanted.contains(rule.want())) {
+            return mistakes.size() < rule.wrong() ? Optional.empty()
+                    : Optional.of(new Want(rule.name(), rule.want(), State.PROPOSED, rule.why(), mistakes, cases, recipe.address(), List.of(),
+                            null, rule.demand().owner(), new Governor.Proposal("want-" + rule.name(), Governor.Move.WANT, recipe.address(),
+                                    "Ask more of every reply: it must be " + String.join(", ", rule.want().conditions()) + ".",
+                                    List.of(evidence(rule, mistakes, cases)), null)));
+        }
+        CatalogueCopy catalogue = published.current();
+        Replay replay = Replay.of(recipe, asks.have(), catalogue.catalogue().actions());
+        if (!replay.complete()) {
+            Replay.Step stuck = replay.steps().get(replay.steps().size() - 1);
+            throw new IllegalStateException("can't say what " + recipe.address() + " ensures: at " + stuck.name() + ", " + stuck.fault());
+        }
+        if (replay.held().facts().satisfy(rule.want())) {
+            return Optional.of(new Want(rule.name(), rule.want(), State.MET, rule.why(), mistakes, cases, recipe.address(), List.of(), null,
+                    rule.demand().owner(), null));
+        }
+        Problem problem = problem(wanted, catalogue);
+        List<Clause> missing = Planner.plan(problem) instanceof PlanResult.NoPlan none ? none.missing().stream().sorted().toList() : List.of();
+        if (!missing.contains(rule.want())) {
+            // Something could ensure it: a recipe is what is missing, not a step.
+            return Optional.of(new Want(rule.name(), rule.want(), State.UNMET, rule.why(), mistakes, cases, recipe.address(), missing, null,
+                    rule.demand().owner(), null));
+        }
+        Build build = rule.demand();
+        Demand demand = Demand.of(build.specification(), build.request(), rule.want(), problem).without(RECORDING);
+        boolean asked = workshop.current().entries().stream().anyMatch(e -> e.address().equals(build.specification()));
+        return Optional.of(new Want(rule.name(), rule.want(), asked ? State.DEMANDED : State.UNMET, rule.why(), mistakes, cases,
+                recipe.address(), missing, demand, build.owner(), asked ? null
+                        : new Governor.Proposal("build-" + build.specification().name(), Governor.Move.DEMAND, build.specification(),
+                                "Ask for " + build.specification() + " to be built. " + build.description(),
+                                List.of(recipe.address() + " doesn't ensure " + rule.want() + ", and neither does anything else in the"
+                                        + " catalogue.", evidence(rule, mistakes, cases)), build.owner())));
+    }
+
+    private Problem problem(Set<Clause> wanted, CatalogueCopy catalogue) {
+        Set<Clause> want = new LinkedHashSet<>(asks.want());
+        want.addAll(wanted);
+        List<Action> actions = catalogue.catalogue().actions();
+        Set<Address> available = actions.stream().map(Action::address).filter(running::contains).collect(Collectors.toSet());
+        return new Problem(Support.OUTCOME.name(), asks.have(), want, actions, available, catalogue.version());
+    }
+
+    private Optional<JsonNode> body(Address outcome) {
+        return published.current().entries().stream().filter(e -> e.address().equals(outcome)).map(Entry::aspects)
+                .filter(a -> a.containsKey("wants")).map(a -> a.get("wants").body()).findFirst();
+    }
+
+    private Set<Clause> wanted(Address outcome) {
+        Set<Clause> out = new LinkedHashSet<>();
+        body(outcome).ifPresent(b -> b.path("clauses").forEach(c -> out.add(Clause.parse(c.asText()))));
+        return out;
+    }
+
+    private static List<Mistake> mistakes(Rule rule, Evals.Report report) {
+        return report.results().stream().filter(r -> r.verdict() == Evals.Verdict.WRONG)
+                .filter(r -> rule.given().contains(r.runs().get(0).decision())
+                        && !r.right().decision().equals(r.runs().get(0).decision()))
+                .map(r -> new Mistake(r.ticket(), r.slice(), r.right(), r.runs().get(0).decision(), r.runs().get(0).clause())).toList();
+    }
+
+    private String evidence(Rule rule, List<Mistake> mistakes, int cases) {
+        return "On " + cases + " tickets of " + evalSet + ", " + mistakes.size() + " went wrong this way ("
+                + mistakes.stream().map(Mistake::ticket).collect(Collectors.joining(", ")) + "). " + rule.why();
+    }
+
+    /** The outcome's wants with the one that proposal {@code id} adds. */
+    Map<String, JsonNode> withWant(String id) {
+        Want want = proposed(id);
+        ObjectNode body = body(want.recipe()).map(b -> (ObjectNode) b.deepCopy()).orElseGet(F::objectNode);
+        body.withArray("clauses").add(want.clause().toString());
+        return Map.of("wants", body);
+    }
+
+    /** What proposal {@code id} asks somebody to build. */
+    Asked asked(String id) {
+        Want want = proposed(id);
+        Demand demand = want.demand();
+        String description = rules.stream().filter(r -> r.name().equals(want.name())).findFirst().orElseThrow().demand().description();
+        Map<String, JsonNode> version = new LinkedHashMap<>();
+        version.put("contract", contract(demand.contract()));
+        version.put("lifecycle", F.objectNode().put("planned", "Nobody has built it yet."));
+        version.put("visibility", F.objectNode().put("stage", "private").set("callers", F.arrayNode().add(want.owner())));
+        ObjectNode why = F.objectNode().put("outcome", want.recipe().toString()).put("meets", demand.meets().toString());
+        demand.after().ifPresent(a -> why.put("after", a.toString()));
+        why.put("owner", want.owner()).put("evals", evalSet.toString());
+        want.mistakes().forEach(m -> why.withArray("cases").add(m.ticket()));
+        version.put("demand", why);
+        return new Asked(Map.of("about", F.objectNode().put("kind", "capability").put("description", description)), version);
+    }
+
+    private static ObjectNode contract(Contract c) {
+        ObjectNode out = F.objectNode().put("request", c.request().toString()).put("kind", c.kind().text());
+        ObjectNode requires = out.putObject("requires");
+        c.requires().forEach((field, clause) -> requires.put(field, clause.toString()));
+        ObjectNode ensures = out.putObject("ensures");
+        c.ensures().forEach((field, clause) -> ensures.put(field, clause.toString()));
+        return out;
+    }
+
+    private Want proposed(String id) {
+        return look().stream().filter(w -> w.proposal() != null && w.proposal().id().equals(id)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("nothing called " + id + " is proposed now"));
+    }
+}

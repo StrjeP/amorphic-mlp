@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/order@1.0",
+  "title": "The shop's own record of an order, or null when the customer gave none",
+  "type": [
+    "object",
+    "null"
+  ],
+  "description": "The shop's own record of the order, or null when the customer gave none"
+}

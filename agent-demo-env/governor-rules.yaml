@@ -1,0 +1,22 @@
+# When the governor proposes that the outcome should ask for more than it does (slice 4).
+#
+#   name       what the want is called in a proposal
+#   want       the clause it adds to the outcome
+#   given      the decisions that count as a failure here, when the right decision was another
+#   wrong      how many tickets of the eval set must have gone wrong that way
+#   why        what the failures have in common, for the person who approves
+#   demand     where nothing in the catalogue ensures the want, what to ask for, and who owns the rules it would encode
+#
+# A person wrote these rules. They say what kind of mistake matters and whose rules it breaks. Whether it happens, and how
+# often, is the evidence's to say, and what the missing step must be sent is worked out from the contracts.
+wants:
+  - name: policy-checked
+    want: pkg:schema/support-reply@1.0 is policy-checked
+    given: [refund, partial refund, replace]
+    wrong: 5
+    why: Each promised money or goods that the shop's own rules don't allow.
+    demand:
+      specification: pkg:support/refund-rule@1.0
+      request: pkg:schema/refund-rule-request@1.0
+      description: "Checks a reply that promises money or goods against the shop's returns policy, and stops it if the policy doesn't allow it."
+      owner: finance

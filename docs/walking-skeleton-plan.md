@@ -615,3 +615,9 @@ Stories the framework should be able to tell later. Nothing here is in a slice y
    - **Withdrawal splits in two.** A specification version can be withdrawn (every build loses it), or one build's claim to a version can be (that build only). Today they are the same thing.
 
    In the framework this needs a record of builds (hash plus label), `realises` links that carry their evidence (which run, against which test set), and a handshake that checks the link has evidence, not just a declaration. It settles the question left from future story 2 in favour of evidence over claiming a range. *Written 9 December 2026, from a discussion after the renumbering. Not in a slice.*
+8. **See the topology as a graph.** Consider loading the recorded topologies into a [NetworkX](https://networkx.org) graph, so they can be drawn and asked questions. Callers, steps and instances would be the nodes, and "called" and "answered by" the edges. *Noted 18 December 2026, to consider. Not in a slice.*
+
+   - **What it could show:** the shape a run really had; two topologies side by side, with what changed between them (a step folded in, a service retired); and the plan beside the topology, the intended shape against the one that ran.
+   - **What it could answer:** which outcomes an instance is part of, so what a defect or a retirement would touch (spec 03, section 8).
+   - **Where it would sit:** NetworkX is Python, so it would be a separate tool that only reads what is already written (`topology.jsonl` and the catalogue), and the framework would not depend on it.
+   - **To settle first:** a topology lists its caller and roles but not which step feeds which. That order is in the recipe (`Recipe.feeds()`), so drawing a run as a flow needs both. NetworkX is also stronger on graph questions than on pictures, so the drawing may want another tool, such as Graphviz or a page in the browser.

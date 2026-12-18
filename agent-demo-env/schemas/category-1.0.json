@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/category@1.0",
+  "title": "What a ticket is about",
+  "enum": [
+    "refund",
+    "delivery",
+    "account",
+    "other"
+  ]
+}

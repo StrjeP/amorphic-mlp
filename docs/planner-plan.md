@@ -273,6 +273,14 @@ Built for the data pipeline demo's slice 4: composed actions, for steps that sha
 - **The recipe marks the parts** (`Recipe.Step.bundle`), and the composer runs them as one pass where the router gives each a `Fusible`, one by one otherwise. Each part is still a call on its own leg, so topologies, departures and evidence read as before; a fused part isn't compared step by step.
 - **Not yet**: the search doesn't weigh fusion (a plan that would fuse better isn't preferred), and a bundle isn't catalogued. Both come with composed actions proper.
 
+## Demands (18 December 2026)
+
+Built for slice 4 of the agent demo (its decisions 41 to 43), tested in a kitchen.
+
+- **A whole reply is a dataset.** A step that gives one thing back, with no field to name it by, ensures `"*"`, and its dataset is named as a recipe names it: `bake`, not `bake.bread`. Only a transform can, since an action is sent its data field by field.
+- **A `Demand` is worked out from a `NoPlan`.** Where a missing clause is a condition on data that can be made, the planner is asked again for the data alone, and the demand is a check right after the step that makes it: sent that data and all the step was sent, ensuring the condition. Something built to it gives the problem a plan, once there is evidence that it passes (`Passed`).
+- **Not yet**: demands for data nothing makes, which have no step to sit after.
+
 ## Later
 
 - Costs (iteration 2): built (above), from catalogued costs. Still to come: an estimate of what's left, observed costs, and `Passed` evidence drawn from runs. Then composed actions (iteration 3).

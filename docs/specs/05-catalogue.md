@@ -437,6 +437,12 @@ The governor now reads outcomes as well as capabilities, so the listing (section
 
 Both catalogues are written to as the demo runs, so the demo runs on copies kept in `.run/records/` until `./demo down`; the files in the repository are where they start. A hand edit goes to the running copy.
 
+## 45. Wants and demands
+
+18 December 2026, for slice 4 of the agent demo. An outcome may say what its result must satisfy, as clauses, whichever recipe gives it: the `wants` aspect (`pkg:definition/outcome@1.6`). Adding one can leave the recipe that serves short of its outcome. It goes on serving, and whoever reads the outcome can see that it falls short.
+
+A **demand** is a version nobody has built: planned, with its contract, and a `demand` aspect saying which outcome it is for, the clause nothing ensures, the step it would follow, who owns the rules it encodes, the eval set it must pass and the cases that called for it. The root has the aspect's schema (`pkg:schema/catalogue-demand@1.0`). A catalogue that raises demands names the aspect in a version definition of its own, as one that wants costs does.
+
 ## Decisions
 
 5 December 2026, with the user:

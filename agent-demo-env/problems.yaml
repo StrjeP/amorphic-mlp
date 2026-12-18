@@ -1,0 +1,12 @@
+# What the planner is asked (slice 4): what is held when a ticket comes in (have: input field -> clause) and what is wanted
+# of the answer, in the terms of the contracts in catalogue.yaml. The outcome's own wants, in the catalogue, are added to
+# these, so a want that a person approves changes the problem.
+problems:
+  support-reply:
+    have:
+      recording: pkg:schema/recording@1.0
+      ticket: pkg:schema/ticket@1.0
+      ticket.received: pkg:schema/received@1.0
+      ticket.order: pkg:schema/order@1.0
+    want:
+      - pkg:schema/support-reply@1.0
