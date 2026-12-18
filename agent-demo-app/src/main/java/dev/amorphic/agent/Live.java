@@ -3,6 +3,7 @@ package dev.amorphic.agent;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Visibility;
 import dev.amorphic.agent.Support.Answered;
+import dev.amorphic.agent.steps.SupportSteps;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.composer.Recipes;
 import dev.amorphic.envelope.Envelope;
@@ -136,7 +137,7 @@ public final class Live {
 
     private boolean by(Side side, Recipe recipe) {
         return side != null && side.recipe().equals(recipe.address().toString())
-                && side.instances().equals(recipe.steps().stream().map(s -> instances.apply(s.capability())).toList());
+                && side.instances().equals(recipe.steps().stream().map(s -> instances.apply(SupportSteps.chosen(s))).toList());
     }
 
     private Map<String, Arrived> latest() {

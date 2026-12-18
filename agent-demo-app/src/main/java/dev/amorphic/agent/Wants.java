@@ -9,11 +9,14 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.Entry;
 import dev.amorphic.catalogue.FileCatalogue;
+import dev.amorphic.catalogue.PlannedRecipes;
 import dev.amorphic.composer.Recipe;
+import dev.amorphic.expectation.Expectation;
 import dev.amorphic.planner.Action;
 import dev.amorphic.planner.Clause;
 import dev.amorphic.planner.Contract;
 import dev.amorphic.planner.Demand;
+import dev.amorphic.planner.PlanRecipe;
 import dev.amorphic.planner.PlanResult;
 import dev.amorphic.planner.Planner;
 import dev.amorphic.planner.Problem;
@@ -30,6 +33,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * What the outcome should ask for and doesn't. The rules in {@code governor-rules.yaml} say which kind of mistake calls for
@@ -59,6 +63,8 @@ public final class Wants {
         UNMET,
         /** Someone has been asked to build what is missing. */
         DEMANDED,
+        /** Someone has built it. It is in the workshop, on its way to customers. */
+        BUILT,
         /** The recipe that serves meets it. */
         MET
     }
@@ -159,7 +165,7 @@ public final class Wants {
             return Optional.of(new Want(rule.name(), rule.want(), State.MET, rule.why(), mistakes, cases, recipe.address(), List.of(), null,
                     rule.demand().owner(), null));
         }
-        Problem problem = problem(wanted, catalogue);
+        Problem problem = problem(wanted, catalogue, List.of(), recipe.address());
         List<Clause> missing = Planner.plan(problem) instanceof PlanResult.NoPlan none ? none.missing().stream().sorted().toList() : List.of();
         if (!missing.contains(rule.want())) {
             // Something could ensure it: a recipe is what is missing, not a step.
@@ -169,7 +175,8 @@ public final class Wants {
         Build build = rule.demand();
         Demand demand = Demand.of(build.specification(), build.request(), rule.want(), problem).without(RECORDING);
         boolean asked = workshop.current().entries().stream().anyMatch(e -> e.address().equals(build.specification()));
-        return Optional.of(new Want(rule.name(), rule.want(), asked ? State.DEMANDED : State.UNMET, rule.why(), mistakes, cases,
+        boolean built = workshop.current().catalogue().actions().stream().anyMatch(a -> !a.planned() && Built.same(a.address(), build.specification()));
+        return Optional.of(new Want(rule.name(), rule.want(), built ? State.BUILT : asked ? State.DEMANDED : State.UNMET, rule.why(), mistakes, cases,
                 recipe.address(), missing, demand, build.owner(), asked ? null
                         : new Governor.Proposal("build-" + build.specification().name(), Governor.Move.DEMAND, build.specification(),
                                 "Ask for " + build.specification() + " to be built. " + build.description(),
@@ -177,17 +184,50 @@ public final class Wants {
                                         + " catalogue.", evidence(rule, mistakes, cases)), build.owner())));
     }
 
-    private Problem problem(Set<Clause> wanted, CatalogueCopy catalogue) {
+    /** {@code more} is what a plan may use besides what is published. */
+    private Problem problem(Set<Clause> wanted, CatalogueCopy catalogue, List<Action> more, Address outcome) {
         Set<Clause> want = new LinkedHashSet<>(asks.want());
         want.addAll(wanted);
-        List<Action> actions = catalogue.catalogue().actions();
+        List<Action> actions = Stream.concat(catalogue.catalogue().actions().stream(), more.stream()).toList();
         Set<Address> available = actions.stream().map(Action::address).filter(running::contains).collect(Collectors.toSet());
-        return new Problem(Support.OUTCOME.name(), asks.have(), want, actions, available, catalogue.version());
+        boolean person = aspect(outcome, "expectation").map(Expectation::read)
+                .filter(e -> e.unhappy().contains(dev.amorphic.expectation.Action.HAND_TO_PERSON)).isPresent();
+        return new Problem(Support.OUTCOME.name(), asks.have(), want, actions, available, catalogue.version(), List.of(), List.of(),
+                Set.of(), person);
+    }
+
+    /** A recipe that the planner made with a version still in the workshop, and what it was planned against. */
+    record Planned(Recipe recipe, String catalogueVersion) {}
+
+    /**
+     * Asks the planner for a recipe that gives everything the outcome asks for, with {@code version} to choose from besides what
+     * is published. Nobody says where it goes: its contract does.
+     */
+    Planned recipeWith(Address version) {
+        Recipe serves = serving.get();
+        CatalogueCopy catalogue = published.current();
+        List<Action> built = workshop.current().catalogue().actions().stream().filter(a -> a.address().equals(version)).toList();
+        Problem problem = problem(wanted(serves.address()), catalogue, built, serves.address());
+        if (!(Planner.plan(problem) instanceof PlanResult.Found found)) {
+            throw new IllegalStateException("the planner finds no recipe with " + version);
+        }
+        return new Planned(PlanRecipe.of(next(serves.address()), serves.input(), serves.description(), problem, found.plan()),
+                catalogue.version());
+    }
+
+    /** The outcome's next version. Withdrawn recipes keep their numbers, so it is after the highest in either catalogue. */
+    Address next(Address outcome) {
+        return Stream.of(published, workshop).map(c -> PlannedRecipes.next(outcome, c.current().catalogue()))
+                .max((a, b) -> a.version().orElseThrow().compareTo(b.version().orElseThrow())).orElseThrow();
     }
 
     private Optional<JsonNode> body(Address outcome) {
+        return aspect(outcome, "wants");
+    }
+
+    private Optional<JsonNode> aspect(Address outcome, String name) {
         return published.current().entries().stream().filter(e -> e.address().equals(outcome)).map(Entry::aspects)
-                .filter(a -> a.containsKey("wants")).map(a -> a.get("wants").body()).findFirst();
+                .filter(a -> a.containsKey(name)).map(a -> a.get(name).body()).findFirst();
     }
 
     private Set<Clause> wanted(Address outcome) {

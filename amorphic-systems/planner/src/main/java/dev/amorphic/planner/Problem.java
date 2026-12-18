@@ -27,9 +27,18 @@ import java.util.Set;
  *
  * <p>{@code inProcess} names the available versions that run in the caller's own process (the inventory's word): only
  * those can share a pass ({@link Bundle}).
+ *
+ * <p>{@code stopsHandled} says that a run a check stops has somewhere to go (a person, say), so a plan may rest on a check
+ * without evidence that it always passes.
  */
 public record Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued, Set<Address> available,
-        String catalogueVersion, List<String> weigh, List<Passed> passed, Set<Address> inProcess) {
+        String catalogueVersion, List<String> weigh, List<Passed> passed, Set<Address> inProcess,
+        boolean stopsHandled) {
+
+    public Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued,
+            Set<Address> available, String catalogueVersion, List<String> weigh, List<Passed> passed, Set<Address> inProcess) {
+        this(name, have, want, catalogued, available, catalogueVersion, weigh, passed, inProcess, false);
+    }
 
     public Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued,
             Set<Address> available, String catalogueVersion, List<String> weigh, List<Passed> passed) {
@@ -99,9 +108,12 @@ public record Problem(String name, Map<String, Clause> have, Set<Clause> want, L
      * The versions the planner may use: per action, major and implementation, the highest that is available, not
      * withdrawn and built.
      */
-    /** Whether a plan may rest on {@code found}: a check that found it, with evidence that it passes on such data. */
+    /**
+     * Whether a plan may rest on {@code found}: a check that found it, with evidence that it passes on such data, or with
+     * somewhere for a stopped run to go.
+     */
     public boolean mayRelyOn(Action check, Datasets.Found found) {
-        return passed.stream().anyMatch(p -> p.covers(check, found.before()));
+        return stopsHandled || passed.stream().anyMatch(p -> p.covers(check, found.before()));
     }
 
     public List<Action> usable() {

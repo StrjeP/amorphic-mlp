@@ -5,10 +5,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+import dev.amorphic.access.Handler;
 import dev.amorphic.access.LocalBinding;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Instance;
 import dev.amorphic.agent.Policy;
+import dev.amorphic.agent.built.RefundRule;
 import dev.amorphic.agent.data.DataSteps;
 import dev.amorphic.composer.CompositionException;
 import dev.amorphic.composer.Recipe;
@@ -23,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,7 +35,8 @@ import java.util.function.UnaryOperator;
 /**
  * The prompts that answer tickets, from {@code instances.yaml}, each hosted by the app and reached by a local binding.
  * The judge is one too, though no recipe uses it: it reads replies ({@link #ask}).
- * Beside them run the data team's two steps, which are code ({@link DataSteps}).
+ * Beside them run the data team's two steps, which are code ({@link DataSteps}), and the check built to order
+ * ({@link RefundRule}).
  * Also the composer's router: a step is served by the first instance whose address it matches. There is one routing
  * generation, since nothing moves yet.
  */
@@ -81,8 +85,11 @@ public final class SupportSteps implements Router {
             return new Serving(address, new Router.Leg("serve", address, "local", null, who, false,
                     new LocalBinding(prompt)), d.testedOn());
         }).toList());
-        DataSteps.all().forEach((address, handler) -> all.add(new Serving(address, new Router.Leg("serve", address,
-                "local", null, InstanceRef.of(Instance.part(self, address.name(), address)), false,
+        Map<Address, Handler> code = new LinkedHashMap<>(DataSteps.all());
+        code.putAll(RefundRule.all());
+        // Two versions of one step may run here, so each part is named with its version.
+        code.forEach((address, handler) -> all.add(new Serving(address, new Router.Leg("serve", address, "local", null,
+                InstanceRef.of(Instance.part(self, address.name() + "-" + address.version().orElseThrow(), address)), false,
                 new LocalBinding(handler)), null)));
         this.serving = List.copyOf(all);
     }
@@ -126,10 +133,15 @@ public final class SupportSteps implements Router {
         return round;
     }
 
-    /** Asks {@code address} directly, outside any recipe: its answer, or empty if it isn't recorded. */
-    public Optional<JsonNode> ask(Address address, Aspect request) {
+    /** Sends {@code request} to {@code address} directly, outside any recipe. */
+    public Envelope send(Address address, Aspect request) {
         Router.Leg leg = serving(address).leg();
-        Envelope reply = leg.invoker().invoke(leg.resolved(), Envelope.request(request)).envelope();
+        return leg.invoker().invoke(leg.resolved(), Envelope.request(request)).envelope();
+    }
+
+    /** Asks {@code address} directly: its answer, or empty if it isn't recorded. */
+    public Optional<JsonNode> ask(Address address, Aspect request) {
+        Envelope reply = send(address, request);
         if (!reply.isError()) {
             return Optional.of(reply.primary().body());
         }
@@ -155,6 +167,11 @@ public final class SupportSteps implements Router {
         return !beside.ok() && beside.error().contains("': " + Prompt.NOT_RECORDED);
     }
 
+    /** What serves {@code step}: the version its plan chose, or for a recipe written by hand, the one it names. */
+    public static Address chosen(Recipe.Step step) {
+        return step.planned() != null ? step.planned() : step.capability();
+    }
+
     @Override
     public Routing begin() {
         return new Routing() {
@@ -165,7 +182,7 @@ public final class SupportSteps implements Router {
 
             @Override
             public Route route(Recipe.Step step) {
-                return Route.of(serving(step.capability()).leg());
+                return Route.of(serving(chosen(step)).leg());
             }
         };
     }

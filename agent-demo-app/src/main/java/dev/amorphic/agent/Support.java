@@ -5,10 +5,14 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.agent.steps.SupportSteps;
 import dev.amorphic.composer.Composer;
+import dev.amorphic.composer.Recipe;
 import dev.amorphic.composer.Run;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
+import dev.amorphic.envelope.Quality;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /** Answers tickets: asks the composer for a support reply, and says which prompt gave each step's answer. */
 public final class Support {
@@ -16,6 +20,8 @@ public final class Support {
     static final Address OUTCOME = Address.parse("pkg:outcome/support-reply@1.*");
     static final Address REPLY = Address.parse("pkg:schema/support-reply@1.0");
     private static final Address TICKET = Address.parse("pkg:schema/support-ticket@1.0");
+
+    private static final String HANDED_OVER = "hand to a person";
 
     private final Composer composer;
 
@@ -61,7 +67,7 @@ public final class Support {
         if (beside == null) {
             return new Both(served, null);
         }
-        return new Both(served, beside.ok() ? answered(ticket, run, beside.run())
+        return new Both(served, beside.run() != null ? answered(ticket, run, beside.run())
                 : new Answered(ticket.id(), run, beside.recipe().address().toString(), List.of(), null, null, null,
                         beside.error(), SupportSteps.notRecorded(beside)));
     }
@@ -73,10 +79,35 @@ public final class Support {
         return composer.run(OUTCOME, Envelope.request(new Aspect(TICKET, body)));
     }
 
+    /** What a check found wrong, if that is what stopped the run: a step that broke reports no such fact. */
+    private static Optional<Quality.Fact> stop(Run ran) {
+        return !ran.failed() ? Optional.empty()
+                : ran.quality().failed().stream().filter(f -> ran.failure().step().equals(f.step())).findFirst();
+    }
+
+    /**
+     * A reply that a check stopped is never sent. The ticket goes to a person, as the outcome's expectation says, with the
+     * clause that the check found against it.
+     */
+    private static Answered handedOver(Ticket ticket, int run, String outcome, List<StepAnswer> before, Run ran, Quality.Fact why) {
+        Recipe.Step step = ran.recipe().step(why.step());
+        Long clause = why.measured().get("clause");
+        List<StepAnswer> steps = new ArrayList<>(before);
+        steps.add(new StepAnswer(step.name(), SupportSteps.chosen(step).toString(), why.instance(),
+                Envelope.body().put("stopped", ran.failure().reason())));
+        return new Answered(ticket.id(), run, outcome, steps, HANDED_OVER, clause == null ? null : clause.intValue(),
+                "Thank you for writing to us. Someone at Hearth & Hollow will read your message and reply to you themselves.\n\n"
+                        + "The Hearth & Hollow team", null, false);
+    }
+
     private static Answered answered(Ticket ticket, int run, Run ran) {
         List<StepAnswer> steps = ran.steps().stream().map(s -> new StepAnswer(s.step().name(),
                 s.route().served().resolved().toString(), s.route().served().expected().identity(), s.output())).toList();
         String outcome = ran.recipe().address().toString();
+        Optional<Quality.Fact> stop = stop(ran);
+        if (stop.isPresent()) {
+            return handedOver(ticket, run, outcome, steps, ran, stop.get());
+        }
         if (ran.failed()) {
             return new Answered(ticket.id(), run, outcome, steps, null, null, null,
                     "step '" + ran.failure().step() + "': " + ran.failure().reason(), SupportSteps.notRecorded(ran));

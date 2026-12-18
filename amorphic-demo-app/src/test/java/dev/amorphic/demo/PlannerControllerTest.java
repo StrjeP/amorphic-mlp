@@ -111,7 +111,9 @@ class PlannerControllerTest {
                     note: Widened to shadow by hand.
                     visibility: { stage: shadow }
                 """);
-        assertThat(workshopCatalogue.check()).isTrue();
+        // The check made every second may have read the change already, so what matters is that it was accepted.
+        workshopCatalogue.check();
+        assertThat(workshopCatalogue.health().problem()).isNull();
 
         // The change event reaches the cache on another thread; until it does, an answer held from earlier quotes
         // still says 1.0.
@@ -172,7 +174,9 @@ class PlannerControllerTest {
                     note: Widened to shadow by hand.
                     visibility: { stage: shadow }
                 """);
-        assertThat(workshopCatalogue.check()).isTrue();
+        // The check made every second may have read the change already, so what matters is that it was accepted.
+        workshopCatalogue.check();
+        assertThat(workshopCatalogue.health().problem()).isNull();
         Address report = Address.parse("pkg:outcome/account-value@1.*");
         long until = System.currentTimeMillis() + 5000;
         while (!String.valueOf(catalogue.lookup(Lookup.of(report, null, Visibility.Use.SHADOW)).chosen())

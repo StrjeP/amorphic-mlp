@@ -37,7 +37,8 @@ public record Demand(Address specification, Clause meets, Optional<Address> afte
         }
         Clause bare = Clause.of(missing.schema());
         Problem without = new Problem(problem.name(), problem.have(), Set.of(bare), problem.catalogued(),
-                problem.available(), problem.catalogueVersion(), problem.weigh(), problem.passed(), problem.inProcess());
+                problem.available(), problem.catalogueVersion(), problem.weigh(), problem.passed(), problem.inProcess(),
+                problem.stopsHandled());
         if (!(Planner.plan(without) instanceof PlanResult.Found found)) {
             throw new IllegalArgumentException("nothing makes " + bare + " either, so a check for "
                     + String.join(", ", missing.conditions()) + " would have nothing to check");

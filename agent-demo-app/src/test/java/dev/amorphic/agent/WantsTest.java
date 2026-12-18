@@ -67,7 +67,8 @@ class WantsTest {
         Candidates candidates = config.candidates(published, tickets, evals, steps, background, self, judge, runs);
         Live live = config.live(ENV, support, recipes, steps, judge, records);
         wants = config.wants(ENV, published, workshop, candidates, evals, steps);
-        governor = config.governor(published, workshop, candidates, live, wants, records);
+        governor = config.governor(published, workshop, candidates, live, wants,
+                config.built(ENV, workshop, steps, tickets, runs), records);
     }
 
     @AfterEach

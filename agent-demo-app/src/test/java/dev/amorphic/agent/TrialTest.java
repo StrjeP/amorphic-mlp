@@ -95,7 +95,8 @@ class TrialTest {
         Candidates candidates = config.candidates(published, tickets, evals, steps, background, self, judge, runs);
         Live live = config.live(env, support, recipes, steps, judge, records);
         Wants wants = config.wants(env, published, workshop, candidates, evals, steps);
-        return new App(config.governor(published, workshop, candidates, live, wants, records), wants, live, support, tickets, published, workshop);
+        return new App(config.governor(published, workshop, candidates, live, wants,
+                config.built(env, workshop, steps, tickets, runs), records), wants, live, support, tickets, published, workshop);
     }
 
     @AfterEach

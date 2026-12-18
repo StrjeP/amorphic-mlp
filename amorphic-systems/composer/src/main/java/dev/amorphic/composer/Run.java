@@ -110,7 +110,8 @@ public record Run(Envelope request, Recipe recipe, long generation, Envelope rep
     /**
      * A shadow recipe run beside the served one (spec 04, section 10): {@code run} is its run (its own request,
      * caused by the outcome request), and {@code result} what the outcome would have been on it, or {@code error} why
-     * it gave none. {@code completed} is its own recording: its topology and its departures from its plan.
+     * it gave none. A run that a step stopped is here with its failure and what its steps found; {@code run} is null only
+     * where there was no run to speak of. {@code completed} is its own recording: its topology and its departures from its plan.
      */
     public record RecipeShadow(Recipe recipe, Run run, JsonNode result, String error, Completed completed) {
 

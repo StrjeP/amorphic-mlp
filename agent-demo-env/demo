@@ -77,14 +77,15 @@ cmd_run() {
     echo "The model hasn't been recorded answering this ticket yet, so there is no reply to show."
     return
   fi
-  say "Four prompts, one after another"
-  echo "Recipe $(jq -r '.answered.outcome' <<<"$out"). Each answer was recorded; no model is called."
+  say "The steps, one after another"
+  echo "Recipe $(jq -r '.answered.outcome' <<<"$out"). Each prompt's answer was recorded; no model is called."
   echo
   jq -r "$JQ_WORDS"'
     (["step", "answered by", "its answer"] | @tsv),
     (.answered.steps[] | [.step, .instance,
       (if .step == "classify" then .answer.category
        elif .step == "extract" then "wants " + .answer.asks + (if (.answer.items | length) > 0 then " for " + (.answer.items | join(", ")) else "" end)
+       elif .step == "refund-rule" then (if .answer.stopped then "stopped it: \(.answer.stopped)" else "lets it go" end)
        elif .step == "policy" then (if .answer.clause == null then "no clause applies" else "clause \(.answer.clause)" end)
        else said(.answer.decision; .answer.clause) end)] | @tsv)' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   if jq -e '.answered.failure' <<<"$out" >/dev/null; then
@@ -100,6 +101,7 @@ cmd_run() {
   jq -r '.answered.reply' <<<"$out" | fold -s -w 100 | sed 's/^/  /'
   echo
   jq -r "$JQ_WORDS"'if .right then "Right: the policy says \(right(.ticket.answer))."
+    elif .answered.steps[-1].answer.stopped then "A wrong promise was stopped, so a person answers instead. The policy says \(right(.ticket.answer))."
     else "Wrong: the policy says \(right(.ticket.answer)). The shop said \(said(.answered.decision; .answered.clause))." end' <<<"$out"
   jq -r '.judged // empty | if .problem == null then "The judge would send this reply."
     else "The judge would not send this reply (\(.problem)): \(.finding)" end' <<<"$out" | fold -s -w 110
@@ -147,7 +149,7 @@ cmd_evals() {
       ([.slices[].wrong] | add) as $wrong | if $wrong == 0 then empty else
       "Of the \($wrong) wrong: " + ([
         (.kinds.GIVEN_AWAY | select(. > 0) | n("customer was"; "customers were") + " given money or goods they aren'\''t owed"),
-        (.kinds.HANDED_OVER | select(. > 0) | n("was"; "were") + " handed to a person for no reason"),
+        (.kinds.HANDED_OVER | select(. > 0) | n("was"; "were") + " handed to a person, though the policy answers them"),
         (.kinds.WRONG_CLAUSE | select(. > 0) | n("had"; "had") + " the right decision on the wrong clause, or none"),
         (.kinds.OTHER | select(. > 0) | n("was"; "were") + " wrong in another way")] | join("; ")) + "." end' <<<"$out" | fold -s -w 110
   if [[ -z "$slice" ]]; then
@@ -166,6 +168,29 @@ cmd_evals() {
   echo "To read one: $DEMO_NAME run <ticket>"
 }
 
+# How a check does when it is tested on its own.
+show_proof() {
+  jq -r '.proof | "Tested on its own, on \(.cases) tickets with known answers. It is told the facts, so no other step can be to blame.",
+    "  Right answers it stops:        \(.stopped | length)",
+    "  Refunds not due it lets past:  \(.letThrough | length)",
+    (.letThrough | select(length > 0) | "    " + ([.[].ticket] | join(", ")),
+      "    The rules it missed: clause " + ([.[].right.clause | tostring] | unique | join(", ")))' <<<"$1" | fold -s -w 110
+}
+
+# Has the coding agent deliver what was asked for. It wrote the code beforehand; nothing is written now.
+cmd_deliver() {
+  need jq
+  local out
+  app_up || cmd_up
+  out="$(ask -X POST "$APP_URL/deliveries")"
+  say "The coding agent delivers $(jq -r '.version' <<<"$out")"
+  jq -r '.note' <<<"$out"
+  echo "It was sent what the step must do and the shop's policy, and not the tickets it is tested on."
+  echo "The code was written before this demo was made. Nothing is written while it runs."
+  echo
+  echo "Next, whether it does what was asked: $DEMO_NAME candidates"
+}
+
 # How each new version in the workshop compares with the published one, customer by customer, and what the governor says.
 cmd_candidates() {
   need jq
@@ -178,10 +203,27 @@ cmd_candidates() {
     one="$(jq ".[$i]" <<<"$out")"
     if jq -e '.judged == null' <<<"$one" >/dev/null; then
       say "$(jq -r '.candidate' <<<"$one")"
+      if jq -e '.proof != null' <<<"$one" >/dev/null; then
+        show_proof "$one"
+        echo
+        echo "Held: no recipe is made with it. To have the coding agent deliver the next version: $DEMO_NAME deliver"
+        continue
+      fi
       jq -r '(if .stage == "PUBLISHED" then "Published: " else "Withdrawn: " end) + (.reasons | join("; "))' <<<"$one" | fold -s -w 110
       continue
     fi
-    say "$(jq -r '.judged | "\(.candidate), against \(.published)"' <<<"$one")"
+    if jq -e '.added != null' <<<"$one" >/dev/null; then
+      say "$(jq -r '.candidate' <<<"$one")"
+      show_proof "$one"
+      echo
+      jq -r '.candidate as $c | .added | "The planner found a recipe that uses it. Nobody drew this; the contracts say where each step fits:",
+        "  " + (.steps | join("  ->  "))' <<<"$one"
+      say "That recipe, against the one customers get today"
+      jq -r '.added | "Wrong promises: \(.before | length) tickets today, \(.after | length) with it"
+        + (if (.after | length) > 0 then " (\(.after | join(", ")))" else "" end) + ". A reply it stops goes to a person."' <<<"$one" | fold -s -w 110
+    else
+      say "$(jq -r '.judged | "\(.candidate), against \(.published)"' <<<"$one")"
+    fi
     echo "Compared on $(jq -r '.judged | "\(.compared) of \(.cases)"' <<<"$one") tickets, those both have been recorded answering."
     if jq -e '.judged.compared > 0' <<<"$one" >/dev/null; then
       echo
@@ -215,7 +257,7 @@ cmd_candidates() {
     jq -r '(if .judged.state == "HELD" or any(.trial.different[]?; .read == "OLD") then "Held: " elif .stage == "ON_TRIAL" then "Where it stands: " elif .judged.state == "READY" then "Ready to be tried beside what serves: " else "Waiting: " end)
       + (.reasons | join("; ")) + "."' <<<"$one" | fold -s -w 110
     jq -r --arg demo "$DEMO_NAME" '.proposal // empty | "\nThe governor proposes: \(.what)\nIt rests on this:", (.evidence[] | "  " + .),
-      "To approve it: \($demo) approve \(.id)"' <<<"$one" | fold -s -w 110
+      "To approve it" + (if .owner then ", for \(.owner), who own the rules" else "" end) + ": \($demo) approve \(.id)" + (if .owner then " --as \(.owner)" else "" end)' <<<"$one" | fold -s -w 110
   done
 }
 
@@ -305,7 +347,16 @@ cmd_wants() {
           "  gives back  the same reply, now known to be \(.name); or it stops it",
           "  rules of    \(.owner)"' <<<"$one"
         ;;
-      MET) say "The pipeline does this now"; continue ;;
+      BUILT)
+        say "It has been built"
+        echo "It is in the workshop, and customers don't have it yet. To see how it does: $DEMO_NAME candidates"
+        ;;
+      MET)
+        say "The pipeline does this now"
+        echo "Every reply is checked before it is sent. Any wrong promises left are ones where an earlier step misread"
+        echo "the message, so the check was sent the wrong facts."
+        continue
+        ;;
     esac
     jq -r --arg demo "$DEMO_NAME" '.proposal // empty | "\nTo approve it" + (if .owner then ", for \(.owner), who own the rules" else "" end)
       + ": \($demo) approve \(.id)" + (if .owner then " --as \(.owner)" else "" end)' <<<"$one"
@@ -330,7 +381,7 @@ cmd_approve() {
   case "$id" in
     try-*) echo; echo "Next, live tickets for both to answer: $DEMO_NAME live" ;;
     want-*) echo; echo "Next, whether anything can do it: $DEMO_NAME wants" ;;
-    build-*) echo; echo "Next, someone has to build it. Until then, customers are answered as before." ;;
+    build-*) echo; echo "Next, the coding agent builds it: $DEMO_NAME deliver"; echo "Until it is published, customers are answered as before." ;;
   esac
 }
 
@@ -383,6 +434,7 @@ its customers are invented. The model's answers are real, and were recorded: no 
   live <ticket>         the two answers to one live ticket, with what is needed to choose between them
   live <ticket> <word>  say which is right: new, old, both or neither
   wants                 what the mistakes show the pipeline should do and doesn't, and what would have to be built
+  deliver               have the coding agent deliver the step that was asked for, or its next version if the last one failed
   approve <proposal> [--as <owner>]
                         approve what the governor proposes (DEMO_APPROVER says who; default you); some are for an owner
   decisions             what has been approved, and the evidence it rested on
@@ -402,6 +454,7 @@ case "$cmd" in
   candidates) cmd_candidates ;;
   live)  cmd_live "$@" ;;
   wants) cmd_wants ;;
+  deliver) cmd_deliver ;;
   approve) cmd_approve "$@" ;;
   decisions) cmd_decisions ;;
   judge) cmd_judge ;;

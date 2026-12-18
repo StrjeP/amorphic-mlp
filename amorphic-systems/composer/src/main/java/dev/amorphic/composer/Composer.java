@@ -123,8 +123,12 @@ public final class Composer {
             // The error carries the facts the steps reported, the failing check's among them.
             Envelope error = new Quality(scope.facts()).on(Envelope.error(request, "step '" + f.step() + "'"
                     + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason()));
+            // A recipe being proved is asked all the same: where this one stops, the other may not.
+            Recipe other = shadowRecipe(outcome, caller, recipe);
+            CompletableFuture<Run.RecipeShadow> beside = other == null ? CompletableFuture.completedFuture(null)
+                    : CompletableFuture.supplyAsync(() -> runBeside(other, routing, request), background);
             return new Run(request, recipe, routing.generation(), error, f, ran,
-                    CompletableFuture.completedFuture(new Run.Completed(null, null, null, List.of())), since(start));
+                    beside.thenApply(b -> new Run.Completed(null, null, null, List.of(), List.of(), b)), since(start));
         }
         // The reply carries every quality fact the steps reported: the result's lineage is the whole run.
         Envelope reply = new Quality(scope.facts()).on(Envelope.reply(request, result(recipe, ran, scope)));
@@ -185,8 +189,11 @@ public final class Composer {
             Ran steps = runSteps(recipe, routing, routes, scope, request.id(), false);
             if (steps.failure() != null) {
                 Run.Failure f = steps.failure();
-                return new Run.RecipeShadow(recipe, null, null, "step '" + f.step() + "'"
-                        + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason(), null);
+                String reason = "step '" + f.step() + "'" + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason();
+                Envelope error = new Quality(scope.facts()).on(Envelope.error(request, reason));
+                Run.Completed stopped = new Run.Completed(null, null, null, List.of());
+                return new Run.RecipeShadow(recipe, new Run(request, recipe, routing.generation(), error, f, steps.ran(),
+                        CompletableFuture.completedFuture(stopped), since(start)), null, reason, stopped);
             }
             Envelope reply = new Quality(scope.facts()).on(Envelope.reply(request, result(recipe, steps.ran(), scope)));
             Run run = new Run(request, recipe, routing.generation(), reply, null, steps.ran(),
@@ -358,15 +365,21 @@ public final class Composer {
         if (recipe.result() == null) {
             return scope.outputs().get(recipe.steps().get(recipe.steps().size() - 1).name());
         }
+        String whole = recipe.result().with().get(Recipe.Result.WHOLE);
+        if (whole != null) {
+            return taken(recipe, whole, scope);
+        }
         ObjectNode out = Envelope.body();
-        recipe.result().with().forEach((field, expression) -> {
-            try {
-                out.set(field, scope.eval(expression));
-            } catch (IllegalArgumentException e) {
-                throw new CompositionException("the result of " + recipe.address() + ": " + e.getMessage(), e);
-            }
-        });
+        recipe.result().with().forEach((field, expression) -> out.set(field, taken(recipe, expression, scope)));
         return out;
+    }
+
+    private static JsonNode taken(Recipe recipe, String expression, Scope scope) {
+        try {
+            return scope.eval(expression);
+        } catch (IllegalArgumentException e) {
+            throw new CompositionException("the result of " + recipe.address() + ": " + e.getMessage(), e);
+        }
     }
 
     private StepResult runStep(Recipe.Step step, Router.Route route, Scope scope, String causedBy, boolean compare) {
