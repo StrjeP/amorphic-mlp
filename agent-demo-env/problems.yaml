@@ -5,6 +5,7 @@ problems:
   support-reply:
     have:
       recording: pkg:schema/recording@1.0
+      recording.ticket: pkg:schema/ticket-id@1.0
       ticket: pkg:schema/ticket@1.0
       ticket.received: pkg:schema/received@1.0
       ticket.order: pkg:schema/order@1.0

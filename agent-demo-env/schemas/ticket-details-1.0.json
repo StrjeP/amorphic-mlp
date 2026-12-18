@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/ticket-details@1.0",
+  "title": "What each placeholder stands for. Never sent to a model",
+  "type": "object",
+  "additionalProperties": {
+    "type": "string"
+  }
+}

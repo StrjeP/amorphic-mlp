@@ -176,3 +176,7 @@ changes:
   # wants costs does, since catalogues already have definitions of their own at 1.1.
   - entry: pkg:schema/catalogue-demand@1.0
     content: { file: schemas/catalogue-demand-1.0.json }
+  # Who may be sent what, and for which uses (agent demo, slice 6). Only the schema is here, as for a demand: a catalogue
+  # that keeps permissions names the aspect in a definition of its own.
+  - entry: pkg:schema/catalogue-permission@1.0
+    content: { file: schemas/catalogue-permission-1.0.json }

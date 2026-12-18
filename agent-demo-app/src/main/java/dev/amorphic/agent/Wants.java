@@ -16,6 +16,7 @@ import dev.amorphic.planner.Action;
 import dev.amorphic.planner.Clause;
 import dev.amorphic.planner.Contract;
 import dev.amorphic.planner.Demand;
+import dev.amorphic.planner.Facts;
 import dev.amorphic.planner.PlanRecipe;
 import dev.amorphic.planner.PlanResult;
 import dev.amorphic.planner.Planner;
@@ -90,18 +91,20 @@ public final class Wants {
     private final Supplier<Recipe> serving;
     private final Evals evals;
     private final Set<Address> running;
+    private final Models models;
     private final Address evalSet;
     private final List<Rule> rules;
     private final Asks asks;
 
     /** @param running what the app runs: a plan can use nothing else */
     Wants(Path env, FileCatalogue published, FileCatalogue workshop, Supplier<Recipe> serving, Evals evals, List<Address> running,
-            Address evalSet) {
+            Models models, Address evalSet) {
         this.published = published;
         this.workshop = workshop;
         this.serving = serving;
         this.evals = evals;
         this.running = Set.copyOf(running);
+        this.models = models;
         this.evalSet = evalSet;
         this.rules = rules(read(env.resolve("governor-rules.yaml")));
         this.asks = asks(read(env.resolve("problems.yaml")));
@@ -156,12 +159,7 @@ public final class Wants {
                                     List.of(evidence(rule, mistakes, cases)), null)));
         }
         CatalogueCopy catalogue = published.current();
-        Replay replay = Replay.of(recipe, asks.have(), catalogue.catalogue().actions());
-        if (!replay.complete()) {
-            Replay.Step stuck = replay.steps().get(replay.steps().size() - 1);
-            throw new IllegalStateException("can't say what " + recipe.address() + " ensures: at " + stuck.name() + ", " + stuck.fault());
-        }
-        if (replay.held().facts().satisfy(rule.want())) {
+        if (ensured(recipe, catalogue).satisfy(rule.want())) {
             return Optional.of(new Want(rule.name(), rule.want(), State.MET, rule.why(), mistakes, cases, recipe.address(), List.of(), null,
                     rule.demand().owner(), null));
         }
@@ -184,11 +182,27 @@ public final class Wants {
                                         + " catalogue.", evidence(rule, mistakes, cases)), build.owner())));
     }
 
+    /** What {@code recipe} ensures, by the contracts of its steps. */
+    private Facts ensured(Recipe recipe, CatalogueCopy catalogue) {
+        Replay replay = Replay.of(recipe, asks.have(), catalogue.catalogue().actions().stream().map(models::onTerms).toList());
+        if (!replay.complete()) {
+            Replay.Step stuck = replay.steps().get(replay.steps().size() - 1);
+            throw new IllegalStateException("can't say what " + recipe.address() + " ensures: at " + stuck.name() + ", " + stuck.fault());
+        }
+        return replay.held().facts();
+    }
+
     /** {@code more} is what a plan may use besides what is published. */
     private Problem problem(Set<Clause> wanted, CatalogueCopy catalogue, List<Action> more, Address outcome) {
         Set<Clause> want = new LinkedHashSet<>(asks.want());
         want.addAll(wanted);
-        List<Action> actions = Stream.concat(catalogue.catalogue().actions().stream(), more.stream()).toList();
+        // Each step stays as it is served, unless what is added does the same: one step may be catalogued on more than one model.
+        Map<String, Address> serves = new LinkedHashMap<>();
+        models.versions(serving.get()).forEach(v -> serves.put(v.kind() + "/" + v.name(), v));
+        more.forEach(a -> serves.put(a.address().kind() + "/" + a.address().name(), a.address()));
+        List<Action> actions = Stream.concat(catalogue.catalogue().actions().stream(), more.stream())
+                .filter(a -> a.address().equals(serves.getOrDefault(a.address().kind() + "/" + a.address().name(), a.address())))
+                .map(models::onTerms).toList();
         Set<Address> available = actions.stream().map(Action::address).filter(running::contains).collect(Collectors.toSet());
         boolean person = aspect(outcome, "expectation").map(Expectation::read)
                 .filter(e -> e.unhappy().contains(dev.amorphic.expectation.Action.HAND_TO_PERSON)).isPresent();
@@ -196,23 +210,43 @@ public final class Wants {
                 Set.of(), person);
     }
 
+    /**
+     * Whether {@code version}, in the workshop, can simply take the place of the step that serves: there is one, and it needs
+     * nothing more than that does, what its model may be sent included. Where it can't, the planner is asked for a recipe.
+     */
+    boolean standsIn(Address version) {
+        Optional<Action> now = models.versions(serving.get()).stream().filter(v -> Built.same(v, version)).findFirst()
+                .flatMap(v -> action(published, v));
+        return now.isPresent() && action(workshop, version).filter(a -> a.contract().substitutionFaults(now.get().contract()).isEmpty()).isPresent();
+    }
+
+    private Optional<Action> action(FileCatalogue in, Address version) {
+        return in.current().catalogue().actions().stream().filter(a -> a.address().equals(version)).findFirst().map(models::onTerms);
+    }
+
     /** A recipe that the planner made with a version still in the workshop, and what it was planned against. */
     record Planned(Recipe recipe, String catalogueVersion) {}
 
     /**
      * Asks the planner for a recipe that gives everything the outcome asks for, with {@code version} to choose from besides what
-     * is published. Nobody says where it goes: its contract does.
+     * is published. Nobody says where it goes: its contract does. Where something asked for can't be had yet, the recipe needn't
+     * give it if the one that serves doesn't either: that is no reason to hold a version that has nothing to do with it.
      */
     Planned recipeWith(Address version) {
         Recipe serves = serving.get();
         CatalogueCopy catalogue = published.current();
         List<Action> built = workshop.current().catalogue().actions().stream().filter(a -> a.address().equals(version)).toList();
-        Problem problem = problem(wanted(serves.address()), catalogue, built, serves.address());
-        if (!(Planner.plan(problem) instanceof PlanResult.Found found)) {
-            throw new IllegalStateException("the planner finds no recipe with " + version);
+        Set<Clause> all = wanted(serves.address());
+        Facts now = ensured(serves, catalogue);
+        for (Set<Clause> wanted : List.of(all, all.stream().filter(now::satisfy).collect(Collectors.toSet()))) {
+            Problem problem = problem(wanted, catalogue, built, serves.address());
+            if (Planner.plan(problem) instanceof PlanResult.Found found
+                    && found.plan().steps().stream().anyMatch(a -> a.address().equals(version))) {
+                return new Planned(PlanRecipe.of(next(serves.address()), serves.input(), serves.description(), problem, found.plan()),
+                        catalogue.version());
+            }
         }
-        return new Planned(PlanRecipe.of(next(serves.address()), serves.input(), serves.description(), problem, found.plan()),
-                catalogue.version());
+        throw new IllegalStateException("the planner finds no recipe with " + version);
     }
 
     /** The outcome's next version. Withdrawn recipes keep their numbers, so it is after the highest in either catalogue. */

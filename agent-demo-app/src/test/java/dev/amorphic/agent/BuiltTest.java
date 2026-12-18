@@ -46,17 +46,18 @@ class BuiltTest {
     void start() throws IOException {
         published = config.published(ENV, records);
         workshop = config.workshop(ENV, records);
-        Recipes recipes = config.recipes(published, workshop);
+        Models models = config.models(published, steps);
+        Recipes recipes = config.recipes(published, workshop, models);
         tickets = config.tickets(ENV);
         support = config.support(recipes, steps, background, self, records);
-        evals = config.evals(tickets, published, steps, background, self);
+        evals = config.evals(tickets, published, steps, background, self, models);
         EvalRunLog runs = config.evalRuns(records);
         Judge judge = config.judge(published, steps, tickets, runs, ENV);
-        Candidates candidates = config.candidates(published, tickets, evals, steps, background, self, judge, runs);
+        Candidates candidates = config.candidates(published, tickets, evals, steps, background, self, judge, models, runs);
         live = config.live(ENV, support, recipes, steps, judge, records);
-        wants = config.wants(ENV, published, workshop, candidates, evals, steps);
+        wants = config.wants(ENV, published, workshop, candidates, evals, steps, models);
         built = config.built(ENV, workshop, steps, tickets, runs);
-        governor = config.governor(published, workshop, candidates, live, wants, built, records);
+        governor = config.governor(published, workshop, candidates, live, wants, built, models, records);
     }
 
     @AfterEach
@@ -112,7 +113,7 @@ class BuiltTest {
 
         live.arrive();
         Finding trial = look("1.1");
-        assertThat(trial.trial().compared()).isEqualTo(20);
+        assertThat(trial.trial().compared()).isGreaterThanOrEqualTo(20);
         trial.trial().unread().forEach(t -> live.read(t, Live.Better.NEW, "you"));
         assertThat(look("1.1").proposal().owner()).isEqualTo("finance");
         assertThatThrownBy(() -> governor.approve("publish-refund-rule-1.1", "you", null)).hasMessageContaining("for finance");

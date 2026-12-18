@@ -94,6 +94,21 @@ gap in it on purpose:
 Wrong promises go from 24 tickets to 2, and nobody who was answered right is now answered wrong. A reply the check stops is
 never sent: a person answers instead.
 
+## Move a step to a smaller model
+
+`gpt-oss-20b` costs about half as much as the model the shop uses. Two steps could run on it, but a customer's ticket may not
+be sent there as it is, and nobody has signed for it to go at all. The planner already found a recipe that keeps to the terms:
+it takes the customer's details out first, then looks for a card number left behind. The governor still waits for the signature:
+
+| Step | Command |
+|---|---|
+| See what it waits for, the recipe and the cost | `./agent-demo candidates` |
+| Put the signature for a trial on record | `./agent-demo permit gpt-oss-20b shadow` |
+| See what it waits for now | `./agent-demo candidates` |
+
+That is as far as the recordings go for now: too few tickets have been recorded on the smaller model. The shop and its
+signatures are invented; with real customers' words, the agreement would have to be real.
+
 `./agent-demo down` stops the app and removes what it wrote.
 
 ## What is here
@@ -102,9 +117,10 @@ never sent: a person answers instead.
 |---|---|
 | `policy.md` | The shop's returns policy, in numbered clauses |
 | `tickets/eval.yaml` | 281 tickets with their right answers, in six slices |
-| `tickets/live.yaml` | 20 tickets nobody has worked out the answers to, for trying a new version |
+| `tickets/anonymised.jsonl` | Every message as the anonymiser leaves it, for the recording script (`./gradlew :agent-demo-app:anonymiseTickets`) |
+| `tickets/live.yaml` | 21 tickets nobody has worked out the answers to, for trying a new version |
 | `prompts/` | The four prompts, and the judge's |
-| `catalogue.yaml`, `schemas/` | The steps, the model they run on, who owns each, and the recipe |
+| `catalogue.yaml`, `schemas/` | The steps, the models they run on, what each model costs and may be sent, who owns each, and the recipe |
 | `workshop.yaml` | New versions of the steps, not yet published |
 | `governor-rules.yaml` | Which kinds of mistake call for something more from every reply, and whose rules they break |
 | `deliveries.yaml` | What the coding agent delivered, in order |
@@ -129,6 +145,12 @@ To record a new version of one step, beside the other three as they are:
 
 ```bash
 uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate policy@1.1
+```
+
+To record one step on the smaller model, with the other three still on theirs (it is sent placeholders, never the details):
+
+```bash
+uv run agent-demo-env/scripts/record.py --slice "refund in window" --candidate classify@1.0 --model openai/gpt-oss-20b
 ```
 
 To record the live tickets with the published version, then with the new one, then the judge reading any replies the two

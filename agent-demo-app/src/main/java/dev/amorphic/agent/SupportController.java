@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * and proposes; {@code POST /proposals/{id}/approve?by=} approves it ({@code &as=} for an owner), and {@code GET /decisions} lists what was approved.
  * {@code GET /wants} says what the outcome should ask for that the pipeline doesn't do, and what that leads to.
  * {@code POST /deliveries} has the coding agent deliver what was asked for.
+ * {@code POST /models/{model}/permission?use=&by=} puts on record that customers' tickets may go to a model.
  * {@code POST /live} answers the live tickets; {@code GET /live/{ticket}} shows the two answers to one, and
  * {@code POST /live/{ticket}/reading?better=&by=} says which is right.
  */
@@ -35,9 +36,10 @@ class SupportController {
     private final EvalRunLog evalRuns;
     private final Live live;
     private final Policy policy;
+    private final Models models;
 
     SupportController(Tickets tickets, Support support, Evals evals, Governor governor, Wants wants, Built built, Judge judge,
-            EvalRunLog evalRuns, Live live, Policy policy) {
+            EvalRunLog evalRuns, Live live, Policy policy, Models models) {
         this.tickets = tickets;
         this.support = support;
         this.evals = evals;
@@ -48,10 +50,14 @@ class SupportController {
         this.evalRuns = evalRuns;
         this.live = live;
         this.policy = policy;
+        this.models = models;
     }
 
-    /** @param judged what the judge says of the reply, or null if the decision is wrong or the judge hasn't read it */
-    record OneRun(Ticket ticket, Support.Answered answered, boolean right, Judge.Verdict judged) {}
+    /**
+     * @param judged  what the judge says of the reply, or null if the decision is wrong or the judge hasn't read it
+     * @param dollars what the models' answers cost
+     */
+    record OneRun(Ticket ticket, Support.Answered answered, boolean right, Judge.Verdict judged, double dollars) {}
 
     @PostMapping("/runs")
     OneRun run(@RequestParam("ticket") String id, @RequestParam(name = "run", defaultValue = "1") int run) {
@@ -63,7 +69,8 @@ class SupportController {
         Support.Answered answered = support.answer(ticket, run);
         boolean right = answered.matches(ticket.answer());
         return new OneRun(ticket, answered, right,
-                right && judge.trusted() ? judge.verdict(ticket, run, answered.given()).orElse(null) : null);
+                right && judge.trusted() ? judge.verdict(ticket, run, answered.given()).orElse(null) : null,
+                models.dollars(answered.steps()));
     }
 
     @GetMapping("/evals")
@@ -124,6 +131,12 @@ class SupportController {
     Governor.Decision approve(@PathVariable("id") String id, @RequestParam(name = "by", defaultValue = "you") String by,
             @RequestParam(name = "as", required = false) String as) {
         return governor.approve(id, by, as);
+    }
+
+    @PostMapping("/models/{model}/permission")
+    Governor.Decision permit(@PathVariable("model") String model, @RequestParam("use") String use,
+            @RequestParam(name = "by", defaultValue = "you") String by) {
+        return governor.permit(model, use, by);
     }
 
     @GetMapping("/decisions")

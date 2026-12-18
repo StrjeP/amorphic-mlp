@@ -83,6 +83,28 @@ class DataStepsTest {
                 .contains("4242 4242 4242 4242");
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "I paid with 4242 4242 4242 4242 in June.  | true",
+        "Card 4242-4242 42424242, please.          | true",
+        "Ring 07700 900123 about HH-20931.         | false",
+        "Ring +44 7700 900123 before 14 12 2026.   | false"})
+    void theCardCheckFindsANumberHoweverItIsSpaced(String message, boolean stopped) {
+        assertThat(DataSteps.sent(message).stopped()).isEqualTo(stopped);
+    }
+
+    @Test
+    void aTicketStoppedForItsCardNumberSaysSoWithoutRepeatingIt() {
+        ObjectNode body = Envelope.body().put("id", "T-1");
+        body.putObject("ticket").put("received", "2026-12-14").put("message", "I paid with 4242 4242 4242 4242.").putNull("order");
+
+        Envelope reply = run("card-check", body);
+
+        assertThat(reply.errorReason()).hasValueSatisfying(r -> assertThat(r).contains("card number").doesNotContain("4242"));
+        assertThat(Quality.from(reply).orElseThrow().failed()).singleElement()
+                .satisfies(f -> assertThat(f.condition()).isEqualTo("card-free"));
+    }
+
     @Test
     void restoringEveryTicketGivesBackWhatTheCustomerWrote() {
         assertThat(TICKETS.all()).allSatisfy(ticket -> {

@@ -12,6 +12,7 @@ import dev.amorphic.envelope.InstanceRef;
 import dev.amorphic.expectation.Comparison;
 import dev.amorphic.expectation.EvalRunLog;
 import dev.amorphic.planner.Clause;
+import dev.amorphic.planner.Permission;
 import dev.amorphic.topology.TopologyLog;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -73,11 +74,20 @@ class AgentConfig {
         return new FileCatalogue(copy, Address.of("catalogue", name)).writers(writers);
     }
 
-    /** What the composer chooses from for a customer's ticket: the published recipes, and the workshop's to compare. */
     @Bean
-    Recipes recipes(FileCatalogue published, FileCatalogue workshop) {
+    Models models(FileCatalogue published, SupportSteps steps) {
+        return new Models(published::current, steps::realises);
+    }
+
+    /**
+     * What the composer chooses from for a customer's ticket: the published recipes, and the workshop's to compare. One that
+     * would send a ticket where nobody has signed for it to go is never among them, whatever its visibility says.
+     */
+    @Bean
+    Recipes recipes(FileCatalogue published, FileCatalogue workshop, Models models) {
         return Recipes.among(() -> Stream.concat(published.current().catalogue().outcomes().stream(),
-                workshop.current().catalogue().outcomes().stream()).toList());
+                workshop.current().catalogue().outcomes().stream().filter(r -> r.isWithdrawn()
+                        || models.unsigned(models.versions(r), Permission.Use.SHADOW).isEmpty())).toList());
     }
 
     @Bean
@@ -113,9 +123,9 @@ class AgentConfig {
 
     /** The eval set's answers aren't recorded in the topology log: an eval run is evidence of its own ({@link Candidates}). */
     @Bean
-    Evals evals(Tickets tickets, FileCatalogue published, SupportSteps steps, ExecutorService background, Instance self) {
+    Evals evals(Tickets tickets, FileCatalogue published, SupportSteps steps, ExecutorService background, Instance self, Models models) {
         return new Evals(tickets, new Support(composer(
-                Recipes.among(() -> published.current().catalogue().outcomes()), steps, background, self, null)));
+                Recipes.among(() -> published.current().catalogue().outcomes()), steps, background, self, null)), models);
     }
 
     /** Every eval run, kept as evidence: the candidates', and the judge's own. */
@@ -136,10 +146,10 @@ class AgentConfig {
 
     @Bean
     Candidates candidates(FileCatalogue published, Tickets tickets, Evals evals, SupportSteps steps, ExecutorService background,
-            Instance self, Judge judge, EvalRunLog evalRuns) {
+            Instance self, Judge judge, Models models, EvalRunLog evalRuns) {
         return new Candidates(published::current, evals, recipe -> new Support(composer(
                 Recipes.among(() -> List.of(recipe)), steps, background, self, null)),
-                steps::instance, tickets.address(), judge, evalRuns, Clock.systemUTC());
+                steps::instance, tickets.address(), judge, models, evalRuns, Clock.systemUTC());
     }
 
     @Bean
@@ -151,8 +161,8 @@ class AgentConfig {
 
     @Bean
     Wants wants(@Value("${agent.env}") Path env, FileCatalogue published, FileCatalogue workshop, Candidates candidates, Evals evals,
-            SupportSteps steps) {
-        return new Wants(env, published, workshop, candidates::serving, evals, steps.running(), candidates.evalSet());
+            SupportSteps steps, Models models) {
+        return new Wants(env, published, workshop, candidates::serving, evals, steps.running(), models, candidates.evalSet());
     }
 
     @Bean
@@ -162,8 +172,8 @@ class AgentConfig {
 
     @Bean
     Governor governor(FileCatalogue published, FileCatalogue workshop, Candidates candidates, Live live, Wants wants, Built built,
-            @Value("${agent.records}") Path records) {
-        return new Governor(published, workshop, candidates, live, wants, built, records, Clock.systemUTC());
+            Models models, @Value("${agent.records}") Path records) {
+        return new Governor(published, workshop, candidates, live, wants, built, models, records, Clock.systemUTC());
     }
 
     private static Composer composer(Recipes recipes, SupportSteps steps, ExecutorService background, Instance self,

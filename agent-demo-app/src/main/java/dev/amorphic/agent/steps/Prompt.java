@@ -17,6 +17,10 @@ final class Prompt implements Handler {
     /** Starts the error of a step whose answer isn't recorded. */
     static final String NOT_RECORDED = "not recorded";
 
+    /** The aspect of a reply that says what the answer took. */
+    static final String TOKENS = "tokens";
+
+    private static final Address TOKENS_SCHEMA = Address.parse("pkg:schema/tokens@1.0");
     private static final String RECORDING = "recording";
 
     private final String identity;
@@ -40,8 +44,13 @@ final class Prompt implements Handler {
         ObjectNode asked = body.deepCopy();
         asked.remove(RECORDING);
         return recordings.answer(ticket, run, sent.apply(asked))
-                .map(r -> Envelope.reply(request, new Aspect(replySchema, r.answer())))
+                .map(r -> took(Envelope.reply(request, new Aspect(replySchema, r.answer())), r.tokens()))
                 .orElseGet(() -> Envelope.error(request, NOT_RECORDED + ": what " + identity + " says to " + ticket
                         + ", run " + run));
+    }
+
+    private static Envelope took(Envelope reply, Recordings.Tokens tokens) {
+        return tokens == null ? reply : reply.with(TOKENS, new Aspect(TOKENS_SCHEMA, Envelope.body()
+                .put("input", tokens.input()).put("output", tokens.output()).put("thinking", tokens.thinking())));
     }
 }

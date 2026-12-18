@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-permission@1.0",
+  "title": "What something run by others may be sent, and for which uses: who signed that, when, and on what terms (in place of a schema, only data satisfying the clause)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "uses": { "type": "array", "items": { "enum": ["eval", "shadow", "serve"] }, "uniqueItems": true },
+    "by": { "type": "string", "minLength": 1 },
+    "on": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "instead": {
+      "type": "object",
+      "propertyNames": { "pattern": "^pkg:schema/[^@ ]+@[0-9.]+$" },
+      "additionalProperties": { "type": "string", "pattern": "^pkg:schema/[^@ ]+@[0-9.]+( is .+)?$" }
+    }
+  },
+  "if": { "required": ["uses"], "properties": { "uses": { "minItems": 1 } } },
+  "then": { "required": ["by", "on"] }
+}

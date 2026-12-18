@@ -205,3 +205,58 @@ changes:
         chance: 0.05
         none-lost: [refund outside window, hand to a person]
       live: { compared: 20 }
+
+  # What each model costs, and what it may be sent (slice 6). A customer's ticket leaves the shop when a model is sent it, so
+  # somebody must have signed for that, for the use it is put to: eval (test cases), shadow (beside what serves) or serve.
+  # In place of says the terms. gpt-oss-20b has terms and no signature yet: it may be sent no ticket, only one with placeholders
+  # where the customer's details were and no card number left in it. The shop and its signatures are invented.
+  - entry: pkg:schema/placeholder-ticket@1.0
+    content: { file: schemas/placeholder-ticket-1.0.json }
+  - entry: pkg:schema/ticket-details@1.0
+    content: { file: schemas/ticket-details-1.0.json }
+  - entry: pkg:schema/ticket-id@1.0
+    content: { file: schemas/ticket-id-1.0.json }
+  - entry: pkg:schema/card-check-request@1.0
+    content: { file: schemas/card-check-request-1.0.json }
+  - entry: pkg:schema/card-check-reply@1.0
+    content: { file: schemas/card-check-reply-1.0.json }
+  - entry: pkg:schema/tokens@1.0
+    content: { file: schemas/tokens-1.0.json }
+  - entry: pkg:schema/price@1.0
+    content: { file: schemas/price-1.0.json }
+  - entry: pkg:definition/capability@1.2
+    note: "A model says what it costs, and what it may be sent."
+    aspects:
+      about: { schema: pkg:schema/catalogue-capability-about@1.0 }
+      owner: { schema: pkg:schema/owner@1.0 }
+      permission: { schema: pkg:schema/catalogue-permission@1.0 }
+      price: { schema: pkg:schema/price@1.0 }
+  - entry: pkg:model/gpt-oss-120b
+    permission: { uses: [eval, shadow, serve], by: data protection, "on": "2026-11-02" }
+    price: { input: 0.33, output: 0.71, from: console.groq.com/docs/models, "on": "2026-12-18" }
+  - entry: pkg:model/qwen3.8-27b
+    permission: { uses: [eval, shadow], by: data protection, "on": "2026-12-10" }
+    price: { input: 0.80, output: 4.00, from: console.groq.com/docs/models, "on": "2026-12-18" }
+  - entry: pkg:model/gpt-oss-20b
+    about: { kind: capability, description: "OpenAI's open model of 20 billion parameters. Its answers here were recorded on Groq in December 2026." }
+    owner: { name: openai }
+    permission: { instead: { "pkg:schema/ticket@1.0": "pkg:schema/placeholder-ticket@1.0 is anonymised, card-free" } }
+    price: { input: 0.17, output: 0.36, from: console.groq.com/docs/models, "on": "2026-12-18" }
+
+  # What the data team's steps need and give back, so that the planner can find them. restore has no contract yet: it is
+  # wanted only once the step that writes to the customer is sent placeholders, and draft isn't.
+  - entry: pkg:data/anonymise@1.0?lang=java
+    contract:
+      request: pkg:schema/anonymise-request@1.0
+      requires: { id: pkg:schema/ticket-id@1.0, ticket: pkg:schema/ticket@1.0 }
+      ensures: { ticket: pkg:schema/placeholder-ticket@1.0 is anonymised, details: pkg:schema/ticket-details@1.0 }
+  - entry: pkg:data/card-check
+    about: { kind: capability, description: "Looks for a card number left in a ticket, however it is spaced, and stops the ticket if there is one." }
+    owner: { name: data }
+  - entry: pkg:data/card-check@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/card-check-request@1.0
+      kind: check
+      requires: { id: pkg:schema/ticket-id@1.0, ticket: pkg:schema/placeholder-ticket@1.0 is anonymised }
+      ensures: { ticket: "pkg:schema/placeholder-ticket@1.0 is anonymised, card-free" }

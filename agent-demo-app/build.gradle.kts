@@ -30,3 +30,10 @@ tasks.withType<Test>().configureEach {
     inputs.files(fileTree(env) { include("*.yaml", "*.md", "schemas/**", "prompts/**", "tickets/**", "recordings/**", "judge/*.jsonl") })
         .withPropertyName("agentEnv").withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+// What the recording script sends a model that may only be sent anonymised tickets (AnonymiseTickets).
+tasks.register<JavaExec>("anonymiseTickets") {
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "dev.amorphic.agent.AnonymiseTickets"
+    args(rootProject.file("agent-demo-env").absolutePath)
+}

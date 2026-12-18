@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.agent.Policy;
 import dev.amorphic.agent.Ticket;
+import dev.amorphic.agent.data.DataSteps;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -60,6 +61,25 @@ public final class MadeUp {
         for (var f : files.entrySet()) {
             Files.writeString(env.resolve("recordings").resolve(f.getKey() + ".jsonl"), f.getValue());
         }
+    }
+
+    /**
+     * Writes that {@code to}, sent only anonymised tickets, says of each what {@code from} was recorded saying of the ticket itself,
+     * where it was. Both are instances of a step that is sent the ticket and nothing else.
+     */
+    public static void sameOfAnonymised(Path env, List<Ticket> tickets, String from, String to) throws IOException {
+        Recordings held = new Recordings(env.resolve("recordings").resolve(from + ".jsonl"));
+        Map<String, StringBuilder> files = new LinkedHashMap<>();
+        for (Ticket t : tickets) {
+            for (int run = 1; run <= t.runs(); run++) {
+                var said = held.answer(t.id(), run, F.objectNode().set("ticket", t.seen()));
+                if (said.isPresent()) {
+                    ObjectNode seen = t.seen().put("message", DataSteps.sent(t.message()).message());
+                    add(files, to, t, run, F.objectNode().set("ticket", seen), said.get().answer());
+                }
+            }
+        }
+        Files.writeString(env.resolve("recordings").resolve(to + ".jsonl"), files.get(to));
     }
 
     private static void add(Map<String, StringBuilder> files, String instance, Ticket t, int run, JsonNode sent, JsonNode answer) {
