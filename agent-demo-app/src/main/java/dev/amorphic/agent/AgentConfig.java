@@ -50,16 +50,16 @@ class AgentConfig {
 
     @Bean(destroyMethod = "close")
     FileCatalogue published(@Value("${agent.env}") Path env, @Value("${agent.records}") Path records) throws IOException {
-        return open(env, records, "catalogue.yaml", "support");
+        return open(env, records, "catalogue.yaml", "support", Set.of(Governor.NAME));
     }
 
     @Bean(destroyMethod = "close")
     FileCatalogue workshop(@Value("${agent.env}") Path env, @Value("${agent.records}") Path records) throws IOException {
-        return open(env, records, "workshop.yaml", "support-workshop");
+        return open(env, records, "workshop.yaml", "support-workshop", Set.of(Governor.NAME, Built.CODING_AGENT));
     }
 
     /** The run's own copy of a catalogue, made on first start. */
-    private static FileCatalogue open(Path env, Path records, String file, String name) throws IOException {
+    private static FileCatalogue open(Path env, Path records, String file, String name, Set<String> writers) throws IOException {
         Path copy = records.resolve(file);
         if (!Files.exists(copy)) {
             Files.createDirectories(records.resolve("schemas"));
@@ -70,7 +70,7 @@ class AgentConfig {
             }
             Files.copy(env.resolve(file), copy);
         }
-        return new FileCatalogue(copy, Address.of("catalogue", name)).writers(Set.of(Governor.NAME));
+        return new FileCatalogue(copy, Address.of("catalogue", name)).writers(writers);
     }
 
     /** What the composer chooses from for a customer's ticket: the published recipes, and the workshop's to compare. */
@@ -156,9 +156,14 @@ class AgentConfig {
     }
 
     @Bean
-    Governor governor(FileCatalogue published, FileCatalogue workshop, Candidates candidates, Live live, Wants wants,
+    Built built(@Value("${agent.env}") Path env, FileCatalogue workshop, SupportSteps steps, Tickets tickets, EvalRunLog evalRuns) {
+        return new Built(env.resolve("deliveries.yaml"), workshop, steps, tickets, evalRuns, Clock.systemUTC());
+    }
+
+    @Bean
+    Governor governor(FileCatalogue published, FileCatalogue workshop, Candidates candidates, Live live, Wants wants, Built built,
             @Value("${agent.records}") Path records) {
-        return new Governor(published, workshop, candidates, live, wants, records, Clock.systemUTC());
+        return new Governor(published, workshop, candidates, live, wants, built, records, Clock.systemUTC());
     }
 
     private static Composer composer(Recipes recipes, SupportSteps steps, ExecutorService background, Instance self,

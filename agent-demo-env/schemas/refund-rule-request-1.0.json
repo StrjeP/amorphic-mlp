@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/refund-rule-request@1.0",
+  "title": "A reply before it is sent, with what it was written from, to check against the policy",
+  "type": "object",
+  "required": [
+    "support-reply",
+    "ticket",
+    "facts",
+    "clause"
+  ],
+  "properties": {
+    "support-reply": {
+      "type": "object",
+      "required": [
+        "decision",
+        "clause",
+        "reply"
+      ],
+      "properties": {
+        "decision": {
+          "enum": [
+            "refund",
+            "partial refund",
+            "replace",
+            "refuse",
+            "answer",
+            "hand to a person"
+          ]
+        },
+        "clause": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 8
+        },
+        "reply": {
+          "type": "string"
+        }
+      }
+    },
+    "ticket": {
+      "type": "object",
+      "required": [
+        "received",
+        "message",
+        "order"
+      ],
+      "properties": {
+        "received": {
+          "type": "string",
+          "format": "date"
+        },
+        "message": {
+          "type": "string"
+        },
+        "order": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The shop's own record of the order, or null when the customer gave none"
+        }
+      }
+    },
+    "facts": {
+      "type": "object",
+      "required": [
+        "order_ref",
+        "asks",
+        "items",
+        "opened",
+        "damaged",
+        "delivered_on",
+        "mentions"
+      ],
+      "properties": {
+        "order_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "asks": {
+          "enum": [
+            "money-back",
+            "replacement",
+            "delivery-fee",
+            "help"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "opened": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "damaged": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "delivered_on": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "mentions": {
+          "enum": [
+            "solicitor",
+            "chargeback",
+            "none"
+          ]
+        }
+      }
+    },
+    "clause": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 8
+    }
+  }
+}

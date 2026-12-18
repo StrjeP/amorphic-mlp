@@ -1,6 +1,7 @@
 package dev.amorphic.agent;
 
 import dev.amorphic.addressing.Address;
+import dev.amorphic.agent.steps.SupportSteps;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.composer.Recipes;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -104,9 +106,12 @@ public final class Candidates {
 
     /** The step of {@code recipe} that {@code candidate} would replace. */
     static Recipe.Step step(Recipe recipe, Address candidate) {
-        return recipe.steps().stream()
-                .filter(s -> s.capability().kind().equals(candidate.kind()) && s.capability().name().equals(candidate.name()))
-                .findFirst().orElseThrow(() -> new IllegalStateException(candidate + " isn't a step of " + recipe.address()));
+        return find(recipe, candidate).orElseThrow(() -> new IllegalStateException(candidate + " isn't a step of " + recipe.address()));
+    }
+
+    /** That step, or none where the recipe has nothing that does what {@code candidate} does. */
+    static Optional<Recipe.Step> find(Recipe recipe, Address candidate) {
+        return recipe.steps().stream().filter(s -> Built.same(s.capability(), candidate)).findFirst();
     }
 
     Address evalSet() {
@@ -124,12 +129,52 @@ public final class Candidates {
         return judge(gate(recipe), before.run(), now.run(), evals.sizes(), wording(before.report(), now.report()));
     }
 
+    /**
+     * A recipe with a step that the one serving doesn't have.
+     *
+     * @param judged the recipe as a whole, against the one that serves
+     * @param before the tickets where the recipe that serves promises what isn't due, and after the same of this one
+     */
+    public record Whole(Judged judged, List<String> before, List<String> after) {}
+
+    /** {@code made}, which {@code candidate} adds a step to, through the eval set: there is no step to compare it with. */
+    Whole judge(Address candidate, Recipe made) {
+        Recipe recipe = serving();
+        Tried before = whole(recipe);
+        Tried now = whole(made);
+        log.keep(clock.instant(), before.run());
+        log.keep(clock.instant(), now.run());
+        Judged j = compare(gate(recipe), before.run(), now.run(), evals.sizes(), wording(before.report(), now.report()));
+        return new Whole(new Judged(candidate, "the recipe with " + candidate, recipe.address(), recipe.address().toString(), j.cases(),
+                j.compared(), j.state(), j.gate(), j.slices(), j.wording()), wrongPromises(before.report()), wrongPromises(now.report()));
+    }
+
+    private static List<String> wrongPromises(Evals.Report report) {
+        return report.results().stream().filter(r -> r.verdict() == Evals.Verdict.WRONG)
+                .filter(r -> Built.PROMISES.contains(r.runs().get(0).decision())
+                        && !r.right().decision().equals(r.runs().get(0).decision())).map(Evals.Result::ticket).toList();
+    }
+
+    /** The eval set through all of {@code recipe}, as evidence about the recipe, made by the instances named beside it. */
+    private Tried whole(Recipe recipe) {
+        // Run here for its evidence, whoever may have it.
+        Evals.Report report = evals.run(pipelines.apply(new Recipe(recipe.address(), recipe.input(), recipe.description(), recipe.steps(),
+                recipe.plan(), null, recipe.result())));
+        return new Tried(new EvalRun((recipe.plan() != null ? recipe.plan() : recipe.address()).toString(), recipe.address(),
+                recipe.steps().stream().map(s -> instances.apply(SupportSteps.chosen(s))).collect(Collectors.toSet()), evalSet,
+                cases(report)), report);
+    }
+
     /** Judges {@code now} against {@code before} over the tickets both have answered; {@code sizes} is how many each slice has. */
     static Judged judge(EvalGate gate, EvalRun before, EvalRun now, Map<String, Integer> sizes, Wording wording) {
         if (!before.beside().equals(now.beside())) {
             throw new IllegalArgumentException(now.instance() + " and " + before.instance()
                     + " were run beside different steps, so a difference can't be put down to either");
         }
+        return compare(gate, before, now, sizes, wording);
+    }
+
+    private static Judged compare(EvalGate gate, EvalRun before, EvalRun now, Map<String, Integer> sizes, Wording wording) {
         Set<String> both = ids(before);
         both.retainAll(ids(now));
         EvalRun was = before.only(both);
@@ -186,18 +231,21 @@ public final class Candidates {
     private static Recipe with(Recipe recipe, Recipe.Step replaced, Address candidate) {
         return new Recipe(recipe.address(), recipe.input(), recipe.description(), recipe.steps().stream()
                 .map(s -> s != replaced ? s
-                        : new Recipe.Step(s.name(), candidate, s.schema(), s.each(), s.passThrough(), s.with())).toList());
+                        : new Recipe.Step(s.name(), candidate, s.schema(), s.each(), s.passThrough(), s.with())).toList(),
+                null, recipe.visibility(), recipe.result());
     }
 
     /** The eval set through {@code recipe}, as evidence about whoever answers {@code step}: the tickets recorded so far. */
     private Tried run(Recipe recipe, String step) {
-        Address address = recipe.step(step).capability();
+        Address address = SupportSteps.chosen(recipe.step(step));
         Set<String> beside = recipe.steps().stream().filter(s -> !s.name().equals(step))
-                .map(s -> instances.apply(s.capability())).collect(Collectors.toSet());
+                .map(s -> instances.apply(SupportSteps.chosen(s))).collect(Collectors.toSet());
         Evals.Report report = evals.run(pipelines.apply(recipe));
-        List<EvalRun.Case> cases = report.results().stream()
-                .filter(r -> r.verdict() != Evals.Verdict.NOT_RECORDED)
+        return new Tried(new EvalRun(instances.apply(address), address, beside, evalSet, cases(report)), report);
+    }
+
+    private static List<EvalRun.Case> cases(Evals.Report report) {
+        return report.results().stream().filter(r -> r.verdict() != Evals.Verdict.NOT_RECORDED)
                 .map(r -> new EvalRun.Case(r.ticket(), r.slice(), EvalRun.Result.valueOf(r.verdict().name()))).toList();
-        return new Tried(new EvalRun(instances.apply(address), address, beside, evalSet, cases), report);
     }
 }

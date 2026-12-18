@@ -60,7 +60,7 @@ Customers still get today's answers. The governor proposes each move, and nothin
 | Publish it, or stop the trial | `./agent-demo approve publish-policy-1.1` or `stop-policy-1.1` |
 | See what was approved, and why | `./agent-demo decisions` |
 
-The live tickets aren't recorded yet, so the trial can't be followed here for now.
+Both new versions in the workshop are held, so neither can be tried for now. The check below goes all the way.
 
 ## Ask for a step nobody has built
 
@@ -76,7 +76,23 @@ missing step would have to do. Finance own the refund rules, so that approval ha
 | See that nothing does it, and what is missing | `./agent-demo wants` |
 | Ask for the missing step to be built | `./agent-demo approve build-refund-rule --as finance` |
 
-Nothing changes for customers: the step is asked for, and not built yet.
+Then a coding agent builds it. Its code was written before this demo was made, and comes in two deliveries, the first with a
+gap in it on purpose:
+
+| Step | Command |
+|---|---|
+| Have it deliver the check | `./agent-demo deliver` |
+| See what the check misses | `./agent-demo candidates` |
+| Have it deliver the next version | `./agent-demo deliver` |
+| See it pass, and the recipe the planner put it in | `./agent-demo candidates` |
+| Try that recipe beside today's | `./agent-demo approve try-refund-rule-1.1` |
+| Answer the live tickets with both | `./agent-demo live` |
+| Say which is right where they differ (`L-003`, `L-005`, `L-014`) | `./agent-demo live L-005`, then `./agent-demo live L-005 new` |
+| Publish it | `./agent-demo approve publish-refund-rule-1.1 --as finance` |
+| See it stop a refund that isn't due | `./agent-demo run T-0202` |
+
+Wrong promises go from 24 tickets to 2, and nobody who was answered right is now answered wrong. A reply the check stops is
+never sent: a person answers instead.
 
 `./agent-demo down` stops the app and removes what it wrote.
 
@@ -91,6 +107,7 @@ Nothing changes for customers: the step is asked for, and not built yet.
 | `catalogue.yaml`, `schemas/` | The steps, the model they run on, who owns each, and the recipe |
 | `workshop.yaml` | New versions of the steps, not yet published |
 | `governor-rules.yaml` | Which kinds of mistake call for something more from every reply, and whose rules they break |
+| `deliveries.yaml` | What the coding agent delivered, in order |
 | `problems.yaml` | What the planner starts from when a ticket comes in |
 | `instances.yaml` | The prompts that answer, each known by a hash |
 | `recordings/` | What the model answered, one file for each prompt on each model |

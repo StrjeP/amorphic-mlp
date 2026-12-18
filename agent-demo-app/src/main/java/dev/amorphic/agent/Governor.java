@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Visibility;
+import dev.amorphic.agent.steps.SupportSteps;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.Entry;
@@ -13,6 +14,7 @@ import dev.amorphic.catalogue.PlannedRecipes;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.expectation.EvalGate;
 import dev.amorphic.expectation.Expectation;
+import dev.amorphic.planner.Contract;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -45,16 +47,29 @@ public final class Governor {
      * @param evidence  what it rests on, in words, naming the instances and tickets
      * @param owner     who must approve it, or null when it needs no one in particular
      */
-    public record Proposal(String id, Move move, Address candidate, String what, List<String> evidence, String owner) {}
+    public record Proposal(String id, Move move, Address candidate, String what, List<String> evidence, String owner) {
+
+        Proposal ownedBy(String owner) {
+            return new Proposal(id, move, candidate, what, evidence, owner);
+        }
+    }
 
     /**
      * @param judged   how it does on the eval set, or null once it is published or withdrawn
      * @param trial    how it does on live tickets, or null unless it is on trial
      * @param reasons  why it stands where it does, in words, what holds it first
      * @param proposal the next move, or null when there is none to make yet
+     * @param proof    for a check, how it does when tested on its own, or null
+     * @param added    for a step the recipe that serves doesn't have, the recipe that the planner put it in, or null
      */
     public record Finding(Address candidate, Stage stage, Candidates.Judged judged, Live.Trial trial, List<String> reasons,
-            Proposal proposal) {}
+            Proposal proposal, Built.Proof proof, Added added) {}
+
+    /**
+     * @param steps  the recipe's steps, in order
+     * @param before the tickets where the recipe that serves promises what isn't due, and after the same of this one
+     */
+    public record Added(Address recipe, Address plan, List<String> steps, List<String> before, List<String> after) {}
 
     /**
      * @param changes what was added to which catalogue
@@ -68,16 +83,18 @@ public final class Governor {
     private final Candidates candidates;
     private final Live live;
     private final Wants wants;
+    private final Built built;
     private final Lines<Decision> decisions;
     private final Clock clock;
 
     public Governor(FileCatalogue published, FileCatalogue workshop, Candidates candidates, Live live, Wants wants,
-            Path records, Clock clock) {
+            Built built, Path records, Clock clock) {
         this.published = published;
         this.workshop = workshop;
         this.candidates = candidates;
         this.live = live;
         this.wants = wants;
+        this.built = built;
         this.decisions = new Lines<>(records.resolve("decisions.jsonl"), Decision.class);
         this.clock = clock;
     }
@@ -105,11 +122,36 @@ public final class Governor {
         Stage stage = stage(v);
         if (stage == Stage.PUBLISHED || stage == Stage.WITHDRAWN) {
             return new Finding(v.address(), stage, null, null,
-                    List.of(stage == Stage.PUBLISHED ? "it answers customers" : v.withdrawn()), null);
+                    List.of(stage == Stage.PUBLISHED ? "it answers customers" : v.withdrawn()), null, null, null);
         }
-        Candidates.Judged judged = candidates.judge(v.address());
+        // A check is tested on its own first: one that misses something does no harm that a comparison would show.
+        Built.Proof proof = v.contract() != null && v.contract().kind() == Contract.Kind.CHECK ? built.prove(v.address()) : null;
+        if (proof != null && !proof.passes()) {
+            List<String> why = Built.reasons(proof);
+            return new Finding(v.address(), stage, null, null, why, stage != Stage.ON_TRIAL ? null
+                    : proposal(Move.STOP, v.address(), "End its trial and withdraw it. Customers never saw its answers.", why), proof, null);
+        }
+        Candidates.Judged judged;
+        Added added = null;
+        List<String> evidence = new ArrayList<>();
+        if (Candidates.find(candidates.serving(), v.address()).isPresent()) {
+            judged = candidates.judge(v.address());
+        } else {
+            Recipe made = stage == Stage.ON_TRIAL ? tried(v.address()) : wants.recipeWith(v.address()).recipe();
+            Candidates.Whole whole = candidates.judge(v.address(), made);
+            judged = whole.judged();
+            added = new Added(made.address(), made.plan(), made.steps().stream().map(Recipe.Step::name).toList(), whole.before(), whole.after());
+        }
+        if (proof != null) {
+            evidence.add("Tested on its own on " + proof.cases() + " tickets, " + proof.instance() + " stops every refund that isn't due,"
+                    + " and passes every right answer.");
+        }
+        evidence.add(evals(judged));
+        if (added != null) {
+            evidence.add("The recipe that serves promises what isn't due on " + added.before().size() + " tickets, and this one on "
+                    + added.after().size() + (added.after().isEmpty() ? "" : " (" + String.join(", ", added.after()) + ")") + ".");
+        }
         List<String> reasons = new ArrayList<>(reasons(judged));
-        List<String> evidence = new ArrayList<>(List.of(evals(judged)));
         if (stage == Stage.PRIVATE) {
             boolean free = onTrial.isEmpty();
             if (judged.state() == Candidates.State.READY && !free) {
@@ -118,7 +160,7 @@ public final class Governor {
             }
             return new Finding(v.address(), stage, judged, null, reasons, judged.state() != Candidates.State.READY || !free ? null
                     : proposal(Move.TRY, v.address(), "Answer live tickets with it too, beside the version that serves."
-                            + " Customers go on getting today's answers.", evidence));
+                            + " Customers go on getting today's answers.", evidence), proof, added);
         }
         Expectation expected = candidates.expectation(candidates.serving());
         if (expected.live() == null) {
@@ -133,9 +175,9 @@ public final class Governor {
         Proposal next = judged.state() == Candidates.State.HELD || !trial.read(Live.Better.OLD).isEmpty()
                 ? proposal(Move.STOP, v.address(), "End its trial and withdraw it. Customers never saw its answers.", evidence)
                 : judged.state() == Candidates.State.READY && trial.compared() >= trial.needed() && trial.unread().isEmpty()
-                        ? proposal(Move.PUBLISH, v.address(), "Publish it: customers get its answers from now on.", evidence)
+                        ? proposal(Move.PUBLISH, v.address(), "Publish it: customers get its answers from now on.", evidence).ownedBy(owner(v.address()))
                         : null;
-        return new Finding(v.address(), stage, judged, trial, reasons, next);
+        return new Finding(v.address(), stage, judged, trial, reasons, next, proof, added);
     }
 
     private static Proposal proposal(Move move, Address candidate, String what, List<String> evidence) {
@@ -146,8 +188,14 @@ public final class Governor {
     /** The recipe in the workshop that tries {@code candidate}. */
     private Recipe tried(Address candidate) {
         return workshop.current().catalogue().outcomes().stream().filter(r -> !r.isWithdrawn())
-                .filter(r -> Candidates.step(r, candidate).capability().matches(candidate)).findFirst()
+                .filter(r -> Candidates.find(r, candidate).filter(s -> SupportSteps.chosen(s).matches(candidate)).isPresent()).findFirst()
                 .orElseThrow(() -> new IllegalStateException("no recipe in the workshop tries " + candidate));
+    }
+
+    /** Who owns the rules that {@code candidate} follows, if it was built because they asked for it, or null. */
+    private String owner(Address candidate) {
+        return workshop.current().entries().stream().filter(e -> Built.same(e.address(), candidate) && e.aspects().containsKey("demand"))
+                .map(e -> e.aspects().get("demand").body().path("owner").asText()).findFirst().orElse(null);
     }
 
     public List<Decision> decisions() {
@@ -170,7 +218,7 @@ public final class Governor {
         }
         List<String> changes = switch (p.move()) {
             case TRY -> beginTrial(p, by);
-            case PUBLISH -> publish(p, by);
+            case PUBLISH -> publish(p, as == null ? by : by + " for " + as);
             case STOP -> stop(p, by);
             case WANT -> List.of(add(published, p.candidate(), wants.withWant(p.id()), "A new want.", by));
             case DEMAND -> demand(p, by + " for " + as);
@@ -180,23 +228,26 @@ public final class Governor {
         return d;
     }
 
-    /** The serving recipe with the new version in its place, added to the workshop to be compared and never served. */
+    /** The serving recipe with the new version in its place, or the planner's with a step it doesn't have, added to the workshop to be compared and never served. */
     private List<String> beginTrial(Proposal p, String by) {
         Recipe serving = candidates.serving();
         Map<String, JsonNode> aspects = aspects(published, serving.address());
-        String replaced = Candidates.step(serving, p.candidate()).name();
-        aspects.get("recipe").path("steps").forEach(s -> {
-            if (s.path("name").asText().equals(replaced)) {
-                ((ObjectNode) s).put("capability", Address.of(p.candidate().kind(), p.candidate().name())
-                        .at(p.candidate().version().orElseThrow().toString()).toString());
-            }
-        });
+        Address next = wants.next(serving.address());
+        if (Candidates.find(serving, p.candidate()).isEmpty()) {
+            Wants.Planned planned = wants.recipeWith(p.candidate());
+            aspects.putAll(PlannedRecipes.aspects(planned.recipe(), planned.catalogueVersion()));
+        } else {
+            String replaced = Candidates.step(serving, p.candidate()).name();
+            aspects.remove("plan"); // no longer what the planner made
+            aspects.get("recipe").path("steps").forEach(s -> {
+                if (s.path("name").asText().equals(replaced)) {
+                    ((ObjectNode) s).put("capability", Address.of(p.candidate().kind(), p.candidate().name())
+                            .at(p.candidate().version().orElseThrow().toString()).toString()).remove("planned");
+                }
+            });
+        }
         JsonNode shadow = JsonNodeFactory.instance.objectNode().put("stage", "shadow");
         aspects.put("visibility", shadow);
-        // Withdrawn recipes keep their numbers, so the next one is after the highest in either catalogue.
-        Address next = Stream.of(published, workshop)
-                .map(c -> PlannedRecipes.next(serving.address(), c.current().catalogue()))
-                .max((a, b) -> a.version().orElseThrow().compareTo(b.version().orElseThrow())).orElseThrow();
         return List.of(add(workshop, next, aspects, "On trial: " + serving.address() + " with " + p.candidate() + ".", by),
                 add(workshop, p.candidate(), Map.of("visibility", shadow), "On trial.", by));
     }
@@ -212,9 +263,18 @@ public final class Governor {
         if (wanted != null) {
             outcome.put("wants", wanted);
         }
+        List<String> changes = new ArrayList<>();
+        Address capability = Address.of(p.candidate().kind(), p.candidate().name());
+        if (published.current().entries().stream().noneMatch(e -> e.address().equals(capability))) {
+            changes.addAll(built.addSchemas(published, NAME));
+            Map<String, JsonNode> about = aspects(workshop, capability);
+            about.put("owner", JsonNodeFactory.instance.objectNode().put("name", p.owner()));
+            changes.add(add(published, capability, about, "A step built to order.", by));
+        }
         // The version first: a recipe naming one the catalogue doesn't hold would stop every ticket.
-        return List.of(add(published, p.candidate(), version, "Published after its trial.", by),
-                add(published, recipe, outcome, "Published after its trial, with " + p.candidate() + ".", by));
+        changes.add(add(published, p.candidate(), version, "Published after its trial.", by));
+        changes.add(add(published, recipe, outcome, "Published after its trial, with " + p.candidate() + ".", by));
+        return changes;
     }
 
     /** A version in the workshop that nobody has built yet: what it must do, and why it is asked for. */
@@ -244,10 +304,7 @@ public final class Governor {
     }
 
     private static String add(FileCatalogue to, Address entry, Map<String, JsonNode> aspects, String note, String by) {
-        return switch (to.append(NAME, entry, aspects, note + " Approved by " + by + ".")) {
-            case FileCatalogue.Added a -> to.address() + ", change " + a.version() + ": " + entry;
-            case FileCatalogue.Refused r -> throw new IllegalStateException(r.reason());
-        };
+        return Built.added(to, NAME, entry, aspects, note + " Approved by " + by + ".");
     }
 
     private String evals(Candidates.Judged j) {

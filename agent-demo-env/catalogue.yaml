@@ -195,3 +195,13 @@ changes:
         facts: pkg:schema/ticket-facts@1.0
         clause: pkg:schema/clause-number@1.0
       ensures: { "*": pkg:schema/support-reply@1.0 }
+
+  # Where a check stops a reply, the ticket goes to a person (slice 5), so the planner may rest a recipe on a check that will
+  # sometimes stop one.
+  - entry: pkg:outcome/support-reply@1.0
+    expectation:
+      unhappy: [hand-to-person]
+      evals:
+        chance: 0.05
+        none-lost: [refund outside window, hand to a person]
+      live: { compared: 20 }

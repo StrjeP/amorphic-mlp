@@ -176,10 +176,16 @@ Each move waits for a person. The evidence is looked at again when they approve,
 
 `Expectation.live`, in `:expectation`, holds the number. The trial and the proposals are in the agent demo for now (`Live`, `Governor`).
 
+## 12. Testing a check on its own
+
+18 December 2026, for slice 5 of the agent demo. The gate asks whether customers would be worse off than today. A check that misses something never makes them so: it only leaves things as they are. So a check is also tested by itself, before any recipe uses it, against the right answers and not against today's. It is sent each case with the facts as they truly are, so that no step before it can be to blame. It must pass every right answer and stop every wrong one it is offered. Any miss holds it, and the run is kept as evidence about the instance.
+
+A recipe with a check added is then judged as a whole by the gate.
+
 ## Decisions
 
 13 December 2026, with the user:
 
-- **A change to several steps is judged as a recipe.** Where a candidate changes more than one step, the recipe itself is what is judged, against the published recipe, and the evidence is about the recipe. Nothing is put down to any one of its steps. (Not built yet: today a candidate is one step. The agent demo needs it when two steps move to a smaller model together.)
+- **A change to several steps is judged as a recipe.** Where a candidate changes more than one step, the recipe itself is what is judged, against the published recipe, and the evidence is about the recipe. Nothing is put down to any one of its steps. (Built 18 December 2026 for a recipe that a step is added to; not yet for two steps moving to a smaller model together.)
 - **Changing the gate needs the outcome's owner.** Any change to an outcome's gate, looser or tighter, is approved by whoever owns the outcome, and recorded with who approved it. (Not built yet: the approvals of section 11 are any one person's.)
 - **A hold by chance waits until its slice is complete,** with a warning until then. A loss where none may be lost holds at once. Judging several slices still holds a good candidate by bad luck a little more often than judging one, which is accepted: a hold only means a person looks again.

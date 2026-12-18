@@ -47,7 +47,7 @@ A recipe is an ordered list of steps. Each step has:
 - a **capability address**, at any rung (spec 01), resolved when the run starts;
 - its **input**: the outcome's input, or the output of an earlier step.
 
-The outcome's result is the last step's output.
+The outcome's result is the last step's output, or is gathered from several steps, or is one thing an earlier step gave, as it is (where the last step only checks it).
 
 **Fan-out.** A step may run once **for each** item of an earlier step's output list. Its output is the list of results, in the same order.
 
@@ -104,6 +104,7 @@ Section 8 compares one step's versions. Pass 2 compares two **recipes** for the 
 - **Two choices, one request.** For each request the composer asks for the outcome's recipe twice: to serve, and to compare (use `shadow`, spec 01). Where the second choice is a different recipe, it is the **shadow recipe**.
 - **It runs beside, never instead.** Once the served run has its answer, the shadow recipe runs in the background on the same input and the same routing snapshot (section 5), each of its steps on its served leg, with no comparisons of its own. Its result is recorded, never returned.
 - **It is its own run.** Its request has its own id, caused by the outcome request; it records its own topology and calls, naming its plan if it has one, so its departures from its plan count as for any run.
+- **A run that a step stops is evidence too** (18 December 2026). A shadow run that stops is kept with the step that stopped it and the facts it found. When the served run stops, the shadow recipe still runs: where one stops, the other may not.
 - **Evidence.** The outcome's served result is counted against the shadow recipe's result, keyed by both recipes (`quote@1.0` against `quote@1.1`), apart from the step shadows of section 8.
 - **What makes a recipe a shadow** is its visibility (spec 01): a recipe at stage shadow, or one widened to shadow for the callers asking. A recipe private to the planner is not had to compare, so it never runs for anyone else.
 - **Callers ask for a major,** `pkg:outcome/quote@1.*`, not one version, so a recipe widened to everyone serves without the caller changing.

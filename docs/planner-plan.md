@@ -278,7 +278,8 @@ Built for the data pipeline demo's slice 4: composed actions, for steps that sha
 Built for slice 4 of the agent demo (its decisions 41 to 43), tested in a kitchen.
 
 - **A whole reply is a dataset.** A step that gives one thing back, with no field to name it by, ensures `"*"`, and its dataset is named as a recipe names it: `bake`, not `bake.bread`. Only a transform can, since an action is sent its data field by field.
-- **A `Demand` is worked out from a `NoPlan`.** Where a missing clause is a condition on data that can be made, the planner is asked again for the data alone, and the demand is a check right after the step that makes it: sent that data and all the step was sent, ensuring the condition. Something built to it gives the problem a plan, once there is evidence that it passes (`Passed`).
+- **A `Demand` is worked out from a `NoPlan`.** Where a missing clause is a condition on data that can be made, the planner is asked again for the data alone, and the demand is a check right after the step that makes it: sent that data and all the step was sent, ensuring the condition. Something built to it gives the problem a plan, once there is evidence that it passes (`Passed`), or where a run it stops has somewhere to go (`Problem.stopsHandled`, slice 5: the agent demo hands the ticket to a person).
+- **The result is what was checked.** A check gives its data back in a field of its own reply. Where that data was an earlier step's whole reply, the recipe's result is that whole (`Recipe.Result.WHOLE`), so callers get the same shape with the check as without it.
 - **Not yet**: demands for data nothing makes, which have no step to sit after.
 
 ## Later

@@ -99,11 +99,18 @@ public record Recipe(Address address, Address input, String description, List<St
     /**
      * The result gathered from several steps: an object of the schema given, each field taken by an expression over
      * the input and the steps ({@code { bread: bake.bread, salad: toss.salad }}). The composer only gathers it;
-     * it computes nothing.
+     * it computes nothing. With {@link #WHOLE} as its only field, the result is what that expression gives, as it is
+     * ({@code { "*": taste.bread }}).
      */
     public record Result(Address schema, Map<String, String> with) {
+
+        public static final String WHOLE = "*";
+
         public Result {
             with = with == null ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(with));
+            if (with.containsKey(WHOLE) && with.size() > 1) {
+                throw new IllegalArgumentException("a result is one thing as it is ('" + WHOLE + "') or has fields, not both");
+            }
         }
     }
 

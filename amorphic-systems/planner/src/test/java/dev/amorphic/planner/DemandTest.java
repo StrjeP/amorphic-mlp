@@ -62,6 +62,26 @@ class DemandTest {
     }
 
     @Test
+    void aPlanMayRestOnACheckWhereAStoppedRunHasSomewhereToGoAndItsResultIsWhatWasChecked() {
+        Problem problem = wanting("pkg:schema/bread@1.0 is tasted", MIX, BAKE);
+        Action built = Action.of("pkg:amorphic/taste@1.0?lang=java", Demand.of(TASTE, TASTE_REQUEST, TASTED, problem).contract());
+        Problem unhandled = wanting("pkg:schema/bread@1.0 is tasted", MIX, BAKE, built);
+        assertThat(Planner.plan(unhandled)).isInstanceOf(PlanResult.NoPlan.class);
+
+        Problem handled = new Problem("bread", unhandled.have(), unhandled.want(), unhandled.catalogued(), unhandled.available(),
+                "1", List.of(), List.of(), Set.of(), true);
+        Plan plan = ((PlanResult.Found) Planner.plan(handled)).plan();
+        assertThat(plan.names()).containsExactly("mix", "bake", "taste");
+        assertThat(plan.faults(handled)).isEmpty();
+        assertThat(plan.faults(unhandled)).isNotEmpty();
+
+        Recipe recipe = PlanRecipe.of(Address.parse("pkg:outcome/bread@1.0"), Address.parse("pkg:schema/ingredients@1.0"),
+                "Bread.", handled, plan);
+        assertThat(recipe.result()).isEqualTo(new Recipe.Result(Address.parse("pkg:schema/bread@1.0"),
+                Map.of(Recipe.Result.WHOLE, "taste.bread")));
+    }
+
+    @Test
     void dataNothingMakesIsNotSomethingACheckCanMeet() {
         assertThatThrownBy(() -> Demand.of(TASTE, TASTE_REQUEST, TASTED, wanting("pkg:schema/bread@1.0 is tasted", MIX)))
                 .hasMessageContaining("would have nothing to check");

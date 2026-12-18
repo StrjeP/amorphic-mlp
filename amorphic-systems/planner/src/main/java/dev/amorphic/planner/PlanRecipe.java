@@ -23,7 +23,8 @@ import java.util.Map;
  *
  * <p>A recipe's result is its last step's output when the last step ensures every want. Otherwise the result is
  * gathered ({@link Recipe.Result}): one field per want, taken from the latest dataset that holds it, under the schema
- * {@code pkg:schema/<outcome>-result@1.0}. The recipe's steps form a graph, as the plan's datasets do, so steps that
+ * {@code pkg:schema/<outcome>-result@1.0}. Where the last step checks what an earlier one gave back whole, the result is
+ * that whole, and not the checker's reply around it. The recipe's steps form a graph, as the plan's datasets do, so steps that
  * don't take from each other run at the same time. The recipe names the plan's address, so every call it makes is
  * recorded with the plan it came from.
  *
@@ -100,6 +101,13 @@ public final class PlanRecipe {
                         handedOn.getOrDefault(source, source));
             }
             result = new Recipe.Result(Address.of("schema", outcome.name() + "-result").at("1.0"), gather);
+        } else if (last.contract().passesThrough()) {
+            // The last step hands on, in one of its fields, what an earlier step gave back whole: the result is that whole.
+            List<String> wanted = problem.want().stream().map(w -> held.candidates(w).get(0)).distinct().toList();
+            if (wanted.size() == 1 && !wanted.get(0).contains(".")) {
+                result = new Recipe.Result(held.get(wanted.get(0)).orElseThrow().schema(),
+                        Map.of(Recipe.Result.WHOLE, handedOn.get(wanted.get(0))));
+            }
         }
         return new Recipe(outcome, input, description, steps, plan.address(), Visibility.privateTo(PLANNER), result);
     }

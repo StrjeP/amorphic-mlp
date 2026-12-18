@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code GET /candidates} says how each version in the workshop compares with the published one, and what the governor says
  * and proposes; {@code POST /proposals/{id}/approve?by=} approves it ({@code &as=} for an owner), and {@code GET /decisions} lists what was approved.
  * {@code GET /wants} says what the outcome should ask for that the pipeline doesn't do, and what that leads to.
+ * {@code POST /deliveries} has the coding agent deliver what was asked for.
  * {@code POST /live} answers the live tickets; {@code GET /live/{ticket}} shows the two answers to one, and
  * {@code POST /live/{ticket}/reading?better=&by=} says which is right.
  */
@@ -29,18 +30,20 @@ class SupportController {
     private final Evals evals;
     private final Governor governor;
     private final Wants wants;
+    private final Built built;
     private final Judge judge;
     private final EvalRunLog evalRuns;
     private final Live live;
     private final Policy policy;
 
-    SupportController(Tickets tickets, Support support, Evals evals, Governor governor, Wants wants, Judge judge,
+    SupportController(Tickets tickets, Support support, Evals evals, Governor governor, Wants wants, Built built, Judge judge,
             EvalRunLog evalRuns, Live live, Policy policy) {
         this.tickets = tickets;
         this.support = support;
         this.evals = evals;
         this.governor = governor;
         this.wants = wants;
+        this.built = built;
         this.judge = judge;
         this.evalRuns = evalRuns;
         this.live = live;
@@ -76,6 +79,11 @@ class SupportController {
     @GetMapping("/wants")
     List<Wants.Want> wants() {
         return wants.look();
+    }
+
+    @PostMapping("/deliveries")
+    Built.Delivered deliver() {
+        return built.deliver();
     }
 
     @PostMapping("/live")

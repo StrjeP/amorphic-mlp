@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/refund-rule-reply@1.0",
+  "title": "The same reply, now checked",
+  "type": "object",
+  "required": [
+    "support-reply"
+  ],
+  "properties": {
+    "support-reply": {
+      "type": "object",
+      "required": [
+        "decision",
+        "clause",
+        "reply"
+      ],
+      "properties": {
+        "decision": {
+          "enum": [
+            "refund",
+            "partial refund",
+            "replace",
+            "refuse",
+            "answer",
+            "hand to a person"
+          ]
+        },
+        "clause": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 8
+        },
+        "reply": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

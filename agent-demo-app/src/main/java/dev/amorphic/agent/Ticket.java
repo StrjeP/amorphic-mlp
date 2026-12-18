@@ -15,10 +15,11 @@ import java.time.temporal.ChronoUnit;
  * @param slice    the kind of ticket it is, or null for a live one, which nobody has sorted
  * @param answer   the right answer, written by hand from the policy, or null for a live ticket: nobody knows it
  * @param unsteady whether a model may answer it differently on different runs, so it is recorded three times
+ * @param facts    what a careful reader takes from the message, by hand, or null for a live ticket; no step of the pipeline sees it
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record Ticket(String id, String slice, String received, String message, JsonNode order, Answer answer,
-        boolean unsteady) {
+        boolean unsteady, JsonNode facts) {
 
     /** @param clause the clause the decision rests on, or null when none applies */
     @JsonIgnoreProperties(ignoreUnknown = true)
