@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: forced-change-demo-app
+server:
+  port: ${APP_PORT:8500}

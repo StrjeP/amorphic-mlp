@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
+import dev.amorphic.catalogue.Entry;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.delivery.Retention;
 import dev.amorphic.delivery.Storage;
@@ -209,6 +210,17 @@ final class Proposals {
                 before.state() == Governor.State.FULL, retention);
         decisions.add(d);
         return d;
+    }
+
+    /** Starts the customers' report, which the catalogue describes and nobody has asked for yet, from {@code night} on. */
+    synchronized void startCustomers(String by, LocalDate night) {
+        Entry outcome = catalogue.current().entries().stream().filter(e -> e.address().equals(Memory.FIRST))
+                .findFirst().orElseThrow(() -> new IllegalStateException("the catalogue has no customers' report"));
+        if (catalogue.current().entries().stream().anyMatch(e -> Nights.CUSTOMERS.matches(e.address()) && Nights.started(e))) {
+            throw new IllegalStateException("the customers' report has already started");
+        }
+        add(outcome.address(), Map.of("visibility", JsonNodeFactory.instance.objectNode().put("stage", "everyone")),
+                "Started by " + by + ", from the night of " + night + ".");
     }
 
     private void add(Address entry, Map<String, JsonNode> aspects, String note) {

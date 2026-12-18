@@ -39,7 +39,12 @@ abstract class Parts implements Router {
     }
 
     void add(Instance self, String name, Address replies, Work work) {
-        Address address = Address.parse("pkg:" + KIND + "/" + name + "@1.0?lang=java");
+        add(self, name, "1.0?lang=java", replies, work);
+    }
+
+    /** As above, for a later version or another form of one, such as {@code 1.1?lang=java}. */
+    void add(Instance self, String name, String version, Address replies, Work work) {
+        Address address = Address.parse("pkg:" + KIND + "/" + name + "@" + version);
         Handler handler = request -> {
             ObjectNode reply = Envelope.body();
             List<Quality.Fact> facts = new ArrayList<>();

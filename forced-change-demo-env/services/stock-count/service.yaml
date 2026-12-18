@@ -1,0 +1,4 @@
+version: "1.0"
+faces: warehouse
+class: stockcount.StockCount
+uses: []

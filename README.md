@@ -1,3 +1,22 @@
+# Amorphic Systems
+
+Amorphic systems are built to change shape safely, and this project is where I am trying to build working examples in the open.
+
+The ideas that underpin this approach have evolved over the years, I've worked with AI Assistant to try turn my sometimes chaotic tumbling thoughts into a collection of articles. These articles are part of a digital garden with changes appearing when I get a chance and learn what is practical.
+https://medium.com/@stephen.james.price/amorphic-systems-a-map-of-the-series-and-why-its-one-idea-not-fourteen-5aad6932a998
+
+## Series of Demonstrations
+
+The intention is to realise a working Minimum Loveable Product, by building demonstrations of capabilities. The intention is for each to build upon the others to avoid overloading with the entire set of ideas. Also, the demonstrations aim to show how the approach travels, it isn't just applications.
+
+The code is AI generated at the moment, when I have the walking skeleton that is loveable, the refinement will begin.
+
+---
+
+The ai generated notes below - will re-write when I get a chance.
+
+---
+
 # amorphic-mlp
 
 A minimal, runnable demo of an "amorphic" capability. `pricing-calc` starts out as a Python service, gets re-implemented in Java, earns trust through shadow and canary traffic, and is then folded into the calling app the same way. Then a planner finds a cheaper way to value an account from the contracts in the catalogue, and its recipe is proved in shadow before it is published. The full plan is in [docs/amorphic-mlp-plan.md](docs/amorphic-mlp-plan.md). For the high-level narrative, see [docs/story.md](docs/story.md).
@@ -7,7 +26,7 @@ The code as described in [The Governor](docs/articles/the-governor.md) article i
 ## Run a demo
 
 Amorphic systems are built to change shape safely. There are four demos, each adding a capability to the one
-before: two are finished, and two are being built. These will keep growing, towards the full system, its tooling, and how
+before: three are finished, and one is being built. These will keep growing, towards the full system, its tooling, and how
 others extend it.
 
 **Moving the work: the foundation.** A pricing capability moves from a Python service to a Java service and then into
@@ -39,12 +58,17 @@ and `./agent-demo evals` scores the pipeline as it is ([README](agent-demo-env/R
 
 **Making room: the system sees a shortage coming.** A nightly report runs on a disk that slowly fills. The system names
 the night it runs out, three weeks ahead, and makes room with the cheapest thing the data's own specification allows:
-delete, move to cheaper storage, ask the owner, and buy more last. Storage is finished; memory is still to come. Follow
-[its guide](docs/capacity-guide.md), or read [its plan](docs/capacity-demo-plan.md) (about five minutes for the tour;
+delete, move to cheaper storage, ask the owner, and buy more last. In a second
+story a program runs short of memory, and its replacement has to prove itself before it takes over. Read
+[what it shows](docs/articles/making-room.md), follow [its guide](docs/capacity-guide.md), or read [its plan](docs/capacity-demo-plan.md) (about five minutes for each tour;
 needs Java 21, curl and jq):
 
 ```bash
 ./capacity-demo tour
+```
+
+```bash
+./capacity-demo tour memory
 ```
 
 Each launcher runs its demo's own script (`pipeline-demo-env/demo`, `amorphic-demo-env/demo`), so any command
@@ -67,6 +91,7 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 - [What this demo shows](docs/articles/what-this-demo-shows.md): the isomorphic, polymorphic and amorphic framing, with a storyboard of every step.
 - [Reshaping the pipeline](docs/articles/reshaping-the-pipeline.md): what the data pipeline demo shows, panel by panel: the planner proposes the shape, and evidence and the teams who own the work earn it.
 - [Judging the answer](docs/articles/judging-the-answer.md): how evidence works when the steps are prompts: customers lost and gained, and when a loss is more than bad luck. The demo is still being built.
+- [Making room](docs/articles/making-room.md): a shortage seen three weeks ahead, and room made by what the data's owners allow, with buying last. Then the same for memory.
 - [The Governor: Letting Evidence Reshape a System](docs/articles/the-governor.md): the wider argument the demo is a first step towards.
 
 ## Layout

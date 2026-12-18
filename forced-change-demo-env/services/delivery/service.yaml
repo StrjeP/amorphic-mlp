@@ -1,0 +1,4 @@
+version: "1.0"
+faces: customers
+class: delivery.Delivery
+uses: [tidy-dates@1.4]

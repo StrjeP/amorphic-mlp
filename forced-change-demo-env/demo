@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# demo: drive the forced change demo, "Patched by Friday" (docs/forced-change-demo-plan.md).
+# Run ./demo help for usage.
+set -euo pipefail
+
+ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(git -C "$ENV_DIR" rev-parse --show-toplevel)"
+RUN_DIR="${RUN_DIR:-$ENV_DIR/.run}"
+APP_PORT="${APP_PORT:-8500}"
+APP_URL="${APP_URL:-http://localhost:$APP_PORT}"
+DEMO_NAME="${DEMO_NAME:-./demo}"
+TODAY=2027-03-01
+
+die() { echo "demo: $*" >&2; exit 1; }
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+need() { command -v "$1" >/dev/null || die "needs $1 on the PATH"; }
+app_up() { curl -fsS "$APP_URL/actuator/health" >/dev/null 2>&1; }
+
+# Asks the app, and stops with its own words if it refuses.
+ask() {
+  local out
+  out="$(curl -sS "$@")" || die "the app didn't answer"
+  jq -e . >/dev/null 2>&1 <<<"$out" || die "the app couldn't make sense of that"
+  if jq -e 'type == "object" and has("error")' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  printf '%s' "$out"
+}
+
+cmd_up() {
+  if app_up; then
+    echo "The app is already up at $APP_URL."
+    return
+  fi
+  need java
+  mkdir -p "$RUN_DIR/records"
+  say "Building the app"
+  (cd "$REPO_ROOT" && ./gradlew -q :forced-change-demo-app:bootJar)
+  local jar
+  jar="$(ls "$REPO_ROOT"/forced-change-demo-app/build/libs/forced-change-demo-app-*.jar | grep -v plain | head -1)"
+  say "Starting the app on $APP_URL, which builds the six services"
+  APP_PORT="$APP_PORT" nohup java -jar "$jar" \
+    --forced.env="$ENV_DIR" \
+    --forced.records="$RUN_DIR/records" \
+    >"$RUN_DIR/app.log" 2>&1 &
+  echo $! >"$RUN_DIR/app.pid"
+  for _ in $(seq 1 60); do
+    if app_up; then
+      echo "Up. Its log is $RUN_DIR/app.log."
+      return
+    fi
+    kill -0 "$(cat "$RUN_DIR/app.pid")" 2>/dev/null || die "the app stopped while starting; see $RUN_DIR/app.log"
+    sleep 1
+  done
+  die "the app didn't start; see $RUN_DIR/app.log"
+}
+
+cmd_down() {
+  if [[ -f "$RUN_DIR/app.pid" ]]; then
+    kill "$(cat "$RUN_DIR/app.pid")" 2>/dev/null || true
+  fi
+  rm -rf "$RUN_DIR"
+  echo "The app is stopped and its records are removed."
+}
+
+# What was sent to each service and how much of it was answered right.
+table() {
+  jq -r '.[] | [.service, .faces, (.requests | tostring), ((.requests - (.wrong | length)) | tostring)] | @tsv' \
+    | awk -F'\t' 'BEGIN { printf "  %-12s %-10s %8s %7s\n", "service", "used by", "requests", "right" }
+                  { printf "  %-12s %-10s %8d %7d\n", $1, $2, $3, $4; all += $3; right += $4 }
+                  END { printf "\n  %d of %d answered right.\n", right, all }'
+}
+
+wrong() { jq -r '.[] | .service as $s | .wrong[] | "  \($s): \(.request | join(", ")) should be \(.should), was \(.was)"'; }
+
+sent() {
+  local out
+  out="$(ask -X POST "$APP_URL/$1")"
+  table <<<"$out"
+  wrong <<<"$out"
+  jq -e 'all(.[]; .wrong == [])' <<<"$out" >/dev/null
+}
+
+cmd_run() {
+  cmd_up
+  local out day="${1:-$TODAY}"
+  out="$(ask -X POST "$APP_URL/days/$day")"
+  say "$(jq -rn --arg d "$day" "$DAYS"' "\($d | day): a day\u0027s requests"')"
+  jq '.sent' <<<"$out" | table
+  jq '.sent' <<<"$out" | wrong
+  jq -r '.compared[] | "  \(.service): the patched build was sent the same \(.compared) and answered \(.differ) differently" +
+    (if .counted then "." else ". This day was already counted." end),
+    (.differs[] | "    \(.request | join(", ")): serving says \(.wanted), patched says \(.got)")' <<<"$out"
+  jq -e '.sent | all(.[]; .wrong == [])' <<<"$out" >/dev/null
+}
+
+# Where patched builds stand, in words.
+standing() {
+  jq -r '.[] | .standing as $s | "  \(.service)",
+    "    build serving before   \(.serving)",
+    "    patched build          \(.patched)",
+    "    recorded cases         " + (if $s.cases == 0 then "not run" else "\($s.casesRight) of \($s.cases) right" end),
+    "    requests compared      \($s.compared) (\($s.needed) needed), \($s.differs | length) answered differently",
+    "    " + (if .took then "It has taken over."
+      elif $s.state == "EARNED" then "It has earned it, and may take over."
+      elif $s.state == "HELD" then "Held: it answered differently."
+      elif $s.state == "FAILED_CASES" then "Held: a recorded case is wrong."
+      elif (($s.needed - $s.compared) > .aDay * 2) and .recorded > 0
+        then "At \(.aDay) requests a day that is \((($s.needed - $s.compared) / .aDay) | ceil) more days. Replay the \(.recorded) recorded ones."
+      else "Not yet: it needs more requests compared." end)'
+}
+
+# A rewrite, in words: who wrote it, what it cost, whether it is proved, and where it has been used.
+rewrite_words() {
+  jq -r '.[] | "  \(.address)",
+    "    reads code using       \(.from), writes code using \(.to)",
+    "    written by             \(.by), \(.tokens) tokens (once)",
+    "    state                  \(.state)" + (if .state == "proved" then " (\(.changed) examples changed as said, \(.left) left alone, and a second run found nothing to do)" else "" end),
+    (if (.uses | length) == 0 then "    used on                nothing yet" else
+      "    used on                \(.uses | map(.service) | join(", ")), 0 tokens each",
+      (.uses[] | "      \(.service): without a rewrite, the AI changing it cost " +
+        (if .directly == null then "(never recorded)" else "\(.directly) tokens" end))
+    end)'
+}
+
+cmd_rewrite() {
+  local what="${1:-list}" out
+  cmd_up
+  case "$what" in
+    write)
+      out="$(ask -X POST "$APP_URL/rewrites")"
+      say "The rewrite the AI wrote, taken from its recording. The demo never calls a model."
+      jq '[.]' <<<"$out" | rewrite_words ;;
+    prove)
+      out="$(ask -X POST "$APP_URL/rewrites/prove")"
+      say "Proved against its examples, and one more it must leave alone"
+      jq '[.]' <<<"$out" | rewrite_words ;;
+    apply)
+      [[ -n "${2:-}" ]] || die "which service? $DEMO_NAME rewrite apply checkout"
+      out="$(ask -X POST "$APP_URL/rewrites/apply/$2")"
+      say "$2: the rewrite applied, with no AI. The patched build starts with no evidence; the one serving goes on answering."
+      jq '[.]' <<<"$out" | rewrite_words
+      ask "$APP_URL/trials" | jq --arg s "$2" '[.[] | select(.service == $s)]' | standing ;;
+    list)
+      out="$(ask "$APP_URL/rewrites")"
+      say "Rewrites"
+      if jq -e '. == []' <<<"$out" >/dev/null; then echo "  None yet."; else rewrite_words <<<"$out"; fi ;;
+    *) die "$DEMO_NAME rewrite write | prove | apply <service> | list" ;;
+  esac
+}
+
+cmd_replay() {
+  [[ -n "${1:-}" ]] || die "which service? $DEMO_NAME replay gift-cards"
+  cmd_up
+  local out
+  out="$(ask -X POST "$APP_URL/trials/$1/replay")"
+  say "$1: its recorded requests, sent again to both builds"
+  jq '[.]' <<<"$out" | standing
+}
+
+cmd_evidence() {
+  cmd_up
+  local out
+  out="$(ask "$APP_URL/trials")"
+  say "Patched builds, and what each has shown"
+  if jq -e '. == []' <<<"$out" >/dev/null; then echo "  Nothing has been patched."; else standing <<<"$out"; fi
+}
+
+cmd_take_over() {
+  [[ -n "${1:-}" ]] || die "which service? $DEMO_NAME take-over checkout"
+  cmd_up
+  ask -X POST "$APP_URL/trials/$1/take-over?by=${DEMO_APPROVER:-you}" \
+    | jq -r '"  \(.service): the patched build \(.build[0:8]) now serves, approved by \(.by)."'
+}
+
+cmd_cases() {
+  cmd_up
+  say "Each service's recorded cases"
+  sent cases
+}
+
+cmd_services() {
+  cmd_up
+  say "The shop's services"
+  ask "$APP_URL/services" | jq -r '.[] | [.name, .faces] | @tsv' \
+    | awk -F'\t' '{ printf "  %-12s used by %s\n", $1, $2 }'
+}
+
+DAYS='def day: strptime("%Y-%m-%d") | strftime("%A %d %B %Y") | sub(" 0"; " ");'
+
+cmd_builds() {
+  cmd_up
+  say "What is running, and what is inside each build"
+  ask "$APP_URL/builds" | jq -r '.[] | "  \(.service | . + " " * (12 - length)) build \(.build)  "
+    + (if .contains == [] then "no libraries" else .contains | join(", ") end)'
+}
+
+cmd_notice() {
+  cmd_up
+  local found
+  found="$(ask "$APP_URL/notices/long-dates")"
+  say "$(jq -r "$DAYS"' "\(.arrived | day): a notice arrives"' <<<"$found")"
+  jq -r "$DAYS"'
+    "  \(.says)\n  Fixed in \(.fixed). Everything that contains it must be patched by \(.by | day).",
+    "",
+    "  What contains it:",
+    (.contain[] | "    \(.service | . + " " * (12 - length)) \(.faces | . + " " * (10 - length)) build \(.build)  "
+      + if (.way | length) == 1 then "uses \(.way[0].library)"
+        else "uses \(.way[0].library) (\(.way[0].supplier)), which uses \(.way[1:] | map(.library) | join(", which uses "))" end),
+    "",
+    "  Not affected: \(.clear | join(", ")).",
+    "  \(.contain | length) of \((.contain | length) + (.clear | length)) running builds contain it."' <<<"$found"
+}
+
+usage() {
+  cat <<EOF
+Patched by Friday: a shop's six small services. Built so far: the services, what is inside them, patched builds earning their place, and a rewrite written once and used again (slices 1 to 4).
+
+  $DEMO_NAME run [day]  send each service a day's requests (2027-03-01, or 2027-03-02)
+  $DEMO_NAME rewrite write          take the AI's recorded rewrite of the library into the log
+  $DEMO_NAME rewrite prove          prove it against its examples
+  $DEMO_NAME rewrite apply X        patch a service with it, no AI: the patched build goes on trial
+  $DEMO_NAME rewrite list           the rewrites, what they cost and where they were used
+  $DEMO_NAME replay X   send a quiet service's recorded requests to both builds
+  $DEMO_NAME evidence   where each patched build stands
+  $DEMO_NAME take-over X  have a patched build serve, if it has earned it
+  $DEMO_NAME notice     the notice arrives: which running builds contain the library
+  $DEMO_NAME builds     what is running, and what is inside each build
+  $DEMO_NAME cases      send each service its recorded cases
+  $DEMO_NAME services   list the services
+  $DEMO_NAME up         build and start the app (port $APP_PORT)
+  $DEMO_NAME down       stop it and remove its records
+EOF
+}
+
+need curl
+need jq
+case "${1:-help}" in
+  run) cmd_run "${2:-}" ;;
+  rewrite) cmd_rewrite "${2:-}" "${3:-}" ;;
+  replay) cmd_replay "${2:-}" ;;
+  evidence) cmd_evidence ;;
+  take-over) cmd_take_over "${2:-}" ;;
+  cases) cmd_cases ;;
+  notice) cmd_notice ;;
+  builds) cmd_builds ;;
+  services) cmd_services ;;
+  up) cmd_up ;;
+  down) cmd_down ;;
+  help|-h|--help) usage ;;
+  *) die "unknown command: $1 (try $DEMO_NAME help)" ;;
+esac

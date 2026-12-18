@@ -1,0 +1,4 @@
+version: "1.0"
+faces: warehouse
+class: labels.Labels
+uses: [labelkit@1.0]

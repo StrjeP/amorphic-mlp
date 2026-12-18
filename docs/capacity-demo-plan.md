@@ -1,6 +1,6 @@
 # Capacity Demo: Plan
 
-**Status: building.** Planned, and slices 0 to 6 built, with approvals in advance, 13 December 2026. Act 1, storage, is finished. Act 2, memory, is next. The decisions the user has made are marked; the rest are suggestions.
+**Status: built.** Planned, and every slice built (0 to 9), with approvals in advance, 14 December 2026. Act 1, storage, is finished. So is act 2, memory. The decisions the user has made are marked; the rest are suggestions.
 
 A fourth demo in this repo, after the pricing tour, the data pipeline demo and the agent demo. Its working name is **Making room**. In the series: *Moving the work* changes shapes safely, *Reshaping the pipeline* proposes the shape, *Judging the answer* adds what the shape lacks, and this one notices that the system is running out of something and makes room before anyone is hurt.
 
@@ -99,6 +99,22 @@ Then the business grows. From 25 January 2027 three times as many orders arrive 
 
 The first table is what the demo does. Left alone, the report fails on Christmas Eve. From the next night it is worse, because there is no room even to keep the shops' orders. The second table is worked out from the measured sizes, and the tour will print what its own runs measure.
 
+### Act 2 in numbers
+
+Measured on 13 December 2026 with a trial program, run under real limits (`java -Xmx`) on this demo's own orders. The demo's own figures, under slice 7 in the progress table, are close to these.
+
+| The night | Orders in the last 90 days | Reading them all at once needs | One row at a time needs |
+|---|---|---|---|
+| 3 December 2026 (the first 64 nights) | 134,000 | 41 MB | 3 MB |
+| 24 January 2027, before the new shops | 188,000 | 57 MB | 3 MB |
+| 18 March 2027 | 404,000 | 129 MB | 3 MB |
+| 25 April 2027, when all 90 days are large ones | 556,000 | 177 MB | 3 MB |
+
+- **The nightly report needs about 3 MB in total either way,** most of it Java itself. No limit on it would be believable.
+- **Both ways of reading make the same report,** every time they were compared.
+- **A run takes about a second,** so a few weeks of nights are no trouble.
+- **The job fails a little before it is full.** With a limit of 160 MB it ran out on 11 April, but a line drawn to the limit says 17 April: Java can't use every last byte. Keeping a tenth free, as for the disk, gives the warning in time. So the governor acts on that, and never promises the last few nights.
+
 ## Storyboard sketch
 
 ### Act 1 · Storage
@@ -119,11 +135,13 @@ The first table is what the demo does. Left alone, the report fails on Christmas
 
 ### Act 2 · Memory
 
-**Panel 8 · The job that needs more.** The nightly job reads the whole night's orders into memory. With three times the orders, its peak is close to its limit, and the governor forecasts the night it will fail.
+*Suggested again on 13 December 2026, after measuring (question 6). The nightly sales report can't carry this act: one night's orders take about 1 MB of memory, and they grow in a single jump. So a second report starts, and it reads far more.*
 
-**Panel 9 · A bigger one beside it.** Memory can't be added to a running job, so this is a replacement. The governor proposes a bigger instance running beside the current one on the same nights, compared as a new version would be: the same report, with memory to spare. Then it takes over, and the old one stops.
+**Panel 8 · A second report, and a new shortage.** With eighteen shops open, marketing asks for one more report each morning: what each customer has spent over the last 90 days. (That is who the 90 days of quick orders are for.) Its job is a program of its own with a memory limit, and it reads all 90 days at once. Each night replaces an old, small day with one three times the size, so the job needs about 1.2 MB more every night. The governor has seen this kind of line before. It names the night there will be too little to spare, and the report that will suffer.
 
-**Panel 10 · Or a job that needs less.** The catalogue also holds a version of the step that reads one row at a time. It costs nothing to run and uses a fraction of the memory, so the governor proposes it ahead of the bigger machine. Sometimes the answer to "we need more" is a different shape.
+**Panel 9 · A job that needs less.** The cheapest way out goes first, as with the disk. The catalogue holds another version of the job, which reads one row at a time. It should make the same report in about 3 MB. That is only a claim, so the governor proposes running it beside the current one. Seven nights later, the reports match, and the memory is measured. You approve, and it takes over.
+
+**Panel 10 · Or a bigger one.** If you say no, or the reports don't match, the job has to have more. Memory can't be added to a running program, so this is a replacement: a bigger one runs beside it on the same nights, makes the same report with room to spare, and takes over. It costs more every month, for the same report. Sometimes the answer to "we need more" is a different shape.
 
 Each act ends with the recorded decisions: what was proposed, on what evidence, who approved it, and whether it did what it said.
 
@@ -159,7 +177,7 @@ The user confirmed three of the suggestions below the same day: the approvals (5
 | Choosing and proposing | Each demo's governor has its own rules; proposals, approvals and recorded decisions are a pattern to follow |
 | Planning a change to the system | Sketched in `docs/planner-plan.md`. Slice 4 builds the first: the order of a move is planned from its steps' contracts |
 | Amounts in a plan | Missing. The planner knows named facts, such as "the copy is checked". It can't reason that 10 MB is enough, so the governor does the sums |
-| Running two sizes of one job | Shadowing exists. An instance with a memory limit is new |
+| Running two sizes of one job | Shadowing exists, for recipes and for instances. A job with a memory limit, as a program of its own, is new |
 
 ## Slices
 
@@ -174,7 +192,9 @@ Each slice ends with the other demos still passing unchanged. Framework work is 
 | 4 | **Moving.** Storage with speed and price; copy, check, point, remove, planned as steps with contracts | Panel 5: a move stopped halfway loses nothing, and the same address gives the same hash |
 | 5 | **Asking, then buying.** A question to an owner, the answer recorded as the specification; a purchase of the smallest size that lasts | Panels 6 and 7 |
 | 6 | **Tour and guide for act 1** | A newcomer can follow the tour without reading the code |
-| 7 | **Memory.** A job with a limit, its peak measured, a bigger instance compared and swapped in, the leaner version | Panels 8 to 10 |
+| 7 | **A job with a limit.** The customers' report, made by a program of its own; what it needs measured each night and forecast | Panel 8: left alone, it really runs out of memory, after the night the governor named |
+| 8 | **Beside it, then instead of it.** Another version or size runs on the same nights, its report and its memory compared; the leaner one first, then the bigger | Panels 9 and 10, whichever way the reader answers |
+| 9 | **Tour and guide for act 2** | A newcomer can follow both acts |
 
 Slices 0 to 3 are worth showing alone: a shortage seen early and put right without spending anything.
 
@@ -187,7 +207,7 @@ Each has a suggestion, and can wait for its slice.
 3. **Who pays for a rebuild** (slice 3). Deleting copies is free until someone wants one back. *Suggested:* the proposal says what a rebuild takes, and nothing more for now.
 4. **Rebuilt, but not the same** (slice 3). If a step has changed since, a rebuilt copy may differ. *Suggested:* compare its hash with the recorded one, and say when they differ.
 5. **Nights that were missed** (slice 3). Once there is room again, the shops could send those nights' orders again. *Suggested:* leave it out unless the tour needs it, since the point is never to get there.
-6. **Is memory the right second act?** (slice 7). One night's orders are small, so the job needs many more rows before its memory limit is real. *Suggested:* measure this before starting act 2.
+6. **Is memory the right second act?** (slice 7). One night's orders are small, so the job needs many more rows before its memory limit is real. *Measured, 13 December 2026:* yes, with a job that reads 90 days; no, with the nightly report. See "Act 2 in numbers".
 
 ## Out of scope
 
@@ -209,4 +229,6 @@ Each has a suggestion, and can wait for its slice.
 | 4, added | Approvals in advance, built 13 December 2026, before slice 5 because that part of the story asks for something every night. `Standing` keeps them (`standing.jsonl`: delete or move, which data, who for, and what the specification said), and `Proposals.afterNight` carries out what they cover, through the same checks and into the same records, marked `standing`. The governor still acts on the plain line. What it tells a person counts the approvals in: a year is walked night by night, each night adding what the line says and losing what comes of age. While that keeps the disk clear for more than 21 nights, nobody is asked for anything new. `./capacity-demo approve <id> --always`, `ask-again <kind>`. Two yeses, on 3 December and 26 February, take the story to 31 May with every report delivered. With only the first, it names 19 March, three weeks ahead, and a test holds that to within three days of the night it fills |
 | 5 | Built 13 December 2026. `Ahead` walks a year night by night, counting everything the specifications allow as it comes of age. If that leaves less than a tenth free within 21 nights (`keep-free` in the rules), there is no more to be had from the data, so `Proposals` asks about what nobody has described, and then proposes the smallest storage that lasts the year. The run now has its own copy of the catalogue, which takes changes from the governor: an answer becomes the data's entry, with who said so, and a purchase is a new size for the disk (`Storage` gained `step`, how much is sold at a time). Files whose names don't say how old they are count from the first night they were seen. Approvals in advance are now judged on the tenth too, so the second yes is asked for on 13 February, not 26 February. In the story it asks on 18 March. Kept for a year and quick, `exports-old` stays, 44.0 MB is needed, and 10 MB is bought: the disk peaks under 45 MB, and every report arrives to 30 September 2027. Not quick, it moves, and nothing is bought. `./capacity-demo answer exports-old`, and `approve buy-disk-of-50-mb` |
 | 6 | Built 13 December 2026. `./capacity-demo tour` (`capacity-demo-env/scripts/tour.sh`) tells panels 1 to 7 in plain words from a fresh run, stopping at each proposal. The reader answers one real question, whether the old exports must be quick to read, and panel 7 follows: buy 10 MB, or move them and buy nothing. It ends with the three things the reader wanted, against what happened: 365 reports of 365, and a disk of 50 MB (or 40) where keeping everything would have taken 360.5 MB. `--no-pause` takes about 35 seconds once built, and `--quick no` takes the other ending. `docs/capacity-guide.md` does the same by hand, with captured output, and the README is now short. A test covers a question that nobody answers while the disk is about to fill: storage is offered all the same |
-| 7 | Not started |
+| 7 | Built 13 December 2026. `./capacity-demo start customer-spend` starts marketing's report; until then its outcome is private, and act 1 is exactly as it was (checked by capturing its guide again). The report's program is `capacity-demo-job`, plain Java, started by the app each night with a real limit (`-Xmx`) from the catalogue: `pkg:location/customer-spend-program`, `memory: { limit: 160000000 }`, an aspect this demo's catalogue adds itself. It measures what it holds at its fullest, and `Memory` keeps that each night and forecasts it by the same rules as the disk. Started after the night of 13 February 2027 and left alone, it holds 87.9 MB on its first night and about 1.2 to 1.4 MB more each night. The governor first warns after 8 March and names 29 March; less than a tenth is free from 30 March; the program really runs out on 12 April, and on every night after. The sales report doesn't share its memory, so it isn't harmed. The governor only warns so far: it had nothing to propose until slice 8 |
+| 8 | Built 14 December 2026. When memory is short the governor proposes `try-leaner-program`. On your yes the report's version 1.1 (`CustomerSpendByRow`, one order at a time) goes to stage shadow, and the composer runs it beside the one in use. After seven nights with the same report it proposes `switch-to-leaner-program`. If you `decline`, or a trial goes wrong (a different report, none, or too little memory free), the governor stops the trial and offers `try-bigger-program`: version 1.2, the same program with more memory, the same trial, and its monthly cost (prices invented). Measured: the leaner one holds 4.2 MB against 125 MB, and every report matched. The bigger one was sized at 200 MB on 8 March and settled at 178 MB, with no more warnings to mid-June. The size comes from what it would read once all 90 nights are as busy as the last week, and the warning uses the same figure, since a straight line alone would have gone on rising and raised a false alarm. Once the program has run out there is no report to compare with, so the governor proposes the switch at once and says that nothing was compared. Not built: going back after a switch, and a smaller limit for the leaner one, which would save money |
+| 9 | Built 14 December 2026. `./capacity-demo tour memory` (`scripts/tour-memory.sh`) tells act 2 in five panels, with the storage nights run quietly first. The reader answers one real question, whether to try the leaner program, and the ending follows (`--leaner yes|no`). The first tour offers it when it ends. `--no-pause` takes about two minutes. The guide has a second story with the same steps by hand. In both endings the customers' report arrived 107 times out of 107, and 12 April was an ordinary night |

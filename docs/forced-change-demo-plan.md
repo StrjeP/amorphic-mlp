@@ -1,0 +1,214 @@
+# Forced Change Demo: Plan
+
+**Status: draft.** Slices 0 to 4 are built: the test, the six services, what is inside them, a patched build earning its place, and a rewrite written once, proved and used again. The decisions the user has made are marked; the rest are suggestions, including every service, date and library named here.
+
+A fifth demo in this repo. Its working name is **Patched by Friday**. In the series: *Moving the work* changes shapes safely, *Reshaping the pipeline* proposes the shape, *Judging the answer* adds what the shape lacks, *Making room* sees a shortage coming, and this one has to change by a date that somebody else set.
+
+Like the others, it has its own app, environment and tour, and takes ideas, not code, from them. Read with future stories 5 and 7 in `docs/walking-skeleton-plan.md` (the redeploy is a goal; a build earns the versions it realises) and "Plans and topologies" in `docs/planner-plan.md`.
+
+## Intention
+
+The reader is in charge of a shop's six small services. They work, and nobody wants to change them. On Monday a notice arrives: a library has a hole, and everything that contains it must be patched by Friday.
+
+In the other demos, waiting is safe. If the evidence isn't there, the governor holds and the old version carries on. **Here the old version is the danger, so every day of holding has a cost.**
+
+The patch isn't only a new version number either. The library's fix renamed some methods, so the services' code must change too. That is work for a coding AI, but asking it to rewrite each service in turn leaves six answers that may not agree. Instead, **the AI writes the change once, as a tool, and the tool makes the same change everywhere.** So one catch can be put right once, and applied to every service.
+
+The reader wants three things:
+
+1. **Everything patched by Friday,** or a person knowingly accepting what isn't.
+2. **No customer given a wrong answer by the patch,** shown by evidence.
+3. **The same change made everywhere,** so what one service teaches, all of them get.
+
+## What this demo shows that the others don't
+
+| | The other demos | This demo |
+|---|---|---|
+| What starts a change | Something we want, or see coming | Somebody else's notice, with a date |
+| What holding costs | Nothing: the old version is fine | Another day with the hole open |
+| What the AI makes | A plan, a prompt or an answer | A tool that changes code, used again without the AI |
+| What earns trust | A version | Each build, even when the version hasn't changed |
+| What a plan is for | An answer or a report | A state of the system: nothing running contains the old library |
+
+## Two rules
+
+**Urgency never lowers the bar.** It can change how fast evidence is gathered, the order of the work and who is asked. It never changes what counts as evidence. If something goes ahead without enough, a person has accepted a named risk until a named date, and the record says so.
+
+**Reuse saves the thinking, never the checking.** There are two proofs, and neither stands in for the other:
+
+| | What it shows | When it is earned |
+|---|---|---|
+| **The rewrite** | It makes the intended change to code | Once for each version of the rewrite, then reused |
+| **The patched build** | This service still gives the right answers | Every time, by every build |
+
+On tokens, the claim is modest. Slice 0 found that writing a rewrite cost more than changing two small services directly, and would break even at about the fourth. The demo shows the counts as they are and doesn't lead with a saving.
+
+So the AI is never trusted directly. A poor rewrite costs time and tokens, and still has to get past both. This makes a wrong answer much less likely, not impossible: live comparison can only catch what live requests contain. Panel 6 is about exactly that.
+
+## The rewrite
+
+[OpenRewrite](https://docs.openrewrite.org/) changes Java code by rule. Give it a rule, such as "this method is now called that", and it edits every place the rule applies, leaving the rest of the file alone. The same rule on the same code gives the same result, and running it costs no tokens.
+
+OpenRewrite calls these rules *recipes*. That word already means something else here (the steps of an outcome), so this demo says **rewrite**.
+
+A rewrite is catalogued like any other capability, for example `pkg:rewrite/tidy-dates-1.4-to-1.5@1.0`, with a version, a contract and a cost.
+
+| Step | What happens | Tokens |
+|---|---|---|
+| **Look** | Does the catalogue already hold a rewrite for this change? If so, use it | None |
+| **Prepare** | If not, the AI writes one, with before-and-after examples, from the library's release notes and the first service's code | Most |
+| **Prove** | The checks below | None |
+| **Reuse** | The next service gets the same rewrite | None |
+| **Improve** | A service shows a gap. The AI is sent the rewrite, its examples and that gap, not the whole service, and returns the next version | Some |
+
+A rewrite is proved when:
+
+- every "before" example becomes its "after";
+- code it shouldn't touch comes out unchanged;
+- running it a second time changes nothing more;
+- it passes every example of the versions before it, except those of a version that has been withdrawn.
+
+The last one is the rule the planner already applies to contracts: within a major, a later version promises no less than an earlier one, and withdrawing a version is how a wrong promise is put right. Rewrite 1.1 corrects an example that 1.0 had wrong (`parse(text)` becoming plain `read(text)`), so 1.0 is withdrawn, with the caught case as the reason.
+
+### What a rewrite may not do
+
+A rewrite is produced by an AI and then run on our code, so it has limits of its own:
+
+- **It may not change how it is judged.** One that edits tests, recorded cases or build checks is refused.
+- **Plain rules first.** OpenRewrite allows rules made only of settings (YAML), expression templates, and ordinary Java. The AI uses the first that can do the job. A rewrite containing Java is a program, so a person reads and approves it before it is first run.
+- **It runs shut in,** with no network and only a copy of the service's code.
+
+### An improvement goes back over earlier work
+
+When a rewrite improves, the new version is applied again to every service already patched, starting from each one's **original** code, and the result is compared with what is running. Where they are the same, nothing happens. Where they differ, that service has a new build to prove.
+
+It starts from the original because the rewrite looks for calls to the old library, and patched code no longer has any.
+
+This is how one catch protects every service.
+
+## The library and its trap
+
+The library is invented, so the demo makes no claim about a real product. `tidy-dates` reads dates written by people.
+
+| | 1.4, with the hole | 1.5, the fix |
+|---|---|---|
+| The hole | A very long date keeps it busy for ever | Long text is refused |
+| Computer dates (`2027-03-02`) | `parseIso(text)` | `readIso(text)` |
+| People's dates (`02/03/2027`) | `parse(text)`, day first | `read(text)`, or `read(text, order)` |
+| **Not in the release notes** | | `read(text)` tries **month first**, then day first |
+
+So 1.5 still reads `31/08/2027` correctly, since there is no month 31. It reads `02/03/2027` as 3 February. Every test written with a date late in the month passes.
+
+## The services
+
+| Service | Faces | How it uses the library | What happens |
+|---|---|---|---|
+| **checkout** | Customers | `parseIso` | The first. The AI writes rewrite 1.0 from it |
+| **delivery** | Customers | `parseIso`, passed as a method reference | Patched with 1.0, which handles this form too |
+| **gift-cards** | Staff, about six calls a day | `parse`, on expiry dates | Patched with 1.0. Every recorded card expires at the end of a month, so nothing shows |
+| **returns** | Staff, at the tills | `parse`, on dates of purchase | Patched with 1.0. Caught by live comparison. Rewrite 1.1 states the order |
+| **labels** | Warehouse | Not directly: it is inside a supplier's label library | Nothing of ours to rewrite, and the supplier has no fix yet |
+| **stock-count** | Warehouse | Doesn't | Left alone |
+
+**The catch, in numbers.** A return is allowed for 28 days. On Thursday 4 March 2027 a customer brings back something bought on `02/03/2027`, two days ago. The patched build reads 3 February, 29 days ago, and would refuse it. The old build is still the one answering, so the customer gets their refund.
+
+## Storyboard sketch
+
+### Act 1 · The change is made once
+
+| # | Panel | What the reader sees |
+|---|---|---|
+| 1 | **Where is it?** (Monday) | The notice names a library. The inventory names five running builds that contain it, one of them through a supplier's library |
+| 2 | **What's the plan?** | A goal, "nothing running contains `tidy-dates` 1.4", and a plan that takes the services customers can reach first. No rewrite is catalogued, so the AI must write one |
+| 3 | **Written once** (Tuesday) | Rewrite 1.0, its examples and what it cost. checkout is patched, compared beside the old build, and takes over |
+| 4 | **Used again** | delivery is written differently, and the same rewrite patches it with no tokens spent |
+| 5 | **The quiet one** (Wednesday) | Six calls a day would take weeks to count as evidence. The recorded requests are replayed instead, and gift-cards goes through with no tokens spent |
+
+### Act 2 · The deadline
+
+| # | Panel | What the reader sees |
+|---|---|---|
+| 6 | **The caught one** (Thursday) | returns passes every recorded case, then differs on a live one. The governor holds it and says what another day costs. Rewrite 1.1 states the day comes first, 1.0 is withdrawn, and the case joins the recorded ones |
+| 7 | **One catch, every service** | 1.1 goes back over the earlier work. checkout and delivery don't change. **gift-cards does**: it had the same fault, live since Wednesday, and no customer had met it yet |
+| 8 | **The one we can't patch** (Friday) | labels waits on its supplier. The reader chooses: the older label service, which doesn't contain the library; printing turned off; or the risk accepted until a date |
+| 9 | **What it took** | What was patched and when, what was accepted and by whom, and the tokens spent beside what writing each change separately cost |
+
+Panel 7 is the one to design everything else around. It is also the answer to "isn't this what Dependabot and CI do?" They propose the new version and run the tests you already have. Here the tests passed.
+
+Panel 7 also admits something: gift-cards went live with a fault, on evidence that met the bar. The replayed requests had no date that could show it. The demo should say so plainly, and the gate's answer afterwards is a recorded case, not a higher count (future story 4, "the gate checks coverage, not just a count").
+
+## Decided
+
+1. **The AI prepares, proves, reuses and improves a rewrite** with OpenRewrite, so tokens are saved while it stays safe (the user's idea).
+
+   After slice 0 (14 December 2026) the user agreed to go on with a changed claim: the demo's point is one change made everywhere and put right everywhere, with the token counts shown and not led with.
+2. **A test comes first:** one library, two tiny services, and a real rewrite written by an AI for the first and reused on the second. Nothing else is built until it has worked.
+
+## Suggested
+
+3. **Its own demo,** the fifth. The pricing story is already full.
+4. **The specification's version doesn't change when a build is patched.** A patched checkout is a new build of the same version. It starts with no evidence and earns that version again. In the terms of `docs/terminology.md` §5, a build is an instance, known by its hash.
+5. **The AI's work is recorded,** as in the agent demo: made once with the maintainer's own key, kept in the repo, and the demo never calls a model. The token counts shown are the recorded ones.
+6. **The saving is measured, not claimed.** We also record the AI changing each service by itself, without a rewrite. If reuse turns out to save little on services this small, the demo says so.
+7. **Nothing is staged.** If the AI notices the month-first trap by itself, we keep that recording and find a different catch. We don't tell it to miss one.
+8. **The planner weighs tokens** as a cost, so it chooses reuse because it is cheapest, not because we told it to.
+9. **Easy patches go through on an approval given in advance,** as in *Making room*. It covers a build made by a proved rewrite with every comparison matching, and nothing else.
+10. **Accepting a risk is a decision with an end date.** When the date passes, the governor asks again.
+11. **The days are simulated,** like the nights in the other demos.
+
+## What exists and what is missing
+
+| Needed | Today | Missing |
+|---|---|---|
+| Old and patched builds compared on live requests | The composer's shadow runs, evidence for each pair of instances | Built in slice 3 without the composer, which shadows recipes of capabilities |
+| Where a library is | The inventory knows what runs and what it realises | What is **inside** each build, including through other libraries |
+| A build earning its version | `instances.yaml` declares it, and the handshake checks the declaration | A record of builds by hash, and evidence for what each realises (future story 7) |
+| A plan to change the system | The planner plans over data | Facts and actions about the system: what contains what, patch, build, run |
+| Choosing the cheapest way | Named costs on a version, weighed by the planner | Tokens as one of them |
+| A deadline | `Expectation` judges an outcome's delivery against times | A deadline for a goal, and a governor that counts the cost of holding |
+| Approvals in advance | `Standing`, inside the capacity demo | The same idea here; perhaps time to move it into the framework |
+| Running rewrites | Nothing | OpenRewrite, shut in, with the checks above |
+| Recorded AI work | `Recordings`, inside the agent demo | The same idea for a coding task |
+| An accepted risk | Decisions are recorded | A decision that ends on a date and is asked again |
+
+## Slices
+
+Each slice ends with the other demos' tours still passing unchanged. Framework work is general, tested with neutral examples and lands in `amorphic-systems/`; the demo's part lands in `forced-change-demo-*`.
+
+| # | Slice | Done when |
+|---|---|---|
+| 0 | **The test.** `tidy-dates` 1.4 and 1.5, tiny `checkout` and `returns`, and a script that asks an AI for the rewrite and applies it. No framework, no app | A rewrite written for checkout patches returns without the AI; both compile; returns passes its recorded cases and reads `02/03/2027` wrongly. Tokens are recorded, with and without reuse. **Then we decide whether to go on** |
+| 1 | **Groundwork.** The app, the six services, their recorded cases, a day of requests | `./forced-change-demo run` sends a day's requests and every answer is right |
+| 2 | **What is inside.** A record of builds by hash, with their contents, and the notice | Panel 1 |
+| 3 | **A build earns its version.** Evidence belongs to the build; recorded cases, then live comparison, or replay for a quiet service | A patched checkout, changed by hand, starts with no evidence and takes over once it has earned it |
+| 4 | **Rewrites as catalogued things.** The proof, the limits, reuse and improvement, from recordings | Panels 3 to 5, each step asked for by hand |
+| 5 | **The goal and its plan.** System facts and actions, tokens as a cost, exposure setting the order | Panel 2, and the plan choosing reuse by itself |
+| 6 | **The catch.** The governor's hold with its cost, and an improved rewrite going back over earlier work | Panels 6 and 7 |
+| 7 | **The deadline.** Three ways out, and a risk accepted until a date | Panel 8 |
+| 8 | **Tour, guide and article** | A newcomer can follow them without reading the code |
+
+## Questions
+
+1. **The name.** "Patched by Friday" is easy to picture, but the others are *Moving*, *Reshaping*, *Judging* and *Making*.
+2. **Which AI writes the rewrite,** and does the demo say which (slice 0)?
+3. **Will the trap survive?** A good AI may ask which order the dates are in, or read the library's code and see it (slice 0, suggestion 7).
+4. ~~**Are patched services really compiled during the tour?**~~ Yes (slice 1): the app builds all six as it starts, in about a second, each loaded apart from the others.
+5. **How is the cost of holding put into words?** "One more day with the hole open, on a service customers can reach" may be enough. A number would look more exact than it is (slice 6).
+6. **Should the hole be shown?** A very long date, tried on the old build and the new, would prove the patch closes it. The old build must then be stopped safely (slice 3).
+
+## Out of scope
+
+- **Real notices and scanners.** The notice is a file in the demo.
+- **Finding holes.** Somebody else has found this one.
+- **Languages other than Java.** OpenRewrite's core and its Java support are under the Apache 2.0 licence; several of its newer languages are not ([licensing](https://docs.openrewrite.org/licensing/openrewrite-licensing)).
+- **A retired AI model.** It is the same forced change with one hard difference: after the date, there is no old version left to compare with. It would make a good later act.
+
+## Progress
+
+| Slice | Notes |
+|---|---|
+| 0 | Run on 14 December 2026 (`forced-change-demo-env/slice0/`, `gemini-3.8-flash`, one run of each, answers in `recordings/`). **What worked:** a YAML rewrite written from checkout patched returns with no AI; both compile; the recorded cases pass and the live request is refused, so the month-first trap survived (question 3, for this model). The model's direct changes made the same mistake. **What didn't:** reuse cost more, 4,207 tokens for the rewrite against 2,670 to change both services directly (1,419 and 1,251). The rewrite would pay for itself at the fourth service of this size, before counting any improvements to it. The user decided to go on (decision 1). To check: whether OpenRewrite's own test kit checks that a second run changes nothing (its [testing page](https://docs.openrewrite.org/authoring-recipes/recipe-testing) describes before-and-after and no-change examples, but not that), and that a rewrite needs the old library to hand to recognise its calls |
+| 1 | Built 14 December 2026. `:forced-change-demo-app` (port 8500, no Docker) and `forced-change-demo-env/`: the six services, each declared in a `service.yaml` with the libraries it uses; `tidy-dates` 1.4 and 1.5 and the supplier's `labelkit`; recorded cases; and Monday's 296 requests, their right answers worked out by `scripts/make-requests.py` and not by the services. The app builds each service into a folder of jars, with every library it contains, and the same source gives the same bytes. `./forced-change-demo run` answers all 296 right. Gift cards run to the end of a month, which is why its cases can't show the trap. Also learnt: the rewrite from slice 0 handles delivery's method reference, so the gap panel 4 had relied on doesn't exist. |
+| 2 | Built 14 December 2026. In the framework, `:builds` (`amorphic-systems/builds`, tests are a greeter): every jar says in its manifest what it is and what it uses (`Stamp`), so a `Build`'s contents are read from the artefact and not from what was declared; a build is known by the hash of its parts, `BuildLog` keeps each once, and a `Notice` finds the builds that contain an affected version, with the way it got in. In the demo, `./forced-change-demo notice` is panel 1 (five of the six builds, labels through the supplier's library) and `builds` shows what is inside each. The notice is `notices/long-dates.yaml`. Nothing records a notice arriving or anything done about it yet. |
+| 3 | Built 14 December 2026. In `:builds`, a `Run` sends requests to one build and keeps what it answered otherwise than wanted; a `Gate` says where the build stands (untried, failed a case, comparing, held, earned: every recorded case right, enough requests compared, none different); and `EvidenceLog` keeps the runs by build hash, a day's requests counting once. In the demo a patch is written by hand in `patched/` (checkout and gift-cards): `patch` builds it and runs its cases, `run` sends the day to the serving and the patched build, `replay` sends a quiet service's 102 earlier requests (`requests/history/`), and `take-over` is a person's, refused until the gate is met (100 comparisons, `gate.yaml`). The comparing is the demo's own, over `:builds`; the composer's shadow runs are not used. gift-cards earns its place on replay although its patch reads dates month first, which is panel 7's fault waiting. |
+| 4 | Built 17 December 2026. In `:builds`, a `Rewrite` (address `pkg:rewrite/<name>@<version>`, the library version it reads and writes, its text, who made it and for how many tokens, its examples) and `Rewrites`, an append-only log of what became of each: written, proved, used (service and build), withdrawn. A rewrite can be used only once proved, and not once withdrawn. In the demo, `Rewriting` runs OpenRewrite (8.90.4, Apache 2.0 parts) shut in: settings only, so nothing the AI wrote runs as a program; files outside those given are refused; and a second run over its own output must find nothing to do. `Patching` takes the AI's rewrite from `recordings/tidy-dates-rewrite-1.0.json` (the slice 0 answer, 4,207 tokens, never a live call), proves its examples plus one of our own that must be left alone, and applies it to a service's source with no tokens, writing `records/patched/<service>` and putting that build on trial as in slice 3 (the hand patches are gone). It refuses a service whose own code doesn't use the old library, so labels is refused. Commands: `rewrite write`, `prove`, `apply <service>`, `list`. checkout, delivery (method reference), returns and gift-cards all patch with 0 tokens; the AI changing a service by itself was recorded for checkout (1,419) and returns (1,251) only. **Not done:** the improved rewrite 1.1 and withdrawing 1.0 (the log can, but 1.1 needs a new recording made with the user's key, so it waits for slice 6, where the catch needs it); rewrites are kept in a log of their own and not yet in the catalogue, which slice 5 decides when the planner needs them as actions. Delivery runs 40 requests a day, so it needs three days to meet the bar of 100; the demo has two. |

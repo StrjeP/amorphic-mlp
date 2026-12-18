@@ -100,6 +100,12 @@ public final class Disk {
         }
     }
 
+    /** Where the file {@code ref} is, for a program of its own to read. */
+    Path file(String ref) {
+        onRead.accept(ref);
+        return resolve(ref);
+    }
+
     /** Tells {@code listener} of each file read, so what is declared can be held against what is done. */
     void onRead(Consumer<String> listener) {
         this.onRead = listener;

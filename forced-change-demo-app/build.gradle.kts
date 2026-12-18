@@ -1,0 +1,33 @@
+plugins {
+    id("org.springframework.boot")
+    id("io.spring.dependency-management")
+}
+
+// The forced change demo's app, "Patched by Friday" (docs/forced-change-demo-plan.md): a shop's six small services.
+// It depends on the framework only, never on another demo.
+version = "0.1.0"
+
+dependencies {
+    // What is inside each build, and which builds a notice is about (slice 2).
+    implementation(project(":builds"))
+    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+}
+
+tasks.withType<Test>().configureEach {
+    // The demo's environment: its libraries, services, cases and requests.
+    val environment = rootProject.file("forced-change-demo-env")
+    inputs.files(fileTree(environment) { exclude(".run/**", "slice0/**") })
+    systemProperty("forced.env", environment.absolutePath)
+}
+
+// Rewrites are run by OpenRewrite (Apache 2.0 licensed parts only: core, Java and YAML), shut in by Rewriting.
+val rewrite = "8.90.4"
+dependencies {
+    implementation("org.openrewrite:rewrite-core:$rewrite")
+    implementation("org.openrewrite:rewrite-java:$rewrite")
+    implementation("org.openrewrite:rewrite-java-21:$rewrite")
+    implementation("org.openrewrite:rewrite-yaml:$rewrite")
+}
