@@ -113,6 +113,8 @@ class HeldBesideTest {
         assertThat(beside.ok()).isFalse();
         assertThat(beside.error()).contains("it is cold");
         assertThat(beside.run().failure().step()).isEqualTo("taste");
+        assertThat(beside.completed().topology()).isNull();
+        assertThat(beside.completed().departures()).isEmpty();
         assertThat(beside.run().quality().failed()).singleElement().satisfies(f -> assertThat(f.condition()).isEqualTo("warm"));
     }
 

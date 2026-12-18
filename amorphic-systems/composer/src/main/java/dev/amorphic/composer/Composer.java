@@ -191,9 +191,9 @@ public final class Composer {
                 Run.Failure f = steps.failure();
                 String reason = "step '" + f.step() + "'" + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason();
                 Envelope error = new Quality(scope.facts()).on(Envelope.error(request, reason));
+                Run.Completed stopped = new Run.Completed(null, null, null, List.of());
                 return new Run.RecipeShadow(recipe, new Run(request, recipe, routing.generation(), error, f, steps.ran(),
-                        CompletableFuture.completedFuture(new Run.Completed(null, null, null, List.of())), since(start)),
-                        null, reason, null);
+                        CompletableFuture.completedFuture(stopped), since(start)), null, reason, stopped);
             }
             Envelope reply = new Quality(scope.facts()).on(Envelope.reply(request, result(recipe, steps.ran(), scope)));
             Run run = new Run(request, recipe, routing.generation(), reply, null, steps.ran(),

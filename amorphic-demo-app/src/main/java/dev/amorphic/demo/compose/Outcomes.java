@@ -91,8 +91,8 @@ public class Outcomes {
                     : beside.completed().topology().toString();
             evidence.outcome(new EvidenceRecorder.OutcomeCall(run.generation(), clock.instant(), requestId,
                     run.recipe().address().toString(), run.result(), beside.result(), beside.error(), besideTopology,
-                    beside.recipe().address().toString(), cost(run), beside.run() == null ? null : cost(beside.run())));
-            if (beside.run() != null) {
+                    beside.recipe().address().toString(), cost(run), beside.ok() ? cost(beside.run()) : null));
+            if (beside.ok()) {
                 departures(requestId, beside.run(), beside.completed(), besideTopology);
             }
         }
