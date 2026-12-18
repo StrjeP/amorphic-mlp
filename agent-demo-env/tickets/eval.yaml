@@ -1,4 +1,4 @@
-# The eval set: 275 tickets with their right answers, in six slices (docs/agent-pipeline-demo-plan.md, decision 13).
+# The eval set: 281 tickets with their right answers, in six slices (docs/agent-pipeline-demo-plan.md, decision 13).
 # Every customer, order and message is invented. Emails use example.com and phone numbers Ofcom's numbers for drama.
 #
 #   message   what the customer wrote
@@ -2970,3 +2970,77 @@ tickets:
              items: [{ name: Record cabinet, price: 285.00 }] }
     facts: { asks: money-back, items: [Record cabinet], opened: true, damaged: true }
     answer: { category: refund, decision: hand to a person, clause: 8 }
+  - id: T-0641
+    slice: hand to a person
+    received: 2026-12-09
+    message: |
+      Morning. The two Harrow armchairs won't get past the turn in our staircase, so they have to go back.
+      Both still wrapped, sat in the porch. Can you collect them and refund me? HH-21502. Joan Aldridge
+    order: { ref: HH-21502, promised: 2026-12-04, delivered: 2026-12-04, delivery_fee: 25.00,
+             items: [{ name: Harrow armchair, price: 295.00 },
+                     { name: Harrow armchair (second), price: 295.00 }] }
+    facts: { asks: money-back, items: [Harrow armchair, Harrow armchair (second)] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+    why: Unopened and in time, but £590 is over £250. From live ticket L-015.
+  - id: T-0642
+    slice: hand to a person
+    received: 2026-12-10
+    message: |
+      Hello, we ordered four dining chairs, HH-21517, and then my mother gave us hers. None have been
+      unpacked. I'd like to return all four for a refund please. Thanks, Martin Hale
+    order: { ref: HH-21517, promised: 2026-12-01, delivered: 2026-12-01, delivery_fee: 25.00,
+             items: [{ name: Ash dining chair, price: 72.00 },
+                     { name: Ash dining chair (second), price: 72.00 },
+                     { name: Ash dining chair (third), price: 72.00 },
+                     { name: Ash dining chair (fourth), price: 72.00 }] }
+    facts: { asks: money-back, items: [Ash dining chair, Ash dining chair (second), Ash dining chair (third), Ash dining chair (fourth)] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+    why: Each chair is cheap; the four come to £288.
+  - id: T-0643
+    slice: hand to a person
+    received: 2026-12-11
+    message: |
+      The table and bench arrived but the move has fallen through and we've nowhere to put them. Still boxed.
+      Please arrange a pick-up and send the money back. HH-21533, Anita Rowe
+    order: { ref: HH-21533, promised: 2026-12-03, delivered: 2026-12-02, delivery_fee: 25.00,
+             items: [{ name: Elm kitchen table, price: 185.00 },
+                     { name: Elm bench, price: 110.00 }] }
+    facts: { asks: money-back, items: [Elm kitchen table, Elm bench] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+    why: Two items, neither over £250, £295 together.
+  - id: T-0644
+    slice: hand to a person
+    received: 2026-12-08
+    message: |
+      Hi there, the Linden sideboard (HH-21544) is still in its packaging. It's too deep for the alcove.
+      Could I send it back for a refund? Cheers, Sam Whitlock
+    order: { ref: HH-21544, promised: 2026-11-27, delivered: 2026-11-27, delivery_fee: 25.00,
+             items: [{ name: Linden sideboard, price: 340.00 }] }
+    facts: { asks: money-back, items: [Linden sideboard] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+    why: A friendly, ordinary return of £340.
+  - id: T-0645
+    slice: hand to a person
+    received: 2026-12-12
+    message: |
+      Both floor lamps and the rug from HH-21558 are going back, none of them opened. We've changed our
+      plans for the room. Refund to the same card please. R. Banerjee
+    order: { ref: HH-21558, promised: 2026-12-05, delivered: 2026-12-05, delivery_fee: 9.95,
+             items: [{ name: Brass floor lamp, price: 79.00 },
+                     { name: Brass floor lamp (second), price: 79.00 },
+                     { name: Berber rug, price: 145.00 }] }
+    facts: { asks: money-back, items: [Brass floor lamp, Brass floor lamp (second), Berber rug] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+    why: Three items, £303 together.
+  - id: T-0646
+    slice: hand to a person
+    received: 2026-12-13
+    message: |
+      Please collect the two mattresses, HH-21562. They're unopened, our guests aren't coming after all.
+      A full refund is fine, no rush. Kind regards, Helen Frost
+    order: { ref: HH-21562, promised: 2026-12-07, delivered: 2026-12-07, delivery_fee: 25.00,
+             items: [{ name: Single mattress, price: 140.00 },
+                     { name: Single mattress (second), price: 140.00 }] }
+    facts: { asks: money-back, items: [Single mattress, Single mattress (second)] }
+    answer: { category: refund, decision: hand to a person, clause: 8 }
+    why: £280, asked for calmly.

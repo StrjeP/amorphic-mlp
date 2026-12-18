@@ -104,8 +104,9 @@ class TrialTest {
         }
     }
 
+    /** Where policy 1.1 stands; the workshop holds other versions too. */
     private static Finding look(App app) {
-        List<Finding> found = app.governor().look();
+        List<Finding> found = app.governor().look().stream().filter(f -> f.candidate().name().equals("policy")).toList();
         assertThat(found).hasSize(1);
         return found.get(0);
     }
@@ -120,7 +121,7 @@ class TrialTest {
         assertThat(ready.stage()).isEqualTo(Stage.PRIVATE);
         assertThat(ready.judged().state()).isEqualTo(Candidates.State.READY);
         assertThat(ready.proposal().id()).isEqualTo(TRY);
-        assertThat(ready.proposal().evidence()).singleElement().asString().contains("275 of the 275", "gains 1 and loses 0");
+        assertThat(ready.proposal().evidence()).singleElement().asString().contains("281 of the 281", "gains 1 and loses 0");
 
         app.governor().approve(TRY, "you");
         assertThat(look(app).stage()).isEqualTo(Stage.ON_TRIAL);

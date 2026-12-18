@@ -9,3 +9,9 @@ changes:
     note: "Says what to do when a return comes too late. Written from the 27 wrong answers recorded for refunds outside the window: every one followed policy 1.0 saying that no clause applies."
     placement: { locations: [local] }
     visibility: { stage: private, callers: [refiner] }
+  - entry: pkg:support/draft
+    about: { kind: capability, description: "Decides what the shop will do, and writes the reply." }
+  - entry: pkg:support/draft@1.1?model=gpt-oss-120b
+    note: "Says what to do when the clause leaves the decision to a person. Written from the first 25 wrong answers recorded for tickets that need a person: in 22 of them draft 1.0 was given that clause and decided for itself."
+    placement: { locations: [local] }
+    visibility: { stage: private, callers: [refiner] }
