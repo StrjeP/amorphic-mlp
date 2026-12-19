@@ -106,8 +106,11 @@ it takes the customer's details out first, then looks for a card number left beh
 | Put the signature for a trial on record | `./agent-demo permit gpt-oss-20b shadow` |
 | See what it waits for now | `./agent-demo candidates` |
 
-That is as far as the recordings go for now: too few tickets have been recorded on the smaller model. The shop and its
-signatures are invented; with real customers' words, the agreement would have to be real.
+With the signature in place, the evidence still says no. The smaller model would make each ticket 5% to 12% cheaper, but on
+either step somebody who should have reached a person would be refused, or promised money, instead. One of them has a damaged
+clock worth £950 (`./agent-demo run T-0631` shows today's answer). One such customer is enough for the governor to hold it.
+
+The shop and its signatures are invented; with real customers' words, the agreement would have to be real.
 
 `./agent-demo down` stops the app and removes what it wrote.
 
