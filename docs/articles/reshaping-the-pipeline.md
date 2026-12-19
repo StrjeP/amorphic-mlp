@@ -123,7 +123,7 @@ The demo keeps some things simple, and they are worth saying plainly:
 
 ## Where it leads
 
-The third demo, [Judging the answer](judging-the-answer.md), is still being built. It takes the same moves to a pipeline whose steps are prompts on language models. There two good answers are rarely the same text, so the comparison becomes a judgement, and the plan is for the system to go one step further: when the evidence shows the shape is unsafe, the governor and the planner propose a new safeguard the pipeline never had, and where nothing in the catalogue can meet it, the system raises a demand that a coding agent builds to order. Its plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md).
+The third demo, [Judging the answer](judging-the-answer.md), is still being built. It takes the same moves to a pipeline whose steps are prompts on language models. There two good answers are rarely the same text, so the comparison becomes a judgement, and the system goes one step further: when the evidence shows the shape is unsafe, the governor proposes a new safeguard the pipeline never had, and where nothing in the catalogue can meet it, the system says what would have to be built, and a coding agent delivers it. Its plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md).
 
 The fourth, [Making room](making-room.md), starts from a measurement. A disk is slowly filling, and the system names the night it will be full, then makes room with the cheapest thing the data's owners allow.
 

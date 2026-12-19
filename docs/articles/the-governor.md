@@ -136,7 +136,7 @@ Each of these deserves its own treatment, and three of them now have a first dem
 
 Nobody ever finishes a system, so its shape shouldn't be fixed at design time. Let evidence decide where code runs, keep every fold reversible, and keep a human in the loop where it matters. The shape changes, and the capability improves.
 
-The code is on GitHub at [amorphic-mlp](https://github.com/StrjeP/amorphic-mlp), and `./demo tour` runs the whole story in about five minutes. It is a working start, not a finished system. Over the horizon lie many things: gates driven by specifications, releases orchestrated across the system, and capacity that rises ahead of planned demand. I'd welcome collaborators to join in and discover the paths to follow.
+The code is on GitHub at [amorphic-mlp](https://github.com/StrjeP/amorphic-mlp), and `./pricing-demo tour` runs the whole story in about ten minutes. It is a working start, not a finished system. Over the horizon lie many things: gates driven by specifications, releases orchestrated across the system, and capacity that rises ahead of planned demand. I'd welcome collaborators to join in and discover the paths to follow.
 
 ## A note on LLM assistance
 

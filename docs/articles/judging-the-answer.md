@@ -8,10 +8,11 @@
 - **A better score can hide harm.** Each change is judged customer by customer: who was answered correctly before and would not be now?
 - **Tests are not enough on their own.** A new prompt gained 22 customers and lost none in 275 tests, and on a live ticket it would then have promised a £645 refund that a person should decide.
 - **A mistake becomes a test.** That ticket led to six new tests, and they now stop the same prompt before any customer is involved.
+- **A missing safeguard can be asked for.** Nothing in the pipeline checked a reply against the shop's rules, so the system worked out what such a step must do, a coding agent delivered it, and it was tested like any other change.
 
 The first two demos ask a simple question of a new version: is its answer the same? [Moving the work](what-this-demo-shows.md) compares prices to the penny, and [Reshaping the pipeline](reshaping-the-pipeline.md) compares reports by their hash. This demo makes the same moves (try it, compare it, publish it or withdraw it) where that question no longer works.
 
-It is still being built, and what follows is the first act. From the top of the repository, `./agent-demo evals` scores the pipeline and `./agent-demo candidates` judges the new prompts (Java 21, curl and jq). The shop and its customers are invented. The answers are real, recorded from an open model, so running the demo calls no model and costs nothing.
+It is still being built. From the top of the repository, `./agent-demo evals` scores the pipeline and `./agent-demo candidates` judges the new versions (Java 21, curl and jq), and the [demo's own page](../../agent-demo-env/README.md) walks each story below. The shop and its customers are invented. The answers are real, recorded from open models, so running the demo calls no model and costs nothing.
 
 ## You have just taken charge
 
@@ -82,6 +83,22 @@ It then lost 7 account customers. They had made simple requests, such as a chang
 
 Both prompts looked like clear improvements on the tickets they were written for. The harm was somewhere else each time, and only the other tickets could show it.
 
+## Better together
+
+Two further versions followed, one of each prompt. Each passed the tests and was then stopped on a live ticket, because of something the step before it had given it. So the two were judged together, as one change. On all 281 tickets the pair gains 65 customers and loses 6, with nobody lost where the harm is serious. Of the 21 live tickets, 6 were decided differently from today, and a person found the new answer right on five and either acceptable on the sixth. With the pair published, 258 of the 281 are answered right, and wrong promises fall from 24 to 7.
+
+## A step that did not exist
+
+Better prompts make mistakes less likely, but they do not rule them out. 24 of the tickets were promised money or goods that the shop's own rules do not allow, so the governor proposes that every reply be checked against the policy. The planner looks for a way to do that, finds nothing in the catalogue that can, and works out what the missing step would be sent and what it must give back. Finance own the refund rules, so approving it falls to them.
+
+A coding agent then delivers it (its code was written before the demo, so that nothing is written while it runs). The check is tested on its own first, with the facts a careful reader would take from each ticket, so that no earlier step can be blamed. The first delivery lets 9 refunds through that are not due, all on sale items, and is held. The second lets none through. The planner puts it after **draft**, and the longer pipeline is judged against today's: 10 customers gained, none lost, and wrong promises down from 24 tickets to 2. Those 2 are opened items that **extract** took to be damaged, so the check was told the wrong facts. A reply the check stops goes to a person.
+
+## A smaller model
+
+A model that costs about half as much could run two of the steps. The catalogue says that a customer's words may go to it only once names and card details are removed, so the planner adds two steps written by another team, one to anonymise the ticket and one to look for a card number left behind. The governor also waits for a signature that the tickets may go there at all.
+
+Beside today's prompts, the evidence holds the smaller model on both steps, as on each of them somebody who should have reached a person would be refused, or promised money. With the two new prompts published, it passes on **classify**: nobody is lost on the 281 tickets and each ticket is about 5% cheaper. After a trial on live tickets it was published on that step. On **extract** it is still held, by one customer who would be promised a refund that is not due.
+
 ## What carries over, and what is new
 
 | | The first two demos | Judging the answer |
@@ -95,14 +112,14 @@ The governor plays the same part: it proposes from the evidence, a person approv
 
 ## What it does not show yet
 
-- Neither new prompt is serving, so today's mistakes are still being made.
+- Nothing is published until you approve it, so a fresh run of the demo starts with today's mistakes.
 - The wording does not count yet. A second model reads the replies, and its verdicts are shown, but they cannot hold a version back. Some replies quote dollars, from a shop that sells in pounds, and still count as right.
-- The tickets are invented, and there are only 20 live ones. Real customers will write things nobody thought of.
-- The answers came from one model on two providers, Groq and Cerebras, which do not always agree. They matched on 9 of 10 partial refunds, and on about half of 10 late ones, where today's prompts are least steady.
+- The tickets are invented, and there are only 21 live ones. Real customers will write things nobody thought of.
+- Most answers came from one model on two providers, Groq and Cerebras, which do not always agree. They matched on 9 of 10 partial refunds, and on about half of 10 late ones, where today's prompts are least steady.
 
 ## Where it leads
 
-Better prompts make mistakes less likely, but they do not rule them out, and the shop's own rules could have caught every one of those refunds. In the next act the governor will propose that each refund is checked against the policy before it is sent. Where no such check exists, the system will ask for one to be built, and the new check will have to earn its place as any other change does.
+Still to come are a code step in place of part of a model step, where the shop's rules already say what the answer is, and a tour that tells the whole story from the start.
 
 The plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md), and the wider argument is in [The Governor: Letting Evidence Reshape a System](the-governor.md).
 
