@@ -62,7 +62,8 @@ Customers still get today's answers. The governor proposes each move, and nothin
 
 `draft@1.2` passes every test, and then answers one live ticket (`L-002`) worse than today: somebody who wrote too late is
 handed to a person instead of being told so. Say `old` there, and the governor proposes to stop the trial. `policy@1.1` and
-`draft@1.1` are held by the tests, and `policy@1.2` is only partly recorded. The check below goes all the way to publishing.
+`draft@1.1` are held by the tests. `policy@1.2` passes them, and can be tried in the same way (`try-policy-1.2`, then read
+`L-012`). The check below goes all the way to publishing.
 
 ## Ask for a step nobody has built
 
