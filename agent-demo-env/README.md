@@ -53,14 +53,23 @@ Customers still get today's answers. The governor proposes each move, and nothin
 | Step | Command |
 |---|---|
 | See what the governor proposes | `./agent-demo candidates` |
-| Start the trial | `./agent-demo approve try-policy-1.1` |
+| Start the trial | `./agent-demo approve try-draft-1.2` |
 | Let both versions answer the live tickets | `./agent-demo live` |
 | Read a ticket the two decided differently | `./agent-demo live L-002` |
 | Say which answer is right | `./agent-demo live L-002 new` (or `old`, `both`, `neither`) |
-| Publish it, or stop the trial | `./agent-demo approve publish-policy-1.1` or `stop-policy-1.1` |
+| Stop the trial | `./agent-demo approve stop-draft-1.2` |
 | See what was approved, and why | `./agent-demo decisions` |
 
-Both new versions in the workshop are held, so neither can be tried for now. The check below goes all the way.
+`draft@1.2` passes every test, and then answers one live ticket (`L-002`) worse than today: somebody who wrote too late is
+handed to a person instead of being told so. Say `old` there, and the governor proposes to stop the trial. `policy@1.1` and
+`draft@1.1` are held by the tests. `policy@1.2` passes them, and can be tried in the same way (`try-policy-1.2`, then read
+`L-012`). The check below goes all the way to publishing.
+
+Each of those two is stopped by what a step before it gives it, so `together.yaml` has them judged together too, as one
+change. `./agent-demo candidates` shows the two at the end: together they answer 65 more customers right, and 6 wrong who
+were answered right before. Approve `try-policy-1.2-and-draft-1.2`, run `./agent-demo live`, and say which answer is right
+on `L-002`, `L-005`, `L-007`, `L-014`, `L-015` and `L-019`. If you never say `old`, the governor proposes
+`publish-policy-1.2-and-draft-1.2`, and once you approve that, customers get the new answers.
 
 ## Ask for a step nobody has built
 
@@ -106,8 +115,11 @@ it takes the customer's details out first, then looks for a card number left beh
 | Put the signature for a trial on record | `./agent-demo permit gpt-oss-20b shadow` |
 | See what it waits for now | `./agent-demo candidates` |
 
-That is as far as the recordings go for now: too few tickets have been recorded on the smaller model. The shop and its
-signatures are invented; with real customers' words, the agreement would have to be real.
+With the signature in place, the evidence still says no. The smaller model would make each ticket 5% to 12% cheaper, but on
+either step somebody who should have reached a person would be refused, or promised money, instead. One of them has a damaged
+clock worth £950 (`./agent-demo run T-0631` shows today's answer). One such customer is enough for the governor to hold it.
+
+The shop and its signatures are invented; with real customers' words, the agreement would have to be real.
 
 `./agent-demo down` stops the app and removes what it wrote.
 
@@ -145,6 +157,12 @@ To record a new version of one step, beside the other three as they are:
 
 ```bash
 uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate policy@1.1
+```
+
+To record two new versions together, name both. Whatever was recorded for either alone, and fits, is used again:
+
+```bash
+uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate policy@1.2 --candidate draft@1.2
 ```
 
 To record one step on the smaller model, with the other three still on theirs (it is sent placeholders, never the details):

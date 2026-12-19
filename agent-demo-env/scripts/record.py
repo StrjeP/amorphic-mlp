@@ -19,6 +19,10 @@ send it: the ticket with placeholders for the customer's details (tickets/anonym
 
     uv run agent-demo-env/scripts/record.py --slice "refund in window" --candidate classify@1.0 --model openai/gpt-oss-20b
 
+Two new versions that are judged together (together.yaml) are recorded together:
+
+    uv run agent-demo-env/scripts/record.py --slice "refund in window" --candidate policy@1.2 --candidate draft@1.2
+
 The judge reads the replies a person has been given to mark (scripts/mark.py), and is scored against their marks:
 
     uv run agent-demo-env/scripts/record.py --judge
@@ -415,7 +419,8 @@ def main() -> int:
     parser.add_argument("--wording", action="store_true",
                         help="record the judge on the replies that --candidate and the published version word differently")
     parser.add_argument("--limit", type=int, help="only the first so many tickets")
-    parser.add_argument("--candidate", help="a step's new version to record in place of the published one, as policy@1.1")
+    parser.add_argument("--candidate", action="append", help="a step's new version to record in place of the published one, as policy@1.1; "
+                        "give it again for another step's, to record the two together")
     parser.add_argument("--model", choices=MODELS, help="default: gpt-oss-120b, and for the judge " + JUDGE_MODEL + "; with --candidate, the model of that step alone")
     parser.add_argument("--thinking", default="medium", choices=["low", "medium", "high"])
     parser.add_argument("--per-minute", type=float, help="calls a minute, to stay under your account's limit; default: 5, and for the judge's model 0.95")
@@ -451,19 +456,23 @@ def main() -> int:
     if not tickets:
         parser.error("no such slice; there are: " + ", ".join(dict.fromkeys(t["slice"] for t in everything)))
     versions = dict.fromkeys(STEPS, PUBLISHED)
-    if args.candidate:
-        step, _, version = args.candidate.partition("@")
-        if step not in STEPS or not (ENV / "prompts" / f"{args.candidate}.md").exists():
-            parser.error(f"no prompt {args.candidate}; there are: "
+    for candidate in args.candidate or []:
+        step, _, version = candidate.partition("@")
+        if step not in STEPS or not (ENV / "prompts" / f"{candidate}.md").exists():
+            parser.error(f"no prompt {candidate}; there are: "
                          + ", ".join(sorted(p.stem for p in (ENV / "prompts").glob("*.md"))))
+        if versions[step] != PUBLISHED:
+            parser.error(f"two candidates for {step}; name one")
         versions[step] = version
     usual = next(iter(MODELS))
     # With a candidate, --model is that step's alone: the others stay as they are published.
     models = dict.fromkeys(STEPS, usual if args.wording or args.candidate else args.model)
     if args.candidate and not args.wording:
+        if len(args.candidate) > 1 and args.model != usual:
+            parser.error("--model is for one --candidate at a time")
         models[step] = args.model
-        if versions[step] == PUBLISHED and args.model == usual:
-            parser.error(f"{args.candidate} is what is published; name another version, or another --model")
+        if args.model == usual and any(c.partition("@")[2] == PUBLISHED for c in args.candidate):
+            parser.error(f"{' and '.join(args.candidate)}: version {PUBLISHED} is what is published; name another, or another --model")
         if MODELS[args.model] != MODELS[usual]:
             parser.error(f"--candidate needs a model served by {MODELS[usual]}, as the other steps' is")
     steps = {name: Instance(name, versions[name], models[name], args.thinking) for name in STEPS}

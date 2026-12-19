@@ -1,0 +1,6 @@
+# New versions of different steps that are judged as one change. Each is also judged alone. Where one step's mistakes come from
+# what another gives it, neither may pass by itself, and the two together may. What is judged then is the recipe with all of
+# them in it, so nothing it does is put down to any one of them.
+together:
+  - versions: ["pkg:support/policy@1.2?model=gpt-oss-120b", "pkg:support/draft@1.2?model=gpt-oss-120b"]
+    note: "Draft 1.2 was stopped alone on a ticket where the policy step had named no clause. Policy 1.2 names it, and draft 1.2 does what a clause says."

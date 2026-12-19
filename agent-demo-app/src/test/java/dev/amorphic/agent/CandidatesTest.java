@@ -97,12 +97,12 @@ class CandidatesTest {
         governor.look();
 
         List<EvalRun> kept = log.entries().stream().map(EvalRunLog.Entry::run).filter(r -> r.instance().startsWith("policy")).toList();
-        assertThat(kept).hasSize(2);
+        assertThat(kept).extracting(EvalRun::instance).doesNotHaveDuplicates().hasSizeGreaterThanOrEqualTo(2);
         EvalRun published = kept.get(0);
         assertThat(published.instance()).startsWith("policy-1.0-");
         assertThat(published.evalSet().toString()).matches("pkg:evals/support-tickets@1\\.0\\?hash=[0-9a-f]{12}");
         assertThat(published.beside()).hasSize(3).noneMatch(b -> b.startsWith("policy"));
-        assertThat(kept.get(1).beside()).isEqualTo(published.beside());
+        assertThat(kept).allSatisfy(r -> assertThat(r.beside()).isEqualTo(published.beside()));
     }
 
     static final EvalGate GATE = new EvalGate(0.05, Set.of(OUTSIDE));

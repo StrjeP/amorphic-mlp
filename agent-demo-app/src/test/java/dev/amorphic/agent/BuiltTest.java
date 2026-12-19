@@ -57,7 +57,7 @@ class BuiltTest {
         live = config.live(ENV, support, recipes, steps, judge, records);
         wants = config.wants(ENV, published, workshop, candidates, evals, steps, models);
         built = config.built(ENV, workshop, steps, tickets, runs);
-        governor = config.governor(published, workshop, candidates, live, wants, built, models, records);
+        governor = config.governor(published, workshop, candidates, live, wants, built, models, ENV, records);
     }
 
     @AfterEach

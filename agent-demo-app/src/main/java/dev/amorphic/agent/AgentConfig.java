@@ -172,8 +172,8 @@ class AgentConfig {
 
     @Bean
     Governor governor(FileCatalogue published, FileCatalogue workshop, Candidates candidates, Live live, Wants wants, Built built,
-            Models models, @Value("${agent.records}") Path records) {
-        return new Governor(published, workshop, candidates, live, wants, built, models, records, Clock.systemUTC());
+            Models models, @Value("${agent.env}") Path env, @Value("${agent.records}") Path records) {
+        return new Governor(published, workshop, candidates, live, wants, built, models, Together.read(env.resolve("together.yaml")), records, Clock.systemUTC());
     }
 
     private static Composer composer(Recipes recipes, SupportSteps steps, ExecutorService background, Instance self,
