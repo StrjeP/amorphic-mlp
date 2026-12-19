@@ -69,7 +69,7 @@ class WantsTest {
         Live live = config.live(ENV, support, recipes, steps, judge, records);
         wants = config.wants(ENV, published, workshop, candidates, evals, steps, models);
         governor = config.governor(published, workshop, candidates, live, wants,
-                config.built(ENV, workshop, steps, tickets, runs), models, records);
+                config.built(ENV, workshop, steps, tickets, runs), models, ENV, records);
     }
 
     @AfterEach

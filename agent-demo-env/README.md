@@ -65,6 +65,12 @@ handed to a person instead of being told so. Say `old` there, and the governor p
 `draft@1.1` are held by the tests. `policy@1.2` passes them, and can be tried in the same way (`try-policy-1.2`, then read
 `L-012`). The check below goes all the way to publishing.
 
+Each of those two is stopped by what a step before it gives it, so `together.yaml` has them judged together too, as one
+change. `./agent-demo candidates` shows the two at the end: together they answer 65 more customers right, and 6 wrong who
+were answered right before. Approve `try-policy-1.2-and-draft-1.2`, run `./agent-demo live`, and say which answer is right
+on `L-002`, `L-005`, `L-007`, `L-014`, `L-015` and `L-019`. If you never say `old`, the governor proposes
+`publish-policy-1.2-and-draft-1.2`, and once you approve that, customers get the new answers.
+
 ## Ask for a step nobody has built
 
 The mistakes can also show that the pipeline should do something it doesn't. On 24 of the 281 tickets it promised money
@@ -151,6 +157,12 @@ To record a new version of one step, beside the other three as they are:
 
 ```bash
 uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate policy@1.1
+```
+
+To record two new versions together, name both. Whatever was recorded for either alone, and fits, is used again:
+
+```bash
+uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate policy@1.2 --candidate draft@1.2
 ```
 
 To record one step on the smaller model, with the other three still on theirs (it is sent placeholders, never the details):

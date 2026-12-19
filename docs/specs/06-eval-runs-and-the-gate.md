@@ -151,6 +151,8 @@ Until the judge meets its bar, its verdicts don't count in any comparison. That 
 
 A candidate that is ready (section 6) is tried: the published recipe with the candidate in place of one step is added to the workshop at stage shadow, so it answers every request beside the published one, and no caller gets its answer (spec 04, section 10). One candidate is tried at a time, so that a difference can be put down to it.
 
+New versions of several steps can be one candidate, where each is held back by what another step gives it. The recipe with all of them in it is what is judged, tried, published or stopped, and nothing is put down to any one of them. What each did alone, a person's word included, says nothing about them together, or the other way round: those are other answers. Stopping them withdraws the recipe and leaves the versions as they were; publishing it publishes them all, one stopped alone included.
+
 Nobody knows the right answers to live requests, so the two answers are compared with each other, by the schema's comparison:
 
 - **The same in every exact field.** The wording is compared as section 10 says. The result is shown and holds nothing.
@@ -186,6 +188,6 @@ A recipe with a check added is then judged as a whole by the gate.
 
 13 December 2026, with the user:
 
-- **A change to several steps is judged as a recipe.** Where a candidate changes more than one step, the recipe itself is what is judged, against the published recipe, and the evidence is about the recipe. Nothing is put down to any one of its steps. (Built 18 December 2026 for a recipe that a step is added to; not yet for two steps moving to a smaller model together.)
+- **A change to several steps is judged as a recipe.** Where a candidate changes more than one step, the recipe itself is what is judged, against the published recipe, and the evidence is about the recipe. Nothing is put down to any one of its steps. (Built 18 December 2026 for a recipe that a step is added to, and 19 December for new versions of two or more steps, each taking the place of the one that serves. Not yet for two steps moving to a smaller model together.)
 - **Changing the gate needs the outcome's owner.** Any change to an outcome's gate, looser or tighter, is approved by whoever owns the outcome, and recorded with who approved it. (Not built yet: the approvals of section 11 are any one person's.)
 - **A hold by chance waits until its slice is complete,** with a warning until then. A loss where none may be lost holds at once. Judging several slices still holds a good candidate by bad luck a little more often than judging one, which is accepted: a hold only means a person looks again.

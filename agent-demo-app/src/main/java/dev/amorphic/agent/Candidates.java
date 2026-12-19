@@ -136,22 +136,36 @@ public final class Candidates {
     }
 
     /**
-     * A recipe with a step that the one serving doesn't have.
+     * A recipe judged as a whole: it has a step that the one serving doesn't, or changes several.
      *
      * @param judged the recipe as a whole, against the one that serves
      * @param before the tickets where the recipe that serves promises what isn't due, and after the same of this one
      */
     public record Whole(Judged judged, List<String> before, List<String> after) {}
 
-    /** {@code made}, which {@code candidate} adds a step to, through the eval set: there is no step to compare it with. */
-    Whole judge(Address candidate, Recipe made) {
+    /** The recipe that serves with each of {@code versions} in its step's place, as {@code address}. */
+    Recipe with(List<Address> versions, Address address) {
+        Recipe made = serving();
+        for (Address version : versions) {
+            made = with(made, step(made, version), version);
+        }
+        return new Recipe(address, made.input(), made.description(), made.steps(), null, made.visibility(), made.result());
+    }
+
+    /**
+     * {@code made} through the eval set, as a whole: {@code candidate} adds a step to it, or it changes several, so there is no
+     * one step to compare.
+     *
+     * @param instance what to call it
+     */
+    Whole judge(Address candidate, String instance, Recipe made) {
         Recipe recipe = serving();
-        Tried before = whole(recipe);
-        Tried now = whole(made);
+        Tried before = whole(recipe, recipe.address().toString());
+        Tried now = whole(made, instance);
         log.keep(clock.instant(), before.run());
         log.keep(clock.instant(), now.run());
         Judged j = costed(compare(gate(recipe), before.run(), now.run(), evals.sizes(), wording(before.report(), now.report())), before, now);
-        return new Whole(new Judged(candidate, "the recipe with " + candidate, recipe.address(), recipe.address().toString(), j.cases(),
+        return new Whole(new Judged(candidate, instance, recipe.address(), recipe.address().toString(), j.cases(),
                 j.compared(), j.state(), j.gate(), j.slices(), j.wording(), j.cost()), wrongPromises(before.report()), wrongPromises(now.report()));
     }
 
@@ -176,12 +190,16 @@ public final class Candidates {
                         && !r.right().decision().equals(r.runs().get(0).decision())).map(Evals.Result::ticket).toList();
     }
 
-    /** The eval set through all of {@code recipe}, as evidence about the recipe, made by the instances named beside it. */
-    private Tried whole(Recipe recipe) {
+    /**
+     * The eval set through all of {@code recipe}, as evidence about the recipe, made by the instances named beside it.
+     *
+     * @param name what the evidence calls a recipe with no plan: until it is tried, its number isn't its own
+     */
+    private Tried whole(Recipe recipe, String name) {
         // Run here for its evidence, whoever may have it.
         Evals.Report report = evals.run(pipelines.apply(new Recipe(recipe.address(), recipe.input(), recipe.description(), recipe.steps(),
                 recipe.plan(), null, recipe.result())));
-        return new Tried(new EvalRun((recipe.plan() != null ? recipe.plan() : recipe.address()).toString(), recipe.address(),
+        return new Tried(new EvalRun(recipe.plan() != null ? recipe.plan().toString() : name, recipe.address(),
                 recipe.steps().stream().map(s -> instances.apply(SupportSteps.chosen(s))).collect(Collectors.toSet()), evalSet,
                 cases(report)), report);
     }

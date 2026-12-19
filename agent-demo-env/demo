@@ -199,15 +199,16 @@ cmd_deliver() {
 # How each new version in the workshop compares with the published one, customer by customer, and what the governor says.
 cmd_candidates() {
   need jq
-  local out n i one
+  local out n i one name
   app_up || cmd_up
   out="$(ask "$APP_URL/candidates")"
   n="$(jq 'length' <<<"$out")"
   [[ "$n" -gt 0 ]] || { echo "The workshop has no new version."; return; }
   for ((i = 0; i < n; i++)); do
     one="$(jq ".[$i]" <<<"$out")"
+    name="$(jq -r 'if .together then (.together.versions | map(capture("/(?<n>[^/?]+)(\\?|$)").n) | join(" and ")) + ", together" else .candidate end' <<<"$one")"
     if jq -e '.judged == null' <<<"$one" >/dev/null; then
-      say "$(jq -r '.candidate' <<<"$one")"
+      say "$name"
       if jq -e '.proof != null' <<<"$one" >/dev/null; then
         show_proof "$one"
         echo
@@ -231,6 +232,10 @@ cmd_candidates() {
       say "That recipe, against the one customers get today"
       jq -r 'select(.proof != null) | .added | "Wrong promises: \(.before | length) tickets today, \(.after | length) with it"
         + (if (.after | length) > 0 then " (\(.after | join(", ")))" else "" end) + ". A reply it stops goes to a person."' <<<"$one" | fold -s -w 110
+    elif jq -e '.together != null' <<<"$one" >/dev/null; then
+      say "$name, against the recipe customers get today"
+      echo "Two changes judged as one. $(jq -r '.together.note' <<<"$one")" | fold -s -w 110
+      echo
     else
       say "$(jq -r '.judged | "\(.candidate), against \(.published)"' <<<"$one")"
     fi

@@ -97,7 +97,7 @@ class TrialTest {
         Live live = config.live(env, support, recipes, steps, judge, records);
         Wants wants = config.wants(env, published, workshop, candidates, evals, steps, models);
         return new App(config.governor(published, workshop, candidates, live, wants,
-                config.built(env, workshop, steps, tickets, runs), models, records), wants, live, support, tickets, published, workshop);
+                config.built(env, workshop, steps, tickets, runs), models, env, records), wants, live, support, tickets, published, workshop);
     }
 
     @AfterEach
@@ -189,5 +189,88 @@ class TrialTest {
         app.live().arrive();
         assertThatThrownBy(() -> app.live().read("L-001", Better.NEW, "you")).hasMessageContaining("the same way");
         assertThat(Set.of(app.live().answers("L-001").orElseThrow().beside().decision())).containsExactly("answer");
+    }
+
+    static final String BOTH = "policy-1.2-and-draft-1.2";
+
+    /** Policy 1.2 names the clause that policy 1.0 misses, and only draft 1.2 does what it says: neither helps anyone alone. */
+    private void onlyTogether() throws IOException {
+        Path env = dir.resolve("env");
+        List<Ticket> all = new ArrayList<>(new Tickets(env.resolve("tickets/eval.yaml")).all());
+        all.addAll(new Tickets(env.resolve("tickets/live.yaml")).all());
+        Function<Ticket, Integer> right = t -> t.answer() == null ? LATE.get(t.id()) : t.answer().clause();
+        Map<String, Function<Ticket, Integer>> policies = Map.of(identity(env, "policy-1.2-"), right,
+                identity(env, "policy-1.0-"), t -> t.id().equals(FIXED) || LATE.containsKey(t.id()) ? null : right.apply(t));
+        for (String draft : List.of("draft-1.0-", "draft-1.2-")) {
+            MadeUp.write(env, all, identity(env, "classify-1.0-"), identity(env, "extract-1.0-"), identity(env, draft), policies,
+                    (t, clause) -> t.id().equals(FIXED) || LATE.containsKey(t.id())
+                            ? draft.equals("draft-1.0-") ? "refund" : clause != null ? "refuse" : t.answer() == null ? "hand to a person" : "refund"
+                            : t.answer() == null ? "answer" : t.answer().decision());
+        }
+    }
+
+    private static Finding pair(App app) {
+        List<Finding> found = app.governor().look().stream().filter(f -> f.together() != null).toList();
+        assertThat(found).hasSize(1);
+        return found.get(0);
+    }
+
+    private static Finding alone(App app, String version) {
+        return app.governor().look().stream().filter(f -> f.together() == null && f.candidate().toString().contains(version))
+                .findFirst().orElseThrow();
+    }
+
+    @Test
+    void twoVersionsThatHelpNobodyAloneArePublishedAsOneChange() throws IOException {
+        onlyTogether();
+        App app = start();
+
+        assertThat(alone(app, "draft@1.2").judged().slices()).allSatisfy(s -> assertThat(s.gained()).isEmpty());
+        Finding ready = pair(app);
+        assertThat(ready.proposal().id()).isEqualTo("try-" + BOTH);
+        assertThat(ready.proposal().evidence()).singleElement().asString()
+                .contains("the recipe with policy@1.2 and draft@1.2 gains 1 and loses 0");
+
+        // Stopping one of them alone says nothing about the two.
+        app.governor().approve("try-draft-1.2", "you", null);
+        assertThat(pair(app).proposal()).isNull();
+        app.live().arrive();
+        alone(app, "draft@1.2").trial().unread().forEach(t -> app.live().read(t, Better.OLD, "you"));
+        app.governor().approve("stop-draft-1.2", "you", null);
+        assertThat(alone(app, "draft@1.2").stage()).isEqualTo(Stage.WITHDRAWN);
+
+        app.governor().approve("try-" + BOTH, "you", null);
+        assertThat(pair(app).stage()).isEqualTo(Stage.ON_TRIAL);
+        assertThat(alone(app, "policy@1.2").proposal()).isNull();
+        app.live().arrive();
+        assertThat(pair(app).trial().compared()).isEqualTo(21);
+        // What a person said of draft 1.2 alone isn't taken as said of the two.
+        assertThat(pair(app).trial().unread()).containsExactlyInAnyOrderElementsOf(LATE.keySet());
+        LATE.keySet().forEach(t -> app.live().read(t, Better.NEW, "you"));
+
+        App again = start();
+        again.governor().approve("publish-" + BOTH, "you", null);
+        assertThat(pair(again).stage()).isEqualTo(Stage.PUBLISHED);
+        assertThat(alone(again, "draft@1.2").stage()).isEqualTo(Stage.PUBLISHED);
+        assertThat(alone(again, "policy@1.2").stage()).isEqualTo(Stage.PUBLISHED);
+        Ticket fixed = again.tickets().ticket(FIXED).orElseThrow();
+        assertThat(again.support().both(fixed, 1).served().decision()).isEqualTo("refuse");
+    }
+
+    @Test
+    void stoppingTwoTogetherIsPutDownToNeither() throws IOException {
+        onlyTogether();
+        App app = start();
+        app.governor().approve("try-" + BOTH, "you", null);
+        app.live().arrive();
+        app.live().read("L-002", Better.OLD, "you");
+
+        app.governor().approve("stop-" + BOTH, "you", null);
+
+        assertThat(pair(app).stage()).isEqualTo(Stage.WITHDRAWN);
+        assertThat(pair(app).proposal()).isNull();
+        assertThat(alone(app, "draft@1.2").stage()).isEqualTo(Stage.PRIVATE);
+        assertThat(alone(app, "policy@1.2").stage()).isEqualTo(Stage.PRIVATE);
+        assertThat(app.support().both(app.tickets().ticket(FIXED).orElseThrow(), 1).beside()).isNull();
     }
 }
