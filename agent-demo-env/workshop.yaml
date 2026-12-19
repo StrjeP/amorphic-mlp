@@ -116,3 +116,26 @@ changes:
         received: pkg:schema/received@1.0
         order: pkg:schema/order@1.0
       ensures: { clause: pkg:schema/clause-number@1.0 }
+
+  # One call to a model in place of two (slice 8). It is no version of classify or of extract, so it can't take the place of either:
+  # it ensures what both ensure, and the planner finds where it goes.
+  - entry: pkg:support/read
+    about: { kind: capability, description: "Says what a ticket is about and takes the facts from it, in one go." }
+  - entry: pkg:support/read@1.0?model=gpt-oss-20b
+    note: "The prompts of classify 1.0 and extract 1.0 as one, on the smaller model."
+    placement: { locations: [local] }
+    visibility: { stage: private, callers: [support] }
+    contract:
+      request: pkg:schema/support-ticket@1.0
+      requires: { recording: pkg:schema/recording@1.0, ticket: pkg:schema/ticket@1.0 }
+      ensures: { category: pkg:schema/category@1.0, facts: pkg:schema/ticket-facts@1.0 }
+
+  # What read 1.0 lost, put right: it took customers at their word when they hinted at a return.
+  - entry: pkg:support/read@1.1?model=gpt-oss-20b
+    note: "Says that some customers want to return something and never quite say so. Written from the 2 customers 1.0 lost in refunds outside the window (T-0229, T-0233): each told the shop the item was unopened and when it came, and was read as asking for help."
+    placement: { locations: [local] }
+    visibility: { stage: private, callers: [refiner] }
+    contract:
+      request: pkg:schema/support-ticket@1.0
+      requires: { recording: pkg:schema/recording@1.0, ticket: pkg:schema/ticket@1.0 }
+      ensures: { category: pkg:schema/category@1.0, facts: pkg:schema/ticket-facts@1.0 }

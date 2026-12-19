@@ -24,7 +24,7 @@ import java.util.stream.Stream;
  * Writes {@code tickets/clauses.jsonl}: the clause that {@link PolicyRules} names for each ticket, for every category and set of
  * facts recorded for it. {@code scripts/record.py} reads it, so that the draft is recorded on what the code would tell it, with no
  * second copy of the rules to keep in step. Run it with {@code ./gradlew :agent-demo-app:policyClauses}, after changing the rules
- * or recording {@code classify} or {@code extract}.
+ * or recording {@code classify}, {@code extract} or {@code read}.
  */
 public final class PolicyClauses {
 
@@ -42,6 +42,7 @@ public final class PolicyClauses {
     static List<String> lines(Path env) {
         Map<String, Set<JsonNode>> categories = answers(env, "classify-", a -> a.path("category"));
         Map<String, Set<JsonNode>> facts = answers(env, "extract-", a -> a);
+        Map<String, Set<JsonNode>> read = answers(env, "read-", a -> a); // both at once, so the two belong together
         Set<String> lines = new LinkedHashSet<>();
         Stream.of("tickets/eval.yaml", "tickets/live.yaml").flatMap(f -> new Tickets(env.resolve(f)).all().stream()).forEach(t -> {
             for (JsonNode category : categories.getOrDefault(t.id(), Set.of())) {
@@ -49,6 +50,7 @@ public final class PolicyClauses {
                     lines.add(line(t, category, f));
                 }
             }
+            read.getOrDefault(t.id(), Set.of()).forEach(a -> lines.add(line(t, a.path("category"), a.path("facts"))));
         });
         return new ArrayList<>(lines);
     }

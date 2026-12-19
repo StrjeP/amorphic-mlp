@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/ticket-read@1.0",
+  "title": "What a ticket is about, and what the customer says, as facts",
+  "type": "object",
+  "required": [
+    "category",
+    "facts"
+  ],
+  "properties": {
+    "category": {
+      "enum": [
+        "refund",
+        "delivery",
+        "account",
+        "other"
+      ]
+    },
+    "facts": {
+      "type": "object",
+      "required": [
+        "order_ref",
+        "asks",
+        "items",
+        "opened",
+        "damaged",
+        "delivered_on",
+        "mentions"
+      ],
+      "properties": {
+        "order_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "asks": {
+          "enum": [
+            "money-back",
+            "replacement",
+            "delivery-fee",
+            "help"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "opened": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "damaged": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "delivered_on": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "mentions": {
+          "enum": [
+            "solicitor",
+            "chargeback",
+            "none"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -206,7 +206,7 @@ public final class Wants {
         Set<Address> available = actions.stream().map(Action::address).filter(running::contains).collect(Collectors.toSet());
         boolean person = aspect(outcome, "expectation").map(Expectation::read)
                 .filter(e -> e.unhappy().contains(dev.amorphic.expectation.Action.HAND_TO_PERSON)).isPresent();
-        return new Problem(Support.OUTCOME.name(), asks.have(), want, actions, available, catalogue.version(), List.of(), List.of(),
+        return new Problem(Support.OUTCOME.name(), asks.have(), want, actions, available, catalogue.version(), List.of(Models.CALLS), List.of(),
                 Set.of(), person);
     }
 
@@ -231,8 +231,11 @@ public final class Wants {
      * Asks the planner for a recipe that gives everything the outcome asks for, with {@code version} to choose from besides what
      * is published. Nobody says where it goes: its contract does. Where something asked for can't be had yet, the recipe needn't
      * give it if the one that serves doesn't either: that is no reason to hold a version that has nothing to do with it.
+     *
+     * @return empty where the planner has no use for it: without it the ticket is answered with fewer calls to a model, or as few
+     *     and fewer steps
      */
-    Planned recipeWith(Address version) {
+    Optional<Planned> recipeWith(Address version) {
         Recipe serves = serving.get();
         CatalogueCopy catalogue = published.current();
         List<Action> built = workshop.current().catalogue().actions().stream().filter(a -> a.address().equals(version)).toList();
@@ -242,11 +245,11 @@ public final class Wants {
             Problem problem = problem(wanted, catalogue, built, serves.address());
             if (Planner.plan(problem) instanceof PlanResult.Found found
                     && found.plan().steps().stream().anyMatch(a -> a.address().equals(version))) {
-                return new Planned(PlanRecipe.of(next(serves.address()), serves.input(), serves.description(), problem, found.plan()),
-                        catalogue.version());
+                return Optional.of(new Planned(PlanRecipe.of(next(serves.address()), serves.input(), serves.description(), problem,
+                        found.plan()), catalogue.version()));
             }
         }
-        throw new IllegalStateException("the planner finds no recipe with " + version);
+        return Optional.empty();
     }
 
     /** The outcome's next version. Withdrawn recipes keep their numbers, so it is after the highest in either catalogue. */

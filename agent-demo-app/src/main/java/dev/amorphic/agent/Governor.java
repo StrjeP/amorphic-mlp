@@ -86,12 +86,16 @@ public final class Governor {
 
     /**
      * @param steps  the recipe's steps, in order
-     * @param extra  those that the recipe that serves doesn't have
+     * @param extra  those that the recipe that serves doesn't have, besides the version itself
+     * @param left   those of the recipe that serves that this one does without
      * @param terms  what its models may be sent, in place of what, where somebody has said
      * @param before the tickets where the recipe that serves promises what isn't due, and after the same of this one
      */
-    public record Added(Address recipe, Address plan, List<String> steps, List<String> extra, Map<String, String> terms,
-            List<String> before, List<String> after) {}
+    public record Added(Address recipe, Address plan, List<String> steps, List<String> extra, List<String> left, Map<String, String> terms,
+            Calls calls, List<String> before, List<String> after) {}
+
+    /** How often each recipe asks a model about one ticket. */
+    public record Calls(int before, int after) {}
 
     /**
      * @param changes what was added to which catalogue
@@ -190,20 +194,32 @@ public final class Governor {
             versions.add(v.address());
             judged = candidates.judge(v.address());
         } else {
-            Recipe made = stage == Stage.ON_TRIAL ? tried(v.address()) : wants.recipeWith(v.address()).recipe();
+            Optional<Recipe> found = stage == Stage.ON_TRIAL ? Optional.of(tried(v.address()))
+                    : wants.recipeWith(v.address()).map(Wants.Planned::recipe);
+            if (found.isEmpty()) {
+                return new Finding(v.address(), stage, null, null, List.of("the recipe that serves has no step it could replace, and the planner"
+                        + " finds no better recipe with it"), null, proof, null, null, null);
+            }
+            Recipe made = found.get();
             Candidates.Whole whole = candidates.judge(v.address(), "the recipe with " + v.address(), made);
             judged = whole.judged();
             versions = models.versions(made);
-            List<Recipe.Step> extra = made.steps().stream().filter(s -> Candidates.find(serving, s.capability()).isEmpty()).toList();
+            List<Recipe.Step> extra = made.steps().stream().filter(s -> Candidates.find(serving, s.capability()).isEmpty())
+                    .filter(s -> !Built.same(s.capability(), v.address())).toList();
             owner = owner(extra);
             added = new Added(made.address(), made.plan(), made.steps().stream().map(Recipe.Step::name).toList(),
-                    extra.stream().map(Recipe.Step::name).toList(), terms(v.address()), whole.before(), whole.after());
+                    extra.stream().map(Recipe.Step::name).toList(),
+                    serving.steps().stream().filter(s -> Candidates.find(made, s.capability()).isEmpty()).map(Recipe.Step::name).toList(),
+                    terms(v.address()), new Calls(models.calls(serving), models.calls(made)), whole.before(), whole.after());
         }
         if (proof != null) {
             evidence.add("Tested on its own on " + proof.cases() + " tickets, " + proof.instance() + " stops every refund that isn't due,"
                     + " and passes every right answer.");
         }
         evidence.addAll(evidence(judged));
+        if (added != null && added.calls().after() != added.calls().before()) {
+            evidence.add("It asks a model " + added.calls().after() + " times for each ticket, and the recipe that serves " + added.calls().before() + ".");
+        }
         if (added != null) {
             evidence.add("The recipe that serves promises what isn't due on " + added.before().size() + " tickets, and this one on "
                     + added.after().size() + (added.after().isEmpty() ? "" : " (" + String.join(", ", added.after()) + ")") + ".");
@@ -417,7 +433,7 @@ public final class Governor {
         if (several != null) {
             several.versions().forEach(v -> replace(aspects, serving, v));
         } else if (!wants.standsIn(p.candidate())) {
-            Wants.Planned planned = wants.recipeWith(p.candidate());
+            Wants.Planned planned = wants.recipeWith(p.candidate()).orElseThrow();
             aspects.putAll(PlannedRecipes.aspects(planned.recipe(), planned.catalogueVersion()));
         } else {
             replace(aspects, serving, p.candidate());
