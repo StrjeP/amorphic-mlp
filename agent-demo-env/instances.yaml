@@ -25,9 +25,15 @@ instances:
   - identity: policy-1.1-0e4b91291aa8
     realises: pkg:support/policy@1.1?model=gpt-oss-120b
     prompt: prompts/policy@1.1.md
+  - identity: policy-1.2-50e6794616da
+    realises: pkg:support/policy@1.2?model=gpt-oss-120b
+    prompt: prompts/policy@1.2.md
   - identity: draft-1.1-5e41336c2d99
     realises: pkg:support/draft@1.1?model=gpt-oss-120b
     prompt: prompts/draft@1.1.md
+  - identity: draft-1.2-2f232e3d2a87
+    realises: pkg:support/draft@1.2?model=gpt-oss-120b
+    prompt: prompts/draft@1.2.md
   # The published prompts of two steps, on a smaller model.
   - identity: classify-1.0-9ced0f42f0f9
     realises: pkg:support/classify@1.0?model=gpt-oss-20b

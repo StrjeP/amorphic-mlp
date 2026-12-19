@@ -109,7 +109,7 @@ class TrialTest {
 
     /** Where policy 1.1 stands; the workshop holds other versions too. */
     private static Finding look(App app) {
-        List<Finding> found = app.governor().look().stream().filter(f -> f.candidate().name().equals("policy")).toList();
+        List<Finding> found = app.governor().look().stream().filter(f -> f.candidate().toString().contains("policy@1.1")).toList();
         assertThat(found).hasSize(1);
         return found.get(0);
     }

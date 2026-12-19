@@ -71,3 +71,32 @@ changes:
       request: pkg:schema/extract-request@1.0
       requires: { recording: pkg:schema/recording@1.0, ticket: pkg:schema/ticket@1.0, category: pkg:schema/category@1.0 }
       ensures: { "*": pkg:schema/ticket-facts@1.0 }
+
+  # What draft 1.1 lost, put right: it took handing over too far, and passed on questions that no clause covers.
+  - entry: pkg:support/draft@1.2?model=gpt-oss-120b
+    note: "Keeps what 1.1 says about a person deciding, and says that a question no clause covers is answered. Written from the 7 customers 1.1 lost in account: all 7 asked for help, under no clause, and were handed to a person."
+    placement: { locations: [local] }
+    visibility: { stage: private, callers: [refiner] }
+    contract:
+      request: pkg:schema/draft-request@1.0
+      requires:
+        recording: pkg:schema/recording@1.0
+        ticket: pkg:schema/ticket@1.0
+        facts: pkg:schema/ticket-facts@1.0
+        clause: pkg:schema/clause-number@1.0
+      ensures: { "*": pkg:schema/support-reply@1.0 }
+
+  # What policy 1.1 lost, put right: it stopped noticing when a person has to decide because of the amount.
+  - entry: pkg:support/policy@1.2?model=gpt-oss-120b
+    note: "Keeps what 1.1 says about requests that come too late, and says to look at clause 8 first and add up the items the customer wants money back for. Written from L-015, T-0642 and T-0643: several items, none over £250, that come to more together."
+    placement: { locations: [local] }
+    visibility: { stage: private, callers: [refiner] }
+    contract:
+      request: pkg:schema/policy-request@1.0
+      requires:
+        recording: pkg:schema/recording@1.0
+        category: pkg:schema/category@1.0
+        facts: pkg:schema/ticket-facts@1.0
+        received: pkg:schema/received@1.0
+        order: pkg:schema/order@1.0
+      ensures: { clause: pkg:schema/clause-number@1.0 }

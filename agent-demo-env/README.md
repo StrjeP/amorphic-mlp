@@ -53,14 +53,16 @@ Customers still get today's answers. The governor proposes each move, and nothin
 | Step | Command |
 |---|---|
 | See what the governor proposes | `./agent-demo candidates` |
-| Start the trial | `./agent-demo approve try-policy-1.1` |
+| Start the trial | `./agent-demo approve try-draft-1.2` |
 | Let both versions answer the live tickets | `./agent-demo live` |
 | Read a ticket the two decided differently | `./agent-demo live L-002` |
 | Say which answer is right | `./agent-demo live L-002 new` (or `old`, `both`, `neither`) |
-| Publish it, or stop the trial | `./agent-demo approve publish-policy-1.1` or `stop-policy-1.1` |
+| Stop the trial | `./agent-demo approve stop-draft-1.2` |
 | See what was approved, and why | `./agent-demo decisions` |
 
-Both new versions in the workshop are held, so neither can be tried for now. The check below goes all the way.
+`draft@1.2` passes every test, and then answers one live ticket (`L-002`) worse than today: somebody who wrote too late is
+handed to a person instead of being told so. Say `old` there, and the governor proposes to stop the trial. `policy@1.1` and
+`draft@1.1` are held by the tests, and `policy@1.2` is only partly recorded. The check below goes all the way to publishing.
 
 ## Ask for a step nobody has built
 
