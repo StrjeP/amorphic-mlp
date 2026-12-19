@@ -2,6 +2,7 @@ package dev.amorphic.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.amorphic.addressing.Address;
 import dev.amorphic.agent.steps.SupportSteps;
 import dev.amorphic.catalogue.Catalogue;
 import java.nio.file.Files;
@@ -35,6 +36,8 @@ class SupportTest {
     Evals evals;
     @Autowired
     SupportSteps steps;
+    @Autowired
+    Candidates candidates;
 
     @Test
     void aTicketGoesThroughFourPromptsAndEachSaysWhichInstanceAnswered() throws Exception {
@@ -59,6 +62,15 @@ class SupportTest {
         assertThat(a.steps().get(2).answer().path("clause").isNull()).isTrue();
         assertThat(a.decision()).isEqualTo("refund");
         assertThat(tickets.ticket("T-0219").orElseThrow().answer().decision()).isEqualTo("refuse");
+    }
+
+    /** On T-0419 policy 1.2 names clause 6, and the draft refuses by it and leaves the number out. */
+    @Test
+    void theClauseIsThePolicyStepsAndNotWhatTheDraftSaysOfIt() {
+        Candidates.Judged judged = candidates.judge(Address.parse("pkg:support/policy@1.2?model=gpt-oss-120b"));
+
+        assertThat(judged.slices()).filteredOn(s -> s.name().equals("delivery")).singleElement()
+                .satisfies(s -> assertThat(s.gained()).containsExactly("T-0419"));
     }
 
     @Test
