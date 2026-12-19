@@ -119,6 +119,19 @@ With the signature in place, the evidence still says no. The smaller model would
 either step somebody who should have reached a person would be refused, or promised money, instead. One of them has a damaged
 clock worth £950 (`./agent-demo run T-0631` shows today's answer). One such customer is enough for the governor to hold it.
 
+That is beside today's other steps. Publish `policy@1.2` and `draft@1.2` together first, as above, and the smaller model passes
+on `classify`: nobody loses, and each ticket is 5% cheaper. On `extract` it is still held. To take it to customers:
+
+| Step | Command |
+|---|---|
+| Put the signature for a trial on record | `./agent-demo permit gpt-oss-20b shadow` |
+| Start the trial, for the data team, whose two steps it uses | `./agent-demo approve try-classify-1.0-gpt-oss-20b --as data` |
+| Let both versions answer the live tickets | `./agent-demo live` |
+| Read the one they decide differently, which has a card number in it | `./agent-demo live L-021` |
+| Say which answer is right | `./agent-demo live L-021 new` |
+| Put the signature for answering customers on record | `./agent-demo permit gpt-oss-20b serve` |
+| Publish it | `./agent-demo approve publish-classify-1.0-gpt-oss-20b` |
+
 The shop and its signatures are invented; with real customers' words, the agreement would have to be real.
 
 `./agent-demo down` stops the app and removes what it wrote.
@@ -169,6 +182,21 @@ To record one step on the smaller model, with the other three still on theirs (i
 
 ```bash
 uv run agent-demo-env/scripts/record.py --slice "refund in window" --candidate classify@1.0 --model openai/gpt-oss-20b
+```
+
+Once newer versions of the other steps are published, name them with `--beside`, so that they answer in place of 1.0:
+
+```bash
+uv run agent-demo-env/scripts/record.py --slice "hand to a person" --candidate extract@1.0 --model openai/gpt-oss-20b --beside policy@1.2 --beside draft@1.2
+```
+
+With `--provider cerebras` as well, the steps on the larger model are asked at Cerebras and the smaller one still at Groq, so
+set both keys. `--provider cloudflare` asks for the smaller one at Cloudflare, which allows more a day; give both to use both.
+It needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. First check that it answers as Groq did, on tickets that are
+already recorded:
+
+```bash
+uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate extract@1.0 --model openai/gpt-oss-20b --provider cloudflare --check --limit 20 --per-minute 30
 ```
 
 To record the live tickets with the published version, then with the new one, then the judge reading any replies the two

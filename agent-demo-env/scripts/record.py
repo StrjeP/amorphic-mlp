@@ -1,8 +1,9 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["groq>=1.7,<2", "cerebras-cloud-sdk>=1,<2", "google-genai>=3.9,<4", "pyyaml"]
+# dependencies = ["groq>=1.7,<2", "cerebras-cloud-sdk>=1,<2", "google-genai>=3.9,<4", "jsonschema>=4,<5",
+#                 "openai>=2,<3", "pyyaml"]
 # ///
-"""Records a model's answers to the tickets, on Groq's, Cerebras's or Gemini's free tier. The maintainer's tool.
+"""Records a model's answers to the tickets, on Groq's, Cerebras's, Cloudflare's or Gemini's free tier. The maintainer's tool.
 
 The demo itself never calls a model; it answers from what this script recorded (agent plan, decision 5).
 
@@ -43,8 +44,14 @@ and shows where the two differ:
     uv run agent-demo-env/scripts/record.py --provider cerebras --slice "refund outside window" --check --limit 10
     uv run agent-demo-env/scripts/record.py --provider cerebras --slice "delivery"
 
-It reads the key from GROQ_API_KEY, CEREBRAS_API_KEY with --provider cerebras, or GEMINI_API_KEY for a Gemini model. Use an account or project without billing:
-with billing the same calls may be charged. Only the invented tickets are sent, never a real customer's words (people
+gpt-oss-20b can be asked on Cloudflare in the same way. Only the step on that model is asked again by --check there. Name both
+providers to ask each for the model it serves; a model that none of them serves is asked at Groq:
+
+    uv run agent-demo-env/scripts/record.py --provider cloudflare --slice "refund outside window" --candidate extract@1.0 --model openai/gpt-oss-20b --check --limit 20
+    uv run agent-demo-env/scripts/record.py --provider cloudflare --provider cerebras --slice "delivery" --candidate classify@1.0 --model openai/gpt-oss-20b
+
+It reads the key from GROQ_API_KEY, from CEREBRAS_API_KEY or CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID with that
+--provider, or from GEMINI_API_KEY for a Gemini model. Use an account or project without billing: with billing the same calls may be charged. Only the invented tickets are sent, never a real customer's words (people
 at Google may read what Gemini's free tier is sent), and never the right answers.
 
 Each ticket goes through classify, extract, policy and draft. Each answer is one line in
@@ -63,14 +70,17 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
+import jsonschema
 import yaml
 
 ENV = Path(__file__).resolve().parent.parent
 # Models with a free tier in December 2026, and who serves them.
 MODELS = {"openai/gpt-oss-120b": "groq", "openai/gpt-oss-20b": "groq", "qwen/qwen3.8-27b": "groq",
           "gemini-3.8-flash": "gemini", "gemini-3.5-flash-lite": "gemini", "gemini-3.1-flash-lite": "gemini"}
-KEYS = {"groq": "GROQ_API_KEY", "cerebras": "CEREBRAS_API_KEY", "gemini": "GEMINI_API_KEY"}
-ON_CEREBRAS = {"openai/gpt-oss-120b": "gpt-oss-120b"}  # what Cerebras calls the models it also serves
+KEYS = {"groq": ["GROQ_API_KEY"], "cerebras": ["CEREBRAS_API_KEY"], "gemini": ["GEMINI_API_KEY"],
+        "cloudflare": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]}
+# Who else serves a model that Groq does, and what they call it.
+ALSO = {"cerebras": {"openai/gpt-oss-120b": "gpt-oss-120b"}, "cloudflare": {"openai/gpt-oss-20b": "@cf/openai/gpt-oss-20b"}}
 MAX_TOKENS = {"groq": 2000, "cerebras": 2000, "gemini": 4000}  # Groq may count what a call could use against its limit for the minute
 WAITS = (65,) * 6  # seconds to wait when told to slow down or the service is busy, if it doesn't say, before giving up
 LONGEST_WAIT = 300  # told to wait longer than this, it is the day's limit
@@ -80,7 +90,7 @@ JUDGE_MAX_TOKENS, JUDGE_PER_MINUTE = 950, 0.95  # Groq's free plan lets this mod
 # Each version of the judge, and the round of marked replies it is tested on: a new one needs replies not seen before.
 # The app reads the same from instances.yaml (tested-on).
 JUDGES = {"1.1": 2, "1.0": 1}
-PUBLISHED = "1.0"  # the version of every step in the published recipe
+PUBLISHED = "1.0"  # the version of every step in the recipe a fresh demo publishes; --beside names later ones
 ANONYMISED_ONLY = {"openai/gpt-oss-20b"}  # may be sent no customer's details: the catalogue's permission for it says so
 
 
@@ -179,10 +189,20 @@ def without_limits(schema):
 
 
 def cerebras_request(instance: Instance, sent: str) -> dict:
-    return {**groq_request(instance, sent), "model": ON_CEREBRAS[instance.model]}
+    return {**groq_request(instance, sent), "model": ALSO["cerebras"][instance.model]}
 
 
-REQUESTS = {"gemini": gemini_request, "groq": groq_request, "cerebras": cerebras_request}
+def cloudflare_request(instance: Instance, sent: str) -> dict:
+    request = groq_request(instance, sent)
+    if request["reasoning_effort"] == "medium":
+        del request["reasoning_effort"]  # what it does if not told
+    # Cloudflare would cut an answer off at 256 tokens, and draws its words from a narrower range than Groq does, unless told.
+    longest = request.pop("max_completion_tokens")
+    return {**request, "model": ALSO["cloudflare"][instance.model], "max_tokens": longest, "temperature": 1, "top_p": 1}
+
+
+REQUESTS = {"gemini": gemini_request, "groq": groq_request, "cerebras": cerebras_request,
+            "cloudflare": cloudflare_request}
 
 
 class Gemini:
@@ -220,31 +240,44 @@ class Cerebras(Groq):
         self.client = Client(max_retries=0, warm_tcp_connection=False)
 
 
+class Cloudflare(Groq):
+    """The same shape of request and reply too."""
+
+    def __init__(self):
+        import openai
+        self.client = openai.OpenAI(api_key=os.environ["CLOUDFLARE_API_TOKEN"], max_retries=0, base_url="https://api.cloudflare.com/"
+                                    f"client/v4/accounts/{os.environ['CLOUDFLARE_ACCOUNT_ID']}/ai/v1")
+
+
+CLIENTS = {"groq": Groq, "cerebras": Cerebras, "cloudflare": Cloudflare, "gemini": Gemini}
+
+
 class Recorder:
     """Asks one question at a time, no faster than the pace, and writes each answer down as it comes."""
 
-    def __init__(self, client, per_minute: float):
-        self.client, self.gap, self.last = client, 60 / per_minute, None
+    def __init__(self, clients, per_minute: float):
+        """clients: who to ask at each service, or none to use only what is recorded."""
+        self.clients, self.gap, self.last = clients, 60 / per_minute, None
         self.sent, self.calls, self.tokens = 0, 0, 0
 
-    def call(self, request: dict):
+    def call(self, service: str, request: dict):
         for wait in (*WAITS, None):
             if self.last is not None:
                 time.sleep(max(0.0, self.last + self.gap - time.monotonic()))
             self.last = time.monotonic()
             self.sent += 1
             try:
-                return self.client.ask(request)
+                return self.clients[service].ask(request)
             except Exception as error:
                 status = getattr(error, "status_code", None)
-                if status == 400 and "json_validate_failed" in str(error):
+                if status == 400 and ("json_validate_failed" in str(error) or "JSON Mode couldn't be met" in str(error)):
                     raise Stopped("the answer didn't fit its schema") from None
                 if status != 429 and (status is None or status < 500):
                     raise
                 told = getattr(getattr(error, "response", None), "headers", {}).get("retry-after")
                 told = float(told) + 1 if told and told.replace(".", "", 1).isdigit() else None
-                if wait is None or (told or 0) > LONGEST_WAIT:
-                    print(f"  refused ({status}): {error}", flush=True)
+                if wait is None or (told or 0) > LONGEST_WAIT or "daily free allocation" in str(error):
+                    print(f"  refused by {service} ({status}): {error}", flush=True)
                     raise Refused(status) from error
                 wait = told or wait
                 print(f"  {'at the limit for this minute' if status == 429 else 'the service is busy'}: "
@@ -256,9 +289,9 @@ class Recorder:
         key = (ticket, run, fingerprint(sent))
         if key in instance.held:
             return instance.held[key]["answer"]
-        if self.client is None:
+        if self.clients is None:
             raise Stopped("not recorded")
-        text, cut, tokens = self.call(request)
+        text, cut, tokens = self.call(instance.service, request)
         ms = round((time.monotonic() - self.last) * 1000)
         self.calls += 1
         self.tokens += sum(tokens.values())
@@ -268,8 +301,12 @@ class Recorder:
             answer = json.loads(text)
         except (TypeError, ValueError):
             raise Stopped(f"{instance.step} gave no readable answer") from None
-        if answer.get("clause") is not None and answer["clause"] not in range(1, 9):
+        if isinstance(answer, dict) and answer.get("clause") is not None and answer["clause"] not in range(1, 9):
             raise Stopped(f"{instance.step} named clause {answer['clause']}, which doesn't exist")
+        try:  # not every service holds a model to the schema it is sent
+            jsonschema.validate(answer, ANSWERS[instance.step])
+        except jsonschema.ValidationError as wrong:
+            raise Stopped(f"{instance.step} gave an answer that doesn't fit its schema: {wrong.message[:100]}") from None
         row = {"ticket": ticket, "run": run, "input": key[2], "answer": answer, "realises": instance.realises,
                "tokens": tokens, "ms": ms, "provider": instance.service, "at": datetime.now(UTC).isoformat(timespec="seconds")}
         instance.path.parent.mkdir(exist_ok=True)
@@ -421,12 +458,16 @@ def main() -> int:
     parser.add_argument("--limit", type=int, help="only the first so many tickets")
     parser.add_argument("--candidate", action="append", help="a step's new version to record in place of the published one, as policy@1.1; "
                         "give it again for another step's, to record the two together")
+    parser.add_argument("--beside", action="append", default=[],
+                        help="a version published since, as policy@1.2: --candidate is recorded beside it, in place of version "
+                             + PUBLISHED + "; give it again for another step's")
     parser.add_argument("--model", choices=MODELS, help="default: gpt-oss-120b, and for the judge " + JUDGE_MODEL + "; with --candidate, the model of that step alone")
     parser.add_argument("--thinking", default="medium", choices=["low", "medium", "high"])
     parser.add_argument("--per-minute", type=float, help="calls a minute, to stay under your account's limit; default: 5, and for the judge's model 0.95")
     parser.add_argument("--dry-run", action="store_true", help="show the first request and the size of the run; call nothing")
     parser.add_argument("--score", action="store_true", help="score what is recorded; call nothing")
-    parser.add_argument("--provider", choices=["cerebras"], help="ask Cerebras for gpt-oss-120b, in place of Groq")
+    parser.add_argument("--provider", choices=ALSO, action="append", default=[],
+                        help="ask Cerebras for gpt-oss-120b, or Cloudflare for gpt-oss-20b, in place of Groq; give both to use both")
     parser.add_argument("--check", action="store_true",
                         help="ask --provider again about recorded tickets, keep the answers apart and compare")
     args = parser.parse_args()
@@ -438,10 +479,14 @@ def main() -> int:
         parser.error("--wording asks the judge, whose model is set")
     args.model = args.model or (JUDGE_MODEL if args.judge or args.wording else next(iter(MODELS)))
     args.per_minute = args.per_minute or (JUDGE_PER_MINUTE if args.model == JUDGE_MODEL else 5)
-    if args.provider and (args.model not in ON_CEREBRAS or args.judge or args.wording):
-        parser.error("--provider cerebras serves only " + ", ".join(ON_CEREBRAS))
-    if args.check and (not args.provider or args.judge or args.wording or args.live or args.score):
-        parser.error("--check goes with --provider and --slice, with or without --candidate and --limit")
+    served = {model: name for name in args.provider for model in ALSO[name]}  # who is asked for what, in place of Groq
+    if args.provider and (args.judge or args.wording):
+        parser.error("--provider is for the steps of the pipeline, not the judge")
+    for name in args.provider:
+        if not set(ALSO[name]) & ({args.model, next(iter(MODELS))} if args.candidate else {args.model}):
+            parser.error(f"--provider {name} serves only {', '.join(ALSO[name])}")
+    if args.check and (len(args.provider) != 1 or args.model not in served or args.live or args.score):
+        parser.error("--check goes with --slice and one --provider that serves the model, with or without --candidate and --limit")
     live = yaml.safe_load((ENV / "tickets" / "live.yaml").read_text())["tickets"]
     tickets = (live if args.live else [t for t in everything if t["slice"] == args.slice])[:args.limit]
     if args.judge:
@@ -455,29 +500,39 @@ def main() -> int:
         return record(args, work, 1, [judge], lambda results: score_judge(cases, results))
     if not tickets:
         parser.error("no such slice; there are: " + ", ".join(dict.fromkeys(t["slice"] for t in everything)))
-    versions = dict.fromkeys(STEPS, PUBLISHED)
-    for candidate in args.candidate or []:
-        step, _, version = candidate.partition("@")
-        if step not in STEPS or not (ENV / "prompts" / f"{candidate}.md").exists():
-            parser.error(f"no prompt {candidate}; there are: "
-                         + ", ".join(sorted(p.stem for p in (ENV / "prompts").glob("*.md"))))
-        if versions[step] != PUBLISHED:
-            parser.error(f"two candidates for {step}; name one")
-        versions[step] = version
+    if args.beside and not args.candidate:
+        parser.error("--beside goes with --candidate")
+
+    def named(names: list) -> dict:
+        out = {}
+        for name in names:
+            step, _, version = name.partition("@")
+            if step not in STEPS or not (ENV / "prompts" / f"{name}.md").exists():
+                parser.error(f"no prompt {name}; there are: "
+                             + ", ".join(sorted(p.stem for p in (ENV / "prompts").glob("*.md"))))
+            if step in out:
+                parser.error(f"two versions of {step}; name one")
+            out[step] = version
+        return out
+
+    serving = dict.fromkeys(STEPS, PUBLISHED) | named(args.beside)
+    candidates = named(args.candidate or [])
+    versions = serving | candidates
     usual = next(iter(MODELS))
     # With a candidate, --model is that step's alone: the others stay as they are published.
     models = dict.fromkeys(STEPS, usual if args.wording or args.candidate else args.model)
     if args.candidate and not args.wording:
-        if len(args.candidate) > 1 and args.model != usual:
+        if len(candidates) > 1 and args.model != usual:
             parser.error("--model is for one --candidate at a time")
-        models[step] = args.model
-        if args.model == usual and any(c.partition("@")[2] == PUBLISHED for c in args.candidate):
-            parser.error(f"{' and '.join(args.candidate)}: version {PUBLISHED} is what is published; name another, or another --model")
+        models |= dict.fromkeys(candidates, args.model)
+        same = [f"{step}@{version}" for step, version in candidates.items() if version == serving[step]]
+        if args.model == usual and same:
+            parser.error(f"{' and '.join(same)} is what is published; name another version, or another --model")
         if MODELS[args.model] != MODELS[usual]:
             parser.error(f"--candidate needs a model served by {MODELS[usual]}, as the other steps' is")
     steps = {name: Instance(name, versions[name], models[name], args.thinking) for name in STEPS}
     if args.wording:
-        published = {name: Instance(name, PUBLISHED, usual, args.thinking) for name in STEPS}
+        published = {name: Instance(name, serving[name], usual, args.thinking) for name in STEPS}
         by_id = {t["id"]: t for t in tickets}
         judge = Instance("judge", next(iter(JUDGES)), args.model, args.thinking)
         cases = reworded(tickets, published, steps)
@@ -488,12 +543,62 @@ def main() -> int:
                 for case in cases]
         return record(args, work, 1, [judge], lambda results: show_wording(cases, results))
     if args.check:
+        if args.model != usual and candidates:
+            return check_step(args, tickets, steps, next(iter(candidates)))
         return check(args, tickets, versions, steps)
     for instance in steps.values():
-        instance.service = args.provider or instance.service
+        instance.service = served.get(instance.model, instance.service)
     work = [((ticket["id"], run), lambda recorder, t=ticket, n=run: answer_ticket(recorder, steps, t, n))
             for ticket in tickets for run in range(1, runs_of(ticket) + 1)]
     return record(args, work, len(STEPS), list(steps.values()), lambda results: (show_live if args.live else score)(tickets, results))
+
+
+def set_apart(instance: Instance, provider: str) -> Instance:
+    """The instance as provider serves it, with its answers kept where the demo never reads them."""
+    instance.service = provider
+    instance.path = ENV / "recordings-check" / provider / f"{instance.name}.jsonl"
+    # What a check that stopped part way has, to carry on from.
+    instance.held = {(row["ticket"], row["run"], row["input"]): row for row in lines_of(instance.path)}
+    instance.path.parent.mkdir(parents=True, exist_ok=True)
+    return instance
+
+
+class Overheard(Recorder):
+    """Answers from what is recorded, and notes what one step was sent and said."""
+
+    def __init__(self, step: str):
+        super().__init__(None, 1)
+        self.step, self.heard = step, {}
+
+    def ask(self, instance, ticket, run, sent):
+        answer = super().ask(instance, ticket, run, sent)
+        if instance.step == self.step:
+            self.heard[(ticket, run)] = (sent, answer)
+        return answer
+
+
+def check_step(args, tickets: list, recorded: dict, step: str) -> int:
+    """Asks the provider afresh what one step was recorded answering, and shows where its answers differ."""
+    before = Overheard(step)
+    for ticket in tickets:
+        for run in range(1, runs_of(ticket) + 1):
+            try:
+                answer_ticket(before, recorded, ticket, run)
+            except Stopped:
+                pass  # a later step isn't recorded, which doesn't matter here
+    if not before.heard:
+        print(f"Nothing to check: {step} isn't recorded on any of these tickets yet.")
+        return 1
+    apart = set_apart(Instance(step, recorded[step].version, args.model, args.thinking), args.provider[0])
+    work = [(key, lambda recorder, key=key, sent=sent: recorder.ask(apart, *key, sent)) for key, (sent, _) in before.heard.items()]
+
+    def compare(results: dict) -> None:
+        differ = [key for key in results if results[key] != before.heard[key][1]]
+        print(f"\n{len(results)} of {len(before.heard)} answers compared: {len(results) - len(differ)} the same, {len(differ)} different.")
+        for key in differ:
+            print(f"  {key[0]} run {key[1]}: recorded {before.heard[key][1]}, {args.provider[0]} {results[key]}")
+
+    return record(args, work, 1, [apart], compare)
 
 
 def check(args, tickets: list, versions: dict, recorded: dict) -> int:
@@ -505,16 +610,7 @@ def check(args, tickets: list, versions: dict, recorded: dict) -> int:
                 before[(ticket["id"], run)] = answer_ticket(Recorder(None, args.per_minute), recorded, ticket, run)
             except Stopped:
                 pass
-    apart = {step: Instance(step, versions[step], args.model, args.thinking) for step in STEPS}
-    for instance in apart.values():
-        instance.service = args.provider
-        instance.path = ENV / "recordings-check" / args.provider / f"{instance.name}.jsonl"
-        instance.held = {}
-        if instance.path.exists():  # carrying on a check that stopped part way
-            for line in instance.path.read_text().splitlines():
-                row = json.loads(line)
-                instance.held[(row["ticket"], row["run"], row["input"])] = row
-        instance.path.parent.mkdir(parents=True, exist_ok=True)
+    apart = {step: set_apart(Instance(step, versions[step], args.model, args.thinking), args.provider[0]) for step in STEPS}
     by_id = {t["id"]: t for t in tickets}
     work = [(key, lambda recorder, t=by_id[key[0]], n=key[1]: answer_ticket(recorder, apart, t, n)) for key in before]
     if not work:
@@ -528,7 +624,7 @@ def check(args, tickets: list, versions: dict, recorded: dict) -> int:
               f"{len(differ)} different.")
         print("Compared: category, the policy step's clause, the decision and its clause. Not the reply's words.")
         for key in differ:
-            print(f"  {key[0]} run {key[1]}: recorded {said(before[key])}, {args.provider} {said(results[key])}")
+            print(f"  {key[0]} run {key[1]}: recorded {said(before[key])}, {args.provider[0]} {said(results[key])}")
 
     return record(args, work, len(STEPS), list(apart.values()), compare)
 
@@ -557,11 +653,12 @@ def record(args, work: list, each: int, instances: list, score_them) -> int:
 
     client = None
     if not args.score:
-        service = args.provider or MODELS[args.model]
-        if not os.environ.get(KEYS[service]):
-            print(f"No key: set {KEYS[service]} first. Nothing was sent.")
+        services = list(dict.fromkeys(instance.service for instance in instances))
+        missing = [key for service in services for key in KEYS[service] if not os.environ.get(key)]
+        if missing:
+            print(f"No key: set {' and '.join(missing)} first. Nothing was sent.")
             return 1
-        client = {"groq": Groq, "cerebras": Cerebras, "gemini": Gemini}[service]()
+        client = {service: CLIENTS[service]() for service in services}
         print(f"At {args.per_minute:g} calls a minute, up to {len(work) * each / args.per_minute:.0f} minutes if your "
               "daily quota allows it. Ctrl-C stops it; what is recorded is kept.", flush=True)
     recorder = Recorder(client, args.per_minute)
@@ -571,7 +668,8 @@ def record(args, work: list, each: int, instances: list, score_them) -> int:
         try:
             got = results[name] = ask(recorder)
             if client:
-                said = got.get("decision") or ("send" if got["problem"] == "none" else got["problem"])
+                said = got.get("decision") or (", ".join(map(str, got.values())) if "problem" not in got
+                                               else "send" if got["problem"] == "none" else got["problem"])
                 print(f"  {at}/{len(work)}  {label}  {said}", flush=True)
         except Stopped as why:
             stopped.append(f"{label}: {why}")
