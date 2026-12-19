@@ -9,6 +9,7 @@
 - **Tests are not enough on their own.** A new prompt gained 22 customers and lost none in 275 tests, and on a live ticket it would then have promised a £645 refund that a person should decide.
 - **A mistake becomes a test.** That ticket led to six new tests, and they now stop the same prompt before any customer is involved.
 - **A missing safeguard can be asked for.** Nothing in the pipeline checked a reply against the shop's rules, so the system worked out what such a step must do, a coding agent delivered it, and it was tested like any other change.
+- **Not every step needs a model.** The policy step was rewritten as code, judged ticket by ticket like any new prompt, and published. A ticket now costs more than a third less.
 
 The first two demos ask a simple question of a new version: is its answer the same? [Moving the work](what-this-demo-shows.md) compares prices to the penny, and [Reshaping the pipeline](reshaping-the-pipeline.md) compares reports by their hash. This demo makes the same moves (try it, compare it, publish it or withdraw it) where that question no longer works.
 
@@ -97,7 +98,15 @@ A coding agent then delivers it (its code was written before the demo, so that n
 
 A model that costs about half as much could run two of the steps. The catalogue says that a customer's words may go to it only once names and card details are removed, so the planner adds two steps written by another team, one to anonymise the ticket and one to look for a card number left behind. The governor also waits for a signature that the tickets may go there at all.
 
-Beside today's prompts, the evidence holds the smaller model on both steps, as on each of them somebody who should have reached a person would be refused, or promised money. With the two new prompts published, it passes on **classify**: nobody is lost on the 281 tickets and each ticket is about 5% cheaper. After a trial on live tickets it was published on that step. On **extract** it is still held, by one customer who would be promised a refund that is not due.
+Beside today's prompts, the evidence holds the smaller model on both steps, as on each of them somebody who should have reached a person would be refused, or promised money. With the two new prompts published, it passes on **classify**: nobody is lost on the 281 tickets and each ticket is about 5% cheaper. After a trial on live tickets it was published on that step. On **extract** it was held, by one customer who would be promised a refund that is not due, and it has not yet been judged again beside the change below.
+
+## Code in place of a model
+
+Once the facts have been taken from a ticket, finding the clause that applies is a matter of counting days and adding up prices. So the **policy** step was written again as code. It asks no model anything, so it needs no signature, costs nothing and says the same every time.
+
+It earns its place in the same way a prompt does. On all 281 tickets it gains two customers and loses none, and the number answered right goes from 263 to 265. A thousand tickets cost $1.02, where they cost $1.64. Of the 21 live tickets, three were decided differently. A person found the new answer right on two and either acceptable on the third, and it was then published.
+
+The code takes the place of the whole step. It shares nothing with the refund check, so that a mistake in one is there for the other to catch. Given facts taken by hand it names the right clause on all 281 tickets, but that says less than it appears to, as the right answers were worked out by the same reading of the policy. What counts is how it does on the facts that **extract** gives it.
 
 ## What carries over, and what is new
 
@@ -114,12 +123,13 @@ The governor plays the same part: it proposes from the evidence, a person approv
 
 - Nothing is published until you approve it, so a fresh run of the demo starts with today's mistakes.
 - The wording does not count yet. A second model reads the replies, and its verdicts are shown, but they cannot hold a version back. Some replies quote dollars, from a shop that sells in pounds, and still count as right.
+- A reply can still say something untrue while its decision is right. On one live ticket it tells the customer that somebody is checking on their order, and nothing does.
 - The tickets are invented, and there are only 21 live ones. Real customers will write things nobody thought of.
 - Most answers came from one model on two providers, Groq and Cerebras, which do not always agree. They matched on 9 of 10 partial refunds, and on about half of 10 late ones, where today's prompts are least steady.
 
 ## Where it leads
 
-Still to come are a code step in place of part of a model step, where the shop's rules already say what the answer is, and a tour that tells the whole story from the start.
+Still to come is a tour that tells the whole story from the start.
 
 The plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md), and the wider argument is in [The Governor: Letting Evidence Reshape a System](the-governor.md).
 
