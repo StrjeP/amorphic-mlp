@@ -100,3 +100,19 @@ changes:
         received: pkg:schema/received@1.0
         order: pkg:schema/order@1.0
       ensures: { clause: pkg:schema/clause-number@1.0 }
+
+  # The policy step with no model in it (slice 7): it counts days and adds up prices, which code does exactly. It promises what the
+  # prompts promise, so it is judged like any new version of the step.
+  - entry: pkg:support/policy@1.3?lang=java
+    note: "The policy as code, written from policy.md. Two things it has to settle were settled by reading what the steps were recorded saying: it goes by the items' exact names, and somebody whose ticket is about a refund and who only asks for help is asking about a return (T-0211)."
+    placement: { locations: [local] }
+    visibility: { stage: private, callers: [support] }
+    contract:
+      request: pkg:schema/policy-request@1.0
+      requires:
+        recording: pkg:schema/recording@1.0
+        category: pkg:schema/category@1.0
+        facts: pkg:schema/ticket-facts@1.0
+        received: pkg:schema/received@1.0
+        order: pkg:schema/order@1.0
+      ensures: { clause: pkg:schema/clause-number@1.0 }

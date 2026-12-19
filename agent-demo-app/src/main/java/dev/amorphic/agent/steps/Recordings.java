@@ -71,7 +71,7 @@ public final class Recordings {
     }
 
     /** The first 12 hex digits of the SHA-256 of {@code sent} as compact JSON with its keys sorted, as record.py has it. */
-    static String fingerprint(JsonNode sent) {
+    public static String fingerprint(JsonNode sent) {
         try {
             byte[] plain = JSON.writeValueAsString(sorted(sent)).getBytes(StandardCharsets.UTF_8);
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(plain)).substring(0, 12);

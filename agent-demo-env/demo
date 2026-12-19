@@ -238,6 +238,7 @@ cmd_candidates() {
       echo
     else
       say "$(jq -r '.judged | "\(.candidate), against \(.published)"' <<<"$one")"
+      jq -r 'select(.candidate | test("lang=")) | "It is code: no model is asked, so this step costs nothing and says the same every time.", ""' <<<"$one"
     fi
     echo "Compared on $(jq -r '.judged | "\(.compared) of \(.cases)"' <<<"$one") tickets, those both have been recorded answering."
     if jq -e '.judged.compared > 0' <<<"$one" >/dev/null; then
