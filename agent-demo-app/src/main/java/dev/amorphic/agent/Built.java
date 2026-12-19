@@ -185,7 +185,7 @@ public final class Built {
     }
 
     /** What a careful reader takes from the message, in the shape the pipeline's own step gives. */
-    private static ObjectNode facts(Ticket t) {
+    static ObjectNode facts(Ticket t) {
         JsonNode by = t.facts();
         ObjectNode facts = Envelope.body();
         facts.put("order_ref", t.order() == null ? null : t.order().path("ref").asText(null));

@@ -37,3 +37,10 @@ tasks.register<JavaExec>("anonymiseTickets") {
     mainClass = "dev.amorphic.agent.AnonymiseTickets"
     args(rootProject.file("agent-demo-env").absolutePath)
 }
+
+// What the policy step's rules say to each ticket, for the recording script (PolicyClauses).
+tasks.register<JavaExec>("policyClauses") {
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "dev.amorphic.agent.PolicyClauses"
+    args(rootProject.file("agent-demo-env").absolutePath)
+}

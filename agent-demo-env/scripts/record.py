@@ -24,6 +24,10 @@ Two new versions that are judged together (together.yaml) are recorded together:
 
     uv run agent-demo-env/scripts/record.py --slice "refund in window" --candidate policy@1.2 --candidate draft@1.2
 
+A new version can also be code (policy@1.3). Nobody is asked what it says, only what the steps after it make of that:
+
+    uv run agent-demo-env/scripts/record.py --slice "delivery" --candidate policy@1.3 --beside draft@1.2
+
 The judge reads the replies a person has been given to mark (scripts/mark.py), and is scored against their marks:
 
     uv run agent-demo-env/scripts/record.py --judge
@@ -127,6 +131,7 @@ ANSWERS = {
         finding={"type": "string"},
         problem=one_of("wrong fact", "promises too much", "unclear or unkind", "none")),
 }
+CODE = {"policy@1.3"}  # versions of a step that are code, so nobody is asked
 STEPS = ("classify", "extract", "policy", "draft")  # the pipeline; the judge stands outside it
 
 
@@ -154,6 +159,7 @@ class Instance:
         self.service = MODELS[model]
         self.realises = f"pkg:support/{step}@{version}?model={model.split('/')[-1]}"
         self.path = ENV / "recordings" / f"{self.name}.jsonl"
+        self.recorded_only = False  # a step published on another model answers from its recordings, and isn't asked here
         self.held = {}
         if self.path.exists():
             for line in self.path.read_text().splitlines():
@@ -162,6 +168,22 @@ class Instance:
 
     def request(self, sent: dict) -> dict:
         return REQUESTS[self.service](self, json.dumps(sent, indent=2, ensure_ascii=False, default=str))
+
+
+class Code:
+    """A step that is code. The app writes down what it says to each ticket (./gradlew :agent-demo-app:policyClauses)."""
+
+    model = None
+
+    def __init__(self, step: str, version: str):
+        self.name = f"{step}-{version}"
+        self.clauses = {(line["ticket"], line["input"]): line["clause"] for line in lines_of(ENV / "tickets" / "clauses.jsonl")}
+
+    def answer(self, ticket: str, sent: dict) -> dict:
+        key = (ticket, fingerprint(sent))
+        if key not in self.clauses:
+            raise Stopped("tickets/clauses.jsonl is behind: run ./gradlew :agent-demo-app:policyClauses")
+        return {"clause": self.clauses[key]}
 
 
 def gemini_request(instance: Instance, sent: str) -> dict:
@@ -289,8 +311,8 @@ class Recorder:
         key = (ticket, run, fingerprint(sent))
         if key in instance.held:
             return instance.held[key]["answer"]
-        if self.clients is None:
-            raise Stopped("not recorded")
+        if self.clients is None or instance.recorded_only:
+            raise Stopped(f"{instance.step} on {instance.model.split('/')[-1]} isn't recorded" if instance.recorded_only else "not recorded")
         text, cut, tokens = self.call(instance.service, request)
         ms = round((time.monotonic() - self.last) * 1000)
         self.calls += 1
@@ -330,6 +352,8 @@ def answer_ticket(recorder: Recorder, steps: dict, ticket: dict, run: int) -> di
             if instead["stopped"]:
                 raise Stopped("the card check stops it, so no model is asked")
             sent = {**sent, "ticket": {**sent["ticket"], "message": instead["message"]}}
+        if isinstance(steps[step], Code):
+            return steps[step].answer(ticket["id"], sent)
         return recorder.ask(steps[step], ticket["id"], run, sent)
 
     seen = {"received": ticket["received"], "message": ticket["message"], "order": ticket.get("order")}
@@ -460,7 +484,8 @@ def main() -> int:
                         "give it again for another step's, to record the two together")
     parser.add_argument("--beside", action="append", default=[],
                         help="a version published since, as policy@1.2: --candidate is recorded beside it, in place of version "
-                             + PUBLISHED + "; give it again for another step's")
+                             + PUBLISHED + "; give it again for another step's. One published on another model names it, as "
+                             "classify@1.0:gpt-oss-20b, and answers only from its recordings")
     parser.add_argument("--model", choices=MODELS, help="default: gpt-oss-120b, and for the judge " + JUDGE_MODEL + "; with --candidate, the model of that step alone")
     parser.add_argument("--thinking", default="medium", choices=["low", "medium", "high"])
     parser.add_argument("--per-minute", type=float, help="calls a minute, to stay under your account's limit; default: 5, and for the judge's model 0.95")
@@ -507,15 +532,19 @@ def main() -> int:
         out = {}
         for name in names:
             step, _, version = name.partition("@")
-            if step not in STEPS or not (ENV / "prompts" / f"{name}.md").exists():
-                parser.error(f"no prompt {name}; there are: "
-                             + ", ".join(sorted(p.stem for p in (ENV / "prompts").glob("*.md"))))
+            if step not in STEPS or name not in CODE and not (ENV / "prompts" / f"{name}.md").exists():
+                parser.error(f"no version {name}; there are: "
+                             + ", ".join(sorted({p.stem for p in (ENV / "prompts").glob("*.md")} | CODE)))
             if step in out:
                 parser.error(f"two versions of {step}; name one")
             out[step] = version
         return out
 
-    serving = dict.fromkeys(STEPS, PUBLISHED) | named(args.beside)
+    beside = [name.partition(":") for name in args.beside]
+    serving = dict.fromkeys(STEPS, PUBLISHED) | named([name for name, _, _ in beside])
+    moved = {name.partition("@")[0]: next((m for m in MODELS if m.endswith("/" + model)), None) for name, _, model in beside if model}
+    if None in moved.values():
+        parser.error("--beside names a model that isn't one of: " + ", ".join(m.split("/")[-1] for m in MODELS))
     candidates = named(args.candidate or [])
     versions = serving | candidates
     usual = next(iter(MODELS))
@@ -530,9 +559,17 @@ def main() -> int:
             parser.error(f"{' and '.join(same)} is what is published; name another version, or another --model")
         if MODELS[args.model] != MODELS[usual]:
             parser.error(f"--candidate needs a model served by {MODELS[usual]}, as the other steps' is")
-    steps = {name: Instance(name, versions[name], models[name], args.thinking) for name in STEPS}
+    def step_at(name: str, version: str, model: str):
+        return Code(name, version) if f"{name}@{version}" in CODE else Instance(name, version, model, args.thinking)
+
+    if args.model != usual and not args.wording and any(f"{step}@{version}" in CODE for step, version in candidates.items()):
+        parser.error("--model is for a prompt; this candidate is code")
+    moved = {step: model for step, model in moved.items() if step not in candidates}
+    steps = {name: step_at(name, versions[name], moved.get(name, models[name])) for name in STEPS}
+    for step in moved:
+        steps[step].recorded_only = True
     if args.wording:
-        published = {name: Instance(name, serving[name], usual, args.thinking) for name in STEPS}
+        published = {name: step_at(name, serving[name], moved.get(name, usual)) for name in STEPS}
         by_id = {t["id"]: t for t in tickets}
         judge = Instance("judge", next(iter(JUDGES)), args.model, args.thinking)
         cases = reworded(tickets, published, steps)
@@ -546,11 +583,12 @@ def main() -> int:
         if args.model != usual and candidates:
             return check_step(args, tickets, steps, next(iter(candidates)))
         return check(args, tickets, versions, steps)
-    for instance in steps.values():
+    asked = [instance for instance in steps.values() if not isinstance(instance, Code) and not instance.recorded_only]
+    for instance in asked:
         instance.service = served.get(instance.model, instance.service)
     work = [((ticket["id"], run), lambda recorder, t=ticket, n=run: answer_ticket(recorder, steps, t, n))
             for ticket in tickets for run in range(1, runs_of(ticket) + 1)]
-    return record(args, work, len(STEPS), list(steps.values()), lambda results: (show_live if args.live else score)(tickets, results))
+    return record(args, work, len(asked), asked, lambda results: (show_live if args.live else score)(tickets, results))
 
 
 def set_apart(instance: Instance, provider: str) -> Instance:

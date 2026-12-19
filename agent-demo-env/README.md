@@ -134,6 +134,20 @@ on `classify`: nobody loses, and each ticket is 5% cheaper. On `extract` it is s
 
 The shop and its signatures are invented; with real customers' words, the agreement would have to be real.
 
+## Put code in place of a model
+
+`policy@1.3` is the policy step as code. It counts days and adds up prices, so it asks no model anything and needs no signature.
+It is judged like any other version: `./agent-demo candidates` compares it with the step that serves, ticket by ticket. Beside
+the versions published above, it loses nobody and takes more than a third off what a ticket costs.
+
+| Step | Command |
+|---|---|
+| Start the trial | `./agent-demo approve try-policy-1.3` |
+| Let both versions answer the live tickets | `./agent-demo live` |
+| Read one they decide differently | `./agent-demo live L-003` |
+| Say which answer is right, for each of the three | `./agent-demo live L-003 new` |
+| Publish it | `./agent-demo approve publish-policy-1.3` |
+
 `./agent-demo down` stops the app and removes what it wrote.
 
 ## What is here
@@ -143,6 +157,7 @@ The shop and its signatures are invented; with real customers' words, the agreem
 | `policy.md` | The shop's returns policy, in numbered clauses |
 | `tickets/eval.yaml` | 281 tickets with their right answers, in six slices |
 | `tickets/anonymised.jsonl` | Every message as the anonymiser leaves it, for the recording script (`./gradlew :agent-demo-app:anonymiseTickets`) |
+| `tickets/clauses.jsonl` | The clause that the policy step's code names for each ticket, for the recording script (`./gradlew :agent-demo-app:policyClauses`) |
 | `tickets/live.yaml` | 21 tickets nobody has worked out the answers to, for trying a new version |
 | `prompts/` | The four prompts, and the judge's |
 | `catalogue.yaml`, `schemas/` | The steps, the models they run on, what each model costs and may be sent, who owns each, and the recipe |
@@ -184,7 +199,8 @@ To record one step on the smaller model, with the other three still on theirs (i
 uv run agent-demo-env/scripts/record.py --slice "refund in window" --candidate classify@1.0 --model openai/gpt-oss-20b
 ```
 
-Once newer versions of the other steps are published, name them with `--beside`, so that they answer in place of 1.0:
+Once newer versions of the other steps are published, name them with `--beside`, so that they answer in place of 1.0. A step
+published on another model names that too, as `--beside classify@1.0:gpt-oss-20b`, and answers only from its recordings:
 
 ```bash
 uv run agent-demo-env/scripts/record.py --slice "hand to a person" --candidate extract@1.0 --model openai/gpt-oss-20b --beside policy@1.2 --beside draft@1.2
