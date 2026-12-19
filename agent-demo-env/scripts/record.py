@@ -363,7 +363,8 @@ def answer_ticket(recorder: Recorder, steps: dict, ticket: dict, run: int) -> di
                             "order": ticket.get("order")})["clause"]
     words = next((line for line in (ENV / "policy.md").read_text().splitlines() if line.startswith(f"{clause}. ")), None)
     draft = ask("draft", {"ticket": seen, "facts": facts, "clause": words})
-    return {"category": category, "policy_clause": clause, **draft}
+    # The clause is the policy step's, as in the app: the draft is asked to repeat it, and sometimes leaves it out.
+    return {"category": category, **draft, "draft_clause": draft["clause"], "clause": clause}
 
 
 def score(tickets: list, results: dict) -> None:
@@ -388,7 +389,7 @@ def score(tickets: list, results: dict) -> None:
                                          Counter((m[1][0], m[2][0]) for m in missed).items()) or "none"))
     for ticket, want, got, run in missed:
         print(f"\n  {ticket['id']}  should be {want[0]} (clause {want[1]}), was {got[0]} (clause {got[1]}); "
-              f"the policy step said clause {run['policy_clause']}")
+              f"the draft said clause {run['draft_clause']}")
         print("    " + " ".join(run["reply"].split())[:220])
     for ticket, want, got in unsteady:
         print(f"\n  {ticket['id']}  should be {want[0]} (clause {want[1]}); answers: "
@@ -656,7 +657,7 @@ def check(args, tickets: list, versions: dict, recorded: dict) -> int:
         return 1
 
     def compare(results: dict) -> None:
-        said = lambda got: (got["category"], got["policy_clause"], got["decision"], got["clause"])
+        said = lambda got: (got["category"], got["clause"], got["decision"], got["draft_clause"])
         differ = [key for key in results if said(results[key]) != said(before[key])]
         print(f"\n{len(results)} of {len(before)} runs compared: {len(results) - len(differ)} the same, "
               f"{len(differ)} different.")

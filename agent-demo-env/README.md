@@ -66,9 +66,9 @@ handed to a person instead of being told so. Say `old` there, and the governor p
 `L-012`). The check below goes all the way to publishing.
 
 Each of those two is stopped by what a step before it gives it, so `together.yaml` has them judged together too, as one
-change. `./agent-demo candidates` shows the two at the end: together they answer 65 more customers right, and 6 wrong who
+change. `./agent-demo candidates` shows the two at the end: together they answer 66 more customers right, and 6 wrong who
 were answered right before. Approve `try-policy-1.2-and-draft-1.2`, run `./agent-demo live`, and say which answer is right
-on `L-002`, `L-005`, `L-007`, `L-014`, `L-015` and `L-019`. If you never say `old`, the governor proposes
+on `L-002`, `L-005`, `L-012`, `L-014`, `L-015` and `L-019`. If you never say `old`, the governor proposes
 `publish-policy-1.2-and-draft-1.2`, and once you approve that, customers get the new answers.
 
 ## Ask for a step nobody has built

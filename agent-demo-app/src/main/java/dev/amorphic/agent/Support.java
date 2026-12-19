@@ -32,6 +32,7 @@ public final class Support {
 
     /** The field of a step's answer that says why it stopped the run. */
     private static final String STOPPED = "stopped";
+    private static final String POLICY = "policy";
 
     /**
      * One step as it ran: what served it, and the instance that answered.
@@ -43,7 +44,8 @@ public final class Support {
     /**
      * A ticket answered.
      *
-     * @param clause      the clause the decision rests on, or null
+     * @param clause      the clause the decision was made from, as the policy step named it, or the one a check found against it,
+     *                    or null. The draft is asked for it as well, and sometimes leaves it out; what it says isn't used
      * @param failure     what stopped the run, or null; the decision and reply are then null
      * @param notRecorded whether it stopped only because an answer it needed isn't recorded yet
      */
@@ -59,7 +61,7 @@ public final class Support {
             return steps.isEmpty() ? null : steps.get(steps.size() - 1).answer().path(STOPPED).asText(null);
         }
 
-        /** The decision, its clause and the reply, as the pipeline gave them ({@code support-reply}). */
+        /** The decision, its clause and the reply ({@code support-reply}). */
         ObjectNode given() {
             return Envelope.body().put("decision", decision).put("clause", clause).put("reply", reply);
         }
@@ -126,8 +128,14 @@ public final class Support {
                     "step '" + ran.failure().step() + "': " + ran.failure().reason(), SupportSteps.notRecorded(ran));
         }
         JsonNode reply = ran.result();
-        return new Answered(ticket.id(), run, outcome, steps, reply.path("decision").asText(),
-                reply.path("clause").isInt() ? reply.path("clause").asInt() : null, reply.path("reply").asText(), null,
-                false);
+        return new Answered(ticket.id(), run, outcome, steps, reply.path("decision").asText(), clause(ran), reply.path("reply").asText(),
+                null, false);
+    }
+
+    /** The clause that the policy step named, whatever serves it and whatever the recipe calls it. */
+    private static Integer clause(Run ran) {
+        JsonNode clause = ran.steps().stream().filter(s -> s.step().capability().name().equals(POLICY)).findFirst()
+                .orElseThrow(() -> new IllegalStateException(ran.recipe().address() + " has no policy step")).output().path("clause");
+        return clause.isInt() ? clause.asInt() : null;
     }
 }
