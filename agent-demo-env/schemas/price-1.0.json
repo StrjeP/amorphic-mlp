@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/price@1.0",
+  "title": "A model's list price in dollars for a million tokens, where it is from, and the day it was read",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "input",
+    "output",
+    "from",
+    "on"
+  ],
+  "properties": {
+    "input": {
+      "type": "number",
+      "minimum": 0
+    },
+    "output": {
+      "type": "number",
+      "minimum": 0
+    },
+    "from": {
+      "type": "string"
+    },
+    "on": {
+      "type": "string",
+      "format": "date"
+    }
+  }
+}

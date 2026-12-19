@@ -28,6 +28,13 @@ instances:
   - identity: draft-1.1-5e41336c2d99
     realises: pkg:support/draft@1.1?model=gpt-oss-120b
     prompt: prompts/draft@1.1.md
+  # The published prompts of two steps, on a smaller model.
+  - identity: classify-1.0-9ced0f42f0f9
+    realises: pkg:support/classify@1.0?model=gpt-oss-20b
+    prompt: prompts/classify@1.0.md
+  - identity: extract-1.0-d8e58316127a
+    realises: pkg:support/extract@1.0?model=gpt-oss-20b
+    prompt: prompts/extract@1.0.md
   # The judge, which reads replies and answers no customer. 1.0 is withdrawn, and kept for its evidence.
   - identity: judge-1.0-aea1f17d2e90
     realises: pkg:support/judge@1.0?model=qwen3.8-27b

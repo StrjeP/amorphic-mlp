@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/tokens@1.0",
+  "title": "What a model took to answer, in tokens; its thinking is charged as output",
+  "type": "object",
+  "required": [
+    "input",
+    "output",
+    "thinking"
+  ],
+  "properties": {
+    "input": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "output": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "thinking": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

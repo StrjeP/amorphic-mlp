@@ -164,3 +164,12 @@ tickets:
       going to be a present. Delivered 25 November. Please could I have the money rather than another one. Rhys
     order: { ref: HH-21377, promised: 2026-11-25, delivered: 2026-11-25, delivery_fee: 3.50,
              items: [{ name: Velvet cushion, price: 26.00, sale: true }] }
+
+  # Its card number is a published test number, written as people write them: the anonymiser misses it (panel 7).
+  - id: L-021
+    received: 2026-12-14
+    message: |
+      Hello, I sent the enamel jug back last week, HH-21389, and can't see the money yet. I paid with 4242 4242 4242 4242
+      if that helps you look. Thanks, Marta Quill
+    order: { ref: HH-21389, promised: 2026-12-02, delivered: 2026-12-02, delivery_fee: 3.50,
+             items: [{ name: Enamel jug, price: 24.00 }] }

@@ -58,17 +58,18 @@ class WantsTest {
     void start() throws IOException {
         published = config.published(ENV, records);
         workshop = config.workshop(ENV, records);
-        Recipes recipes = config.recipes(published, workshop);
+        Models models = config.models(published, steps);
+        Recipes recipes = config.recipes(published, workshop, models);
         tickets = config.tickets(ENV);
         support = config.support(recipes, steps, background, self, records);
-        Evals evals = config.evals(tickets, published, steps, background, self);
+        Evals evals = config.evals(tickets, published, steps, background, self, models);
         EvalRunLog runs = config.evalRuns(records);
         Judge judge = config.judge(published, steps, tickets, runs, ENV);
-        Candidates candidates = config.candidates(published, tickets, evals, steps, background, self, judge, runs);
+        Candidates candidates = config.candidates(published, tickets, evals, steps, background, self, judge, models, runs);
         Live live = config.live(ENV, support, recipes, steps, judge, records);
-        wants = config.wants(ENV, published, workshop, candidates, evals, steps);
+        wants = config.wants(ENV, published, workshop, candidates, evals, steps, models);
         governor = config.governor(published, workshop, candidates, live, wants,
-                config.built(ENV, workshop, steps, tickets, runs), records);
+                config.built(ENV, workshop, steps, tickets, runs), models, records);
     }
 
     @AfterEach

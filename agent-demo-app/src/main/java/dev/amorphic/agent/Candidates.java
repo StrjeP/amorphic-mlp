@@ -42,9 +42,13 @@ public final class Candidates {
      * @param compared how many of the eval set's {@code cases} both have answered, the only ones compared
      * @param slices   what changed, for each slice with a ticket compared
      * @param wording  how the replies compare where both decided right
+     * @param cost     what each costs, or null where nothing is compared
      */
     public record Judged(Address candidate, String instance, Address published, String publishedInstance, int cases,
-            int compared, State state, EvalGate gate, List<EvalGate.Slice> slices, Wording wording) {}
+            int compared, State state, EvalGate gate, List<EvalGate.Slice> slices, Wording wording, Cost cost) {}
+
+    /** What one answer costs on average, in dollars, over the tickets both have answered. */
+    public record Cost(double before, double after) {}
 
     /**
      * The wording of the replies to tickets both decided right. It is shown, and never holds: the judge is trusted only where
@@ -79,6 +83,7 @@ public final class Candidates {
     private final Function<Address, String> instances;
     private final Address evalSet;
     private final Judge judge;
+    private final Models models;
     private final EvalRunLog log;
     private final Clock clock;
 
@@ -87,13 +92,14 @@ public final class Candidates {
      * @param evalSet   which eval set, pinned to a version
      */
     public Candidates(Supplier<CatalogueCopy> published, Evals evals, Function<Recipe, Support> pipelines,
-            Function<Address, String> instances, Address evalSet, Judge judge, EvalRunLog log, Clock clock) {
+            Function<Address, String> instances, Address evalSet, Judge judge, Models models, EvalRunLog log, Clock clock) {
         this.published = published;
         this.evals = evals;
         this.pipelines = pipelines;
         this.instances = instances;
         this.evalSet = evalSet;
         this.judge = judge;
+        this.models = models;
         this.log = log;
         this.clock = clock;
     }
@@ -126,7 +132,7 @@ public final class Candidates {
         Tried now = run(with(recipe, step, candidate), step.name());
         log.keep(clock.instant(), before.run());
         log.keep(clock.instant(), now.run());
-        return judge(gate(recipe), before.run(), now.run(), evals.sizes(), wording(before.report(), now.report()));
+        return costed(judge(gate(recipe), before.run(), now.run(), evals.sizes(), wording(before.report(), now.report())), before, now);
     }
 
     /**
@@ -144,9 +150,24 @@ public final class Candidates {
         Tried now = whole(made);
         log.keep(clock.instant(), before.run());
         log.keep(clock.instant(), now.run());
-        Judged j = compare(gate(recipe), before.run(), now.run(), evals.sizes(), wording(before.report(), now.report()));
+        Judged j = costed(compare(gate(recipe), before.run(), now.run(), evals.sizes(), wording(before.report(), now.report())), before, now);
         return new Whole(new Judged(candidate, "the recipe with " + candidate, recipe.address(), recipe.address().toString(), j.cases(),
-                j.compared(), j.state(), j.gate(), j.slices(), j.wording()), wrongPromises(before.report()), wrongPromises(now.report()));
+                j.compared(), j.state(), j.gate(), j.slices(), j.wording(), j.cost()), wrongPromises(before.report()), wrongPromises(now.report()));
+    }
+
+    private Judged costed(Judged j, Tried before, Tried now) {
+        Set<String> both = ids(before.run());
+        both.retainAll(ids(now.run()));
+        Function<Tried, Double> average = t -> models.average(t.report().results().stream().filter(r -> both.contains(r.ticket())));
+        Double was = average.apply(before);
+        Double is = average.apply(now);
+        return new Judged(j.candidate(), j.instance(), j.published(), j.publishedInstance(), j.cases(), j.compared(), j.state(), j.gate(),
+                j.slices(), j.wording(), was == null || is == null ? null : new Cost(was, is));
+    }
+
+    /** Whether {@code candidate} itself answers a step of {@code recipe}: one version may be made with more than one model. */
+    boolean uses(Recipe recipe, Address candidate) {
+        return models.versions(recipe).contains(candidate);
     }
 
     private static List<String> wrongPromises(Evals.Report report) {
@@ -186,7 +207,7 @@ public final class Candidates {
         State state = slices.stream().anyMatch(s -> s.held() != EvalGate.Held.NOT_HELD) ? State.HELD
                 : both.size() < cases ? State.WAITING : State.READY;
         return new Judged(now.realises(), now.instance(), before.realises(), before.instance(), cases, both.size(), state,
-                gate, slices, wording);
+                gate, slices, wording, null);
     }
 
     private Wording wording(Evals.Report before, Evals.Report now) {

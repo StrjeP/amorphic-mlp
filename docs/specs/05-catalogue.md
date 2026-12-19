@@ -443,6 +443,23 @@ Both catalogues are written to as the demo runs, so the demo runs on copies kept
 
 A **demand** is a version nobody has built: planned, with its contract, and a `demand` aspect saying which outcome it is for, the clause nothing ensures, the step it would follow, who owns the rules it encodes, the eval set it must pass and the cases that called for it. The root has the aspect's schema (`pkg:schema/catalogue-demand@1.0`). A catalogue that raises demands names the aspect in a version definition of its own, as one that wants costs does.
 
+
+## 46. Permissions
+
+18 December 2026, for slice 6 of the agent demo. Something run by others has an entry of its own (a language model, `pkg:model/<name>`), and a `permission` aspect on it says what it may be sent: for which uses (`eval`, `shadow`, `serve`), who signed, when, and on what terms.
+
+```yaml
+permission:
+  uses: [eval, shadow]
+  by: the head cook
+  on: "2026-12-01"
+  instead: { "pkg:schema/recipe@1.0": "pkg:schema/card@1.0 is unsigned" }
+```
+
+`instead` is the terms: in place of the first schema, only data satisfying the clause may be sent. A version's contract says what it needs to do its work and is the same whoever runs it, so the terms are kept apart from it, and put together with it when a plan is made (`Permission.on`). Two versions on different models then keep the same published contract, and a plan for one may need steps that a plan for the other doesn't. Terms may stand with no uses signed for.
+
+The root holds the schema only (`pkg:schema/catalogue-permission@1.0`); a catalogue that keeps permissions names the aspect in a capability definition of its own.
+
 ## Decisions
 
 5 December 2026, with the user:

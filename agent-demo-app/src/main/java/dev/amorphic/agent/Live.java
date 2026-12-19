@@ -30,8 +30,9 @@ public final class Live {
      * One recipe's answer to a ticket.
      *
      * @param instances who answered each step, so that evidence is about a prompt and not only its version
+     * @param stopped   what a check had against answering, where the ticket went to a person for it, or null
      */
-    public record Side(String recipe, List<String> instances, String decision, Integer clause, String reply) {
+    public record Side(String recipe, List<String> instances, String decision, Integer clause, String reply, String stopped) {
 
         ObjectNode given() {
             return Envelope.body().put("decision", decision).put("clause", clause).put("reply", reply);
@@ -132,12 +133,16 @@ public final class Live {
 
     private static Side side(Answered a) {
         return new Side(a.outcome(), a.steps().stream().map(Support.StepAnswer::instance).toList(), a.decision(), a.clause(),
-                a.reply());
+                a.reply(), a.stopped());
     }
 
     private boolean by(Side side, Recipe recipe) {
-        return side != null && side.recipe().equals(recipe.address().toString())
-                && side.instances().equals(recipe.steps().stream().map(s -> instances.apply(SupportSteps.chosen(s))).toList());
+        if (side == null || !side.recipe().equals(recipe.address().toString())) {
+            return false;
+        }
+        List<String> all = recipe.steps().stream().map(s -> instances.apply(SupportSteps.chosen(s))).toList();
+        // A check that stops a ticket part way leaves the steps after it with nothing to answer.
+        return side.instances().equals(side.stopped() == null ? all : all.subList(0, Math.min(side.instances().size(), all.size())));
     }
 
     private Map<String, Arrived> latest() {

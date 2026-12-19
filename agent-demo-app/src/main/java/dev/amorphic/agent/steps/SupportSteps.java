@@ -35,7 +35,7 @@ import java.util.function.UnaryOperator;
 /**
  * The prompts that answer tickets, from {@code instances.yaml}, each hosted by the app and reached by a local binding.
  * The judge is one too, though no recipe uses it: it reads replies ({@link #ask}).
- * Beside them run the data team's two steps, which are code ({@link DataSteps}), and the check built to order
+ * Beside them run the data team's steps, which are code ({@link DataSteps}), and the check built to order
  * ({@link RefundRule}).
  * Also the composer's router: a step is served by the first instance whose address it matches. There is one routing
  * generation, since nothing moves yet.
@@ -155,6 +155,13 @@ public final class SupportSteps implements Router {
     private Serving serving(Address address) {
         return serving.stream().filter(s -> address.matches(s.address())).findFirst()
                 .orElseThrow(() -> new CompositionException("nothing in the app serves " + address));
+    }
+
+    /** What the model took to give {@code step}'s answer, or null for code. */
+    public static Recordings.Tokens tokens(Run.StepRun step) {
+        return step.calls().stream().findFirst().flatMap(c -> c.reply().envelope().aspect(Prompt.TOKENS)).map(Aspect::body)
+                .map(t -> new Recordings.Tokens(t.path("input").asLong(), t.path("output").asLong(), t.path("thinking").asLong()))
+                .orElse(null);
     }
 
     /** Whether {@code run} stopped because an answer it needed isn't recorded, rather than because something broke. */

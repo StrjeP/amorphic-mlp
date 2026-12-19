@@ -85,18 +85,19 @@ class TrialTest {
         FileCatalogue published = config.published(env, records);
         FileCatalogue workshop = config.workshop(env, records);
         open.addAll(List.<AutoCloseable>of(published, workshop, background));
-        Recipes recipes = config.recipes(published, workshop);
         SupportSteps steps = config.steps(self, env, config.policy(env));
+        Models models = config.models(published, steps);
+        Recipes recipes = config.recipes(published, workshop, models);
         Tickets tickets = config.tickets(env);
         Support support = config.support(recipes, steps, background, self, records);
-        Evals evals = config.evals(tickets, published, steps, background, self);
+        Evals evals = config.evals(tickets, published, steps, background, self, models);
         EvalRunLog runs = config.evalRuns(records);
         Judge judge = config.judge(published, steps, tickets, runs, env);
-        Candidates candidates = config.candidates(published, tickets, evals, steps, background, self, judge, runs);
+        Candidates candidates = config.candidates(published, tickets, evals, steps, background, self, judge, models, runs);
         Live live = config.live(env, support, recipes, steps, judge, records);
-        Wants wants = config.wants(env, published, workshop, candidates, evals, steps);
+        Wants wants = config.wants(env, published, workshop, candidates, evals, steps, models);
         return new App(config.governor(published, workshop, candidates, live, wants,
-                config.built(env, workshop, steps, tickets, runs), records), wants, live, support, tickets, published, workshop);
+                config.built(env, workshop, steps, tickets, runs), models, records), wants, live, support, tickets, published, workshop);
     }
 
     @AfterEach
@@ -118,7 +119,7 @@ class TrialTest {
         App app = start();
 
         // Nothing is tried before a person approves it, and the customer is answered as today.
-        assertThat(app.live().arrive().arrived()).hasSize(20).allSatisfy(a -> assertThat(a.beside()).isNull());
+        assertThat(app.live().arrive().arrived()).hasSize(21).allSatisfy(a -> assertThat(a.beside()).isNull());
         Finding ready = look(app);
         assertThat(ready.stage()).isEqualTo(Stage.PRIVATE);
         assertThat(ready.judged().state()).isEqualTo(Candidates.State.READY);
@@ -131,14 +132,14 @@ class TrialTest {
         assertThat(look(app).reasons()).contains("0 of the 20 live tickets a trial needs have been answered by both");
 
         // Both answer now. The customer still gets today's answer.
-        assertThat(app.live().arrive().arrived()).hasSize(20).allSatisfy(a -> {
+        assertThat(app.live().arrive().arrived()).hasSize(21).allSatisfy(a -> {
             assertThat(a.served().recipe()).isEqualTo("pkg:outcome/support-reply@1.0");
             assertThat(a.beside().recipe()).isEqualTo("pkg:outcome/support-reply@1.1");
         });
         Finding trial = look(app);
-        assertThat(trial.trial().compared()).isEqualTo(20);
+        assertThat(trial.trial().compared()).isEqualTo(21);
         assertThat(trial.trial().unread()).containsExactlyInAnyOrderElementsOf(LATE.keySet());
-        assertThat(trial.trial().wording().same()).isEqualTo(18);
+        assertThat(trial.trial().wording().same()).isEqualTo(19);
         assertThat(trial.proposal()).isNull();
 
         // A person's word decides, and a restart forgets none of it.

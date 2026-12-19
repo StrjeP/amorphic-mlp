@@ -3,6 +3,7 @@ package dev.amorphic.agent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
+import dev.amorphic.agent.steps.Recordings;
 import dev.amorphic.agent.steps.SupportSteps;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.composer.Recipe;
@@ -29,8 +30,15 @@ public final class Support {
         this.composer = composer;
     }
 
-    /** One step as it ran: what served it, and the instance that answered. */
-    public record StepAnswer(String step, String served, String instance, JsonNode answer) {}
+    /** The field of a step's answer that says why it stopped the run. */
+    private static final String STOPPED = "stopped";
+
+    /**
+     * One step as it ran: what served it, and the instance that answered.
+     *
+     * @param tokens what its model took to answer, or null for code
+     */
+    public record StepAnswer(String step, String served, String instance, JsonNode answer, Recordings.Tokens tokens) {}
 
     /**
      * A ticket answered.
@@ -44,6 +52,11 @@ public final class Support {
 
         public boolean matches(Ticket.Answer right) {
             return right.decision().equals(decision) && java.util.Objects.equals(right.clause(), clause);
+        }
+
+        /** What a check had against answering, if one stopped the run, or null. */
+        String stopped() {
+            return steps.isEmpty() ? null : steps.get(steps.size() - 1).answer().path(STOPPED).asText(null);
         }
 
         /** The decision, its clause and the reply, as the pipeline gave them ({@code support-reply}). */
@@ -94,7 +107,7 @@ public final class Support {
         Long clause = why.measured().get("clause");
         List<StepAnswer> steps = new ArrayList<>(before);
         steps.add(new StepAnswer(step.name(), SupportSteps.chosen(step).toString(), why.instance(),
-                Envelope.body().put("stopped", ran.failure().reason())));
+                Envelope.body().put(STOPPED, ran.failure().reason()), null));
         return new Answered(ticket.id(), run, outcome, steps, HANDED_OVER, clause == null ? null : clause.intValue(),
                 "Thank you for writing to us. Someone at Hearth & Hollow will read your message and reply to you themselves.\n\n"
                         + "The Hearth & Hollow team", null, false);
@@ -102,7 +115,7 @@ public final class Support {
 
     private static Answered answered(Ticket ticket, int run, Run ran) {
         List<StepAnswer> steps = ran.steps().stream().map(s -> new StepAnswer(s.step().name(),
-                s.route().served().resolved().toString(), s.route().served().expected().identity(), s.output())).toList();
+                s.route().served().resolved().toString(), s.route().served().expected().identity(), s.output(), SupportSteps.tokens(s))).toList();
         String outcome = ran.recipe().address().toString();
         Optional<Quality.Fact> stop = stop(ran);
         if (stop.isPresent()) {

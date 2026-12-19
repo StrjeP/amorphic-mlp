@@ -48,3 +48,26 @@ changes:
       visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
       lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
       demand: { schema: pkg:schema/catalogue-demand@1.0 }
+
+  # The same two steps on a smaller model (slice 6): the same versions, since they promise the same, made with another model.
+  # What that model may be sent is for its own entry to say, in catalogue.yaml.
+  - entry: pkg:support/classify
+    about: { kind: capability, description: "Says what a ticket is about: a refund, a delivery, an account or something else." }
+  - entry: pkg:support/classify@1.0?model=gpt-oss-20b
+    note: "About half the price for the same question."
+    placement: { locations: [local] }
+    visibility: { stage: private, callers: [support] }
+    contract:
+      request: pkg:schema/support-ticket@1.0
+      requires: { recording: pkg:schema/recording@1.0, ticket: pkg:schema/ticket@1.0 }
+      ensures: { category: pkg:schema/category@1.0 }
+  - entry: pkg:support/extract
+    about: { kind: capability, description: "Takes the facts from a ticket: the order, the items, what the customer asks for and what they say about it." }
+  - entry: pkg:support/extract@1.0?model=gpt-oss-20b
+    note: "About half the price for the same question."
+    placement: { locations: [local] }
+    visibility: { stage: private, callers: [support] }
+    contract:
+      request: pkg:schema/extract-request@1.0
+      requires: { recording: pkg:schema/recording@1.0, ticket: pkg:schema/ticket@1.0, category: pkg:schema/category@1.0 }
+      ensures: { "*": pkg:schema/ticket-facts@1.0 }

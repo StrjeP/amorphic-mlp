@@ -16,10 +16,12 @@ public final class Evals {
 
     private final Tickets tickets;
     private final Support support;
+    private final Models models;
 
-    public Evals(Tickets tickets, Support support) {
+    public Evals(Tickets tickets, Support support, Models models) {
         this.tickets = tickets;
         this.support = support;
+        this.models = models;
     }
 
     public enum Verdict { RIGHT, WRONG, UNSTEADY, NOT_RECORDED }
@@ -41,7 +43,8 @@ public final class Evals {
     /** @param recorded how many of the slice's tickets have every answer recorded; the others aren't counted */
     public record Slice(String slice, int cases, int recorded, int right, int wrong, int unsteady) {}
 
-    public record Report(String outcome, List<Slice> slices, Map<Kind, Integer> kinds, List<Result> results) {}
+    /** @param dollars what one answer costs on average, over the tickets recorded, or null if none is */
+    public record Report(String outcome, List<Slice> slices, Map<Kind, Integer> kinds, List<Result> results, Double dollars) {}
 
     /** The published pipeline's report. */
     public Report run() {
@@ -74,7 +77,8 @@ public final class Evals {
         for (Kind kind : Kind.values()) {
             kinds.put(kind, (int) results.stream().filter(r -> r.kind() == kind).count());
         }
-        return new Report(results.get(0).runs().get(0).outcome(), slices, kinds, results);
+        return new Report(results.get(0).runs().get(0).outcome(), slices, kinds, results,
+                models.average(results.stream().filter(r -> r.verdict() != Verdict.NOT_RECORDED)));
     }
 
     private static int count(List<Result> results, Verdict verdict) {

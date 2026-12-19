@@ -14,6 +14,11 @@ A step's new version is recorded in place of the published one, beside the other
 
     uv run agent-demo-env/scripts/record.py --slice "refund outside window" --candidate policy@1.1
 
+A step can also be recorded on another model, with the other three still on theirs. gpt-oss-20b is sent what the demo would
+send it: the ticket with placeholders for the customer's details (tickets/anonymised.jsonl), and no ticket the card check stops:
+
+    uv run agent-demo-env/scripts/record.py --slice "refund in window" --candidate classify@1.0 --model openai/gpt-oss-20b
+
 The judge reads the replies a person has been given to mark (scripts/mark.py), and is scored against their marks:
 
     uv run agent-demo-env/scripts/record.py --judge
@@ -44,6 +49,7 @@ their hash. An answer already recorded for the same input is never asked for aga
 runs out, the same command carries on another day.
 """
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -71,6 +77,7 @@ JUDGE_MAX_TOKENS, JUDGE_PER_MINUTE = 950, 0.95  # Groq's free plan lets this mod
 # The app reads the same from instances.yaml (tested-on).
 JUDGES = {"1.1": 2, "1.0": 1}
 PUBLISHED = "1.0"  # the version of every step in the published recipe
+ANONYMISED_ONLY = {"openai/gpt-oss-20b"}  # may be sent no customer's details: the catalogue's permission for it says so
 
 
 def one_of(*values):
@@ -268,9 +275,20 @@ class Recorder:
         return answer
 
 
+@functools.cache
+def anonymised() -> dict:
+    """What the demo's own anonymiser and card check make of each ticket (./gradlew :agent-demo-app:anonymiseTickets)."""
+    return {line["ticket"]: line for line in lines_of(ENV / "tickets" / "anonymised.jsonl")}
+
+
 def answer_ticket(recorder: Recorder, steps: dict, ticket: dict, run: int) -> dict:
     """The pipeline as it is: each step is sent what the plan says, and never the ticket's facts or answer."""
     def ask(step, sent):
+        if "ticket" in sent and steps[step].model in ANONYMISED_ONLY:
+            instead = anonymised()[ticket["id"]]
+            if instead["stopped"]:
+                raise Stopped("the card check stops it, so no model is asked")
+            sent = {**sent, "ticket": {**sent["ticket"], "message": instead["message"]}}
         return recorder.ask(steps[step], ticket["id"], run, sent)
 
     seen = {"received": ticket["received"], "message": ticket["message"], "order": ticket.get("order")}
@@ -398,7 +416,7 @@ def main() -> int:
                         help="record the judge on the replies that --candidate and the published version word differently")
     parser.add_argument("--limit", type=int, help="only the first so many tickets")
     parser.add_argument("--candidate", help="a step's new version to record in place of the published one, as policy@1.1")
-    parser.add_argument("--model", choices=MODELS, help="default: gpt-oss-120b, and for the judge " + JUDGE_MODEL)
+    parser.add_argument("--model", choices=MODELS, help="default: gpt-oss-120b, and for the judge " + JUDGE_MODEL + "; with --candidate, the model of that step alone")
     parser.add_argument("--thinking", default="medium", choices=["low", "medium", "high"])
     parser.add_argument("--per-minute", type=float, help="calls a minute, to stay under your account's limit; default: 5, and for the judge's model 0.95")
     parser.add_argument("--dry-run", action="store_true", help="show the first request and the size of the run; call nothing")
@@ -439,10 +457,18 @@ def main() -> int:
             parser.error(f"no prompt {args.candidate}; there are: "
                          + ", ".join(sorted(p.stem for p in (ENV / "prompts").glob("*.md"))))
         versions[step] = version
-    model = next(iter(MODELS)) if args.wording else args.model
-    steps = {step: Instance(step, versions[step], model, args.thinking) for step in STEPS}
+    usual = next(iter(MODELS))
+    # With a candidate, --model is that step's alone: the others stay as they are published.
+    models = dict.fromkeys(STEPS, usual if args.wording or args.candidate else args.model)
+    if args.candidate and not args.wording:
+        models[step] = args.model
+        if versions[step] == PUBLISHED and args.model == usual:
+            parser.error(f"{args.candidate} is what is published; name another version, or another --model")
+        if MODELS[args.model] != MODELS[usual]:
+            parser.error(f"--candidate needs a model served by {MODELS[usual]}, as the other steps' is")
+    steps = {name: Instance(name, versions[name], models[name], args.thinking) for name in STEPS}
     if args.wording:
-        published = {step: Instance(step, PUBLISHED, model, args.thinking) for step in STEPS}
+        published = {name: Instance(name, PUBLISHED, usual, args.thinking) for name in STEPS}
         by_id = {t["id"]: t for t in tickets}
         judge = Instance("judge", next(iter(JUDGES)), args.model, args.thinking)
         cases = reworded(tickets, published, steps)
@@ -509,7 +535,9 @@ class DryRun(Recorder):
 
 def record(args, work: list, each: int, instances: list, score_them) -> int:
     """Does each piece of work, a name and what asks for it, then scores whatever is recorded."""
-    print(f"{len(work)} runs: up to {len(work) * each} calls to {args.model} with {args.thinking} thinking.")
+    asked = ", ".join(dict.fromkeys(instance.model for instance in instances))
+    print(f"{len(work)} runs: up to {len(work) * each} calls to {asked} with {args.thinking} thinking. "
+          "What is recorded already isn't asked again.")
     if args.dry_run:
         try:
             work[0][1](DryRun(None, args.per_minute))
