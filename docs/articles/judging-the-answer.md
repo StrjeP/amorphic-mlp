@@ -95,7 +95,9 @@ A coding agent then delivers it (its code was written before the demo, so that n
 
 ## A smaller model
 
-A model that costs about half as much could run two of the steps. The catalogue says that a customer's words may go to it only once names and card details are removed, so the planner adds two steps written by another team, one to anonymise the ticket and one to look for a card number left behind. The governor also waits for a signature that the tickets may go there at all. With that on record the evidence still says no: each ticket would be 5% to 12% cheaper, and on either step somebody who should have reached a person would be refused, or promised money. One of them has a damaged clock worth £950.
+A model that costs about half as much could run two of the steps. The catalogue says that a customer's words may go to it only once names and card details are removed, so the planner adds two steps written by another team, one to anonymise the ticket and one to look for a card number left behind. The governor also waits for a signature that the tickets may go there at all.
+
+Beside today's prompts, the evidence holds the smaller model on both steps, as on each of them somebody who should have reached a person would be refused, or promised money. With the two new prompts published, it passes on **classify**: nobody is lost on the 281 tickets and each ticket is about 5% cheaper. After a trial on live tickets it was published on that step. On **extract** it is still held, by one customer who would be promised a refund that is not due.
 
 ## What carries over, and what is new
 
@@ -117,7 +119,7 @@ The governor plays the same part: it proposes from the evidence, a person approv
 
 ## Where it leads
 
-Still to come are a cheaper path through the pipeline, found by the planner now that there is a better draft prompt to build on, and a tour that tells the whole story from the start.
+Still to come are a code step in place of part of a model step, where the shop's rules already say what the answer is, and a tour that tells the whole story from the start.
 
 The plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md), and the wider argument is in [The Governor: Letting Evidence Reshape a System](the-governor.md).
 
