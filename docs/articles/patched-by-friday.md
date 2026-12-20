@@ -13,11 +13,11 @@
 
 In the other demos, waiting is safe: when the evidence is not there, the old version carries on. Here the old version is the danger, and every day of waiting has a cost.
 
-To see it, run `./forced-change-demo tour` from the top of the repository (about seven minutes; Java 21, curl and jq). The [step-by-step guide](../forced-change-guide.md) walks the same story by hand. The shop, the library and the notice are invented. The AI's work is real and was recorded beforehand, so the demo calls no model and costs nothing to run.
+To see it, run `./forced-change-demo tour` from the top of the repository (about seven minutes; Java 21, curl and jq). The [step-by-step guide](../forced-change-guide.md) walks the same story by hand. The shop, the library and the notice are invented, though the hole is in the library's code and can be tried. The AI's work is real and was recorded beforehand, so the demo calls no model and costs nothing to run.
 
 ## You have just taken charge
 
-A shop runs on six small services. They all work, and nobody wants to touch them. On Monday a notice arrives: `tidy-dates` 1.4, a library that reads dates, can be kept busy for ever by a very long one. Everything that contains it must be patched by Friday.
+A shop runs on six small services. They all work, and nobody wants to touch them. On Monday a notice arrives: `tidy-dates` 1.4, a library that reads dates, can be kept busy by a very long one: 30 digits take it half a minute, and each digit more takes about twice as long. Everything that contains it must be patched by Friday.
 
 You want three things: every service patched in time, or a person knowingly accepting the one that is not; nobody given a wrong answer by the patch; and to be able to show afterwards exactly what was changed, and why.
 
@@ -84,7 +84,7 @@ The older version has to earn its place like any other build. An accepted risk h
 
 Some time later, somebody asks what the AI changed. Asking it to make the change again would prove little, because it might answer differently. The rewrite can be run again.
 
-`./forced-change-demo audit` takes each rewrite as it was logged, applies it to the original code, and compares the build with the one written down at the time. All eight uses give the same build, byte for byte. It also checks that everything now running is either a version of our own code, or that code changed by a rewrite that anyone can read. A patched service that somebody had edited by hand would be named.
+`./forced-change-demo audit` takes each rewrite as it was logged, applies it to the original code, and compares the build with the one written down at the time. All eight uses give the same build, byte for byte. Trying the hole again is simpler still: the old builds never answer, and every one now running refuses the long date at once. The audit also checks that everything now running is either a version of our own code, or that code changed by a rewrite that anyone can read. A patched service that somebody had edited by hand would be named.
 
 ## What it cost
 

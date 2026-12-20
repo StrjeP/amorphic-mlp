@@ -134,6 +134,11 @@ jq -r '(.contain[] | "    \(.service | . + " " * (12 - length)) used by \(.faces
   (.clear[] | "    \(. | . + " " * (12 - length)) " + " " * 18 + " doesn'\''t contain it")' <<<"$found"
 echo
 note "$(jq -r '"\(.contain | length) of \((.contain | length) + (.clear | length)) contain it, and one of those has it through a supplier."' <<<"$found")"
+echo
+para "Is the hole real? A copy of checkout is asked for a date 60 digits long, in a program of its own, so the one serving customers isn't touched:"
+h="$(curl -fsS -X POST "$APP_URL/hole/long-dates/checkout")"
+run hole checkout
+note "$(jq -r '"\(if .tried[0].stuck then "No answer after \(.seconds) seconds, so it was stopped. Each digit more takes it about twice as long: it would be busy for hundreds of years." else "It answered: \(.tried[0].said)." end)"' <<<"$h")"
 day 2027-03-01 "Monday's requests:"
 row 1 "found inside the builds" "5 of 6 contain it"
 pause
@@ -171,6 +176,9 @@ note "The patched checkout starts with no evidence. It is sent everything the ol
 day 2027-03-02 "Tuesday's requests:"
 note "$(trial checkout '.standing | "The patched checkout was asked the same \(.compared) things (\(.needed) are needed), and answered \(.differs | length | if . == 0 then "none" else tostring end) differently."')"
 take_over checkout
+h="$(curl -fsS -X POST "$APP_URL/hole/long-dates/checkout")"
+run hole checkout
+note "$(jq -r '"Asked for the same very long date, the old one is " + (if .tried[0].stuck then "still stuck" else "not stuck" end) + ". The patched one " + (if .tried[1].stuck then "is stuck too." else "says at once: \(.tried[1].said | sub("^refused: "; ""))." end)' <<<"$h")"
 row 3 "a rewrite of a few lines, read and proved" "checkout patched on Tuesday"
 pause
 
@@ -335,6 +343,9 @@ run audit
 jq -r '.uses[] | "    \(.service | . + " " * (12 - length)) rewrite \(.rewrite | split("@")[1])   then \(.logged[:8])   now \(.again[:8])   " + (if .same then "the same" else "NOT THE SAME" end)' <<<"$a"
 echo
 note "$(jq -r '"\([.uses[] | select(.same)] | length) of \(.uses | length) are exactly the same, to the last byte. " + (if .unexplained == [] then "And nothing is serving that isn'\''t your own code, or your own code changed by a rewrite you can read." else "NOT EXPLAINED: \(.unexplained | join(", "))." end)' <<<"$a")"
+h="$(curl -fsS -X POST "$APP_URL/hole/long-dates")"
+run hole
+note "$(jq -r '([.tried[] | select(.stuck) | .service]) as $stuck | "The hole itself is tried once more, on whatever serves now: " + (if $stuck == [] then "all \(.tried | length) refuse the very long date at once." else "\($stuck | join(", ")) still gets stuck. The others refuse at once." end)' <<<"$h")"
 s="$(get /took/long-dates)"
 echo
 para "And what it took:"

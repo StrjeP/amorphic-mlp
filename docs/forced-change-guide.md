@@ -55,11 +55,11 @@ Monday 1 March 2027: a notice arrives
   Fixed in tidy-dates 1.5. Everything that contains it must be patched by Friday 5 March 2027.
 
   What contains it:
-    checkout     customers  build 9fc89dd7  uses tidy-dates 1.4
-    delivery     customers  build 27bd9c38  uses tidy-dates 1.4
-    gift-cards   staff      build 6470db44  uses tidy-dates 1.4
-    returns      staff      build 2b0f6b92  uses tidy-dates 1.4
-    labels       warehouse  build 5a7128dd  uses labelkit 1.0 (LabelKit Ltd), which uses tidy-dates 1.4
+    checkout     customers  build 7d151862  uses tidy-dates 1.4
+    delivery     customers  build 60678c66  uses tidy-dates 1.4
+    gift-cards   staff      build 8ea928fd  uses tidy-dates 1.4
+    returns      staff      build bd4a5091  uses tidy-dates 1.4
+    labels       warehouse  build 4b974076  uses labelkit 1.0 (LabelKit Ltd), which uses tidy-dates 1.4
 
   Not affected: stock-count.
   5 of 6 running builds contain it.
@@ -68,6 +68,23 @@ Monday 1 March 2027: a notice arrives
 Every build says what is inside it, so this is read from the builds themselves and not from a list that somebody keeps.
 Five of the six contain the library. One of them, `labels`, has it inside a supplier's library, which a list of what your
 own code uses would miss.
+
+The hole is real, so you can try it. This asks a copy of `checkout` for a date 60 digits long:
+
+```bash
+./forced-change-demo hole checkout
+```
+
+```text
+checkout is asked for a date 60 digits long
+  before the notice, serving now  build 7d151862  NO ANSWER after 3 seconds, so it was stopped
+
+  Each digit more takes it about twice as long, so it would be busy for hundreds of years.
+  Each was asked in a program of its own. The services that are running were not touched.
+```
+
+The old library checks a date's shape with a pattern that tries every way of splitting up a long run of digits. Thirty
+digits take it about half a minute.
 
 A day passes each time you send a day's requests:
 
@@ -191,7 +208,7 @@ checkout: the rewrite applied, with no AI. The patched build starts with no evid
     used on                checkout, 0 tokens each
       checkout: without a rewrite, the AI changing it cost 1419 tokens
   checkout
-    build serving before   9fc89dd7
+    build serving before   7d151862
     patched build          e6377185, made by rewrite 1.0
     recorded cases         4 of 4 right
     requests compared      0 (100 needed), 0 answered differently
@@ -235,6 +252,21 @@ Tuesday 2 March 2027: a day's requests
 
 ```text
   checkout: the patched build e6377185 now serves, approved by you.
+```
+
+Ask both builds for the very long date again. The patched one refuses it at once:
+
+```bash
+./forced-change-demo hole checkout
+```
+
+```text
+checkout is asked for a date 60 digits long
+  before the notice              build 7d151862  NO ANSWER after 3 seconds, so it was stopped
+  serving now                    build e6377185  refused: Too long to be a date
+
+  Each digit more takes it about twice as long, so it would be busy for hundreds of years.
+  Each was asked in a program of its own. The services that are running were not touched.
 ```
 
 ## 4. Used again
@@ -290,7 +322,7 @@ bar, so the evidence has to come faster: what each was asked before is sent agai
 ```text
 delivery: the requests it was sent before, sent again to the original and the patched build
   delivery
-    build serving before   27bd9c38
+    build serving before   60678c66
     patched build          8f590fa6, made by rewrite 1.0
     recorded cases         3 of 3 right
     requests compared      120 (100 needed), 0 answered differently
@@ -304,7 +336,7 @@ delivery: the requests it was sent before, sent again to the original and the pa
 ```text
 gift-cards: the requests it was sent before, sent again to the original and the patched build
   gift-cards
-    build serving before   6470db44
+    build serving before   8ea928fd
     patched build          2dcab5dc, made by rewrite 1.0
     recorded cases         4 of 4 right
     requests compared      120 (100 needed), 0 answered differently
@@ -347,7 +379,7 @@ returns: the rewrite applied, with no AI. The patched build starts with no evide
       gift-cards: without a rewrite, the AI changing it cost (never recorded)
       returns: without a rewrite, the AI changing it cost 1251 tokens
   returns
-    build serving before   2b0f6b92
+    build serving before   bd4a5091
     patched build          c70ad3e5, made by rewrite 1.0
     recorded cases         4 of 4 right
     requests compared      0 (100 needed), 0 answered differently
@@ -506,7 +538,7 @@ The new rewrite goes back over every service, from its original code
     requests compared      0 (100 needed), 0 answered differently
     At 6 requests a day that is 17 more days. Replay the 126 it was sent before.
   returns
-    build serving before   2b0f6b92
+    build serving before   bd4a5091
     patched build          07fb3aa5, made by rewrite 1.1
     recorded cases         11 of 11 right
     requests compared      0 (100 needed), 0 answered differently
@@ -569,7 +601,7 @@ And `returns`, on the requests of the whole week:
 ```text
 returns: the requests it was sent before, sent again to the original and the patched build
   returns
-    build serving before   2b0f6b92
+    build serving before   bd4a5091
     patched build          07fb3aa5, made by rewrite 1.1
     recorded cases         11 of 11 right
     requests compared      120 (100 needed), 0 answered differently
@@ -747,6 +779,24 @@ down at the time, byte for byte. The last line covers everything that is running
 hand, or altered a rewrite in the log, it would be named here.
 
 The records aren't signed, so this can't catch somebody who rewrote all of them together.
+
+One more check needs no records at all. Ask whatever serves now for the very long date:
+
+```bash
+./forced-change-demo hole
+```
+
+```text
+Whatever serves now is asked for a date 60 digits long
+  checkout     build e6377185  refused: Too long to be a date
+  delivery     build 8f590fa6  refused: Too long to be a date
+  gift-cards   build c6c2596d  refused: Too long to be a date
+  returns      build 07fb3aa5  refused: Too long to be a date
+  labels       build d3a415de  refused: Text '111111111111111111111111111111111111111111111111111111111111' could not be parsed at index 0
+
+  None of them was kept busy.
+  Each was asked in a program of its own. The services that are running were not touched.
+```
 
 ## 9. What it took
 

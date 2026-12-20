@@ -247,12 +247,14 @@ class CatchTest {
     }
 
     @Test
-    void aCaseMustBeOneTheServiceCanAnswer() {
+    void aCaseMustBeOneTheServiceCanAnswer() throws IOException {
         assertThrows(IllegalArgumentException.class, () -> trials.addCase("gift-cards", List.of("01/04/2027"), "you"));
         assertThrows(IllegalArgumentException.class,
                 () -> trials.addCase("gift-cards", List.of("soon", "2027-03-04"), "you"));
         assertThrows(IllegalArgumentException.class,
                 () -> trials.addCase("gift-cards", List.of("1".repeat(50), "2027-03-04"), "you"), "that is the hole");
+        assertTrue(trials.addCase("delivery", List.of("2027-03-01 2027-03-02 2027-03-03"), "you").isNew(),
+                "several dates are not one long one");
     }
 
     @Test

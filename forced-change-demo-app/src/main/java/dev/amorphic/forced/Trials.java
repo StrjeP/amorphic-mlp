@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Patched builds on trial. The build serving goes on answering while the patched one is sent the same requests, and a
@@ -29,8 +30,8 @@ final class Trials {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final LocalDate FIRST_DAY = LocalDate.of(2027, 3, 1);
-    /** The longest field a person may ask of the original build: the hole is that a very long date never finishes. */
-    private static final int LONGEST = 32;
+    /** The longest word a person may ask of the original build, which may never come back from a very long date. */
+    private static final int LONGEST = 16;
 
     /**
      * Something decided or done about a service's builds, kept in decisions.jsonl.
@@ -128,6 +129,12 @@ final class Trials {
         held.put(name, onTrial(already, patched, rewrite));
         tryCases(name);
         return trial(name);
+    }
+
+    /** The patched build on trial for a service, or null when there is none or it has taken over. */
+    synchronized Services.Service waiting(String name) {
+        Held trial = held.get(name);
+        return trial == null || trial.took() ? null : trial.patched();
     }
 
     private Held onTrial(Held already, Services.Service patched, String rewrite) {
@@ -266,9 +273,9 @@ final class Trials {
             throw new IllegalArgumentException("A request to " + name + " has " + fields + " part(s), such as: "
                     + String.join(" ", cases.of(name).get(0).request()));
         }
-        if (request.stream().anyMatch(field -> field.length() > LONGEST)) {
+        if (request.stream().flatMap(field -> Stream.of(field.split(" "))).anyMatch(word -> word.length() > LONGEST)) {
             throw new IllegalArgumentException("That is too long to ask the build from before the notice: a very long "
-                    + "date is the hole, and it would never finish");
+                    + "date is the hole, and it would never finish. To try it safely: hole " + name);
         }
         String should = (patch == null ? serving : patch.original()).answer(request);
         if (should.startsWith("failed: ")) {

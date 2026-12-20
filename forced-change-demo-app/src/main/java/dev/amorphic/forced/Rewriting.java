@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.openrewrite.ExecutionContext;
+import org.openrewrite.HttpSenderExecutionContextView;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.Recipe;
 import org.openrewrite.Result;
@@ -19,13 +21,15 @@ import org.openrewrite.SourceFile;
 import org.openrewrite.config.Environment;
 import org.openrewrite.config.YamlResourceLoader;
 import org.openrewrite.internal.InMemoryLargeSourceSet;
+import org.openrewrite.ipc.http.HttpSender;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.tree.ParseError;
+import org.yaml.snakeyaml.error.YAMLException;
 
 /**
  * Runs a rewrite (OpenRewrite calls it a recipe) over source, or proves it against examples. Shut in by what it will do:
- * a rewrite is settings only, so nothing the AI wrote is run as a program; it may edit only the files it is given; and a
- * second run over its own output must find nothing to do.
+ * a rewrite is settings only, so nothing the AI wrote is run as a program; it may edit only the files it is given; it may
+ * download nothing through OpenRewrite; and a second run over its own output must find nothing to do.
  */
 final class Rewriting {
 
@@ -134,9 +138,7 @@ final class Rewriting {
             Files.writeString(path, file.getValue(), StandardCharsets.UTF_8);
             paths.add(path);
         }
-        var context = new InMemoryExecutionContext(error -> {
-            throw new Refused("The rewrite failed: " + error);
-        });
+        ExecutionContext context = context();
         List<SourceFile> sources = JavaParser.fromJavaVersion()
                 .classpath(List.of(jar))
                 .logCompilationWarningsAndErrors(false)
@@ -159,6 +161,18 @@ final class Rewriting {
         return out;
     }
 
+    /** What a rewrite runs in: any failure stops it, and anything it asks OpenRewrite to download is refused. */
+    static ExecutionContext context() {
+        HttpSender nothing = request -> {
+            throw new Refused("Refused: a rewrite may not use the network (" + request.getUrl() + ")");
+        };
+        var context = new InMemoryExecutionContext(error -> {
+            throw error instanceof Refused refused ? refused : new Refused("The rewrite failed: " + error);
+        });
+        HttpSenderExecutionContextView.view(context).setHttpSender(nothing).setLargeFileHttpSender(nothing);
+        return context;
+    }
+
     /** A rewrite made only of settings, which names itself with "name:". Anything else is refused. */
     private static Recipe load(String yaml) throws IOException {
         var name = Pattern.compile("(?m)^name:\\s*(\\S+)\\s*$").matcher(yaml);
@@ -174,6 +188,8 @@ final class Rewriting {
                     .load(new YamlResourceLoader(in, file.toUri(), new Properties()))
                     .build()
                     .activateRecipes(name.group(1));
+        } catch (YAMLException notSettings) {
+            throw new Refused("Refused: a rewrite is settings only, and this is something else");
         }
         var validated = recipe.validate();
         if (validated.isInvalid()) {
