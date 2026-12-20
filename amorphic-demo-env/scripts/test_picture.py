@@ -1,4 +1,5 @@
 """Tests for picture.py, on records made up here: a greeter moves from a service into the app."""
+import html
 import json
 import subprocess
 import sys
@@ -9,6 +10,7 @@ from pathlib import Path
 import picture
 
 SCRIPT = Path(picture.__file__)
+PLAN_OF_TOUR = "pkg:plan/account-value?hash=17a9f53f753d7fad33a234440b7f2cfecbf79737ff6dbfd49aebd8c54e258a67"
 
 
 def role(step, role_name, resolved, identity, realises=None, binding="remote"):
@@ -47,10 +49,47 @@ class Records:
         self.decisions.append(dict({"at": f"2027-01-04T09:00:{second:02d}Z", "by": "Ann", "how": how,
                                     "change": "table", "generation": generation}, **more))
 
+    def report(self, shape, second, calls, beside=None, plan=None):
+        """A greeting card: one request, the calls it led to, and maybe a recipe run beside it with calls of its own."""
+        self.n += 1
+        at, root = f"2027-01-04T09:01:{second:02d}Z", f"r{self.n}"
+
+        def call(envelope, cause, topology, made_by=None):
+            self.lines.append({"call": {"envelope": envelope, "causedBy": [cause], "generation": 1,
+                                        "topology": self.shapes[topology], "at": at, **({"plan": made_by} if made_by else {})}})
+        call(root, f"caller-{self.n}", shape, plan)
+        for k in range(calls):
+            call(f"{root}.{k}", root, shape, plan)
+        if beside:
+            other, others_calls, others_plan = beside
+            call(f"{root}.beside", root, other, others_plan)
+            for k in range(others_calls):
+                call(f"{root}.beside.{k}", f"{root}.beside", other, others_plan)
+
     def write(self):
         (self.folder / "topology.jsonl").write_text("".join(json.dumps(l) + "\n" for l in self.lines))
         (self.folder / "decisions.jsonl").write_text("".join(json.dumps(d) + "\n" for d in self.decisions))
         return self.folder
+
+
+CARD = "pkg:outcome/card"
+PLAN = "pkg:plan/card?hash=abc"
+CATALOGUE = f"""changes:
+  - entry: pkg:outcome/account-value@1.0
+    recipe:
+      steps:
+        - name: names
+        - name: greet
+          each: names.names
+        - name: sign
+  - entry: pkg:outcome/account-value@1.1
+    recipe:
+      steps:
+      - name: names
+      - name: greet-all
+    plan:
+      address: {PLAN}
+"""
 
 
 class PictureTest(unittest.TestCase):
@@ -132,11 +171,59 @@ class PictureTest(unittest.TestCase):
                          again.read_text().replace("This is a copy kept in kept.json.", ""))
         self.assertIn("<svg", mine.read_text())
 
+    def cards(self):
+        """Account reports for a greeting card: written by hand, one greet per name; then the planner's, greeting all."""
+        r = self.records
+        local = dict(binding="local")
+        r.lines.append({"topology": {"name": "account-value", "caller": {"identity": "app-2", "realises": "pkg:amorphic/app@0.1",
+                                                                          "host": None},
+                                     "roles": [role("names", "serve", "pkg:amorphic/names@1.0?lang=java", "app-2/names", **local),
+                                               role("greet", "serve", NEW, "app-2/greeter", **local),
+                                               role("sign", "serve", "pkg:amorphic/sign@1.0?lang=java", "app-2/sign", **local)],
+                                     "address": "pkg:topology/account-value?hash=hand"}})
+        r.shapes["hand"] = "pkg:topology/account-value?hash=hand"
+        r.lines.append({"topology": {"name": "account-value", "caller": {"identity": "app-2", "realises": "pkg:amorphic/app@0.1",
+                                                                          "host": None},
+                                     "roles": [role("names", "serve", "pkg:amorphic/names@1.0?lang=java", "app-2/names", **local),
+                                               role("greet-all", "serve", "pkg:amorphic/greet-all@1.0?lang=java",
+                                                    "app-2/greet-all", **local)],
+                                     "address": "pkg:topology/account-value?hash=planned"}})
+        r.shapes["planned"] = "pkg:topology/account-value?hash=planned"
+        r.report("hand", 0, 4)
+        r.report("hand", 1, 6)
+        r.decisions.append({"at": "2027-01-04T09:01:10Z", "by": "Ann", "how": "approved", "change": "catalogue",
+                            "proposal": "g1-shadow-new-recipe-account-value", "why": "Run it beside."})
+        r.report("hand", 11, 8, beside=("planned", 2, PLAN))
+        r.decisions.append({"at": "2027-01-04T09:01:20Z", "by": "Ann", "how": "approved", "change": "catalogue",
+                            "proposal": "g1-publish-recipe-account-value", "why": "Publish it."})
+        r.report("planned", 21, 2, plan=PLAN)
+        (Path(self.tmp.name) / "catalogue.yaml").write_text(CATALOGUE)
+        return picture.read(r.write())["reports"]
+
+    def test_account_reports_are_cut_where_a_recipe_moved(self):
+        reports = self.cards()
+
+        self.assertEqual(4, reports["reports"], "a recipe run beside is not a report of its own")
+        self.assertEqual(["answered"], list(reports["periods"][0]["lanes"]))
+        self.assertEqual("Approved by Ann. The governor said: Publish it.", reports["periods"][2]["decided"])
+
+    def test_each_recipe_is_drawn_as_its_steps_with_the_calls_a_report_took(self):
+        hand, both, planned = self.cards()["periods"]
+
+        self.assertEqual("The hand-written recipe answered 2 reports (names, greet (one call a holding), sign): "
+                         "5 calls a report, from 4 to 6", picture.report_words(hand))
+        self.assertEqual("2 calls a report", picture.per_report(both["lanes"]["beside"]))
+        self.assertEqual(["names", "greet-all"], [step["step"] for step in planned["lanes"]["answered"]["steps"]])
+        page = html.unescape(picture.report_page({"periods": [hand, both, planned]}))
+        self.assertIn("The planner's recipe answers now.", page)
+        self.assertIn("1 report in 10 seconds.", page)
+
     def test_the_kept_tour_still_reads(self):
         kept = SCRIPT.parent.parent / "pictures" / "tour-2026-12-20.json"
         run = json.loads(kept.read_text())
 
         self.assertEqual(32804, sum(p["requests"] for p in run["periods"]))
+        self.assertEqual([None, PLAN_OF_TOUR], [l["recipe"] for l in run["reports"]["periods"][1]["lanes"].values()])
         self.assertIn("<svg", picture.page(run, "kept"))
 
 

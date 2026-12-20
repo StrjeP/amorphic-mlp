@@ -2,13 +2,15 @@
 """Draws the shapes a run of the pricing demo really had, from what it recorded while it ran.
 
     python3 amorphic-demo-env/scripts/picture.py                  # a page from your own run (./demo picture)
-    python3 amorphic-demo-env/scripts/picture.py --list           # every shape a quote ran on, in order
+    python3 amorphic-demo-env/scripts/picture.py --list           # the same in words
     python3 amorphic-demo-env/scripts/picture.py --keep FILE      # keep a small copy of the run, to draw again later
     python3 amorphic-demo-env/scripts/picture.py --from FILE      # a page from a copy kept before
 
-It only reads .run/records (topology.jsonl and decisions.jsonl) and writes one page. A run is cut into periods, one for
-each decision that changed the routing, and each period is drawn with who answered, what share of the requests each
-answered, and who decided. Nothing to install, and the page needs no network (docs/topology-picture-plan.md).
+It only reads .run/records (topology.jsonl, decisions.jsonl, and the recipes in catalogue.yaml and workshop.yaml) and
+writes one page. Quotes are cut into periods, one for each decision that changed the routing, and each period is drawn
+with who answered, what share of the requests each answered, and who decided. Account reports are cut where a recipe was
+put beside the published one or published, and each period is drawn as the steps of each recipe that ran, with the calls
+a report took. Nothing to install, and the page needs no network (docs/topology-picture-plan.md).
 """
 import argparse
 import json
@@ -22,6 +24,7 @@ from pathlib import Path
 ENV = Path(__file__).resolve().parent.parent
 LANGUAGES = {"python": "Python", "java": "Java"}
 OUTCOME = "quote"
+REPORT = "account-value"
 
 
 def when(text):
@@ -50,7 +53,8 @@ def boxes(topology):
         for r in roles:
             # Nothing said who answered: show where it was asked, never a made-up name.
             who = r["instance"] or {"identity": f"unknown, at {r['handle']}", "realises": r["resolved"]}
-            out.append(({"logical": who["realises"], "identity": who["identity"], "inside": r["binding"] == "local",
+            out.append(({"step": r["step"], "logical": who["realises"], "identity": who["identity"],
+                         "inside": r["binding"] == "local",
                          "unexpected": who["realises"] != r["resolved"]}, r["role"] == answers))
     return out
 
@@ -65,19 +69,29 @@ def decided(decision):
     return f"Approved by {decision['by']}. The governor said: {decision['why']}"
 
 
+def lines(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] \
+        if path.exists() else []
+
+
 def read(records):
-    """The run, cut into periods between the decisions that changed the routing: a small dict that can be kept."""
+    """The run: quotes cut into periods between the decisions that changed the routing, and account reports cut where a
+    recipe moved. A small dict that can be kept."""
     shapes, calls = {}, []
-    for number, line in enumerate((records / "topology.jsonl").read_text(encoding="utf-8").splitlines(), 1):
-        if not line.strip():
-            continue
-        entry = json.loads(line)
+    for number, entry in enumerate(lines(records / "topology.jsonl"), 1):
         if "topology" in entry:
             shapes[entry["topology"]["address"]] = entry["topology"]
         elif "call" in entry:
             calls.append(entry["call"])
         else:
             raise ValueError(f"topology.jsonl:{number} is neither a topology nor a call")
+    decisions = lines(records / "decisions.jsonl")
+    run = quotes(shapes, calls, decisions)
+    run["reports"] = reports(shapes, calls, decisions, recipes(records))
+    return run
+
+
+def quotes(shapes, calls, decisions):
     ours = [c for c in calls if shapes[c["topology"]]["name"] == OUTCOME]
     if not ours:
         raise ValueError("no quote has run yet")
@@ -85,10 +99,6 @@ def read(records):
     # One request writes a line for itself and one for each call it led to. Only the request counts.
     requests = sorted(((when(c["at"]), c["topology"], c["generation"]) for c in ours
                        if not envelopes.intersection(c["causedBy"])))
-
-    decisions_file = records / "decisions.jsonl"
-    decisions = [json.loads(line) for line in decisions_file.read_text(encoding="utf-8").splitlines() if line.strip()] \
-        if decisions_file.exists() else []
     # Only routing changes cut the run. An approval that needs the app rebuilt takes effect when it is redeployed, so
     # the redeploy carries the approval's words.
     approvals = {d["proposal"]: d for d in decisions if d.get("proposal") and d["how"].startswith("approved")}
@@ -128,6 +138,88 @@ def read(records):
         period["shapes"] = len(period["shapes"])
     return {"outcome": OUTCOME, "ran": requests[0][0].date().isoformat(), "shapes": len({a for _, a, _ in requests}),
             "requests": len(requests), "periods": periods}
+
+
+def recipes(records):
+    """Which steps of each recipe of the report send one call per item: {plan address or None: {step: True}}. Only the
+    lines that name an entry, a plan, a step and its `each` are read, so no YAML library is needed. A recipe the planner
+    made carries its plan's address, and a run of it names that plan; a hand-written recipe has none."""
+    found = {}
+    for name in ("catalogue.yaml", "workshop.yaml"):
+        path = records / name
+        if not path.exists():
+            continue
+        entry = plan = step = None
+        fans = set()
+        for line in path.read_text(encoding="utf-8").splitlines() + ["  - entry: end"]:
+            text = line.strip()
+            if text.startswith("- entry:"):
+                if entry and entry.startswith(f"pkg:outcome/{REPORT}@") and (fans or step):
+                    found.setdefault(plan, set()).update(fans)
+                entry, plan, step, fans = text.split(":", 1)[1].strip(), None, None, set()
+            elif text.startswith("- name:"):
+                step = text.split(":", 1)[1].strip()
+            elif text.startswith("each:") and step:
+                fans.add(step)
+            elif text.startswith("address: pkg:plan/"):
+                plan = text.split(":", 1)[1].strip()
+    return found
+
+
+def reports(shapes, calls, decisions, fans):
+    """Account reports, cut where the governor put a recipe beside the published one or published it. Each period has a
+    lane for the recipe that answered and one for any recipe run beside it, with the calls a report took."""
+    ours = [c for c in calls if shapes[c["topology"]]["name"] == REPORT]
+    if not ours:
+        return None
+    by = {c["envelope"]: c for c in ours}
+    led = {}
+    for c in ours:
+        for cause in c["causedBy"]:
+            if cause in by:
+                led.setdefault(cause, []).append(c)
+    # A report is a request nothing else in the file caused. A recipe run beside it is a request of its own, caused by
+    # the report, on another topology, and its own calls hang from it.
+    roots = sorted((c for c in ours if not any(cause in by for cause in c["causedBy"])), key=lambda c: c["at"])
+    cuts = [(when(d["at"]), decided(d)) for d in decisions
+            if d["change"] == "catalogue" and REPORT in (d.get("proposal") or "")]
+    cuts.sort(key=lambda cut: cut[0])
+    first = when(roots[0]["at"])
+    if not cuts or cuts[0][0] > first:
+        cuts.insert(0, (first, "No decision yet: the recipe published from the start."))
+    starts = [at for at, _ in cuts]
+    periods = [{"from": at.isoformat(), "decided": words, "lanes": {}} for at, words in cuts]
+
+    def lane(period, kind, request, made):
+        shape = shapes[request["topology"]]
+        plan = request.get("plan")
+        held = period["lanes"].setdefault(kind, {"recipe": plan, "reports": 0, "calls": [], "shapes": {}})
+        held["reports"] += 1
+        held["calls"].append(made)
+        seen = held["shapes"][request["topology"]] = held["shapes"].get(request["topology"], 0) + 1
+        # Draw the shape most reports ran on: the steps in the recipe's order, each by what answered it.
+        if seen == max(held["shapes"].values()):
+            held["drawn"] = seen
+            held["steps"] = [dict(box, each=box["step"] in fans.get(plan, set())) for box, used in boxes(shape) if used]
+
+    for root in roots:
+        period = periods[bisect_right(starts, when(root["at"])) - 1]
+        children = led.get(root["envelope"], [])
+        beside = [c for c in children if c["topology"] != root["topology"]]
+        lane(period, "answered", root, len(children) - len(beside))
+        for other in beside:
+            lane(period, "beside", other, len(led.get(other["envelope"], [])))
+    for period, nxt in zip(periods, starts[1:] + [when(roots[-1]["at"])]):
+        period["to"] = nxt.isoformat()
+        for held in period["lanes"].values():
+            made = held.pop("calls")
+            held.update(calls=sum(made), fewest=min(made), most=max(made), shapes=len(held["shapes"]))
+    return {"outcome": REPORT, "reports": len(roots), "periods": periods}
+
+
+def counted(n, word):
+    """3 reports, 1 report."""
+    return f"{n:,} {word}" + ("" if n == 1 else "s")
 
 
 def share(n, of):
@@ -193,7 +285,7 @@ def svg(period):
         else:
             note = "only compared"
         if b["unexpected"]:
-            note = f"unexpected, {b['unexpected']:,} quote" + ("" if b["unexpected"] == 1 else "s")
+            note = f"unexpected, {counted(b['unexpected'], 'quote')}"
         out.append(f'<rect class="{"used" if used else "compared"}" x="{x}" y="{y}" width="{w}" height="56" rx="7"/>'
                    f'<text x="{x + w / 2}" y="{y + 25}" class="name">{escape(title(b["logical"]))}</text>'
                    f'<text x="{x + w / 2}" y="{y + 42}" class="small">{escape(note)}</text>')
@@ -216,6 +308,58 @@ def svg(period):
     return f'<svg viewBox="0 0 {W} {height}" role="img" aria-label="{label}"><title>{label}</title>{"".join(out)}</svg>'
 
 
+def recipe_name(lane):
+    return "the planner's recipe" if lane["recipe"] else "the hand-written recipe"
+
+
+def per_report(lane):
+    average = lane["calls"] / lane["reports"]
+    spread = "" if lane["fewest"] == lane["most"] else f", from {lane['fewest']} to {lane['most']}"
+    return f"{average:.1f}".removesuffix(".0") + f" call{'' if average == 1 else 's'} a report{spread}"
+
+
+def report_svg(period):
+    """Each recipe that ran as a row of its steps, the one that answered on top and any run beside it below."""
+    out, y = [], 0
+    for kind in ("answered", "beside"):
+        lane = period["lanes"].get(kind)
+        if not lane:
+            continue
+        used = kind == "answered"
+        head = f"{'Answered' if used else 'Run beside, only compared'}: {recipe_name(lane)}"
+        out.append(f'<text x="4" y="{y + 16}" class="lane">{escape(head)}</text>')
+        width = (W - 8 - 14 * (len(lane["steps"]) - 1)) / len(lane["steps"])
+        for n, step in enumerate(lane["steps"]):
+            x = 4 + n * (width + 14)
+            if step["each"]:
+                for back in (8, 4):
+                    out.append(f'<rect class="{"used" if used else "compared"} behind" x="{x + back}" y="{y + 28 - back}" '
+                               f'width="{width}" height="66" rx="7"/>')
+            out.append(f'<rect class="{"used" if used else "compared"}" x="{x}" y="{y + 28}" width="{width}" height="66" rx="7"/>'
+                       f'<text x="{x + width / 2}" y="{y + 50}" class="name{" long" if len(step["step"]) > 10 else ""}">'
+                       f'{escape(step["step"])}</text>'
+                       f'<text x="{x + width / 2}" y="{y + 67}" class="small">{escape(title(step["logical"]))}'
+                       f'{"" if step["inside"] else ", a service"}</text>' +
+                       (f'<text x="{x + width / 2}" y="{y + 83}" class="small">per holding</text>' if step["each"] else ""))
+            if n:
+                out.append(f'<path class="{"used" if used else "compared"}" d="M{x - 13} {y + 61}H{x - 4}" '
+                           f'marker-end="url(#{"a" if used else "b"})"/>')
+        out.append(f'<text x="4" y="{y + 116}" class="calls">{escape(per_report(lane))}</text>')
+        y += 132
+    label = escape(report_words(period))
+    return f'<svg viewBox="0 0 {W} {y}" role="img" aria-label="{label}"><title>{label}</title>{"".join(out)}</svg>'
+
+
+def report_words(period):
+    """One period of account reports in a sentence."""
+    parts = []
+    for kind, lane in period["lanes"].items():
+        steps = ", ".join(step["step"] + (" (one call a holding)" if step["each"] else "") for step in lane["steps"])
+        role = "answered" if kind == "answered" else "was run beside, and only compared, on"
+        parts.append(f"{recipe_name(lane)} {role} {counted(lane['reports'], 'report')} ({steps}): {per_report(lane)}")
+    return "; ".join(parts).capitalize() or "No account reports ran."
+
+
 def words(period):
     """One period in a sentence, for --list and for people who can't see the picture."""
     if not period["requests"]:
@@ -224,19 +368,26 @@ def words(period):
     parts = []
     for b in sorted(period["boxes"], key=lambda b: -b["answered"]):
         where = "inside the app" if b["inside"] else "a service"
-        odd = f", not the version asked for, {b['unexpected']:,} quotes" if b["unexpected"] else ""
+        odd = f", not the version asked for, {counted(b['unexpected'], 'quote')}" if b["unexpected"] else ""
         role = f"answers {share(b['answered'], total)}" if b["answered"] else "is only compared"
         parts.append(f"{title(b['logical'])} ({where}{odd}) {role}")
     return "; ".join(parts)
 
 
+REPORTS = """<h2 class="part">The account report</h2>
+<p>An account's value is a recipe of steps. Here, each change is the governor moving a recipe, approved by a person: the
+steps of each recipe that ran, and how many calls a report took. A box drawn as a stack sends one call for each holding
+in the account. A version under each step's name is what answered it.</p>
+<div class="shapes">{periods}</div>
+"""
+
 PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The shapes a quote ran on</title><style>
+<title>The shapes the system had</title><style>
 :root {{ --ink: #1f2328; --sub: #57606a; --paper: #fff; --page: #f6f8fa; --edge: #8c959f; --used: #1a7f37; --used-bg: #dafbe1; --odd: #9a6700; }}
 @media (prefers-color-scheme: dark) {{ :root {{ --ink: #e6edf3; --sub: #9da7b1; --paper: #161b22; --page: #0d1117; --edge: #7d8590; --used: #3fb950; --used-bg: #12341d; --odd: #d29922; }} }}
 body {{ font: 16px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: var(--page); margin: 0 auto; max-width: 1120px; padding: 32px 20px; }}
-h1 {{ font-size: 26px; margin: 0 0 4px; }} h2 {{ font-size: 17px; margin: 0 0 4px; }}
+h1 {{ font-size: 26px; margin: 0 0 4px; }} h3 {{ font-size: 17px; margin: 0 0 4px; }} h2.part {{ font-size: 21px; margin: 32px 0 4px; }}
 p {{ margin: 0 0 8px; max-width: 70ch; }} .sub, .names {{ color: var(--sub); font-size: 14px; }}
 .shapes {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; margin: 24px 0; }}
 .shape {{ background: var(--paper); border: 1px solid var(--edge); border-radius: 10px; padding: 16px; min-width: 0; }}
@@ -245,6 +396,7 @@ svg {{ width: 100%; height: auto; display: block; margin: 10px 0; }} ul {{ margi
 .decided {{ font-size: 14px; border-left: 3px solid var(--edge); padding-left: 10px; color: var(--sub); }}
 .names {{ overflow-wrap: anywhere; }} .names code {{ font-size: 12px; }} summary {{ cursor: pointer; }}
 text {{ text-anchor: middle; fill: var(--ink); }} .name {{ font-size: 15px; font-weight: 600; }} .small {{ font-size: 12px; fill: var(--sub); }}
+text.lane, text.calls {{ text-anchor: start; font-size: 13px; }} text.calls {{ font-weight: 600; }} rect.behind {{ fill: var(--paper); }} .name.long {{ font-size: 13px; }}
 rect.app {{ fill: none; stroke: var(--ink); stroke-width: 1.5; }} rect.used {{ fill: var(--used-bg); stroke: var(--used); stroke-width: 2; }}
 rect.compared {{ fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-dasharray: 5 4; }}
 path.used {{ stroke: var(--used); stroke-width: 2.5; }} path.compared {{ stroke: var(--edge); stroke-width: 1.8; stroke-dasharray: 5 4; }}
@@ -252,13 +404,14 @@ path.used {{ stroke: var(--used); stroke-width: 2.5; }} path.compared {{ stroke:
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--used)"/></marker>
 <marker id="b" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--edge)"/></marker></defs></svg>
-<h1>How the system that prices a quote changed shape</h1>
-<p>Drawn from what the demo recorded while it ran on {day}, not from what was planned: {requests} quotes, cut where a
-person changed the routing. {source}</p>
+<h1>How the system changed shape</h1>
+<p>Drawn from what the demo recorded while it ran on {day}, not from what was planned. {source}</p>
+<h2 class="part">Quotes</h2>
+<p>{requests} quotes, cut where a person changed the routing.</p>
 <p class="sub">Solid green: the answer the customer was given. Dashed: asked the same thing, and only compared. A box
 inside the app runs in the app. A box outside is a separate service.</p>
 <div class="shapes">{periods}</div>
-</body></html>
+{reports}</body></html>
 """
 
 
@@ -270,8 +423,8 @@ def page(run, source):
         heading = f"{number}. {start:%H:%M:%S}"
         decided_by = f'<p class="decided">{escape(period["decided"])}</p>'
         if not period["requests"]:
-            parts.append(f'<section class="shape empty"><h2>{heading}</h2>{decided_by}'
-                         f'<p class="sub">No quotes ran for {seconds} seconds' +
+            parts.append(f'<section class="shape empty"><h3>{heading}</h3>{decided_by}'
+                         f'<p class="sub">No quotes ran for {counted(seconds, "second")}' +
                          (", while the app was rebuilt." if run["periods"][number]["rebuilt"] else ".") + "</p></section>"
                          if number < len(run["periods"]) else "")
             continue
@@ -281,13 +434,40 @@ def page(run, source):
         what += "".join(f"<li>For {b['unexpected']:,} of them, {title(b['logical'])} answered where something else was "
                         "asked for, while it was being swapped in.</li>" for b in period["boxes"] if b["unexpected"])
         shapes = "" if period["shapes"] == 1 else f" It had {period['shapes']} shapes, drawn together."
-        parts.append(f'<section class="shape"><h2>{heading}</h2>{decided_by}{svg(period)}<ul>{what}</ul>'
-                     f'<p class="sub">{period["requests"]:,} quotes in {seconds} seconds.{shapes}</p>'
+        parts.append(f'<section class="shape"><h3>{heading}</h3>{decided_by}{svg(period)}<ul>{what}</ul>'
+                     f'<p class="sub">{counted(period["requests"], "quote")} in {counted(seconds, "second")}.{shapes}</p>'
                      f'<details class="names"><summary>What each box is</summary><ul>{names}</ul></details></section>')
         before = period
     day = datetime.fromisoformat(run["ran"])
     return PAGE.format(day=f"{day.day} {day:%B %Y}", requests=f"{run['requests']:,}", source=escape(source),
-                       periods="".join(parts))
+                       periods="".join(parts), reports=report_page(run.get("reports")))
+
+
+def report_page(reports):
+    if not reports:
+        return ""
+    parts, before = [], None
+    for number, period in enumerate(reports["periods"], 1):
+        start, end = when(period["from"]).astimezone(), when(period["to"]).astimezone()
+        seconds = max(1, round((end - start).total_seconds()))
+        what = []
+        answered, beside = period["lanes"].get("answered"), period["lanes"].get("beside")
+        if before and answered and before["lanes"].get("answered", {}).get("recipe") != answered["recipe"]:
+            what.append(f"{recipe_name(answered).capitalize()} answers now.")
+        if beside:
+            what.append(f"{recipe_name(beside).capitalize()} runs beside {recipe_name(answered)}, on the same "
+                        f"{counted(beside['reports'], 'report')}, and its result is only compared.")
+        for lane in period["lanes"].values():
+            if lane["drawn"] < lane["reports"]:
+                what.append(f"{lane['reports'] - lane['drawn']:,} of the reports by {recipe_name(lane)} ran on another "
+                            "shape, from before the routing moved, which isn't drawn.")
+        count = answered["reports"] if answered else 0
+        parts.append(f'<section class="shape"><h3>{number}. {start:%H:%M:%S}</h3>'
+                     f'<p class="decided">{escape(period["decided"])}</p>{report_svg(period)}'
+                     f'<ul>{"".join(f"<li>{escape(one)}</li>" for one in what)}</ul>'
+                     f'<p class="sub">{counted(count, "report")} in {counted(seconds, "second")}.</p></section>')
+        before = period
+    return REPORTS.format(periods="".join(parts))
 
 
 def main():
@@ -311,9 +491,15 @@ def main():
         args.keep.write_text(json.dumps(run, indent=1) + "\n", encoding="utf-8")
         print(f"Kept {run['requests']:,} quotes in {len(run['periods'])} periods: {args.keep}")
     elif args.list:
+        print("Quotes")
         for number, period in enumerate(run["periods"], 1):
             print(f"{number:>3}  {when(period['from']).astimezone():%H:%M:%S}  {period['requests']:>6,} quotes  {words(period)}")
             print(f"     {period['decided']}")
+        if run.get("reports"):
+            print("\nAccount reports")
+            for number, period in enumerate(run["reports"]["periods"], 1):
+                print(f"{number:>3}  {when(period['from']).astimezone():%H:%M:%S}  {report_words(period)}")
+                print(f"     {period['decided']}")
     else:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(page(run, source), encoding="utf-8")
