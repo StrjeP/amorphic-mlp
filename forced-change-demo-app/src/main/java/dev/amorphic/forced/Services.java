@@ -134,12 +134,29 @@ final class Services {
     }
 
     /** Sends every service its recorded cases. */
-    List<Sent> cases() throws IOException {
+    List<Sent> cases(Cases cases) throws IOException {
         List<Sent> sent = new ArrayList<>();
         for (Service service : services.values()) {
-            sent.add(send(service, env.resolve("services").resolve(service.name()).resolve("cases.tsv")));
+            List<Cases.Case> its = cases.of(service.name());
+            List<Wrong> wrong = new ArrayList<>();
+            for (Cases.Case one : its) {
+                String was = service.answer(one.request());
+                if (!was.equals(one.answer())) {
+                    wrong.add(new Wrong(one.request(), one.answer(), was));
+                }
+            }
+            sent.add(new Sent(service.name(), service.faces(), its.size(), wrong));
         }
         return sent;
+    }
+
+    /** The days there are requests for, up to and including {@code last}, oldest first. */
+    List<LocalDate> daysTo(LocalDate last) throws IOException {
+        try (Stream<Path> found = Files.list(env.resolve("requests"))) {
+            return found.map(day -> day.getFileName().toString())
+                    .filter(day -> day.matches("\\d{4}-\\d{2}-\\d{2}"))
+                    .map(LocalDate::parse).filter(day -> !day.isAfter(last)).sorted().toList();
+        }
     }
 
     /** Each line of the file is a request's fields, then the right answer, separated by tabs. */

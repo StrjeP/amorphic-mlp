@@ -31,12 +31,17 @@ public class ForcedApplication {
     @Bean
     Patching patching(@Value("${forced.env}") Path env, @Value("${forced.records}") Path records, Services services,
             Trials trials) {
-        return new Patching(env, records, services, trials);
+        return new Patching(env, records, env.resolve("recordings"), services, trials);
     }
 
     @Bean
     Planning planning(Notices notices, Services services, Trials trials, Patching patching) {
         return new Planning(notices, services, trials, patching);
+    }
+
+    @Bean
+    Governor governor(Notices notices, Services services, Trials trials, Patching patching) {
+        return new Governor(notices, services, trials, patching);
     }
 
     @Bean

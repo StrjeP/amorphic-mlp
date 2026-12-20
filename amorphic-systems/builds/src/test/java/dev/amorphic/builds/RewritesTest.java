@@ -33,6 +33,25 @@ class RewritesTest {
     }
 
     @Test
+    void aLaterVersionPromisesNoLessUnlessTheEarlierOneIsWithdrawn() {
+        var rewrites = new Rewrites(null);
+        Address next = Address.parse("pkg:rewrite/phrasebook-upgrade@1.1");
+        Address major = Address.parse("pkg:rewrite/phrasebook-upgrade@2.0");
+        rewrites.write(rewrite);
+        for (Address later : List.of(next, major)) {
+            rewrites.write(new Rewrite(later, rewrite.from(), rewrite.to(), "rename hello to greet, politely",
+                    rewrite.made(), List.of(new Rewrite.Example("hello()", "greet(POLITELY)"))));
+        }
+
+        assertThat(rewrites.owed(address)).isEmpty();
+        assertThat(rewrites.owed(next)).isEqualTo(rewrite.examples());
+        assertThat(rewrites.owed(major)).isEmpty();
+
+        rewrites.withdraw(address, "it was rude");
+        assertThat(rewrites.owed(next)).isEmpty();
+    }
+
+    @Test
     void whatHappenedIsReadBack(@TempDir Path folder) {
         var first = new Rewrites(folder.resolve("rewrites.jsonl"));
         first.write(rewrite);

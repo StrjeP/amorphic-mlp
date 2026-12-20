@@ -38,6 +38,26 @@ class EarningTest {
     }
 
     @Test
+    void aCaseAddedLaterIsTriedAndTheLastRunOfTheCasesCounts() {
+        var log = new EvidenceLog(null);
+        Run before = run(Run.Kind.CASES, null, "Hello");
+        assertThat(log.record(before)).isTrue();
+        assertThat(log.record(before)).isFalse();
+
+        // A fourth case joins them, and this greeter gets it wrong.
+        var more = new java.util.ArrayList<>(names);
+        more.add(List.of("Dee"));
+        Run after = Run.of("abc", Run.Kind.CASES, null, more, name -> "Hello " + name.get(0),
+                name -> name.get(0).equals("Dee") ? "Hi Dee" : "Hello " + name.get(0));
+        assertThat(log.record(after)).isTrue();
+
+        var standing = gate.judge(log.of("abc"));
+        assertThat(standing.state()).isEqualTo(Gate.State.FAILED_CASES);
+        assertThat(standing.cases()).isEqualTo(4);
+        assertThat(standing.differs()).hasSize(1);
+    }
+
+    @Test
     void aDaysRequestsCountOnceAndAreReadBack(@TempDir Path folder) {
         var log = new EvidenceLog(folder.resolve("evidence.jsonl"));
         Run live = run(Run.Kind.LIVE, monday, "Hi");

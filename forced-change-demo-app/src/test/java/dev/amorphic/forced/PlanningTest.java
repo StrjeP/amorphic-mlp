@@ -23,7 +23,7 @@ class PlanningTest {
     private void start() throws IOException {
         Services services = Services.start(ENV, records.resolve("builds"));
         Trials trials = new Trials(ENV, records, services);
-        patching = new Patching(ENV, records, services, trials);
+        patching = new Patching(ENV, records, ENV.resolve("recordings"), services, trials);
         planning = new Planning(new Notices(ENV.resolve("notices"), services), services, trials, patching);
     }
 

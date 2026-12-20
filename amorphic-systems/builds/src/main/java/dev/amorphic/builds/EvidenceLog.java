@@ -15,7 +15,8 @@ import java.util.List;
 
 /**
  * Every run against a build, appended and never changed: one JSON line each, read back on start. A day's requests count
- * once: sending the same ones again shows nothing new, so a second run of one kind on one day is not recorded.
+ * once: sending the same ones again shows nothing new, so a second run of one kind on one day is not recorded. The
+ * recorded cases are run again when there are more of them.
  */
 public final class EvidenceLog {
 
@@ -43,7 +44,8 @@ public final class EvidenceLog {
     /** Records {@code run}, and says whether it counted: not if that build already has one of its kind for that day. */
     public synchronized boolean record(Run run) {
         if (held.stream().anyMatch(other -> other.build().equals(run.build()) && other.kind() == run.kind()
-                && java.util.Objects.equals(other.day(), run.day()))) {
+                && java.util.Objects.equals(other.day(), run.day())
+                && (run.kind() != Run.Kind.CASES || other.compared() >= run.compared()))) {
             return false;
         }
         if (file != null) {

@@ -68,17 +68,23 @@ def stock_count(r, today):
 DAY = {"checkout": (checkout, 120), "delivery": (delivery, 40), "gift-cards": (gift_cards, 6),
        "returns": (returns, 30), "labels": (labels, 80), "stock-count": (stock_count, 20)}
 
+# Asked for by the story: on Thursday somebody brings back what they bought on Tuesday, two days before.
+STORY = {("returns", date(2027, 3, 4)): ["02/03/2027\t2027-03-04\tallowed\n"]}
+
+
 def lines(make, how_many, r, today):
     return "".join("\t".join(make(r, today)) + "\n" for _ in range(how_many))
 
 
 if __name__ == "__main__":
-    for day in (MONDAY, MONDAY + timedelta(days=1)):
+    for day in (MONDAY + timedelta(days=n) for n in range(4)):  # Monday to Thursday
         folder = ENV / "requests" / day.isoformat()
         folder.mkdir(parents=True, exist_ok=True)
         for service, (make, how_many) in DAY.items():
             r = random.Random(service if day == MONDAY else f"{service} {day}")
-            (folder / f"{service}.tsv").write_text(lines(make, how_many, r, day))
+            made = lines(make, how_many, r, day).splitlines(keepends=True)
+            asked = STORY.get((service, day), [])
+            (folder / f"{service}.tsv").write_text("".join(asked + made[len(asked):]))
             print(f"{day} {service}: {how_many} requests")
     # gift-cards gets six a day: what it was sent over the 17 days before the notice.
     make, how_many = DAY["gift-cards"]

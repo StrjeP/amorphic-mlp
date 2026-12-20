@@ -27,7 +27,7 @@ class TrialsTest {
     private Trials start() throws IOException {
         services = Services.start(ENV, records.resolve("builds"));
         trials = new Trials(ENV, records, services);
-        patching = new Patching(ENV, records, services, trials);
+        patching = new Patching(ENV, records, ENV.resolve("recordings"), services, trials);
         return trials;
     }
 
