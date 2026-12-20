@@ -13,7 +13,7 @@ def save(name, svg):
 
 # ---------------------------------------------------------------- the series
 def series(here_at=1, name="series.svg"):
-    s = Svg(760, 420, "Four demos, each building on the others")
+    s = Svg(760, 586, "Five demos, each building on the others")
     demos = [
         ("Moving the work", "the foundation", "Shapes change safely",
          ["one address, many implementations", "shadow, canary, promote, retire", "every move proved on live traffic"],
@@ -27,6 +27,9 @@ def series(here_at=1, name="series.svg"):
         ("Making room", "", "The system sees a shortage coming",
          ["a forecast, three weeks ahead", "the data says what may happen to it", "delete, move, ask, and buy last"],
          "what it runs on changes, before it runs out", True),
+        ("Patched by Friday", "", "The system has to change by a date",
+         ["the change is written once, by an AI", "every patched build earns its place", "any change can be made again, and audited"],
+         "one change, made the same way everywhere", True),
     ]
     x, y, w, h, gap = 24, 54, 346, 156, 20
     for i, (title, status, adds, items, shape, finished) in enumerate(demos):
@@ -43,7 +46,8 @@ def series(here_at=1, name="series.svg"):
             s.sub(cx + 30, cy + 83 + j * 18, it, size=11)
         s.label(cx + 16, cy + 144, "the shape", fill=EDGE)
         s.sub(cx + 80, cy + 144, shape, size=10.5)
-    s.sub(24, 406, "After these: the full system, its tooling, and how others extend it.", size=11.5)
+    s.sub(406, 484, "After these: the full system, its tooling,", size=11.5)
+    s.sub(406, 501, "and how others extend it.", size=11.5)
     save(name, s)
 
 
@@ -433,5 +437,5 @@ def corrected():
     save("corrected.svg", s)
 
 
-series(); series(0, "series-foundation.svg"); series(2, "series-judging.svg"); series(3, "series-making-room.svg"); cover(); as_it_is(False); as_it_is(True); planned(); shadow(); publish(); fallback(); retired(); differs(); corrected()
+series(); series(0, "series-foundation.svg"); series(2, "series-judging.svg"); series(3, "series-making-room.svg"); series(4, "series-patched.svg"); cover(); as_it_is(False); as_it_is(True); planned(); shadow(); publish(); fallback(); retired(); differs(); corrected()
 print("done")

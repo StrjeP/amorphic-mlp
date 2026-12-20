@@ -1,6 +1,6 @@
 # Reshaping the Pipeline: What the Data Pipeline Demo Shows
 
-![Four demos, each building on the others](images/pipeline/series.svg)
+![Five demos, each building on the others](images/pipeline/series.svg)
 
 Amorphic systems are built to change shape safely. The first demo, [Moving the work](what-this-demo-shows.md), is the foundation: a pricing capability moves from a Python service to a Java service and then into the app that calls it, and each move is proved correct on live traffic before it serves anyone. A person designs each of those moves, and the evidence earns it. At the end, the planner finds one cheaper recipe, three steps inside a single app.
 

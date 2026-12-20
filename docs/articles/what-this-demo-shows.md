@@ -1,6 +1,6 @@
 # Moving the Work: What the Pricing Demo Shows
 
-![Four demos, each building on the others](images/pipeline/series-foundation.svg)
+![Five demos, each building on the others](images/pipeline/series-foundation.svg)
 
 Amorphic systems are built to change shape safely, and this demo shows the foundation: a pricing capability moves from a Python service to a Java service and then into the app that calls it, and each move is proved correct on live traffic before it serves anyone. Programming languages, web services and code inside the app are all ways to realise the same capability, and each is available to be reviewed, replaced or brought closer. The key is evidenced change: correctness proved in the live environment, one step at a time.
 

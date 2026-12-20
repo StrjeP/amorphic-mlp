@@ -1,6 +1,6 @@
 # Making Room: What the Capacity Demo Shows
 
-![Four demos, each building on the others](images/pipeline/series-making-room.svg)
+![Five demos, each building on the others](images/pipeline/series-making-room.svg)
 
 In the first three demos, something new arrives and has to earn its place: a Java version of a Python service, a cheaper pipeline, a better prompt. Here the change starts with a system that works, and is slowly running out of room.
 
@@ -113,7 +113,7 @@ Had you said no, the governor would have offered the same program with 200 MB, f
 
 ## What carries over, and what is new
 
-| | The other demos | Making room |
+| | The demos before it | Making room |
 |---|---|---|
 | What starts a change | Something new or cheaper is available | A measurement, followed over time |
 | What changes | Which code answers, and in what shape | What the system runs on, and where its data lives |
