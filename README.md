@@ -48,13 +48,17 @@ minutes for the tour; needs Java 21, jq and python3):
 ./pipeline-demo tour
 ```
 
-**Judging the answer: the system adds what is missing.** Being built. The steps are prompts on language models, so two
+**Judging the answer: the system adds what is missing.** The steps are prompts on language models, so two
 good answers are rarely the same text and each must be judged, and when the evidence shows the shape is unsafe the system proposes
 a new safeguard the pipeline never had, found in the catalogue or, where none exists, raised as a demand and built to
 order by a coding agent. It runs on recorded responses, so nobody spends tokens. Read
-[how the judging works](docs/articles/judging-the-answer.md). Its plan is
-[docs/agent-pipeline-demo-plan.md](docs/agent-pipeline-demo-plan.md). So far, `./agent-demo run` answers a ticket,
-`./agent-demo evals` scores the pipeline as it is, and `./agent-demo candidates` judges the new prompts, and `./agent-demo wants` shows a step the pipeline turns out to need ([README](agent-demo-env/README.md)).
+[how the judging works](docs/articles/judging-the-answer.md), follow [its guide](docs/agent-guide.md), or read
+[its plan](docs/agent-pipeline-demo-plan.md), which has one part still to build (about ten minutes for the tour; needs Java 21,
+curl and jq):
+
+```bash
+./agent-demo tour
+```
 
 **Making room: the system sees a shortage coming.** A nightly report runs on a disk that slowly fills. The system names
 the night it runs out, three weeks ahead, and makes room with the cheapest thing the data's own specification allows:
@@ -90,7 +94,7 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 
 - [What this demo shows](docs/articles/what-this-demo-shows.md): the isomorphic, polymorphic and amorphic framing, with a storyboard of every step.
 - [Reshaping the pipeline](docs/articles/reshaping-the-pipeline.md): what the data pipeline demo shows, panel by panel: the planner proposes the shape, and evidence and the teams who own the work earn it.
-- [Judging the answer](docs/articles/judging-the-answer.md): how evidence works when the steps are prompts: customers lost and gained, and when a loss is more than bad luck. The demo is still being built.
+- [Judging the answer](docs/articles/judging-the-answer.md): how evidence works when the steps are prompts: customers lost and gained, and when a loss is more than bad luck.
 - [Making room](docs/articles/making-room.md): a shortage seen three weeks ahead, and room made by what the data's owners allow, with buying last. Then the same for memory.
 - [The Governor: Letting Evidence Reshape a System](docs/articles/the-governor.md): the wider argument the demo is a first step towards.
 

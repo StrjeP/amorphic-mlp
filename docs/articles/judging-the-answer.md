@@ -13,7 +13,7 @@
 
 The first two demos ask a simple question of a new version: is its answer the same? [Moving the work](what-this-demo-shows.md) compares prices to the penny, and [Reshaping the pipeline](reshaping-the-pipeline.md) compares reports by their hash. This demo makes the same moves (try it, compare it, publish it or withdraw it) where that question no longer works.
 
-It is still being built. From the top of the repository, `./agent-demo evals` scores the pipeline and `./agent-demo candidates` judges the new versions (Java 21, curl and jq), and the [demo's own page](../../agent-demo-env/README.md) walks each story below. The shop and its customers are invented. The answers are real, recorded from open models, so running the demo calls no model and costs nothing.
+From the top of the repository, `./agent-demo evals` scores the pipeline and `./agent-demo candidates` judges the new versions (Java 21, curl and jq), and the [demo's own page](../../agent-demo-env/README.md) walks each story below. The shop and its customers are invented. The answers are real, recorded from open models, so running the demo calls no model and costs nothing.
 
 ## You have just taken charge
 
@@ -129,7 +129,7 @@ The governor plays the same part: it proposes from the evidence, a person approv
 
 ## Where it leads
 
-Still to come is a tour that tells the whole story from the start.
+`./agent-demo tour` tells the whole story from the start, in about ten minutes, and [the guide](../agent-guide.md) walks through it by hand.
 
 The plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md), and the wider argument is in [The Governor: Letting Evidence Reshape a System](the-governor.md).
 
