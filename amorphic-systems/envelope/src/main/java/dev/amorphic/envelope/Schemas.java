@@ -19,7 +19,8 @@ public final class Schemas {
             Envelope.REPLY, "schemas/reply-1.0.json",
             Envelope.CAUSATION_SCHEMA, "schemas/causation-1.0.json",
             Envelope.ERROR_SCHEMA, "schemas/error-1.0.json",
-            InstanceRef.SCHEMA, "schemas/instance-1.0.json",
+            InstanceRef.SCHEMA_1_0, "schemas/instance-1.0.json",
+            InstanceRef.SCHEMA, "schemas/instance-1.1.json",
             Quality.SCHEMA, "schemas/quality-1.0.json");
 
     private Schemas() {}

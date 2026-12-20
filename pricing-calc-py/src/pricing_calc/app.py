@@ -45,12 +45,14 @@ def health():
 
 @app.get("/meta")
 def meta():
-    """Who this service is, for the caller's handshake. The identity is the one it was declared with, passed in by
-    whoever deployed it; with none, it says so rather than make one up."""
-    identity = os.environ.get("AMORPHIC_INSTANCE", "").strip()
-    if not identity:
+    """Who this service is, for the caller's handshake (pkg:schema/instance@1.1): its address, the one it was declared
+    with, passed in by whoever deployed it, and what it realises. A plain name, as declared before instances had
+    addresses, is the address pkg:instance/<name>. With none, it says so rather than make one up."""
+    declared = os.environ.get("AMORPHIC_INSTANCE", "").strip()
+    if not declared:
         return JSONResponse(
             status_code=503,
-            content={"error": "no identity was declared for this instance (AMORPHIC_INSTANCE is not set)"},
+            content={"error": "no address was declared for this instance (AMORPHIC_INSTANCE is not set)"},
         )
-    return {"identity": identity, "realises": REALISES, "host": None}
+    address = declared if declared.startswith("pkg:") else f"pkg:instance/{declared}"
+    return {"address": address, "realises": REALISES}

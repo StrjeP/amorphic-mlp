@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.AddressException;
+import dev.amorphic.addressing.Instance;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -18,13 +19,20 @@ import java.util.Set;
 
 /**
  * The declared instances (instances.yaml), the inventory's half of the catalogue (spec 03, section 5). The system
- * allocates an identity when it declares an instance, ahead of it appearing: each entry is an identity, the address
- * it realises, and its handle (how it is reached now). Two instances can share a handle at different times.
+ * allocates an identity when it declares an instance, ahead of it appearing: each entry is an instance's address
+ * ({@code address: pkg:instance/<name>}, or {@code identity:} with a plain name, as written before), the address it
+ * realises, and its handle (how it is reached now). Two instances can share a handle at different times.
  */
 public record Instances(List<Declared> declared) {
 
     /** One declared instance. {@code handle} is a binding URL, or null for one that isn't reached remotely. */
-    public record Declared(String identity, Address realises, String handle) {}
+    public record Declared(String identity, Address realises, String handle) {
+
+        /** {@code pkg:instance/<name>}, however it was declared. */
+        public Address address() {
+            return Instance.name(identity);
+        }
+    }
 
     public Instances {
         declared = List.copyOf(declared);
@@ -46,11 +54,21 @@ public record Instances(List<Declared> declared) {
         List<Declared> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (JsonNode n : root.path("instances")) {
-            String identity = n.path("identity").asText("");
-            if (identity.isBlank()) {
-                throw new IllegalArgumentException("instances " + path + ": every instance needs an identity");
+            if (n.has("address") && n.has("identity")) {
+                throw new IllegalArgumentException("instances " + path + ": " + n.get("address").asText()
+                        + " says both address and identity; say address alone");
             }
-            if (!seen.add(identity)) {
+            String identity = (n.has("address") ? n.path("address") : n.path("identity")).asText("");
+            if (identity.isBlank()) {
+                throw new IllegalArgumentException("instances " + path + ": every instance needs an address");
+            }
+            Address name;
+            try {
+                name = Instance.name(identity);
+            } catch (AddressException e) {
+                throw new IllegalArgumentException("instances " + path + ": " + e.getMessage(), e);
+            }
+            if (!seen.add(name.toString())) {
                 throw new IllegalArgumentException("instances " + path + ": " + identity + " is declared twice");
             }
             Address realises;
@@ -66,8 +84,10 @@ public record Instances(List<Declared> declared) {
         return new Instances(out);
     }
 
+    /** The instance declared with this name, written either way. */
     public Optional<Declared> identity(String identity) {
-        return declared.stream().filter(d -> d.identity().equals(identity)).findFirst();
+        Address name = Instance.name(identity);
+        return declared.stream().filter(d -> d.address().equals(name)).findFirst();
     }
 
     /** What is declared to realise {@code address} at {@code handle}, if anything. */

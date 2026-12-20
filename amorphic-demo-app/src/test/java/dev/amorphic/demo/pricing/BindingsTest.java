@@ -98,7 +98,7 @@ class BindingsTest {
                 StageAddressTablesTest.SELF, lingering))
                 .isInstanceOf(AddressTableException.class)
                 .hasMessage("routed to pkg:amorphic/pricing-calc@1.1?lang=java, but http://java-pricing:8080 is "
-                        + "java-pricing-v1.0, which realises pkg:amorphic/pricing-calc@1.0?lang=java");
+                        + "pkg:instance/java-pricing-v1.0, which realises pkg:amorphic/pricing-calc@1.0?lang=java");
     }
 
     @Test
@@ -113,13 +113,13 @@ class BindingsTest {
     void aConfirmedRoleCarriesItsInstanceAndALocalRoleIsAPartOfTheApp() {
         Bound remote = Bindings.bind(JAVA_11, JAVA_URL, LOOKUPS, StageAddressTablesTest.INSTANCES,
                 StageAddressTablesTest.SELF, StageAddressTablesTest.DECLARED_META);
-        assertThat(remote.instance().identity()).isEqualTo("java-pricing-v1.1");
+        assertThat(remote.instance().identity()).isEqualTo("pkg:instance/java-pricing-v1.1");
         assertThat(remote.handle()).isEqualTo("http://java-pricing:8080");
 
         Address core = Address.parse("pkg:amorphic/pricing-calc@" + PricingCalcCore.VERSION + "?lang=java");
         Bound local = Bindings.bind(core, LOCAL, LOOKUPS, StageAddressTablesTest.INSTANCES, StageAddressTablesTest.SELF,
                 (url, routed) -> { throw new AssertionError("a local role is not asked"); });
-        assertThat(local.instance()).isEqualTo(new dev.amorphic.envelope.InstanceRef("demo-app-dev/pricing-calc", core, "demo-app-dev"));
+        assertThat(local.instance()).isEqualTo(new dev.amorphic.envelope.InstanceRef("pkg:instance/pricing-calc-" + PricingCalcCore.VERSION + "?host=demo-app-dev", core, "demo-app-dev"));
         assertThat(local.handle()).isNull();
     }
 }

@@ -30,7 +30,7 @@ class StageAddressTablesTest {
     static final Catalogue CATALOGUE = Catalogue.load(Path.of("../amorphic-demo-env/catalogue.yaml"));
     static final Lookups LOOKUPS = Lookups.over(Tooling.CATALOGUE_ADDRESS, "test", CATALOGUE);
     static final Instances INSTANCES = Instances.load(Path.of("../amorphic-demo-env/instances.yaml"));
-    static final Instance SELF = Instance.deployed(Address.parse("pkg:amorphic/demo-app@0.1?lang=java"), "demo-app-dev", null);
+    static final Instance SELF = Instance.deployed(Address.parse("pkg:amorphic/demo-app@0.1?lang=java"), "pkg:instance/demo-app-dev", null);
 
     /** Stands in for each service's /meta: it answers as the instance declared for that handle and address. */
     static final MetaReader DECLARED_META = (url, routed) -> INSTANCES.at(url, routed)

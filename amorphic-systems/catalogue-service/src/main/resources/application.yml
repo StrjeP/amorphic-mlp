@@ -11,7 +11,7 @@ amorphic:
     # Who may append changes (POST /changes, spec 05 section 42), comma-separated. None by default: the store is
     # edited by hand. Docker: AMORPHIC_CATALOGUE_WRITERS=governor, so an approved publication can be written.
     writers: ""
-  # The identity this instance was declared with (instances.yaml). Docker: AMORPHIC_INSTANCE.
+  # The address this instance was declared with (instances.yaml), pkg:instance/<name>. Docker: AMORPHIC_INSTANCE.
   instance: ""
 spring:
   main:

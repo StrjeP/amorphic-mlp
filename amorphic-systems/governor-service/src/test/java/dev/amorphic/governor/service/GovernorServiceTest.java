@@ -23,7 +23,7 @@ class GovernorServiceTest {
     @Test
     void saysWhoItIsOnMeta() throws Exception {
         mvc.perform(get("/meta")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.identity").value("governor-test"))
+                .andExpect(jsonPath("$.address").value("pkg:instance/governor-test"))
                 .andExpect(jsonPath("$.realises").value("pkg:amorphic/governor@0.1?lang=java"));
     }
 

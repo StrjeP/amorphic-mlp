@@ -69,7 +69,7 @@ This is how causation links to the topology: the record names the envelope, so n
 
 **Declared before they appear.** Following spec 01 (identity is assigned by whoever deploys a thing), the system allocates an identity when it declares an instance, not when the instance turns up. A declaration says:
 
-- `identity`, stamped on for life;
+- `address`, stamped on for life: `pkg:instance/<name>` (spec 01, section 8; `identity:` with a plain name, as declared before, is still read);
 - `realises`, the logical address it is an instance of;
 - `handle`, how it is reached now (a binding URL).
 
@@ -77,15 +77,17 @@ Two instances can share a handle at different times, for example two versions de
 
 **Appearing undeclared.** A catalogue may accept things that appear first and register after, or it may not (`accept-undeclared`). Where it does, the instance is recorded as undeclared, with whatever it reported about itself. Where it doesn't, the routing that needs it is refused. Either way, a URL is never used as an identity: a URL is a location, not an identity.
 
-**An in-process part** is a part of its host instance (spec 01): the host's identity plus the part's name.
+**An in-process part** is a part of its host instance (spec 01): `pkg:instance/<part>?host=<host's name>`, the part's name carrying its version. Parts go one level deep.
 
-**Text form.** An instance is written as a small JSON object, not a new address syntax:
+**Text form.** An instance is written as a small JSON object holding two addresses, its own and the one it realises:
 
 ```json
-{ "identity": "java-pricing-2.1", "realises": "pkg:amorphic/pricing-calc@2.1?lang=java", "host": null }
+{ "address": "pkg:instance/java-pricing-2.1", "realises": "pkg:amorphic/pricing-calc@2.1?lang=java" }
 ```
 
-`realises` is a canonical address; `host` is the host's identity. The same object is the body of the `instance` aspect (section 6), under `pkg:schema/instance@1.0`.
+A part's host is in its address. The same object is the body of the `instance` aspect (section 6), under `pkg:schema/instance@1.1`, and what `GET /meta` answers.
+
+**Read both ways** (20 December 2026). Before instances had addresses the object was `{ "identity", "realises", "host" }` under `pkg:schema/instance@1.0`, with `host` the host's identity and a part named `<host>/<part>`. It is still read, as the same instance: `java-pricing-2.1` is `pkg:instance/java-pricing-2.1`. Nothing recorded is rewritten, and a topology read back keeps the address it was recorded with, which its call records name, even though its content is now read into the newer form.
 
 ## 6. The handshake
 

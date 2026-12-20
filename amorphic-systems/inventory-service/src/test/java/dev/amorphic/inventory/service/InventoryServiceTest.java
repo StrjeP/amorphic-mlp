@@ -22,7 +22,7 @@ class InventoryServiceTest {
     @Test
     void saysWhoItIsOnMeta() throws Exception {
         mvc.perform(get("/meta")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.identity").value("inventory-test"))
+                .andExpect(jsonPath("$.address").value("pkg:instance/inventory-test"))
                 .andExpect(jsonPath("$.realises").value("pkg:amorphic/inventory@0.1?lang=java"));
     }
 

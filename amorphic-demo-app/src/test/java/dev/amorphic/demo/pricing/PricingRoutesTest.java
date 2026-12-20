@@ -199,8 +199,8 @@ class PricingRoutesTest {
         assertThat(all).hasSize(1);
         var t = all.get(0);
         assertThat(t.caller()).isEqualTo(APP);
-        assertThat(t.roles()).extracting(r -> r.step() + " " + r.role() + " " + r.instance().identity() + " " + r.handle())
-                .containsExactly("convert serve py-1 py", "convert shadow java-1 java");
+        assertThat(t.roles()).extracting(r -> r.step() + " " + r.role() + " " + r.instance().address() + " " + r.handle())
+                .containsExactly("convert serve pkg:instance/py-1 py", "convert shadow pkg:instance/java-1 java");
         assertThat(t.roles().get(0).requested()).isEqualTo(Address.parse("pkg:amorphic/pricing-calc"));
         var calls = log.calls(t.address());
         assertThat(calls).hasSize(4); // each quote's outcome request and its one convert call
@@ -210,7 +210,7 @@ class PricingRoutesTest {
 
         // Evidence counts the comparison under the instances compared, and names the topology.
         assertThat(comparisons().get(0)).containsEntry("topology", t.address().toString()).containsEntry("total", 2L)
-                .containsEntry("instances", Map.of("served", "py-1", "shadow", "java-1"));
+                .containsEntry("instances", Map.of("served", "pkg:instance/py-1", "shadow", "pkg:instance/java-1"));
         @SuppressWarnings("unchecked")
         Map<String, Object> last = (Map<String, Object>) comparisons().get(0).get("lastMismatch");
         assertThat(last).containsEntry("topology", t.address().toString());
@@ -230,7 +230,7 @@ class PricingRoutesTest {
 
         var all = log.topologies(Address.parse("pkg:topology/quote"));
         assertThat(all).hasSize(2);
-        assertThat(all.get(1).roles().get(1).instance().identity()).as("who actually answered").isEqualTo("java-old");
+        assertThat(all.get(1).roles().get(1).instance().address().toString()).as("who actually answered").isEqualTo("pkg:instance/java-old");
         assertThat(comparisons()).hasSize(2);
     }
 
@@ -242,7 +242,7 @@ class PricingRoutesTest {
                 : CHECKED.apply(address, binding);
         quote(outcomes(SHADOWED, failing, 0.5), "r1", "1.00");
         var t = log.topologies(Address.parse("pkg:topology/quote")).get(0);
-        assertThat(t.roles().get(1).instance().identity()).isEqualTo("java-1");
+        assertThat(t.roles().get(1).instance().address().toString()).isEqualTo("pkg:instance/java-1");
     }
 
     // The account report: load the positions, convert each, add them up.
@@ -272,9 +272,9 @@ class PricingRoutesTest {
         assertThat(last.get("shadow").toString()).contains("2416.23");
 
         var t = log.topologies(Address.parse("pkg:topology/account-value")).get(0);
-        assertThat(t.roles()).extracting(r -> r.step() + " " + r.role() + " " + r.instance().identity())
-                .containsExactly("positions serve demo-app-dev/positions", "convert serve py-1",
-                        "convert shadow java-1", "total serve demo-app-dev/sum");
+        assertThat(t.roles()).extracting(r -> r.step() + " " + r.role() + " " + r.instance().address())
+                .containsExactly("positions serve pkg:instance/positions-1.0?host=demo-app-dev", "convert serve pkg:instance/py-1",
+                        "convert shadow pkg:instance/java-1", "total serve pkg:instance/sum-1.0?host=demo-app-dev");
     }
 
     @Test

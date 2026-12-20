@@ -3,7 +3,7 @@ package dev.amorphic.inventory;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 
-/** Asks {@code GET {url}/meta} who answers there: its identity and the address it realises. */
+/** Asks {@code GET {url}/meta} who answers there: its address (or, as written before, its identity) and what it realises. */
 public final class HttpMetaProbe implements Sources.Meta {
 
     @Override
@@ -20,10 +20,10 @@ public final class HttpMetaProbe implements Sources.Meta {
         }
         try {
             JsonNode meta = Json.MAPPER.readTree(r.body());
-            String identity = meta.path("identity").asText(null);
+            String identity = (meta.hasNonNull("address") ? meta.path("address") : meta.path("identity")).asText(null);
             String realises = meta.path("realises").asText(null);
             if (identity == null || realises == null) {
-                return MetaCheck.noAnswer(target + " didn't say both its identity and what it realises");
+                return MetaCheck.noAnswer(target + " didn't say both its address and what it realises");
             }
             return MetaCheck.answered(identity, realises);
         } catch (Exception e) {

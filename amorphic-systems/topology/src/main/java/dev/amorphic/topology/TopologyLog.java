@@ -133,7 +133,10 @@ public final class TopologyLog {
                 JsonNode node = JSON.readTree(line);
                 if (node.has("topology")) {
                     Topology t = Topology.read(node.get("topology"));
-                    topologies.putIfAbsent(t.address(), t);
+                    // A shape keeps the address it was recorded with, which its calls name. Worked out again, it
+                    // could differ: a record made before instances had addresses is read into the newer form.
+                    JsonNode recorded = node.get("topology").get("address");
+                    topologies.putIfAbsent(recorded == null ? t.address() : Address.parse(recorded.asText()), t);
                 } else if (node.has("call")) {
                     JsonNode c = node.get("call");
                     List<String> causedBy = new ArrayList<>();

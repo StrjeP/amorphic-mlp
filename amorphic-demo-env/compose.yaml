@@ -32,7 +32,7 @@ services:
       AMORPHIC_ACCOUNTS: /env/accounts.yaml
       # What the planner can be asked to plan for (./demo plan <name>), read on every request.
       AMORPHIC_PROBLEMS: /env/problems.yaml
-      AMORPHIC_INSTANCE: demo-app-${APP_VARIANT:-remote}
+      AMORPHIC_INSTANCE: pkg:instance/demo-app-${APP_VARIANT:-remote}
       # Every call's topology is appended here, and read back when the app restarts.
       AMORPHIC_TOPOLOGY: /records/topology.jsonl
       # The record of decisions: every approval and every table applied by hand, with its evidence.
@@ -57,16 +57,16 @@ services:
     build: ../pricing-calc-py
     ports: ["8000:8000"]
     environment:
-      # Its identity as declared in instances.yaml. It reports it, with what it realises, on GET /meta.
-      AMORPHIC_INSTANCE: py-pricing-v1.0
+      # Its address as declared in instances.yaml. It reports it, with what it realises, on GET /meta.
+      AMORPHIC_INSTANCE: pkg:instance/py-pricing-v1.0
 
   java-pricing:
     # Built by ./demo: the core from the git tag pricing-calc-java/<version>, the service shell from HEAD.
     image: amorphic/pricing-calc-java:${JAVA_VERSION:-v1.1}
     ports: ["8090:8080"]
     environment:
-      # Its identity as declared in instances.yaml: one per version deployed behind this URL.
-      AMORPHIC_INSTANCE: java-pricing-${JAVA_VERSION:-v1.1}
+      # Its address as declared in instances.yaml: one per version deployed behind this URL.
+      AMORPHIC_INSTANCE: pkg:instance/java-pricing-${JAVA_VERSION:-v1.1}
 
   inventory:
     image: amorphic/inventory-service:0.1
@@ -76,8 +76,8 @@ services:
     ports: ["8100:8080"]
     environment:
       AMORPHIC_APP_URL: http://app:8080
-      # Its identity as declared in instances.yaml. It reports it on GET /meta.
-      AMORPHIC_INSTANCE: inventory-v0.1
+      # Its address as declared in instances.yaml. It reports it on GET /meta.
+      AMORPHIC_INSTANCE: pkg:instance/inventory-v0.1
 
   governor:
     image: amorphic/governor-service:0.1
@@ -88,7 +88,7 @@ services:
     environment:
       AMORPHIC_APP_URL: http://app:8080
       AMORPHIC_GOVERNOR_RULES: /env/governor-rules.yaml
-      AMORPHIC_INSTANCE: governor-v0.1
+      AMORPHIC_INSTANCE: pkg:instance/governor-v0.1
       # Approvals made here go in the app's record of decisions.
       AMORPHIC_DECISIONS: /records/decisions.jsonl
     volumes:
@@ -106,7 +106,7 @@ services:
       # (spec 05), and it takes changes from the governor: an approved publication.
       AMORPHIC_CATALOGUE_STORE: /records/catalogue.yaml
       AMORPHIC_CATALOGUE_WRITERS: governor
-      # Its identity as declared in instances.yaml. It reports it on GET /meta.
-      AMORPHIC_INSTANCE: catalogue-v0.1
+      # Its address as declared in instances.yaml. It reports it on GET /meta.
+      AMORPHIC_INSTANCE: pkg:instance/catalogue-v0.1
     volumes:
       - ./.run/records:/records

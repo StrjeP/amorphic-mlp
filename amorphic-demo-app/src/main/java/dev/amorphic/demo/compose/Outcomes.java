@@ -138,6 +138,6 @@ public class Outcomes {
     }
 
     private static String identity(InstanceRef i) {
-        return i == null ? null : i.identity();
+        return i == null ? null : i.address().toString();
     }
 }

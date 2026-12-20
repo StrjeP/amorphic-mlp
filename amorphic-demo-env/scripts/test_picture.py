@@ -158,6 +158,14 @@ class PictureTest(unittest.TestCase):
         self.assertEqual([2], [b["unexpected"] for b in java], "one box for what answered, with the surprises counted")
         self.assertIn("not the version asked for, 2 quotes", picture.words(shadow))
 
+    def test_an_instance_is_read_whichever_way_it_was_written(self):
+        written_before = role("greet", "serve", NEW, "app-2/greeter-1.1", binding="local")
+        written_now = dict(written_before, instance={"address": "pkg:instance/greeter-1.1?host=app-2", "realises": NEW})
+
+        topology = {"roles": [written_before]}
+        self.assertEqual("app-2/greeter-1.1", picture.boxes(topology)[0][0]["identity"])
+        self.assertEqual("pkg:instance/greeter-1.1?host=app-2", picture.boxes({"roles": [written_now]})[0][0]["identity"])
+
     def test_a_kept_copy_draws_the_same_page(self):
         records = self.records.write()
         kept = Path(self.tmp.name) / "kept.json"

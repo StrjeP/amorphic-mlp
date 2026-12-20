@@ -199,7 +199,7 @@ Step 4a is up. Running: app java-pricing
 GATE PASS
 ```
 
-The evidence's `instances` tell the two apart: `java-pricing-v1.1` (the service) and `demo-app-foldin/pricing-calc` (the module inside the app). At 4b, `./demo gate 100` passed with 163 canary calls compared at 10%; at 4c, 1200 of 1200 (captured 2026-12-08).
+The evidence's `instances` tell the two apart: `pkg:instance/java-pricing-v1.1` (the service) and `pkg:instance/pricing-calc-1.1?host=demo-app-foldin` (the module inside the app; before 20 December 2026 they were written `java-pricing-v1.1` and `demo-app-foldin/pricing-calc`). At 4b, `./demo gate 100` passed with 163 canary calls compared at 10%; at 4c, 1200 of 1200 (captured 2026-12-08).
 
 ### Step 4: the service is retired
 
@@ -833,6 +833,8 @@ Every call in a plan is caused by the outcome request, and the whole plan runs o
 
 ### Captured run (2026-11-24)
 
+Captured before instances had addresses (20 December 2026). The topology below names them `{identity}` as they were then; today ask for `.instance.address`, which gives `pkg:instance/py-pricing-v1.0`, and for a part inside the app `pkg:instance/positions-1.0?host=demo-app-remote`.
+
 Step 1. The customer gets Python's conversions; the cash needs none:
 
 ```console
@@ -896,14 +898,14 @@ At step 4 the same report says 2216.22, with every conversion made inside the ap
 
 Every call records **exactly what it ran on**: its topology (spec 03). A topology lists each step's roles with the instance that actually answered, plus the caller (the app). Its identity is a hash of that content, and it has an address like everything else, named after the outcome it served: `pkg:topology/quote?hash=…` or `pkg:topology/account-value?hash=…` (see [Outcomes and the account report](#outcomes-and-the-account-report)). Calls that ran on the same shape share one topology, whatever the table generation. The records are appended to `.run/records/topology.jsonl`, so they survive an app restart; `./demo down` removes them.
 
-**Instances are declared first**, in `instances.yaml`: each one's identity (like a car's VIN), what it realises, and its handle. `./demo` passes each service its identity, and each service reports itself on `GET /meta`, taking what it realises from its own code. When a table is applied, the app asks every remote role who it is, and refuses the table if the answer isn't what the table routes to. Java's replies also say who answered, on every call, so a container swapped between calls shows up as a new topology.
+**Instances are declared first**, in `instances.yaml`: each one's address (`pkg:instance/<name>`, like a car's VIN), what it realises, and its handle. `./demo` passes each service its address, and each service reports itself on `GET /meta`, taking what it realises from its own code. When a table is applied, the app asks every remote role who it is, and refuses the table if the answer isn't what the table routes to. Java's replies also say who answered, on every call, so a container swapped between calls shows up as a new topology.
 
 - `GET /topology?address=<topology address>`: one topology. With `pkg:topology/quote`, every topology recorded for quotes.
 - `GET /topology/calls?address=<topology address>`: the calls that ran on it (envelope id, what caused it, generation, time).
 
 ### Captured run (2026-11-24)
 
-This run was captured in slice 3, before the composer, when topologies were named after the capability (`pkg:topology/pricing-calc`) and roles had no step.
+This run was captured in slice 3, before the composer, when topologies were named after the capability (`pkg:topology/pricing-calc`) and roles had no step. It was also before instances had addresses (20 December 2026): an instance was written `{identity, realises, host}`, so `.instance.identity` read its plain name. Today it is `{address, realises}`: ask for `.instance.address`.
 
 Step 1. The mismatch's topology names who was compared, by identity, not by URL:
 
@@ -953,7 +955,7 @@ After Java 1.1 was back and the app restarted, both topologies still resolved. T
         "shadowError": null,
         "topology": "pkg:topology/quote?hash=918f785a…"
       },
-      "instances": { "served": "py-pricing-v1.0", "shadow": "java-pricing-v1.0" },
+      "instances": { "served": "pkg:instance/py-pricing-v1.0", "shadow": "pkg:instance/java-pricing-v1.0" },
       "topology": "pkg:topology/quote?hash=918f785a…"
     }
   ],

@@ -60,7 +60,7 @@ Every recorded role already has both, and the physical one says which logical on
 
 ### Parked: one way to name things
 
-**Decided by the user, 20 December 2026:** the destination is that every physical thing is named by an address everywhere, in place of the plain name. **It waits, to be looked at again in the week of 21 December 2026.** The pictures go first, knowing that some of this work will be done again.
+**Decided by the user, 20 December 2026:** the destination is that every physical thing is named by an address everywhere, in place of the plain name. **It waits, to be looked at again in the week of 21 December 2026.** (Taken up on 20 December 2026: [instance-addresses-plan.md](instance-addresses-plan.md).) The pictures go first, knowing that some of this work will be done again.
 
 | | Today | As an address |
 |---|---|---|
