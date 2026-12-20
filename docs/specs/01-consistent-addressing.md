@@ -113,6 +113,17 @@ The notes go further (semver with snapshots, Scala's short versions, git hashes)
 
 This keeps "it is a" apart from "it is the". A host is itself a manifestation, so the demo app gets an address too.
 
+**How an instance address is written** (decided 20 December 2026). An instance is named by an address of its own kind, so the same code reads both, and a search of the catalogue never finds a running thing by mistake: a catalogue refuses an entry of that kind.
+
+| | Address |
+|---|---|
+| A service | `pkg:instance/java-pricing-v1.1` |
+| A part inside a host | `pkg:instance/pricing-calc-1.1?host=demo-app-foldin` |
+
+- An instance address has a name and nothing else, except `host` for a part. It has no version: what it realises has that, and a part's name carries its version so that two versions inside one host are two parts.
+- **Parts go one level deep, for now.** A host has no host, so a part inside a part is refused, with a message that says so, until a real case needs one.
+- **Names written before are still read.** A plain `java-pricing-v1.1` is `pkg:instance/java-pricing-v1.1`, and `demo-app-foldin/pricing-calc` is `pkg:instance/pricing-calc?host=demo-app-foldin`. Nothing already recorded is rewritten: it is read both ways.
+
 **Note for later: a host may be a pool.** `host` could point to a logical thing, such as a DNS name fronting a load balancer, rather than one instance at an IP and port. Pass 1 points to one instance (section 10).
 
 **An example.** "Ford Focus 2021, petrol, 1.4L SLI" says what a car is: it is logical, and lives in the catalogue. The car registered AB12 CDE is an instance of it: it lives in the inventory, and points back to that description.

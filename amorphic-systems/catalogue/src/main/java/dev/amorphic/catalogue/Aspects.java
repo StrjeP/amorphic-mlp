@@ -75,6 +75,10 @@ public final class Aspects {
         /** The sort of entry {@code address} names; an address that can't be an entry (a range) fails. */
         public static Sort of(Address address) {
             String kind = address.kind();
+            if (dev.amorphic.addressing.Instance.KIND.equals(kind)) {
+                throw new IllegalArgumentException(address + " names a running instance, which the inventory finds;"
+                        + " a catalogue holds what it realises");
+            }
             if ("catalogue".equals(kind) || "location".equals(kind) || "dataset".equals(kind)) {
                 if (address.version().isPresent() || address.range().isPresent() || !address.qualifiers().isEmpty()) {
                     throw new IllegalArgumentException("a " + kind + " entry is a name: pkg:" + kind + "/<name>; got "

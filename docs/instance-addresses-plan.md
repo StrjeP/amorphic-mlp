@@ -1,0 +1,55 @@
+# Instance addresses
+
+**Status: slice 1 built, 20 December 2026.** The destination was decided on 20 December 2026 and parked for a week ([topology-picture-plan.md](topology-picture-plan.md), "Parked: one way to name things"). The user took it up again the same evening.
+
+## Intention
+
+Every physical thing is named by an address, everywhere, in place of the plain name it has today. Then a logical thing (what the catalogue says exists) and a physical thing (what is running) are written the same way, read by the same code, and can be told apart by their kind.
+
+| | Today | As an address |
+|---|---|---|
+| A service | `java-pricing-v1.1` | `pkg:instance/java-pricing-v1.1` |
+| A part inside the app | `demo-app-foldin/pricing-calc` | `pkg:instance/pricing-calc-1.1?host=demo-app-foldin` |
+| The app | `demo-app-foldin` | `pkg:instance/demo-app-foldin` |
+
+## Decided
+
+Decided by the user, 20 December 2026:
+
+1. **Old records are read both ways.** Nothing already recorded is rewritten, which matters most for the agent demo's records and their history of approvals. Readers take a plain name and an address and treat them as the same thing. A plain `java-pricing-v1.1` is read as `pkg:instance/java-pricing-v1.1`, and an old part `demo-app-foldin/pricing-calc` as `pkg:instance/pricing-calc?host=demo-app-foldin`. A shape recorded before keeps the hash it was recorded with: it is never worked out again.
+2. **One level of parts, for now.** A host must be an instance with no host. A part inside a part is refused, with a message that says so, until a real case needs one.
+3. **The framework and the pricing demo first.** The Python pricing service changes with them. The agent demo's prompt instances follow as a slice of their own, and their recordings keep their file names.
+
+And from the parked notes:
+
+- **No change to what an address may contain.** `instance` is a kind of its own (`pkg:instance/...`), so a lookup in the catalogue never finds a running thing by mistake. The catalogue refuses an entry of that kind.
+- **A part's name gains its version** (`pricing-calc-1.1`), so two versions of a part inside the same app are two names.
+- **The app gets a catalogue entry** (`pkg:amorphic/demo-app@0.1?lang=java`), so everything an instance realises is catalogued.
+- **What travels changes,** so the wire form is a new version, `pkg:schema/instance@1.1`: `{ "address", "realises" }`, the host being in the address. Readers still take 1.0.
+
+## Suggested
+
+1. **One place that reads both forms:** `Instance.name(text)` in `:addressing`, and `InstanceRef.read` for the wire. Everything else asks them, so "both ways" is written once.
+2. **`instances.yaml` says `address:`** in place of `identity:`, and `AMORPHIC_INSTANCE` carries the address. The reader still takes `identity:`.
+3. **The handshake's messages name addresses,** for example "routed to `pricing-calc@1.1`, but `http://java-pricing:8080` is `pkg:instance/java-pricing-v1.0`".
+
+## Slices
+
+| | What | Done when |
+|---|---|---|
+| 1 | **Addressing.** `Instance.address()` and `Instance.name(text)` (both forms), the one-level rule, `Instance.partName` (a part's name with its version, used by the demos in their own slices). The catalogue refuses `pkg:instance/`. Spec 01 | Framework tests (a greeter) read old and new names as the same instance |
+| 2 | **What travels and what is recorded.** `pkg:schema/instance@1.1`, `/meta`, the handshake, `Instances`, `MetaCheck`, topologies and call records. Specs 02 and 03 | A recorded shape names addresses; an old `topology.jsonl` still reads |
+| 3 | **The pricing demo.** `instances.yaml`, `compose.yaml`, the Python service, the app's parts and its catalogue entry, `picture.py`, and the guides with output captured again | The tour runs, and `./demo picture` draws both the kept tour and a new run |
+| 4 | **The agent demo.** Its prompt instances as addresses, its records read both ways, its recordings keeping their file names | Its tests pass and its existing records still read |
+
+## Out of scope
+
+- Rewriting any record already made.
+- Parts inside parts.
+- The pipeline, capacity and forced change demos, which name no instances this way.
+
+## Progress
+
+| Slice | State |
+|---|---|
+| 1 | Built 20 December 2026. `Instance.address()` names an instance `pkg:instance/<name>`, a part `pkg:instance/<part>?host=<host's name>` (a part given a plain name and its host beside it gets the host in its address). `Instance.name(text)` reads either form into the address, and `Instance.same` compares two names written either way. An instance is checked when it is made: its identity must read as a name, a part's host has no host, and an identity that names a host must name the one it runs in. `Instance.partName(realises)` gives `greeter-1.0.1`. The catalogue refuses an entry of kind `instance` (`Aspects.Sort.of`). Nothing records or sends addresses yet, so no demo's output changes; the whole build passes, so every demo's names already read. Tests: `InstanceTest` (a greeter at a front desk), `CatalogueInstanceTest`. Spec 01, section 8. |
