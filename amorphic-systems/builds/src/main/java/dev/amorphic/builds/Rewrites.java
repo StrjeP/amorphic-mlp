@@ -11,15 +11,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The rewrites there have been, and what has become of each: written, proved, used, withdrawn. An append-only log of JSON
- * lines, read back on start. A rewrite may be used only once it is proved, and never once withdrawn. Using one costs no
- * tokens, and each use is recorded so the saving can be counted.
+ * The rewrites there have been, and what has become of each: written, proved, approved, used, withdrawn. An append-only
+ * log of JSON lines, read back on start. A rewrite may be used only once it is proved and a person has then approved it
+ * by name, and never once withdrawn. An approval is for that version alone. Using one costs no tokens, and each use is
+ * recorded so the saving can be counted.
  */
 public final class Rewrites {
 
@@ -28,6 +30,8 @@ public final class Rewrites {
         WRITTEN,
         /** Its examples hold, and a second run finds nothing to do. */
         PROVED,
+        /** Proved, and a named person has said it may be used. */
+        APPROVED,
         /** Put out of use; the reason is kept. */
         WITHDRAWN
     }
@@ -36,8 +40,17 @@ public final class Rewrites {
     public record Use(String service, String build) {
     }
 
-    /** Where a rewrite stands. {@code changed} and {@code left} count the proof's examples; zero before it. */
-    public record Standing(Rewrite rewrite, State state, int changed, int left, List<Use> uses, String reason) {
+    /** Who said a rewrite may be used, and on what day. */
+    public record Approval(String by, LocalDate on) {
+    }
+
+    /**
+     * Where a rewrite stands. {@code changed} and {@code left} count the proof's examples; zero before it.
+     *
+     * @param approval kept after a withdrawal; null when nobody approved it
+     */
+    public record Standing(Rewrite rewrite, State state, int changed, int left, Approval approval, List<Use> uses,
+            String reason) {
     }
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -82,9 +95,19 @@ public final class Rewrites {
                 .put("changed", changed).put("left", left));
     }
 
-    /** Records a use. Refused unless the rewrite is proved. */
-    public synchronized Standing use(Address address, String service, String build) {
+    /** A person says this version may be used. Refused unless it is proved, so nobody is asked before there is a proof. */
+    public synchronized Standing approve(Address address, String by, LocalDate on) {
+        if (by == null || by.isBlank()) {
+            throw new IllegalArgumentException("An approval needs the name of whoever gives it");
+        }
         usable(address, State.PROVED);
+        return append(JSON.createObjectNode().put("event", "approved").put("address", address.toString())
+                .put("by", by.strip()).put("on", on.toString()));
+    }
+
+    /** Records a use. Refused unless the rewrite is approved. */
+    public synchronized Standing use(Address address, String service, String build) {
+        usable(address, State.APPROVED);
         return append(JSON.createObjectNode().put("event", "used").put("address", address.toString())
                 .put("service", service).put("build", build));
     }
@@ -161,23 +184,29 @@ public final class Rewrites {
                 held.put(address, new Standing(new Rewrite(address, Address.parse(line.get("from").asText()),
                         Address.parse(line.get("to").asText()), line.get("text").asText(),
                         new Rewrite.Made(line.get("by").asText(), line.get("in").asInt(), line.get("out").asInt()),
-                        examples), State.WRITTEN, 0, 0, List.of(), null));
+                        examples), State.WRITTEN, 0, 0, null, List.of(), null));
             }
             case "proved" -> {
                 Standing was = held.get(address);
                 held.put(address, new Standing(was.rewrite(), State.PROVED, line.get("changed").asInt(),
-                        line.get("left").asInt(), was.uses(), null));
+                        line.get("left").asInt(), null, was.uses(), null));
+            }
+            case "approved" -> {
+                Standing was = held.get(address);
+                held.put(address, new Standing(was.rewrite(), State.APPROVED, was.changed(), was.left(),
+                        new Approval(line.get("by").asText(), LocalDate.parse(line.get("on").asText())), was.uses(), null));
             }
             case "used" -> {
                 Standing was = held.get(address);
                 List<Use> uses = new ArrayList<>(was.uses());
                 uses.add(new Use(line.get("service").asText(), line.get("build").asText()));
-                held.put(address, new Standing(was.rewrite(), was.state(), was.changed(), was.left(), uses, null));
+                held.put(address, new Standing(was.rewrite(), was.state(), was.changed(), was.left(),
+                        was.approval(), uses, null));
             }
             case "withdrawn" -> {
                 Standing was = held.get(address);
-                held.put(address, new Standing(was.rewrite(), State.WITHDRAWN, was.changed(), was.left(), was.uses(),
-                        line.get("reason").asText()));
+                held.put(address, new Standing(was.rewrite(), State.WITHDRAWN, was.changed(), was.left(),
+                        was.approval(), was.uses(), line.get("reason").asText()));
             }
             default -> throw new IllegalStateException("Unknown event " + line.get("event"));
         }

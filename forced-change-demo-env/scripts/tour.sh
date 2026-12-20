@@ -19,7 +19,7 @@ usage() {
 Usage: $DEMO_NAME tour [--no-pause] [--labels older|off|accept]
 
 Tells the story in nine panels, in about seven minutes, starting from a fresh run (it stops a running demo and removes
-what it wrote first). You are in charge: you approve each patched service by pressing Enter, and you are asked two
+what it wrote first). You are in charge: you approve the rewrite and each patched service by pressing Enter, and you are asked two
 questions: which of two answers is right, and what to do about a service that can't be patched.
 --no-pause runs straight through, approving everything and saying that the original answer is right.
 --labels answers the second question beforehand (--no-pause on its own accepts the risk for a week).
@@ -94,6 +94,13 @@ take_over() {
   green "  The patched $1 now serves. Who approved it, and which build, are on record."
 }
 
+# The reader has read the rewrite, and says it may be used.
+approve_rewrite() {
+  if [[ "$PAUSE" == true ]]; then pause "You have read it and it is proved. Press Enter to approve it for use"; else dim "  (approved: --no-pause approves everything)"; fi
+  run rewrite approve
+  green "  Approved. Your name and the day are on record, for this version of the rewrite only."
+}
+
 # --- The start -----------------------------------------------------------------------------
 "$DEMO" down >/dev/null 2>&1 || true
 if curl -fsS -m 2 "$APP_URL/actuator/health" >/dev/null 2>&1; then
@@ -166,6 +173,7 @@ echo
 note "That is the whole change, for every service. It only names methods, so there is no program in it to trust, and a person can read it in a minute."
 run rewrite prove
 note "$(get /rewrites | jq -r '.[-1] | "Before it is used, it is proved: \(.changed) examples come out as they should, \(.left) are left alone as they should be, and running it a second time finds nothing more to do."')"
+approve_rewrite
 echo
 para "Now it is applied to checkout. No AI is involved from here on:"
 run rewrite apply checkout
@@ -179,7 +187,7 @@ take_over checkout
 h="$(curl -fsS -X POST "$APP_URL/hole/long-dates/checkout")"
 run hole checkout
 note "$(jq -r '"Asked for the same very long date, the old one is " + (if .tried[0].stuck then "still stuck" else "not stuck" end) + ". The patched one " + (if .tried[1].stuck then "is stuck too." else "says at once: \(.tried[1].said | sub("^refused: "; ""))." end)' <<<"$h")"
-row 3 "a rewrite of a few lines, read and proved" "checkout patched on Tuesday"
+row 3 "a short rewrite, proved and approved" "checkout patched on Tuesday"
 pause
 
 # --- Panel 4 -------------------------------------------------------------------------------
@@ -251,8 +259,9 @@ echo
 show rewrite show
 run rewrite prove
 echo
-note "One rule has changed: a person's date is now read with the day first."
-row 6 "a wrong answer, caught before it was used" "rewrite 1.0 withdrawn, 1.1 proved"
+note "One rule has changed: a person's date is now read with the day first. Your first approval doesn't cover it."
+approve_rewrite
+row 6 "a wrong answer, caught before it was used" "rewrite 1.0 withdrawn, 1.1 approved"
 pause
 
 # --- Panel 7 -------------------------------------------------------------------------------
@@ -347,6 +356,8 @@ h="$(curl -fsS -X POST "$APP_URL/hole/long-dates")"
 run hole
 note "$(jq -r '([.tried[] | select(.stuck) | .service]) as $stuck | "The hole itself is tried once more, on whatever serves now: " + (if $stuck == [] then "all \(.tried | length) refuse the very long date at once." else "\($stuck | join(", ")) still gets stuck. The others refuse at once." end)' <<<"$h")"
 s="$(get /took/long-dates)"
+echo
+note "$(jq -r '[.uses[] | {rewrite: (.rewrite | split("@")[1]), by: .allowed.by}] | unique | map("version \(.rewrite) by \(.by)") | "The record also says who approved the rewrite before it was used: " + join(", ") + "."' <<<"$a")"
 echo
 para "And what it took:"
 echo

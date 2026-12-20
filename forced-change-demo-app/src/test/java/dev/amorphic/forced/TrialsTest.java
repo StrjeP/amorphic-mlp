@@ -35,6 +35,7 @@ class TrialsTest {
         if (patching.all().isEmpty()) {
             patching.write();
             patching.prove();
+            patching.approve("Ann");
         }
         patching.apply(service);
         return trials.all().stream().filter(trial -> trial.service().equals(service)).findFirst().orElseThrow();
@@ -84,12 +85,15 @@ class TrialsTest {
     }
 
     @Test
-    void aRewriteMustBeProvedFirstAndOnlyPatchesWhatUsesTheLibraryItself() throws IOException {
+    void aRewriteMustBeProvedAndApprovedFirstAndOnlyPatchesWhatUsesTheLibraryItself() throws IOException {
         start();
         patching.write();
 
         assertThrows(IllegalArgumentException.class, () -> patching.apply("checkout"), "not proved yet");
+        assertThrows(IllegalArgumentException.class, () -> patching.approve("Ann"), "nobody is asked before the proof");
         assertEquals("proved", patching.prove().state());
+        assertThrows(IllegalArgumentException.class, () -> patching.apply("checkout"), "not approved yet");
+        assertEquals(new Patching.Approved("Ann", "2027-03-01"), patching.approve("Ann").approved());
         assertEquals(4, patching.all().get(0).changed() + patching.all().get(0).left(), "its own three, and one left alone that we added");
         assertThrows(IllegalArgumentException.class, () -> patching.apply("labels"), "the library is inside the supplier's");
         assertThrows(IllegalArgumentException.class, () -> patching.apply("stock-count"), "no library at all");

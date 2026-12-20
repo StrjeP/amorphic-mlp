@@ -61,6 +61,11 @@ class ServiceController {
         return patching.prove();
     }
 
+    @PostMapping("/rewrites/approve")
+    Patching.Listed approveRewrite(@RequestParam String by) throws IOException {
+        return patching.approve(by);
+    }
+
     @PostMapping("/rewrites/apply/{service}")
     Patching.Listed applyRewrite(@PathVariable String service) throws IOException {
         return patching.apply(service);

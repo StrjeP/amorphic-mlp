@@ -37,6 +37,7 @@ class HoleTest {
     void theOldBuildNeverComesBackAndThePatchedOneRefusesAtOnce() throws IOException {
         patching.write();
         patching.prove();
+        patching.approve("Ann");
         patching.apply("returns");
 
         List<Hole.Tried> tried = hole.service("long-dates", "returns").tried();

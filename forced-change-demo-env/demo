@@ -144,10 +144,12 @@ standing() {
 
 # A rewrite, in words: who wrote it, what it cost, whether it is proved, and where it has been used.
 rewrite_words() {
-  jq -r '.[] | "  \(.address)",
+  jq -r "$DAYS"' .[] | "  \(.address)",
     "    reads code using       \(.from), writes code using \(.to)",
     "    written by             \(.by), \(.tokens) tokens (once)",
-    "    state                  \(.state)" + (if .state == "proved" then " (\(.changed) examples changed as said, \(.left) left alone, and a second run found nothing to do)" else "" end),
+    "    state                  \(.state)" + (if .state == "proved" or .state == "approved" then " (\(.changed) examples changed as said, \(.left) left alone, and a second run found nothing to do)" else "" end),
+    (if .approved != null then "    approved by            \(.approved.by), on \(.approved.on | day)"
+      elif .state == "proved" then "    approved by            nobody yet, so it can\u0027t be used" else empty end),
     (if .reason != null then "    because                \(.reason)" else empty end),
     (if (.uses | length) == 0 then "    used on                nothing yet" else
       "    used on                \(.uses | map(.service) | join(", ")), 0 tokens each",
@@ -186,6 +188,10 @@ cmd_rewrite() {
       out="$(ask -X POST "$APP_URL/rewrites/prove")"
       say "Proved against its examples, and one more it must leave alone"
       jq '[.]' <<<"$out" | rewrite_words ;;
+    approve)
+      out="$(ask -X POST "$APP_URL/rewrites/approve?by=$BY")"
+      say "$(jq -r '"Approved by \(.approved.by), so it may be used. Any later version needs an approval of its own."' <<<"$out")"
+      jq '[.]' <<<"$out" | rewrite_words ;;
     apply)
       [[ -n "${2:-}" ]] || die "which service? $DEMO_NAME rewrite apply checkout"
       out="$(ask -X POST "$APP_URL/rewrites/apply/$2")"
@@ -216,7 +222,7 @@ cmd_rewrite() {
       out="$(ask "$APP_URL/rewrites")"
       say "Rewrites"
       if jq -e '. == []' <<<"$out" >/dev/null; then echo "  None yet."; else rewrite_words <<<"$out"; fi ;;
-    *) die "$DEMO_NAME rewrite write | prove | apply <service> | withdraw <service> | again | show [service] | list" ;;
+    *) die "$DEMO_NAME rewrite write | prove | approve | apply <service> | withdraw <service> | again | show [service] | list" ;;
   esac
 }
 
@@ -301,11 +307,12 @@ cmd_audit() {
   out="$(ask -X POST "$APP_URL/audit")"
   say "The audit: each rewrite is run again on the original code, and the build compared with the one written down"
   if jq -e '.uses == []' <<<"$out" >/dev/null; then echo "  No rewrite has been used yet."; else
-    jq -r 'def wide(n): . + " " * ([n - length, 1] | max);
-      .uses | group_by(.rewrite)[] | "  \(.[0].rewrite) (\(.[0].state))",
+    jq -r "$DAYS"' def wide(n): . + " " * ([n - length, 1] | max);
+      .uses | group_by(.rewrite)[] | "  \(.[0].rewrite)" + (if .[0].state == "withdrawn" then " (withdrawn)" else "" end) +
+          (if .[0].allowed == null then ", approved by nobody" else ", approved by \(.[0].allowed.by) on \(.[0].allowed.on | day)" end),
         (.[] | "    \(.service | wide(12)) written down \(.logged[:8]), again \(if .again == null then "no build" else .again[:8] end)  "
           + (if .same then "the same" else "NOT THE SAME" end | wide(13))
-          + (if .approved == null then "never took over" else "approved by \(.approved)" end)
+          + (if .approved == null then "never took over" else "switched on by \(.approved)" end)
           + (if .serving then ", serving now" else "" end))' <<<"$out"
     jq -r '"", "  \([.uses[] | select(.same)] | length) of \(.uses | length) give exactly the same build again."' <<<"$out"
   fi
@@ -435,6 +442,7 @@ Patched by Friday: a library in a shop's six small services has a hole, and must
   $DEMO_NAME today      where each service stands, the days left, and what waiting costs
   $DEMO_NAME rewrite write          take the AI's recorded rewrite of the library into the log
   $DEMO_NAME rewrite prove          prove it against its examples
+  $DEMO_NAME rewrite approve        you have read it, and say it may be used (DEMO_APPROVER is the name recorded)
   $DEMO_NAME rewrite apply X        patch a service with it, no AI: the patched build goes on trial
   $DEMO_NAME rewrite withdraw X     what X caught is right: withdraw the rewrite, and keep the case
   $DEMO_NAME rewrite again          the next version goes back over every service patched before

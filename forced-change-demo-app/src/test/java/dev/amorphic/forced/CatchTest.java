@@ -64,6 +64,7 @@ class CatchTest {
         start();
         patching.write();
         patching.prove();
+        patching.approve("Ann");
         trials.day(march(1));
         patching.apply("checkout");
         trials.day(march(2));
@@ -108,6 +109,9 @@ class CatchTest {
         recordTheNextVersion();
         patching.write();
         patching.prove();
+        assertEquals("rewrite approve", line("gift-cards").next());
+        assertThrows(IllegalArgumentException.class, () -> patching.again(), "the first approval doesn't cover it");
+        patching.approve("Ben");
     }
 
     private Trials.Trial trial(String service) throws IOException {
@@ -230,6 +234,7 @@ class CatchTest {
         start();
         patching.write();
         patching.prove();
+        patching.approve("Ann");
         patching.apply("checkout");
         patching.apply("returns");
         trials.day(march(4));
@@ -240,6 +245,7 @@ class CatchTest {
         recordTheNextVersion();
         patching.write();
         patching.prove();
+        patching.approve("Ann");
         patching.again();
         assertEquals(Gate.State.EARNED, trial("checkout").standing().state(), "the same build keeps its evidence");
         patching.takeOver("checkout", "you");
@@ -272,6 +278,8 @@ class CatchTest {
         Patching.Checked returns = audit.uses().stream()
                 .filter(one -> one.service().equals("returns") && one.rewrite().endsWith("@1.1")).findFirst().orElseThrow();
         assertEquals("Ann", returns.approved());
+        assertEquals(new Patching.Approved("Ben", "2027-03-04"), returns.allowed(), "the next version, approved by itself");
+        assertEquals("Ann", audit.uses().get(0).allowed().by(), "kept after the first was withdrawn");
         assertTrue(returns.serving());
         start();
         assertEquals(audit, patching.audit(), "after a restart too");

@@ -7,7 +7,7 @@
 - **A library has a hole, and everything containing it must be patched by a date.** The fix renamed some methods, so the code of each service has to change as well.
 - **An AI writes the change once, as a short set of rules.** Plain software then applies those rules to each service, and the same rules on the same code always give the same result.
 - **That makes the change an asset.** It can be read before it is used, corrected in one place, and run again later to check what was done.
-- **An asset can be governed.** Each change has a version, the evidence it earned, the name of the person who approved it, and a reason if it was withdrawn. In a heavily regulated environment, that is much of what an auditor asks for.
+- **An asset can be governed.** A named person approves each version before it is used, and the record keeps that name, the evidence each build earned, and the reason if a version was withdrawn. In a heavily regulated environment, that is much of what an auditor asks for.
 - **The change is still not trusted.** Every patched build is compared with the old one on real requests before it takes over, however close the date is.
 - **One catch protects every service.** A wrong answer held in one service led to the same fault in another, which had passed its checks and been live for a day.
 - **It did not save tokens.** The rules cost the AI more than changing four small services one at a time would have.
@@ -36,6 +36,8 @@ Here the AI is given the library's release notes and one service, and it writes 
 
 This is the part of the demo I find most useful. The AI does what it is good at, working out what has to change, and its answer is written down in a form that no longer needs it. The rules are short enough to read, and they contain no program, since the demo refuses a rewrite that does. They are proved on examples before use, including code that must be left alone.
 
+Passing those checks is not permission. A person reads the rules and approves them by name, and until then the demo refuses to use them anywhere. The approval covers one version only.
+
 `delivery` was written by somebody else and calls the library in another way. The same rules patched it correctly.
 
 ## A close date does not lower the bar
@@ -61,7 +63,7 @@ The governor holds the build, and puts the two costs beside each other: one more
 
 ## One catch, every service
 
-The fault was in the rules, so every service they had patched is in doubt. The rewrite is withdrawn, with the reason kept. The AI is sent the rules and the gap they left, and writes the next version, which reads a person's date with the day first. That version goes back over all four services, starting from their original code.
+The fault was in the rules, so every service they had patched is in doubt. The rewrite is withdrawn, with the reason kept. The AI is sent the rules and the gap they left, and writes the next version, which reads a person's date with the day first. It needs an approval of its own, since the first one does not carry over. Then it goes back over all four services, starting from their original code.
 
 ![One correction, run over every service again](images/forced/one-catch.svg)
 
@@ -87,7 +89,7 @@ Some time later, somebody asks what the AI changed. Asking it to make the change
 
 `./forced-change-demo audit` takes each rewrite as it was logged, applies it to the original code, and compares the build with the one written down at the time. All eight uses give the same build, byte for byte. Trying the hole again is simpler still: the old builds never answer, and every one now running refuses the long date at once. The audit also checks that everything now running is either a version of our own code, or that code changed by a rewrite that anyone can read. A patched service that somebody had edited by hand would be named.
 
-This matters most where changes are regulated. An auditor wants to know what changed, who approved it, and on what evidence. Here those answers are recorded as the work is done, and the change itself can be run again to confirm them.
+This matters most where changes are regulated. An auditor wants to know what changed, who approved it, and on what evidence. There are two approvals to show: one for the rules, before they were used, and one for each build, before it took over. Here those answers are recorded as the work is done, and the change itself can be run again to confirm them.
 
 ## What it cost
 
@@ -115,7 +117,7 @@ The planner plays its usual part, with a different kind of goal. It is given a f
 ## What it does not show yet
 
 - **The records are not signed.** The audit holds the rewrites, the builds and the code to each other, and it would not catch somebody who rewrote all of them together.
-- **Nobody approves the rewrite itself.** It has to pass its checks, and a person approves each patched build. A regulated team would probably want a named person to approve the rewrite as well, before it is used anywhere.
+- **Anyone can approve.** The demo records the name it is given, and does not check who that is or whether they are allowed to. A regulated team would need both, and perhaps different people for the rewrite and for the builds.
 - **Live comparison only catches what live requests contain.** `gift-cards` met the bar with a fault inside it. The demo now asks for a case that tells the old build from the new, as advice and not as a rule.
 - **The services are tiny,** and the library was made for the story. A real upgrade would need more rules, and perhaps some that rules alone cannot express.
 - **One model, recorded once.** Another might write a better rewrite, or a worse one.
