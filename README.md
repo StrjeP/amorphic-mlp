@@ -25,8 +25,8 @@ The code as described in [The Governor](docs/articles/the-governor.md) article i
 
 ## Run a demo
 
-Amorphic systems are built to change shape safely. There are four demos, each adding a capability to the one
-before: three are finished, and one is being built. These will keep growing, towards the full system, its tooling, and how
+Amorphic systems are built to change shape safely. There are five demos, each adding a capability to the one
+before: four are finished, and one has a part still to build. These will keep growing, towards the full system, its tooling, and how
 others extend it.
 
 **Moving the work: the foundation.** A pricing capability moves from a Python service to a Java service and then into
@@ -75,6 +75,17 @@ needs Java 21, curl and jq):
 ./capacity-demo tour memory
 ```
 
+**Patched by Friday: the system has to change by a date.** A library in a shop's six services has a hole. An AI writes the
+change once, as a short set of rules, and plain software applies it to every service. The same rules always give the same
+result, so the change can be read, corrected once for all of them, and made again later to check what was done. Each patched
+build still earns its place. Read [what it shows](docs/articles/patched-by-friday.md), follow
+[its guide](docs/forced-change-guide.md), or read [its plan](docs/forced-change-demo-plan.md) (about seven minutes for the
+tour; needs Java 21, curl and jq):
+
+```bash
+./forced-change-demo tour
+```
+
 Each launcher runs its demo's own script (`pipeline-demo-env/demo`, `amorphic-demo-env/demo`), so any command
 works from the root as well: `./pipeline-demo help` lists them, and `./pipeline-demo down` stops the demo and
 removes what it wrote. The guides use `./demo` from the demo's folder; it is the same command.
@@ -96,6 +107,7 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 - [Reshaping the pipeline](docs/articles/reshaping-the-pipeline.md): what the data pipeline demo shows, panel by panel: the planner proposes the shape, and evidence and the teams who own the work earn it.
 - [Judging the answer](docs/articles/judging-the-answer.md): how evidence works when the steps are prompts: customers lost and gained, and when a loss is more than bad luck.
 - [Making room](docs/articles/making-room.md): a shortage seen three weeks ahead, and room made by what the data's owners allow, with buying last. Then the same for memory.
+- [Patched by Friday](docs/articles/patched-by-friday.md): a change an AI writes once, as rules that can be read, corrected for every service, and run again to show what was done.
 - [The Governor: Letting Evidence Reshape a System](docs/articles/the-governor.md): the wider argument the demo is a first step towards.
 
 ## Layout
@@ -109,6 +121,8 @@ removes what it wrote. The guides use `./demo` from the demo's folder; it is the
 | `agent-demo-app/` | The agent demo's app: a support pipeline of four prompts on a language model, answering from recordings (`agent-demo-env/` holds its catalogue, policy, tickets, prompts and recordings) | Java 21, Spring Boot 3, Gradle |
 | `amorphic-systems/measure/` | Measurements of what a system runs on, kept over time, and a straight-line forecast of when one passes a limit (the capacity demo) | Java 21, Gradle |
 | `capacity-demo-app/` | The capacity demo's app: a nightly sales report and the disk it fills (`capacity-demo-env/` holds its catalogue and commands) | Java 21, Spring Boot 3, Gradle |
+| `amorphic-systems/builds/` | What is inside each build, the evidence each has earned, rewrites and what became of them, and risks accepted until a date (the forced change demo) | Java 21, Gradle |
+| `forced-change-demo-app/` | The forced change demo's app: six services to be patched by a date (`forced-change-demo-env/` holds them, the libraries and the AI's recorded work) | Java 21, Spring Boot 3, Gradle |
 | `amorphic-systems/addressing/` | Consistent addressing (spec 01): addresses, versions and ranges, instances, and the resolver (walking-skeleton slice 1) | Java 21, Gradle |
 | `amorphic-systems/envelope/` | The envelope (spec 02): a header plus self-describing aspects, and its JSON form (walking-skeleton slice 2) | Java 21, Gradle |
 | `amorphic-systems/access/` | Uniform access (spec 02): one `invoke(address, envelope)`, with local, remote and adapter bindings (walking-skeleton slice 2) | Java 21, Gradle |

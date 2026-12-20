@@ -156,6 +156,24 @@ rewrite_words() {
     end)'
 }
 
+# The rewrite itself, as the AI wrote it; or, for a service, the lines it changed there.
+rewrite_show() {
+  local all latest from to
+  all="$(ask "$APP_URL/rewrites")"
+  jq -e '. != []' <<<"$all" >/dev/null || die "no rewrite has been written yet: $DEMO_NAME rewrite write"
+  if [[ -z "${1:-}" ]]; then
+    say "$(jq -r '.[-1].address' <<<"$all"), all of it"
+    jq -r '.[-1].text' <<<"$all" | sed -e '/^---$/d' -e '/^$/d' -e 's/^/  /'
+    return
+  fi
+  latest="$(jq -r --arg s "$1" '[.[] | select(any(.uses[]; .service == $s)) | .address | split("@")[1]] | last // empty' <<<"$all")"
+  [[ -n "$latest" ]] || die "no rewrite has been used on $1"
+  from="$ENV_DIR/services/$1/src"
+  to="$RUN_DIR/records/patched/$latest/$1/src"
+  say "$1: what rewrite $latest changed. Every other line is as it was."
+  diff -r "$from" "$to" | sed -n -e 's/^< */  - /p' -e 's/^> */  + /p' || true
+}
+
 cmd_rewrite() {
   local what="${1:-list}" out
   cmd_up
@@ -176,7 +194,7 @@ cmd_rewrite() {
       ask "$APP_URL/trials" | jq --arg s "$2" '[.[] | select(.service == $s)]' | standing ;;
     withdraw)
       [[ -n "${2:-}" ]] || die "which service caught it? $DEMO_NAME rewrite withdraw returns"
-      out="$(ask -X POST "$APP_URL/rewrites/withdraw/$2?by=${DEMO_APPROVER:-you}")"
+      out="$(ask -X POST "$APP_URL/rewrites/withdraw/$2?by=$BY")"
       say "The build from before was right, says ${DEMO_APPROVER:-you}, so the rewrite is withdrawn"
       jq '[.rewrite]' <<<"$out" | rewrite_words
       jq -r '"", "  \(.joined | length) request(s) join the recorded cases of \(.service), which every later build must get right:",
@@ -193,11 +211,12 @@ cmd_rewrite() {
         printf '\n  Each different build starts with no evidence:\n\n'
         jq '[.[] | select(.changed) | .trial]' <<<"$out" | standing
       fi ;;
+    show) rewrite_show "${2:-}" ;;
     list)
       out="$(ask "$APP_URL/rewrites")"
       say "Rewrites"
       if jq -e '. == []' <<<"$out" >/dev/null; then echo "  None yet."; else rewrite_words <<<"$out"; fi ;;
-    *) die "$DEMO_NAME rewrite write | prove | apply <service> | withdraw <service> | again | list" ;;
+    *) die "$DEMO_NAME rewrite write | prove | apply <service> | withdraw <service> | again | show [service] | list" ;;
   esac
 }
 
@@ -221,7 +240,7 @@ cmd_evidence() {
 cmd_take_over() {
   [[ -n "${1:-}" ]] || die "which service? $DEMO_NAME take-over checkout"
   cmd_up
-  ask -X POST "$APP_URL/trials/$1/take-over?by=${DEMO_APPROVER:-you}" \
+  ask -X POST "$APP_URL/trials/$1/take-over?by=$BY" \
     | jq -r '"  \(.service): the patched build \(.build[0:8]) now serves, approved by \(.by)."'
 }
 
@@ -250,7 +269,7 @@ cmd_choose() {
     [[ "$3" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "a date looks like 2027-03-12"
     until="&until=$3"
   fi
-  ask -X POST "$APP_URL/ways/$1/$2?by=${DEMO_APPROVER:-you}$until" | jq -r "$DAYS"' "  \(.service): " +
+  ask -X POST "$APP_URL/ways/$1/$2?by=$BY$until" | jq -r "$DAYS"' "  \(.service): " +
     (if .way == "older" then "the older version now serves, chosen by \(.by)."
      elif .way == "off" then "turned off, by \(.by). Its work is done by hand."
      else "left running. The risk is accepted until \(.until | day), by \(.by). After that the governor asks again." end)'
@@ -276,6 +295,34 @@ cmd_audit() {
   jq -e '.unexplained == [] and all(.uses[]; .same)' <<<"$out" >/dev/null
 }
 
+# What it all took: when each service was made safe and by whom, and what the AI's work cost.
+cmd_took() {
+  cmd_up
+  local out
+  out="$(ask "$APP_URL/took/long-dates")"
+  say "What it took"
+  jq -r "$DAYS$COMMAS"' def wide(n): . + " " * ([n - length, 1] | max);
+    def short: day | sub(" [0-9]{4}$"; "");
+    (.services[] | "  \(.service | wide(12)) " +
+      (if .state == "done" then "patched on \(.on | short), approved by \(.by), after \(.compared) requests compared"
+       elif .state == "older" then "went back to the older version on \(.on | short), chosen by \(.by)"
+       elif .state == "off" then "turned off on \(.on | short), by \(.by)"
+       elif .state == "accepted" then "STILL HAS THE HOLE. Accepted on \(.on | short) by \(.by), until \(.until | short)"
+       elif .state == "lapsed" then "STILL HAS THE HOLE. It was accepted until \(.until | short), and that has passed"
+       elif .state == "suspect" then "patched, by a rewrite since withdrawn"
+       else "STILL HAS THE HOLE" end),
+      (.before[] | "               (a first patch, by rewrite \(.rewrite), served from \(.on | short) until it was replaced)")),
+    (.clear[] | "  \(. | wide(12)) never contained it"),
+    "",
+    "  Still running the old library: \(.open)." + (if .accepted > 0 then " A person has accepted \(.accepted), until a date." else "" end),
+    "",
+    (if .rewrites == [] then "  The AI has written nothing yet." else
+      "  The AI wrote \(.rewrites | map("rewrite \(.version) (\(.tokens | commas) tokens)") | join(" and ")): \(.tokens | commas) in all.",
+      "  Using them cost no tokens.",
+      (if .directly > 0 then "  Changing each service by itself would have cost about \(.directly | commas)" + (if .tokens > .directly then ", so the rewrite was the dearer way." else "." end) else empty end),
+      (.faulty[] | "  But the AI made that change to \(.service) too, and it gets \(.wrong) of \(.cases) recorded cases wrong.") end)' <<<"$out"
+}
+
 cmd_cases() {
   cmd_up
   say "Each service's recorded cases"
@@ -289,7 +336,7 @@ cmd_case() {
   local service="$1" out
   shift
   out="$(ask -X POST -H 'Content-Type: application/json' -d "$(jq -cn '$ARGS.positional' --args -- "$@")" \
-    "$APP_URL/cases/$service?by=${DEMO_APPROVER:-you}")"
+    "$APP_URL/cases/$service?by=$BY")"
   say "$service is asked: $*"
   jq -r '"  The build from before the notice   \(.should)",
     "  The build serving now              \(.serving)" + (if .serving != .should then "   WRONG" else "" end),
@@ -360,7 +407,10 @@ cmd_plan() {
 
 usage() {
   cat <<EOF
-Patched by Friday: a shop's six small services. Built so far: the services, what is inside them, patched builds earning their place, and a rewrite written once, used again, caught and put right, and the one service nothing here can patch (slices 1 to 7).
+Patched by Friday: a library in a shop's six small services has a hole, and must be patched by a date. An AI writes the change once, as a rewrite that anyone can read and run again, and every patched build still has to earn its place.
+
+  $DEMO_NAME tour [--no-pause] [--labels older|off|accept]   the whole story in nine panels, in plain words, from a fresh
+                        run (Enter approves, and you are asked two questions)
 
   $DEMO_NAME run [day]  send each service a day's requests (2027-03-01 to 2027-03-05, then 2027-03-08 and 2027-03-15)
   $DEMO_NAME today      where each service stands, the days left, and what waiting costs
@@ -369,12 +419,14 @@ Patched by Friday: a shop's six small services. Built so far: the services, what
   $DEMO_NAME rewrite apply X        patch a service with it, no AI: the patched build goes on trial
   $DEMO_NAME rewrite withdraw X     what X caught is right: withdraw the rewrite, and keep the case
   $DEMO_NAME rewrite again          the next version goes back over every service patched before
+  $DEMO_NAME rewrite show [X]       the rewrite itself, or the lines it changed in X
   $DEMO_NAME rewrite list           the rewrites, what they cost and where they were used
   $DEMO_NAME replay X   send the requests X was sent before to both builds, for faster evidence
   $DEMO_NAME evidence   where each patched build stands
   $DEMO_NAME ways labels            the ways out for a service nothing here can patch, and what each costs
   $DEMO_NAME choose labels older | off | accept <date>    choose one; an accepted risk ends on its date
   $DEMO_NAME audit      run every logged rewrite again, and check it gives the same builds
+  $DEMO_NAME took       what it all took: when, by whom, and what the AI's work cost
   $DEMO_NAME take-over X  have a patched build serve, if it has earned it
   $DEMO_NAME plan       the goal, and a plan for it weighed in tokens
   $DEMO_NAME notice     the notice arrives: which running builds contain the library
@@ -389,6 +441,8 @@ EOF
 
 need curl
 need jq
+# Who decides, as part of an address: a name may have spaces in it.
+BY="$(jq -rn --arg by "${DEMO_APPROVER:-you}" '$by | @uri')"
 case "${1:-help}" in
   run) cmd_run "${2:-}" ;;
   rewrite) cmd_rewrite "${2:-}" "${3:-}" ;;
@@ -401,6 +455,8 @@ case "${1:-help}" in
   ways) cmd_ways "${2:-}" ;;
   choose) shift; cmd_choose "$@" ;;
   audit) cmd_audit ;;
+  took) cmd_took ;;
+  tour) exec "$ENV_DIR/scripts/tour.sh" "${@:2}" ;;
   notice) cmd_notice ;;
   plan) cmd_plan ;;
   builds) cmd_builds ;;

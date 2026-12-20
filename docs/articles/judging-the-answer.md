@@ -1,6 +1,6 @@
 # Judging the Answer: What the Agent Demo Shows
 
-![Four demos, each building on the others](images/pipeline/series-judging.svg)
+![Five demos, each building on the others](images/pipeline/series-judging.svg)
 
 **TL;DR**
 

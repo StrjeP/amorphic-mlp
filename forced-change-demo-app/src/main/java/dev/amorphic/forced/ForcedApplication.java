@@ -51,6 +51,11 @@ public class ForcedApplication {
     }
 
     @Bean
+    Took took(Governor governor, Services services, Trials trials, Patching patching, WaysOut ways) {
+        return new Took(governor, services, trials, patching, ways);
+    }
+
+    @Bean
     Notices notices(@Value("${forced.env}") Path env, Services services) {
         return new Notices(env.resolve("notices"), services);
     }

@@ -34,8 +34,11 @@ class ServiceController {
 
     private final WaysOut ways;
 
+    private final Took took;
+
     ServiceController(Services services, Notices notices, Trials trials, Patching patching, Planning planning,
-            Governor governor, WaysOut ways) {
+            Governor governor, WaysOut ways, Took took) {
+        this.took = took;
         this.ways = ways;
         this.governor = governor;
         this.planning = planning;
@@ -80,6 +83,12 @@ class ServiceController {
     WaysOut.Choice choose(@PathVariable String service, @PathVariable String way, @RequestParam String by,
             @RequestParam(required = false) LocalDate until) throws IOException {
         return ways.choose(service, way, until, by);
+    }
+
+    /** What it all took: when each service was made safe and by whom, and what the AI's work cost. */
+    @GetMapping("/took/{notice}")
+    Took.Summary took(@PathVariable String notice) throws IOException {
+        return took.look(notice);
     }
 
     /** Every use of a rewrite done again, and whether it gives the build that was written down. */

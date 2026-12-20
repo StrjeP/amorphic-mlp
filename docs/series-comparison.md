@@ -65,7 +65,7 @@ The articles compared are the text as published on 22 November 2026. The article
 
 **Mostly.** Addresses are PURLs with versions and ranges, resolved by one resolver ([spec 01](specs/01-consistent-addressing.md), [addressing](../amorphic-systems/addressing)).
 
-- "Who is affected?" is answered by the [forced change demo](forced-change-demo-plan.md): a notice finds the builds that contain an affected library version, and the way in.
+- "Who is affected?" is answered by the [forced change demo](forced-change-guide.md): a notice finds the builds that contain an affected library version, and the way in.
 - **Missing: an ordering of qualifiers, "nearness" between candidates, and type definitions.** Spec 01 takes the highest matching version and no other preference.
 
 ### 6. The Composer
@@ -119,7 +119,7 @@ The articles compared are the text as published on 22 November 2026. The article
 
 ### 14. Governance
 
-**Partly.** What a model may be sent needs a signature on record ([agent demo](agent-pipeline-demo-plan.md)), and how long data is kept is a rule on the data.
+**Partly.** What a model may be sent needs a signature on record ([agent demo](agent-pipeline-demo-plan.md)), and how long data is kept is a rule on the data. Every use of an AI-written change can be run again and compared with the build it gave ([forced change demo](forced-change-guide.md), step 8), though those records are not signed.
 
 - **Missing: a resource that decides for itself whether to take part, with deny as the default.**
 

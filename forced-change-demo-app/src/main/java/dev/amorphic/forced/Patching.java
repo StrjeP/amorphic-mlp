@@ -45,7 +45,7 @@ final class Patching {
     }
 
     record Listed(String address, String from, String to, String by, int tokens, String state, int changed, int left,
-            String reason, List<Saving> uses, int tokensSaved) {
+            String reason, List<Saving> uses, int tokensSaved, String text) {
     }
 
     /** A service gone back over: whether its build changed, and whether the one before was serving. */
@@ -347,7 +347,7 @@ final class Patching {
         Rewrite rewrite = standing.rewrite();
         return new Listed(address.toString(), rewrite.from().toString(), rewrite.to().toString(),
                 rewrite.made().by(), rewrite.made().tokens(), standing.state().name().toLowerCase(),
-                standing.changed(), standing.left(), standing.reason(), uses, saved);
+                standing.changed(), standing.left(), standing.reason(), uses, saved, rewrite.text());
     }
 
     Path folder(String service) {

@@ -320,4 +320,33 @@ class CatchTest {
         assertEquals(all, trials.all());
         assertEquals("withdrawn", patching.all().get(0).state());
     }
+
+    @Test
+    void whatItTookSaysWhenByWhomAndWhatTheAiCost() throws IOException {
+        toTheNextVersion();
+        patching.again();
+        trials.replay("returns");
+        patching.takeOver("returns", "Ann");
+        trials.replay("gift-cards");
+        patching.takeOver("gift-cards", "you");
+        var ways = new WaysOut(ENV, records, "long-dates", new Notices(ENV.resolve("notices"), services), services,
+                trials);
+
+        Took.Summary took = new Took(governor, services, trials, patching, ways).look("long-dates");
+
+        Map<String, Took.Done> done = took.services().stream()
+                .collect(Collectors.toMap(Took.Done::service, one -> one));
+        assertEquals(new Took.Done("checkout", "customers", "done", "2027-03-02", "you", null, "1.1", 120, List.of()),
+                done.get("checkout"), "the same build as before, so it has served since Tuesday");
+        assertEquals("Ann", done.get("returns").by());
+        assertEquals(List.of(), done.get("returns").before(), "its faulty build never served");
+        assertEquals(List.of(new Took.Before("2027-03-03", "1.0")), done.get("gift-cards").before());
+        assertEquals("2027-03-04", done.get("gift-cards").on());
+        assertEquals("theirs", done.get("labels").state());
+        assertEquals(List.of("stock-count"), took.clear());
+        assertEquals(4207 + 2000, took.tokens());
+        assertEquals(5340, took.directly());
+        assertEquals(List.of("checkout", "returns"), took.measured().stream().sorted().toList());
+        assertEquals(List.of("returns"), took.faulty().stream().map(Trials.Tried::service).toList());
+    }
 }

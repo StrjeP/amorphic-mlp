@@ -36,8 +36,9 @@ final class Trials {
      * Something decided or done about a service's builds, kept in decisions.jsonl.
      *
      * @param rewrite the version of the rewrite it was about, or null
+     * @param on      the day, in the story
      */
-    record Decision(String action, String service, String build, String by, String rewrite) {
+    record Decision(String action, String service, String build, String by, String rewrite, String on) {
     }
 
     /**
@@ -119,11 +120,11 @@ final class Trials {
         Services.Service patched = build(name, rewrite);
         String hash = patched.build().hash();
         if (already != null && already.patched().build().hash().equals(hash)) {
-            decide(new Decision("unchanged", name, hash, "", rewrite));
+            decide(new Decision("unchanged", name, hash, "", rewrite, today().toString()));
             held.put(name, standsOn(already, rewrite));
             return trial(name);
         }
-        decide(new Decision("patched", name, hash, "", rewrite));
+        decide(new Decision("patched", name, hash, "", rewrite, today().toString()));
         held.put(name, onTrial(already, patched, rewrite));
         tryCases(name);
         return trial(name);
@@ -225,7 +226,8 @@ final class Trials {
                 case EARNED -> "";
             });
         }
-        var decision = new Decision("took-over", name, trial.patched().build().hash(), by, trial.rewrite());
+        var decision = new Decision("took-over", name, trial.patched().build().hash(), by, trial.rewrite(),
+                today().toString());
         decide(decision);
         take(name);
         return decision;
@@ -249,7 +251,8 @@ final class Trials {
                 joined.add(difference);
             }
         }
-        decide(new Decision("caught", name, trial.patched().build().hash(), by, trial.rewrite()));
+        decide(new Decision("caught", name, trial.patched().build().hash(), by, trial.rewrite(),
+                today().toString()));
         tryCases(name);
         return joined;
     }
