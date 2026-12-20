@@ -128,7 +128,7 @@ To see the shapes the system had, draw them from what the tour recorded:
 ./demo picture
 ```
 
-It writes `amorphic-demo-env/.run/picture.html` and opens it: one picture for each change to the routing, with who answered, the share each answered, what changed and who decided. It is drawn from the records, not from the story, so it also shows anything the story leaves out. Before any run, it draws a tour kept in `amorphic-demo-env/pictures/`. `./demo picture --list` says the same in words.
+It writes `amorphic-demo-env/.run/picture.html` and opens it: one picture for each change to the routing, with who answered, the share each answered, what changed and who decided. Below them is the account report: the steps of each recipe that ran, and how many calls a report took, before and after the planner's recipe was published. It is drawn from the records, not from the story, so it also shows anything the story leaves out. Before any run, it draws a tour kept in `amorphic-demo-env/pictures/`. `./demo picture --list` says the same in words.
 
 The rest of this guide does the same moves one at a time, so you can look at each one closely: by hand in Part 1, then with the governor in Part 2. Run `./demo down` before Part 1, so your output matches the guide's.
 

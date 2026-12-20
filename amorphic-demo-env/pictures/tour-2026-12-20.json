@@ -11,6 +11,7 @@
    "requests": 314,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
      "identity": "py-pricing-v1.0",
      "inside": false,
@@ -29,6 +30,7 @@
    "requests": 3417,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
      "identity": "py-pricing-v1.0",
      "inside": false,
@@ -37,6 +39,7 @@
      "compared": 0
     },
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.0?lang=java",
      "identity": "java-pricing-v1.0",
      "inside": false,
@@ -45,6 +48,7 @@
      "compared": 3397
     },
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "java-pricing-v1.1",
      "inside": false,
@@ -63,6 +67,7 @@
    "requests": 2639,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
      "identity": "py-pricing-v1.0",
      "inside": false,
@@ -71,6 +76,7 @@
      "compared": 0
     },
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "java-pricing-v1.1",
      "inside": false,
@@ -89,6 +95,7 @@
    "requests": 3231,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
      "identity": "py-pricing-v1.0",
      "inside": false,
@@ -97,6 +104,7 @@
      "compared": 293
     },
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "java-pricing-v1.1",
      "inside": false,
@@ -115,6 +123,7 @@
    "requests": 5221,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "java-pricing-v1.1",
      "inside": false,
@@ -123,6 +132,7 @@
      "compared": 0
     },
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
      "identity": "py-pricing-v1.0",
      "inside": false,
@@ -141,6 +151,7 @@
    "requests": 2592,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "java-pricing-v1.1",
      "inside": false,
@@ -149,6 +160,7 @@
      "compared": 0
     },
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
      "identity": "py-pricing-v1.0",
      "inside": false,
@@ -167,6 +179,7 @@
    "requests": 572,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "java-pricing-v1.1",
      "inside": false,
@@ -185,6 +198,7 @@
    "requests": 2565,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "java-pricing-v1.1",
      "inside": false,
@@ -193,6 +207,7 @@
      "compared": 0
     },
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "demo-app-foldin/pricing-calc",
      "inside": true,
@@ -211,6 +226,7 @@
    "requests": 3186,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "java-pricing-v1.1",
      "inside": false,
@@ -219,6 +235,7 @@
      "compared": 307
     },
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "demo-app-foldin/pricing-calc",
      "inside": true,
@@ -237,6 +254,7 @@
    "requests": 5182,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "demo-app-foldin/pricing-calc",
      "inside": true,
@@ -245,6 +263,7 @@
      "compared": 0
     },
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "java-pricing-v1.1",
      "inside": false,
@@ -263,6 +282,7 @@
    "requests": 2580,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "demo-app-foldin/pricing-calc",
      "inside": true,
@@ -271,6 +291,7 @@
      "compared": 0
     },
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "java-pricing-v1.1",
      "inside": false,
@@ -289,6 +310,7 @@
    "requests": 1305,
    "boxes": [
     {
+     "step": "convert",
      "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
      "identity": "demo-app-foldin/pricing-calc",
      "inside": true,
@@ -300,5 +322,172 @@
    "shapes": 1,
    "to": "2026-12-20T16:30:53.381525+00:00"
   }
- ]
+ ],
+ "reports": {
+  "outcome": "account-value",
+  "reports": 306,
+  "periods": [
+   {
+    "from": "2026-12-20T16:26:08.807042+00:00",
+    "decided": "No decision yet: the recipe published from the start.",
+    "lanes": {
+     "answered": {
+      "recipe": null,
+      "reports": 35,
+      "shapes": 2,
+      "drawn": 34,
+      "steps": [
+       {
+        "step": "positions",
+        "logical": "pkg:amorphic/positions@1.0?lang=java",
+        "identity": "demo-app-foldin/positions",
+        "inside": true,
+        "unexpected": false,
+        "each": false
+       },
+       {
+        "step": "convert",
+        "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+        "identity": "demo-app-foldin/pricing-calc",
+        "inside": true,
+        "unexpected": false,
+        "each": true
+       },
+       {
+        "step": "total",
+        "logical": "pkg:amorphic/sum@1.0?lang=java",
+        "identity": "demo-app-foldin/sum",
+        "inside": true,
+        "unexpected": false,
+        "each": false
+       }
+      ],
+      "calls": 396,
+      "fewest": 4,
+      "most": 19
+     }
+    },
+    "to": "2026-12-20T16:30:46.075464+00:00"
+   },
+   {
+    "from": "2026-12-20T16:30:46.075464+00:00",
+    "decided": "Approved by you. The governor said: The planner made a newer recipe in the workshop. Run it beside the published one to gather evidence, without serving it.",
+    "lanes": {
+     "answered": {
+      "recipe": null,
+      "reports": 219,
+      "shapes": 1,
+      "drawn": 219,
+      "steps": [
+       {
+        "step": "positions",
+        "logical": "pkg:amorphic/positions@1.0?lang=java",
+        "identity": "demo-app-foldin/positions",
+        "inside": true,
+        "unexpected": false,
+        "each": false
+       },
+       {
+        "step": "convert",
+        "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+        "identity": "demo-app-foldin/pricing-calc",
+        "inside": true,
+        "unexpected": false,
+        "each": true
+       },
+       {
+        "step": "total",
+        "logical": "pkg:amorphic/sum@1.0?lang=java",
+        "identity": "demo-app-foldin/sum",
+        "inside": true,
+        "unexpected": false,
+        "each": false
+       }
+      ],
+      "calls": 2511,
+      "fewest": 4,
+      "most": 19
+     },
+     "beside": {
+      "recipe": "pkg:plan/account-value?hash=17a9f53f753d7fad33a234440b7f2cfecbf79737ff6dbfd49aebd8c54e258a67",
+      "reports": 219,
+      "shapes": 1,
+      "drawn": 219,
+      "steps": [
+       {
+        "step": "positions",
+        "logical": "pkg:amorphic/positions@1.0?lang=java",
+        "identity": "demo-app-foldin/positions",
+        "inside": true,
+        "unexpected": false,
+        "each": false
+       },
+       {
+        "step": "batch-convert",
+        "logical": "pkg:amorphic/batch-convert@1.0?lang=java",
+        "identity": "demo-app-foldin/batch-convert",
+        "inside": true,
+        "unexpected": false,
+        "each": false
+       },
+       {
+        "step": "sum",
+        "logical": "pkg:amorphic/sum@1.0?lang=java",
+        "identity": "demo-app-foldin/sum",
+        "inside": true,
+        "unexpected": false,
+        "each": false
+       }
+      ],
+      "calls": 657,
+      "fewest": 3,
+      "most": 3
+     }
+    },
+    "to": "2026-12-20T16:30:51.042099+00:00"
+   },
+   {
+    "from": "2026-12-20T16:30:51.042099+00:00",
+    "decided": "Approved by you. The governor said: The planner's recipe has matched the published one on enough requests, making no more calls. Publish it, so it serves.",
+    "lanes": {
+     "answered": {
+      "recipe": "pkg:plan/account-value?hash=17a9f53f753d7fad33a234440b7f2cfecbf79737ff6dbfd49aebd8c54e258a67",
+      "reports": 52,
+      "shapes": 1,
+      "drawn": 52,
+      "steps": [
+       {
+        "step": "positions",
+        "logical": "pkg:amorphic/positions@1.0?lang=java",
+        "identity": "demo-app-foldin/positions",
+        "inside": true,
+        "unexpected": false,
+        "each": false
+       },
+       {
+        "step": "batch-convert",
+        "logical": "pkg:amorphic/batch-convert@1.0?lang=java",
+        "identity": "demo-app-foldin/batch-convert",
+        "inside": true,
+        "unexpected": false,
+        "each": false
+       },
+       {
+        "step": "sum",
+        "logical": "pkg:amorphic/sum@1.0?lang=java",
+        "identity": "demo-app-foldin/sum",
+        "inside": true,
+        "unexpected": false,
+        "each": false
+       }
+      ],
+      "calls": 156,
+      "fewest": 3,
+      "most": 3
+     }
+    },
+    "to": "2026-12-20T16:30:53.324595+00:00"
+   }
+  ]
+ }
 }
