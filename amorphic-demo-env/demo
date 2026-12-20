@@ -590,6 +590,19 @@ cmd_quote() {
   curl -fsS "$APP_URL/quote?amount=$1&from=${2:-GBP}&to=${3:-USD}" | jq .
 }
 
+# Draws the shapes the system really had, from the records of your own run, or of the run kept in pictures/.
+cmd_picture() {
+  command -v python3 >/dev/null || die "needs python3 on the PATH"
+  local args=() out
+  if [[ ! -f "$RUN_DIR/records/topology.jsonl" ]]; then
+    args=(--from "$ENV_DIR/pictures/tour-2026-12-20.json")
+    echo "Nothing has run here yet, so this is the tour kept from 20 December 2026. Run ./demo tour to draw your own."
+  fi
+  out="$(PYTHONDONTWRITEBYTECODE=1 python3 "$ENV_DIR/scripts/picture.py" "${args[@]+"${args[@]}"}" "$@")" || exit 1
+  printf '%s\n' "$out"
+  if [[ "$out" == *.html && -t 1 ]] && command -v open >/dev/null; then open "$out"; fi
+}
+
 cmd_report() {
   local account="${1:-A-1001}" currency="${2:-USD}"
   curl -sS "$APP_URL/accounts/$account/value?currency=$currency" | jq .
@@ -730,6 +743,8 @@ Usage: ${DEMO_NAME:-./demo} <command> [args]
   inventory [--json]        Observe the system now: routing, /health of each address, readiness, catalogue.
   plan <problem>            Ask the planner for a plan (problems.yaml), and add the recipe it makes to the workshop.
   widen <outcome@v> <stage> Widen a recipe in the workshop by hand (shadow: run it beside the published one).
+  picture [--list]          Draw the shapes the system really had, from the records of your run (a page that opens in
+                            your browser). Before any run, it draws the tour kept in pictures/.
   decisions                 The record of decisions: every approval and every table applied by hand, with its evidence.
   propose                   Ask the governor for the next address table, with the rule and evidence behind it.
   approve [id]              Approve a proposal (default: the last one). Starts what it needs, then applies it live.
@@ -754,6 +769,7 @@ main() {
     diff)     cmd_diff "$@" ;;
     quote)    cmd_quote "$@" ;;
     report)   cmd_report "$@" ;;
+    picture)  cmd_picture "$@" ;;
     plan)     cmd_plan "$@" ;;
     widen)    cmd_widen "$@" ;;
     tour)     exec "$ENV_DIR/scripts/tour.sh" "$@" ;;

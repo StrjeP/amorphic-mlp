@@ -1,0 +1,304 @@
+{
+ "outcome": "quote",
+ "ran": "2026-12-20",
+ "shapes": 12,
+ "requests": 32804,
+ "periods": [
+  {
+   "from": "2026-12-20T16:25:40.502784+00:00",
+   "decided": "you: step 0, set by hand, with the app deployed.",
+   "rebuilt": true,
+   "requests": 314,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
+     "identity": "py-pricing-v1.0",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 314,
+     "compared": 0
+    }
+   ],
+   "shapes": 1,
+   "to": "2026-12-20T16:25:48.201370+00:00"
+  },
+  {
+   "from": "2026-12-20T16:25:48.201370+00:00",
+   "decided": "you: step 1, set by hand.",
+   "rebuilt": false,
+   "requests": 3417,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
+     "identity": "py-pricing-v1.0",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 3417,
+     "compared": 0
+    },
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.0?lang=java",
+     "identity": "java-pricing-v1.0",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 0,
+     "compared": 3397
+    },
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "java-pricing-v1.1",
+     "inside": false,
+     "unexpected": 20,
+     "answered": 0,
+     "compared": 20
+    }
+   ],
+   "shapes": 2,
+   "to": "2026-12-20T16:26:26.014180+00:00"
+  },
+  {
+   "from": "2026-12-20T16:26:26.014180+00:00",
+   "decided": "Approved by you. The governor said: A human withdrew the shadowed version. Shadow the newest version instead.",
+   "rebuilt": false,
+   "requests": 2639,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
+     "identity": "py-pricing-v1.0",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 2639,
+     "compared": 0
+    },
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "java-pricing-v1.1",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 0,
+     "compared": 2639
+    }
+   ],
+   "shapes": 1,
+   "to": "2026-12-20T16:26:48.819010+00:00"
+  },
+  {
+   "from": "2026-12-20T16:26:48.819010+00:00",
+   "decided": "Approved by you. The governor said: The shadow has matched the serving version on enough consecutive calls. Let it serve a small share.",
+   "rebuilt": false,
+   "requests": 3231,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
+     "identity": "py-pricing-v1.0",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 2938,
+     "compared": 293
+    },
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "java-pricing-v1.1",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 293,
+     "compared": 0
+    }
+   ],
+   "shapes": 2,
+   "to": "2026-12-20T16:27:19.190732+00:00"
+  },
+  {
+   "from": "2026-12-20T16:27:19.190732+00:00",
+   "decided": "Approved by you. The governor said: Every answer the canary served matched. Raise its share.",
+   "rebuilt": false,
+   "requests": 5221,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "java-pricing-v1.1",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 2614,
+     "compared": 0
+    },
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
+     "identity": "py-pricing-v1.0",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 2607,
+     "compared": 2614
+    }
+   ],
+   "shapes": 2,
+   "to": "2026-12-20T16:28:06.149068+00:00"
+  },
+  {
+   "from": "2026-12-20T16:28:06.149068+00:00",
+   "decided": "Approved by you. The governor said: The canary has served half the traffic with every answer matching. Make it the serving version, and keep the old one as its shadow.",
+   "rebuilt": false,
+   "requests": 2592,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "java-pricing-v1.1",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 2592,
+     "compared": 0
+    },
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.0?lang=python",
+     "identity": "py-pricing-v1.0",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 0,
+     "compared": 2592
+    }
+   ],
+   "shapes": 1,
+   "to": "2026-12-20T16:28:28.160016+00:00"
+  },
+  {
+   "from": "2026-12-20T16:28:28.160016+00:00",
+   "decided": "Approved by you. The governor said: The new serving version still matches the old version on every call. Stop shadowing the old version.",
+   "rebuilt": false,
+   "requests": 572,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "java-pricing-v1.1",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 572,
+     "compared": 0
+    }
+   ],
+   "shapes": 1,
+   "to": "2026-12-20T16:28:48.010682+00:00"
+  },
+  {
+   "from": "2026-12-20T16:28:48.010682+00:00",
+   "decided": "Approved by you. The governor said: The serving version stands alone, nothing newer is catalogued, and it may run in-process. Redeploy the app with the module inside, and compare it with the service before it serves anyone.",
+   "rebuilt": true,
+   "requests": 2565,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "java-pricing-v1.1",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 2565,
+     "compared": 0
+    },
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "demo-app-foldin/pricing-calc",
+     "inside": true,
+     "unexpected": 0,
+     "answered": 0,
+     "compared": 2565
+    }
+   ],
+   "shapes": 1,
+   "to": "2026-12-20T16:29:11.653219+00:00"
+  },
+  {
+   "from": "2026-12-20T16:29:11.653219+00:00",
+   "decided": "Approved by you. The governor said: The module inside the app has matched the service on enough consecutive calls. Let it serve a small share.",
+   "rebuilt": false,
+   "requests": 3186,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "java-pricing-v1.1",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 2879,
+     "compared": 307
+    },
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "demo-app-foldin/pricing-calc",
+     "inside": true,
+     "unexpected": 0,
+     "answered": 307,
+     "compared": 0
+    }
+   ],
+   "shapes": 2,
+   "to": "2026-12-20T16:29:39.014403+00:00"
+  },
+  {
+   "from": "2026-12-20T16:29:39.014403+00:00",
+   "decided": "Approved by you. The governor said: Every answer the canary served matched. Raise its share.",
+   "rebuilt": false,
+   "requests": 5182,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "demo-app-foldin/pricing-calc",
+     "inside": true,
+     "unexpected": 0,
+     "answered": 2622,
+     "compared": 0
+    },
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "java-pricing-v1.1",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 2560,
+     "compared": 2622
+    }
+   ],
+   "shapes": 2,
+   "to": "2026-12-20T16:30:17.899405+00:00"
+  },
+  {
+   "from": "2026-12-20T16:30:17.899405+00:00",
+   "decided": "Approved by you. The governor said: The canary has served half the traffic with every answer matching. Make it the serving version, and keep the old one as its shadow.",
+   "rebuilt": false,
+   "requests": 2580,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "demo-app-foldin/pricing-calc",
+     "inside": true,
+     "unexpected": 0,
+     "answered": 2580,
+     "compared": 0
+    },
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "java-pricing-v1.1",
+     "inside": false,
+     "unexpected": 0,
+     "answered": 0,
+     "compared": 2580
+    }
+   ],
+   "shapes": 1,
+   "to": "2026-12-20T16:30:38.090324+00:00"
+  },
+  {
+   "from": "2026-12-20T16:30:38.090324+00:00",
+   "decided": "Approved by you. The governor said: The module inside the app serves everyone and still matches the service on every call. Retire the service.",
+   "rebuilt": false,
+   "requests": 1305,
+   "boxes": [
+    {
+     "logical": "pkg:amorphic/pricing-calc@1.1?lang=java",
+     "identity": "demo-app-foldin/pricing-calc",
+     "inside": true,
+     "unexpected": 0,
+     "answered": 1305,
+     "compared": 0
+    }
+   ],
+   "shapes": 1,
+   "to": "2026-12-20T16:30:53.381525+00:00"
+  }
+ ]
+}
