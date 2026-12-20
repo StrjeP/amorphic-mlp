@@ -287,6 +287,10 @@ final class Trials {
                 (int) its.stream().filter(one -> !build.answer(one.request()).equals(one.answer())).count());
     }
 
+    List<List<String>> caseRequests(String name) throws IOException {
+        return cases.of(name).stream().map(Cases.Case::request).toList();
+    }
+
     /** The whole hash of a service's patched build. */
     synchronized String hash(String name) {
         return held.get(name).patched().build().hash();

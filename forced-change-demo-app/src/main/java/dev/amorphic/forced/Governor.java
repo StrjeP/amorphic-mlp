@@ -3,11 +3,13 @@ package dev.amorphic.forced;
 import dev.amorphic.builds.Gate;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -20,7 +22,7 @@ final class Governor {
 
     /**
      * @param open   whether the old library is still inside the build serving
-     * @param state  done, untouched, theirs, comparing, earned, held, withdrawn or suspect
+     * @param state  done, untouched, theirs, accepted, lapsed, older, off, comparing, earned, held, withdrawn or suspect
      * @param says   where it stands
      * @param waiting what another day costs, or null where the hole is closed
      * @param letting what letting it go today would cost, for a held one
@@ -30,15 +32,18 @@ final class Governor {
             String next) {
     }
 
-    record Look(String today, String by, long daysLeft, int open, int suspect, List<Line> lines) {
+    /** @param accepted how many of those open a person has accepted, for now */
+    record Look(String today, String by, long daysLeft, int open, int accepted, int suspect, List<Line> lines) {
     }
 
     private final Notices notices;
     private final Services services;
     private final Trials trials;
     private final Patching patching;
+    private final WaysOut ways;
 
-    Governor(Notices notices, Services services, Trials trials, Patching patching) {
+    Governor(Notices notices, Services services, Trials trials, Patching patching, WaysOut ways) {
+        this.ways = ways;
         this.notices = notices;
         this.services = services;
         this.trials = trials;
@@ -54,18 +59,27 @@ final class Governor {
             boolean open = found.contain().stream().anyMatch(one -> one.service().equals(service.name()));
             Trials.Trial trial = patched.get(service.name());
             if (open || trial != null) {
-                lines.add(line(service, open, trial, found));
+                lines.add(line(service, open, trial));
+            } else if (ways.chosen(service.name()).isPresent()) {
+                var chosen = ways.chosen(service.name()).get();
+                lines.add(new Line(service.name(), service.faces(), false, "older", "went back to version "
+                        + service.build().realises().version().orElseThrow()
+                        + ", which doesn't contain the library. Chosen by " + chosen.by(), null, null, null));
             }
+        }
+        for (String name : services.off()) {
+            lines.add(new Line(name, services.faces(name), false, "off", "turned off, by "
+                    + ways.chosen(name).orElseThrow().by() + ". Its work is done by hand", null, null, null));
         }
         lines.sort(Comparator.comparingInt(line -> Planning.exposure(line.faces())));
         LocalDate today = trials.today();
         return new Look(today.toString(), found.by(), ChronoUnit.DAYS.between(today, LocalDate.parse(found.by())),
                 (int) lines.stream().filter(Line::open).count(),
+                (int) lines.stream().filter(line -> line.state().equals("accepted")).count(),
                 (int) lines.stream().filter(line -> line.state().equals("suspect")).count(), lines);
     }
 
-    private Line line(Services.Service service, boolean open, Trials.Trial trial, Notices.Found found)
-            throws IOException {
+    private Line line(Services.Service service, boolean open, Trials.Trial trial) throws IOException {
         String name = service.name();
         int aDay = services.requests(name, trials.today().toString()).size();
         String waiting = open ? "the hole stays open one more day, on a service " + reach(service.faces()) + " ("
@@ -75,11 +89,20 @@ final class Governor {
         String says;
         String next;
         boolean stands = patching.stands(name);
-        if (trial == null) {
+        if (trial == null && ways.chosen(name).isPresent()) {
+            // Only an accepted risk leaves the library running. When its date has passed, nothing is accepted any more.
+            WaysOut.Choice chosen = ways.chosen(name).get();
+            boolean holds = ways.accepted(name).isPresent();
+            state = holds ? "accepted" : "lapsed";
+            says = holds ? "still has the hole. The risk is accepted until " + day(chosen.until()) + ", by " + chosen.by()
+                    : "still has the hole. The risk was accepted until " + day(chosen.until()) + ", by " + chosen.by()
+                            + ". That has passed, so somebody must choose again";
+            next = holds ? null : "ways " + name;
+        } else if (trial == null) {
             boolean own = Patching.declared(patching.folder(name)).uses().contains(Patching.FROM);
             state = own ? "untouched" : "theirs";
-            says = own ? "not patched yet" : "can't be patched here: the library is inside a supplier's";
-            next = own ? "rewrite apply " + name : null;
+            says = own ? "not patched yet" : "can't be patched here: the library is inside a supplier's. Somebody must choose a way out";
+            next = own ? "rewrite apply " + name : "ways " + name;
         } else if (!stands && trial.took()) {
             state = "suspect";
             says = "patched, but by rewrite " + trial.rewrite() + ", which was withdrawn. It may have the same fault";
@@ -136,6 +159,10 @@ final class Governor {
             case WRITTEN -> "rewrite prove";
             case PROVED -> "rewrite again";
         };
+    }
+
+    private static String day(String date) {
+        return LocalDate.parse(date).format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK));
     }
 
     private static String reach(String faces) {

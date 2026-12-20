@@ -12,9 +12,11 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** The shop's services, each running from a build of its own. */
@@ -45,12 +47,18 @@ final class Services {
     record Wrong(List<String> request, String should, String was) {
     }
 
-    record Sent(String service, String faces, int requests, List<Wrong> wrong) {
+    /** @param byHand requests the service didn't answer and didn't get wrong: it said so, or is off, and somebody does them */
+    record Sent(String service, String faces, int requests, List<Wrong> wrong, int byHand) {
     }
+
+    /** What a service answers when it can't do something and a person must. */
+    static final String BY_HAND = "WRITE BY HAND";
 
     private final Path env;
     private final Builds building;
     private final Map<String, Service> services = new LinkedHashMap<>();
+    /** Services somebody turned off. They keep their place, and run nothing. */
+    private final Set<String> off = new HashSet<>();
 
     private Services(Path env, Builds building) {
         this.env = env;
@@ -90,7 +98,33 @@ final class Services {
 
     /** From now on this build answers for its service. */
     void serve(Service service) {
+        off.remove(service.name());
         services.put(service.name(), service);
+    }
+
+    /** From now on nothing answers for this service. */
+    void turnOff(String name) {
+        service(name);
+        off.add(name);
+    }
+
+    List<String> off() {
+        return services.keySet().stream().filter(off::contains).toList();
+    }
+
+    String faces(String name) {
+        return services.get(name).faces();
+    }
+
+    /** A service's build from before the notice, whatever serves now. */
+    Service original(String name) throws IOException {
+        return load(name, env.resolve("services").resolve(name), "original-" + name);
+    }
+
+    /** An older version of a service that was kept, or null. It serves nothing until {@link #serve} says so. */
+    Service older(String name) throws IOException {
+        Path folder = env.resolve("services").resolve(name).resolve("older");
+        return Files.isDirectory(folder) ? load(name, folder, "older-" + name) : null;
     }
 
     Builds builds() {
@@ -98,13 +132,16 @@ final class Services {
     }
 
     List<Service> all() {
-        return List.copyOf(services.values());
+        return services.values().stream().filter(service -> !off.contains(service.name())).toList();
     }
 
     Service service(String name) {
         Service service = services.get(name);
         if (service == null) {
             throw new IllegalArgumentException("There is no service " + name);
+        }
+        if (off.contains(name)) {
+            throw new IllegalArgumentException(name + " is turned off");
         }
         return service;
     }
@@ -128,6 +165,11 @@ final class Services {
     List<Sent> day(LocalDate day) throws IOException {
         List<Sent> sent = new ArrayList<>();
         for (Service service : services.values()) {
+            if (off.contains(service.name())) {
+                int asked = requests(service.name(), day.toString()).size();
+                sent.add(new Sent(service.name(), service.faces(), asked, List.of(), asked));
+                continue;
+            }
             sent.add(send(service, env.resolve("requests").resolve(day.toString()).resolve(service.name() + ".tsv")));
         }
         return sent;
@@ -136,16 +178,19 @@ final class Services {
     /** Sends every service its recorded cases. */
     List<Sent> cases(Cases cases) throws IOException {
         List<Sent> sent = new ArrayList<>();
-        for (Service service : services.values()) {
+        for (Service service : all()) {
             List<Cases.Case> its = cases.of(service.name());
             List<Wrong> wrong = new ArrayList<>();
+            int byHand = 0;
             for (Cases.Case one : its) {
                 String was = service.answer(one.request());
-                if (!was.equals(one.answer())) {
+                if (was.equals(BY_HAND)) {
+                    byHand++;
+                } else if (!was.equals(one.answer())) {
                     wrong.add(new Wrong(one.request(), one.answer(), was));
                 }
             }
-            sent.add(new Sent(service.name(), service.faces(), its.size(), wrong));
+            sent.add(new Sent(service.name(), service.faces(), its.size(), wrong, byHand));
         }
         return sent;
     }
@@ -165,16 +210,19 @@ final class Services {
             throw new IllegalArgumentException("There are no requests in " + file);
         }
         List<Wrong> wrong = new ArrayList<>();
+        int byHand = 0;
         List<String> lines = Files.readAllLines(file);
         for (String line : lines) {
             List<String> fields = Arrays.asList(line.split("\t"));
             List<String> request = fields.subList(0, fields.size() - 1);
             String should = fields.get(fields.size() - 1);
             String was = service.answer(request);
-            if (!was.equals(should)) {
+            if (was.equals(BY_HAND)) {
+                byHand++;
+            } else if (!was.equals(should)) {
                 wrong.add(new Wrong(List.copyOf(request), should, was));
             }
         }
-        return new Sent(service.name(), service.faces(), lines.size(), wrong);
+        return new Sent(service.name(), service.faces(), lines.size(), wrong, byHand);
     }
 }

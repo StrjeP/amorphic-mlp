@@ -40,8 +40,14 @@ public class ForcedApplication {
     }
 
     @Bean
-    Governor governor(Notices notices, Services services, Trials trials, Patching patching) {
-        return new Governor(notices, services, trials, patching);
+    WaysOut waysOut(@Value("${forced.env}") Path env, @Value("${forced.records}") Path records, Notices notices,
+            Services services, Trials trials) throws IOException {
+        return new WaysOut(env, records, "long-dates", notices, services, trials);
+    }
+
+    @Bean
+    Governor governor(Notices notices, Services services, Trials trials, Patching patching, WaysOut ways) {
+        return new Governor(notices, services, trials, patching, ways);
     }
 
     @Bean

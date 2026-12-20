@@ -49,7 +49,8 @@ class CatchTest {
         trials = new Trials(ENV, records, services);
         patching = new Patching(ENV, records, recordings, services, trials);
         var notices = new Notices(ENV.resolve("notices"), services);
-        governor = new Governor(notices, services, trials, patching);
+        governor = new Governor(notices, services, trials, patching,
+                new WaysOut(ENV, records, "long-dates", notices, services, trials));
         planning = new Planning(notices, services, trials, patching);
     }
 

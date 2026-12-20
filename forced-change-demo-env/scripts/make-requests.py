@@ -77,7 +77,8 @@ def lines(make, how_many, r, today):
 
 
 if __name__ == "__main__":
-    for day in (MONDAY + timedelta(days=n) for n in range(4)):  # Monday to Thursday
+    # Monday to Friday, when everything must be patched, and the next two Mondays.
+    for day in (MONDAY + timedelta(days=n) for n in (0, 1, 2, 3, 4, 7, 14)):
         folder = ENV / "requests" / day.isoformat()
         folder.mkdir(parents=True, exist_ok=True)
         for service, (make, how_many) in DAY.items():

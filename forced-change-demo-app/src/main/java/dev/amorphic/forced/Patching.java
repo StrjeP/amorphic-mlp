@@ -188,7 +188,7 @@ final class Patching {
             String approved, boolean serving) {
     }
 
-    /** @param unexplained services whose serving build is neither the original nor one a logged rewrite gives again */
+    /** @param unexplained services whose serving build is no version of ours, nor one a logged rewrite gives again */
     record Audit(List<Checked> uses, List<String> unexplained) {
     }
 
@@ -221,10 +221,10 @@ final class Patching {
         }
         List<String> unexplained = new ArrayList<>();
         for (Services.Service serving : services.all()) {
-            String original = services.load(serving.name(), folder(serving.name()), "audit-original-" + serving.name())
-                    .build().hash();
             String hash = serving.build().hash();
-            if (!hash.equals(original) && !explained.contains(serving.name() + " " + hash)) {
+            Services.Service older = services.older(serving.name());
+            if (!hash.equals(services.original(serving.name()).build().hash())
+                    && !(older != null && hash.equals(older.build().hash())) && !explained.contains(serving.name() + " " + hash)) {
                 unexplained.add(serving.name());
             }
         }
