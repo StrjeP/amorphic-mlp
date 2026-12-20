@@ -88,6 +88,28 @@ class TopologyTest {
     }
 
     @Test
+    void aShapeRecordedBeforeInstancesHadAddressesKeepsItsAddress(@TempDir Path dir) throws Exception {
+        // As written before: plain names, the host beside them, and the hash those made.
+        String recorded = "pkg:topology/greeter?hash=0123456789abcdef";
+        Path file = dir.resolve("topology.jsonl");
+        Files.writeString(file, """
+                {"topology":{"name":"greeter","caller":{"identity":"host-1","realises":"pkg:amorphic/greeter-host@0.1?lang=java","host":null},\
+                "roles":[{"step":"greet","role":"serve","requested":"pkg:amorphic/greeter@1.0?lang=java","resolved":"pkg:amorphic/greeter@1.0?lang=java",\
+                "binding":"remote","handle":"http://greeter:8080","instance":{"identity":"greeter-1","realises":"pkg:amorphic/greeter@1.0?lang=java","host":null},\
+                "undeclared":false}],"address":"%s"}}
+                {"call":{"envelope":"e-1","causedBy":["r-1"],"generation":3,"topology":"%s","at":"2026-11-24T10:00:00Z"}}
+                """.formatted(recorded, recorded));
+
+        TopologyLog log = new TopologyLog(file);
+
+        Address address = Address.parse(recorded);
+        assertThat(log.calls(address)).extracting(CallRecord::envelope).containsExactly("e-1");
+        Topology read = log.topology(address).orElseThrow();
+        assertThat(read.roles().get(0).instance().address()).hasToString("pkg:instance/greeter-1");
+        assertThat(read.address()).as("worked out again, it would differ").isNotEqualTo(address);
+    }
+
+    @Test
     void aBroaderAddressListsEveryTopologyWithinIt() {
         TopologyLog log = TopologyLog.inMemory();
         log.record(shape("greeter-1"), "e-1", List.of(), 1, NOW);

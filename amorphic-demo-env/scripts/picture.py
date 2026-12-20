@@ -53,10 +53,15 @@ def boxes(topology):
         for r in roles:
             # Nothing said who answered: show where it was asked, never a made-up name.
             who = r["instance"] or {"identity": f"unknown, at {r['handle']}", "realises": r["resolved"]}
-            out.append(({"step": r["step"], "logical": who["realises"], "identity": who["identity"],
+            out.append(({"step": r["step"], "logical": who["realises"], "identity": name(who),
                          "inside": r["binding"] == "local",
                          "unexpected": who["realises"] != r["resolved"]}, r["role"] == answers))
     return out
+
+
+def name(instance):
+    """An instance's name as recorded: its address (pkg:schema/instance@1.1), or its identity, as written before."""
+    return instance.get("address") or instance["identity"]
 
 
 def decided(decision):

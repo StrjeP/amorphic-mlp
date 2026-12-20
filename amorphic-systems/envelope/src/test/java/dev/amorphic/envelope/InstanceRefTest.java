@@ -16,16 +16,30 @@ class InstanceRefTest {
     void writesTheSpecTextFormAndReadsItBack() {
         InstanceRef ref = new InstanceRef("greeter-1", GREETER, null);
         assertThat(ref.json().toString())
-                .isEqualTo("{\"identity\":\"greeter-1\",\"realises\":\"pkg:amorphic/greeter@1.0?lang=java\",\"host\":null}");
+                .isEqualTo("{\"address\":\"pkg:instance/greeter-1\",\"realises\":\"pkg:amorphic/greeter@1.0?lang=java\"}");
         assertThat(InstanceRef.read(ref.json())).isEqualTo(ref);
     }
 
     @Test
-    void anInProcessPartNamesItsHostByIdentity() {
+    void anInProcessPartNamesItsHostInItsAddress() {
         Instance host = Instance.deployed(HOST, "host-7", null);
-        InstanceRef part = InstanceRef.of(Instance.part(host, "greeter", GREETER));
-        assertThat(part).isEqualTo(new InstanceRef("host-7/greeter", GREETER, "host-7"));
+        InstanceRef part = InstanceRef.of(Instance.part(host, "greeter-1.0", GREETER));
+        assertThat(part.address()).hasToString("pkg:instance/greeter-1.0?host=host-7");
+        assertThat(part.json().path("address").asText()).isEqualTo("pkg:instance/greeter-1.0?host=host-7");
         assertThat(InstanceRef.read(part.json())).isEqualTo(part);
+    }
+
+    @Test
+    void theFormWrittenBeforeReadsAsTheSameInstance() {
+        InstanceRef before = InstanceRef.read(Envelope.body().put("identity", "host-7/greeter")
+                .put("realises", GREETER.toString()).put("host", "host-7"));
+        InstanceRef now = InstanceRef.read(Envelope.body().put("address", "pkg:instance/greeter?host=host-7")
+                .put("realises", GREETER.toString()));
+
+        assertThat(before).isEqualTo(now);
+        assertThat(before.identity()).as("the name as it was written").isEqualTo("host-7/greeter");
+        assertThat(InstanceRef.read(Envelope.body().put("identity", "greeter-1").put("realises", GREETER.toString())
+                .putNull("host"))).isEqualTo(new InstanceRef("pkg:instance/greeter-1", GREETER, null));
     }
 
     @Test
@@ -43,7 +57,8 @@ class InstanceRefTest {
 
     @Test
     void theSchemaIsBuiltIn() {
-        assertThat(Schemas.read(InstanceRef.SCHEMA)).contains("\"$id\": \"pkg:schema/instance@1.0\"");
+        assertThat(Schemas.read(InstanceRef.SCHEMA)).contains("\"$id\": \"pkg:schema/instance@1.1\"");
+        assertThat(Schemas.read(InstanceRef.SCHEMA_1_0)).contains("\"$id\": \"pkg:schema/instance@1.0\"");
     }
 
     @Test
@@ -51,5 +66,7 @@ class InstanceRefTest {
         assertThatThrownBy(() -> new InstanceRef(" ", GREETER, null)).hasMessageContaining("identity");
         assertThatThrownBy(() -> InstanceRef.read(Envelope.body().put("identity", "x").put("realises", "not an address")))
                 .hasMessageContaining("can't be read");
+        assertThatThrownBy(() -> new InstanceRef("host-7/greeter/voice", GREETER, null))
+                .hasMessageContaining("a part can't run inside a part");
     }
 }

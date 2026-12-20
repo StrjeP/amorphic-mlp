@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/instance@1.1",
+  "title": "Who answered: an instance's address, pkg:instance/<name> or for a part pkg:instance/<part>?host=<host>, and the address it realises (spec 03, section 5)",
+  "type": "object",
+  "required": ["address", "realises"],
+  "additionalProperties": false,
+  "properties": {
+    "address": { "type": "string", "pattern": "^pkg:instance/" },
+    "realises": { "type": "string", "minLength": 1 }
+  }
+}

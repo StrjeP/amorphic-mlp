@@ -38,7 +38,7 @@ public final class Handshake {
             boolean acceptUndeclared) {
         String h = Instances.trim(handle);
         if (!reported.realises().equals(routed)) {
-            throw new Refused("routed to " + routed + ", but " + h + " is " + reported.identity() + ", which realises "
+            throw new Refused("routed to " + routed + ", but " + h + " is " + reported.address() + ", which realises "
                     + reported.realises());
         }
         var declared = instances.identity(reported.identity());
@@ -46,17 +46,17 @@ public final class Handshake {
             if (acceptUndeclared) {
                 return new Undeclared(reported);
             }
-            String expected = instances.at(h, routed).map(d -> " (expected " + d.identity() + ")").orElse("");
-            throw new Refused(h + " is " + reported.identity() + ", which isn't declared" + expected
+            String expected = instances.at(h, routed).map(d -> " (expected " + d.address() + ")").orElse("");
+            throw new Refused(h + " is " + reported.address() + ", which isn't declared" + expected
                     + ", and the catalogue doesn't accept undeclared instances");
         }
         Instances.Declared d = declared.get();
         if (!d.realises().equals(reported.realises())) {
-            throw new Refused(h + " is " + reported.identity() + ", which reports it realises " + reported.realises()
+            throw new Refused(h + " is " + reported.address() + ", which reports it realises " + reported.realises()
                     + ", but it is declared as realising " + d.realises());
         }
         if (d.handle() != null && !d.handle().equals(h)) {
-            throw new Refused(reported.identity() + " answered at " + h + ", but it is declared at " + d.handle());
+            throw new Refused(reported.address() + " answered at " + h + ", but it is declared at " + d.handle());
         }
         return new Confirmed(reported);
     }

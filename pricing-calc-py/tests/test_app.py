@@ -33,14 +33,18 @@ def test_health():
 
 
 def test_meta_says_who_this_is(monkeypatch):
-    monkeypatch.setenv("AMORPHIC_INSTANCE", "py-pricing-1.0")
+    monkeypatch.setenv("AMORPHIC_INSTANCE", "pkg:instance/py-pricing-1.0")
     r = client.get("/meta")
     assert r.status_code == 200
     assert r.json() == {
-        "identity": "py-pricing-1.0",
+        "address": "pkg:instance/py-pricing-1.0",
         "realises": "pkg:amorphic/pricing-calc@1.0?lang=python",
-        "host": None,
     }
+
+
+def test_a_plain_name_declared_before_is_read_as_its_address(monkeypatch):
+    monkeypatch.setenv("AMORPHIC_INSTANCE", "py-pricing-1.0")
+    assert client.get("/meta").json()["address"] == "pkg:instance/py-pricing-1.0"
 
 
 def test_meta_without_a_declared_identity_is_503(monkeypatch):
