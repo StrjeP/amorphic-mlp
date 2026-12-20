@@ -30,7 +30,11 @@ class ServiceController {
 
     private final Planning planning;
 
-    ServiceController(Services services, Notices notices, Trials trials, Patching patching, Planning planning) {
+    private final Governor governor;
+
+    ServiceController(Services services, Notices notices, Trials trials, Patching patching, Planning planning,
+            Governor governor) {
+        this.governor = governor;
         this.planning = planning;
         this.services = services;
         this.notices = notices;
@@ -53,6 +57,28 @@ class ServiceController {
         return patching.apply(service);
     }
 
+    @PostMapping("/rewrites/withdraw/{service}")
+    Patching.Withdrawn withdrawRewrite(@PathVariable String service, @RequestParam String by) throws IOException {
+        return patching.withdraw(service, by);
+    }
+
+    @PostMapping("/rewrites/again")
+    List<Patching.Again> again() throws IOException {
+        return patching.again();
+    }
+
+    /** Every use of a rewrite done again, and whether it gives the build that was written down. */
+    @PostMapping("/audit")
+    Patching.Audit audit() throws IOException {
+        return patching.audit();
+    }
+
+    /** Where each service stands today, and what another day of holding costs. */
+    @GetMapping("/today/{notice}")
+    Governor.Look today(@PathVariable String notice) throws IOException {
+        return governor.look(notice);
+    }
+
     @GetMapping("/rewrites")
     List<Patching.Listed> rewrites() throws IOException {
         return patching.all();
@@ -70,7 +96,7 @@ class ServiceController {
 
     @PostMapping("/trials/{service}/take-over")
     Trials.Decision takeOver(@PathVariable String service, @RequestParam String by) throws IOException {
-        return trials.takeOver(service, by);
+        return patching.takeOver(service, by);
     }
 
     @GetMapping("/plan/{notice}")
@@ -105,7 +131,13 @@ class ServiceController {
 
     @PostMapping("/cases")
     List<Services.Sent> cases() throws IOException {
-        return services.cases();
+        return trials.cases();
+    }
+
+    @PostMapping("/cases/{service}")
+    Trials.Added addCase(@PathVariable String service, @RequestBody List<String> request, @RequestParam String by)
+            throws IOException {
+        return trials.addCase(service, request, by);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

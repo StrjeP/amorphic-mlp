@@ -90,23 +90,52 @@ cmd_run() {
   jq '.sent' <<<"$out" | wrong
   jq -r '.compared[] | "  \(.service): the patched build was sent the same \(.compared) and answered \(.differ) differently" +
     (if .counted then "." else ". This day was already counted." end),
-    (.differs[] | "    \(.request | join(", ")): serving says \(.wanted), patched says \(.got)")' <<<"$out"
+    (.differs[:3][] | "    \(.request | join(", ")): should be \(.wanted), the patched build says \(.got)"),
+    (if (.differs | length) > 3 then "    and \((.differs | length) - 3) more" else empty end)' <<<"$out"
+  local look
+  look="$(ask "$APP_URL/today/long-dates")"
+  if jq -e 'any(.lines[]; .state == "held")' <<<"$look" >/dev/null; then
+    echo
+    jq '.lines |= map(select(.state == "held"))' <<<"$look" | look_words
+  fi
   jq -e '.sent | all(.[]; .wrong == [])' <<<"$out" >/dev/null
+}
+
+# What the governor says of each service: where it stands, what waiting costs, and what to do next.
+look_words() {
+  jq -r --arg demo "$DEMO_NAME" '.daysLeft as $left | .lines[] | "  \(.service): \(.says).",
+    (if .waiting != null and (.state == "held" or .state == "theirs") then "    Waiting costs:      \(.waiting)." else empty end),
+    (if .letting != null then "    Letting it go costs: \(.letting)." else empty end),
+    (if .letting != null then "    A close date doesn\u0027t change what counts as evidence, so it stays held." else empty end),
+    (if .next != null then "    Next: \($demo) \(.next)" else empty end)'
+}
+
+cmd_today() {
+  cmd_up
+  local out
+  out="$(ask "$APP_URL/today/long-dates")"
+  say "$(jq -r "$DAYS"' "\(.today | day). " + (if .daysLeft > 1 then "\(.daysLeft) days left"
+    elif .daysLeft == 1 then "One day left" elif .daysLeft == 0 then "The last day" else "The date has passed" end)' <<<"$out")"
+  look_words <<<"$out"
+  jq -r '"", "  Still running the old library: \(.open)." +
+    (if .suspect > 0 then " Patched by a withdrawn rewrite, and serving: \(.suspect)." else "" end)' <<<"$out"
 }
 
 # Where patched builds stand, in words.
 standing() {
   jq -r '.[] | .standing as $s | "  \(.service)",
-    "    build serving before   \(.serving)",
-    "    patched build          \(.patched)",
+    "    build serving before   \(.serving)" + (if .again then " (patched too, by a rewrite since withdrawn)" else "" end),
+    "    patched build          \(.patched), made by rewrite \(.rewrite)",
     "    recorded cases         " + (if $s.cases == 0 then "not run" else "\($s.casesRight) of \($s.cases) right" end),
     "    requests compared      \($s.compared) (\($s.needed) needed), \($s.differs | length) answered differently",
     "    " + (if .took then "It has taken over."
+      elif $s.state == "EARNED" and .again and (.apart | not)
+        then "It has earned it, but nothing it was asked tells it from the build it would replace. Add a case that does."
       elif $s.state == "EARNED" then "It has earned it, and may take over."
       elif $s.state == "HELD" then "Held: it answered differently."
       elif $s.state == "FAILED_CASES" then "Held: a recorded case is wrong."
-      elif (($s.needed - $s.compared) > .aDay * 2) and .recorded > 0
-        then "At \(.aDay) requests a day that is \((($s.needed - $s.compared) / .aDay) | ceil) more days. Replay the \(.recorded) recorded ones."
+      elif (($s.needed - $s.compared) > .aDay) and .recorded > 0
+        then "At \(.aDay) requests a day that is \((($s.needed - $s.compared) / .aDay) | ceil) more days. Replay the \(.recorded) it was sent before."
       else "Not yet: it needs more requests compared." end)'
 }
 
@@ -116,6 +145,7 @@ rewrite_words() {
     "    reads code using       \(.from), writes code using \(.to)",
     "    written by             \(.by), \(.tokens) tokens (once)",
     "    state                  \(.state)" + (if .state == "proved" then " (\(.changed) examples changed as said, \(.left) left alone, and a second run found nothing to do)" else "" end),
+    (if .reason != null then "    because                \(.reason)" else empty end),
     (if (.uses | length) == 0 then "    used on                nothing yet" else
       "    used on                \(.uses | map(.service) | join(", ")), 0 tokens each",
       (.uses[] | "      \(.service): without a rewrite, the AI changing it cost " +
@@ -141,11 +171,30 @@ cmd_rewrite() {
       say "$2: the rewrite applied, with no AI. The patched build starts with no evidence; the one serving goes on answering."
       jq '[.]' <<<"$out" | rewrite_words
       ask "$APP_URL/trials" | jq --arg s "$2" '[.[] | select(.service == $s)]' | standing ;;
+    withdraw)
+      [[ -n "${2:-}" ]] || die "which service caught it? $DEMO_NAME rewrite withdraw returns"
+      out="$(ask -X POST "$APP_URL/rewrites/withdraw/$2?by=${DEMO_APPROVER:-you}")"
+      say "The build from before was right, says ${DEMO_APPROVER:-you}, so the rewrite is withdrawn"
+      jq '[.rewrite]' <<<"$out" | rewrite_words
+      jq -r '"", "  \(.joined | length) request(s) join the recorded cases of \(.service), which every later build must get right:",
+        (.joined[:3][] | "    \(.request | join(", ")): \(.wanted)"),
+        (if (.joined | length) > 3 then "    and \((.joined | length) - 3) more" else empty end),
+        "", "  Every service this rewrite patched is now in doubt: \(.rewrite.uses | map(.service) | join(", "))."' <<<"$out" ;;
+    again)
+      out="$(ask -X POST "$APP_URL/rewrites/again")"
+      say "The new rewrite goes back over every service, from its original code"
+      jq -r '.[] | "  \(.service | . + " " * (12 - length)) " + (if (.changed | not) then "the same build as before. Nothing to do."
+        elif .served then "A DIFFERENT BUILD. The one serving was made by the withdrawn rewrite, and has been live."
+        else "a different build, in place of the one that was held." end)' <<<"$out"
+      if jq -e 'any(.[]; .changed)' <<<"$out" >/dev/null; then
+        printf '\n  Each different build starts with no evidence:\n\n'
+        jq '[.[] | select(.changed) | .trial]' <<<"$out" | standing
+      fi ;;
     list)
       out="$(ask "$APP_URL/rewrites")"
       say "Rewrites"
       if jq -e '. == []' <<<"$out" >/dev/null; then echo "  None yet."; else rewrite_words <<<"$out"; fi ;;
-    *) die "$DEMO_NAME rewrite write | prove | apply <service> | list" ;;
+    *) die "$DEMO_NAME rewrite write | prove | apply <service> | withdraw <service> | again | list" ;;
   esac
 }
 
@@ -154,7 +203,7 @@ cmd_replay() {
   cmd_up
   local out
   out="$(ask -X POST "$APP_URL/trials/$1/replay")"
-  say "$1: its recorded requests, sent again to both builds"
+  say "$1: the requests it was sent before, sent again to the original and the patched build"
   jq '[.]' <<<"$out" | standing
 }
 
@@ -173,10 +222,46 @@ cmd_take_over() {
     | jq -r '"  \(.service): the patched build \(.build[0:8]) now serves, approved by \(.by)."'
 }
 
+# Every use of a rewrite, done again from the original code: the same rewrite on the same code gives the same build.
+cmd_audit() {
+  cmd_up
+  local out
+  out="$(ask -X POST "$APP_URL/audit")"
+  say "The audit: each rewrite is run again on the original code, and the build compared with the one written down"
+  if jq -e '.uses == []' <<<"$out" >/dev/null; then echo "  No rewrite has been used yet."; else
+    jq -r 'def wide(n): . + " " * ([n - length, 1] | max);
+      .uses | group_by(.rewrite)[] | "  \(.[0].rewrite) (\(.[0].state))",
+        (.[] | "    \(.service | wide(12)) written down \(.logged[:8]), again \(if .again == null then "no build" else .again[:8] end)  "
+          + (if .same then "the same" else "NOT THE SAME" end | wide(13))
+          + (if .approved == null then "never took over" else "approved by \(.approved)" end)
+          + (if .serving then ", serving now" else "" end))' <<<"$out"
+    jq -r '"", "  \([.uses[] | select(.same)] | length) of \(.uses | length) give exactly the same build again."' <<<"$out"
+  fi
+  jq -r 'if .unexplained == [] then "  Everything serving is either the original code or that code changed by a logged rewrite."
+    else "  NOT EXPLAINED: what serves \(.unexplained | join(", ")) is neither the original code nor what a logged rewrite makes of it." end' <<<"$out"
+  jq -e '.unexplained == [] and all(.uses[]; .same)' <<<"$out" >/dev/null
+}
+
 cmd_cases() {
   cmd_up
   say "Each service's recorded cases"
   sent cases
+}
+
+# A case somebody thought of: what the build from before the notice says is the right answer.
+cmd_case() {
+  [[ $# -ge 2 ]] || die "which service, and what is it asked? $DEMO_NAME case gift-cards 01/04/2027 2027-03-04"
+  cmd_up
+  local service="$1" out
+  shift
+  out="$(ask -X POST -H 'Content-Type: application/json' -d "$(jq -cn '$ARGS.positional' --args -- "$@")" \
+    "$APP_URL/cases/$service?by=${DEMO_APPROVER:-you}")"
+  say "$service is asked: $*"
+  jq -r '"  The build from before the notice   \(.should)",
+    "  The build serving now              \(.serving)" + (if .serving != .should then "   WRONG" else "" end),
+    (if .onTrial != null then "  The build on trial                 \(.onTrial)" + (if .onTrial != .should then "   WRONG" else "" end) else empty end),
+    "", (if .isNew then "  It joins the recorded cases of \(.service), which every later build must get right."
+      else "  It was already a recorded case of \(.service)." end)' <<<"$out"
 }
 
 cmd_services() {
@@ -233,26 +318,32 @@ cmd_plan() {
       "  It spends \(.tokens | commas) tokens. It chose to \(.chose)." end),
     (if .directly != null then
       "  Changing each by itself would cost about \(.directly.tokens | commas) tokens (recorded for \(.directly.measured | join(" and ")); estimated for \(.directly.estimated | join(" and ")), as the average of the recorded ones)." else empty end),
+    (.faulty[] | "  Changing \(.service) by itself is no way out: the AI did that once too, and its change gets \(.wrong) of the \(.cases) recorded cases wrong."),
     (.cannot[] | "",
       "  No plan for \(.service) (\(.faces)): \(.why).")' <<<"$out"
 }
 
 usage() {
   cat <<EOF
-Patched by Friday: a shop's six small services. Built so far: the services, what is inside them, patched builds earning their place, and a rewrite written once and used again (slices 1 to 5).
+Patched by Friday: a shop's six small services. Built so far: the services, what is inside them, patched builds earning their place, and a rewrite written once, used again, caught and put right (slices 1 to 6).
 
-  $DEMO_NAME run [day]  send each service a day's requests (2027-03-01, or 2027-03-02)
+  $DEMO_NAME run [day]  send each service a day's requests (2027-03-01 to 2027-03-04, the Thursday)
+  $DEMO_NAME today      where each service stands, the days left, and what waiting costs
   $DEMO_NAME rewrite write          take the AI's recorded rewrite of the library into the log
   $DEMO_NAME rewrite prove          prove it against its examples
   $DEMO_NAME rewrite apply X        patch a service with it, no AI: the patched build goes on trial
+  $DEMO_NAME rewrite withdraw X     what X caught is right: withdraw the rewrite, and keep the case
+  $DEMO_NAME rewrite again          the next version goes back over every service patched before
   $DEMO_NAME rewrite list           the rewrites, what they cost and where they were used
-  $DEMO_NAME replay X   send a quiet service's recorded requests to both builds
+  $DEMO_NAME replay X   send the requests X was sent before to both builds, for faster evidence
   $DEMO_NAME evidence   where each patched build stands
+  $DEMO_NAME audit      run every logged rewrite again, and check it gives the same builds
   $DEMO_NAME take-over X  have a patched build serve, if it has earned it
   $DEMO_NAME plan       the goal, and a plan for it weighed in tokens
   $DEMO_NAME notice     the notice arrives: which running builds contain the library
   $DEMO_NAME builds     what is running, and what is inside each build
   $DEMO_NAME cases      send each service its recorded cases
+  $DEMO_NAME case X ... add a case: what X is asked, such as gift-cards 01/04/2027 2027-03-04
   $DEMO_NAME services   list the services
   $DEMO_NAME up         build and start the app (port $APP_PORT)
   $DEMO_NAME down       stop it and remove its records
@@ -268,6 +359,9 @@ case "${1:-help}" in
   evidence) cmd_evidence ;;
   take-over) cmd_take_over "${2:-}" ;;
   cases) cmd_cases ;;
+  case) shift; cmd_case "$@" ;;
+  today) cmd_today ;;
+  audit) cmd_audit ;;
   notice) cmd_notice ;;
   plan) cmd_plan ;;
   builds) cmd_builds ;;

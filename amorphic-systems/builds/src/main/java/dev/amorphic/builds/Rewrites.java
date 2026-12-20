@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.Version;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -104,6 +105,26 @@ public final class Rewrites {
 
     public synchronized List<Standing> all() {
         return List.copyOf(held.values());
+    }
+
+    /**
+     * The examples this rewrite must also satisfy: those of every earlier version in the same major, except the ones
+     * withdrawn. A later version promises no less, and withdrawing a version is how a wrong promise is put right.
+     */
+    public synchronized List<Rewrite.Example> owed(Address address) {
+        Address asked = standing(address).rewrite().address();
+        Version version = asked.version().orElseThrow();
+        List<Rewrite.Example> owed = new ArrayList<>();
+        for (Standing standing : held.values()) {
+            Address other = standing.rewrite().address();
+            if (standing.state() != State.WITHDRAWN && other.kind().equals(asked.kind())
+                    && other.name().equals(asked.name())
+                    && other.version().orElseThrow().part(0) == version.part(0)
+                    && other.version().orElseThrow().compareTo(version) < 0) {
+                owed.addAll(standing.rewrite().examples());
+            }
+        }
+        return owed;
     }
 
     private void usable(Address address, State needed) {

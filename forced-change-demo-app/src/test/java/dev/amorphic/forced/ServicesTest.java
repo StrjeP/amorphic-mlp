@@ -28,7 +28,7 @@ class ServicesTest {
 
     @Test
     void everyRecordedCaseIsRight() throws IOException {
-        assertEquals(List.of(), wrong(services.cases()));
+        assertEquals(List.of(), wrong(services.cases(new Cases(ENV, builds))));
     }
 
     @Test

@@ -27,20 +27,28 @@ public record Gate(int comparisons) {
     public record Standing(State state, int cases, int casesRight, int compared, int needed, List<Run.Difference> differs) {
     }
 
-    /** Judges the runs of one build. */
+    /**
+     * Judges the runs of one build. Cases may be added after a build has been tried, so the last run of the cases is the
+     * one that counts; requests compared add up.
+     */
     public Standing judge(List<Run> runs) {
         int cases = 0;
         int right = 0;
         int compared = 0;
         List<Run.Difference> differs = new java.util.ArrayList<>();
+        Run lastCases = null;
         for (Run run : runs) {
             if (run.kind() == Run.Kind.CASES) {
-                cases = run.compared();
-                right = run.matched();
+                lastCases = run;
             } else {
                 compared += run.compared();
+                differs.addAll(run.differs());
             }
-            differs.addAll(run.differs());
+        }
+        if (lastCases != null) {
+            cases = lastCases.compared();
+            right = lastCases.matched();
+            differs.addAll(0, lastCases.differs());
         }
         State state = cases == 0 ? State.UNTRIED
                 : right < cases ? State.FAILED_CASES

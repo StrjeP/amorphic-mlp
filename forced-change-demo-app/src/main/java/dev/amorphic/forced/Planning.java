@@ -57,7 +57,7 @@ final class Planning {
     }
 
     record Planned(String goal, String plan, List<Step> steps, long tokens, Directly directly, List<String> already,
-            List<Cannot> cannot, String rewrite, String chose) {
+            List<Cannot> cannot, String rewrite, String chose, List<Trials.Tried> faulty) {
     }
 
     private final Notices notices;
@@ -76,11 +76,21 @@ final class Planning {
         Notices.Found found = notices.find(notice);
         Patching.Recorded recorded = patching.recorded();
         Rewrites.State rewrite = patching.state();
+        // A service patched by a version since withdrawn is not done: it is gone back over.
         Set<String> patched = new LinkedHashSet<>();
-        trials.all().forEach(trial -> patched.add(trial.service()));
+        Set<String> again = new LinkedHashSet<>();
+        for (Trials.Trial trial : trials.all()) {
+            (patching.stands(trial.service()) ? patched : again).add(trial.service());
+        }
 
         // Who is affected, which of them our own code could change, and what changing each directly costs.
         List<Notices.Containing> affected = new ArrayList<>(found.contain());
+        for (String service : again) {
+            if (affected.stream().noneMatch(one -> one.service().equals(service))) {
+                affected.add(new Notices.Containing(service, services.service(service).faces(),
+                        services.service(service).build().hash().substring(0, 8), List.of()));
+            }
+        }
         affected.sort(Comparator.comparingInt((Notices.Containing one) -> exposure(one.faces()))
                 .thenComparing(Notices.Containing::service));
         Map<String, Boolean> own = new LinkedHashMap<>();
@@ -101,14 +111,21 @@ final class Planning {
         Set<Clause> wanted = new LinkedHashSet<>();
         Set<String> cannot = new LinkedHashSet<>();
         List<Action> directActions = new ArrayList<>();
+        List<Trials.Tried> faulty = new ArrayList<>();
         for (Notices.Containing one : toPlan) {
             have.put(one.service(), affected(one.service()));
             if (own.get(one.service())) {
                 actions.add(apply(one.service()));
                 Integer cost = recorded.directly().get(one.service());
-                Action direct = direct(one.service(), cost == null ? average : cost);
-                actions.add(direct);
-                directActions.add(direct);
+                // A way of patching that gets a recorded case wrong is no way of patching, however cheap.
+                Trials.Tried tried = patching.directly(one.service());
+                if (tried != null && tried.wrong() > 0) {
+                    faulty.add(tried);
+                } else {
+                    Action direct = direct(one.service(), cost == null ? average : cost);
+                    actions.add(direct);
+                    directActions.add(direct);
+                }
                 wanted.add(patched(one.service()));
             } else {
                 cannot.add(one.service());
@@ -121,7 +138,7 @@ final class Planning {
         String goal = "nothing running contains " + Patching.FROM.replace('@', ' ');
         if (wanted.isEmpty()) {
             return new Planned(goal, null, List.of(), 0, null, List.copyOf(patched), cannots, state(rewrite),
-                    "nothing left to plan");
+                    "nothing left to plan", faulty);
         }
         Set<Address> available = new LinkedHashSet<>();
         actions.forEach(action -> available.add(action.address()));
@@ -130,7 +147,7 @@ final class Planning {
             throw new IllegalStateException("no plan for " + wanted + ": " + result);
         }
         Plan plan = made.plan();
-        List<Step> steps = ordered(plan, toPlan, recorded, average);
+        List<Step> steps = ordered(plan, toPlan, recorded, again, rewrite);
         long tokens = plan.cost().get(TOKENS);
 
         // The same goal with no rewrite on offer, for the comparison.
@@ -153,10 +170,11 @@ final class Planning {
         }
         boolean reuses = plan.addresses().stream().anyMatch(address -> address.contains("/patch-"));
         String chose = reuses
-                ? "reuse: one rewrite, then each service patched with it, because that costs fewest tokens"
+                ? "reuse: one rewrite, then each service patched with it, because " + (faulty.isEmpty() ? "that costs fewest tokens"
+                        : "that is the cheapest way known to give right answers")
                 : "change each service directly, because that costs fewest tokens";
         return new Planned(goal, plan.address().toString(), steps, tokens, directly, List.copyOf(patched), cannots,
-                state(rewrite), chose);
+                state(rewrite), chose, faulty);
     }
 
     private static String state(Rewrites.State state) {
@@ -164,7 +182,8 @@ final class Planning {
     }
 
     /** The planner's steps in words, with the services customers can reach first where the plan leaves it open. */
-    private List<Step> ordered(Plan plan, List<Notices.Containing> toPlan, Patching.Recorded recorded, long average) {
+    private List<Step> ordered(Plan plan, List<Notices.Containing> toPlan, Patching.Recorded recorded, Set<String> again,
+            Rewrites.State rewrite) {
         Map<String, Notices.Containing> by = toPlan.stream()
                 .collect(Collectors.toMap(Notices.Containing::service, one -> one));
         List<Action> steps = new ArrayList<>(plan.steps());
@@ -179,14 +198,19 @@ final class Planning {
             Optional<String> service = serviceOf(action);
             String name = action.name();
             String faces = service.map(s -> by.get(s).faces()).orElse(null);
-            boolean estimated = service.isPresent() && name.startsWith("change-")
+            boolean estimated = name.equals("write-rewrite") && recorded.estimated()
+                    || service.isPresent() && name.startsWith("change-")
                     && !recorded.directly().containsKey(service.get());
             String does;
-            if (name.equals("write-rewrite")) {
+            if (name.equals("write-rewrite") && rewrite == Rewrites.State.WITHDRAWN) {
+                does = "the AI improves the rewrite: it is sent the last version, its examples and what was caught";
+            } else if (name.equals("write-rewrite")) {
                 does = "the AI writes a rewrite from " + Patching.FROM.replace('@', ' ') + " to "
                         + Patching.TO.replace('@', ' ') + ", from the release notes";
             } else if (name.equals("prove-rewrite")) {
                 does = "prove the rewrite: its examples, what it must leave alone, and a second run that finds nothing";
+            } else if (name.startsWith("patch-") && again.contains(service.get())) {
+                does = "go back over " + service.get() + ": patch its original code again, and see if its build changes";
             } else if (name.startsWith("patch-")) {
                 does = "patch " + service.get() + " with the rewrite, then build it and put it on trial";
             } else {
