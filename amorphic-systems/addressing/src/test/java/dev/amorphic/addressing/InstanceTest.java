@@ -58,6 +58,10 @@ class InstanceTest {
         assertThat(part.address()).hasToString("pkg:instance/greeter-1.0.1?host=front-desk-3");
         // A part given a plain name, its host beside it, gets its host in its address too.
         assertThat(new Instance("greeter-1.0.1", GREETER, app).address()).isEqualTo(part.address());
+        // A host named by its address names its parts by theirs.
+        Instance named = Instance.deployed(HOST_APP, "pkg:instance/front-desk-3", null);
+        assertThat(Instance.part(named, "greeter-1.0.1", GREETER).identity())
+                .isEqualTo("pkg:instance/greeter-1.0.1?host=front-desk-3");
     }
 
     @Test

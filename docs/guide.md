@@ -488,15 +488,15 @@ This is the one step change that needs a redeploy: a running app can't load code
 ```json
 {
   "instances": {
-    "served": "java-pricing-v1.1",
-    "shadow": "demo-app-foldin/pricing-calc"
+    "served": "pkg:instance/java-pricing-v1.1",
+    "shadow": "pkg:instance/pricing-calc-1.1?host=demo-app-foldin"
   },
   "total": 1200,
   "mismatches": 0
 }
 ```
 
-The same version, 1.1, compared with itself in two places: the service (`java-pricing-v1.1`) and the module inside the app (`demo-app-foldin/pricing-calc`). `./demo gate` passes.
+The same version, 1.1, compared with itself in two places: the service (`pkg:instance/java-pricing-v1.1`) and the module inside the app (`pkg:instance/pricing-calc-1.1?host=demo-app-foldin`, a part whose host is the app). Each is named by an address of its own kind, `pkg:instance/`, so it is never confused with what it realises. `./demo gate` passes.
 
 ### Step 4b: The module answers a share
 

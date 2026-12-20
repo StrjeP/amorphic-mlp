@@ -27,9 +27,6 @@ final class Bindings {
 
     static final String CORE_CLASS = "dev.amorphic.pricing.PricingCalcCore";
 
-    /** The part name a folded-in core has inside the app (spec 01: the host's identity plus the part's name). */
-    static final String PART = "pricing-calc";
-
     private Bindings() {}
 
     /**
@@ -41,7 +38,7 @@ final class Bindings {
             Instance self, MetaReader meta) {
         Invoker invoker = create(address, binding, catalogue);
         if ("local".equals(binding.type())) {
-            return new Bound(invoker, null, InstanceRef.of(Instance.part(self, PART, address)), false);
+            return new Bound(invoker, null, InstanceRef.of(Instance.part(self, Instance.partName(address), address)), false);
         }
         InstanceRef reported;
         try {

@@ -273,8 +273,8 @@ class PricingRoutesTest {
 
         var t = log.topologies(Address.parse("pkg:topology/account-value")).get(0);
         assertThat(t.roles()).extracting(r -> r.step() + " " + r.role() + " " + r.instance().address())
-                .containsExactly("positions serve pkg:instance/positions?host=demo-app-dev", "convert serve pkg:instance/py-1",
-                        "convert shadow pkg:instance/java-1", "total serve pkg:instance/sum?host=demo-app-dev");
+                .containsExactly("positions serve pkg:instance/positions-1.0?host=demo-app-dev", "convert serve pkg:instance/py-1",
+                        "convert shadow pkg:instance/java-1", "total serve pkg:instance/sum-1.0?host=demo-app-dev");
     }
 
     @Test

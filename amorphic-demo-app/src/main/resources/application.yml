@@ -25,7 +25,7 @@ amorphic:
   accounts: ../amorphic-demo-env/accounts.yaml
   # The app's own identity, as declared there. ./demo passes demo-app-remote or demo-app-foldin;
   # demo-app-dev is the one declared for running the app from a checkout (tests, bootRun).
-  instance: demo-app-dev
+  instance: pkg:instance/demo-app-dev
   # Where topologies and call records are appended. Empty keeps them in memory only.
   # Overridden in Docker by AMORPHIC_TOPOLOGY=/records/topology.jsonl
   topology: ""

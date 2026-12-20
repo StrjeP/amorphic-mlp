@@ -55,7 +55,11 @@ public record Instance(String identity, Address realises, Instance host) {
         return new Instance(deploymentId, realises, host);
     }
 
-    /** A part inside a host, such as an in-process module: the host's identity plus the part's name. */
+    /**
+     * A part inside a host, such as an in-process module. A host named by its address gives a part named by its own,
+     * {@code pkg:instance/<part>?host=<host's name>}; a host with a plain name gives the form written before,
+     * {@code <host>/<part>}, so a demo that still names plainly records what it always did.
+     */
     public static Instance part(Instance host, String partName, Address realises) {
         // Checked here as well as by the record, so the message names the part rather than a path.
         if (host != null && host.host() != null) {
@@ -66,7 +70,10 @@ public record Instance(String identity, Address realises, Instance host) {
         if (partName == null || partName.isBlank()) {
             throw new AddressException("a part needs a name");
         }
-        return new Instance(host.identity() + "/" + partName, realises, host);
+        String identity = host.identity().startsWith("pkg:")
+                ? Address.of(KIND, partName).with(HOST, host.address().name()).toString()
+                : host.identity() + "/" + partName;
+        return new Instance(identity, realises, host);
     }
 
     public Optional<Instance> hostInstance() {

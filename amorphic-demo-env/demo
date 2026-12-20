@@ -114,23 +114,23 @@ wait_for_service() {
   die "$1 did not answer $url within 60s (try: ./demo logs $1)"
 }
 
-# The identity each pricing service is declared with in instances.yaml, and gets as AMORPHIC_INSTANCE
+# The address each pricing service is declared with in instances.yaml, and gets as AMORPHIC_INSTANCE
 # (see compose.yaml). Java's follows the version deployed.
 declared_identity() {
   case "$1" in
-    py-pricing)   echo "py-pricing-v1.0" ;;
-    java-pricing) echo "java-pricing-$JAVA_VERSION" ;;
+    py-pricing)   echo "pkg:instance/py-pricing-v1.0" ;;
+    java-pricing) echo "pkg:instance/java-pricing-$JAVA_VERSION" ;;
   esac
 }
 
-# Waits until a pricing service's /meta reports the identity it was deployed with, so a table is
+# Waits until a pricing service's /meta reports the address it was deployed with, so a table is
 # applied only once the new instance is the one answering (the app checks again, by handshake).
 wait_for_identity() {
   local svc="$1" url expected i got=""
   url="$(health_url "$svc")"; url="${url%/health}/meta"
   expected="$(declared_identity "$svc")"
   for i in $(seq 1 30); do
-    got="$(curl -fsS "$url" 2>/dev/null | jq -r '.identity // empty' 2>/dev/null || true)"
+    got="$(curl -fsS "$url" 2>/dev/null | jq -r '.address // .identity // empty' 2>/dev/null || true)"
     [[ "$got" == "$expected" ]] && return
     sleep 1
   done
