@@ -10,7 +10,8 @@ It only reads .run/records (topology.jsonl, decisions.jsonl, and the recipes in 
 writes one page. Quotes are cut into periods, one for each decision that changed the routing, and each period is drawn
 with who answered, what share of the requests each answered, and who decided. Account reports are cut where a recipe was
 put beside the published one or published, and each period is drawn as the steps of each recipe that ran, with the calls
-a report took. Nothing to install, and the page needs no network (docs/topology-picture-plan.md).
+a report took. Under each box: what would stop if it went away then, quotes and account reports alike. Nothing to
+install, and the page needs no network (docs/topology-picture-plan.md).
 """
 import argparse
 import json
@@ -93,6 +94,7 @@ def read(records):
     decisions = lines(records / "decisions.jsonl")
     run = quotes(shapes, calls, decisions)
     run["reports"] = reports(shapes, calls, decisions, recipes(records))
+    stops(run, shapes, calls)
     return run
 
 
@@ -222,6 +224,63 @@ def reports(shapes, calls, decisions, fans):
     return {"outcome": REPORT, "reports": len(roots), "periods": periods}
 
 
+def answered_by(shapes, calls, outcome):
+    """Each request for an outcome, by time, with the instances whose answer it used: [(at, {name})]. A recipe run beside
+    a request is caused by it, so it isn't a request of its own, and an answer that was only compared isn't used."""
+    ours = [c for c in calls if shapes[c["topology"]]["name"] == outcome]
+    envelopes = {c["envelope"] for c in ours}
+    return sorted((when(c["at"]), {box["identity"] for box, used in boxes(shapes[c["topology"]]) if used})
+                  for c in ours if not envelopes.intersection(c["causedBy"]))
+
+
+def stops(run, shapes, calls):
+    """If an instance went away during a period, which requests would stop: those that used its answer. The walk is
+    request, then the steps it took, then who answered each, across both outcomes, since one instance can answer both.
+    Each box gets {"quotes": [stopped, of], "reports": [stopped, of]}, its own outcome first."""
+    asked = {"quotes": answered_by(shapes, calls, OUTCOME), "reports": answered_by(shapes, calls, REPORT)}
+
+    def within(periods, what):
+        starts = [when(p["from"]) for p in periods]
+        held = [[] for _ in periods]
+        for at, used in asked[what]:
+            index = bisect_right(starts, at) - 1
+            if index >= 0:
+                held[index].append(used)
+        return held
+
+    def stopped(name, held):
+        return [sum(name in used for used in held), len(held)]
+    reports_by = within(run["periods"], "reports")
+    for period, held in zip(run["periods"], reports_by):
+        for box in period["boxes"]:
+            # Quotes are counted as the period counted them, each by the routing it ran on.
+            box["stops"] = {"quotes": [box["answered"], period["requests"]]}
+            if asked["reports"]:
+                box["stops"]["reports"] = stopped(box["identity"], held)
+    if run.get("reports"):
+        periods = run["reports"]["periods"]
+        for period, mine, theirs in zip(periods, within(periods, "reports"), within(periods, "quotes")):
+            for lane in period["lanes"].values():
+                for step in lane["steps"]:
+                    step["stops"] = {"reports": stopped(step["identity"], mine), "quotes": stopped(step["identity"], theirs)}
+
+
+LONG = {"quotes": "quotes", "reports": "account reports"}
+
+
+def gone(stopping):
+    """What would stop, a line each, in a few words to fit under a box."""
+    return [what if n == of else f"some {what}" for what, (n, of) in stopping.items() if n] or ["nothing"]
+
+
+def gone_words(stopping):
+    """What would stop, in a sentence."""
+    parts = [f"{share(n, of)} of the {LONG[what]}" for what, (n, of) in stopping.items() if n]
+    if not parts:
+        return "If it went away, nothing would stop: no answer that was used came from it."
+    return "If it went away, " + " and ".join(parts) + " would stop."
+
+
 def counted(n, word):
     """3 reports, 1 report."""
     return f"{n:,} {word}" + ("" if n == 1 else "s")
@@ -294,14 +353,19 @@ def svg(period):
         out.append(f'<rect class="{"used" if used else "compared"}" x="{x}" y="{y}" width="{w}" height="56" rx="7"/>'
                    f'<text x="{x + w / 2}" y="{y + 25}" class="name">{escape(title(b["logical"]))}</text>'
                    f'<text x="{x + w / 2}" y="{y + 42}" class="small">{escape(note)}</text>')
+        if "stops" in b:
+            out.append(under(b["stops"], x + w / 2, y + 56))
 
+    # A copy kept before the question was asked has no answers, and is drawn as it was.
+    asked = any("stops" in b for b in period["boxes"])
+    step = 108 if asked else 68
     app_w = 130 if outside else 180
     app_x = 12 if outside else (W - app_w) / 2
-    height = max(H, 70 + 68 * len(inside), 40 + 66 * len(outside))
+    height = max(H, 70 + step * len(inside), step * (len(outside) + 1) if asked else 40 + 66 * len(outside))
     out.append(f'<rect class="app" x="{app_x}" y="14" width="{app_w}" height="{height - 28}" rx="10"/>'
                f'<text x="{app_x + app_w / 2}" y="38" class="name">the app</text>')
     for n, b in enumerate(inside):
-        box(b, app_x + 12, 56 + n * 68, app_w - 24)
+        box(b, app_x + 12, 56 + n * step, app_w - 24)
     gap = height / (len(outside) + 1)
     for n, b in enumerate(outside):
         y = gap * (n + 1)
@@ -311,6 +375,12 @@ def svg(period):
                    f'marker-end="url(#{"a" if used else "b"})"/>')
     label = escape(words(period))
     return f'<svg viewBox="0 0 {W} {height}" role="img" aria-label="{label}"><title>{label}</title>{"".join(out)}</svg>'
+
+
+def under(stopping, x, y):
+    """The question's answer under a box."""
+    return f'<text x="{x}" y="{y + 14}" class="gone">if gone, stops:</text>' + "".join(
+        f'<text x="{x}" y="{y + 27 + 13 * n}" class="gone what">{escape(line)}</text>' for n, line in enumerate(gone(stopping)))
 
 
 def recipe_name(lane):
@@ -345,12 +415,15 @@ def report_svg(period):
                        f'{escape(step["step"])}</text>'
                        f'<text x="{x + width / 2}" y="{y + 67}" class="small">{escape(title(step["logical"]))}'
                        f'{"" if step["inside"] else ", a service"}</text>' +
-                       (f'<text x="{x + width / 2}" y="{y + 83}" class="small">per holding</text>' if step["each"] else ""))
+                       (f'<text x="{x + width / 2}" y="{y + 83}" class="small">per holding</text>' if step["each"] else "") +
+                       (under(step["stops"], x + width / 2, y + 94) if "stops" in step else ""))
             if n:
                 out.append(f'<path class="{"used" if used else "compared"}" d="M{x - 13} {y + 61}H{x - 4}" '
                            f'marker-end="url(#{"a" if used else "b"})"/>')
-        out.append(f'<text x="4" y="{y + 116}" class="calls">{escape(per_report(lane))}</text>')
-        y += 132
+        extra = 13 * (1 + max(len(gone(step["stops"])) for step in lane["steps"])) + 6 \
+            if any("stops" in step for step in lane["steps"]) else 0
+        out.append(f'<text x="4" y="{y + 116 + extra}" class="calls">{escape(per_report(lane))}</text>')
+        y += 132 + extra
     label = escape(report_words(period))
     return f'<svg viewBox="0 0 {W} {y}" role="img" aria-label="{label}"><title>{label}</title>{"".join(out)}</svg>'
 
@@ -382,7 +455,8 @@ def words(period):
 REPORTS = """<h2 class="part">The account report</h2>
 <p>An account's value is a recipe of steps. Here, each change is the governor moving a recipe, approved by a person: the
 steps of each recipe that ran, and how many calls a report took. A box drawn as a stack sends one call for each holding
-in the account. A version under each step's name is what answered it.</p>
+in the account. A version under each step's name is what answered it. Under each step: what would have stopped if what
+answered it had gone away then, quotes included.</p>
 <div class="shapes">{periods}</div>
 """
 
@@ -402,6 +476,7 @@ svg {{ width: 100%; height: auto; display: block; margin: 10px 0; }} ul {{ margi
 .names {{ overflow-wrap: anywhere; }} .names code {{ font-size: 12px; }} summary {{ cursor: pointer; }}
 text {{ text-anchor: middle; fill: var(--ink); }} .name {{ font-size: 15px; font-weight: 600; }} .small {{ font-size: 12px; fill: var(--sub); }}
 text.lane, text.calls {{ text-anchor: start; font-size: 13px; }} text.calls {{ font-weight: 600; }} rect.behind {{ fill: var(--paper); }} .name.long {{ font-size: 13px; }}
+text.gone {{ font-size: 11px; fill: var(--sub); }} text.gone.what {{ font-weight: 600; }}
 rect.app {{ fill: none; stroke: var(--ink); stroke-width: 1.5; }} rect.used {{ fill: var(--used-bg); stroke: var(--used); stroke-width: 2; }}
 rect.compared {{ fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-dasharray: 5 4; }}
 path.used {{ stroke: var(--used); stroke-width: 2.5; }} path.compared {{ stroke: var(--edge); stroke-width: 1.8; stroke-dasharray: 5 4; }}
@@ -414,7 +489,8 @@ path.used {{ stroke: var(--used); stroke-width: 2.5; }} path.compared {{ stroke:
 <h2 class="part">Quotes</h2>
 <p>{requests} quotes, cut where a person changed the routing.</p>
 <p class="sub">Solid green: the answer the customer was given. Dashed: asked the same thing, and only compared. A box
-inside the app runs in the app. A box outside is a separate service.</p>
+inside the app runs in the app. A box outside is a separate service. Under each box: what would have stopped if it had
+gone away then, because a request used its answer.</p>
 <div class="shapes">{periods}</div>
 {reports}</body></html>
 """
@@ -433,7 +509,8 @@ def page(run, source):
                          (", while the app was rebuilt." if run["periods"][number]["rebuilt"] else ".") + "</p></section>"
                          if number < len(run["periods"]) else "")
             continue
-        names = "".join(f"<li><code>{escape(b['identity'])}</code><br>is a <code>{escape(b['logical'])}</code></li>"
+        names = "".join(f"<li><code>{escape(b['identity'])}</code><br>is a <code>{escape(b['logical'])}</code>"
+                        + (f"<br>{escape(gone_words(b['stops']))}" if "stops" in b else "") + "</li>"
                         for b in period["boxes"])
         what = "".join(f"<li>{escape(one)}</li>" for one in changed(before, period))
         what += "".join(f"<li>For {b['unexpected']:,} of them, {title(b['logical'])} answered where something else was "
