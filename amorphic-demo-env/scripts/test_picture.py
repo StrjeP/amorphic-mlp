@@ -116,6 +116,38 @@ class PictureTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def by_name(self, period):
+        return {b["identity"]: b["stops"] for b in period["boxes"]}
+
+    def test_what_would_stop_is_what_used_its_answer(self):
+        _, shadow, canary, inside = picture.read(self.records.write())["periods"]
+
+        self.assertEqual({"py-1": {"quotes": [6, 6]}, "java-1": {"quotes": [0, 6]}}, self.by_name(shadow),
+                         "an answer only compared stops nothing")
+        self.assertEqual({"py-1": {"quotes": [3, 4]}, "java-1": {"quotes": [1, 4]}}, self.by_name(canary))
+        self.assertEqual(["some quotes"], picture.gone(self.by_name(canary)["java-1"]))
+        self.assertEqual(["nothing"], picture.gone(self.by_name(shadow)["java-1"]))
+        self.assertEqual("If it went away, 25% of the quotes would stop.", picture.gone_words(self.by_name(canary)["java-1"]))
+        self.assertIn("if gone, stops:", picture.svg(inside))
+
+    def test_one_instance_answering_both_outcomes_stops_both(self):
+        r = self.records
+        r.lines.append({"topology": {"name": "account-value", "caller": {"identity": "app-2"},
+                                     "roles": [role("greet", "serve", NEW, "app-2/greeter-1.1", binding="local")],
+                                     "address": "pkg:topology/account-value?hash=card"}})
+        r.shapes["card"] = "pkg:topology/account-value?hash=card"
+        # The report runs after the last quote, so in the last period of quotes, while the greeter is inside the app.
+        r.report("card", 0, 2)
+        run = picture.read(r.write())
+
+        self.assertEqual({"quotes": [5, 5], "reports": [1, 1]}, self.by_name(run["periods"][3])["app-2/greeter-1.1"])
+        self.assertEqual({"quotes": [4, 4], "reports": [0, 0]}, self.by_name(run["periods"][0])["py-1"],
+                         "no report ran while it answered")
+        step = run["reports"]["periods"][0]["lanes"]["answered"]["steps"][0]
+        self.assertEqual({"reports": [1, 1], "quotes": [0, 0]}, step["stops"],
+                         "the quotes were all before the first report, so none ran in its period")
+        self.assertEqual(["quotes", "reports"], picture.gone(self.by_name(run["periods"][3])["app-2/greeter-1.1"]))
+
     def test_a_run_is_cut_where_a_person_changed_the_routing(self):
         run = picture.read(self.records.write())
 
@@ -230,7 +262,8 @@ class PictureTest(unittest.TestCase):
         kept = SCRIPT.parent.parent / "pictures" / "tour-2026-12-20.json"
         run = json.loads(kept.read_text())
 
-        self.assertEqual(32804, sum(p["requests"] for p in run["periods"]))
+        self.assertEqual(32558, sum(p["requests"] for p in run["periods"]))
+        self.assertTrue(all("stops" in b for p in run["periods"] for b in p["boxes"]), "it was kept with the question's answers")
         self.assertEqual([None, PLAN_OF_TOUR], [l["recipe"] for l in run["reports"]["periods"][1]["lanes"].values()])
         self.assertIn("<svg", picture.page(run, "kept"))
 
