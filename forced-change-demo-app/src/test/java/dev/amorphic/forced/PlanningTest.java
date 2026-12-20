@@ -37,9 +37,10 @@ class PlanningTest {
         Planning.Planned planned = planning.plan("long-dates");
 
         assertEquals("nothing running contains tidy-dates 1.4", planned.goal());
-        assertEquals(6, planned.steps().size());
+        assertEquals(7, planned.steps().size());
         assertTrue(planned.steps().get(0).does().startsWith("the AI writes a rewrite"));
         assertTrue(planned.steps().get(1).does().startsWith("prove the rewrite"));
+        assertTrue(planned.steps().get(2).does().startsWith("a person reads the rewrite"));
         assertEquals(4207, planned.tokens(), "only writing the rewrite costs anything");
         assertTrue(planned.chose().startsWith("reuse"));
         assertTrue(planned.directly().tokens() > planned.tokens(), "changing each by itself costs more here");
@@ -50,10 +51,10 @@ class PlanningTest {
         start();
         Planning.Planned planned = planning.plan("long-dates");
 
-        List<String> patched = planned.steps().stream().skip(2).map(Planning.Step::service).toList();
+        List<String> patched = planned.steps().stream().skip(3).map(Planning.Step::service).toList();
         assertEquals(List.of("checkout", "delivery", "gift-cards", "returns"), patched);
         assertEquals(List.of("customers", "customers", "staff", "staff"),
-                planned.steps().stream().skip(2).map(Planning.Step::faces).toList());
+                planned.steps().stream().skip(3).map(Planning.Step::faces).toList());
     }
 
     @Test
@@ -78,11 +79,12 @@ class PlanningTest {
     }
 
     @Test
-    void onceTheRewriteIsProvedNothingMoreIsSpentAndPatchedServicesDropOut() throws IOException {
+    void onceTheRewriteIsApprovedNothingMoreIsSpentAndPatchedServicesDropOut() throws IOException {
         start();
         assertNull(patching.state());
         patching.write();
         patching.prove();
+        patching.approve("Ann");
         patching.apply("checkout");
 
         Planning.Planned planned = planning.plan("long-dates");
@@ -90,6 +92,6 @@ class PlanningTest {
         assertEquals(0, planned.tokens());
         assertEquals(List.of("checkout"), planned.already());
         assertEquals(List.of("delivery", "gift-cards", "returns"), services(planned));
-        assertEquals("proved", planned.rewrite());
+        assertEquals("approved", planned.rewrite());
     }
 }

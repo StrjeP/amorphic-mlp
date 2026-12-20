@@ -24,8 +24,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Patching by rewrite: the AI's rewrite is taken from its recording (the demo never calls a model), proved, and then
- * applied to each service that uses the old library, which costs no tokens. A patched service goes on trial.
+ * Patching by rewrite: the AI's rewrite is taken from its recording (the demo never calls a model), proved, approved
+ * by a person, and then applied to each service that uses the old library, which costs no tokens. A patched service goes on trial.
  *
  * <p>When a person says a build was caught giving a wrong answer, the version of the rewrite that made it is withdrawn.
  * The next version then goes back over every service patched before, from each one's original code, since patched code
@@ -45,7 +45,11 @@ final class Patching {
     }
 
     record Listed(String address, String from, String to, String by, int tokens, String state, int changed, int left,
-            String reason, List<Saving> uses, int tokensSaved, String text) {
+            Approved approved, String reason, List<Saving> uses, int tokensSaved, String text) {
+    }
+
+    /** Who approved a rewrite, and the day. */
+    record Approved(String by, String on) {
     }
 
     /** A service gone back over: whether its build changed, and whether the one before was serving. */
@@ -114,9 +118,19 @@ final class Patching {
         return listed(rewrite.address());
     }
 
+    /** A person has read the latest version and says it may be used. A later version needs an approval of its own. */
+    synchronized Listed approve(String by) throws IOException {
+        Rewrites.Standing standing = latest();
+        if (standing == null) {
+            throw new IllegalArgumentException("No rewrite has been written yet");
+        }
+        rewrites.approve(standing.rewrite().address(), by, trials.today());
+        return listed(standing.rewrite().address());
+    }
+
     /** Rewrites a service's original source with the latest version, builds it and puts it on trial. */
     synchronized Listed apply(String service) throws IOException {
-        Rewrites.Standing standing = proved();
+        Rewrites.Standing standing = approved();
         services.service(service);
         if (!declared(folder(service)).uses().contains(FROM)) {
             throw new IllegalArgumentException(service + "'s own code doesn't use " + FROM
@@ -133,7 +147,7 @@ final class Patching {
 
     /** Goes back over every service patched with an earlier version of the rewrite. */
     synchronized List<Again> again() throws IOException {
-        Rewrites.Standing standing = proved();
+        Rewrites.Standing standing = approved();
         List<Again> again = new ArrayList<>();
         for (Trials.Trial before : trials.all()) {
             if (!stands(before.service())) {
@@ -181,11 +195,12 @@ final class Patching {
      *
      * @param logged   the build the log says it gave
      * @param again    the build it gives now, or null when it gives none
+     * @param allowed  who approved the rewrite, or null when nobody did
      * @param approved who had the build take over, or null when nobody did
      * @param serving  whether that build serves now
      */
     record Checked(String rewrite, String state, String service, String logged, String again, boolean same,
-            String approved, boolean serving) {
+            Approved allowed, String approved, boolean serving) {
     }
 
     /** @param unexplained services whose serving build is no version of ours, nor one a logged rewrite gives again */
@@ -215,7 +230,8 @@ final class Patching {
                                 && one.build().equals(use.build()))
                         .map(Trials.Decision::by).findFirst().orElse(null);
                 uses.add(new Checked(standing.rewrite().address().toString(), standing.state().name().toLowerCase(),
-                        use.service(), use.build(), again, same, approved,
+                        use.service(), use.build(), again, same,
+                        listed(standing.rewrite().address()).approved(), approved,
                         services.service(use.service()).build().hash().equals(use.build())));
             }
         }
@@ -262,7 +278,7 @@ final class Patching {
      * its recorded cases, and the version of the rewrite that made the build is withdrawn, for every service.
      */
     synchronized Withdrawn withdraw(String service, String by) throws IOException {
-        Rewrites.Standing standing = proved();
+        Rewrites.Standing standing = approved();
         List<Run.Difference> joined = trials.caught(service, by);
         Run.Difference first = joined.get(0);
         rewrites.withdraw(standing.rewrite().address(), service + " was asked " + String.join(", ", first.request())
@@ -291,15 +307,19 @@ final class Patching {
         return false;
     }
 
-    private Rewrites.Standing proved() {
+    /** The latest version, which a person must have approved. */
+    private Rewrites.Standing approved() {
         Rewrites.Standing standing = latest();
         if (standing == null) {
             throw new IllegalArgumentException("No rewrite has been written yet");
         }
-        if (standing.state() != Rewrites.State.PROVED) {
+        if (standing.state() != Rewrites.State.APPROVED) {
             throw new IllegalArgumentException(standing.rewrite().address() + " is "
-                    + standing.state().name().toLowerCase() + (standing.state() == Rewrites.State.WRITTEN
-                            ? ", and must be proved before it is used" : ". The next version must be written and proved"));
+                    + standing.state().name().toLowerCase() + switch (standing.state()) {
+                        case WRITTEN -> ", and must be proved and then approved before it is used";
+                        case PROVED -> ", and a person must approve it before it is used";
+                        default -> ". The next version must be written, proved and approved";
+                    });
         }
         return standing;
     }
@@ -347,7 +367,10 @@ final class Patching {
         Rewrite rewrite = standing.rewrite();
         return new Listed(address.toString(), rewrite.from().toString(), rewrite.to().toString(),
                 rewrite.made().by(), rewrite.made().tokens(), standing.state().name().toLowerCase(),
-                standing.changed(), standing.left(), standing.reason(), uses, saved, rewrite.text());
+                standing.changed(), standing.left(),
+                standing.approval() == null ? null
+                        : new Approved(standing.approval().by(), standing.approval().on().toString()),
+                standing.reason(), uses, saved, rewrite.text());
     }
 
     Path folder(String service) {

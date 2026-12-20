@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
  *
  * <p>The goal is put to the planner as facts about the system: each affected build is <em>affected</em>, and each is
  * wanted <em>patched</em>. Every way of patching a service is an action with a contract and a cost in tokens: have
- * the AI write a rewrite from the release notes (the recorded cost), prove it, apply it to a service (nothing), or
+ * the AI write a rewrite from the release notes (the recorded cost), prove it, have a person approve it, apply it to a service (nothing), or
  * have the AI change the service by itself (what that cost where it was recorded, and the average of those where it
  * wasn't, said to be an estimate). The planner is given no preference. It weighs tokens, so it reuses the rewrite
  * when that is cheaper, and changes services directly when it isn't.
@@ -43,6 +43,7 @@ final class Planning {
     private static final Clause NOTES = Clause.parse("pkg:schema/release-notes@1.0 is published");
     private static final Clause WRITTEN = Clause.parse("pkg:schema/rewrite@1.0 is written");
     private static final Clause PROVED = Clause.parse("pkg:schema/rewrite@1.0 is proved");
+    private static final Clause APPROVED = Clause.parse("pkg:schema/rewrite@1.0 is approved");
 
     /** One step of the plan, in words. */
     record Step(int number, String does, String service, String faces, long tokens, boolean estimated) {
@@ -102,7 +103,9 @@ final class Planning {
         List<Notices.Containing> toPlan = affected.stream().filter(one -> !patched.contains(one.service())).toList();
         Map<String, Clause> have = new LinkedHashMap<>();
         have.put("notes", NOTES);
-        if (rewrite == Rewrites.State.PROVED) {
+        if (rewrite == Rewrites.State.APPROVED) {
+            have.put("rewrite", APPROVED);
+        } else if (rewrite == Rewrites.State.PROVED) {
             have.put("rewrite", PROVED);
         } else if (rewrite == Rewrites.State.WRITTEN) {
             have.put("rewrite", WRITTEN);
@@ -209,6 +212,8 @@ final class Planning {
                         + Patching.TO.replace('@', ' ') + ", from the release notes";
             } else if (name.equals("prove-rewrite")) {
                 does = "prove the rewrite: its examples, what it must leave alone, and a second run that finds nothing";
+            } else if (name.equals("approve-rewrite")) {
+                does = "a person reads the rewrite and approves it by name, before it is used anywhere";
             } else if (name.startsWith("patch-") && again.contains(service.get())) {
                 does = "go back over " + service.get() + ": patch its original code again, and see if its build changes";
             } else if (name.startsWith("patch-")) {
@@ -273,12 +278,16 @@ final class Planning {
                 new Contract(REQUEST, Map.of("rewrite", WRITTEN), Map.of("rewrite", PROVED),
                         Contract.Kind.UPDATE, Map.of()),
                 Optional.empty(), false);
-        return List.of(write, prove);
+        Action approve = new Action(Address.parse("pkg:amorphic/approve-rewrite@1.0"),
+                new Contract(REQUEST, Map.of("rewrite", PROVED), Map.of("rewrite", APPROVED),
+                        Contract.Kind.UPDATE, Map.of()),
+                Optional.empty(), false);
+        return List.of(write, prove, approve);
     }
 
     private static Action apply(String service) {
         return new Action(Address.parse("pkg:amorphic/patch-" + service + "@1.0"),
-                new Contract(REQUEST, Map.of("build", affected(service), "rewrite", PROVED),
+                new Contract(REQUEST, Map.of("build", affected(service), "rewrite", APPROVED),
                         Map.of("build", patched(service)), Contract.Kind.UPDATE, Map.of()),
                 Optional.empty(), false);
     }

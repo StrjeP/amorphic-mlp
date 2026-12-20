@@ -34,8 +34,8 @@ The first command builds the app and starts it, which takes a minute or two the 
 ./forced-change-demo tour
 ```
 
-The tour tells the same story in plain words. You approve each patched service by pressing Enter, and you are asked two
-questions. It always starts afresh, and the detail goes to `forced-change-demo-env/.run/tour.log`.
+The tour tells the same story in plain words. You approve the rewrite and each patched service by pressing Enter, and you
+are asked two questions. It always starts afresh, and the detail goes to `forced-change-demo-env/.run/tour.log`.
 
 Before following the rest of this guide, start afresh too:
 
@@ -116,13 +116,14 @@ What's the plan?
   Goal: nothing running contains tidy-dates 1.4.
   The rewrite: not written.
 
-  The plan (pkg:plan/tidy-dates-upgrade?hash=895f2718f093), weighed in the AI's tokens:
+  The plan (pkg:plan/tidy-dates-upgrade?hash=35c9e08c287a), weighed in the AI's tokens:
     1. the AI writes a rewrite from tidy-dates 1.4 to tidy-dates 1.5, from the release notes   4,207 tokens
     2. prove the rewrite: its examples, what it must leave alone, and a second run that finds nothing
-    3. patch checkout with the rewrite, then build it and put it on trial (customers)
-    4. patch delivery with the rewrite, then build it and put it on trial (customers)
-    5. patch gift-cards with the rewrite, then build it and put it on trial (staff)
-    6. patch returns with the rewrite, then build it and put it on trial (staff)
+    3. a person reads the rewrite and approves it by name, before it is used anywhere
+    4. patch checkout with the rewrite, then build it and put it on trial (customers)
+    5. patch delivery with the rewrite, then build it and put it on trial (customers)
+    6. patch gift-cards with the rewrite, then build it and put it on trial (staff)
+    7. patch returns with the rewrite, then build it and put it on trial (staff)
 
   It spends 4,207 tokens. It chose to reuse: one rewrite, then each service patched with it, because that costs fewest tokens.
   Changing each by itself would cost about 5,340 tokens (recorded for checkout and returns; estimated for delivery and gift-cards, as the average of the recorded ones).
@@ -187,11 +188,31 @@ Proved against its examples, and one more it must leave alone
     reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
     written by             gemini-3.8-flash, 4207 tokens (once)
     state                  proved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
+    approved by            nobody yet, so it can't be used
     used on                nothing yet
 ```
 
 Each example has code before and after the change. One more is the demo's own, to check that code which has nothing to do
 with the library is left alone.
+
+A proof isn't permission. Somebody has to read the rewrite and say, by name, that it may be used. Until then it is refused:
+
+```bash
+./forced-change-demo rewrite approve
+```
+
+```text
+Approved by you, so it may be used. Any later version needs an approval of its own.
+  pkg:rewrite/tidy-dates-upgrade@1.0
+    reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
+    written by             gemini-3.8-flash, 4207 tokens (once)
+    state                  approved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
+    approved by            you, on Monday 1 March 2027
+    used on                nothing yet
+```
+
+It is recorded under `you`. Put `DEMO_APPROVER="Ann"` in front of a command to record another name. The approval is for this
+version alone.
 
 Now apply it to the first service. No AI is involved from here on:
 
@@ -204,7 +225,8 @@ checkout: the rewrite applied, with no AI. The patched build starts with no evid
   pkg:rewrite/tidy-dates-upgrade@1.0
     reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
     written by             gemini-3.8-flash, 4207 tokens (once)
-    state                  proved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
+    state                  approved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
+    approved by            you, on Monday 1 March 2027
     used on                checkout, 0 tokens each
       checkout: without a rewrite, the AI changing it cost 1419 tokens
   checkout
@@ -372,7 +394,8 @@ returns: the rewrite applied, with no AI. The patched build starts with no evide
   pkg:rewrite/tidy-dates-upgrade@1.0
     reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
     written by             gemini-3.8-flash, 4207 tokens (once)
-    state                  proved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
+    state                  approved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
+    approved by            you, on Monday 1 March 2027
     used on                checkout, delivery, gift-cards, returns, 0 tokens each
       checkout: without a rewrite, the AI changing it cost 1419 tokens
       delivery: without a rewrite, the AI changing it cost (never recorded)
@@ -442,6 +465,7 @@ The build from before was right, says you, so the rewrite is withdrawn
     reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
     written by             gemini-3.8-flash, 4207 tokens (once)
     state                  withdrawn
+    approved by            you, on Monday 1 March 2027
     because                returns was asked 02/03/2027, 2027-03-04, and the patched build said refused where the right answer is allowed
     used on                checkout, delivery, gift-cards, returns, 0 tokens each
       checkout: without a rewrite, the AI changing it cost 1419 tokens
@@ -514,6 +538,22 @@ refused, because one of its own examples was wrong. The tokens for both tries ar
 
 ```bash
 ./forced-change-demo rewrite prove
+```
+
+Your first approval doesn't cover this version, so it needs one of its own:
+
+```bash
+./forced-change-demo rewrite approve
+```
+
+```text
+Approved by you, so it may be used. Any later version needs an approval of its own.
+  pkg:rewrite/tidy-dates-upgrade@1.1
+    reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
+    written by             gemini-3.8-flash, 14955 tokens (once)
+    state                  approved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
+    approved by            you, on Thursday 4 March 2027
+    used on                nothing yet
 ```
 
 Now it goes back over all four services, starting from each one's original code:
@@ -759,16 +799,16 @@ might answer differently. A rewrite can be run again:
 
 ```text
 The audit: each rewrite is run again on the original code, and the build compared with the one written down
-  pkg:rewrite/tidy-dates-upgrade@1.0 (withdrawn)
-    checkout     written down e6377185, again e6377185  the same     approved by you, serving now
-    delivery     written down 8f590fa6, again 8f590fa6  the same     approved by you, serving now
-    gift-cards   written down 2dcab5dc, again 2dcab5dc  the same     approved by you
+  pkg:rewrite/tidy-dates-upgrade@1.0 (withdrawn), approved by you on Monday 1 March 2027
+    checkout     written down e6377185, again e6377185  the same     switched on by you, serving now
+    delivery     written down 8f590fa6, again 8f590fa6  the same     switched on by you, serving now
+    gift-cards   written down 2dcab5dc, again 2dcab5dc  the same     switched on by you
     returns      written down c70ad3e5, again c70ad3e5  the same     never took over
-  pkg:rewrite/tidy-dates-upgrade@1.1 (proved)
-    checkout     written down e6377185, again e6377185  the same     approved by you, serving now
-    delivery     written down 8f590fa6, again 8f590fa6  the same     approved by you, serving now
-    gift-cards   written down c6c2596d, again c6c2596d  the same     approved by you, serving now
-    returns      written down 07fb3aa5, again 07fb3aa5  the same     approved by you, serving now
+  pkg:rewrite/tidy-dates-upgrade@1.1, approved by you on Thursday 4 March 2027
+    checkout     written down e6377185, again e6377185  the same     switched on by you, serving now
+    delivery     written down 8f590fa6, again 8f590fa6  the same     switched on by you, serving now
+    gift-cards   written down c6c2596d, again c6c2596d  the same     switched on by you, serving now
+    returns      written down 07fb3aa5, again 07fb3aa5  the same     switched on by you, serving now
 
   8 of 8 give exactly the same build again.
   Everything serving is a version of our own code, or that code changed by a logged rewrite.
@@ -777,6 +817,8 @@ The audit: each rewrite is run again on the original code, and the build compare
 Each use is done again from the rewrite as it was logged and the service's original code. The build has to be the one written
 down at the time, byte for byte. The last line covers everything that is running: if somebody had edited a patched service by
 hand, or altered a rewrite in the log, it would be named here.
+
+It also shows both approvals: beside each version, who said it may be used, and beside each build, who switched it on.
 
 The records aren't signed, so this can't catch somebody who rewrote all of them together.
 

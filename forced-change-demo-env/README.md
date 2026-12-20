@@ -5,8 +5,8 @@ writes the change once, as a short set of rules (a **rewrite**), and no AI is ne
 same code always gives the same result, so the change can be read, corrected once for every service, and checked long
 afterwards. Each patched build still has to earn its place beside the old one.
 
-To see it all in about seven minutes, in plain words, run this from the top of the repository. Enter approves each
-patched service, and it asks you two questions (`--no-pause` runs straight through):
+To see it all in about seven minutes, in plain words, run this from the top of the repository. Enter approves the
+rewrite and each patched service, and it asks you two questions (`--no-pause` runs straight through):
 
 ```bash
 ./forced-change-demo tour
@@ -29,6 +29,7 @@ provider: the AI's work was recorded beforehand, and the demo never calls a mode
 | `notice`, `plan`, `today` | Which builds contain the library, the steps to be rid of it, and where each service stands |
 | `run [day]` | Sends a day's requests (2027-03-01 to 2027-03-05, then 2027-03-08 and 2027-03-15) |
 | `rewrite write`, `prove`, `apply <service>` | Takes the AI's recorded rewrite, proves it, and patches a service with it |
+| `rewrite approve` | You have read the rewrite and say it may be used. Your name is recorded (`DEMO_APPROVER`), and each version needs this |
 | `rewrite show [service]` | The rewrite itself, or the lines it changed in a service |
 | `replay <service>` | Sends the service's earlier requests to both builds, for faster evidence |
 | `take-over <service>` | Has a patched build serve, if it has earned it |

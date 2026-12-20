@@ -152,12 +152,13 @@ final class Governor {
         return new Line(name, service.faces(), open, state, says, waiting, letting, next);
     }
 
-    /** What comes next once a rewrite is withdrawn: the next version is written, proved, and goes back over them all. */
+    /** What comes next once a rewrite is withdrawn: the next version is written, proved, approved, and goes back over them all. */
     private String afterWithdrawing() {
         return switch (patching.state()) {
             case WITHDRAWN -> "rewrite write";
             case WRITTEN -> "rewrite prove";
-            case PROVED -> "rewrite again";
+            case PROVED -> "rewrite approve";
+            case APPROVED -> "rewrite again";
         };
     }
 
