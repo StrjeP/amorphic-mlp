@@ -34,7 +34,7 @@ cmd_up() {
   APP_PORT="$APP_PORT" nohup java -jar "$jar" \
     --agent.env="$ENV_DIR" \
     --agent.records="$RUN_DIR/records" \
-    --agent.instance=agent-app \
+    --agent.instance=pkg:instance/agent-app \
     >"$RUN_DIR/app.log" 2>&1 &
   echo $! >"$RUN_DIR/app.pid"
   for _ in $(seq 1 60); do

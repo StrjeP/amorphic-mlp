@@ -62,8 +62,8 @@ class CandidatesTest {
     }
 
     private static String identity(String instances, String start) {
-        return instances.lines().filter(l -> l.contains("identity: " + start)).findFirst().orElseThrow()
-                .replaceAll(".*identity: ", "").strip();
+        return instances.lines().filter(l -> l.contains("address: pkg:instance/" + start)).findFirst().orElseThrow()
+                .replaceAll(".*address: pkg:instance/", "").strip();
     }
 
     @Autowired
@@ -96,10 +96,10 @@ class CandidatesTest {
         governor.look();
         governor.look();
 
-        List<EvalRun> kept = log.entries().stream().map(EvalRunLog.Entry::run).filter(r -> r.instance().startsWith("policy")).toList();
+        List<EvalRun> kept = log.entries().stream().map(EvalRunLog.Entry::run).filter(r -> r.instance().startsWith("pkg:instance/policy")).toList();
         assertThat(kept).extracting(EvalRun::instance).doesNotHaveDuplicates().hasSizeGreaterThanOrEqualTo(2);
         EvalRun published = kept.get(0);
-        assertThat(published.instance()).startsWith("policy-1.0-");
+        assertThat(published.instance()).startsWith("pkg:instance/policy-1.0-");
         assertThat(published.evalSet().toString()).matches("pkg:evals/support-tickets@1\\.0\\?hash=[0-9a-f]{12}");
         assertThat(published.beside()).hasSize(3).noneMatch(b -> b.startsWith("policy"));
         assertThat(kept).allSatisfy(r -> assertThat(r.beside()).isEqualTo(published.beside()));

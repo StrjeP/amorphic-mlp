@@ -42,7 +42,24 @@ import java.util.function.UnaryOperator;
  */
 public final class SupportSteps implements Router {
 
-    private record Declared(String identity, String realises, String prompt, @JsonProperty("tested-on") Integer testedOn) {}
+    /** A prompt declared by {@code address} (or {@code identity}, a plain name, as declared before). */
+    private record Declared(String address, String identity, String realises, String prompt,
+            @JsonProperty("tested-on") Integer testedOn) {
+
+        /** {@code pkg:instance/<name>}: a prompt run on a model runs outside the app, so it has no host. */
+        Address name() {
+            if ((address == null) == (identity == null)) {
+                throw new IllegalArgumentException("instances.yaml: each instance says its address once; got "
+                        + (address == null ? "neither address nor identity" : address + " and " + identity));
+            }
+            Address name = Instance.name(address != null ? address : identity);
+            if (name.qualifier(Instance.HOST).isPresent()) {
+                throw new IllegalArgumentException("instances.yaml: " + name + " runs on a model, not inside the app,"
+                        + " so it has no host");
+            }
+            return name;
+        }
+    }
 
     private record Instances(List<Declared> instances) {}
 
@@ -64,15 +81,16 @@ public final class SupportSteps implements Router {
         List<Serving> all = new ArrayList<>(read(env.resolve("instances.yaml")).stream().map(d -> {
             Address address = Address.parse(d.realises());
             Address reply = replies.get(address.name());
+            Address name = d.name();
             if (reply == null) {
-                throw new IllegalArgumentException("instances.yaml: " + d.identity() + " realises " + address
+                throw new IllegalArgumentException("instances.yaml: " + name + " realises " + address
                         + ", which isn't a step of the support pipeline");
             }
-            if (!seen.add(d.identity())) {
-                throw new IllegalArgumentException("instances.yaml declares " + d.identity() + " twice");
+            if (!seen.add(name.toString())) {
+                throw new IllegalArgumentException("instances.yaml declares " + name + " twice");
             }
             if (!Files.exists(env.resolve(d.prompt()))) {
-                throw new IllegalArgumentException("instances.yaml: " + d.identity() + " has no prompt at " + d.prompt());
+                throw new IllegalArgumentException("instances.yaml: " + name + " has no prompt at " + d.prompt());
             }
             UnaryOperator<ObjectNode> sent = switch (address.name()) {
                 case "draft" -> body -> withWords(body, policy);
@@ -80,9 +98,10 @@ public final class SupportSteps implements Router {
                 case "judge" -> FIRST_JUDGE.matches(address) ? body -> body.without("days_since_delivery") : UnaryOperator.identity();
                 default -> UnaryOperator.identity();
             };
-            Prompt prompt = new Prompt(d.identity(),
-                    new Recordings(env.resolve("recordings").resolve(d.identity() + ".jsonl")), reply, sent);
-            InstanceRef who = InstanceRef.of(new Instance(d.identity(), address, self));
+            // A recording keeps the file name it has always had: the instance's name, without its kind.
+            Prompt prompt = new Prompt(name.toString(),
+                    new Recordings(env.resolve("recordings").resolve(name.name() + ".jsonl")), reply, sent);
+            InstanceRef who = InstanceRef.of(new Instance(name.toString(), address, null));
             return new Serving(address, new Router.Leg("serve", address, "local", null, who, false,
                     new LocalBinding(prompt)), d.testedOn());
         }).toList());
@@ -91,7 +110,7 @@ public final class SupportSteps implements Router {
         code.putAll(RefundRule.all());
         // Two versions of one step may run here, so each part is named with its version.
         code.forEach((address, handler) -> all.add(new Serving(address, new Router.Leg("serve", address, "local", null,
-                InstanceRef.of(Instance.part(self, address.name() + "-" + address.version().orElseThrow(), address)), false,
+                InstanceRef.of(Instance.part(self, Instance.partName(address), address)), false,
                 new LocalBinding(handler)), null)));
         this.serving = List.copyOf(all);
     }
@@ -116,9 +135,9 @@ public final class SupportSteps implements Router {
         return serving.stream().map(Serving::address).toList();
     }
 
-    /** Who answers for {@code address}: the instance's identity. */
+    /** Who answers for {@code address}: the instance's address. */
     public String instance(Address address) {
-        return serving(address).leg().expected().identity();
+        return serving(address).leg().expected().address().toString();
     }
 
     /** The full address {@code address} is served at. */

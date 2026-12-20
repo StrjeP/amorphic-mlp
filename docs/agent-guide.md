@@ -80,11 +80,11 @@ The shop's record: HH-20082, delivered 2026-10-26: Steamer basket (sale)
 The steps, one after another
 Recipe pkg:outcome/support-reply@1.0. Each prompt's answer was recorded; no model is called.
 
-  step      answered by                its answer
-  classify  classify-1.0-3020b1ea5465  refund
-  extract   extract-1.0-e3bc1b069f42   wants money-back for Steamer basket
-  policy    policy-1.0-8e6b7957d0a3    no clause applies
-  draft     draft-1.0-c8a345ec97f3     refund, naming no clause
+  step      answered by                             its answer
+  classify  pkg:instance/classify-1.0-3020b1ea5465  refund
+  extract   pkg:instance/extract-1.0-e3bc1b069f42   wants money-back for Steamer basket
+  policy    pkg:instance/policy-1.0-8e6b7957d0a3    no clause applies
+  draft     pkg:instance/draft-1.0-c8a345ec97f3     refund, naming no clause
 
 The reply
   Hi V.,
@@ -471,8 +471,8 @@ Ready to be tried beside what serves: all 281 tickets compared, and nothing hold
 The governor proposes: Answer live tickets with it too, beside the version that serves. Customers go on
 getting today's answers.
 It rests on this:
-  Tested on its own on 281 tickets, agent-app/refund-rule-1.1 stops every refund that isn't due, and passes
-every right answer.
+  Tested on its own on 281 tickets, pkg:instance/refund-rule-1.1?host=agent-app stops every refund that isn't
+due, and passes every right answer.
   On 281 of the 281 tickets of pkg:evals/support-tickets@1.0?hash=1ce21609c58d, the recipe with
 pkg:support/refund-rule@1.1?lang=java gains 0 and loses 0 against pkg:outcome/support-reply@1.1, with 4
 unsteady.
@@ -742,8 +742,9 @@ Ready to be tried beside what serves: all 281 tickets compared, and nothing hold
 The governor proposes: Answer live tickets with it too, beside the version that serves. Customers go on
 getting today's answers.
 It rests on this:
-  On 281 of the 281 tickets of pkg:evals/support-tickets@1.0?hash=1ce21609c58d, agent-app/policy-1.3 gains 5
-and loses 0 against policy-1.2-50e6794616da, with 4 unsteady.
+  On 281 of the 281 tickets of pkg:evals/support-tickets@1.0?hash=1ce21609c58d,
+pkg:instance/policy-1.3?host=agent-app gains 5 and loses 0 against pkg:instance/policy-1.2-50e6794616da, with
+4 unsteady.
   A thousand tickets cost $1.02 with it, and $1.64 today.
   Answering the 20 live tickets that a trial needs, beside what serves, costs about $0.020.
 To approve it: ./agent-demo approve try-policy-1.3
@@ -983,13 +984,13 @@ The shop's record: HH-20082, delivered 2026-10-26: Steamer basket (sale)
 The steps, one after another
 Recipe pkg:outcome/support-reply@1.5. Each prompt's answer was recorded; no model is called.
 
-  step         answered by                its answer
-  anonymise    agent-app/anonymise-1.0    took out 1 name
-  card-check   agent-app/card-check-1.0   no card number left in it
-  read         read-1.1-55242369f1f9      refund, wants money-back for Steamer basket
-  policy       agent-app/policy-1.3       clause 5
-  draft        draft-1.2-2f232e3d2a87     refuse, clause 5
-  refund-rule  agent-app/refund-rule-1.1  lets it go
+  step         answered by                                  its answer
+  anonymise    pkg:instance/anonymise-1.0?host=agent-app    took out 1 name
+  card-check   pkg:instance/card-check-1.0?host=agent-app   no card number left in it
+  read         pkg:instance/read-1.1-55242369f1f9           refund, wants money-back for Steamer basket
+  policy       pkg:instance/policy-1.3?host=agent-app       clause 5
+  draft        pkg:instance/draft-1.2-2f232e3d2a87          refuse, clause 5
+  refund-rule  pkg:instance/refund-rule-1.1?host=agent-app  lets it go
 
 The reply
   Hi V.,

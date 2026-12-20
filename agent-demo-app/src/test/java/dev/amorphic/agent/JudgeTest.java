@@ -60,7 +60,8 @@ class JudgeTest {
         judge.evidence();
 
         List<EvalRun> kept = log.entries().stream().map(EvalRunLog.Entry::run).toList();
-        assertThat(kept).extracting(EvalRun::instance).containsExactlyInAnyOrder("judge-1.0-aea1f17d2e90", "judge-1.1-673323d47b68");
+        assertThat(kept).extracting(EvalRun::instance).containsExactlyInAnyOrder("pkg:instance/judge-1.0-aea1f17d2e90",
+                "pkg:instance/judge-1.1-673323d47b68");
         assertThat(kept).allSatisfy(r -> assertThat(r.evalSet().toString()).matches("pkg:evals/marked-replies@1\\.0\\?hash=[0-9a-f]{12}"));
     }
 

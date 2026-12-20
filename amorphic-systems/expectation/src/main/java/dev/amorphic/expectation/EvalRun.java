@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.Instance;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -18,7 +19,9 @@ import java.util.stream.Collectors;
  * One instance put through cases whose right answers are known: how it did on each. The evidence belongs to the instance
  * that answered, not to the version it realises, since another instance of the same version may do better or worse.
  *
- * @param instance the identity of what answered
+ * @param instance what answered, by its address ({@code pkg:instance/<name>}), or the plan or recipe that answered as a
+ *                 whole; a plain name, as written before, is read as an instance's address, and so are those in
+ *                 {@code beside}
  * @param realises the address it is an instance of
  * @param beside   the identities of whatever else answered in the same runs, so a difference can be put down to this one
  * @param evalSet  the address of the cases, pinned to a version of them: runs over different sets can't be compared
@@ -48,13 +51,37 @@ public record EvalRun(String instance, Address realises, Set<String> beside, Add
         if (!evalSet.isPinned()) {
             throw new IllegalArgumentException("an eval run says which version of the eval set it used; got " + evalSet);
         }
-        beside = beside == null ? Set.of() : java.util.Collections.unmodifiableSet(new TreeSet<>(beside));
+        instance = who(instance);
+        TreeSet<String> named = new TreeSet<>();
+        if (beside != null) {
+            beside.forEach(b -> named.add(who(b)));
+        }
+        beside = java.util.Collections.unmodifiableSet(named);
         cases = List.copyOf(cases);
         cases.stream().collect(Collectors.groupingBy(Case::id, Collectors.counting())).forEach((id, n) -> {
             if (n > 1) {
                 throw new IllegalArgumentException("the run has case " + id + " twice");
             }
         });
+    }
+
+    private static final java.util.regex.Pattern PLAIN_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?");
+
+    /**
+     * What answered, as it is kept: an instance by its address, whether written as one or by its plain name as before;
+     * anything else (a plan's address, the words naming a recipe not yet tried) as it is.
+     */
+    public static String who(String text) {
+        boolean address = text != null && text.startsWith("pkg:");
+        if (text == null || (address && !text.startsWith("pkg:" + Instance.KIND + "/"))
+                || (!address && !PLAIN_NAME.matcher(text).matches())) {
+            return text;
+        }
+        try {
+            return Instance.name(text).toString();
+        } catch (dev.amorphic.addressing.AddressException notAnInstance) {
+            return text;
+        }
     }
 
     /** This run over some of its cases only: what two runs have in common, while one is still unfinished. */

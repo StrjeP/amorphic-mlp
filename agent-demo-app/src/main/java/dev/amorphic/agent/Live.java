@@ -34,6 +34,12 @@ public final class Live {
      */
     public record Side(String recipe, List<String> instances, String decision, Integer clause, String reply, String stopped) {
 
+        /** Each instance by its address, so a side recorded before instances had addresses compares equal. */
+        public Side {
+            instances = instances == null ? null : instances.stream()
+                    .map(dev.amorphic.expectation.EvalRun::who).toList();
+        }
+
         ObjectNode given() {
             return Envelope.body().put("decision", decision).put("clause", clause).put("reply", reply);
         }
