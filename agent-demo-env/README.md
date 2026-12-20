@@ -3,8 +3,8 @@
 A third demo, beside the pricing tour and the data pipeline demo, built on the same framework
 (`amorphic-systems/`). The plan, its story and its decisions are in
 [`docs/agent-pipeline-demo-plan.md`](../docs/agent-pipeline-demo-plan.md), and
-[an article](../docs/articles/judging-the-answer.md) explains how the judging works. It is being built: what works so
-far is the pipeline as the shop runs it today, and a count of what it gets wrong.
+[an article](../docs/articles/judging-the-answer.md) explains how the judging works. The whole story below
+can be run; what is left to build is the refiner, which would write the next prompt itself.
 
 Hearth & Hollow is an online homeware shop. When a customer writes in, four steps run, each a prompt on a large
 language model: say what the ticket is about, take out the facts, find the clause of the returns policy that applies,
@@ -15,7 +15,16 @@ and draft the reply. The shop, its policy and its customers are invented. The mo
 
 ## Run it
 
-You need Java 21, `jq` and `curl`. No Docker. From the top of the repository:
+You need Java 21, `jq` and `curl`. No Docker. From the top of the repository, the tour tells the whole story in nine panels,
+in about ten minutes. You approve each change, and four times you say which of two answers is right. It starts afresh, so it
+removes what you approved before:
+
+```bash
+./agent-demo tour
+```
+
+To do the same by hand, one command at a time, follow [the guide](../docs/agent-guide.md). The rest of this page is the
+reference. To answer one ticket:
 
 ```bash
 ./agent-demo run
@@ -44,6 +53,8 @@ one, customer by customer, and see whether the governor holds it:
 ```bash
 ./agent-demo candidates
 ```
+
+With a version, such as `./agent-demo candidates policy@1.1`, it shows only that one.
 
 It says it is waiting, since not every ticket has been recorded with the new version yet.
 
