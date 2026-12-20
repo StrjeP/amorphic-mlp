@@ -133,7 +133,7 @@ final class Planning {
         }
         List<Cannot> cannots = cannot.stream().map(service -> new Cannot(service, services.service(service).faces(),
                 "its own code doesn't use " + Patching.FROM.replace('@', ' ') + "; the library is inside a supplier's, "
-                        + "and nothing here changes that")).toList();
+                        + "so no rewrite changes that. A person chooses a way out: ways " + service)).toList();
 
         String goal = "nothing running contains " + Patching.FROM.replace('@', ' ');
         if (wanted.isEmpty()) {

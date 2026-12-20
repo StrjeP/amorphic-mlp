@@ -65,10 +65,10 @@ cmd_down() {
 
 # What was sent to each service and how much of it was answered right.
 table() {
-  jq -r '.[] | [.service, .faces, (.requests | tostring), ((.requests - (.wrong | length)) | tostring)] | @tsv' \
+  jq -r '.[] | [.service, .faces, (.requests | tostring), ((.requests - (.wrong | length) - .byHand) | tostring), (.byHand | tostring)] | @tsv' \
     | awk -F'\t' 'BEGIN { printf "  %-12s %-10s %8s %7s\n", "service", "used by", "requests", "right" }
-                  { printf "  %-12s %-10s %8d %7d\n", $1, $2, $3, $4; all += $3; right += $4 }
-                  END { printf "\n  %d of %d answered right.\n", right, all }'
+                  { printf "  %-12s %-10s %8d %7d%s\n", $1, $2, $3, $4, ($5 > 0 ? "   " $5 " done by hand" : ""); all += $3; right += $4; hand += $5 }
+                  END { printf "\n  %d of %d answered right.%s\n", right, all, (hand > 0 ? " " hand " done by hand." : "") }'
 }
 
 wrong() { jq -r '.[] | .service as $s | .wrong[] | "  \($s): \(.request | join(", ")) should be \(.should), was \(.was)"'; }
@@ -94,9 +94,12 @@ cmd_run() {
     (if (.differs | length) > 3 then "    and \((.differs | length) - 3) more" else empty end)' <<<"$out"
   local look
   look="$(ask "$APP_URL/today/long-dates")"
-  if jq -e 'any(.lines[]; .state == "held")' <<<"$look" >/dev/null; then
+  # The governor speaks up about a held build, and on the last day about anything nobody has decided.
+  look="$(jq '.daysLeft as $left | .lines |= map(select(.state == "held" or .state == "lapsed"
+    or ($left <= 0 and .open and .state != "accepted")))' <<<"$look")"
+  if jq -e '.lines != []' <<<"$look" >/dev/null; then
     echo
-    jq '.lines |= map(select(.state == "held"))' <<<"$look" | look_words
+    look_words <<<"$look"
   fi
   jq -e '.sent | all(.[]; .wrong == [])' <<<"$out" >/dev/null
 }
@@ -104,7 +107,7 @@ cmd_run() {
 # What the governor says of each service: where it stands, what waiting costs, and what to do next.
 look_words() {
   jq -r --arg demo "$DEMO_NAME" '.daysLeft as $left | .lines[] | "  \(.service): \(.says).",
-    (if .waiting != null and (.state == "held" or .state == "theirs") then "    Waiting costs:      \(.waiting)." else empty end),
+    (if .waiting != null and (.state == "held" or .state == "theirs" or .state == "lapsed") then "    Waiting costs:      \(.waiting)." else empty end),
     (if .letting != null then "    Letting it go costs: \(.letting)." else empty end),
     (if .letting != null then "    A close date doesn\u0027t change what counts as evidence, so it stays held." else empty end),
     (if .next != null then "    Next: \($demo) \(.next)" else empty end)'
@@ -117,7 +120,7 @@ cmd_today() {
   say "$(jq -r "$DAYS"' "\(.today | day). " + (if .daysLeft > 1 then "\(.daysLeft) days left"
     elif .daysLeft == 1 then "One day left" elif .daysLeft == 0 then "The last day" else "The date has passed" end)' <<<"$out")"
   look_words <<<"$out"
-  jq -r '"", "  Still running the old library: \(.open)." +
+  jq -r '"", "  Still running the old library: \(.open)" + (if .accepted > 0 and .accepted == .open then ", with the risk accepted by a person until a date" elif .accepted > 0 then ", \(.accepted) of them with the risk accepted by a person until a date" else "" end) + "." +
     (if .suspect > 0 then " Patched by a withdrawn rewrite, and serving: \(.suspect)." else "" end)' <<<"$out"
 }
 
@@ -222,6 +225,37 @@ cmd_take_over() {
     | jq -r '"  \(.service): the patched build \(.build[0:8]) now serves, approved by \(.by)."'
 }
 
+# A service nothing here can patch: the ways out and what each costs.
+cmd_ways() {
+  [[ -n "${1:-}" ]] || die "which service? $DEMO_NAME ways labels"
+  cmd_up
+  local out
+  out="$(ask "$APP_URL/ways/$1")"
+  say "$1 can't be patched here. The ways out:"
+  jq -r "$DAYS"' .service as $s | .ways[] | "  \(.name): \(.does).",
+    "    The hole:  " + (if .closes then "closed" else "STAYS OPEN" end),
+    "    It costs:  \(.costs | rtrimstr("."))",
+    (if .shown != null then "    Evidence:  \(.shown)" else empty end),
+    (if .ready then empty else "    It hasn\u0027t earned it yet, so it can\u0027t be chosen." end), ""' <<<"$out"
+  jq -r "$DAYS"' if .chosen == null then "  Nobody has chosen. Everything must be patched, or accepted by a person, by \(.by | day)."
+    else "  Chosen on \(.chosen.on | day) by \(.chosen.by): \(.chosen.way)" + (if .chosen.until != null then " until \(.chosen.until | day)" else "" end) + "." end' <<<"$out"
+  echo "  Choose with: $DEMO_NAME choose $1 older | off | accept <date>"
+}
+
+cmd_choose() {
+  [[ $# -ge 2 ]] || die "$DEMO_NAME choose labels older | off | accept 2027-03-12"
+  cmd_up
+  local until=""
+  if [[ -n "${3:-}" ]]; then
+    [[ "$3" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "a date looks like 2027-03-12"
+    until="&until=$3"
+  fi
+  ask -X POST "$APP_URL/ways/$1/$2?by=${DEMO_APPROVER:-you}$until" | jq -r "$DAYS"' "  \(.service): " +
+    (if .way == "older" then "the older version now serves, chosen by \(.by)."
+     elif .way == "off" then "turned off, by \(.by). Its work is done by hand."
+     else "left running. The risk is accepted until \(.until | day), by \(.by). After that the governor asks again." end)'
+}
+
 # Every use of a rewrite, done again from the original code: the same rewrite on the same code gives the same build.
 cmd_audit() {
   cmd_up
@@ -237,8 +271,8 @@ cmd_audit() {
           + (if .serving then ", serving now" else "" end))' <<<"$out"
     jq -r '"", "  \([.uses[] | select(.same)] | length) of \(.uses | length) give exactly the same build again."' <<<"$out"
   fi
-  jq -r 'if .unexplained == [] then "  Everything serving is either the original code or that code changed by a logged rewrite."
-    else "  NOT EXPLAINED: what serves \(.unexplained | join(", ")) is neither the original code nor what a logged rewrite makes of it." end' <<<"$out"
+  jq -r 'if .unexplained == [] then "  Everything serving is a version of our own code, or that code changed by a logged rewrite."
+    else "  NOT EXPLAINED: what serves \(.unexplained | join(", ")) is no version of our own code, nor what a logged rewrite makes of it." end' <<<"$out"
   jq -e '.unexplained == [] and all(.uses[]; .same)' <<<"$out" >/dev/null
 }
 
@@ -289,6 +323,7 @@ cmd_notice() {
     "  \(.says)\n  Fixed in \(.fixed). Everything that contains it must be patched by \(.by | day).",
     "",
     "  What contains it:",
+    (if .contain == [] then "    nothing that is running" else empty end),
     (.contain[] | "    \(.service | . + " " * (12 - length)) \(.faces | . + " " * (10 - length)) build \(.build)  "
       + if (.way | length) == 1 then "uses \(.way[0].library)"
         else "uses \(.way[0].library) (\(.way[0].supplier)), which uses \(.way[1:] | map(.library) | join(", which uses "))" end),
@@ -325,9 +360,9 @@ cmd_plan() {
 
 usage() {
   cat <<EOF
-Patched by Friday: a shop's six small services. Built so far: the services, what is inside them, patched builds earning their place, and a rewrite written once, used again, caught and put right (slices 1 to 6).
+Patched by Friday: a shop's six small services. Built so far: the services, what is inside them, patched builds earning their place, and a rewrite written once, used again, caught and put right, and the one service nothing here can patch (slices 1 to 7).
 
-  $DEMO_NAME run [day]  send each service a day's requests (2027-03-01 to 2027-03-04, the Thursday)
+  $DEMO_NAME run [day]  send each service a day's requests (2027-03-01 to 2027-03-05, then 2027-03-08 and 2027-03-15)
   $DEMO_NAME today      where each service stands, the days left, and what waiting costs
   $DEMO_NAME rewrite write          take the AI's recorded rewrite of the library into the log
   $DEMO_NAME rewrite prove          prove it against its examples
@@ -337,6 +372,8 @@ Patched by Friday: a shop's six small services. Built so far: the services, what
   $DEMO_NAME rewrite list           the rewrites, what they cost and where they were used
   $DEMO_NAME replay X   send the requests X was sent before to both builds, for faster evidence
   $DEMO_NAME evidence   where each patched build stands
+  $DEMO_NAME ways labels            the ways out for a service nothing here can patch, and what each costs
+  $DEMO_NAME choose labels older | off | accept <date>    choose one; an accepted risk ends on its date
   $DEMO_NAME audit      run every logged rewrite again, and check it gives the same builds
   $DEMO_NAME take-over X  have a patched build serve, if it has earned it
   $DEMO_NAME plan       the goal, and a plan for it weighed in tokens
@@ -361,6 +398,8 @@ case "${1:-help}" in
   cases) cmd_cases ;;
   case) shift; cmd_case "$@" ;;
   today) cmd_today ;;
+  ways) cmd_ways "${2:-}" ;;
+  choose) shift; cmd_choose "$@" ;;
   audit) cmd_audit ;;
   notice) cmd_notice ;;
   plan) cmd_plan ;;

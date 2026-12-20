@@ -32,8 +32,11 @@ class ServiceController {
 
     private final Governor governor;
 
+    private final WaysOut ways;
+
     ServiceController(Services services, Notices notices, Trials trials, Patching patching, Planning planning,
-            Governor governor) {
+            Governor governor, WaysOut ways) {
+        this.ways = ways;
         this.governor = governor;
         this.planning = planning;
         this.services = services;
@@ -65,6 +68,18 @@ class ServiceController {
     @PostMapping("/rewrites/again")
     List<Patching.Again> again() throws IOException {
         return patching.again();
+    }
+
+    /** The ways out for a service nothing here can patch, and what each costs. */
+    @GetMapping("/ways/{service}")
+    WaysOut.Ways ways(@PathVariable String service) throws IOException {
+        return ways.of(service);
+    }
+
+    @PostMapping("/ways/{service}/{way}")
+    WaysOut.Choice choose(@PathVariable String service, @PathVariable String way, @RequestParam String by,
+            @RequestParam(required = false) LocalDate until) throws IOException {
+        return ways.choose(service, way, until, by);
     }
 
     /** Every use of a rewrite done again, and whether it gives the build that was written down. */

@@ -50,7 +50,12 @@ final class Notices {
                 .toList();
     }
 
+    /** What a notice says about what is running now. */
     Found find(String name) throws IOException {
+        return find(name, services.all());
+    }
+
+    Found find(String name, List<Services.Service> about) throws IOException {
         Path file = folder.resolve(name + ".yaml");
         if (!name.matches("[a-z0-9-]+") || !Files.exists(file)) {
             throw new IllegalArgumentException("There is no notice " + name);
@@ -59,15 +64,15 @@ final class Notices {
         var notice = new Notice(name, written.affects().stream().map(Address::parse).toList(),
                 Address.parse(written.fixed()), LocalDate.parse(written.arrived()), LocalDate.parse(written.by()),
                 written.says());
-        List<Notice.Exposed> exposed = notice.exposed(services.all().stream().map(Services.Service::build).toList());
+        List<Notice.Exposed> exposed = notice.exposed(about.stream().map(Services.Service::build).toList());
         List<Containing> contain = exposed.stream()
                 .map(one -> {
-                    var service = services.service(one.build().realises().name());
-                    return new Containing(service.name(), service.faces(), shortly(one.build()),
+                    String service = one.build().realises().name();
+                    return new Containing(service, services.faces(service), shortly(one.build()),
                             one.way().stream().map(Notices::step).toList());
                 })
                 .toList();
-        List<String> clear = services.all().stream()
+        List<String> clear = about.stream()
                 .map(Services.Service::name)
                 .filter(service -> contain.stream().noneMatch(one -> one.service().equals(service)))
                 .toList();

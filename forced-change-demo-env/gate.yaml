@@ -1,3 +1,5 @@
 # What a patched build must show before it may take over: every recorded case right, and this many requests compared
 # with the build serving, none answered differently.
 comparisons: 100
+# A risk accepted by a person ends by itself: this many days ahead at most, and then the governor asks again.
+accept-at-most-days: 14
