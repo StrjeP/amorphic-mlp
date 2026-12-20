@@ -36,8 +36,11 @@ class ServiceController {
 
     private final Took took;
 
+    private final Hole hole;
+
     ServiceController(Services services, Notices notices, Trials trials, Patching patching, Planning planning,
-            Governor governor, WaysOut ways, Took took) {
+            Governor governor, WaysOut ways, Took took, Hole hole) {
+        this.hole = hole;
         this.took = took;
         this.ways = ways;
         this.governor = governor;
@@ -89,6 +92,18 @@ class ServiceController {
     @GetMapping("/took/{notice}")
     Took.Summary took(@PathVariable String notice) throws IOException {
         return took.look(notice);
+    }
+
+    /** The hole itself, tried on whatever serves now. */
+    @PostMapping("/hole/{notice}")
+    Hole.Tries hole(@PathVariable String notice) throws IOException {
+        return hole.serving(notice);
+    }
+
+    /** The hole itself, tried on each build of one service. */
+    @PostMapping("/hole/{notice}/{service}")
+    Hole.Tries hole(@PathVariable String notice, @PathVariable String service) throws IOException {
+        return hole.service(notice, service);
     }
 
     /** Every use of a rewrite done again, and whether it gives the build that was written down. */

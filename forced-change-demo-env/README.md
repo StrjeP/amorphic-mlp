@@ -35,6 +35,7 @@ provider: the AI's work was recorded beforehand, and the demo never calls a mode
 | `rewrite withdraw <service>`, `rewrite again` | Withdraws a rewrite for what was caught, and runs the next version over every service |
 | `case <service> ...` | Adds a recorded case that every later build must get right |
 | `ways <service>`, `choose <service> ...` | The ways out for a service that can't be patched, and your choice |
+| `hole [service]` | Tries the hole itself on copies of the builds: the old ones get stuck and are stopped, the patched ones refuse |
 | `audit` | Makes every change again from the log, and checks that each build is the same |
 | `took` | When each service was patched and by whom, and what the AI's work cost |
 | `down` | Stops the app, and removes what it wrote |

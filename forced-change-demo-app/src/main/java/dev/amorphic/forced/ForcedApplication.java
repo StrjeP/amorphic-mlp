@@ -56,6 +56,12 @@ public class ForcedApplication {
     }
 
     @Bean
+    Hole hole(@Value("${forced.env}") Path env, @Value("${forced.records}") Path records, Services services,
+            Notices notices, Trials trials) {
+        return new Hole(services, notices, trials, new Cases(env, records));
+    }
+
+    @Bean
     Notices notices(@Value("${forced.env}") Path env, Services services) {
         return new Notices(env.resolve("notices"), services);
     }

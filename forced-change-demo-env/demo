@@ -244,6 +244,25 @@ cmd_take_over() {
     | jq -r '"  \(.service): the patched build \(.build[0:8]) now serves, approved by \(.by)."'
 }
 
+# The hole itself: a very long date, asked of one service's builds or of everything serving.
+cmd_hole() {
+  cmd_up
+  local out
+  if [[ -n "${1:-}" ]]; then
+    out="$(ask -X POST "$APP_URL/hole/long-dates/$1")"
+    say "$(jq -r --arg s "$1" '"\($s) is asked for a date \(.digits) digits long"' <<<"$out")"
+  else
+    out="$(ask -X POST "$APP_URL/hole/long-dates")"
+    say "$(jq -r '"Whatever serves now is asked for a date \(.digits) digits long"' <<<"$out")"
+  fi
+  jq -r --arg one "${1:-}" 'def wide(n): . + " " * ([n - length, 1] | max);
+    .seconds as $s | .tried[] | "  \(if $one == "" then (.service | wide(12)) else (.which | wide(30)) end) build \(.build)  " +
+      (if .stuck then "NO ANSWER after \($s) seconds, so it was stopped" else .said end)' <<<"$out"
+  jq -r 'if any(.tried[]; .stuck) then "", "  Each digit more takes it about twice as long, so it would be busy for hundreds of years."
+      else "", "  None of them was kept busy." end,
+    "  Each was asked in a program of its own. The services that are running were not touched."' <<<"$out"
+}
+
 # A service nothing here can patch: the ways out and what each costs.
 cmd_ways() {
   [[ -n "${1:-}" ]] || die "which service? $DEMO_NAME ways labels"
@@ -430,6 +449,7 @@ Patched by Friday: a library in a shop's six small services has a hole, and must
   $DEMO_NAME take-over X  have a patched build serve, if it has earned it
   $DEMO_NAME plan       the goal, and a plan for it weighed in tokens
   $DEMO_NAME notice     the notice arrives: which running builds contain the library
+  $DEMO_NAME hole [X]   try the hole itself: a very long date, asked of X's builds, or of everything serving
   $DEMO_NAME builds     what is running, and what is inside each build
   $DEMO_NAME cases      send each service its recorded cases
   $DEMO_NAME case X ... add a case: what X is asked, such as gift-cards 01/04/2027 2027-03-04
@@ -448,6 +468,7 @@ case "${1:-help}" in
   rewrite) cmd_rewrite "${2:-}" "${3:-}" ;;
   replay) cmd_replay "${2:-}" ;;
   evidence) cmd_evidence ;;
+  hole) cmd_hole "${2:-}" ;;
   take-over) cmd_take_over "${2:-}" ;;
   cases) cmd_cases ;;
   case) shift; cmd_case "$@" ;;
