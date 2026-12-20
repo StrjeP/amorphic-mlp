@@ -56,6 +56,7 @@ public final class SupportSteps implements Router {
         Map<String, Address> replies = Map.of(
                 "classify", Address.parse("pkg:schema/ticket-category@1.0"),
                 "extract", Address.parse("pkg:schema/ticket-facts@1.0"),
+                "read", Address.parse("pkg:schema/ticket-read@1.0"),
                 "policy", Address.parse("pkg:schema/policy-clause@1.0"),
                 "draft", Address.parse("pkg:schema/support-reply@1.0"),
                 "judge", Address.parse("pkg:schema/judge-verdict@1.0"));

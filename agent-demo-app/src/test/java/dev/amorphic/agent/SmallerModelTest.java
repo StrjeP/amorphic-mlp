@@ -88,7 +88,7 @@ class SmallerModelTest {
         assertThatThrownBy(() -> governor.approve(TRY, "you", "data")).hasMessageContaining("nothing called");
 
         // Only the smaller model is sent placeholders. The step that writes to the customer is sent the ticket itself.
-        Recipe made = wants.recipeWith(CLASSIFY).recipe();
+        Recipe made = wants.recipeWith(CLASSIFY).orElseThrow().recipe();
         assertThat(made.step("classify").with()).containsEntry("ticket", "card-check.ticket");
         assertThat(made.step("draft").with()).containsEntry("ticket", "input.ticket");
 
@@ -127,7 +127,7 @@ class SmallerModelTest {
         assertThat(served.decision()).isNotNull();
 
         // What comes next is planned around the step that serves now.
-        assertThat(wants.recipeWith(EXTRACT).recipe().steps()).extracting(Recipe.Step::planned).contains(CLASSIFY, EXTRACT);
+        assertThat(wants.recipeWith(EXTRACT).orElseThrow().recipe().steps()).extracting(Recipe.Step::planned).contains(CLASSIFY, EXTRACT);
         assertThat(governor.look()).filteredOn(f -> f.candidate().name().equals("policy")).allSatisfy(f -> assertThat(f.added()).isNull());
         assertThat(wants.look()).isNotEmpty();
     }

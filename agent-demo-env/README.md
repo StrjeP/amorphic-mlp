@@ -120,7 +120,8 @@ either step somebody who should have reached a person would be refused, or promi
 clock worth £950 (`./agent-demo run T-0631` shows today's answer). One such customer is enough for the governor to hold it.
 
 That is beside today's other steps. Publish `policy@1.2` and `draft@1.2` together first, as above, and the smaller model passes
-on `classify`: nobody loses, and each ticket is 5% cheaper. On `extract` it is still held. To take it to customers:
+on `classify`: nobody loses, and each ticket is 5% cheaper. On `extract` not every ticket has been recorded yet. To take
+`classify` to customers:
 
 | Step | Command |
 |---|---|
@@ -147,6 +148,23 @@ the versions published above, it loses nobody and takes more than a third off wh
 | Read one they decide differently | `./agent-demo live L-003` |
 | Say which answer is right, for each of the three | `./agent-demo live L-003 new` |
 | Publish it | `./agent-demo approve publish-policy-1.3` |
+
+## Ask a model less often
+
+`read@1.0` does in one prompt what `classify` and `extract` do in two. It isn't a version of either, so the planner works out
+where it goes: `./agent-demo candidates` shows the recipe, with the anonymiser and the card check in front of it, since it runs
+on the smaller model. A ticket then takes one call fewer.
+
+Beside the versions published above, `read@1.0` is held: two customers who hint that they want to return something, and are too
+late, would no longer be told so. `read@1.1` notices the hint. It answers as many of the 281 tickets right as today, though not all
+the same ones, and each costs 23% less:
+
+| Step | Command |
+|---|---|
+| Start the trial | `./agent-demo approve try-read-1.1` |
+| Let both versions answer the live tickets, and see that they decide every one the same | `./agent-demo live` |
+| Publish it | `./agent-demo approve publish-read-1.1` |
+| See a ticket take the shorter way | `./agent-demo run T-0229` |
 
 `./agent-demo down` stops the app and removes what it wrote.
 

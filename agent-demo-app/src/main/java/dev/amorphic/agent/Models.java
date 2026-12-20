@@ -7,9 +7,11 @@ import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.agent.steps.SupportSteps;
 import dev.amorphic.planner.Action;
+import dev.amorphic.planner.Cost;
 import dev.amorphic.planner.Permission;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -23,6 +25,9 @@ public final class Models {
 
     /** Prices are for so many tokens. */
     private static final double TOKENS = 1_000_000;
+
+    /** The measure of a plan that matters most here: how often it asks a model. */
+    static final String CALLS = "calls";
 
     private final Supplier<CatalogueCopy> published;
     private final UnaryOperator<Address> realises;
@@ -48,11 +53,19 @@ public final class Models {
         return aspect(model, "permission").map(Permission::read);
     }
 
-    /** {@code action} with what its model may be sent as part of what it requires. */
+    /**
+     * {@code action} as the planner weighs it: what its model may be sent is part of what it requires, and asking a model is what it
+     * costs ({@link #CALLS}).
+     */
     Action onTerms(Action action) {
-        return of(action.address()).flatMap(this::permission)
-                .map(p -> new Action(action.address(), p.on(action.contract()), action.withdrawn(), action.planned(), action.cost(), action.fusion()))
-                .orElse(action);
+        return of(action.address()).map(model -> new Action(action.address(),
+                permission(model).map(p -> p.on(action.contract())).orElse(action.contract()), action.withdrawn(), action.planned(),
+                action.cost().plus(Cost.of(Map.of(CALLS, 1L))), action.fusion())).orElse(action);
+    }
+
+    /** How many times answering one ticket asks a model. */
+    int calls(Recipe recipe) {
+        return (int) versions(recipe).stream().filter(v -> of(v).isPresent()).count();
     }
 
     /** The full addresses of what serves {@code recipe}. */

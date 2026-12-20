@@ -41,6 +41,13 @@ instances:
   - identity: extract-1.0-d8e58316127a
     realises: pkg:support/extract@1.0?model=gpt-oss-20b
     prompt: prompts/extract@1.0.md
+  # One prompt that does the work of two, on the smaller model.
+  - identity: read-1.0-c06781476c7a
+    realises: pkg:support/read@1.0?model=gpt-oss-20b
+    prompt: prompts/read@1.0.md
+  - identity: read-1.1-55242369f1f9
+    realises: pkg:support/read@1.1?model=gpt-oss-20b
+    prompt: prompts/read@1.1.md
   # The judge, which reads replies and answers no customer. 1.0 is withdrawn, and kept for its evidence.
   - identity: judge-1.0-aea1f17d2e90
     realises: pkg:support/judge@1.0?model=qwen3.8-27b

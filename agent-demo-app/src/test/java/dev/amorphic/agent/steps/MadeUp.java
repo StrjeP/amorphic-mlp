@@ -82,6 +82,33 @@ public final class MadeUp {
         Files.writeString(env.resolve("recordings").resolve(to + ".jsonl"), files.get(to));
     }
 
+    /** Writes that {@code to}, sent only anonymised tickets, reads each as {@code classify} and {@code extract} were recorded doing. */
+    public static void readAsTwo(Path env, List<Ticket> tickets, String classify, String extract, String to) throws IOException {
+        Recordings categories = new Recordings(env.resolve("recordings").resolve(classify + ".jsonl"));
+        Recordings facts = new Recordings(env.resolve("recordings").resolve(extract + ".jsonl"));
+        Map<String, StringBuilder> files = new LinkedHashMap<>();
+        for (Ticket t : tickets) {
+            for (int run = 1; run <= t.runs(); run++) {
+                ObjectNode asked = F.objectNode();
+                asked.set("ticket", t.seen());
+                var about = categories.answer(t.id(), run, asked);
+                if (about.isEmpty()) {
+                    continue;
+                }
+                JsonNode category = about.get().answer().path("category");
+                var said = facts.answer(t.id(), run, asked.deepCopy().set("category", category));
+                if (said.isPresent()) {
+                    ObjectNode answer = F.objectNode();
+                    answer.set("category", category);
+                    answer.set("facts", said.get().answer());
+                    ObjectNode seen = t.seen().put("message", DataSteps.sent(t.message()).message());
+                    add(files, to, t, run, F.objectNode().set("ticket", seen), answer);
+                }
+            }
+        }
+        Files.writeString(env.resolve("recordings").resolve(to + ".jsonl"), files.get(to));
+    }
+
     private static void add(Map<String, StringBuilder> files, String instance, Ticket t, int run, JsonNode sent, JsonNode answer) {
         ObjectNode line = F.objectNode().put("ticket", t.id()).put("run", run).put("input", Recordings.fingerprint(sent));
         line.set("answer", answer);

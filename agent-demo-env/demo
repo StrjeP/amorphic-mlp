@@ -82,10 +82,12 @@ cmd_run() {
   echo "Recipe $(jq -r '.answered.outcome' <<<"$out"). Each prompt's answer was recorded; no model is called."
   echo
   jq -r "$JQ_WORDS"'
+    def wants: "wants " + .asks + (if (.items | length) > 0 then " for " + (.items | join(", ")) else "" end);
     (["step", "answered by", "its answer"] | @tsv),
     (.answered.steps[] | [.step, .instance,
       (if .step == "classify" then .answer.category
-       elif .step == "extract" then "wants " + .answer.asks + (if (.answer.items | length) > 0 then " for " + (.answer.items | join(", ")) else "" end)
+       elif .step == "extract" then (.answer | wants)
+       elif .step == "read" then "\(.answer.category), \(.answer.facts | wants)"
        elif .step == "anonymise" then "took out " + (.answer.details | keys | map(gsub("[^a-z]"; "")) | group_by(.) | map("\(length) \(.[0])") | if length == 0 then "nothing" else join(", ") end)
        elif .step == "card-check" then (if .answer.stopped then "stopped it: \(.answer.stopped)" else "no card number left in it" end)
        elif .step == "refund-rule" then (if .answer.stopped then "stopped it: \(.answer.stopped)" else "lets it go" end)
@@ -215,20 +217,22 @@ cmd_candidates() {
         echo "Held: no recipe is made with it. To have the coding agent deliver the next version: $DEMO_NAME deliver"
         continue
       fi
-      jq -r '(if .stage == "PUBLISHED" then "Published: " else "Withdrawn: " end) + (.reasons | join("; "))' <<<"$one" | fold -s -w 110
+      jq -r '({PUBLISHED: "Published: ", WITHDRAWN: "Withdrawn: "}[.stage] // "Not used: ") + (.reasons | join("; "))' <<<"$one" | fold -s -w 110
       continue
     fi
     if jq -e '.added != null' <<<"$one" >/dev/null; then
       say "$(jq -r '.candidate' <<<"$one")"
       if jq -e '.proof != null' <<<"$one" >/dev/null; then show_proof "$one"; echo; fi
       if jq -e '.added.terms | length > 0' <<<"$one" >/dev/null; then
-        jq -r '(.candidate | capture("model=(?<m>.+)$").m) as $m | "The same step, made with \($m), a smaller model.",
+        jq -r '(.candidate | capture("model=(?<m>.+)$").m) as $m | (if (.added.left | length) > 0 then "One step that does the work of \(.added.left | join(" and ")), made with \($m), a smaller model."
+            else "The same step, made with \($m), a smaller model." end),
           (.added.terms | to_entries[] | (.key | capture("schema/(?<n>[^@]+)").n) as $what
             | "It may not be sent a customer'\''s \($what) as it is, only one that is \(.value | sub("^.* is "; "") | gsub(", "; " and "))."), ""' <<<"$one"
       fi
       jq -r '.added | "The planner found a recipe that uses it. Nobody drew this; the contracts say where each step fits:",
         "  " + (.steps | join("  ->  ")),
-        (if (.terms | length) > 0 and (.extra | length) > 0 then "It added \(.extra | join(" and ")) to keep to the terms. The data team wrote them for something else." else empty end)' <<<"$one"
+        (if (.terms | length) > 0 and (.extra | length) > 0 then "It added \(.extra | join(" and ")) to keep to the terms. The data team wrote them for something else." else empty end),
+        (if .calls.before != .calls.after then "It asks a model \(.calls.after) times for each ticket. Today it is \(.calls.before)." else empty end)' <<<"$one"
       say "That recipe, against the one customers get today"
       jq -r 'select(.proof != null) | .added | "Wrong promises: \(.before | length) tickets today, \(.after | length) with it"
         + (if (.after | length) > 0 then " (\(.after | join(", ")))" else "" end) + ". A reply it stops goes to a person."' <<<"$one" | fold -s -w 110

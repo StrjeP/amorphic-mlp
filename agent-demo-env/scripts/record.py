@@ -28,6 +28,10 @@ A new version can also be code (policy@1.3). Nobody is asked what it says, only 
 
     uv run agent-demo-env/scripts/record.py --slice "delivery" --candidate policy@1.3 --beside draft@1.2
 
+One step can do the work of two: read@1.0 takes the place of classify and extract:
+
+    uv run agent-demo-env/scripts/record.py --slice "delivery" --candidate read@1.0 --model openai/gpt-oss-20b --beside policy@1.3 --beside draft@1.2
+
 The judge reads the replies a person has been given to mark (scripts/mark.py), and is scored against their marks:
 
     uv run agent-demo-env/scripts/record.py --judge
@@ -68,6 +72,7 @@ import functools
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
 from collections import Counter
@@ -131,8 +136,15 @@ ANSWERS = {
         finding={"type": "string"},
         problem=one_of("wrong fact", "promises too much", "unclear or unkind", "none")),
 }
+ANSWERS["read"] = record_of(category=ANSWERS["classify"]["properties"]["category"], facts=ANSWERS["extract"])
 CODE = {"policy@1.3"}  # versions of a step that are code, so nobody is asked
 STEPS = ("classify", "extract", "policy", "draft")  # the pipeline; the judge stands outside it
+READ = "read"  # does the work of the first two in one call
+
+
+def steps_with(versions: dict) -> tuple:
+    """The pipeline's steps, in order: read takes the place of the two whose work it does."""
+    return (READ, *STEPS[2:]) if READ in versions else STEPS
 
 
 def fingerprint(sent: dict) -> str:
@@ -143,6 +155,10 @@ def fingerprint(sent: dict) -> str:
 
 class Stopped(Exception):
     """This ticket can't go on; the others can."""
+
+
+class Behind(Stopped):
+    """The code hasn't been asked about facts recorded since."""
 
 
 class Refused(Exception):
@@ -177,12 +193,15 @@ class Code:
 
     def __init__(self, step: str, version: str):
         self.name = f"{step}-{version}"
+        self.look()
+
+    def look(self) -> None:
         self.clauses = {(line["ticket"], line["input"]): line["clause"] for line in lines_of(ENV / "tickets" / "clauses.jsonl")}
 
     def answer(self, ticket: str, sent: dict) -> dict:
         key = (ticket, fingerprint(sent))
         if key not in self.clauses:
-            raise Stopped("tickets/clauses.jsonl is behind: run ./gradlew :agent-demo-app:policyClauses")
+            raise Behind("tickets/clauses.jsonl is behind: run ./gradlew :agent-demo-app:policyClauses")
         return {"clause": self.clauses[key]}
 
 
@@ -357,8 +376,12 @@ def answer_ticket(recorder: Recorder, steps: dict, ticket: dict, run: int) -> di
         return recorder.ask(steps[step], ticket["id"], run, sent)
 
     seen = {"received": ticket["received"], "message": ticket["message"], "order": ticket.get("order")}
-    category = ask("classify", {"ticket": seen})["category"]
-    facts = ask("extract", {"ticket": seen, "category": category})
+    if READ in steps:
+        both = ask(READ, {"ticket": seen})
+        category, facts = both["category"], both["facts"]
+    else:
+        category = ask("classify", {"ticket": seen})["category"]
+        facts = ask("extract", {"ticket": seen, "category": category})
     clause = ask("policy", {"category": category, "facts": facts, "received": ticket["received"],
                             "order": ticket.get("order")})["clause"]
     words = next((line for line in (ENV / "policy.md").read_text().splitlines() if line.startswith(f"{clause}. ")), None)
@@ -533,7 +556,7 @@ def main() -> int:
         out = {}
         for name in names:
             step, _, version = name.partition("@")
-            if step not in STEPS or name not in CODE and not (ENV / "prompts" / f"{name}.md").exists():
+            if step not in (*STEPS, READ) or name not in CODE and not (ENV / "prompts" / f"{name}.md").exists():
                 parser.error(f"no version {name}; there are: "
                              + ", ".join(sorted({p.stem for p in (ENV / "prompts").glob("*.md")} | CODE)))
             if step in out:
@@ -555,7 +578,7 @@ def main() -> int:
         if len(candidates) > 1 and args.model != usual:
             parser.error("--model is for one --candidate at a time")
         models |= dict.fromkeys(candidates, args.model)
-        same = [f"{step}@{version}" for step, version in candidates.items() if version == serving[step]]
+        same = [f"{step}@{version}" for step, version in candidates.items() if version == serving.get(step)]
         if args.model == usual and same:
             parser.error(f"{' and '.join(same)} is what is published; name another version, or another --model")
         if MODELS[args.model] != MODELS[usual]:
@@ -566,11 +589,11 @@ def main() -> int:
     if args.model != usual and not args.wording and any(f"{step}@{version}" in CODE for step, version in candidates.items()):
         parser.error("--model is for a prompt; this candidate is code")
     moved = {step: model for step, model in moved.items() if step not in candidates}
-    steps = {name: step_at(name, versions[name], moved.get(name, models[name])) for name in STEPS}
-    for step in moved:
+    steps = {name: step_at(name, versions[name], moved.get(name, models.get(name, usual))) for name in steps_with(versions)}
+    for step in moved.keys() & steps.keys():
         steps[step].recorded_only = True
     if args.wording:
-        published = {name: step_at(name, serving[name], moved.get(name, usual)) for name in STEPS}
+        published = {name: step_at(name, serving[name], moved.get(name, usual)) for name in steps_with(serving)}
         by_id = {t["id"]: t for t in tickets}
         judge = Instance("judge", next(iter(JUDGES)), args.model, args.thinking)
         cases = reworded(tickets, published, steps)
@@ -583,13 +606,16 @@ def main() -> int:
     if args.check:
         if args.model != usual and candidates:
             return check_step(args, tickets, steps, next(iter(candidates)))
+        if READ in steps:
+            parser.error("--check knows the four steps; to check read, name its --model too")
         return check(args, tickets, versions, steps)
     asked = [instance for instance in steps.values() if not isinstance(instance, Code) and not instance.recorded_only]
     for instance in asked:
         instance.service = served.get(instance.model, instance.service)
     work = [((ticket["id"], run), lambda recorder, t=ticket, n=run: answer_ticket(recorder, steps, t, n))
             for ticket in tickets for run in range(1, runs_of(ticket) + 1)]
-    return record(args, work, len(asked), asked, lambda results: (show_live if args.live else score)(tickets, results))
+    return record(args, work, len(asked), asked, lambda results: (show_live if args.live else score)(tickets, results),
+                  [step for step in steps.values() if isinstance(step, Code)])
 
 
 def set_apart(instance: Instance, provider: str) -> Instance:
@@ -677,7 +703,19 @@ class DryRun(Recorder):
         raise Shown(instance.request(sent))
 
 
-def record(args, work: list, each: int, instances: list, score_them) -> int:
+def code_catches_up(code: list) -> bool:
+    """Has the app write down what its code says to the facts recorded since."""
+    print("  Asking the code about what was just recorded...", flush=True)
+    done = subprocess.run(["./gradlew", "-q", ":agent-demo-app:policyClauses"], cwd=ENV.parent, capture_output=True, text=True)
+    if done.returncode:
+        print("  That failed. Run ./gradlew :agent-demo-app:policyClauses, then the same command again.\n" + done.stderr[-500:])
+        return False
+    for step in code:
+        step.look()
+    return True
+
+
+def record(args, work: list, each: int, instances: list, score_them, code: list = ()) -> int:
     """Does each piece of work, a name and what asks for it, then scores whatever is recorded."""
     asked = ", ".join(dict.fromkeys(instance.model for instance in instances))
     print(f"{len(work)} runs: up to {len(work) * each} calls to {asked} with {args.thinking} thinking. "
@@ -701,8 +739,17 @@ def record(args, work: list, each: int, instances: list, score_them) -> int:
         print(f"At {args.per_minute:g} calls a minute, up to {len(work) * each / args.per_minute:.0f} minutes if your "
               "daily quota allows it. Ctrl-C stops it; what is recorded is kept.", flush=True)
     recorder = Recorder(client, args.per_minute)
-    results, stopped, ended = {}, [], None
-    for at, (name, ask) in enumerate(work, 1):
+    results, stopped, ended, behind = {}, [], None, []
+    caught_up = False
+    todo = list(enumerate(work, 1))
+    while todo or behind:
+        if not todo:
+            # Every first step is recorded by now, so the code is asked about all of them at once, and those runs carry on.
+            if client is None or caught_up or not code_catches_up(code):
+                stopped += [f"{work[at - 1][0][0]}: tickets/clauses.jsonl is behind" for at, _ in behind]
+                break
+            todo, behind, caught_up = behind, [], True
+        at, (name, ask) = todo.pop(0)
         label = name if isinstance(name, str) else name[0]
         try:
             got = results[name] = ask(recorder)
@@ -710,6 +757,10 @@ def record(args, work: list, each: int, instances: list, score_them) -> int:
                 said = got.get("decision") or (", ".join(map(str, got.values())) if "problem" not in got
                                                else "send" if got["problem"] == "none" else got["problem"])
                 print(f"  {at}/{len(work)}  {label}  {said}", flush=True)
+        except Behind as why:
+            behind.append((at, (name, ask)))
+            if client:
+                print(f"  {at}/{len(work)}  {label}  waits for the code's answer", flush=True)
         except Stopped as why:
             stopped.append(f"{label}: {why}")
             if client:
