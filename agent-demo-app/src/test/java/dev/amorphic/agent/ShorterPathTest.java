@@ -30,6 +30,7 @@ import org.springframework.test.context.DynamicPropertySource;
 class ShorterPathTest {
 
     static final Address READ = Address.parse("pkg:support/read@1.0?model=gpt-oss-20b");
+    static final Address CLASSIFY = Address.parse("pkg:support/classify@1.0?model=gpt-oss-20b");
     static final Address EXTRACT = Address.parse("pkg:support/extract@1.0?model=gpt-oss-20b");
 
     @TempDir
@@ -52,6 +53,7 @@ class ShorterPathTest {
         }
         List<Ticket> all = new ArrayList<>(new Tickets(env.resolve("tickets/eval.yaml")).all());
         all.addAll(new Tickets(env.resolve("tickets/live.yaml")).all());
+        MadeUp.sameOfAnonymised(env, all, "classify-1.0-3020b1ea5465", "classify-1.0-9ced0f42f0f9");
         MadeUp.readAsTwo(env, all, "classify-1.0-3020b1ea5465", "extract-1.0-e3bc1b069f42", "read-1.0-c06781476c7a");
     }
 
@@ -85,14 +87,21 @@ class ShorterPathTest {
         assertThat(made.step("policy").with()).containsEntry("category", "read.category").containsEntry("facts", "read.facts");
 
         governor.permit("gpt-oss-20b", "shadow", "data protection");
+        governor.permit("gpt-oss-20b", "serve", "data protection");
+        // Classify moves to the smaller model first, so it is catalogued on two when nothing uses either any more.
+        governor.approve("try-classify-1.0-gpt-oss-20b", "you", "data");
+        live.arrive();
+        look(CLASSIFY).trial().unread().forEach(t -> live.read(t, Live.Better.NEW, "you"));
+        governor.approve("publish-classify-1.0-gpt-oss-20b", "you", null);
+
+        assertThat(look(READ).added().extra()).isEmpty();
         assertThat(look(READ).proposal().evidence()).contains("It asks a model 3 times for each ticket, and the recipe that serves 4.");
-        governor.approve("try-read-1.0", "you", "data");
+        governor.approve("try-read-1.0", "you", null);
         assertThat(support.both(live.ticket("L-021"), 1).beside().steps()).extracting(Support.StepAnswer::step)
                 .containsExactly("anonymise", "card-check");
         live.arrive();
         assertThat(look(READ).stage()).isEqualTo(Stage.ON_TRIAL);
         look(READ).trial().unread().forEach(t -> live.read(t, Live.Better.NEW, "you"));
-        governor.permit("gpt-oss-20b", "serve", "data protection");
         governor.approve("publish-read-1.0", "you", null);
 
         Support.Answered served = support.answer(tickets.ticket("T-0101").orElseThrow(), 1);

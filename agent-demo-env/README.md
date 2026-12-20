@@ -153,9 +153,18 @@ the versions published above, it loses nobody and takes more than a third off wh
 
 `read@1.0` does in one prompt what `classify` and `extract` do in two. It isn't a version of either, so the planner works out
 where it goes: `./agent-demo candidates` shows the recipe, with the anonymiser and the card check in front of it, since it runs
-on the smaller model. A ticket then takes one call fewer. Beside the versions published above it is held: two customers who
-hint that they want to return something, and are too late, would no longer be told so. `read@1.1` is written to notice the
-hint. Nothing holds it so far, and one group of tickets is still to be recorded.
+on the smaller model. A ticket then takes one call fewer.
+
+Beside the versions published above, `read@1.0` is held: two customers who hint that they want to return something, and are too
+late, would no longer be told so. `read@1.1` notices the hint. It answers as many of the 281 tickets right as today, though not all
+the same ones, and each costs 23% less:
+
+| Step | Command |
+|---|---|
+| Start the trial | `./agent-demo approve try-read-1.1` |
+| Let both versions answer the live tickets, and see that they decide every one the same | `./agent-demo live` |
+| Publish it | `./agent-demo approve publish-read-1.1` |
+| See a ticket take the shorter way | `./agent-demo run T-0229` |
 
 `./agent-demo down` stops the app and removes what it wrote.
 

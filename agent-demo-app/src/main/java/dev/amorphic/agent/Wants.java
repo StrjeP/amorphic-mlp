@@ -197,7 +197,10 @@ public final class Wants {
         Set<Clause> want = new LinkedHashSet<>(asks.want());
         want.addAll(wanted);
         // Each step stays as it is served, unless what is added does the same: one step may be catalogued on more than one model.
+        // Where none of them serves any more, the one published last stands for the step.
         Map<String, Address> serves = new LinkedHashMap<>();
+        catalogue.catalogue().actions().stream().filter(a -> !a.isWithdrawn()).map(Action::address)
+                .forEach(v -> serves.put(v.kind() + "/" + v.name(), v));
         models.versions(serving.get()).forEach(v -> serves.put(v.kind() + "/" + v.name(), v));
         more.forEach(a -> serves.put(a.address().kind() + "/" + a.address().name(), a.address()));
         List<Action> actions = Stream.concat(catalogue.catalogue().actions().stream(), more.stream())
