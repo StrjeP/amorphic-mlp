@@ -48,7 +48,7 @@ class SupportTest {
         assertThat(a.steps()).extracting(Support.StepAnswer::step).containsExactly("classify", "extract", "policy", "draft");
         assertThat(a.steps()).allSatisfy(s -> {
             assertThat(s.served()).isEqualTo("pkg:support/" + s.step() + "@1.0?model=gpt-oss-120b");
-            assertThat(s.instance()).matches(s.step() + "-1.0-[0-9a-f]{12}");
+            assertThat(s.instance()).matches("pkg:instance/" + s.step() + "-1.0-[0-9a-f]{12}");
         });
         assertThat(a.decision()).isEqualTo("refuse");
         assertThat(a.clause()).isEqualTo(1);

@@ -108,7 +108,8 @@ public final class Support {
         Recipe.Step step = ran.recipe().step(why.step());
         Long clause = why.measured().get("clause");
         List<StepAnswer> steps = new ArrayList<>(before);
-        steps.add(new StepAnswer(step.name(), SupportSteps.chosen(step).toString(), why.instance(),
+        steps.add(new StepAnswer(step.name(), SupportSteps.chosen(step).toString(),
+                dev.amorphic.expectation.EvalRun.who(why.instance()),
                 Envelope.body().put(STOPPED, ran.failure().reason()), null));
         return new Answered(ticket.id(), run, outcome, steps, HANDED_OVER, clause == null ? null : clause.intValue(),
                 "Thank you for writing to us. Someone at Hearth & Hollow will read your message and reply to you themselves.\n\n"
@@ -117,7 +118,7 @@ public final class Support {
 
     private static Answered answered(Ticket ticket, int run, Run ran) {
         List<StepAnswer> steps = ran.steps().stream().map(s -> new StepAnswer(s.step().name(),
-                s.route().served().resolved().toString(), s.route().served().expected().identity(), s.output(), SupportSteps.tokens(s))).toList();
+                s.route().served().resolved().toString(), s.route().served().expected().address().toString(), s.output(), SupportSteps.tokens(s))).toList();
         String outcome = ran.recipe().address().toString();
         Optional<Quality.Fact> stop = stop(ran);
         if (stop.isPresent()) {

@@ -72,8 +72,8 @@ class TrialTest {
     }
 
     private static String identity(Path env, String start) throws IOException {
-        return Files.readString(env.resolve("instances.yaml")).lines().filter(l -> l.contains("identity: " + start)).findFirst()
-                .orElseThrow().replaceAll(".*identity: ", "").strip();
+        return Files.readString(env.resolve("instances.yaml")).lines().filter(l -> l.contains("address: pkg:instance/" + start)).findFirst()
+                .orElseThrow().replaceAll(".*address: pkg:instance/", "").strip();
     }
 
     private App start() throws IOException {

@@ -97,7 +97,7 @@ class PolicyRulesTest {
 
             assertThat(found.added()).as("it takes the step's place as it is").isNull();
             assertThat(found.needs()).as("no model is sent anything").isNull();
-            assertThat(found.judged().instance()).isEqualTo("agent-app-test/policy-1.3");
+            assertThat(found.judged().instance()).isEqualTo("pkg:instance/policy-1.3?host=agent-app-test");
             assertThat(found.judged().compared()).isGreaterThan(270);
             assertThat(found.judged().cost().after()).isLessThan(found.judged().cost().before());
         } finally {

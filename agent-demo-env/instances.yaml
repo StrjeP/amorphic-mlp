@@ -1,59 +1,59 @@
 # The prompts that answer tickets, each an instance: the prompt itself, run on one model (plan, decision 8).
 #
-#   identity   the step, its version, and a hash of the prompt, its answer's schema, how long the model may think, and
+#   address    pkg:instance/<name>: the step, its version, and a hash of the prompt, its answer's schema, how long the model may think, and
 #              the model. Change any of them and it is another instance
 #   realises   the catalogue address it is an instance of
 #   prompt     the text the model was given
 #   tested-on  for a judge: the round of judge/replies.jsonl it is tested on, none of which it had seen before
 #
-# An instance answers from recordings/<identity>.jsonl: no model is called while the demo runs. scripts/record.py
+# An instance answers from recordings/<name>.jsonl: no model is called while the demo runs. scripts/record.py
 # names the instances (--dry-run prints them) and makes the recordings.
 instances:
-  - identity: classify-1.0-3020b1ea5465
+  - address: pkg:instance/classify-1.0-3020b1ea5465
     realises: pkg:support/classify@1.0?model=gpt-oss-120b
     prompt: prompts/classify@1.0.md
-  - identity: extract-1.0-e3bc1b069f42
+  - address: pkg:instance/extract-1.0-e3bc1b069f42
     realises: pkg:support/extract@1.0?model=gpt-oss-120b
     prompt: prompts/extract@1.0.md
-  - identity: policy-1.0-8e6b7957d0a3
+  - address: pkg:instance/policy-1.0-8e6b7957d0a3
     realises: pkg:support/policy@1.0?model=gpt-oss-120b
     prompt: prompts/policy@1.0.md
-  - identity: draft-1.0-c8a345ec97f3
+  - address: pkg:instance/draft-1.0-c8a345ec97f3
     realises: pkg:support/draft@1.0?model=gpt-oss-120b
     prompt: prompts/draft@1.0.md
   # In the workshop: new versions of two steps, each judged before it is ever tried (./demo candidates).
-  - identity: policy-1.1-0e4b91291aa8
+  - address: pkg:instance/policy-1.1-0e4b91291aa8
     realises: pkg:support/policy@1.1?model=gpt-oss-120b
     prompt: prompts/policy@1.1.md
-  - identity: policy-1.2-50e6794616da
+  - address: pkg:instance/policy-1.2-50e6794616da
     realises: pkg:support/policy@1.2?model=gpt-oss-120b
     prompt: prompts/policy@1.2.md
-  - identity: draft-1.1-5e41336c2d99
+  - address: pkg:instance/draft-1.1-5e41336c2d99
     realises: pkg:support/draft@1.1?model=gpt-oss-120b
     prompt: prompts/draft@1.1.md
-  - identity: draft-1.2-2f232e3d2a87
+  - address: pkg:instance/draft-1.2-2f232e3d2a87
     realises: pkg:support/draft@1.2?model=gpt-oss-120b
     prompt: prompts/draft@1.2.md
   # The published prompts of two steps, on a smaller model.
-  - identity: classify-1.0-9ced0f42f0f9
+  - address: pkg:instance/classify-1.0-9ced0f42f0f9
     realises: pkg:support/classify@1.0?model=gpt-oss-20b
     prompt: prompts/classify@1.0.md
-  - identity: extract-1.0-d8e58316127a
+  - address: pkg:instance/extract-1.0-d8e58316127a
     realises: pkg:support/extract@1.0?model=gpt-oss-20b
     prompt: prompts/extract@1.0.md
   # One prompt that does the work of two, on the smaller model.
-  - identity: read-1.0-c06781476c7a
+  - address: pkg:instance/read-1.0-c06781476c7a
     realises: pkg:support/read@1.0?model=gpt-oss-20b
     prompt: prompts/read@1.0.md
-  - identity: read-1.1-55242369f1f9
+  - address: pkg:instance/read-1.1-55242369f1f9
     realises: pkg:support/read@1.1?model=gpt-oss-20b
     prompt: prompts/read@1.1.md
   # The judge, which reads replies and answers no customer. 1.0 is withdrawn, and kept for its evidence.
-  - identity: judge-1.0-aea1f17d2e90
+  - address: pkg:instance/judge-1.0-aea1f17d2e90
     realises: pkg:support/judge@1.0?model=qwen3.8-27b
     prompt: prompts/judge@1.0.md
     tested-on: 1
-  - identity: judge-1.1-673323d47b68
+  - address: pkg:instance/judge-1.1-673323d47b68
     realises: pkg:support/judge@1.1?model=qwen3.8-27b
     prompt: prompts/judge@1.1.md
     tested-on: 2

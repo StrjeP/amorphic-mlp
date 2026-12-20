@@ -68,6 +68,7 @@ public final class EvalRunLog {
 
     /** The latest run of {@code instance}. */
     public synchronized Optional<Entry> latest(String instance) {
-        return held.stream().filter(e -> e.run().instance().equals(instance)).reduce((a, b) -> b);
+        String name = EvalRun.who(instance);
+        return held.stream().filter(e -> e.run().instance().equals(name)).reduce((a, b) -> b);
     }
 }
