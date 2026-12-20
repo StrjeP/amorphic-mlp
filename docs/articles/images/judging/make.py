@@ -1,6 +1,7 @@
 """Draws the pictures for docs/articles/judging-the-answer.md: python3 make.py docs/articles/images/judging
 
-The figures are what ./agent-demo evals, candidates and live print (18 December 2026)."""
+The figures are what ./agent-demo evals, candidates and live print (18 December 2026), and for the last three pictures
+what ./agent-demo tour prints at each step and at the end (20 December 2026)."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pipeline"))
 from svgkit import *
@@ -150,5 +151,93 @@ def two_fixes():
     save("two-fixes.svg", s)
 
 
-traced(); scores(); lost_and_gained(); caught(); two_fixes()
+
+# ------------------------------------------- a check nobody had, asked for and built
+def built():
+    s = Svg(760, 336, "A step nobody had: asked for, built, held once, then published")
+    w, h = 220, 84
+
+    def card(x, y, head, lines, ok=None):
+        colour = {True: GREEN, False: RED, None: BLUE}[ok]
+        s.rect(x, y, w, h, fill={True: PAPER, False: RED_BG, None: BLUE_BG}[ok], stroke=colour, sw=1.5)
+        s.text(x + 14, y + 25, head, size=13, weight=600)
+        for i, l in enumerate(lines):
+            s.sub(x + 14, y + 46 + i * 17, l)
+        if ok is not None:
+            (s.tick if ok else s.cross)(x + w - 4, y + 2)
+
+    card(24, 60, "Wanted", ["every reply checked against", "the shop's refund rules"], None)
+    card(270, 60, "Nothing can do it", ["the planner works out what the", "step is sent and must give back"], None)
+    card(516, 60, "Asked for", ["finance own the rules, so", "they approve the request"], None)
+    s.line(244, 102, 267, 102, arrow="edge")
+    s.line(490, 102, 513, 102, arrow="edge")
+    s.path("M626 144V203", stroke=EDGE, sw=1.25, arrow="edge")
+    s.sub(614, 178, "a coding agent delivers it", anchor="end", size=11, fill=SUB)
+    card(516, 206, "First delivery", ["lets 9 refunds through that", "are not due, all sale items"], False)
+    card(270, 206, "Second delivery", ["lets none through; the planner", "puts it after the draft"], True)
+    s.line(516, 248, 493, 248, arrow="edge")
+    s.text(24, 232, "Wrong promises", size=12.5, weight=600)
+    s.text(24, 262, "24 → 2", size=22, weight=600, fill=GREEN)
+    s.sub(24, 282, "10 customers gained, none lost", size=11.5)
+    s.sub(24, 318, "Each check is tested on its own first: compared with today's answers, the first delivery would have looked harmless.", size=11)
+    save("built.svg", s)
+
+
+# ------------------------------------------- the pipeline at the end, safeguards kept
+def safeguards():
+    s = Svg(760, 330, "Two calls to a model where there were four, and every safeguard kept")
+
+    def row(y, label, steps):
+        s.label(24, y - 10, label)
+        x = 24
+        for i, (name, note, kind) in enumerate(steps):
+            w = 106
+            model, guard = kind == "model", kind == "guard"
+            s.rect(x, y, w, 56, rx=6, fill=BLUE_BG if model else (GREEN_BG if guard else PAPER),
+                   stroke=BLUE if model else (GREEN if guard else EDGE), sw=1.5 if model or guard else 1.25)
+            s.text(x + w / 2, y + 25, name, size=12, weight=600, anchor="middle")
+            s.sub(x + w / 2, y + 42, note, anchor="middle", size=10.5)
+            if i:
+                s.line(x - 10, y + 28, x - 3, y + 28, arrow="edge")
+            x += w + 12
+
+    row(70, "When you started: 4 calls to a model", [("classify", "large model", "model"), ("extract", "large model", "model"),
+                                                    ("policy", "large model", "model"), ("draft", "large model", "model")])
+    row(178, "At the end: 2 calls to a model", [("anonymise", "data team", "guard"), ("card-check", "data team", "guard"),
+                                               ("read", "smaller model", "model"), ("policy", "code", "code"),
+                                               ("draft", "large model", "model"), ("refund-rule", "finance", "guard")])
+    for x, colour, bg, word in ((24, BLUE, BLUE_BG, "a call to a model"), (190, GREEN, GREEN_BG, "a safeguard"),
+                                (330, EDGE, PAPER, "code, no model")):
+        s.rect(x, 262, 14, 14, rx=3, fill=bg, stroke=colour, sw=1.5)
+        s.sub(x + 20, 274, word, size=11)
+    s.sub(24, 302, "Nobody drew the second row. The smaller model may see a ticket only once it is anonymised, and a reply may reach")
+    s.sub(24, 319, "a customer only once its refund is checked, so the planner cannot leave a safeguard out.")
+    save("safeguards.svg", s)
+
+
+# ------------------------------------------- where customers stand, start to end
+def ends():
+    s = Svg(760, 300, "Where customers stand: when you started, and at the end")
+    rows = [("test tickets right, of 281", 197, 265, 281, lambda v: str(v), True),
+            ("wrong promises", 24, 2, 24, lambda v: str(v), False),
+            ("calls to a model, each ticket", 4, 2, 4, lambda v: str(v), False),
+            ("a thousand tickets cost", 1.56, 0.79, 1.56, lambda v: f"${v:.2f}", False)]
+    x0, full = 250, 360
+    s.rect(x0, 52, 14, 10, rx=2, fill=FRAME, stroke="none", sw=0)
+    s.sub(x0 + 20, 62, "when you started", size=11)
+    s.rect(x0 + 130, 52, 14, 10, rx=2, fill=GREEN, stroke="none", sw=0)
+    s.text(x0 + 150, 62, "at the end", size=11, weight=600, fill=GREEN)
+    for i, (name, was, now, top, fmt, more) in enumerate(rows):
+        y = 78 + i * 46
+        s.text(24, y + 23, name, size=12)
+        for k, (v, colour) in enumerate(((was, FRAME), (now, GREEN))):
+            w = full * v / top
+            s.rect(x0, y + k * 17, round(w, 1), 14, rx=2, fill=colour, stroke="none", sw=0)
+            s.text(x0 + w + 8, y + 11 + k * 17, fmt(v), size=11.5, weight=600 if k else 400, fill=GREEN if k else SUB)
+    s.sub(24, 268, "16 tickets are still wrong, or vary from one run to the next. Each is known by name, and every change was judged")
+    s.sub(24, 285, "by who it would help and who it would harm. You approved or signed 14 things, each recorded with its evidence.")
+    save("ends.svg", s)
+
+
+traced(); scores(); lost_and_gained(); caught(); two_fixes(); built(); safeguards(); ends()
 print("done")

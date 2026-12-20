@@ -9,7 +9,8 @@
 - **Tests are not enough on their own.** A new prompt gained 22 customers and lost none in 275 tests, and on a live ticket it would then have promised a £645 refund that a person should decide.
 - **A mistake becomes a test.** That ticket led to six new tests, and they now stop the same prompt before any customer is involved.
 - **A missing safeguard can be asked for.** Nothing in the pipeline checked a reply against the shop's rules, so the system worked out what such a step must do, a coding agent delivered it, and it was tested like any other change.
-- **Not every step needs a model.** The policy step was rewritten as code, judged ticket by ticket like any new prompt, and published. A ticket now costs more than a third less.
+- **Not every step needs a model.** The policy step was rewritten as code, and one prompt on a smaller model took over the work of two. Each was judged ticket by ticket like any new prompt, and the planner kept every safeguard in place.
+- **Where it ends:** 265 of the 281 test tickets are answered right where 197 were, wrong promises fall from 24 to 2, and a ticket costs about half as much.
 
 The first two demos ask a simple question of a new version: is its answer the same? [Moving the work](what-this-demo-shows.md) compares prices to the penny, and [Reshaping the pipeline](reshaping-the-pipeline.md) compares reports by their hash. This demo makes the same moves (try it, compare it, publish it or withdraw it) where that question no longer works.
 
@@ -94,11 +95,13 @@ Better prompts make mistakes less likely, but they do not rule them out. 24 of t
 
 A coding agent then delivers it (its code was written before the demo, so that nothing is written while it runs). The check is tested on its own first, with the facts a careful reader would take from each ticket, so that no earlier step can be blamed. The first delivery lets 9 refunds through that are not due, all on sale items, and is held. The second lets none through. The planner puts it after **draft**, and the longer pipeline is judged against today's: 10 customers gained, none lost, and wrong promises down from 24 tickets to 2. Those 2 are opened items that **extract** took to be damaged, so the check was told the wrong facts. A reply the check stops goes to a person.
 
+![A step nobody had: asked for, built, held once, then published](images/judging/built.svg)
+
 ## A smaller model
 
 A model that costs about half as much could run two of the steps. The catalogue says that a customer's words may go to it only once names and card details are removed, so the planner adds two steps written by another team, one to anonymise the ticket and one to look for a card number left behind. The governor also waits for a signature that the tickets may go there at all.
 
-Beside today's prompts, the evidence holds the smaller model on both steps, as on each of them somebody who should have reached a person would be refused, or promised money. With the two new prompts published, it passes on **classify**: nobody is lost on the 281 tickets and each ticket is about 5% cheaper. After a trial on live tickets it was published on that step. On **extract** it was held, by one customer who would be promised a refund that is not due, and it has not yet been judged again beside the change below.
+Beside today's prompts, the evidence holds the smaller model on both steps, as on each of them somebody who should have reached a person would be refused, or promised money. With the two new prompts published, it passes on **classify**: nobody is lost on the 281 tickets and each ticket is about 5% cheaper. After a trial on live tickets it was published on that step. On **extract** it was held, by one customer who would be promised a refund that is not due. That question went away two changes later, when one prompt took the place of both steps.
 
 ## Code in place of a model
 
@@ -107,6 +110,24 @@ Once the facts have been taken from a ticket, finding the clause that applies is
 It earns its place in the same way a prompt does. On all 281 tickets it gains two customers and loses none, and the number answered right goes from 263 to 265. A thousand tickets cost $1.02, where they cost $1.64. Of the 21 live tickets, three were decided differently. A person found the new answer right on two and either acceptable on the third, and it was then published.
 
 The code takes the place of the whole step. It shares nothing with the refund check, so that a mistake in one is there for the other to catch. Given facts taken by hand it names the right clause on all 281 tickets, but that says less than it appears to, as the right answers were worked out by the same reading of the policy. What counts is how it does on the facts that **extract** gives it.
+
+## One prompt in place of two
+
+**classify** and **extract** both read the same message, so one prompt on the smaller model could do both jobs. The first attempt was held: 2 customers who wrote too late would no longer have been told so. The second gains 5 customers and loses 6, none of them where the harm is serious. That is level with today, within what luck explains, and it is cheaper.
+
+Nobody said where the new step should go. Each safeguard is something a step or a reply requires: the smaller model may see a ticket only once it is anonymised, and a reply may reach a customer only once its refund has been checked. So the planner put it after the two safeguards, and could not have left either out.
+
+![Two calls to a model where there were four, and every safeguard kept](images/judging/safeguards.svg)
+
+On its trial it decided all 21 live tickets as today's pipeline did, so there was nothing for a person to read, and it was published. Each ticket now makes 2 calls to a model where it made 3, and a thousand tickets cost $0.79 where they cost $1.02.
+
+## Where customers stand
+
+When you took charge, 197 of the 281 test tickets were answered right, 24 customers were promised money or goods the shop does not owe, and a thousand tickets cost $1.56. By the end, 265 are right, 2 are wrong promises, and a thousand tickets cost $0.79.
+
+![Where customers stand: when you started, and at the end](images/judging/ends.svg)
+
+The late customer from the start, whose reply was traced back to the policy step, is now refused with clause 5, the rule for sale items. It is not perfect: 16 tickets are still wrong, or vary from one run to the next, and one customer is offered 80% of a refund they are owed in full. But each of them is known by name, and every change was judged by who it would help and who it would harm. A person approved or signed 14 things along the way, each recorded with the evidence it rested on, and nothing reached a customer without them.
 
 ## What carries over, and what is new
 
