@@ -157,6 +157,13 @@ class PictureTest(unittest.TestCase):
         self.assertEqual("Approved by Ann. The governor said: Bring it inside.", run["periods"][3]["decided"],
                          "a redeploy carries the words of the approval it carried out")
 
+    def test_decisions_in_the_shared_shape_cut_the_run_the_same(self):
+        before = picture.read(self.records.write())
+        self.records.decisions = [{"schema": "pkg:schema/decision@1.0", "at": d["at"], "by": d["by"], "how": "made",
+                                   "details": d} for d in self.records.decisions]
+
+        self.assertEqual(before, picture.read(self.records.write()))
+
     def test_a_canary_is_one_period_with_the_share_each_answered(self):
         canary = picture.read(self.records.write())["periods"][2]
 

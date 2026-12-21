@@ -20,7 +20,8 @@ import java.util.List;
  * skipped silently. Empty lines hold no record and are passed over. Times and dates are written as text
  * ({@code 2026-12-21}), not as numbers.
  *
- * <p>This is the only writer of its file while it is open: what it holds is what it has read and added.
+ * <p>An open {@code JsonLines} holds what it has read and added, so it must be the only writer of its file. Where
+ * several write one file, each appends with {@link #append(Path, Object)} and reads by opening it afresh.
  */
 public final class JsonLines<T> {
 
@@ -60,6 +61,15 @@ public final class JsonLines<T> {
 
     /** Appends one record to the end of the file, making its folder if need be. */
     public synchronized void add(T line) {
+        append(file, line);
+        held.add(line);
+    }
+
+    /**
+     * Appends one record to the end of {@code file} without holding anything, for a file that more than one writer
+     * keeps: each reader then opens it afresh.
+     */
+    public static void append(Path file, Object line) {
         try {
             Path folder = file.toAbsolutePath().getParent();
             if (folder != null) {
@@ -70,7 +80,6 @@ public final class JsonLines<T> {
         } catch (IOException e) {
             throw new UncheckedIOException("cannot write " + file, e);
         }
-        held.add(line);
     }
 
     /** Every record, oldest first. */

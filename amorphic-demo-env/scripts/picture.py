@@ -75,6 +75,13 @@ def decided(decision):
     return f"Approved by {decision['by']}. The governor said: {decision['why']}"
 
 
+def decision(line):
+    """A decision as the pricing governor made it. From pkg:schema/decision@1.0 on, each line is in the shape every
+    governor shares, with the pricing governor's own record kept whole in its details; lines from before are that
+    record itself."""
+    return line["details"] if line.get("schema") == "pkg:schema/decision@1.0" else line
+
+
 def lines(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] \
         if path.exists() else []
@@ -91,7 +98,7 @@ def read(records):
             calls.append(entry["call"])
         else:
             raise ValueError(f"topology.jsonl:{number} is neither a topology nor a call")
-    decisions = lines(records / "decisions.jsonl")
+    decisions = [decision(line) for line in lines(records / "decisions.jsonl")]
     run = quotes(shapes, calls, decisions)
     run["reports"] = reports(shapes, calls, decisions, recipes(records))
     stops(run, shapes, calls)
