@@ -18,7 +18,7 @@ import java.util.stream.Stream;
  * Plays a wholesaler. It confirms an order on the next working day, says it is sent some days later, and the books come
  * some days after that ({@code pace.csv}). Its desk's {@code answers.csv} says which orders go otherwise: how many copies
  * are missing from the box, whatever it says it sent; and how many it can send at first, with how many days later the rest
- * can be here. The rest is sent unless it is told to send only the first.
+ * can be here. The rest is sent unless it is told to send only the first, and nothing more is once an order is cancelled.
  *
  * <p>An order asked for twice under one number is one order.
  */
@@ -54,12 +54,13 @@ final class Wholesaler {
         for (Map.Entry<String, Path> e : orders.entrySet()) {
             boolean only = names.stream().anyMatch(n -> n.endsWith("-only-" + e.getKey() + ".txt"));
             answer(e.getKey(), copies(e.getValue()), asked.get(e.getKey()), Integer.parseInt(pace[0]),
-                    Integer.parseInt(pace[1]), looked(desk, e.getKey()), only, post.resolve("from"), day);
+                    Integer.parseInt(pace[1]), looked(desk, e.getKey()), only, cancelled(names, e.getKey()),
+                    cancelled(names, e.getKey() + "-rest"), post.resolve("from"), day);
         }
     }
 
     private static void answer(String order, List<Copy> copies, LocalDate asked, int sends, int arrives, Answer answer,
-            boolean only, Path from, LocalDate day) throws IOException {
+            boolean only, LocalDate cancelled, LocalDate restCancelled, Path from, LocalDate day) throws IOException {
         LocalDate confirmed = asked.plusDays(1);
         while (confirmed.getDayOfWeek() == DayOfWeek.SATURDAY || confirmed.getDayOfWeek() == DayOfWeek.SUNDAY) {
             confirmed = confirmed.plusDays(1);
@@ -73,10 +74,18 @@ final class Wholesaler {
             Outsiders.post(from, order + "-confirmed.csv", "order,item,quantity,arrives\n" + confirms(order, first, here)
                     + (rest.isEmpty() ? "" : confirms(order, rest, restHere)), confirmed);
         }
-        box(order, first, answer.missing(), here.minusDays(arrives), here, from, day);
-        if (!rest.isEmpty() && !only) {
+        if (!here.minusDays(arrives).isAfter(cancelled)) {
+            box(order, first, answer.missing(), here.minusDays(arrives), here, from, day);
+        }
+        if (!rest.isEmpty() && !only && !restHere.minusDays(arrives).isAfter(restCancelled)) {
             box(order + "-rest", rest, 0, restHere.minusDays(arrives), restHere, from, day);
         }
+    }
+
+    /** The day it was asked to send no more of {@code order}, or never. */
+    private static LocalDate cancelled(List<String> names, String order) {
+        return names.stream().filter(n -> n.endsWith("-cancel-" + order + ".txt")).map(n -> LocalDate.parse(n.substring(0, 10)))
+                .min(LocalDate::compareTo).orElse(LocalDate.MAX);
     }
 
     private static String confirms(String order, List<Copy> copies, LocalDate here) {

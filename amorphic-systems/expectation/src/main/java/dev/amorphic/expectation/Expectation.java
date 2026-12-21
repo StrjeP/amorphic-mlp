@@ -241,7 +241,9 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         /** Arrived in time, with the quality pass held. */
         MET,
         /** Nothing by the give-up time, arrived after it, or arrived without the quality pass (red). */
-        BREACHED
+        BREACHED,
+        /** No longer wanted. Only one kept open can be ({@link OpenExpectations#callOff}); {@link #judge} never says so. */
+        CALLED_OFF
     }
 
     /** Where a cycle stands, the actions its policies take, and why, in words. */

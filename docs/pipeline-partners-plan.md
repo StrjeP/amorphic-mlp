@@ -1,6 +1,6 @@
 # Data Pipeline Demo, Act 2: Work You Don't Run
 
-**Status: slices 0 to 5 built, 21 December 2026.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
+**Status: slices 0 to 6 built, 21 December 2026.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
 
 The second act of *Reshaping the pipeline*. Act 1 (`docs/data-pipeline-demo-plan.md`) stays as it is, with its own tour. This act carries on with the same shops, the same app and the same report, and brings in people outside.
 
@@ -243,3 +243,13 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
   - **Half a month is never sent.** If it isn't ready by 18:00 on the 3rd, the site is told it is late, and it goes once it can.
   - Asked for after the 3rd, the first month is promised for the next day.
   - Checked: act 1's tour prints exactly what it did before; a run started on slice 4 carries on, with nothing to run again; the app killed after the report went out sends it once; the figures agree with ones worked out from the shops' files alone.
+- **Slice 6, 21 December 2026.** The present as a graph, two questions asked of it, and a book withdrawn while on order.
+  - **The app gives the graph** (`GET /now`), made from the records each time and stored nowhere: outcomes, promises open and over, orders, books, shelves, the month's figures, and the people outside. An edge says that one thing rests on another, and what would become of it without: it breaks, it goes on with what it has, or it has had what it needed.
+  - **NetworkX asks the questions**, in a small Python tool, `amorphic-systems/present`. It knows nothing of books, and is tested with the birthday party. Nothing in Java depends on it.
+  - **`touches`: what does this touch?** Everything that rests on it, with what the governor proposes beside it. **`without`: which promises would break?** The open ones that would, what couldn't be promised again, and what would go on.
+  - What each outcome is worked out from is written by hand, in `uses.yaml`. Who it is asked of comes from the catalogue. *A suggestion: reading it from the recipes would be better, and is for later.*
+  - **The withdrawn book is *A Second Orchard*.** The shops now want 20 of it in place of 3, so it runs low and is ordered on Friday 19 February; its supplier withdraws it on Monday the 22nd. It is on six shops' shelves, where the storyboard said four.
+  - **Only the order needs an action.** The governor proposes cancelling it, until the wholesaler says it is sent. The shelves keep what they have, and we had already stopped ordering a withdrawn book.
+  - **An expectation can be called off**, in `:expectation`, with why and by whom. Nobody is chased for it, and it is neither kept nor broken. A promise is called off once everything it rests on is.
+  - Not done: a cancelled order can't be put back, and a withdrawn book already in the post is simply counted in.
+  - Checked: act 1's tour prints exactly what it did before; a run started on slice 5 carries on, with nothing to run again; the app killed after the cancelling asks for it once; no books come and none are paid for.

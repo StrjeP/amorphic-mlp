@@ -54,6 +54,7 @@ The Java modules share one Gradle build at the repo root. The demo app depends o
 ./gradlew build                                    # all Java modules
 ./gradlew :amorphic-demo-app:bootJar -PfoldIn=true # step 4: core in-process
 cd pricing-calc-py && uv run pytest                # Python tests
+cd amorphic-systems/present && uv run pytest       # questions about the present, asked with NetworkX
 ```
 
 ### Versions and tags

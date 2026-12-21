@@ -218,7 +218,7 @@ cmd_night() {
   # Act 2: what the mornings since brought, and what they noticed hadn't come.
   show_mornings "$mornings"
   # And what it has led the governor to propose buying.
-  curl -sS "$APP_URL/proposals" | jq -r --arg d "${DEMO_NAME:-./demo}" '.[] | select(.kind == "order" or .kind == "new-date" or .kind == "buy-elsewhere")
+  curl -sS "$APP_URL/proposals" | jq -r --arg d "${DEMO_NAME:-./demo}" '.[] | select(.kind == "order" or .kind == "new-date" or .kind == "buy-elsewhere" or .kind == "cancel")
     | "  The governor proposes \(.id): \(.why) See \($d) propose."' | fold -s -w 110 | sed -e 's/ *$//' -e 's/^\([^ ]\)/    \1/'
 }
 
@@ -529,6 +529,7 @@ cmd_promises() {
     def state: if .state == "met" then "came \(.since | moment)" + (if .found then ": \(.found)" else "" end)
       elif .state == "waiting" then "waiting, due \(.on | day)"
       elif .state == "chasing" then "late: due \(.on | day), chased \(.chase | moment), needed by \(.giveUp | moment)"
+      elif .state == "called_off" then "called off \(.since | day), since \(.reasons[0])"
       else "given up \(.giveUp | moment)" end
       + (if (.reasons[0] // "" | startswith("what came doesn'"'"'t meet it")) then " (\(.reasons[0]))" else "" end);
     def ours: (.parts | length) == 0;
@@ -536,15 +537,17 @@ cmd_promises() {
       else "to hear that it is \(.name) by \(.by | moment)" end);
     def was($by): .revised[] | "      was \(if .was == $by.what then "for \(.start | day)" else (.was | sub("^Order [^,]+, "; "") | sub(" copies of .*"; " copies")) end), until \(.by) agreed to change it on \(.at | day)";
     (.asked | map(select(.state == "met"))) as $kept
-    | (.asked[] | select(.state != "met" and (ours | not))
+    | (.asked[] | select(.state != "met" and .state != "called_off" and (ours | not))
       | "  \(.what), for \(.on | day): " + (if .state == "breached" then "broken by " else "waiting for " end)
-        + (reduce (.parts[] | select(.state != "met") | .of) as $o ([]; if index($o) then . else . + [$o] end) | if length > 0 then join(" and ") else "us" end),
+        + (reduce (.parts[] | select(.state != "met" and .state != "called_off") | .of) as $o ([]; if index($o) then . else . + [$o] end) | if length > 0 then join(" and ") else "us" end),
         (if .danger then "    In danger: \(.danger)" else empty end),
         (. as $p | was($p) | .[2:]),
         (.parts[] | . as $p | "    \(.what): \(state)", was($p), (.steps[] | step))),
       (if ($kept | length) > 0 then "  Kept:", ($kept[] | "    \(.what), for \(.on | day)"
         + (if (.revised | length) > 0 then ", first promised for \(.revised[0].start | day)" else "" end)
         + ([(., .parts[]) | .found // empty] | if length > 0 then " (\(join("; ")))" else "" end)) else empty end),
+      (.asked | map(select(.state == "called_off")) | if length > 0 then "  Called off:", (.[]
+        | "    \(.what), for \(.on | day)", (.parts[] | "      \(.what): \(state)")) else empty end),
       (.asked | map(select(.state != "met" and ours)) | if length > 0 then "", "Ours to do, by a day:", (.[]
         | "  \(.what), by \(.on | day): " + (if .state == "breached" then "broken" elif .state == "chasing" then "late" else "not done yet" end)) else empty end)
     ' <<<"$out"
@@ -568,6 +571,22 @@ cmd_book_list() {
   jq -r "$DAYS"'"\(.onSale) titles on sale. Since the start, \(.added) added and \(.withdrawn) withdrawn.",
     (.lists[] | "  \(.supplier): as of " + (if .asOf then (.asOf | day) else "the start, since no list has come" end)),
     (if .withdrawn > 0 then "", "Withdrawn:", (.books[] | select(.withdrawn) | "  \(.item)  \(.title) (\(.supplier), \(.withdrawn | day))") else empty end)' <<<"$out"
+}
+
+# Asks a question of how things stand now: the app gives the graph, and a tool that knows nothing of books reads it.
+cmd_present() {
+  need jq
+  local question="$1" graph
+  shift
+  [[ $# -gt 0 ]] || die "$question what? For example: ${DEMO_NAME:-./demo} $question the wholesaler"
+  command -v uv >/dev/null || die "needs uv on the PATH (https://docs.astral.sh/uv/): the questions are asked in Python"
+  app_up || cmd_up
+  graph="$(curl -sS "$APP_URL/now")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$graph" >/dev/null 2>&1; then
+    die "$(jq -r '.error' <<<"$graph")"
+  fi
+  echo
+  uv run --quiet --frozen --no-dev --project "$REPO_ROOT/amorphic-systems/present" present "$question" -- "$@" <<<"$graph"
 }
 
 # What a site that ranks books asks for: until a person agrees, nothing goes.
@@ -937,6 +956,9 @@ Usage: ${DEMO_NAME:-./demo} <command>
   shelves [shop] [night]  what is left on the shelves, and what is running low
   approve order-<item>-<n>  buys more of a title that is running low, once the governor proposes it
   approve new-date-<order> | buy-elsewhere-<order>  the two ways out when an order can't all come in time
+  approve cancel-<order>  cancels an order for a book its supplier has withdrawn, until it is sent
+  touches <name>  what rests on a book, a person or a promise now, and what is proposed about it
+  without <name>  which promises would break if it went away now (without the wholesaler)
   promises [day]  what we have promised, what each promise waits for, and who has it
   mornings <day>  lets the mornings go on to that day, once the shops' files have ended (after 2027-02-28)
   vat           the month's VAT figures: our totals, and what the accountant made of them
@@ -979,6 +1001,7 @@ case "$cmd" in
   shelves) cmd_shelves "$@" ;;
   promises) cmd_promises "$@" ;;
   mornings) cmd_mornings "$@" ;;
+  touches|without) cmd_present "$cmd" "$@" ;;
   vat) cmd_vat ;;
   popularity) cmd_popularity "$@" ;;
   book-list) cmd_book_list "$@" ;;
