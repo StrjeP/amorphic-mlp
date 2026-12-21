@@ -6,6 +6,11 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.amorphic.addressing.Address;
+import dev.amorphic.approval.Approvals;
+import dev.amorphic.approval.Approvers;
+import dev.amorphic.approval.CatalogueChange;
+import dev.amorphic.approval.Decisions;
+import dev.amorphic.approval.FileDecisions;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.Entry;
 import dev.amorphic.catalogue.FileCatalogue;
@@ -56,7 +61,10 @@ import java.util.Set;
  * recorded with who did it. Every decision, approvals included, is appended to the decisions log, and the state of
  * each proposal is read back from it.
  *
- * <p>For now this lives in the demo; its rules move to the framework's governor once they are settled.
+ * <p>What it looks for and what its changes do are the demo's own. Approving, withdrawing, the wait being stopped and
+ * the record are the framework's ({@link Approvals}): each decision is written as {@code pkg:schema/decision@1.0},
+ * its moves and what was rebuilt in its details, and read back as this demo's {@link Decision}. Lines written before
+ * that are read as they were.
  */
 public final class Governance {
 
@@ -86,7 +94,8 @@ public final class Governance {
     private final DeliveryLog log;
     private final Path file;
     private final Clock clock;
-    private final List<Decision> held = new ArrayList<>();
+    private final Decisions decisions;
+    private final Approvals approvals;
 
     public Governance(FileCatalogue published, FileCatalogue workshop, Deliveries deliveries, DeliveryLog log,
             Path file, Clock clock) {
@@ -96,17 +105,8 @@ public final class Governance {
         this.log = log;
         this.file = file;
         this.clock = clock;
-        if (file != null && Files.exists(file)) {
-            try {
-                for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-                    if (!line.isBlank()) {
-                        held.add(JSON.readValue(line, Decision.class));
-                    }
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException("can't read the decisions back from " + file, e);
-            }
-        }
+        this.decisions = file == null ? Decisions.inMemory() : new FileDecisions(file, Governance::older);
+        this.approvals = new Approvals(decisions, clock, this::latestNight);
     }
 
     /** One catalogue change a decision makes: which catalogue, which entry, the aspects it sets, and why. */
@@ -164,8 +164,8 @@ public final class Governance {
                     .reduce((a, b) -> b);
             if (last.isPresent() && "breached".equals(last.get().shadow().state()) && wrong(last.get())) {
                 out.add(withdraw(recipe, last.get()));
-            } else if (trial.ready() || round(recipe.toString(), "publish-" + version(recipe)).stream()
-                    .anyMatch(d -> d.kind().equals(APPROVAL))) {
+            } else if (trial.ready() || approvals.round(standingOf("publish-" + version(recipe), recipe.toString(),
+                    Map.of())).stream().anyMatch(d -> d.how().equals(dev.amorphic.approval.Decision.APPROVED))) {
                 out.add(publish(recipe, trial, view));
             }
         }
@@ -394,47 +394,112 @@ public final class Governance {
         return out;
     }
 
-    /**
-     * The decisions of the current round about proposal {@code id}: since the last decision that closed a round about
-     * its subject (publishing, withdrawing, falling back, retiring).
-     */
-    private List<Decision> round(String subject, String id) {
-        int from = 0;
-        for (int i = 0; i < held.size(); i++) {
-            Decision d = held.get(i);
-            if (subject.equals(d.subject()) && CLOSES.contains(d.kind())) {
-                from = i + 1;
-            }
-        }
-        return held.subList(from, held.size()).stream().filter(d -> id.equals(d.proposal())).toList();
-    }
-
-    /** Where each owner stands on proposal {@code id}, read from the decisions. */
+    /** Where each owner stands on proposal {@code id}, read from the decisions by the framework. */
     private List<Owner> owners(String id, String subject, Map<String, List<String>> concerns) {
-        Map<String, Decision> current = new HashMap<>();
-        Map<String, Decision> earlier = new HashMap<>();
-        for (Decision d : round(subject, id)) {
-            switch (d.kind()) {
-                case APPROVAL -> {
-                    current.put(d.by(), d);
-                    earlier.remove(d.by());
-                }
-                case APPROVAL_WITHDRAWN -> current.remove(d.by());
-                case WAIT_STOPPED -> {
-                    earlier.putAll(current);
-                    current.clear();
-                }
-                default -> {}
-            }
-        }
+        dev.amorphic.approval.Proposal p = standingOf(id, subject, concerns);
+        Approvals.Standing standing = approvals.standing(p);
+        Map<String, Approvals.Given> current = new HashMap<>();
+        Map<String, Approvals.Given> earlier = new HashMap<>();
+        standing.given().forEach(g -> current.put(g.as() != null ? g.as() : g.by(), g));
+        standing.earlier().forEach(g -> earlier.put(g.as() != null ? g.as() : g.by(), g));
         List<Owner> out = new ArrayList<>();
         concerns.forEach((owner, what) -> {
-            Decision now = current.get(owner);
-            Decision before = earlier.get(owner);
-            out.add(new Owner(owner, what, now == null ? null : now.at(), now == null ? null : now.night(),
+            Approvals.Given now = current.get(owner);
+            Approvals.Given before = earlier.get(owner);
+            out.add(new Owner(owner, what, now == null ? null : now.at(), now == null ? null : now.on(),
                     before == null ? null : before.at()));
         });
         return out;
+    }
+
+    /** Proposal {@code id} as the framework knows it, enough to read where it stands. */
+    private static dev.amorphic.approval.Proposal standingOf(String id, String subject,
+            Map<String, List<String>> concerns) {
+        return new dev.amorphic.approval.Proposal(id, kindOf(id), Address.parse(subject), null, null,
+                concerns.isEmpty() ? Approvers.anyone() : Approvers.every(concerns.entrySet().stream()
+                        .map(e -> new Approvers.Owner(e.getKey(), e.getValue())).toList()),
+                null, null, false);
+    }
+
+    /** A proposal as the framework knows it: its owners approve it, or anyone does where it has none. */
+    private static dev.amorphic.approval.Proposal shared(Proposal p) {
+        return new dev.amorphic.approval.Proposal(p.id(), p.kind(), Address.parse(p.subject()), p.why(), p.evidence(),
+                p.owners().isEmpty() ? Approvers.anyone() : Approvers.every(p.owners().stream()
+                        .map(o -> new Approvers.Owner(o.owner(), o.concerns())).toList()),
+                p.changes().stream().map(c -> new CatalogueChange(c.catalogue(), c.entry(), c.aspects(), c.note(),
+                        null, null)).toList(),
+                details(p.moves(), null), CLOSES.contains(p.kind()));
+    }
+
+    /** A proposal's kind, from its id: what an approval written before the shared shape was about. */
+    private static String kindOf(String id) {
+        for (String kind : List.of(PUBLISH, WITHDRAW, RETIRE, SIGN_OFF, CORRECT)) {
+            if (id.startsWith(kind + "-")) {
+                return kind;
+            }
+        }
+        return null;
+    }
+
+    /** What this demo keeps in a decision's details: the names moved, and what was rebuilt. */
+    private static JsonNode details(List<Move> moves, String rebuilt) {
+        var node = F.objectNode();
+        if (moves != null && !moves.isEmpty()) {
+            node.set("moves", JSON.valueToTree(moves));
+        }
+        if (rebuilt != null) {
+            node.put("rebuilt", rebuilt);
+        }
+        return node.isEmpty() ? null : node;
+    }
+
+    /** A decision as this demo shows it, from the shared shape. */
+    static Decision own(dev.amorphic.approval.Decision d) {
+        String kind = switch (d.how()) {
+            case dev.amorphic.approval.Decision.APPROVED -> APPROVAL;
+            case dev.amorphic.approval.Decision.WITHDRAWN -> APPROVAL_WITHDRAWN;
+            case dev.amorphic.approval.Decision.STOPPED -> WAIT_STOPPED;
+            default -> d.kind();
+        };
+        List<Move> moves = List.of();
+        String rebuilt = null;
+        if (d.details() != null) {
+            try {
+                if (d.details().has("moves")) {
+                    moves = List.of(JSON.treeToValue(d.details().get("moves"), Move[].class));
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException("can't read the names moved by a decision", e);
+            }
+            rebuilt = d.details().path("rebuilt").asText(null);
+        }
+        return new Decision(d.at(), d.by(), kind, d.proposal(), d.subject() == null ? null : d.subject().toString(),
+                d.on(), d.why(), d.evidence(), d.changes(), moves, rebuilt);
+    }
+
+    /** A decision written before the shared shape, in it: approvals are each owner's, for themselves. */
+    static dev.amorphic.approval.Decision older(JsonNode line) {
+        Decision d;
+        try {
+            d = JSON.treeToValue(line, Decision.class);
+        } catch (IOException e) {
+            throw new UncheckedIOException("can't read a decision written before " + dev.amorphic.approval.Decision.SCHEMA,
+                    e);
+        }
+        String how = switch (d.kind()) {
+            case APPROVAL -> dev.amorphic.approval.Decision.APPROVED;
+            case APPROVAL_WITHDRAWN -> dev.amorphic.approval.Decision.WITHDRAWN;
+            case WAIT_STOPPED -> dev.amorphic.approval.Decision.STOPPED;
+            case FALL_BACK -> dev.amorphic.approval.Decision.BY_HAND;
+            default -> dev.amorphic.approval.Decision.MADE;
+        };
+        boolean approval = how.equals(dev.amorphic.approval.Decision.APPROVED)
+                || how.equals(dev.amorphic.approval.Decision.WITHDRAWN);
+        boolean asked = approval || how.equals(dev.amorphic.approval.Decision.STOPPED);
+        return new dev.amorphic.approval.Decision(dev.amorphic.approval.Decision.SCHEMA, d.at(), d.night(), d.by(),
+                approval ? d.by() : null, how, d.proposal(), asked ? kindOf(d.proposal()) : d.kind(),
+                d.subject() == null ? null : Address.parse(d.subject()), d.why(), d.evidence(), d.changes(),
+                details(d.moves(), d.rebuilt()), !asked && CLOSES.contains(d.kind()));
     }
 
     private String state(String id, String subject, List<Owner> owners, boolean waits) {
@@ -444,7 +509,8 @@ public final class Governance {
                     + " run, the first after " + waitNight(owners) + ", if that run meets its expectation."
                     : "Approved by every owner.";
         }
-        String stopped = round(subject, id).stream().filter(d -> d.kind().equals(WAIT_STOPPED)).map(Decision::night)
+        String stopped = approvals.round(standingOf(id, subject, Map.of())).stream()
+                .filter(d -> d.how().equals(dev.amorphic.approval.Decision.STOPPED)).map(dev.amorphic.approval.Decision::on)
                 .reduce((a, b) -> b).map(n -> " The wait stopped on " + n + ": the approvals given before it were on"
                         + " earlier evidence, so each owner approves again.").orElse("");
         return "Waiting for " + and(waiting) + " to approve." + stopped;
@@ -468,7 +534,7 @@ public final class Governance {
         Proposal p = found.get();
         String night = latestNight();
         if (p.owners().isEmpty()) {
-            return apply(by, by, p.kind(), p.id(), p.subject(), night, p.why(), p.evidence(), p.changes(), p.moves());
+            return apply(p, by, by, night, p.why(), p.evidence());
         }
         Optional<Owner> owner = p.owners().stream().filter(o -> o.owner().equals(by)).findFirst();
         if (owner.isEmpty()) {
@@ -484,15 +550,20 @@ public final class Governance {
                 + (left.isEmpty() && p.kind().equals(PUBLISH) ? " Every owner has approved: it publishes after the"
                         + " next night's run, if that run meets its expectation (decision 26)."
                         : left.isEmpty() ? "" : " Still to approve: " + and(left) + ".");
-        Decision approval = new Decision(clock.instant(), by, APPROVAL, id, p.subject(), night, why, p.evidence(),
-                List.of(), List.of(), null);
-        record(approval);
+        Approvals.Answer answer = approvals.on(night).approve(id, List.of(shared(p)), by, by, why);
+        if (answer instanceof Approvals.Answer.Refused refused) {
+            return Outcome.refused(refused.why());
+        }
+        Decision approval = own(switch (answer) {
+            case Approvals.Answer.Waiting w -> w.recorded();
+            case Approvals.Answer.Complete c -> c.recorded();
+            default -> throw new IllegalStateException("an approval came to " + answer);
+        });
         if (!left.isEmpty() || p.kind().equals(PUBLISH)) {
             return new Outcome(List.of(approval), null);
         }
         List<Map<String, Object>> cases = p.kind().equals(SIGN_OFF) || p.kind().equals(CORRECT) ? cases(p) : List.of();
-        Outcome made = apply(GOVERNOR, and(names(p.owners())), p.kind(), p.id(), p.subject(), night,
-                p.why(), p.evidence(), p.changes(), p.moves());
+        Outcome made = apply(p, GOVERNOR, and(names(p.owners())), night, p.why(), p.evidence());
         if (made.refused() == null) {
             regressions(cases);
         }
@@ -513,13 +584,14 @@ public final class Governance {
         }
         boolean waiting = found.get().approvedByAll();
         String cause = why == null || why.isBlank() ? "No cause given." : sentence(why);
-        Decision d = new Decision(clock.instant(), by, APPROVAL_WITHDRAWN, id, found.get().subject(), latestNight(),
+        Approvals.Answer answer = approvals.on(latestNight()).withdraw(id, List.of(shared(found.get())), by, by,
                 "Withdrew " + by + "'s approval. " + cause + (waiting ? " The wait stops." : ""),
                 List.of("approved at " + owner.get().approved().toString().substring(0, 16).replace('T', ' ')
-                        + ", on the evidence up to " + owner.get().night()),
-                List.of(), List.of(), null);
-        record(d);
-        return new Outcome(List.of(d), null);
+                        + ", on the evidence up to " + owner.get().night()));
+        if (answer instanceof Approvals.Answer.Waiting w) {
+            return new Outcome(List.of(own(w.recorded())), null);
+        }
+        return Outcome.refused(((Approvals.Answer.Refused) answer).why());
     }
 
     /**
@@ -553,18 +625,16 @@ public final class Governance {
             evidence.add("on " + night + ", the night after the last approval, it delivered " + shadow.dataset()
                     + ": " + (n.get().match() == null || n.get().match().sameReport() ? "the same report as live's"
                             : "a report that " + n.get().match().summary()) + ", the quality facts matching");
-            return apply(GOVERNOR, owners + ", then the night after", PUBLISH, p.id(), p.subject(), night,
+            return apply(p, GOVERNOR, owners + ", then the night after", night,
                     "Approved by all " + count(p.owners().size()) + " owners, and " + night + "'s run met its"
                             + " expectation, ending the wait.",
-                    evidence, p.changes(), p.moves()).decisions();
+                    evidence).decisions();
         }
         if ("breached".equals(shadow.state())) {
-            Decision d = new Decision(clock.instant(), GOVERNOR, WAIT_STOPPED, p.id(), p.subject(), night,
+            return List.of(own(approvals.on(night).stopped(shared(p),
                     night + "'s run didn't meet its expectation, so the wait stops. The approvals stay, marked as"
                             + " given on earlier evidence: each owner approves again.",
-                    shadow.reasons().stream().map(r -> night + ": " + r).toList(), List.of(), List.of(), null);
-            record(d);
-            return List.of(d);
+                    shadow.reasons().stream().map(r -> night + ": " + r).toList())));
         }
         return List.of();
     }
@@ -580,7 +650,8 @@ public final class Governance {
             return null;
         }
         Address serving = deliveries.servingRecipe();
-        String since = held.stream().filter(d -> d.kind().equals(PUBLISH) && serving.toString().equals(d.subject()))
+        String since = decisions().stream().filter(d -> d.kind().equals(PUBLISH)
+                && serving.toString().equals(d.subject()))
                 .map(Decision::night).reduce((a, b) -> b).orElse(null);
         List<Fallback.Run> runs = view.nights().stream()
                 .filter(n -> since == null || n.night().compareTo(since) > 0)
@@ -687,7 +758,7 @@ public final class Governance {
                 new Change(PipelineConfig.CATALOGUE.toString(), serving.toString(), back,
                         "Back in shadow after a fallback by " + by + ": it earns its way in again."));
         String reason = why == null || why.isBlank() ? "Fallen back by hand." : sentence(why);
-        return apply(by, by, FALL_BACK, null, serving.toString(), latestNight(), reason,
+        return apply(null, FALL_BACK, serving.toString(), by, by, latestNight(), reason,
                 List.of("the live name showed " + view.shows().stream().filter(s -> s.environment().equals("live"))
                         .map(Deliveries.Shows::dataset).findFirst().orElse("nothing")),
                 changes, swap());
@@ -700,7 +771,16 @@ public final class Governance {
                 .map(e -> Expectation.read(e.aspects().get("expectation").body())).reduce((a, b) -> b).orElse(null);
     }
 
-    private Outcome apply(String by, String approvedBy, String kind, String proposal, String subject, String night,
+    /** Carries out proposal {@code p}, approved by {@code approvedBy}, recording it as made by {@code by}. */
+    private Outcome apply(Proposal p, String by, String approvedBy, String night, String why, List<String> evidence) {
+        return apply(p, p.kind(), p.subject(), by, approvedBy, night, why, evidence, p.changes(), p.moves());
+    }
+
+    /**
+     * Makes the catalogue changes and moves the names, then records it: as proposal {@code p} made, or, where there is
+     * no proposal, as a change by hand.
+     */
+    private Outcome apply(Proposal p, String kind, String subject, String by, String approvedBy, String night,
             String why, List<String> evidence, List<Change> changes, List<Move> moves) {
         List<String> made = new ArrayList<>();
         for (Change c : changes) {
@@ -721,10 +801,11 @@ public final class Governance {
                     .ifPresent(d -> log.append(new Delivery(location, m.environment(), d.cycle(), d.dataset(),
                             d.recipe(), d.run(), d.at(), d.quality())));
         }
-        Decision decision = new Decision(clock.instant(), by, kind, proposal, subject, night, why, evidence, made,
-                moves, moves.isEmpty() ? "nothing" : "nothing: the names show reports already made");
-        record(decision);
-        return new Outcome(List.of(decision), null);
+        JsonNode details = details(moves, moves.isEmpty() ? "nothing" : "nothing: the names show reports already made");
+        Approvals on = approvals.on(night);
+        return new Outcome(List.of(own(p != null ? on.made(shared(p), by, why, evidence, made, details)
+                : on.byHand(by, kind, Address.parse(subject), why, evidence, made, details, CLOSES.contains(kind)))),
+                null);
     }
 
     /** The rows a person signed off join the regression cases: one line each, beside the decisions. */
@@ -803,21 +884,7 @@ public final class Governance {
 
     /** Every decision recorded, oldest first. */
     public synchronized List<Decision> decisions() {
-        return List.copyOf(held);
-    }
-
-    private void record(Decision d) {
-        held.add(d);
-        if (file == null) {
-            return;
-        }
-        try {
-            Files.createDirectories(file.toAbsolutePath().getParent());
-            Files.writeString(file, JSON.writeValueAsString(d) + "\n", StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (IOException e) {
-            throw new UncheckedIOException("can't record the decision in " + file, e);
-        }
+        return decisions.all().stream().map(Governance::own).toList();
     }
 
     private String latestNight() {

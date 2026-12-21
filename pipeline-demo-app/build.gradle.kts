@@ -9,6 +9,8 @@ plugins {
 version = "0.1.0"
 
 dependencies {
+    // The shared governor: approvals and the decision log (the shared governor plan, slice 2).
+    implementation(project(":approval"))
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")

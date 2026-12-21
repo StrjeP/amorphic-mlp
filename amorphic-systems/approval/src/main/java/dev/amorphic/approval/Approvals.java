@@ -40,6 +40,11 @@ public final class Approvals {
         this.day = day == null ? () -> null : day;
     }
 
+    /** The same approvals, recording each decision as made on {@code day}: a night run after the latest, say. */
+    public Approvals on(String day) {
+        return new Approvals(log, clock, () -> day);
+    }
+
     /** What an approval, a withdrawal or a refusal came to. */
     public sealed interface Answer {
         /** Nothing was recorded, and why. */
@@ -106,20 +111,25 @@ public final class Approvals {
         if (standing.given().stream().anyMatch(g -> approver.equals(g.as() != null ? g.as() : g.by()))) {
             return new Answer.Refused(approver + " has already approved " + id);
         }
-        Decision d = record(p, by, as, Decision.APPROVED, why != null ? why : p.why(), List.of(), null);
+        Decision d = record(p, by, as, Decision.APPROVED, why != null ? why : p.why(), null, List.of(), null);
         Standing after = standing(p);
         return after.complete() ? new Answer.Complete(p, d) : new Answer.Waiting(p, after.left(), d);
     }
 
-    /** Takes back {@code approver}'s approval of {@code id}, for {@code why}; refused if they haven't approved it. */
-    public synchronized Answer withdraw(String id, List<Proposal> now, String by, String as, String why) {
+    /**
+     * Takes back {@code approver}'s approval of {@code id}, for {@code why}; refused if they haven't approved it.
+     *
+     * @param evidence what the withdrawal rests on; null to repeat the proposal's
+     */
+    public synchronized Answer withdraw(String id, List<Proposal> now, String by, String as, String why,
+            List<String> evidence) {
         Optional<Proposal> found = find(id, now);
         String approver = as != null ? as : by;
         if (found.isEmpty() || standing(found.get()).given().stream()
                 .noneMatch(g -> approver.equals(g.as() != null ? g.as() : g.by()))) {
             return new Answer.Refused(approver + " hasn't approved " + id + ", so has nothing to withdraw");
         }
-        Decision d = record(found.get(), by, as, Decision.WITHDRAWN, why, List.of(), null);
+        Decision d = record(found.get(), by, as, Decision.WITHDRAWN, why, evidence, List.of(), null);
         return new Answer.Waiting(found.get(), standing(found.get()).left(), d);
     }
 
@@ -129,17 +139,38 @@ public final class Approvals {
         if (found.isEmpty()) {
             return new Answer.Refused("nothing is proposed as " + id + " now");
         }
-        return new Answer.Declined(found.get(), record(found.get(), by, as, Decision.DECLINED, why, List.of(), null));
+        return new Answer.Declined(found.get(), record(found.get(), by, as, Decision.DECLINED, why, null, List.of(), null));
     }
 
-    /** Records that {@code p} was carried out by {@code by}, doing {@code changes}. */
-    public synchronized Decision made(Proposal p, String by, String why, List<String> changes, JsonNode details) {
-        return record(p, by, null, Decision.MADE, why != null ? why : p.why(), changes, details);
+    /**
+     * Records that {@code p} was carried out by {@code by}, doing {@code changes}.
+     *
+     * @param evidence what it rested on; null to repeat the proposal's
+     */
+    public synchronized Decision made(Proposal p, String by, String why, List<String> evidence, List<String> changes,
+            JsonNode details) {
+        return record(p, by, null, Decision.MADE, why != null ? why : p.why(), evidence, changes, details);
     }
 
-    /** Records that the governor stopped {@code p} itself: the approvals so far become earlier. */
-    public synchronized Decision stopped(Proposal p, String why) {
-        return record(p, GOVERNOR, null, Decision.STOPPED, why, List.of(), null);
+    /**
+     * Records that the governor stopped {@code p} itself: the approvals so far become earlier.
+     *
+     * @param evidence what it stopped on; null to repeat the proposal's
+     */
+    public synchronized Decision stopped(Proposal p, String why, List<String> evidence) {
+        return record(p, GOVERNOR, null, Decision.STOPPED, why, evidence, List.of(), null);
+    }
+
+    /**
+     * Records a change nobody proposed, made by {@code by}: falling back, say. If it {@code closes}, every round on its
+     * subject starts afresh.
+     */
+    public synchronized Decision byHand(String by, String kind, dev.amorphic.addressing.Address subject, String why,
+            List<String> evidence, List<String> changes, JsonNode details, boolean closes) {
+        Decision d = new Decision(Decision.SCHEMA, clock.instant(), day.get(), by, null, Decision.BY_HAND, null, kind,
+                subject, why, evidence, changes, details, closes);
+        log.add(d);
+        return d;
     }
 
     /** Where {@code p} stands in its round, read from the log. */
@@ -170,8 +201,8 @@ public final class Approvals {
         return new Standing(List.copyOf(current.values()), left, List.copyOf(earlier.values()), declined);
     }
 
-    /** The decisions about {@code p} since a proposal that closes was last made on its subject. */
-    private List<Decision> round(Proposal p) {
+    /** The decisions about {@code p} since a proposal that closes was last made on its subject, oldest first. */
+    public synchronized List<Decision> round(Proposal p) {
         List<Decision> all = log.all();
         int from = 0;
         for (int i = 0; i < all.size(); i++) {
@@ -183,10 +214,11 @@ public final class Approvals {
         return all.subList(from, all.size()).stream().filter(d -> p.id().equals(d.proposal())).toList();
     }
 
-    private Decision record(Proposal p, String by, String as, String how, String why, List<String> changes,
-            JsonNode details) {
+    private Decision record(Proposal p, String by, String as, String how, String why, List<String> evidence,
+            List<String> changes, JsonNode details) {
         Decision d = new Decision(Decision.SCHEMA, clock.instant(), day.get(), by, as, how, p.id(), p.kind(),
-                p.subject(), why, p.evidence(), changes, details, how.equals(Decision.MADE) && p.closes());
+                p.subject(), why, evidence != null ? evidence : p.evidence(), changes, details,
+                how.equals(Decision.MADE) && p.closes());
         log.add(d);
         return d;
     }
