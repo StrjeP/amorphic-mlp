@@ -616,6 +616,23 @@ cmd_progress() {
   say "Day by day, each morning that something had changed"
   python3 "$ENV_DIR/scripts/progress.py" --story <<<"$out"
 }
+# How the pipelines rest on one another: where each stands, and by when it needs what it rests on.
+cmd_network() {
+  need jq
+  need python3
+  app_up || cmd_up
+  local out
+  out="$(curl -sS "$APP_URL/network${1:+?day=$1}")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  say "What rests on what, on the morning of $(jq -r "$DAYS"'"\(.day | day), for the night of \(.night | day)"' <<<"$out")"
+  python3 "$ENV_DIR/scripts/network.py" <<<"$out"
+  echo
+  echo "Each is under what it rests on, and says only that: the network is worked out from those."
+  jq -e 'any(.nodes[]; .name == "shops-files")' <<<"$out" >/dev/null \
+    || echo "What the shops owe isn't in it until they are asked: ${DEMO_NAME:-./demo} shops"
+}
 # The books there are, as the suppliers' lists leave them.
 cmd_book_list() {
   need jq
@@ -1024,6 +1041,7 @@ Usage: ${DEMO_NAME:-./demo} <command>
   promises [day]  what we have promised, what each promise waits for, and who has it
   progress [day]  how far each piece of work has got (new, started, running, complete, then success or failed),
                   beside whether the promise will be kept
+  network [day]  how the pipelines rest on one another: where each stands, and by when it needs what it rests on
   progress <name>  one promise, day by day (progress BK-017-1)
   mornings <day>  lets the mornings go on to that day, once the shops' files have ended (after 2027-02-28)
   vat           the month's VAT figures: our totals, and what the accountant made of them
@@ -1070,6 +1088,7 @@ case "$cmd" in
   promises) cmd_promises "$@" ;;
   progress) cmd_progress "$@" ;;
   mornings) cmd_mornings "$@" ;;
+  network) cmd_network "$@" ;;
   touches|without) cmd_present "$cmd" "$@" ;;
   vat) cmd_vat ;;
   popularity) cmd_popularity "$@" ;;

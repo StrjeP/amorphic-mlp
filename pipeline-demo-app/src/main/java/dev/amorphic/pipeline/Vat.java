@@ -130,7 +130,8 @@ public final class Vat {
         return month.plusMonths(2).atDay(7);
     }
 
-    private Instant start(YearMonth month) {
+    /** The day {@code month}'s figures are promised for. */
+    Instant start(YearMonth month) {
         return due(month).minusDays(file.path("promised").path("days-before-due").asInt())
                 .atStartOfDay(Deliveries.ZONE).toInstant();
     }

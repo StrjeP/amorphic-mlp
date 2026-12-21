@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-rests@1.0",
+  "title": "Which other outcomes an outcome rests on, for which of their cycles, and how long it needs once it has them",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["needs", "on"],
+  "properties": {
+    "needs": {
+      "type": "string",
+      "pattern": "^P",
+      "description": "how long it takes once all it rests on is there: what it rests on must be there this long before it is given up on"
+    },
+    "on": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["outcome"],
+        "properties": {
+          "outcome": { "type": "string", "pattern": "^pkg:outcome/[^@?]+(@[0-9.*]+)?$" },
+          "cycles": {
+            "enum": ["same", "each-day"],
+            "description": "the cycle of the same name, or every day of the month it is for; same if it isn't said"
+          },
+          "goes-on": { "type": "string", "minLength": 1, "description": "what it goes on with if this isn't there; left out where it can't be done without" }
+        }
+      }
+    }
+  }
+}

@@ -8,7 +8,6 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Entry;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.envelope.Quality;
-import dev.amorphic.expectation.Action;
 import dev.amorphic.expectation.Asked;
 import dev.amorphic.expectation.Expectation;
 import dev.amorphic.expectation.OpenExpectations;
@@ -66,29 +65,38 @@ public final class Shops {
             throw new IllegalArgumentException("start the books first: nothing follows what is owed until then");
         }
         List<String> changes = new ArrayList<>();
+        JsonNode file;
         try {
-            changes.addAll(Books.publish(published, new ObjectMapper(new YAMLFactory())
-                    .readTree(Files.readString(env.resolve("shops.yaml")))));
+            file = new ObjectMapper(new YAMLFactory()).readTree(Files.readString(env.resolve("shops.yaml")));
+            changes.addAll(Books.publish(published, file));
         } catch (IOException e) {
             throw new UncheckedIOException("can't read shops.yaml", e);
         }
-        hold().ifPresent(changes::add);
+        report(file.path("report")).ifPresent(changes::add);
         return new Started(changes.isEmpty(), owed().stream().map(o -> o.asked().of()).toList(), changes);
     }
 
-    /** Adds hold to what the report's expectation says to do when it isn't met, unless it is there. */
-    private Optional<String> hold() {
+    /** Has the report's entry say that it is held while a file is missing, and that it rests on them, unless it does. */
+    private Optional<String> report(JsonNode says) {
         Address serving = deliveries.servingRecipe();
-        JsonNode terms = published.current().entries().stream().filter(e -> e.address().equals(serving)).findFirst()
-                .orElseThrow().aspects().get("expectation").body();
-        if (Expectation.read(terms).unhappy().contains(Action.HOLD)) {
+        Entry entry = published.current().entries().stream().filter(e -> e.address().equals(serving)).findFirst().orElseThrow();
+        Map<String, JsonNode> aspects = new java.util.LinkedHashMap<>();
+        JsonNode terms = entry.aspects().get("expectation").body();
+        if (Expectation.read(terms).unhappy().stream().noneMatch(a -> a.word().equals(says.path("unhappy").asText()))) {
+            ObjectNode held = terms.deepCopy();
+            held.withArray("unhappy").add(says.path("unhappy").asText());
+            aspects.put("expectation", held);
+        }
+        if (!entry.aspects().containsKey("rests")) {
+            aspects.put("rests", says.path("rests"));
+        }
+        if (aspects.isEmpty()) {
             return Optional.empty();
         }
-        ObjectNode held = terms.deepCopy();
-        held.withArray("unhappy").add(Action.HOLD.word());
-        return Optional.of(switch (published.append(Fixes.REPORTING, serving, Map.of("expectation", held),
-                "Held while a shop's file is missing: late, and never short.")) {
-            case FileCatalogue.Added a -> "change " + a.position() + ": " + serving + ", held while a file is missing";
+        return Optional.of(switch (published.append(Fixes.REPORTING, serving, aspects,
+                "It rests on every shop's file, and is held while one is missing: late, and never short.")) {
+            case FileCatalogue.Added a -> "change " + a.position() + ": " + serving
+                    + ", which rests on them all and is held while one is missing";
             case FileCatalogue.Refused r -> throw new IllegalStateException("the catalogue refused " + serving + ": "
                     + r.reason());
         });

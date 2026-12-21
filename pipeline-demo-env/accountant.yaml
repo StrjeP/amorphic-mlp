@@ -28,6 +28,12 @@ changes:
       deadline: { chase: PT12H, give-up: PT18H }
       happy: [deliver]
       unhappy: [tell-owners, hand-to-person]
+    # The accountant takes four working days, and two more to put right what is sent back: about a week.
+    rests:
+      needs: P7D
+      on:
+        - { outcome: pkg:outcome/sales-by-book, cycles: each-day }
+        - { outcome: pkg:outcome/book-list, goes-on: with what the last lists say each thing is }
 
 promised:
   days-before-due: 7

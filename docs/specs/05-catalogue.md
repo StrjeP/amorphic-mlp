@@ -466,6 +466,12 @@ The root holds the schema only (`pkg:schema/catalogue-permission@1.0`); a catalo
 
 In an expectation, a deadline's chase and give-up may each be a length of time after the start (`P1DT6H`) as well as a time of day. Every aspect already written means what it did. It may also have `milestones` (slice 2): what we should be told on the way, first to last, and how long before the day it is for. Being told moves an expectation along and never meets it.
 
+## 48. What an outcome rests on
+
+21 December 2026, for slice 1 of the pipeline demo's third act. An outcome may rest on others: the `rests` aspect (`pkg:definition/outcome@1.8`, read by `Rests` in `:expectation`) names them, says which of their cycles are meant (`same`, or `each-day` of the month this one is for), and how long this one needs once they are there. One that it could do without says what it `goes-on` with.
+
+Each outcome names only those it rests on itself. Nothing holds the network that they make together: it is worked out by whoever asks.
+
 ## Decisions
 
 5 December 2026, with the user:

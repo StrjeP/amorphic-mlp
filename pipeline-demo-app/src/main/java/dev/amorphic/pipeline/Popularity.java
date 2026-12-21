@@ -186,6 +186,11 @@ public final class Popularity {
         return Expectation.read(file.path("outcome").path("expectation")).mayLeave();
     }
 
+    /** The day {@code month}'s report is promised for, unless it was first asked for later. */
+    static Instant start(YearMonth month) {
+        return month.plusMonths(1).atDay(BY).atStartOfDay(Deliveries.ZONE).toInstant();
+    }
+
     private static String promise(YearMonth month) {
         return OpenExpectations.id(Address.of("outcome", TITLES), month.toString());
     }
