@@ -917,6 +917,8 @@ Usage: ${DEMO_NAME:-./demo} <command>
 
   tour [--no-pause]  the whole story in eight panels, narrated in plain words, from a fresh run (about
                 five minutes); you approve each proposal with Enter, --no-pause approves them all
+  tour promises [--no-pause] [--rest elsewhere|new-date]  act 2 in eight panels, about eight minutes: promises that
+                rest on people outside; you approve, and choose what to do when an order can't all come in time
   up            build the app and start it ($APP_URL; APP_PORT moves it)
   run [night]   run the daily sales report for a night (default $DEFAULT_NIGHT), starting the app if
                 needed, and show what each team's step did and cost, and the quality facts the report carries
@@ -993,7 +995,9 @@ case "$cmd" in
   withdraw-approval) cmd_withdraw_approval "$@" ;;
   fallback) cmd_fallback "$@" ;;
   decisions) cmd_decisions "$@" ;;
-  tour)  exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
+  tour)
+    if [[ "${1:-}" == "promises" ]]; then shift; exec "$ENV_DIR/scripts/tour-promises.sh" "$@"; fi
+    exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
   month) cmd_month ;;
   fix)   cmd_fix ;;
   replay) cmd_replay "$@" ;;

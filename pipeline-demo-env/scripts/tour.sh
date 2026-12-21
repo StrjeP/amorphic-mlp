@@ -6,12 +6,8 @@
 # retired; then a fix that is meant to differ earns its way in and corrects the history. Simulated nights run from
 # 2026-12-04 to 2027-01-14. The detail goes to .run/tour.log.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/tour-lib.sh"
 
-ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUN_DIR="${RUN_DIR:-$ENV_DIR/.run}"
-APP_URL="${APP_URL:-http://localhost:${APP_PORT:-8200}}"
-DEMO="$ENV_DIR/demo"
-LOG="$RUN_DIR/tour.log"
 PAUSE=true
 
 usage() {
@@ -36,43 +32,6 @@ done
 [[ -t 0 && -t 1 ]] || PAUSE=false
 command -v jq >/dev/null || { echo "tour: needs jq on the PATH" >&2; exit 1; }
 
-bold()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
-dim()   { printf '\033[2m%s\033[0m\n' "$*"; }
-green() { printf '\033[32m%s\033[0m\n' "$*"; }
-red()   { printf '\033[31m%s\033[0m\n' "$*"; }
-para()  { printf '%s\n' "$*" | fold -s -w 100 | sed 's/ *$//'; }
-note()  { printf '%s\n' "$*" | fold -s -w 96 | sed -e 's/ *$//' -e '1s/^/  /' -e '2,$s/^/    /'; }
-
-pause() {
-  if [[ "$PAUSE" == true ]]; then
-    printf '\n'
-    read -r -p "${1:-Press Enter to go on} (Ctrl-C to stop) " _
-  fi
-}
-
-# Runs a demo command with its output in the log. On failure, shows the end of the log and stops.
-run() {
-  printf '\n$ ./demo %s\n' "$*" >> "$LOG"
-  if ! "$DEMO" "$@" >> "$LOG" 2>&1; then
-    red "  ./demo $* failed. The end of $LOG:"
-    tail -15 "$LOG" | sed 's/^/    /'
-    exit 1
-  fi
-}
-
-get() { curl -fsS "$APP_URL$1"; }
-
-# Runs every night from one to another, quietly, and says so in a line.
-nights() {
-  if [[ "$1" == "$2" ]]; then
-    printf '  Night %s runs at 02:00 the morning after (simulated) ' "$1"
-  else
-    printf '  Nights %s to %s run, each at 02:00 the morning after (simulated) ' "$1" "$2"
-  fi
-  run nights "$1" "$2"
-  echo "... done"
-}
-
 # How the live report has fared so far: every night delivered, judged against its expectation.
 tally() {
   local d r
@@ -85,9 +44,6 @@ tally() {
       + (if $stopped > 0 then "; \($stopped) night stopped by a check, so nothing wrong was delivered" else "" end) + "."' <<<"$d" \
     | while IFS= read -r l; do note "$l"; done
 }
-
-SUMMARY=()
-row() { SUMMARY+=("$(printf '  %-3s %-44s %s' "$1" "$2" "$3")"); }
 
 # Shows a proposal in words and approves it when the reader says so, as each owner it concerns.
 approve() {
@@ -115,9 +71,7 @@ made_since() {
     | fold -s -w 100 | sed -e 's/ *$//' -e '2,$s/^/    /'
 }
 
-"$DEMO" down >/dev/null 2>&1 || true
-mkdir -p "$RUN_DIR"
-: > "$LOG"
+start_fresh
 
 clear 2>/dev/null || true
 bold "The data pipeline demo: a narrated tour"
