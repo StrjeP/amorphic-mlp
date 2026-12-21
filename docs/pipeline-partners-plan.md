@@ -259,3 +259,4 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
   - **The panels are in the order things happen,** which differs from the sketch: the list that didn't come is noticed on Tuesday 9 February, after the order is placed and in danger, so it is panel 4, along with the box that came one short.
   - **Panel 8 orders the popular book once more,** so that there is an open promise for "without the wholesaler" to break.
   - Both tours share `scripts/tour-lib.sh`. Checked: act 1's tour prints exactly what it did before; act 2's was pressed through from the keyboard as well as run straight.
+- **Article, 21 December 2026.** `docs/articles/work-you-dont-run.md`, a first draft for the user to edit, with two pictures (`docs/articles/images/promises/make.py`).

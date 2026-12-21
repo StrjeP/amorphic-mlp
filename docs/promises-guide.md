@@ -25,7 +25,7 @@ sample data is the same on every machine, so your figures will match; only the c
 **Days are simulated.** Each night runs at 02:00, and the post is opened at 06:00. The people outside are made up, and
 played by a program of their own, which sees only what is posted to it.
 
-For the why behind it, read [the plan](pipeline-partners-plan.md). For the full reference, see the
+For the why behind it, read [the article](articles/work-you-dont-run.md) or [the plan](pipeline-partners-plan.md). For the full reference, see the
 [demo's README](../pipeline-demo-env/README.md).
 
 ## Before you start

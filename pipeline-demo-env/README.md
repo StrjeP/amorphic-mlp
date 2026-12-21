@@ -20,7 +20,8 @@ README is the reference: each section shows what a slice added, with real output
 
 **Act 2, "Work you don't run"**, is `./demo tour promises` (about eight minutes; it also needs
 [uv](https://docs.astral.sh/uv/)). The shops sell books, and what they are promised rests on suppliers, a wholesaler and
-an accountant. Its [step-by-step guide](../docs/promises-guide.md) starts from a fresh run, with no need of act 1.
+an accountant. Its [step-by-step guide](../docs/promises-guide.md) starts from a fresh run, with no need of act 1,
+and [an article](../docs/articles/work-you-dont-run.md) says what it shows.
 
 ## Run it
 
