@@ -1391,3 +1391,42 @@ The promise is called off, with why and by whom: neither kept nor broken, and no
 The app makes a graph of what rests on what from its records, each time it is asked (`GET /now`), and keeps no copy. The
 questions are asked of it by a small Python tool using NetworkX, in `amorphic-systems/present`, which knows nothing of
 books. What each outcome is worked out from is in `uses.yaml`.
+
+## Act 3, slice 0: one late file
+
+Until now nothing knew that a shop's file was missing. The night passed every check, and figures short of a shop went to
+the popularity site and the accountant. From a fresh start, ask the shops for their files, then hold one back:
+
+```bash
+./demo night 2027-02-01
+./demo books
+./demo popularity agree
+./demo shops
+./demo nights 2027-02-02 2027-02-27
+./demo night 2027-02-28 --without leeds
+```
+
+```
+Night 2027-02-28: stopped, nothing delivered. step 'intake': the night is held, since no file has come from
+  Leeds
+  Monday 1 March, 06:00: in the post, Tern and Thistle's list for Monday 1 March, Quillmark's list for Monday
+    1 March; February's totals can't go to the accountant: the sales aren't added up for 2027-02-28; February's
+    popular books can't go to Wellthumbed: the sales aren't added up for 2027-02-28; Leeds' file for Sunday 28
+    February hasn't come, so Leeds has been chased.
+```
+
+The report is late, and nothing short has left. `./demo progress` shows which shop everything waits for. Leeds sends its
+file the next morning, and the night is run as soon as it is here:
+
+```bash
+./demo mornings 2027-03-02
+```
+
+```
+The mornings up to Tuesday 2 March, with no night's files before them:
+  Tuesday 2 March, 06:00: in the post, Leeds' file for Sunday 28 February; the night of Sunday 28 February
+    was held, and has been run now that every shop's file is in.
+```
+
+February's totals and the popularity report go that same morning, whole. The night's report stays late, since it was.
+The plan for the rest is in [docs/pipeline-network-plan.md](../docs/pipeline-network-plan.md).

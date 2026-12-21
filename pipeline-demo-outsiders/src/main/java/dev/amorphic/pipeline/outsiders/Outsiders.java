@@ -27,6 +27,8 @@ public final class Outsiders {
     private static final LocalTime POST = LocalTime.of(5, 0);
     private static final Pattern AFTER_A_CHASE = Pattern.compile("(\\d+) days? after a chase");
 
+    private static final Pattern CHASED_FOR = Pattern.compile(".*-chase-(\\d{4}-\\d{2}-\\d{2})[.]txt");
+
     private Outsiders() {}
 
     public static void main(String[] args) throws IOException {
@@ -46,6 +48,8 @@ public final class Outsiders {
                     Wholesaler.morning(desk, theirs, day);
                 } else if (Files.exists(desk.resolve("rates.csv"))) {
                     Accountant.morning(desk, theirs, day);
+                } else if (Files.exists(desk.resolve("late-files.csv"))) {
+                    shops(desk, desks.resolveSibling("data").resolve("shops"), post, day);
                 }
             }
         }
@@ -63,6 +67,31 @@ public final class Outsiders {
                     : Optional.of(LocalDate.parse(when));
             if (on.isPresent() && !on.get().isAfter(day)) {
                 post(post.resolve("from"), list + ".csv", Files.readString(desk.resolve(list + ".csv")), on.get());
+            }
+        }
+    }
+
+    /** A shop that is chased for a night's file sends it, so many days after. */
+    private static void shops(Path desk, Path files, Path post, LocalDate day) throws IOException {
+        List<String> shops = Files.readAllLines(desk.resolve("late-files.csv"));
+        for (String line : shops.subList(1, shops.size())) {
+            String shop = line.substring(0, line.indexOf(','));
+            int after = Integer.parseInt(line.substring(line.indexOf(',') + 1).strip());
+            Path theirs = post.resolve(shop);
+            if (!Files.isDirectory(theirs.resolve("to"))) {
+                continue;
+            }
+            List<String> nights;
+            try (Stream<Path> messages = Files.list(theirs.resolve("to"))) {
+                nights = messages.map(m -> CHASED_FOR.matcher(m.getFileName().toString())).filter(Matcher::matches)
+                        .map(m -> m.group(1)).distinct().sorted().toList();
+            }
+            for (String night : nights) {
+                Path file = files.resolve(night).resolve(shop + ".csv");
+                LocalDate on = chase(theirs.resolve("to"), night).orElseThrow().plusDays(after);
+                if (!on.isAfter(day) && Files.exists(file)) {
+                    post(theirs.resolve("from"), night + ".csv", Files.readString(file), on);
+                }
             }
         }
     }

@@ -43,9 +43,30 @@ public final class TeamSteps implements Router {
         faultInPass.set(on);
     }
 
+    /** Whether every shop that owes a file for the night has sent one: a condition Intake finds, once they owe any. */
+    public static final String EVERY_SHOP = LandOrders.EVERY_SHOP;
+
+    private volatile java.util.function.Function<String, Integer> owed = night -> 0;
+    private volatile java.util.function.Function<String, List<String>> missing = night -> List.of();
+
+    /**
+     * Has Intake hold a night until every shop's file is in (act 3): {@code owed} is how many owe one for a night, and
+     * {@code missing} which of them haven't sent it.
+     */
+    public void expecting(java.util.function.Function<String, Integer> owed,
+            java.util.function.Function<String, List<String>> missing) {
+        this.owed = owed;
+        this.missing = missing;
+    }
+
+    /** What is wrong with a shop's file, by the check Intake makes of each, or null. */
+    public static String problem(dev.amorphic.pipeline.data.Table file, String name) {
+        return OrderChecks.fields(file, name).problem();
+    }
+
     public TeamSteps(Instance self, DatasetStore store) {
         Map<String, Handler> handlers = new LinkedHashMap<>();
-        handlers.put("intake-land-orders@1.0", new LandOrders(store));
+        handlers.put("intake-land-orders@1.0", new LandOrders(store, night -> owed.apply(night), night -> missing.apply(night)));
         handlers.put("cleaning-check-fields@1.0", new CheckFields(store));
         handlers.put("cleaning-dedupe@1.0", new Dedupe(store));
         handlers.put("enrichment-check-duplicates@1.0", new CheckDuplicates(store));

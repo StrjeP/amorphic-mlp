@@ -1,0 +1,66 @@
+# What each shop owes us every night, once they are asked (act 3, slice 0, docs/pipeline-network-plan.md):
+# `./demo shops`. A night waits for all of them, and is held while one is missing.
+#
+# The deadline is counted from the start of the night's own day: a file not here by 06:00 the morning after is chased,
+# and given up on three days later. The night's run is at 02:00, so a file later than that holds it.
+changes:
+  - entry: pkg:outcome/shops-files@1.0
+    about: { description: "Every shop's file is in" }
+    expectation:
+      deadline: { chase: P1DT6H, give-up: P4DT6H }
+      happy: [deliver]
+      unhappy: [tell-owners, hold]
+
+  - entry: pkg:outcome/file-from-bristol@1.0
+    about: { description: "Bristol's file" }
+    asked: { of: Bristol, for: pkg:outcome/shops-files@1.0 }
+    expectation:
+      quality: [complete]
+      deadline: { chase: P1DT6H, give-up: P4DT6H }
+      happy: [deliver]
+      unhappy: [tell-owners, hold]
+
+  - entry: pkg:outcome/file-from-cardiff@1.0
+    about: { description: "Cardiff's file" }
+    asked: { of: Cardiff, for: pkg:outcome/shops-files@1.0 }
+    expectation:
+      quality: [complete]
+      deadline: { chase: P1DT6H, give-up: P4DT6H }
+      happy: [deliver]
+      unhappy: [tell-owners, hold]
+
+  - entry: pkg:outcome/file-from-glasgow@1.0
+    about: { description: "Glasgow's file" }
+    asked: { of: Glasgow, for: pkg:outcome/shops-files@1.0 }
+    expectation:
+      quality: [complete]
+      deadline: { chase: P1DT6H, give-up: P4DT6H }
+      happy: [deliver]
+      unhappy: [tell-owners, hold]
+
+  - entry: pkg:outcome/file-from-leeds@1.0
+    about: { description: "Leeds' file" }
+    asked: { of: Leeds, for: pkg:outcome/shops-files@1.0 }
+    expectation:
+      quality: [complete]
+      deadline: { chase: P1DT6H, give-up: P4DT6H }
+      happy: [deliver]
+      unhappy: [tell-owners, hold]
+
+  - entry: pkg:outcome/file-from-norwich@1.0
+    about: { description: "Norwich's file" }
+    asked: { of: Norwich, for: pkg:outcome/shops-files@1.0 }
+    expectation:
+      quality: [complete]
+      deadline: { chase: P1DT6H, give-up: P4DT6H }
+      happy: [deliver]
+      unhappy: [tell-owners, hold]
+
+  - entry: pkg:outcome/file-from-york@1.0
+    about: { description: "York's file" }
+    asked: { of: York, for: pkg:outcome/shops-files@1.0 }
+    expectation:
+      quality: [complete]
+      deadline: { chase: P1DT6H, give-up: P4DT6H }
+      happy: [deliver]
+      unhappy: [tell-owners, hold]

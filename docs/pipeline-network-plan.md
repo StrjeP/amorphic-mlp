@@ -1,0 +1,101 @@
+# Data Pipeline Demo, Act 3: One Late File
+
+**Status: slice 0 built, 21 December 2026.** What the user has decided is marked. The rest are suggestions, including every name, date and number.
+
+Act 1 reshaped one pipeline. Act 2 followed promises that rest on people outside. This act is about **pipelines that rest on each other**: how trouble in one reaches the others early, and what each makes of it. *Decided by the user: show how the individual pipelines connect into a network, with "in danger" passed up to a dependent pipeline, told through one shop's late file.*
+
+## The idea
+
+**To the next pipeline, a pipeline is an outsider.** It makes a promise, and it says early when that promise is in danger. Act 2's wholesaler already does this, so the same model should serve between our own pipelines.
+
+**The signal says what happened. It doesn't say what it means.** Each dependent pipeline works that out for its own promise:
+
+| Response | When |
+|---|---|
+| **Absorb it** | There is time to spare, or it can go on with what it has |
+| **Pass it on** | Its own promise is now in danger too |
+
+**What to do about it belongs to the specification** (*decided by the user*). An outcome's expectation already names its unhappy actions, such as hold, tell the owners or hand it to a person. Sending something marked as short could be another. So the signal needs no actions of its own. *Also decided: in this act it is enough to show that a promise is at risk.*
+
+A dashboard that turns everything red after one failure is no help. Neither is one that stays green until each thing fails in turn.
+
+## What happened before slice 0
+
+Tried on 21 December 2026, by taking Leeds' file for 28 February away in a scratch copy and running the month:
+
+- **Nothing notices.** Intake lands whatever files there are, and "complete" means only that every row it read has its fields. Nothing says that a file is owed.
+- **Every promise says kept,** the night's report and the sales by book among them, and both are short of a shop.
+- **The wrong figures leave the building.** The popularity report said 46,153 copies where the right number is 46,511. The accountant was sent February's totals, worked out from the same night.
+
+A whole night missing is already handled: neither the VAT totals nor the popularity report is sent, and the shelves name the night. What is missing is knowing that a night is short, and hearing about it before the day something is due.
+
+## The story
+
+It starts from a run of February with one file held back. Act 2's tour, guide and dates stay as they are.
+
+**Monday 1 March, 06:00.** Five shops' files came for the night of 28 February. Leeds' didn't. One cause, five effects:
+
+```text
+Leeds' file                      LATE
+  The night of 28 February       held: a shop is missing
+    Daily sales report           LATE, and broken at 07:00: due this morning, and never sent short
+    Sales by book                IN DANGER
+      Shelves                    on track: they go on, and say what is missing
+      Popularity report          IN DANGER: due Wednesday 3 March
+      VAT figures                on track: due 31 March, so there is time
+```
+
+**Later on Monday.** Leeds says that its file will come on Tuesday. That is their word, and the popularity report can still be made by Wednesday, so its danger is lifted by the new date. Had they said Thursday, it would have stayed.
+
+**Tuesday 2 March.** The file comes and is checked. The night is run, the sales by book are added, and everything that waited goes on, in order. The danger clears along the way it came. The night's report stays broken, because it was late.
+
+**The question at the end:** what did one late file touch, and who heard of it before it hurt them?
+
+## How it could work
+
+- **Each shop owes a file each night,** as an open expectation, like the suppliers' weekly lists.
+- **An outcome says what it rests on,** in the catalogue: which outcome, for which cycles (the VAT rests on every night of its month), and how long it needs once it has them. Today this is written by hand in `uses.yaml`, without cycles or times.
+- **The latest that will do** is worked back from the promise: due, less the time needed. The popularity report needs hours. The VAT needs about a week with the accountant.
+- **When it will come** is the last word we were given, or, with no word, the date we would give up on it.
+- **In danger** is when the second is after the first. So the same signal puts one promise in danger and leaves another on track, and no pipeline needs to know about any other than those it rests on.
+- **Worked out, not stored,** like every other state. What is recorded is that it was noticed, once, with where the trouble started, so the popularity report can say "because Leeds' file is late".
+
+The rules belong in `:expectation`, tested with something neutral, such as a dinner whose courses rest on one late delivery.
+
+## Slices
+
+| Slice | What it adds | What you can see |
+|---|---|---|
+| 0 | Each shop owes a file, and a night that is short is held | A missing file is noticed, and nothing wrong leaves |
+| 1 | Outcomes say what they rest on, for which cycles, and how long they need | The network, with everything on track |
+| 2 | Danger travels along it, is absorbed or passed on, and clears | The late file's five effects, and why each differs |
+| 3 | A picture of the network, morning by morning | The danger moving through, and clearing |
+| 4 | The tour, the guide and the article | The whole story |
+
+Slice 0 is worth having whatever becomes of the rest. Slices 0 to 2 are already a demo.
+
+## Decided
+
+- **The daily sales report is held when a shop's file is missing** (*the user*): late, and never wrong, which is what act 1 promised the board.
+- **The action is part of the specification** (*the user*), so another outcome could be sent marked as short, or go to a person. Hold is the only one needed here. The daily sales report's specification names `tell-owners` and `hand-to-person` today, and not `hold`, so slice 0 adds it, in the entries this act appends to the run's catalogue: act 1's catalogue stays as it is.
+- **Showing the risk is enough** (*the user*). Nothing is proposed or chosen in this act.
+
+*Still a suggestion: that this is act 3,* since it uses acts 1 and 2's pipelines as they are.
+
+## Progress
+
+- **Slice 0, 21 December 2026.** Each shop owes a file every night, and a night short of one is held.
+  - **It starts when it is asked for,** with `./pipeline-demo shops`, which publishes `shops.yaml` (one outcome asked of each shop, all serving "every shop's file is in") and adds `hold` to the daily report's specification. Acts 1 and 2 are unchanged without it, so **act 2 on its own still has the gap.**
+  - **Intake holds the night,** by a fact of its own, `every-shop`. The hold itself is Intake's rule: it doesn't read the specification's `hold`, which only says so. Another action would need the two joined up.
+  - **A missing file is forced** with `./pipeline-demo night 2027-02-28 --without leeds`, since every file is really there. Any shop and any night will do. Chased, the shop sends it a day later (`outsiders/the-shops/late-files.csv`).
+  - **The night is run as soon as its last file is in,** and dated by when that was, so the report stays late. The VAT totals and the popularity report then go the same morning, the second with the right 46,511 copies.
+  - **Every night's files would be a long list,** so a night whose files all came in time isn't shown once it is past.
+  - A report that arrives a day late now says which day, where it said only the time.
+  - Not done: nothing passes from one pipeline to the next yet. On the Monday the popularity report says "on track", though it is due on Wednesday and can't be made. A night held in the middle of a month and delivered after the next one would be what the live name shows until the night after.
+
+## Not in it
+
+- **Other actions on a short night,** such as sending the report marked, or routing it to a person. The specification is where they would go.
+- **Separate apps.** The pipelines stay in one app and speak only through these signals, so that running them apart later changes no idea.
+- **Choosing between two promises** when only one can be kept.
+- **Demands going the other way,** such as asking Leeds to hurry because the popularity report needs it by Wednesday. The dates worked out here would make it possible.

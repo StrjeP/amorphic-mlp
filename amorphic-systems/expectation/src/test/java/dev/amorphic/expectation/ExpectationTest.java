@@ -61,6 +61,15 @@ class ExpectationTest {
     }
 
     @Test
+    void whatArrivesOnAnotherDaySaysWhichDay() {
+        Expectation.Arrival late = served("07:00", true);
+        late = new Expectation.Arrival(late.at().plus(java.time.Duration.ofDays(1)), late.quality());
+
+        assertThat(DINNER.judge(DAY, ZoneOffset.UTC, late, late.at()).reasons()).singleElement().asString()
+                .matches("arrived at \\w+ \\d+ \\w+ 07:00, after \\w+ \\d+ \\w+ 19:30");
+    }
+
+    @Test
     void afterTheChaseButBeforeGivingUpIsMetAndSaysSo() {
         Expectation.Verdict v = judge(served("19:10", true), "20:00");
 

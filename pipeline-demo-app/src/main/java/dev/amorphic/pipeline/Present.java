@@ -189,6 +189,9 @@ final class Present {
                 (a, b) -> a + ", or " + b));
         List<String> made = new ArrayList<>();
         for (Standing s : open.all(now)) {
+            if (Shops.uneventful(s, Promises.day(now))) {
+                continue;
+            }
             promise(g, s, proposed);
             Address outcome = Address.parse(s.opening().outcome());
             if (s.opening().expectation().endsWith("?id=" + of)) {

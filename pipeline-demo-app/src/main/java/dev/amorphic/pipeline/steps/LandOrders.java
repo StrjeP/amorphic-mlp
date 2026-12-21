@@ -8,18 +8,40 @@ import dev.amorphic.pipeline.data.DatasetStore;
 import dev.amorphic.pipeline.data.Table;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /** Intake: lands the night's files from the shops, checks every row has the expected fields, and stages them. */
 final class LandOrders extends TeamStep {
 
-    LandOrders(DatasetStore store) {
+    /** Whether every shop that owes a file for the night has sent one. */
+    static final String EVERY_SHOP = "every-shop";
+
+    private final Function<String, List<String>> missing;
+    private final Function<String, Integer> owed;
+
+    /**
+     * @param owed    how many shops owe a file for a night: none until they are asked for one (act 3)
+     * @param missing those of them whose file for a night hasn't come
+     */
+    LandOrders(DatasetStore store, Function<String, Integer> owed, Function<String, List<String>> missing) {
         super(store);
+        this.owed = owed;
+        this.missing = missing;
     }
 
     @Override
     Work run(JsonNode request, ObjectNode reply, List<Quality.Fact> facts) {
         String night = text(request, "night");
         List<DatasetStore.Landed> files = store.landed("shops/" + night);
+        int shops = owed.apply(night);
+        if (shops > 0) {
+            List<String> late = missing.apply(night);
+            facts.add(Quality.Fact.of("shops/" + night, EVERY_SHOP, late.isEmpty(),
+                    java.util.Map.of("files_owed", (long) shops, "files_missing", (long) late.size())));
+            if (!late.isEmpty()) {
+                throw new Refused("the night is held, since no file has come from " + String.join(" or ", late));
+            }
+        }
         if (files.isEmpty()) {
             throw new Refused("no shop has sent a file for " + night);
         }

@@ -203,6 +203,12 @@ class PipelineConfig {
     }
 
     @Bean
+    Shops shops(FileCatalogue published, Deliveries deliveries, OpenExpectations open, Outsiders outsiders,
+            DatasetStore store, @Value("${pipeline.env}") Path env) {
+        return new Shops(published, deliveries, open, outsiders, store, env);
+    }
+
+    @Bean
     Orders orders(FileCatalogue published, Outsiders outsiders, Shelves shelves, BookList list, Governance governance,
             OpenExpectations open, DeliveryLog log, DatasetStore store, @Value("${pipeline.env}") Path env) {
         return new Orders(published, outsiders, shelves, list, governance.approvals(), governance.log(), open, log, store,
@@ -232,11 +238,12 @@ class PipelineConfig {
     /** What we have promised, and what we wait for from others: looked at each morning, once the night's work is over. */
     @Bean
     Promises promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat,
-            Popularity popularity, OpenExpectations open, Books books, Deliveries deliveries, DeliveryLog log, DatasetStore store, NightlyRuns runs, @Value("${pipeline.env}") Path env,
+            Popularity popularity, OpenExpectations open, Books books, Shops shops, TeamSteps steps, Deliveries deliveries, DeliveryLog log, DatasetStore store, NightlyRuns runs, @Value("${pipeline.env}") Path env,
             @Value("${pipeline.records}") Path records) {
-        Promises promises = new Promises(published, outsiders, list, orders, vat, popularity, open, books, runs, deliveries, log, store, env,
+        Promises promises = new Promises(published, outsiders, list, orders, vat, popularity, open, books, shops, runs, deliveries, log, store, env,
                 records);
-        runs.then(report -> {
+        steps.expecting(shops::owed, shops::missing);
+        runs.waitingFor(shops::expect, shops::lastCame).then(report -> {
             books.afterNight(report);
             promises.afterNight(report.night());
         });
