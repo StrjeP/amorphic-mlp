@@ -33,10 +33,11 @@ public final class Shelves {
     /**
      * One item in one shop.
      *
+     * @param received how many we have counted in since, from the wholesaler
      * @param left  how many are left; below none when more were sold than were counted, which only a new count settles
      * @param keep  the shop wants at least this many
      */
-    public record Shelf(String shop, String item, String title, int counted, int sold, int returned, int left, int keep) {
+    public record Shelf(String shop, String item, String title, int counted, int sold, int returned, int received, int left, int keep) {
 
         public boolean low() {
             return left < keep;
@@ -44,7 +45,7 @@ public final class Shelves {
     }
 
     /** One shop's shelves in all: how many different items it keeps, and how many of those are low. */
-    public record Shop(String shop, int items, int counted, int sold, int returned, int left, int low) {}
+    public record Shop(String shop, int items, int counted, int sold, int returned, int received, int left, int low) {}
 
     /**
      * @param countedOn the day the shelves were counted
@@ -89,6 +90,7 @@ public final class Shelves {
                 m[1] += Integer.parseInt(r.get(returned));
             }
         }
+        Map<List<String>, Integer> received = received(asOf);
         BookList.View books = list.view(asOf == null ? null : Promises.lookedAt(asOf.plusDays(1)));
         Map<String, String> titles = new java.util.HashMap<>();
         books.books().forEach(b -> titles.put(b.item(), b.title()));
@@ -99,22 +101,36 @@ public final class Shelves {
             int n = Integer.parseInt(r.get(counted.column("counted")));
             int[] m = moved.getOrDefault(List.of(shop, item), new int[2]);
             moved.remove(List.of(shop, item));
-            shelves.add(new Shelf(shop, item, titles.getOrDefault(item, item), n, m[0], m[1], n - m[0] + m[1],
+            int in = received.getOrDefault(List.of(shop, item), 0);
+            shelves.add(new Shelf(shop, item, titles.getOrDefault(item, item), n, m[0], m[1], in, n - m[0] + m[1] + in,
                     Integer.parseInt(r.get(counted.column("keep_at_least")))));
         }
         // Sold, and never counted: the shelf began with none that we know of.
         moved.forEach((k, m) -> shelves.add(new Shelf(k.get(0), k.get(1), titles.getOrDefault(k.get(1), k.get(1)), 0,
-                m[0], m[1], m[1] - m[0], 0)));
+                m[0], m[1], received.getOrDefault(k, 0), m[1] - m[0] + received.getOrDefault(k, 0), 0)));
 
         Map<String, List<Shelf>> byShop = new LinkedHashMap<>();
         shelves.forEach(s -> byShop.computeIfAbsent(s.shop(), k -> new ArrayList<>()).add(s));
         List<Shop> shops = byShop.entrySet().stream().map(e -> new Shop(e.getKey(), e.getValue().size(),
                 e.getValue().stream().mapToInt(Shelf::counted).sum(), e.getValue().stream().mapToInt(Shelf::sold).sum(),
-                e.getValue().stream().mapToInt(Shelf::returned).sum(), e.getValue().stream().mapToInt(Shelf::left).sum(),
+                e.getValue().stream().mapToInt(Shelf::returned).sum(),
+                e.getValue().stream().mapToInt(Shelf::received).sum(), e.getValue().stream().mapToInt(Shelf::left).sum(),
                 (int) e.getValue().stream().filter(Shelf::low).count())).toList();
         List<Shelf> low = shelves.stream().filter(Shelf::low).sorted(Comparator.comparingInt(Shelf::left)
                 .thenComparing(Shelf::item).thenComparing(Shelf::shop)).toList();
         return new View(countedOn.toString(), asOf == null ? null : asOf.toString(), missing, shops, low, shelves, books.lists());
+    }
+
+    /** What we have counted in of each purchase order, by shop and item, up to the day of {@code asOf}. */
+    private Map<List<String>, Integer> received(LocalDate asOf) {
+        Map<List<String>, Integer> out = new java.util.HashMap<>();
+        log.deliveries().stream().filter(d -> asOf != null && d.location().equals(Orders.GOODS_IN)
+                && !Promises.day(d.at()).isAfter(asOf)).forEach(d -> {
+                    Table t = store.read(d.dataset().stored()).table();
+                    t.rows().forEach(r -> out.merge(List.of(r.get(t.column("shop")), r.get(t.column("item"))),
+                            Integer.parseInt(r.get(t.column("counted"))), Integer::sum));
+                });
+        return out;
     }
 
     /** Each night's latest delivered sales, after {@code countedOn} and no later than {@code last}. */

@@ -213,6 +213,9 @@ cmd_night() {
     (.mornings[$n:][] | select((.came + .noticed) | length > 0)
       | "  \(.day | day), 06:00: " + ((.came | if length > 0 then ["in the post, " + join(", ")] else [] end) + .noticed | join("; ")) + "."),
     (if .failure then "  The morning'"'"'s post stopped: \(.failure)" else empty end)' | fold -s -w 110 | sed -e 's/ *$//' -e 's/^\([^ ]\)/    \1/'
+  # And what it has led the governor to propose buying.
+  curl -sS "$APP_URL/proposals" | jq -r --arg d "${DEMO_NAME:-./demo}" '.[] | select(.kind == "order")
+    | "  The governor proposes \(.id): \(.why) See \($d) propose."' | fold -s -w 110 | sed -e 's/ *$//' -e 's/^\([^ ]\)/    \1/'
 }
 
 # Runs every night from one to another, each as `night` does.
@@ -488,7 +491,7 @@ cmd_books() {
     else empty end' <<<"$out"
   if [[ -n "$suppliers" ]]; then
     echo
-    echo "The two suppliers are asked for a list of new and withdrawn books each Monday:"
+    echo "The two suppliers are asked for a list of new and withdrawn books each Monday, and the wholesaler can now be ordered from:"
     echo "$suppliers"
     echo "What is waited for, and from whom: ${DEMO_NAME:-./demo} promises"
   fi
@@ -515,17 +518,20 @@ cmd_promises() {
   echo
   echo "Resting on other people:"
   jq -r "$DAYS"'
-    def state: if .state == "met" then "came \(.since | moment)"
+    def state: if .state == "met" then "came \(.since | moment)" + (if .found then ": \(.found)" else "" end)
       elif .state == "waiting" then "waiting, due \(.on | day)"
       elif .state == "chasing" then "late: due \(.on | day), chased \(.chase | moment), needed by \(.giveUp | moment)"
       else "given up \(.giveUp | moment)" end
-      + (if (.reasons[0] // "" | startswith("what came was refused")) then " (\(.reasons[0]))" else "" end);
+      + (if (.reasons[0] // "" | startswith("what came doesn'"'"'t meet it")) then " (\(.reasons[0]))" else "" end);
+    def step: "      " + (if .told then "told it is \(.name), \(.told | day): \(.says)"
+      else "to hear that it is \(.name) by \(.by | moment)" end);
     (.asked | map(select(.state == "met"))) as $kept
     | (.asked[] | select(.state != "met")
       | "  \(.what), for \(.on | day): " + (if .state == "breached" then "broken by " else "waiting for " end)
         + ([.parts[] | select(.state != "met") | .of] | join(" and ")),
-        (.parts[] | "    \(.what): \(state)")),
-      (if ($kept | length) > 0 then "  Kept: " + ($kept | map("\(.what), for \(.on | day)") | join("; ")) else empty end)
+        (.parts[] | "    \(.what): \(state)", (.steps[] | step))),
+      (if ($kept | length) > 0 then "  Kept:", ($kept[] | "    \(.what), for \(.on | day)"
+        + ([.parts[].found // empty] | if length > 0 then " (\(join("; ")))" else "" end)) else empty end)
     ' <<<"$out"
   local books
   books="$(curl -sS "$APP_URL/book-list${1:+?day=$1}")"
@@ -573,19 +579,19 @@ cmd_shelves() {
     die "no shop is called '$shop': there are $(jq -r '[.shops[].shop] | join(", ")' <<<"$out")"
   fi
   say "What is left on the shelves${shop:+ in $shop}, after the night of $(jq -r .asOf <<<"$out")"
-  echo "Counted on $(jq -r .countedOn <<<"$out"), less what was sold since, plus what was brought back."
+  echo "Counted on $(jq -r .countedOn <<<"$out"), less what was sold since, plus what was brought back and bought in."
   jq -r "$DAYS"'[.lists[] | select(.asOf)] | if length > 0 then "Titles: " + (map("\(.supplier), as of \(.asOf | day)") | join("; ")) + "." else empty end' <<<"$out"
   jq -r 'if (.missing | length) > 0 then "Not known: what sold on \(.missing | join(", ")). Those nights haven'"'"'t been run, so there may be less than this." else empty end' <<<"$out" | fold -s -w 110
   echo
   if [[ -z "$shop" ]]; then
-    jq -r '(["shop", "titles", "counted", "sold", "brought back", "left", "running low"] | @tsv),
-      (.shops[] | [.shop, .items, .counted, .sold, .returned, .left, (if .low > 0 then .low else "-" end)] | @tsv)' <<<"$out" \
+    jq -r '(["shop", "titles", "counted", "sold", "brought back", "bought in", "left", "running low"] | @tsv),
+      (.shops[] | [.shop, .items, .counted, .sold, .returned, .received, .left, (if .low > 0 then .low else "-" end)] | @tsv)' <<<"$out" \
       | column -t -s $'\t' | sed 's/^/  /'
   else
     echo "The ten that sold most:"
-    jq -r --arg s "$shop" '(["item", "title", "counted", "sold", "left", "wants at least"] | @tsv),
+    jq -r --arg s "$shop" '(["item", "title", "counted", "sold", "bought in", "left", "wants at least"] | @tsv),
       ([.shelves[] | select(.shop == $s)] | sort_by(-.sold, .item) | .[:10][]
-       | [.item, .title, .counted, .sold, .left, .keep] | @tsv)' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+       | [.item, .title, .counted, .sold, .received, .left, .keep] | @tsv)' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   fi
   echo
   jq -r --arg s "$shop" '[.low[] | select($s == "" or .shop == $s)] | if length == 0 then "Nothing is running low."
@@ -823,6 +829,7 @@ Usage: ${DEMO_NAME:-./demo} <command>
   books         act 2: from February 2027 the shops' files say which book was sold; a new team adds up each night's
                 sales by book, from the orders already staged for the report (2027-02-01 to 28 are nights)
   shelves [shop] [night]  what is left on the shelves, and what is running low
+  approve order-<item>-<n>  buys more of a title that is running low, once the governor proposes it
   promises [day]  what we have promised, what each promise waits for, and who has it
   book-list [day]  the books on sale, and which of each supplier's lists that rests on
   decisions [--short]  every decision recorded, each with its evidence and changes; --short, one line each

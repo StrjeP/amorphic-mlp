@@ -38,8 +38,13 @@ public final class Outsiders {
         Path post = Path.of(args[1]);
         LocalDate day = LocalDate.parse(args[2]);
         try (Stream<Path> all = Files.list(desks)) {
-            for (Path desk : all.filter(d -> Files.exists(d.resolve("sends.csv"))).sorted().toList()) {
-                supplier(desk, post.resolve(desk.getFileName()), day);
+            for (Path desk : all.filter(Files::isDirectory).sorted().toList()) {
+                Path theirs = post.resolve(desk.getFileName());
+                if (Files.exists(desk.resolve("sends.csv"))) {
+                    supplier(desk, theirs, day);
+                } else if (Files.exists(desk.resolve("answers.csv"))) {
+                    Wholesaler.morning(desk, theirs, day);
+                }
             }
         }
     }
@@ -55,7 +60,7 @@ public final class Outsiders {
                     ? chase(post.resolve("to"), list).map(d -> d.plusDays(Integer.parseInt(chased.group(1))))
                     : Optional.of(LocalDate.parse(when));
             if (on.isPresent() && !on.get().isAfter(day)) {
-                post(desk.resolve(list + ".csv"), post.resolve("from"), on.get());
+                post(post.resolve("from"), list + ".csv", Files.readString(desk.resolve(list + ".csv")), on.get());
             }
         }
     }
@@ -71,15 +76,14 @@ public final class Outsiders {
         }
     }
 
-    /** Posts {@code file}, whole or not at all, with the time it came on it. */
-    private static void post(Path file, Path from, LocalDate day) throws IOException {
-        Path to = from.resolve(file.getFileName());
+    /** Posts {@code text}, whole or not at all, with the time it came on it. */
+    static void post(Path from, String name, String text, LocalDate day) throws IOException {
+        Path to = from.resolve(name);
         if (Files.exists(to)) {
             return;
         }
         Files.createDirectories(from);
-        Path part = from.resolve(file.getFileName() + ".part");
-        Files.copy(file, part, StandardCopyOption.REPLACE_EXISTING);
+        Path part = Files.writeString(from.resolve(name + ".part"), text);
         Files.setLastModifiedTime(part, FileTime.from(day.atTime(POST).toInstant(ZoneOffset.UTC)));
         Files.move(part, to, StandardCopyOption.ATOMIC_MOVE);
     }

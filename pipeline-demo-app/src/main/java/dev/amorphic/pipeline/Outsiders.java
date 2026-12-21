@@ -91,16 +91,17 @@ final class Outsiders {
         }
     }
 
-    /** Posts a message to {@code who}, unless one of that name has gone already. */
-    void to(String who, String name, String text) {
+    /** Posts a message to {@code who}, unless one of that name has gone already. Returns whether it went now. */
+    boolean to(String who, String name, String text) {
         Path message = post.resolve(slug(who)).resolve("to").resolve(name);
         if (Files.exists(message)) {
-            return;
+            return false;
         }
         try {
             Files.createDirectories(message.getParent());
             Path part = Files.writeString(message.resolveSibling(name + ".part"), text, StandardCharsets.UTF_8);
             Files.move(part, message, StandardCopyOption.ATOMIC_MOVE);
+            return true;
         } catch (IOException e) {
             throw new UncheckedIOException("can't post to " + who, e);
         }

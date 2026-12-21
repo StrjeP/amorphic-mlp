@@ -115,7 +115,7 @@ class OpenExpectationsTest {
         open.arrived(THE_CAKE, at("04T10:00"), "cake-1", iced(false), "it has no icing");
 
         assertThat(cake("04T11:00").state()).isEqualTo(State.WAITING);
-        assertThat(cake("04T11:00").reasons().get(0)).isEqualTo("what came was refused: it has no icing");
+        assertThat(cake("04T11:00").reasons().get(0)).isEqualTo("what came doesn't meet it: it has no icing");
         open.arrived(THE_CAKE, at("05T10:00"), "cake-2", iced(true), null);
         assertThat(cake("05T11:00").state()).isEqualTo(State.MET);
         assertThat(open.arrived(THE_CAKE, at("05T11:00"), "cake-2", iced(true), null)).as("it arrives once").isFalse();
@@ -144,6 +144,68 @@ class OpenExpectationsTest {
         assertThat(Files.readAllLines(dir.resolve("open.jsonl"))).isEqualTo(lines);
         assertThat(again.all(at("05T13:00"))).singleElement().satisfies(s -> assertThat(s.parts()).hasSize(2));
         assertThat(again.all(at("03T08:00"))).as("before it was opened").isEmpty();
+    }
+
+    /** The cake again, with what the baker should have said by when, worked back from Saturday. */
+    static final JsonNode WITH_WORD = json("""
+            { "quality": ["iced"], "deadline": { "chase": "PT9H", "give-up": "PT12H" },
+              "milestones": [{ "name": "agreed", "before": "P2D" }, { "name": "baked", "before": "PT12H" }] }""");
+
+    static final String BIG_CAKE = "pkg:expectation/cake?id=big";
+
+    void orderTheBigCake() {
+        open.open(new Opening(BIG_CAKE, CAKE.toString(), "the baker", "the big cake", at("06T00:00"), "UTC", WITH_WORD, null),
+                at("03T09:00"));
+    }
+
+    Standing bigCake(String when) {
+        return open.standing(BIG_CAKE, at(when)).orElseThrow();
+    }
+
+    @Test
+    void datesAreWorkedBackFromTheDayAndSilenceIsNoticedBeforeItIsLate() {
+        orderTheBigCake();
+        assertThat(bigCake("03T10:00").steps()).extracting(OpenExpectations.Step::by)
+                .containsExactly(at("04T00:00"), at("05T12:00"));
+        assertThat(bigCake("03T10:00").state()).isEqualTo(State.WAITING);
+        assertThat(bigCake("03T10:00").since()).isEqualTo(at("03T09:00"));
+
+        assertThat(open.look(at("04T06:00"))).singleElement().satisfies(e -> {
+            assertThat(e.step()).isEqualTo("agreed");
+            assertThat(e.why()).isEqualTo("not agreed by Thursday 4 March 00:00; the owners are told");
+        });
+        assertThat(open.look(at("04T07:00"))).isEmpty();
+
+        open.told(BIG_CAKE, at("04T08:00"), "agreed", "note-1", "two tiers, by Saturday");
+        assertThat(bigCake("04T09:00").state()).as("told, so it is on its way again").isEqualTo(State.WAITING);
+        assertThat(open.look(at("05T12:00"))).extracting(Event::step).as("each silence is its own").contains("baked");
+    }
+
+    @Test
+    void beingToldIsNotTheSameAsKnowing() {
+        orderTheBigCake();
+        open.told(BIG_CAKE, at("05T09:00"), "baked", "note-2", "two tiers, iced");
+
+        Standing told = bigCake("05T13:00");
+        assertThat(told.state()).as("their word doesn't meet it, though it covers what came before").isEqualTo(State.WAITING);
+        assertThat(told.steps().get(1).says()).isEqualTo("two tiers, iced");
+        assertThat(bigCake("06T12:00").state()).isEqualTo(State.BREACHED);
+
+        open.arrived(BIG_CAKE, at("06T08:00"), "cake", iced(true), "one tier, where they said two");
+        assertThat(bigCake("06T12:00").state()).isEqualTo(State.MET);
+        assertThat(bigCake("06T12:00").found()).isEqualTo("one tier, where they said two");
+        assertThat(open.told(BIG_CAKE, at("06T09:00"), "baked", "note-2", "again")).as("a message tells us once").isFalse();
+        assertThatThrownBy(() -> open.told(BIG_CAKE, at("06T09:00"), "eaten", "note-3", "all of it"))
+                .hasMessageContaining("isn't a milestone");
+    }
+
+    @Test
+    void milestonesReadBackAsWrittenAndComeInOrder() {
+        assertThat(Expectation.read(WITH_WORD).json().path("milestones")).isEqualTo(WITH_WORD.path("milestones"));
+        assertThatThrownBy(() -> Expectation.read(json("""
+                { "deadline": { "chase": "PT9H", "give-up": "PT12H" },
+                  "milestones": [{ "name": "baked", "before": "PT12H" }, { "name": "agreed", "before": "P2D" }] }""")))
+                .hasMessageContaining("'agreed' is not after 'baked'");
     }
 
     @Test

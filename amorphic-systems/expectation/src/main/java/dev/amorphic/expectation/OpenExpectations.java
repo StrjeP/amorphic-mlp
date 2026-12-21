@@ -18,9 +18,13 @@ import java.util.Optional;
  * far as they let us see. The catalogue says what is always expected of an outcome; each of these is one case of it.
  *
  * <p>What is kept is what happened, one line at a time and never changed: it was opened, on these terms; it was chased;
- * something arrived; it was given up. Where each stands is read from those lines at any moment asked about, and never
+ * we were told something of it; something arrived; it was given up. Where each stands is read from those lines at any moment asked about, and never
  * stored, so the two can't disagree. The terms are those it was opened with: a later change to the catalogue changes what
  * is asked next, not what was asked already.
+ *
+ * <p>Being told is kept apart from knowing. What somebody says of it ({@link #told}) moves it along its milestones, and is
+ * shown as their word; only what arrives, and passes our own checks, meets it. Not being told by a milestone's time is
+ * noticed as nothing arriving is, so trouble is heard of before it is late.
  *
  * <p>One may serve another ({@link Opening#serves}): tea is served when the cake is here and the kettle has boiled. One
  * that others serve is judged by them alone.
@@ -32,6 +36,7 @@ public final class OpenExpectations {
     /** What can happen to one. */
     public static final String OPENED = "opened";
     public static final String CHASED = "chased";
+    public static final String TOLD = "told";
     public static final String ARRIVED = "arrived";
     public static final String GIVEN_UP = "given-up";
 
@@ -74,15 +79,25 @@ public final class OpenExpectations {
     /**
      * One thing that happened.
      *
-     * @param happened {@link #OPENED}, {@link #CHASED}, {@link #ARRIVED} or {@link #GIVEN_UP}
+     * @param happened {@link #OPENED}, {@link #CHASED}, {@link #TOLD}, {@link #ARRIVED} or {@link #GIVEN_UP}
+     * @param step     the milestone it is about: the one we were told of, or were chasing; null where it is about none
      * @param why      in words, where there is more to say
-     * @param arrived  what arrived: a reference to it
+     * @param arrived  what arrived, or told us: a reference to it
      * @param facts    what our own checks found of it
      * @param opening  on the line that opens it
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Event(String schema, Instant at, String expectation, String happened, String why, String arrived,
-            List<Quality.Fact> facts, Opening opening) {}
+    public record Event(String schema, Instant at, String expectation, String happened, String step, String why,
+            String arrived, List<Quality.Fact> facts, Opening opening) {}
+
+    /**
+     * A milestone on the way.
+     *
+     * @param by   when we should have been told by
+     * @param told when we were, or null if we haven't been
+     * @param says what we were told, in their words or ours: nothing we know
+     */
+    public record Step(String name, Instant by, Instant told, String says) {}
 
     /**
      * Where one stands at a moment.
@@ -91,10 +106,17 @@ public final class OpenExpectations {
      * @param arrived when what met it, or came too late, arrived; null if nothing has
      * @param actions what its policies ask for
      * @param reasons why, in words
+     * @param found   what was said of what met it when it arrived, or null
+     * @param steps   its milestones, first to last
      * @param parts   those that serve it, which it is judged by; empty for one judged by what arrives
      */
     public record Standing(Opening opening, Expectation.State state, Instant since, Instant arrived, List<Action> actions,
-            List<String> reasons, List<Standing> parts) {
+            List<String> reasons, String found, List<Step> steps, List<Standing> parts) {
+
+        /** The milestone we should have been told of by {@code now}, and haven't: the last there is, or empty. */
+        Optional<Step> overdue(Instant now) {
+            return OpenExpectations.overdue(steps, now);
+        }
 
         /** Whether anything is still to come: it is neither met nor given up. */
         public boolean open() {
@@ -118,7 +140,23 @@ public final class OpenExpectations {
         if (opening(opening.expectation()).isPresent()) {
             return false;
         }
-        log.add(new Event(SCHEMA, at, opening.expectation(), OPENED, null, null, null, opening));
+        log.add(new Event(SCHEMA, at, opening.expectation(), OPENED, null, null, null, null, opening));
+        return true;
+    }
+
+    /**
+     * Records that we were told of {@code step}: {@code says} is what, and {@code what} the message that said so. Returns
+     * whether it was recorded now: the same message tells us once.
+     */
+    public synchronized boolean told(String expectation, Instant at, String step, String what, String says) {
+        Opening o = opening(expectation).orElseThrow(() -> new IllegalArgumentException("nothing is expected as " + expectation));
+        if (o.expects().milestones().stream().noneMatch(m -> m.name().equals(step))) {
+            throw new IllegalArgumentException("'" + step + "' isn't a milestone of " + expectation);
+        }
+        if (events(expectation, TOLD).stream().anyMatch(e -> what.equals(e.arrived()))) {
+            return false;
+        }
+        log.add(new Event(SCHEMA, at, expectation, TOLD, step, says, what, null, null));
         return true;
     }
 
@@ -131,18 +169,18 @@ public final class OpenExpectations {
         if (events(expectation, ARRIVED).stream().anyMatch(e -> what.equals(e.arrived()))) {
             return false;
         }
-        log.add(new Event(SCHEMA, at, expectation, ARRIVED, why, what, found.facts(), null));
+        log.add(new Event(SCHEMA, at, expectation, ARRIVED, null, why, what, found.facts(), null));
         return true;
     }
 
     /**
      * Notices what hasn't happened: records each one that is past its chase, or its give-up time, with nothing to show for
-     * it, once each. Returns those recorded now, for somebody to act on.
+     * it, or that we should have been told more of by now, once each. Returns those recorded now, for somebody to act on.
      */
     public synchronized List<Event> look(Instant now) {
         List<Event> out = new ArrayList<>();
         for (Opening o : openings()) {
-            if (o.start().isAfter(now) || !serving(o.expectation(), now).isEmpty()) {
+            if (!serving(o.expectation(), now).isEmpty()) {
                 continue;
             }
             Standing s = standing(o, now);
@@ -151,8 +189,11 @@ public final class OpenExpectations {
                 case BREACHED -> GIVEN_UP;
                 default -> null;
             };
-            if (happened != null && events(o.expectation(), happened).isEmpty()) {
-                Event e = new Event(SCHEMA, now, o.expectation(), happened, String.join("; ", s.reasons()), null, null, null);
+            String step = CHASED.equals(happened) ? s.overdue(now).map(Step::name).orElse(null) : null;
+            if (happened != null && events(o.expectation(), happened).stream()
+                    .noneMatch(e -> java.util.Objects.equals(e.step(), step))) {
+                Event e = new Event(SCHEMA, now, o.expectation(), happened, step, String.join("; ", s.reasons()), null, null,
+                        null);
                 log.add(e);
                 out.add(e);
             }
@@ -191,19 +232,55 @@ public final class OpenExpectations {
                 good = e;
                 break;
             }
-            refused.add("what came was refused: " + (e.why() == null ? String.join(", ", failures) : e.why()));
+            refused.add("what came doesn't meet it: " + (e.why() == null ? String.join(", ", failures) : e.why()));
         }
         Expectation.Verdict v = terms.judge(o.start(), ZoneId.of(o.zone()), good == null ? null
                 : new Expectation.Arrival(good.at(), new Quality(good.facts())), now);
         List<String> reasons = new ArrayList<>(refused);
+        List<Step> steps = steps(o, now);
+        Optional<Step> late = v.state() == Expectation.State.WAITING ? overdue(steps, now) : Optional.empty();
+        if (late.isPresent()) {
+            Step s = late.get();
+            reasons.add("not " + s.name() + " by " + new Expectation.After(java.time.Duration.ofDays(1)).words(s.by(),
+                    ZoneId.of(o.zone())) + "; the owners are told");
+            return new Standing(o, Expectation.State.CHASING, s.by(), null, List.of(Action.TELL_OWNERS), reasons, null, steps,
+                    List.of());
+        }
+        if (good != null && good.why() != null) {
+            reasons.add(good.why());
+        }
         reasons.addAll(v.reasons());
         Instant since = switch (v.state()) {
-            case WAITING -> o.start();
+            case WAITING -> events(o.expectation(), OPENED).get(0).at();
             case CHASING -> o.chase();
             case MET -> good.at();
             case BREACHED -> o.giveUp();
         };
-        return new Standing(o, v.state(), since, good == null ? null : good.at(), v.actions(), reasons, List.of());
+        return new Standing(o, v.state(), since, good == null ? null : good.at(), v.actions(), reasons,
+                good == null ? null : good.why(), steps, List.of());
+    }
+
+    /** Its milestones, each with what we had been told of it by {@code now}: the first word of each stands. */
+    private List<Step> steps(Opening o, Instant now) {
+        List<Event> told = events(o.expectation(), TOLD).stream().filter(e -> !e.at().isAfter(now)).toList();
+        return o.expects().milestones().stream().map(m -> {
+            Optional<Event> word = told.stream().filter(e -> e.step().equals(m.name())).findFirst();
+            return new Step(m.name(), m.by(o.start(), ZoneId.of(o.zone())), word.map(Event::at).orElse(null),
+                    word.map(Event::why).orElse(null));
+        }).toList();
+    }
+
+    /** The last milestone whose time has come with no word of it, nor of one after it. */
+    private static Optional<Step> overdue(List<Step> steps, Instant now) {
+        Step late = null;
+        for (Step s : steps) {
+            if (s.told() != null) {
+                late = null;
+            } else if (!now.isBefore(s.by())) {
+                late = s;
+            }
+        }
+        return Optional.ofNullable(late);
     }
 
     /** As the worst of its parts: met once they all are, and given up as soon as one is. */
@@ -218,7 +295,7 @@ public final class OpenExpectations {
         Expectation terms = o.expects();
         return new Standing(o, state, since, state == Expectation.State.MET ? since : null,
                 state == Expectation.State.MET ? terms.happy() : state == Expectation.State.BREACHED ? terms.unhappy() : List.of(),
-                why.stream().map(p -> p.opening().what()).toList(), parts);
+                why.stream().map(p -> p.opening().what()).toList(), null, List.of(), parts);
     }
 
     private static int badness(Expectation.State s) {
