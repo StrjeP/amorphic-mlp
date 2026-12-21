@@ -9,6 +9,8 @@ plugins {
 version = "0.1.0"
 
 dependencies {
+    // Records kept as JSON lines (the shared governor plan, slice 0).
+    implementation(project(":records"))
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")

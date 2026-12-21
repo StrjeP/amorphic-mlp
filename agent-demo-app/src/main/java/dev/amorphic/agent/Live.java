@@ -8,6 +8,7 @@ import dev.amorphic.composer.Recipe;
 import dev.amorphic.composer.Recipes;
 import dev.amorphic.envelope.Envelope;
 import dev.amorphic.expectation.Comparison;
+import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -84,8 +85,8 @@ public final class Live {
     private final Recipes recipes;
     private final Function<dev.amorphic.addressing.Address, String> instances;
     private final Judge judge;
-    private final Lines<Arrived> arrived;
-    private final Lines<Reading> readings;
+    private final JsonLines<Arrived> arrived;
+    private final JsonLines<Reading> readings;
     private final Clock clock;
 
     /**
@@ -100,8 +101,8 @@ public final class Live {
         this.recipes = recipes;
         this.instances = instances;
         this.judge = judge;
-        this.arrived = new Lines<>(records.resolve("live.jsonl"), Arrived.class);
-        this.readings = new Lines<>(records.resolve("readings.jsonl"), Reading.class);
+        this.arrived = new JsonLines<>(records.resolve("live.jsonl"), Arrived.class);
+        this.readings = new JsonLines<>(records.resolve("readings.jsonl"), Reading.class);
         this.clock = clock;
     }
 

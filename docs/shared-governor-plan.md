@@ -55,7 +55,7 @@ The aim: the shared parts move into the framework, each demo keeps only what is 
 
 ## Slices
 
-0. **One JSON-lines log.** A framework `JsonLines<T>` (append, read all, skip nothing silently). The agent and capacity demos' `Lines` and the forced change demo's hand-written lines move onto it. Framework tests with a neutral example.
+0. **One JSON-lines log.** A framework `JsonLines<T>`, in a small module of its own, `:records` (append, read all, skip nothing silently). The agent and capacity demos' `Lines` and the forced change demo's hand-written lines move onto it. Framework tests with a neutral example.
 1. **Proposals, approvers and decisions** in `:approval`, with tests on a neutral example (a kitchen: who may change the menu). Pricing's `Proposal` and `Decision` are expressed in it, and its existing decision records still read.
 2. **The pipeline demo moves over.** `Governance` keeps what it looks for and its moves; approving, withdrawing, waiting and the record come from the framework. Its tour and guide unchanged.
 3. **The agent demo moves over**, including owners (`--as`).
@@ -78,4 +78,4 @@ Each slice is one pull request.
 
 ## Progress
 
-Nothing built.
+- **Slice 0, built 21 December 2026.** `:records` (`amorphic-systems/records`) has `JsonLines<T>`: opening reads every line, a line that can't be read stops it naming the file and the line, empty lines are passed over, dates are written as text, and the mapper finds its modules as the old copies did. It is a module of its own, not part of `:approval`, since most of what the demos keep this way (nights, measurements, reservations) is not decisions. The agent and capacity demos' `Lines` copies are gone; the forced change demo's `ways.jsonl`, `cases.jsonl` and `decisions.jsonl` are kept through it. Checked: the three tours print what they printed on `main` (the capacity tours differ only in measured times and memory, which vary each run), and a capacity and a forced change run on `main` and on the branch wrote every record file this slice touches byte for byte the same.

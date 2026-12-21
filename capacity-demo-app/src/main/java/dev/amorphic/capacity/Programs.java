@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.expectation.Expectation;
+import dev.amorphic.records.JsonLines;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -44,14 +45,14 @@ final class Programs {
 
     private final FileCatalogue catalogue;
     private final Memory memory;
-    private final Lines<Compared> compared;
-    private final Lines<Decision> decisions;
+    private final JsonLines<Compared> compared;
+    private final JsonLines<Decision> decisions;
 
     Programs(FileCatalogue catalogue, Memory memory, Path records) {
         this.catalogue = catalogue;
         this.memory = memory;
-        this.compared = new Lines<>(records.resolve("program-trials.jsonl"), Compared.class);
-        this.decisions = new Lines<>(records.resolve("program-decisions.jsonl"), Decision.class);
+        this.compared = new JsonLines<>(records.resolve("program-trials.jsonl"), Compared.class);
+        this.decisions = new JsonLines<>(records.resolve("program-decisions.jsonl"), Decision.class);
     }
 
     /**

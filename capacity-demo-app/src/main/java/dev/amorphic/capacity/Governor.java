@@ -6,6 +6,7 @@ import dev.amorphic.expectation.Expectation;
 import dev.amorphic.measure.Forecast;
 import dev.amorphic.measure.Measurement;
 import dev.amorphic.measure.MeasurementLog;
+import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -32,16 +33,16 @@ public final class Governor {
     private final MeasurementLog measurements;
     private final Supplier<CatalogueCopy> catalogue;
     private final Path rules;
-    private final Lines<Outlook> outlooks;
-    private final Lines<Room> room;
+    private final JsonLines<Outlook> outlooks;
+    private final JsonLines<Room> room;
 
     Governor(Disk disk, MeasurementLog measurements, Supplier<CatalogueCopy> catalogue, Path rules, Path records) {
         this.disk = disk;
         this.measurements = measurements;
         this.catalogue = catalogue;
         this.rules = rules;
-        this.outlooks = new Lines<>(records.resolve("outlooks.jsonl"), Outlook.class);
-        this.room = new Lines<>(records.resolve("room-made.jsonl"), Room.class);
+        this.outlooks = new JsonLines<>(records.resolve("outlooks.jsonl"), Outlook.class);
+        this.room = new JsonLines<>(records.resolve("room-made.jsonl"), Room.class);
         rules();
     }
 

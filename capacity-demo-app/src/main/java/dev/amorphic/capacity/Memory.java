@@ -7,6 +7,7 @@ import dev.amorphic.catalogue.Entry;
 import dev.amorphic.measure.Forecast;
 import dev.amorphic.measure.Measurement;
 import dev.amorphic.measure.MeasurementLog;
+import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -43,14 +44,14 @@ final class Memory {
     private final MeasurementLog measurements;
     private final Store store;
     private final Path rules;
-    private final Lines<Outlook> outlooks;
+    private final JsonLines<Outlook> outlooks;
 
     Memory(Supplier<CatalogueCopy> catalogue, MeasurementLog measurements, Store store, Path rules, Path records) {
         this.store = store;
         this.catalogue = catalogue;
         this.measurements = measurements;
         this.rules = rules;
-        this.outlooks = new Lines<>(records.resolve("memory-outlooks.jsonl"), Outlook.class);
+        this.outlooks = new JsonLines<>(records.resolve("memory-outlooks.jsonl"), Outlook.class);
     }
 
     enum State {

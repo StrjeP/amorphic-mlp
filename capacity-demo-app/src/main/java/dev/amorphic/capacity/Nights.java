@@ -12,6 +12,7 @@ import dev.amorphic.delivery.DeliveryLog;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
 import dev.amorphic.expectation.Expectation;
+import dev.amorphic.records.JsonLines;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -50,7 +51,7 @@ public final class Nights {
     private final Supplier<CatalogueCopy> catalogue;
     private final Store store;
     private final DeliveryLog deliveries;
-    private final Lines<Night> nights;
+    private final JsonLines<Night> nights;
     private final Governor governor;
     private final Programs programs;
     private final Runnable afterwards;
@@ -65,7 +66,7 @@ public final class Nights {
         this.governor = governor;
         this.programs = programs;
         this.afterwards = afterwards;
-        this.nights = new Lines<>(records.resolve("nights.jsonl"), Night.class);
+        this.nights = new JsonLines<>(records.resolve("nights.jsonl"), Night.class);
     }
 
     /**

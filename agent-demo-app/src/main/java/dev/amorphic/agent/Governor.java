@@ -15,6 +15,7 @@ import dev.amorphic.expectation.EvalGate;
 import dev.amorphic.expectation.Expectation;
 import dev.amorphic.planner.Contract;
 import dev.amorphic.planner.Permission;
+import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -112,7 +113,7 @@ public final class Governor {
     private final Built built;
     private final Models models;
     private final List<Together> together;
-    private final Lines<Decision> decisions;
+    private final JsonLines<Decision> decisions;
     private final Clock clock;
 
     public Governor(FileCatalogue published, FileCatalogue workshop, Candidates candidates, Live live, Wants wants,
@@ -125,7 +126,7 @@ public final class Governor {
         this.built = built;
         this.models = models;
         this.together = List.copyOf(together);
-        this.decisions = new Lines<>(records.resolve("decisions.jsonl"), Decision.class);
+        this.decisions = new JsonLines<>(records.resolve("decisions.jsonl"), Decision.class);
         this.clock = clock;
     }
 

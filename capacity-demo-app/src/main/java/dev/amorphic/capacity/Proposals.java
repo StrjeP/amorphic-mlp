@@ -8,6 +8,7 @@ import dev.amorphic.catalogue.Entry;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.delivery.Retention;
 import dev.amorphic.delivery.Storage;
+import dev.amorphic.records.JsonLines;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -45,8 +46,8 @@ final class Proposals {
     private final Standing standing;
     private final Ahead ahead;
     private final FileCatalogue catalogue;
-    private final Lines<Shown> shown;
-    private final Lines<Decision> decisions;
+    private final JsonLines<Shown> shown;
+    private final JsonLines<Decision> decisions;
 
     Proposals(Holdings holdings, Governor governor, Store store, Deletions deletions, Moves moves, Standing standing,
             Ahead ahead, FileCatalogue catalogue, Path records) {
@@ -58,8 +59,8 @@ final class Proposals {
         this.standing = standing;
         this.ahead = ahead;
         this.catalogue = catalogue;
-        this.shown = new Lines<>(records.resolve("proposed.jsonl"), Shown.class);
-        this.decisions = new Lines<>(records.resolve("decisions.jsonl"), Decision.class);
+        this.shown = new JsonLines<>(records.resolve("proposed.jsonl"), Shown.class);
+        this.decisions = new JsonLines<>(records.resolve("decisions.jsonl"), Decision.class);
     }
 
     /** What a proposal covered when it was first made. It may shrink after that, and never grows: see {@link Proposal}. */

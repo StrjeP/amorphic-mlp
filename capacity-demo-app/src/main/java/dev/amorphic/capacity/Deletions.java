@@ -3,6 +3,7 @@ package dev.amorphic.capacity;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.delivery.Retention;
 import dev.amorphic.delivery.Retention.Allows;
+import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -22,14 +23,14 @@ final class Deletions {
     private final Holdings holdings;
     private final Uses uses;
     private final Governor governor;
-    private final Lines<Gone> gone;
+    private final JsonLines<Gone> gone;
 
     Deletions(Store store, Holdings holdings, Uses uses, Governor governor, Path records) {
         this.store = store;
         this.holdings = holdings;
         this.uses = uses;
         this.governor = governor;
-        this.gone = new Lines<>(records.resolve("deleted.jsonl"), Gone.class);
+        this.gone = new JsonLines<>(records.resolve("deleted.jsonl"), Gone.class);
     }
 
     /** What is left of a deleted item: what it was, and what happened to it. */

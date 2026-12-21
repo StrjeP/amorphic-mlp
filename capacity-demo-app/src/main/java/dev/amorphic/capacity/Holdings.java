@@ -5,6 +5,7 @@ import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.Entry;
 import dev.amorphic.delivery.Retention;
 import dev.amorphic.delivery.Retention.Allows;
+import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -24,12 +25,12 @@ final class Holdings {
 
     private final Disk disk;
     private final Supplier<CatalogueCopy> catalogue;
-    private final Lines<Seen> seen;
+    private final JsonLines<Seen> seen;
 
     Holdings(Disk disk, Supplier<CatalogueCopy> catalogue, Path records) {
         this.disk = disk;
         this.catalogue = catalogue;
-        this.seen = new Lines<>(records.resolve("first-seen.jsonl"), Seen.class);
+        this.seen = new JsonLines<>(records.resolve("first-seen.jsonl"), Seen.class);
     }
 
     /** An item whose name doesn't say which night it is for, and the first night it was on the disk. */
