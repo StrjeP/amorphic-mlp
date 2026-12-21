@@ -21,7 +21,7 @@ changes:
       quality: [counted, near-enough]
       milestones:
         - { name: confirmed, before: P3DT6H }
-        - { name: sent, before: P1DT6H }
+        - { name: sent, before: P1DT6H, done: true }
       deadline: { chase: PT12H, give-up: PT18H }
       happy: [deliver]
       unhappy: [tell-owners, hand-to-person]
@@ -35,7 +35,7 @@ changes:
       quality: [counted, near-enough]
       milestones:
         - { name: confirmed, before: P1DT6H }
-        - { name: sent, before: PT6H }
+        - { name: sent, before: PT6H, done: true }
       deadline: { chase: PT12H, give-up: PT18H }
       happy: [deliver]
       unhappy: [tell-owners, hand-to-person]

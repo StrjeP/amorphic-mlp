@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Stream;
+import dev.amorphic.expectation.Work;
 import dev.amorphic.expectation.OpenExpectations;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -93,6 +94,8 @@ class VatTest {
         assertThat(promises.failure()).isNull();
         assertThat(promise().parts().get(0).steps().get(0).says()).isEqualTo("they expect to be done on Friday 5 March");
         assertThat(promise().state()).as("what came wasn't worked from what we sent").isEqualTo("waiting");
+        assertThat(promise().parts().get(0).work().state()).as("the work failed, and there is time to put it right")
+                .isEqualTo(Work.State.FAILED);
         assertThat(promises.vat().published()).isNull();
         assertThat(promises.vat().sentBack()).singleElement().asString()
                 .contains("the purchases are £191.60 where we sent £186.81").doesNotContain(";");
@@ -101,6 +104,17 @@ class VatTest {
 
         promises.mornings("2027-03-09");
         assertThat(promise().state()).isEqualTo("met");
+        assertThat(promises.stories("vat figures")).hasSize(1);
+        assertThat(promises.stories("2027-02")).filteredOn(t -> t.of() != null && t.of().equals("the accountant")).singleElement()
+                .satisfies(t -> {
+                    assertThat(t.days()).extracting(Promises.Then::day, d -> d.work().state()).containsExactly(
+                            org.assertj.core.groups.Tuple.tuple("2027-03-01", Work.State.STARTED),
+                            org.assertj.core.groups.Tuple.tuple("2027-03-02", Work.State.RUNNING),
+                            org.assertj.core.groups.Tuple.tuple("2027-03-05", Work.State.FAILED),
+                            org.assertj.core.groups.Tuple.tuple("2027-03-09", Work.State.SUCCESS));
+                    assertThat(t.days().get(3).work().tries()).isEqualTo(2);
+                });
+        assertThat(promises.stories("a unicorn")).isEmpty();
         assertThat(line("york").toPay()).as("owed: 2838.75 of cards, less 618.00 paid elsewhere").isEqualTo("-144.87");
         assertThat(promises.vat().lines()).filteredOn(l -> l.toPay().startsWith("-")).extracting(Vat.Line::shop)
                 .containsExactly("glasgow", "york");

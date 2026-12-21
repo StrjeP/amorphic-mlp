@@ -216,7 +216,7 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
   - An order can't be turned down, only left; and nothing yet follows up the missing copy with the wholesaler. Slice 4 meets it on the invoice.
   - Checked: act 1's tour prints exactly what it did before; records made by slice 1 open and carry on.
 - **Slice 3, built 21 December 2026.** On Monday the 8th the wholesaler confirms 160 of the 240 for Friday, and 80 for Monday the 22nd. That morning the promise is said to be in danger, four days before it would be late, and a person is offered two ways out: `new-date-BK-017-1` (the shops are promised the 22nd, at no more cost) or `buy-elsewhere-BK-017-1` (Friday stands, and the 80 come from the other wholesaler, for £96.00 more). Either closes the other.
-  - **In danger is not a state.** Nothing has happened yet, so the promise is still waiting. The danger comes from the last word we were given, and travels up to what rests on it. Hearing that part of an order is sent doesn't clear it.
+  - **In danger is not a state** (changed by slice 8, which makes it one). Nothing has happened yet, so the promise is still waiting. The danger comes from the last word we were given, and travels up to what rests on it. Hearing that part of an order is sent doesn't clear it.
   - **What is expected can be revised,** and the record keeps what it was, why, and who agreed. `./pipeline-demo promises <day>` still shows what was promised on that day. What is met or broken can't be revised.
   - **One promise, two orders.** Either choice splits the order. The second says which it was split from, and both serve the same promise, which is kept only once both have come.
   - **Left alone, the promise is broken** at the end of the Friday. Whatever comes, then or later, still goes on the shelves.
@@ -259,3 +259,14 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
   - **The panels are in the order things happen,** which differs from the sketch: the list that didn't come is noticed on Tuesday 9 February, after the order is placed and in danger, so it is panel 4, along with the box that came one short.
   - **Panel 8 orders the popular book once more,** so that there is an open promise for "without the wholesaler" to break.
   - Both tours share `scripts/tour-lib.sh`. Checked: act 1's tour prints exactly what it did before; act 2's was pressed through from the keyboard as well as run straight.
+- **Slice 8, 21 December 2026.** How the expectations progress, which the brief asked for and the slices before showed only in notes. `./pipeline-demo progress` has a line for each promise, and `progress <name>` tells one day by day.
+  - **Two sets of states, which move apart** (*decided by the user: late and in danger are states of the expectation*). The work is new, started, running, complete, and then success or failed (`Work`, in `:expectation`). The expectation is on track, in danger, late, and then met, broken or called off (`Expectation.State`, which gains `IN_DANGER`).
+  - **Both are needed.** On Monday 8 February the order is running and the promise in danger. On Friday 5 March the VAT has failed and the promise is on track, since there is time to do it again. Work can also succeed too late to keep a promise.
+  - **Complete is their word, or the thing arriving. Success is our own check.** So nobody we ask can say that their work succeeded.
+  - **Only what was seen is shown.** Our own steps show every state. A supplier's list goes from started to complete, with a line through running, because nobody told us. That is the hybrid observation: how closely work can be followed depends on who does it.
+  - **Nothing more is stored.** Both are worked out from the events already recorded, for any day asked about. A milestone may say `done: true`, that being told of it means the work is done; both wholesalers' `sent` does.
+  - Our own promises are new until something is asked for them. What others do starts as soon as it is opened, since that is when it is asked for.
+  - A change of the same morning is shown after the danger it answers, so choosing a way out doesn't hide that one was needed.
+  - A run started before this slice carries on. Its orders stay running, where they would say complete, because its catalogue doesn't say that sent means done.
+  - Not done: only the pipeline demo's act 2 shows them. A box with too few books counts as failed until the rest comes.
+  - The tour shows both in panels 3, 4 and 6. Checked: act 1's tour prints exactly what it did before, and act 2's changes only by those three additions.

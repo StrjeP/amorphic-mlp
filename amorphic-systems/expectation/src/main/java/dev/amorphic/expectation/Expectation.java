@@ -76,6 +76,10 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
                 throw new IllegalArgumentException("milestones come one after another: '" + milestones.get(i).name()
                         + "' is not after '" + milestones.get(i - 1).name() + "'");
             }
+            if (milestones.get(i - 1).done()) {
+                throw new IllegalArgumentException("nothing is left to hear once it is done, but '" + milestones.get(i).name()
+                        + "' comes after '" + milestones.get(i - 1).name() + "'");
+            }
         }
         if (deadline == null && evals == null) {
             throw new IllegalArgumentException("an expectation has a deadline: every real expectation has a time"
@@ -183,8 +187,14 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
      * thing is confirmed by Monday. Being told is no more than that. It moves an expectation along, and never meets it.
      *
      * @param before how long before the start
+     * @param done   whether it is their word that the work is done, so that what is left is for us to check it: only the
+     *               last can be
      */
-    public record Milestone(String name, java.time.Duration before) {
+    public record Milestone(String name, java.time.Duration before, boolean done) {
+
+        public Milestone(String name, java.time.Duration before) {
+            this(name, before, false);
+        }
 
         public Milestone {
             if (name == null || name.isBlank()) {
@@ -236,6 +246,11 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
     public enum State {
         /** Nothing yet, and the chase time hasn't come. */
         WAITING,
+        /**
+         * Nothing yet, and by what we have been told it can't be met, while there is still time to do something. Only one
+         * kept open can be ({@link OpenExpectations#told}); {@link #judge} never says so.
+         */
+        IN_DANGER,
         /** Nothing yet, past the chase time (amber). */
         CHASING,
         /** Arrived in time, with the quality pass held. */
@@ -357,8 +372,13 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         if (live != null) {
             o.putObject("live").put("compared", live.compared());
         }
-        milestones.forEach(m -> o.withArray("milestones").addObject().put("name", m.name())
-                .put("before", new After(m.before()).toString()));
+        milestones.forEach(m -> {
+            ObjectNode each = o.withArray("milestones").addObject().put("name", m.name())
+                    .put("before", new After(m.before()).toString());
+            if (m.done()) {
+                each.put("done", true);
+            }
+        });
         mayLeave.forEach(c -> o.withArray(MAY_LEAVE).add(c));
         return o;
     }
@@ -385,7 +405,7 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         Live live = n.has("live") ? new Live(n.path("live").path("compared").asInt()) : null;
         List<Milestone> milestones = new ArrayList<>();
         n.path("milestones").forEach(m -> milestones.add(new Milestone(m.path("name").asText(),
-                java.time.Duration.parse(m.path("before").asText()))));
+                java.time.Duration.parse(m.path("before").asText()), m.path("done").asBoolean())));
         List<String> mayLeave = new ArrayList<>();
         n.path(MAY_LEAVE).forEach(c -> mayLeave.add(c.asText()));
         return new Expectation(quality, deadline, happy, unhappy, match, fallback, evals, live, milestones, mayLeave);

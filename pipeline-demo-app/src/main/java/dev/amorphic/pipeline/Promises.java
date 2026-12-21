@@ -14,6 +14,7 @@ import dev.amorphic.expectation.Expectation;
 import dev.amorphic.expectation.OpenExpectations;
 import dev.amorphic.expectation.OpenExpectations.Opening;
 import dev.amorphic.expectation.OpenExpectations.Standing;
+import dev.amorphic.expectation.Work;
 import dev.amorphic.pipeline.data.DatasetStore;
 import dev.amorphic.pipeline.data.Table;
 import dev.amorphic.records.JsonLines;
@@ -63,6 +64,7 @@ public final class Promises {
     private final Vat vat;
     private final Popularity popularity;
     private final Books books;
+    private final NightlyRuns runs;
     private final Deliveries deliveries;
     private final DeliveryLog log;
     private final DatasetStore store;
@@ -72,7 +74,7 @@ public final class Promises {
     private String failure;
 
     Promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat,
-            Popularity popularity, OpenExpectations open, Books books, Deliveries deliveries, DeliveryLog log,
+            Popularity popularity, OpenExpectations open, Books books, NightlyRuns runs, Deliveries deliveries, DeliveryLog log,
             DatasetStore store, Path env, Path records) {
         this.orders = orders;
         this.vat = vat;
@@ -82,6 +84,7 @@ public final class Promises {
         this.outsiders = outsiders;
         this.list = list;
         this.books = books;
+        this.runs = runs;
         this.deliveries = deliveries;
         this.log = log;
         this.store = store;
@@ -92,8 +95,18 @@ public final class Promises {
     /** One morning: what came, and what was chased or given up. */
     public record Morning(String day, List<String> came, List<String> noticed) {}
 
-    /** An outcome of our own, made every night: how its latest night stands. */
-    public record Ours(String outcome, String what, String night, String state, List<String> reasons) {}
+    /** An outcome of our own, made every night: how its latest night stands, and how far the work of it got. */
+    public record Ours(String outcome, String what, String night, String state, List<String> reasons, Work work) {}
+
+    /** One promise, or one thing it rests on, on each morning that it stood differently from the morning before. */
+    public record Story(String id, String what, String of, String on, List<Then> days) {}
+
+    /**
+     * How it stood on the morning of {@code day}.
+     *
+     * @param said what was said, found or agreed that put it there, or null
+     */
+    public record Then(String day, String state, String said, Work work) {}
 
     /**
      * @param day     the morning looked at, or null before there has been one
@@ -106,6 +119,7 @@ public final class Promises {
     /**
      * One promise that rests on others, or one of the things it rests on.
      *
+     * @param id     its expectation's address
      * @param of     who it is asked of, or null for a promise of our own
      * @param on     the day it is for
      * @param since  since when it has stood as it does
@@ -114,16 +128,17 @@ public final class Promises {
      * @param steps  what we should be told on the way, and what we have been
      * @param danger why it can't be met, by what we have been told, or null
      * @param revised what it was before, each time it was changed: why, and who agreed
+     * @param work   how far the work has got, whoever does it: apart from whether the promise will be kept
      */
-    public record Waited(String what, String of, String on, String state, Instant since, Instant chase, Instant giveUp,
+    public record Waited(String id, String what, String of, String on, String state, Instant since, Instant chase, Instant giveUp,
             List<String> reasons, String found, List<OpenExpectations.Step> steps, String danger,
-            List<OpenExpectations.Revision> revised, List<Waited> parts) {
+            List<OpenExpectations.Revision> revised, List<Waited> parts, Work work) {
 
         static Waited of(Standing s) {
             Opening o = s.opening();
-            return new Waited(o.what(), o.of(), cycle(o).toString(), s.state().name().toLowerCase(Locale.ROOT), s.since(),
+            return new Waited(o.expectation(), o.what(), o.of(), cycle(o).toString(), s.state().name().toLowerCase(Locale.ROOT), s.since(),
                     o.chase(), o.giveUp(), s.reasons(), s.found(), s.steps(), s.danger(), s.revised(),
-                    s.parts().stream().map(Waited::of).toList());
+                    s.parts().stream().map(Waited::of).toList(), s.work());
         }
     }
 
@@ -366,6 +381,73 @@ public final class Promises {
                 mornings.all().stream().filter(m -> m.day().compareTo(asked.toString()) <= 0).toList(), failure);
     }
 
+    /**
+     * Each promise, and each thing one rests on, that {@code named} names, morning by morning: by its number, such as an
+     * order's or a day, or by any words of what it is.
+     */
+    public synchronized List<Story> stories(String named) {
+        String wanted = named.toLowerCase(Locale.ROOT).strip();
+        Map<String, Story> out = new java.util.LinkedHashMap<>();
+        Map<String, Then> latest = new java.util.HashMap<>();
+        for (Morning m : mornings.all()) {
+            for (Standing whole : open.all(lookedAt(LocalDate.parse(m.day())))) {
+                for (Standing s : java.util.stream.Stream.concat(java.util.stream.Stream.of(whole), whole.parts().stream()).toList()) {
+                    Opening o = s.opening();
+                    String cycle = o.expectation().replaceFirst(".*[?]id=", "").toLowerCase(Locale.ROOT);
+                    // As it was named at any time: an order that was split is still the order it was.
+                    if (!out.containsKey(o.expectation()) && !cycle.equals(wanted)
+                            && !o.what().toLowerCase(Locale.ROOT).contains(wanted)) {
+                        continue;
+                    }
+                    List<Then> days = new ArrayList<>(out.containsKey(o.expectation()) ? out.get(o.expectation()).days() : List.of());
+                    Instant now = lookedAt(LocalDate.parse(m.day()));
+                    // A way out chosen the same morning leaves it on track by the end of it: both are part of the story.
+                    if (s.state() != Expectation.State.IN_DANGER) {
+                        inDanger(s, now).ifPresent(why -> days.add(new Then(m.day(), word(Expectation.State.IN_DANGER), why, s.work())));
+                    }
+                    Then then = new Then(m.day(), word(s.state()), said(s, now), s.work());
+                    Then was = latest.put(o.expectation(), then);
+                    boolean answered = !days.isEmpty() && days.get(days.size() - 1).day().equals(m.day());
+                    if (was == null || answered || !was.state().equals(then.state()) || !was.work().equals(then.work())) {
+                        days.add(then);
+                    }
+                    out.put(o.expectation(), new Story(o.expectation(), o.what(), o.of(), cycle(o).toString(), days));
+                }
+            }
+        }
+        return List.copyOf(out.values());
+    }
+
+    private static String word(Expectation.State state) {
+        return state.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** Why it, or something it rests on, was found to be in danger on the morning of {@code now}; empty if it wasn't. */
+    private Optional<String> inDanger(Standing s, Instant now) {
+        List<String> about = java.util.stream.Stream.concat(java.util.stream.Stream.of(s), s.parts().stream())
+                .map(x -> x.opening().expectation()).toList();
+        return open.events().stream().filter(e -> e.happened().equals(OpenExpectations.IN_DANGER) && e.at().equals(now)
+                && about.contains(e.expectation())).map(OpenExpectations.Event::why).findFirst();
+    }
+
+    /** What put it where it is: why it is in danger or called off, how it was changed that morning, or what was last heard. */
+    private static String said(Standing s, Instant now) {
+        if (s.danger() != null) {
+            return s.danger();
+        }
+        if (s.state() == Expectation.State.CALLED_OFF) {
+            return s.parts().isEmpty() ? s.reasons().get(0) : null;
+        }
+        Optional<OpenExpectations.Revision> changed = s.revised().stream().filter(r -> r.at().equals(now)).reduce((a, b) -> b);
+        if (changed.isPresent()) {
+            Opening o = s.opening();
+            return "now " + (changed.get().start().equals(o.start()) ? o.what() : "for " + DAY.format(cycle(o)))
+                    + ": agreed by " + changed.get().by();
+        }
+        List<Work.Reached> reached = s.work().reached();
+        return reached.get(reached.size() - 1).why();
+    }
+
     /** What the governor proposes to buy, as of the latest morning. */
     public synchronized List<Governance.Proposal> proposals() {
         return orders.proposals(last().orElse(null));
@@ -442,10 +524,29 @@ public final class Promises {
 
     private Ours ours(String what, Address outcome, Expectation expected, Address location, String night, Instant now) {
         if (expected == null || location == null) {
-            return new Ours(outcome == null ? null : outcome.toString(), what, night, "not known", List.of("nothing says what is expected"));
+            return new Ours(outcome == null ? null : outcome.toString(), what, night, "not known", List.of("nothing says what is expected"),
+                    Work.promised(Deliveries.cycleStart(night)));
         }
-        Expectation.Verdict v = expected.judge(Deliveries.cycleStart(night), Deliveries.ZONE,
-                log.of(location, Delivery.LIVE, night).map(d -> new Expectation.Arrival(d.at(), d.quality())).orElse(null), now);
-        return new Ours(outcome.toString(), what, night, v.state().name().toLowerCase(Locale.ROOT), v.reasons());
+        Instant start = Deliveries.cycleStart(night);
+        Optional<Delivery> came = log.of(location, Delivery.LIVE, night).filter(d -> !d.at().isAfter(now));
+        Expectation.Verdict v = expected.judge(start, Deliveries.ZONE,
+                came.map(d -> new Expectation.Arrival(d.at(), d.quality())).orElse(null), now);
+        // Ours, so every state of it is seen: a run that stopped says where.
+        Work work = Work.promised(start);
+        Optional<String> stopped = location.equals(Books.LOCATION)
+                ? books.nights().stream().filter(n -> n.night().equals(night)).reduce((a, b) -> b).map(n -> said(n.failure()))
+                : runs.runs().stream().filter(r -> r.night().equals(night) && !Delivery.SHADOW.equals(r.environment()))
+                        .reduce((a, b) -> b).map(r -> said(r.failure()));
+        if (came.isPresent()) {
+            work = work.asked(start).told(start, null, false).checked(came.get().at(),
+                    expected.failures(came.get().quality()).isEmpty(), null);
+        } else if (stopped.isPresent()) {
+            work = work.asked(start).told(start, null, false).stopped(start, stopped.get());
+        }
+        return new Ours(outcome.toString(), what, night, v.state().name().toLowerCase(Locale.ROOT), v.reasons(), work);
+    }
+
+    private static String said(String failure) {
+        return failure == null ? "it wasn't delivered" : failure;
     }
 }

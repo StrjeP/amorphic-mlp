@@ -1207,7 +1207,9 @@ Resting on other people:
 
 The night's report went out as usual, and Quillmark's books are as they were on 1 February, which `./demo shelves` and
 `./demo book-list` both say. Run the nights of the 9th and the 10th, and the list comes in Thursday's post.
-`./demo promises 2027-02-09` looks back at how things stood.
+`./demo promises 2027-02-09` looks back at how things stood. `./demo progress` shows how far each piece of work has got
+(new, started, running, complete, then success or failed) beside where its promise stands, and `./demo progress BK-017-1`
+tells one day by day.
 
 The suppliers are played by a program of their own (`pipeline-demo-outsiders`), which sees only what is posted to them,
 in `.run/records/post/`. What each will send, and when, is in `outsiders/`.

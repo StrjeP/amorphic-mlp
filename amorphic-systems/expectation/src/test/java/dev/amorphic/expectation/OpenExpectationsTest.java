@@ -213,7 +213,7 @@ class OpenExpectationsTest {
 
         assertThat(bigCake("03T16:00").danger()).isNull();
         assertThat(bigCake("03T18:00").danger()).isEqualTo("one tier of the two by Saturday");
-        assertThat(bigCake("03T18:00").state()).as("nothing has happened yet").isEqualTo(State.WAITING);
+        assertThat(bigCake("03T18:00").state()).isEqualTo(State.IN_DANGER);
         assertThat(party("03T18:00").danger()).as("and trouble travels up").isEqualTo("one tier of the two by Saturday");
         assertThat(open.look(at("03T18:00"))).singleElement()
                 .satisfies(e -> assertThat(e.happened()).isEqualTo(OpenExpectations.IN_DANGER));
@@ -318,5 +318,102 @@ class OpenExpectationsTest {
         assertThat(party.state()).isEqualTo(State.CALLED_OFF);
         assertThat(party.since()).isEqualTo(at("04T11:00"));
         assertThat(party.actions()).isEmpty();
+    }
+
+    static final JsonNode SAYS_BAKED = json("""
+            { "quality": ["iced"], "deadline": { "chase": "PT9H", "give-up": "PT12H" },
+              "milestones": [{ "name": "agreed", "before": "P2D" }, { "name": "baked", "before": "PT12H", "done": true }] }""");
+
+    void orderACakeWhoseBakerSaysWhenItIsDone() {
+        open.open(new Opening(BIG_CAKE, CAKE.toString(), "the baker", "the big cake", at("06T00:00"), "UTC", SAYS_BAKED, null),
+                at("03T09:00"));
+    }
+
+    static List<Work.State> seen(Standing s) {
+        return s.work().reached().stream().map(Work.Reached::state).toList();
+    }
+
+    @Test
+    void theWorkIsFollowedApartFromThePromise() {
+        orderACakeWhoseBakerSaysWhenItIsDone();
+        assertThat(bigCake("03T10:00").work().state()).as("asked").isEqualTo(Work.State.STARTED);
+
+        open.told(BIG_CAKE, at("03T17:00"), "agreed", "note-1", "one tier on Saturday", "one tier of the two");
+        assertThat(bigCake("03T18:00").work().state()).as("in hand").isEqualTo(Work.State.RUNNING);
+        assertThat(bigCake("03T18:00").state()).as("and not all of it in time").isEqualTo(State.IN_DANGER);
+        assertThat(bigCake("03T18:00").since()).isEqualTo(at("03T17:00"));
+
+        open.told(BIG_CAKE, at("05T09:00"), "baked", "note-2", "two tiers after all");
+        assertThat(bigCake("05T10:00").work().state()).as("done, by their word").isEqualTo(Work.State.COMPLETE);
+        assertThat(bigCake("05T10:00").state()).as("which meets nothing").isEqualTo(State.WAITING);
+
+        open.arrived(BIG_CAKE, at("06T08:00"), "cake", iced(true), "two tiers");
+        assertThat(bigCake("06T09:00").work().state()).isEqualTo(Work.State.SUCCESS);
+        assertThat(bigCake("06T09:00").state()).isEqualTo(State.MET);
+        assertThat(seen(bigCake("06T09:00"))).containsExactly(Work.State.NEW, Work.State.STARTED, Work.State.RUNNING,
+                Work.State.COMPLETE, Work.State.SUCCESS);
+        assertThat(bigCake("03T18:00").work().state()).as("and what was true then still is").isEqualTo(Work.State.RUNNING);
+    }
+
+    @Test
+    void doneWithADoubtIsOnlySomeOfItDone() {
+        orderACakeWhoseBakerSaysWhenItIsDone();
+        open.told(BIG_CAKE, at("05T09:00"), "baked", "note-1", "one tier", "one tier of the two");
+        assertThat(bigCake("05T10:00").work().state()).isEqualTo(Work.State.RUNNING);
+    }
+
+    @Test
+    void workCanFailWhileThereIsTimeToDoItAgain() {
+        open.arrived(THE_CAKE, at("04T10:00"), "cake-1", iced(false), "it has no icing");
+        assertThat(cake("04T11:00").work().state()).isEqualTo(Work.State.FAILED);
+        assertThat(cake("04T11:00").work().reached().get(3).why()).isEqualTo("it has no icing");
+        assertThat(cake("04T11:00").state()).as("the promise can still be kept").isEqualTo(State.WAITING);
+        assertThat(party("04T11:00").work().state()).as("and the party's work isn't right yet").isEqualTo(Work.State.FAILED);
+
+        open.arrived(THE_CAKE, at("05T10:00"), "cake-2", iced(true), null);
+        assertThat(cake("05T11:00").work().state()).isEqualTo(Work.State.SUCCESS);
+        assertThat(cake("05T11:00").work().tries()).isEqualTo(2);
+    }
+
+    @Test
+    void workCanSucceedTooLateToKeepThePromise() {
+        open.arrived(THE_CAKE, at("06T15:00"), "cake-1", iced(true), null);
+        assertThat(cake("06T16:00").work().state()).isEqualTo(Work.State.SUCCESS);
+        assertThat(cake("06T16:00").state()).isEqualTo(State.BREACHED);
+    }
+
+    @Test
+    void onlyWhatWasSeenIsShown() {
+        open.arrived(THE_CAKE, at("05T10:00"), "cake", iced(true), null);
+        assertThat(seen(cake("05T11:00"))).as("nobody told us they had it in hand").containsExactly(Work.State.NEW,
+                Work.State.STARTED, Work.State.COMPLETE, Work.State.SUCCESS);
+        assertThat(party("05T11:00").work().state()).as("as far as the one furthest behind").isEqualTo(Work.State.STARTED);
+    }
+
+    @Test
+    void whatIsOursIsNewUntilSomethingIsAskedForIt() {
+        String tea = OpenExpectations.id(Address.parse("pkg:outcome/tea@1.0"), SATURDAY);
+        open.open(opening(Address.parse("pkg:outcome/tea@1.0"), null, "tea", PLAIN, null), at("03T09:00"));
+        assertThat(open.standing(tea, at("04T09:00")).orElseThrow().work().state()).isEqualTo(Work.State.NEW);
+        open.open(opening(Address.parse("pkg:outcome/milk@1.0"), "Ash", "the milk", PLAIN, tea), at("04T10:00"));
+        assertThat(open.standing(tea, at("04T11:00")).orElseThrow().work().state()).isEqualTo(Work.State.STARTED);
+    }
+
+    @Test
+    void workWeCanSeeInsideCanStopHalfWay() {
+        Work w = Work.promised(at("03T09:00")).asked(at("03T09:00")).told(at("03T10:00"), null, false)
+                .stopped(at("03T11:00"), "the oven went out");
+        assertThat(w.state()).isEqualTo(Work.State.FAILED);
+        assertThat(w.reached()).extracting(Work.Reached::state).doesNotContain(Work.State.COMPLETE);
+        assertThat(w.told(at("03T12:00"), "baking again", false).tries()).isEqualTo(2);
+    }
+
+    @Test
+    void onlyTheLastMilestoneCanSayItIsDone() {
+        assertThat(Expectation.read(SAYS_BAKED).json().path("milestones")).isEqualTo(SAYS_BAKED.path("milestones"));
+        assertThatThrownBy(() -> Expectation.read(json("""
+                { "deadline": { "chase": "PT9H", "give-up": "PT12H" },
+                  "milestones": [{ "name": "agreed", "before": "P2D", "done": true }, { "name": "baked", "before": "PT12H" }] }""")))
+                .hasMessageContaining("nothing is left to hear");
     }
 }

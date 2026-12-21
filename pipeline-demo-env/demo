@@ -527,7 +527,7 @@ cmd_promises() {
   echo "Resting on other people:"
   jq -r "$DAYS"'
     def state: if .state == "met" then "came \(.since | moment)" + (if .found then ": \(.found)" else "" end)
-      elif .state == "waiting" then "waiting, due \(.on | day)"
+      elif .state == "waiting" or .state == "in_danger" then "waiting, due \(.on | day)"
       elif .state == "chasing" then "late: due \(.on | day), chased \(.chase | moment), needed by \(.giveUp | moment)"
       elif .state == "called_off" then "called off \(.since | day), since \(.reasons[0])"
       else "given up \(.giveUp | moment)" end
@@ -557,6 +557,38 @@ cmd_promises() {
   echo "Until a new list comes, the last one is used:"
   jq -r "$DAYS"'.lists[] | "  \(.supplier)'"'"'s books are as of " + (if .asOf then (.asOf | day) else "the start: no list has come" end)' <<<"$books"
   jq -r '.failure // empty' <<<"$out" | while read -r f; do echo; echo "The last morning stopped: $f"; done
+}
+# How far each piece of promised work has got, beside whether the promise will be kept; or one promise, day by day.
+cmd_progress() {
+  need jq
+  need python3
+  local out asked="${*:-}"
+  app_up || cmd_up
+  if [[ -z "$asked" || "$asked" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+    out="$(curl -sS "$APP_URL/promises${asked:+?day=$asked}")" || die "the app didn't answer"
+    if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
+      die "$(jq -r '.error' <<<"$out")"
+    fi
+    if jq -e '.day == null' <<<"$out" >/dev/null; then
+      echo "Nothing is waited for from anyone yet."
+      echo "Start with ${DEMO_NAME:-./demo} books, then run a night: ${DEMO_NAME:-./demo} night 2027-02-01"
+      return
+    fi
+    say "How far each has got, on the morning of $(jq -r "$DAYS"'.day | day' <<<"$out")"
+    python3 "$ENV_DIR/scripts/progress.py" <<<"$out"
+    echo
+    echo "● a state we saw   ─ one passed that nobody told us of   ✗ failed"
+    echo "Complete is their word, or the thing itself arriving. Success is our own check."
+    echo "One of them, day by day: ${DEMO_NAME:-./demo} progress <name>"
+    return
+  fi
+  out="$(curl -sS -G --data-urlencode "named=$asked" "$APP_URL/promises/stories")" || die "the app didn't answer"
+  if jq -e 'type == "object" and has("error")' <<<"$out" >/dev/null; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  jq -e 'length > 0' <<<"$out" >/dev/null || die "nothing promised is called '$asked': ${DEMO_NAME:-./demo} progress lists what is"
+  say "Day by day, each morning that something had changed"
+  python3 "$ENV_DIR/scripts/progress.py" --story <<<"$out"
 }
 # The books there are, as the suppliers' lists leave them.
 cmd_book_list() {
@@ -962,6 +994,9 @@ Usage: ${DEMO_NAME:-./demo} <command>
   touches <name>  what rests on a book, a person or a promise now, and what is proposed about it
   without <name>  which promises would break if it went away now (without the wholesaler)
   promises [day]  what we have promised, what each promise waits for, and who has it
+  progress [day]  how far each piece of work has got (new, started, running, complete, then success or failed),
+                  beside whether the promise will be kept
+  progress <name>  one promise, day by day (progress BK-017-1)
   mornings <day>  lets the mornings go on to that day, once the shops' files have ended (after 2027-02-28)
   vat           the month's VAT figures: our totals, and what the accountant made of them
   popularity [agree]  a site asks for each month's popular books: what may leave, how it is made from what is
@@ -1004,6 +1039,7 @@ case "$cmd" in
   books) cmd_books ;;
   shelves) cmd_shelves "$@" ;;
   promises) cmd_promises "$@" ;;
+  progress) cmd_progress "$@" ;;
   mornings) cmd_mornings "$@" ;;
   touches|without) cmd_present "$cmd" "$@" ;;
   vat) cmd_vat ;;

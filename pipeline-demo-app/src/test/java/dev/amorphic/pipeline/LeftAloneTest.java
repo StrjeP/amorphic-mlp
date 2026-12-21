@@ -64,7 +64,7 @@ class LeftAloneTest {
         nights(8, 11);
 
         assertThat(promises.view(null).day()).isEqualTo("2027-02-12");
-        assertThat(promise(null).state()).as("too few came, and Friday isn't over").isEqualTo("waiting");
+        assertThat(promise(null).state()).as("too few came, and Friday isn't over").isEqualTo("in_danger");
         assertThat(promises.proposals()).as("once the books are here it is too late to choose").isEmpty();
         nights(12, 12);
         assertThat(promise(null).state()).isEqualTo("breached");

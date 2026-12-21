@@ -134,6 +134,12 @@ class RunController {
         return promises.view(day);
     }
 
+    /** Every promise that {@code named} names, on each morning it stood differently: how it got to where it is. */
+    @GetMapping("/promises/stories")
+    List<Promises.Story> stories(@RequestParam String named) {
+        return promises.stories(named);
+    }
+
     /** Has the mornings up to {@code until} with no night's work before them, once the shops' files have ended (slice 4). */
     @PostMapping("/mornings")
     Promises.View mornings(@RequestParam String until) {

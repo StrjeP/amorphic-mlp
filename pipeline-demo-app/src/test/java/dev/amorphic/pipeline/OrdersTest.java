@@ -2,6 +2,7 @@ package dev.amorphic.pipeline;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.amorphic.expectation.Work;
 import dev.amorphic.approval.Decisions;
 import dev.amorphic.approval.FileDecisions;
 import dev.amorphic.catalogue.FileCatalogue;
@@ -145,7 +146,10 @@ class OrdersTest {
         assertThat(order("2027-02-07").steps().get(0).told()).as("nobody confirms on a Sunday").isNull();
         assertThat(order(null).steps().get(0).says())
                 .isEqualTo("160 copies, here on Friday 12 February, and 80 on Monday 22 February");
-        assertThat(promise(null).state()).as("nothing is late").isEqualTo("waiting");
+        assertThat(promise(null).state()).as("nothing is late").isEqualTo("in_danger");
+        assertThat(order("2027-02-07").work().state()).as("posted").isEqualTo(Work.State.STARTED);
+        assertThat(order(null).work().state()).as("and in hand, by their word").isEqualTo(Work.State.RUNNING);
+        assertThat(promises.view("2027-02-07").ours()).allSatisfy(o -> assertThat(o.work().state()).isEqualTo(Work.State.SUCCESS));
         assertThat(promise(null).danger()).isEqualTo("the wholesaler can send 160 of the 240 by Friday 12 February, and the"
                 + " other 80 on Monday 22 February");
         List<Promises.Morning> mornings = promises.view(null).mornings();
@@ -162,6 +166,10 @@ class OrdersTest {
     void boughtElsewhereOnePromiseIsTwoOrdersAndTheRecordShowsBothCameFromIt() throws IOException {
         assertThat(promises.approve("buy-elsewhere-BK-017-1", "sam").refused()).isNull();
 
+        assertThat(promises.stories("BK-017-1")).singleElement().satisfies(t -> {
+            assertThat(t.days()).extracting(d -> d.day() + " " + d.state()).endsWith("2027-02-08 in_danger", "2027-02-08 waiting");
+            assertThat(t.days().get(t.days().size() - 1).said()).startsWith("now Order BK-017-1, 160 copies").endsWith("agreed by sam");
+        });
         assertThat(promise(null).danger()).isNull();
         assertThat(promise(null).on()).as("Friday stands").isEqualTo("2027-02-12");
         assertThat(promise(null).parts()).extracting(Promises.Waited::what).containsExactly(
@@ -190,7 +198,7 @@ class OrdersTest {
         Orders again = new Orders(published, outsiders, shelves, list,
                 new dev.amorphic.approval.Approvals(decisions, Clock.systemUTC(), null), decisions, open, log, store, env);
         Vat vat = new Vat(published, outsiders, again, list, open, log, store, env);
-        return new Promises(published, outsiders, list, again, vat, popularity, open, books, deliveries, log, store, env, records);
+        return new Promises(published, outsiders, list, again, vat, popularity, open, books, runs, deliveries, log, store, env, records);
     }
 
     @Test
