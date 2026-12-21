@@ -199,6 +199,72 @@ class OpenExpectationsTest {
                 .hasMessageContaining("isn't a milestone");
     }
 
+    /** The baker agrees to one tier for Saturday, and the other on Monday, when two were ordered. */
+    void theBakerCanDoHalf() {
+        open.open(new Opening(BIG_CAKE, CAKE.toString(), "the baker", "two tiers", at("06T00:00"), "UTC", WITH_WORD, THE_PARTY),
+                at("03T09:00"));
+        open.told(BIG_CAKE, at("03T17:00"), "agreed", "note-1", "one tier on Saturday, one on Monday",
+                "one tier of the two by Saturday");
+    }
+
+    @Test
+    void whatWeAreToldCanPutItInDangerWhileThereIsStillTime() {
+        theBakerCanDoHalf();
+
+        assertThat(bigCake("03T16:00").danger()).isNull();
+        assertThat(bigCake("03T18:00").danger()).isEqualTo("one tier of the two by Saturday");
+        assertThat(bigCake("03T18:00").state()).as("nothing has happened yet").isEqualTo(State.WAITING);
+        assertThat(party("03T18:00").danger()).as("and trouble travels up").isEqualTo("one tier of the two by Saturday");
+        assertThat(open.look(at("03T18:00"))).singleElement()
+                .satisfies(e -> assertThat(e.happened()).isEqualTo(OpenExpectations.IN_DANGER));
+        assertThat(open.look(at("03T19:00"))).as("said once").isEmpty();
+
+        open.told(BIG_CAKE, at("03T20:00"), "agreed", "note-2", "two tiers after all");
+        assertThat(bigCake("03T21:00").danger()).as("the latest word stands").isNull();
+    }
+
+    @Test
+    void splitItIsTwoThatServeTheSamePartyAndTheRecordShowsHow() {
+        theBakerCanDoHalf();
+        Opening half = open.standing(BIG_CAKE, at("03T18:00")).orElseThrow().opening().changed("one tier", at("06T00:00"));
+        assertThat(open.revise(half, at("03T18:00"), "the baker can do one", "Sam")).isTrue();
+        assertThat(open.revise(half, at("03T18:00"), "the baker can do one", "Sam")).as("once").isFalse();
+        String rest = "pkg:expectation/cake?id=rest";
+        open.open(new Opening(rest, CAKE.toString(), "another baker", "the other tier", at("06T00:00"), "UTC", WITH_WORD,
+                THE_PARTY, BIG_CAKE), at("03T18:00"));
+
+        assertThat(bigCake("03T18:00").danger()).isNull();
+        assertThat(bigCake("03T18:00").revised()).containsExactly(new OpenExpectations.Revision(at("03T18:00"), "Sam",
+                "the baker can do one", "two tiers", at("06T00:00")));
+        assertThat(bigCake("03T17:30").opening().what()).as("what was expected then").isEqualTo("two tiers");
+        assertThat(open.standing(rest, at("04T09:00")).orElseThrow().opening().from()).isEqualTo(BIG_CAKE);
+
+        open.arrived(THE_CAKE, at("05T10:00"), "small", iced(true), null);
+        open.arrived(THE_MUSIC, at("05T10:00"), "records", Quality.NONE, null);
+        open.told(rest, at("05T10:00"), "baked", "note-3", "one tier");
+        open.arrived(BIG_CAKE, at("06T08:00"), "tier-1", iced(true), null);
+        assertThat(party("06T08:30").state()).as("half a cake isn't the cake").isEqualTo(State.WAITING);
+        open.arrived(rest, at("06T08:30"), "tier-2", iced(true), null);
+        assertThat(party("06T08:30").state()).isEqualTo(State.MET);
+        assertThat(new OpenExpectations(dir.resolve("open.jsonl")).all(at("06T08:30"))).isEqualTo(open.all(at("06T08:30")));
+    }
+
+    @Test
+    void aNewDateMovesItsMilestonesAndWhatIsOverIsNotRevised() {
+        orderTheBigCake();
+        assertThat(open.look(at("04T06:00"))).hasSize(1);
+        Opening later = bigCake("04T06:00").opening().changed("the big cake", at("13T00:00"));
+        open.revise(later, at("04T07:00"), "the party has moved", "Sam");
+
+        assertThat(bigCake("04T08:00").state()).isEqualTo(State.WAITING);
+        assertThat(bigCake("04T08:00").steps().get(0).by()).isEqualTo(at("11T00:00"));
+        assertThat(open.look(at("11T00:00"))).filteredOn(e -> e.expectation().equals(BIG_CAKE)).as("chased again")
+                .extracting(Event::step).containsExactly("agreed");
+        assertThat(bigCake("13T12:00").state()).isEqualTo(State.BREACHED);
+        assertThatThrownBy(() -> open.revise(later.changed("the big cake", at("20T00:00")), at("13T13:00"), "again", "Sam"))
+                .hasMessageContaining("is over");
+    }
+
     @Test
     void milestonesReadBackAsWrittenAndComeInOrder() {
         assertThat(Expectation.read(WITH_WORD).json().path("milestones")).isEqualTo(WITH_WORD.path("milestones"));

@@ -1216,22 +1216,54 @@ money, so a person decides:
 ./demo nights 2027-02-02 2027-02-05
 ./demo propose
 ./demo approve order-BK-017-1
-./demo nights 2027-02-06 2027-02-11
+./demo nights 2027-02-06 2027-02-07
 ./demo promises
 ```
 
 The shops are promised it for Friday 12 February, and the other dates are worked back from that: confirmed by Monday, sent
-by Wednesday. On the Wednesday, `./demo promises 2027-02-10` shows what we have only been told:
-
-```text
-  Enough of The Long Letter in every shop, for Friday 12 February: waiting for the wholesaler
-    Order BK-017-1, 240 copies of The Long Letter: waiting, due Friday 12 February
-      told it is confirmed, Monday 8 February: 240 copies, here on Friday 12 February
-      told it is sent, Wednesday 10 February: 240 copies, and an invoice for £1149.60
-```
-
-On Friday the books come and we count them: 239, where the wholesaler said 240. The count is what keeps the promise, and
-what `./demo shelves` adds from that day on. Stop the app at any point on the way and start it again: the order is still
+by Wednesday. What the wholesaler tells us is kept as its word. Only our own count of the books keeps the promise, and is
+what `./demo shelves` adds. Stop the app at any point on the way and start it again: the order is still
 followed, and the wholesaler is not asked twice.
 
 When to order, and how much, is in `wholesaler.yaml`.
+
+## Act 2, slice 3: in danger before it is late
+
+On Monday the wholesaler's word comes, and it can't do all of it. Nothing is late, but Friday can't be kept:
+
+```text
+  Enough of The Long Letter in every shop, for Friday 12 February: waiting for the wholesaler
+    In danger: the wholesaler can send 160 of the 240 by Friday 12 February, and the other 80 on Monday 22 February
+```
+
+`./demo propose` offers two ways out, and approving either closes the other:
+
+| Way out | What it does |
+|---|---|
+| `./demo approve new-date-BK-017-1` | Promises the shops Monday 22 February instead. It costs no more |
+| `./demo approve buy-elsewhere-BK-017-1` | Keeps Friday, by buying the other 80 from the other wholesaler for £96.00 more |
+
+Say you buy elsewhere. One promise is now two orders, and the record shows both came from it:
+
+```bash
+./demo approve buy-elsewhere-BK-017-1
+./demo promises
+./demo nights 2027-02-08 2027-02-11
+./demo promises
+```
+
+```text
+  Enough of The Long Letter in every shop, for Friday 12 February: waiting for the wholesaler and the other wholesaler
+    Order BK-017-1, 160 copies of The Long Letter: waiting, due Friday 12 February
+      was 240 copies, until you agreed to change it on Monday 8 February
+      told it is confirmed, Monday 8 February: 160 copies, here on Friday 12 February, and 80 on Monday 22 February
+      to hear that it is sent by Wednesday 10 February 18:00
+    Order BK-017-2, 80 copies of The Long Letter: waiting, due Friday 12 February
+```
+
+By Friday both have come, and the promise is kept: 80 counted from one, and 159 from the other, which said 160.
+
+A new date is a change to the promise itself, so follow that run to the night of 21 February. `./demo promises 2027-02-07`
+still shows what was promised that day. Choose neither, and the promise is broken at the end of Friday.
+
+A run started before this slice needs `./demo books` once more before it can buy elsewhere.

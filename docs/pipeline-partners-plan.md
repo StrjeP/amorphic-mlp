@@ -79,9 +79,9 @@ A popular book is running low. The governor proposes a purchase order, and a per
 
 Each night's run is over in seconds. The promise isn't. Restart the app halfway and it is still there, and the wholesaler is not asked twice.
 
-### Panel 4 · Forty of sixty
+### Panel 4 · 160 of 240
 
-It is Monday. The wholesaler confirms forty now, and twenty in two weeks. Nothing is late yet, but Friday can no longer be kept, and the system says so today. It offers the choices: give the shops a new date, or buy the twenty elsewhere, at a higher price. A person picks the second. **One promise becomes two orders, and the record shows both came from it.** The forty arrive, and a count finds thirty-nine. The invoice says forty.
+It is Monday. The wholesaler confirms 160 now, and 80 in two weeks. Nothing is late yet, but Friday can no longer be kept, and the system says so today. It offers the choices: give the shops a new date, or buy the 80 elsewhere, at a higher price. A person picks the second. **One promise becomes two orders, and the record shows both came from it.** The 160 arrive, and a count finds 159. The invoice says 160.
 
 ### Panel 5 · Withdrawn while on order
 
@@ -93,7 +93,7 @@ A supplier withdraws a book. It is on the shelves in four shops, in one open ord
 
 February is over. The VAT return needs the month's sales, which we have from act 1's pipeline, and the month's purchases, which we have from panel 4. Both go out. What comes back is something we couldn't have made: printed books carry no VAT, greetings cards do, and what the shops paid on their own purchases comes off. Some shops are owed money.
 
-We can't check the accountant's judgement. We can check what it was worked from. For one shop, the purchases don't match what we sent: the accountant used the wholesaler's invoice, forty, and we counted thirty-nine. It goes back with that one line, and comes back right. **The figure is then published with two names on it: ours for the totals, the accountant's for the VAT.**
+We can't check the accountant's judgement. We can check what it was worked from. For one shop, the purchases don't match what we sent: the accountant used the wholesaler's invoice, 160, and we counted 159. It goes back with that one line, and comes back right. **The figure is then published with two names on it: ours for the totals, the accountant's for the VAT.**
 
 A person sends the return. The demo never files or pays anything.
 
@@ -207,11 +207,20 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
   - **The people outside are a program of their own** (`pipeline-demo-outsiders`), run once a morning. What they will do is in `pipeline-demo-env/outsiders/`, which the app never reads. It and the app share only the post (`.run/records/post/`).
   - Suppliers' lists start with the week of the first night whose files say which book was sold. They run to 1 March: after that nobody has written any, so a later slice that goes on must add them.
   - Checked: act 1's tour prints exactly what it did before; records made by slice 0 open and carry on; the promises read the same after a restart.
-- **Slice 2, built 21 December 2026.** After the night of Friday 5 February, four shops hold less of *The Long Letter* than they want, and the governor proposes `order-BK-017-1`: 240 copies, £1149.60, promised to the shops for Friday the 12th. A person approves it with `./pipeline-demo approve`. The wholesaler says it is confirmed on Monday and sent on Wednesday, and the books come on Friday. We count 239, where they said 240. The count goes on the shelves; their word is kept as they gave it.
+- **Slice 2, built 21 December 2026.** After the night of Friday 5 February, four shops hold less of *The Long Letter* than they want, and the governor proposes `order-BK-017-1`: 240 copies, £1149.60, promised to the shops for Friday the 12th. A person approves it with `./pipeline-demo approve`. The wholesaler says it is confirmed on Monday and sent on Wednesday, and the books come on Friday. We count 239, where they said 240 (since slice 3, 159 where they said 160). The count goes on the shelves; their word is kept as they gave it.
   - **Dates are worked back from the promise.** An expectation may have `milestones`: what we should be told on the way, and how long before the day. Hearing nothing by then is noticed and chased, so trouble is heard of before it is late. The wholesaler is never late in this slice, so only the framework's tests show that.
   - **Told is kept apart from known.** `OpenExpectations.told` moves an expectation along its milestones and never meets it. Only our own count does.
   - **Asked only once.** The decision that approves an order holds the whole of it, and is written down before anything is sent. What follows is done from that record, under the order's own number, so it can be done again safely. Checked by killing the app halfway.
   - **When to order is in `wholesaler.yaml`,** for a person to change: once three shops are low, 40 copies for each shop, for the first Friday that leaves the wholesaler five days. A delivery up to 2 in 100 short still keeps the promise. A title a supplier has withdrawn isn't ordered, nor one already on its way.
-  - **240 copies, not the sketch's sixty.** Sixty would have sold out before a second order could arrive. 240 lasts until the end of February. So panel 4's "forty of sixty" needs new numbers in slice 3, such as 160 now and 80 in two weeks, and panel 6's invoice says 240 against our 239.
+  - **240 copies, not the sketch's sixty.** Sixty would have sold out before a second order could arrive. 240 lasts until the end of February. So panel 4 became 160 now and 80 in two weeks (slice 3).
   - An order can't be turned down, only left; and nothing yet follows up the missing copy with the wholesaler. Slice 4 meets it on the invoice.
   - Checked: act 1's tour prints exactly what it did before; records made by slice 1 open and carry on.
+- **Slice 3, built 21 December 2026.** On Monday the 8th the wholesaler confirms 160 of the 240 for Friday, and 80 for Monday the 22nd. That morning the promise is said to be in danger, four days before it would be late, and a person is offered two ways out: `new-date-BK-017-1` (the shops are promised the 22nd, at no more cost) or `buy-elsewhere-BK-017-1` (Friday stands, and the 80 come from the other wholesaler, for £96.00 more). Either closes the other.
+  - **In danger is not a state.** Nothing has happened yet, so the promise is still waiting. The danger comes from the last word we were given, and travels up to what rests on it. Hearing that part of an order is sent doesn't clear it.
+  - **What is expected can be revised,** and the record keeps what it was, why, and who agreed. `./pipeline-demo promises <day>` still shows what was promised on that day. What is met or broken can't be revised.
+  - **One promise, two orders.** Either choice splits the order. The second says which it was split from, and both serve the same promise, which is kept only once both have come.
+  - **Left alone, the promise is broken** at the end of the Friday. Whatever comes, then or later, still goes on the shelves.
+  - Buying elsewhere needs three days, so from Wednesday only the new date is offered. The other wholesaler takes 25 percent off the cover price, where the first takes 40. Both are in `wholesaler.yaml`.
+  - The first 160 fill the order shop by shop, so four shops have theirs and York and Norwich wait. Those two were among the lowest.
+  - There are ways out only where part of an order can come in time. An order that is late altogether is only said to be in danger.
+  - Checked: act 1's tour prints exactly what it did before; a run started by slice 2 carries on, and running `books` again lets it buy elsewhere; the app killed just after the choice carries on and asks once.

@@ -103,14 +103,18 @@ public final class Promises {
      * @param giveUp when it is given up
      * @param found  what we found of what came, or null
      * @param steps  what we should be told on the way, and what we have been
+     * @param danger why it can't be met, by what we have been told, or null
+     * @param revised what it was before, each time it was changed: why, and who agreed
      */
     public record Waited(String what, String of, String on, String state, Instant since, Instant chase, Instant giveUp,
-            List<String> reasons, String found, List<OpenExpectations.Step> steps, List<Waited> parts) {
+            List<String> reasons, String found, List<OpenExpectations.Step> steps, String danger,
+            List<OpenExpectations.Revision> revised, List<Waited> parts) {
 
         static Waited of(Standing s) {
             Opening o = s.opening();
             return new Waited(o.what(), o.of(), cycle(o).toString(), s.state().name().toLowerCase(Locale.ROOT), s.since(),
-                    o.chase(), o.giveUp(), s.reasons(), s.found(), s.steps(), s.parts().stream().map(Waited::of).toList());
+                    o.chase(), o.giveUp(), s.reasons(), s.found(), s.steps(), s.danger(), s.revised(),
+                    s.parts().stream().map(Waited::of).toList());
         }
     }
 
@@ -177,10 +181,14 @@ public final class Promises {
         List<String> noticed = new ArrayList<>();
         for (OpenExpectations.Event e : open.look(now)) {
             Standing s = open.standing(e.expectation(), now).orElseThrow();
+            if (e.happened().equals(OpenExpectations.IN_DANGER)) {
+                noticed.add(s.opening().what() + ", is in danger: " + e.why());
+                continue;
+            }
             boolean refused = open.events().stream().anyMatch(x -> x.expectation().equals(e.expectation())
                     && x.happened().equals(OpenExpectations.ARRIVED));
             noticed.add(s.opening().what() + (e.step() != null ? ": no word that it is " + e.step() + ", so "
-                    : " for " + DAY.format(cycle(s.opening())) + (refused ? ": nothing we can use has come, so "
+                    : " for " + DAY.format(cycle(s.opening())) + (refused ? ": not enough that we can use has come, so "
                             : " hasn't come, so ")) + s.opening().of()
                     + (e.happened().equals(OpenExpectations.CHASED) ? " has been chased" : " has been given up on"));
         }
@@ -272,7 +280,7 @@ public final class Promises {
             if (e.happened().equals(OpenExpectations.CHASED)) {
                 Standing s = open.standing(e.expectation(), now).orElseThrow();
                 String what = s.opening().what();
-                boolean order = s.opening().outcome().equals(Orders.OUTCOME.toString());
+                boolean order = !e.expectation().contains("/list-from-");
                 outsiders.to(s.opening().of(), day(e.at()) + "-chase-" + e.expectation().replaceFirst(".*[?]id=", "")
                         + (e.step() == null ? "" : "-" + e.step()) + ".txt", (order ? what : "Your list for "
                                 + DAY.format(cycle(s.opening()))) + (e.step() == null ? " hasn't come."
@@ -310,7 +318,7 @@ public final class Promises {
         return orders.proposals(last().orElse(null));
     }
 
-    /** Approves an order the governor proposes, on the latest morning. */
+    /** Approves an order the governor proposes, or a way out for one in danger, on the latest morning. */
     public synchronized Governance.Outcome approve(String id, String by) {
         return orders.approve(id, by, last().orElse(null));
     }

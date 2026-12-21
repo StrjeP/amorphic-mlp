@@ -26,6 +26,20 @@ changes:
       happy: [deliver]
       unhappy: [tell-owners, hand-to-person]
 
+  # Somebody quicker and dearer, for when the wholesaler can't do all of it in time (slice 3).
+  - entry: pkg:outcome/quick-order@1.0
+    about: { description: "Books bought elsewhere, in a hurry" }
+    asked: { of: the other wholesaler, for: pkg:outcome/shelves-stocked@1.0 }
+    delivers: { location: pkg:location/goods-in }
+    expectation:
+      quality: [counted, near-enough]
+      milestones:
+        - { name: confirmed, before: P1DT6H }
+        - { name: sent, before: PT6H }
+      deadline: { chase: PT12H, give-up: PT18H }
+      happy: [deliver]
+      unhappy: [tell-owners, hand-to-person]
+
 # When we order, and how much. The governor proposes; a person approves, since it spends money.
 ordering:
   low-in: 3             # a title is ordered once this many shops hold fewer than they want
@@ -34,3 +48,6 @@ ordering:
   at-least-days: 5      # and the fewest days that leaves the wholesaler
   percent-off: 40       # what the wholesaler takes off the price on the cover
   missing-percent: 2    # a delivery this much short is still near enough
+  elsewhere:            # the same two, for the other wholesaler
+    at-least-days: 3
+    percent-off: 25

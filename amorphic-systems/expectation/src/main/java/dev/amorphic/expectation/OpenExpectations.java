@@ -20,7 +20,12 @@ import java.util.Optional;
  * <p>What is kept is what happened, one line at a time and never changed: it was opened, on these terms; it was chased;
  * we were told something of it; something arrived; it was given up. Where each stands is read from those lines at any moment asked about, and never
  * stored, so the two can't disagree. The terms are those it was opened with: a later change to the catalogue changes what
- * is asked next, not what was asked already.
+ * is asked next, not what was asked already. They change only by being revised ({@link #revise}), which records what they
+ * were, why, and who agreed; and only while there is something still to come.
+ *
+ * <p>What we are told can put one in danger ({@link #told}): by their own word it can't be met. That is no change to where
+ * it stands, since nothing has happened yet, but it is known while there is time to do something: give it a new date, or
+ * split it, revising it to what they can do and opening another for the rest, which serves the same one.
  *
  * <p>Being told is kept apart from knowing. What somebody says of it ({@link #told}) moves it along its milestones, and is
  * shown as their word; only what arrives, and passes our own checks, meets it. Not being told by a milestone's time is
@@ -39,6 +44,8 @@ public final class OpenExpectations {
     public static final String TOLD = "told";
     public static final String ARRIVED = "arrived";
     public static final String GIVEN_UP = "given-up";
+    public static final String IN_DANGER = "in-danger";
+    public static final String REVISED = "revised";
 
     /**
      * What is expected, as it was when it was opened.
@@ -51,16 +58,27 @@ public final class OpenExpectations {
      * @param zone        where its times are read
      * @param terms       the outcome's {@code expectation} then
      * @param serves      the address of the one that rests on it, or null
+     * @param from        the address of the one it was split from, or null
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Opening(String expectation, String outcome, String of, String what, Instant start, String zone,
-            JsonNode terms, String serves) {
+            JsonNode terms, String serves, String from) {
+
+        public Opening(String expectation, String outcome, String of, String what, Instant start, String zone,
+                JsonNode terms, String serves) {
+            this(expectation, outcome, of, what, start, zone, terms, serves, null);
+        }
 
         public Opening {
             Expectation read = Expectation.read(terms);
             if (read.deadline() == null) {
                 throw new IllegalArgumentException(expectation + " has no deadline, so it could be waited for for ever");
             }
+        }
+
+        /** The same, but for {@code what} by {@code start}: its terms, and whom it is asked of, stay. */
+        public Opening changed(String what, Instant start) {
+            return new Opening(expectation, outcome, of, what, start, zone, terms, serves, from);
         }
 
         public Expectation expects() {
@@ -79,16 +97,28 @@ public final class OpenExpectations {
     /**
      * One thing that happened.
      *
-     * @param happened {@link #OPENED}, {@link #CHASED}, {@link #TOLD}, {@link #ARRIVED} or {@link #GIVEN_UP}
+     * @param happened {@link #OPENED}, {@link #CHASED}, {@link #TOLD}, {@link #IN_DANGER}, {@link #REVISED},
+     *                 {@link #ARRIVED} or {@link #GIVEN_UP}
      * @param step     the milestone it is about: the one we were told of, or were chasing; null where it is about none
      * @param why      in words, where there is more to say
      * @param arrived  what arrived, or told us: a reference to it
      * @param facts    what our own checks found of it
-     * @param opening  on the line that opens it
+     * @param opening  on the line that opens it, and on one that revises it: what is expected from then on
+     * @param doubt    why, by what we were told, it can't be met; null if it can
+     * @param by       who agreed to a revision
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Event(String schema, Instant at, String expectation, String happened, String step, String why,
-            String arrived, List<Quality.Fact> facts, Opening opening) {}
+            String arrived, List<Quality.Fact> facts, Opening opening, String doubt, String by) {
+
+        Event(Instant at, String expectation, String happened, String step, String why, String arrived,
+                List<Quality.Fact> facts, Opening opening) {
+            this(SCHEMA, at, expectation, happened, step, why, arrived, facts, opening, null, null);
+        }
+    }
+
+    /** A revision: what was expected before it, and by when; when it was made, why, and who agreed. */
+    public record Revision(Instant at, String by, String why, String was, Instant start) {}
 
     /**
      * A milestone on the way.
@@ -108,10 +138,13 @@ public final class OpenExpectations {
      * @param reasons why, in words
      * @param found   what was said of what met it when it arrived, or null
      * @param steps   its milestones, first to last
+     * @param danger  why it can't be met, by what we have been told; null if nobody has said so
+     * @param revised how it has been revised, oldest first
      * @param parts   those that serve it, which it is judged by; empty for one judged by what arrives
      */
     public record Standing(Opening opening, Expectation.State state, Instant since, Instant arrived, List<Action> actions,
-            List<String> reasons, String found, List<Step> steps, List<Standing> parts) {
+            List<String> reasons, String found, List<Step> steps, String danger, List<Revision> revised,
+            List<Standing> parts) {
 
         /** The milestone we should have been told of by {@code now}, and haven't: the last there is, or empty. */
         Optional<Step> overdue(Instant now) {
@@ -140,7 +173,7 @@ public final class OpenExpectations {
         if (opening(opening.expectation()).isPresent()) {
             return false;
         }
-        log.add(new Event(SCHEMA, at, opening.expectation(), OPENED, null, null, null, null, opening));
+        log.add(new Event(at, opening.expectation(), OPENED, null, null, null, null, opening));
         return true;
     }
 
@@ -149,6 +182,14 @@ public final class OpenExpectations {
      * whether it was recorded now: the same message tells us once.
      */
     public synchronized boolean told(String expectation, Instant at, String step, String what, String says) {
+        return told(expectation, at, step, what, says, null);
+    }
+
+    /**
+     * The same, where what we were told may mean it can't be met: {@code doubt} says why, or is null if it can. The latest
+     * word stands, until it is revised.
+     */
+    public synchronized boolean told(String expectation, Instant at, String step, String what, String says, String doubt) {
         Opening o = opening(expectation).orElseThrow(() -> new IllegalArgumentException("nothing is expected as " + expectation));
         if (o.expects().milestones().stream().noneMatch(m -> m.name().equals(step))) {
             throw new IllegalArgumentException("'" + step + "' isn't a milestone of " + expectation);
@@ -156,7 +197,7 @@ public final class OpenExpectations {
         if (events(expectation, TOLD).stream().anyMatch(e -> what.equals(e.arrived()))) {
             return false;
         }
-        log.add(new Event(SCHEMA, at, expectation, TOLD, step, says, what, null, null));
+        log.add(new Event(SCHEMA, at, expectation, TOLD, step, says, what, null, null, doubt, null));
         return true;
     }
 
@@ -169,13 +210,31 @@ public final class OpenExpectations {
         if (events(expectation, ARRIVED).stream().anyMatch(e -> what.equals(e.arrived()))) {
             return false;
         }
-        log.add(new Event(SCHEMA, at, expectation, ARRIVED, null, why, what, found.facts(), null));
+        log.add(new Event(at, expectation, ARRIVED, null, why, what, found.facts(), null));
+        return true;
+    }
+
+    /**
+     * Revises one to {@code to}, for {@code why}, agreed by {@code by}. What it was stays on record. Returns whether it was
+     * revised now, or was so already; refused once it is met or given up, since what is over isn't changed.
+     */
+    public synchronized boolean revise(Opening to, Instant at, String why, String by) {
+        Opening was = opening(to.expectation()).orElseThrow(() -> new IllegalArgumentException("nothing is expected as "
+                + to.expectation()));
+        if (was.equals(to)) {
+            return false;
+        }
+        Expectation.State state = standing(was, at).state();
+        if (state == Expectation.State.MET || state == Expectation.State.BREACHED) {
+            throw new IllegalStateException(to.expectation() + " is over, so it can't be revised");
+        }
+        log.add(new Event(SCHEMA, at, to.expectation(), REVISED, null, why, null, null, to, null, by));
         return true;
     }
 
     /**
      * Notices what hasn't happened: records each one that is past its chase, or its give-up time, with nothing to show for
-     * it, or that we should have been told more of by now, once each. Returns those recorded now, for somebody to act on.
+     * it, or that we should have been told more of by now, and each that is in danger, once each. Returns those recorded now, for somebody to act on.
      */
     public synchronized List<Event> look(Instant now) {
         List<Event> out = new ArrayList<>();
@@ -184,16 +243,20 @@ public final class OpenExpectations {
                 continue;
             }
             Standing s = standing(o, now);
+            if (s.danger() != null && since(o.expectation(), IN_DANGER).stream().noneMatch(e -> s.danger().equals(e.why()))) {
+                Event e = new Event(now, o.expectation(), IN_DANGER, null, s.danger(), null, null, null);
+                log.add(e);
+                out.add(e);
+            }
             String happened = switch (s.state()) {
                 case CHASING -> CHASED;
                 case BREACHED -> GIVEN_UP;
                 default -> null;
             };
             String step = CHASED.equals(happened) ? s.overdue(now).map(Step::name).orElse(null) : null;
-            if (happened != null && events(o.expectation(), happened).stream()
+            if (happened != null && since(o.expectation(), happened).stream()
                     .noneMatch(e -> java.util.Objects.equals(e.step(), step))) {
-                Event e = new Event(SCHEMA, now, o.expectation(), happened, step, String.join("; ", s.reasons()), null, null,
-                        null);
+                Event e = new Event(now, o.expectation(), happened, step, String.join("; ", s.reasons()), null, null, null);
                 log.add(e);
                 out.add(e);
             }
@@ -220,7 +283,7 @@ public final class OpenExpectations {
     private Standing standing(Opening o, Instant now) {
         List<Opening> serving = serving(o.expectation(), now);
         if (!serving.isEmpty()) {
-            return together(o, serving.stream().map(p -> standing(p, now)).toList());
+            return together(o, serving.stream().map(p -> standing(p, now)).toList(), now);
         }
         Expectation terms = o.expects();
         List<Event> came = events(o.expectation(), ARRIVED).stream().filter(e -> !e.at().isAfter(now)).toList();
@@ -238,13 +301,16 @@ public final class OpenExpectations {
                 : new Expectation.Arrival(good.at(), new Quality(good.facts())), now);
         List<String> reasons = new ArrayList<>(refused);
         List<Step> steps = steps(o, now);
+        String danger = v.state() == Expectation.State.WAITING || v.state() == Expectation.State.CHASING
+                ? danger(o.expectation(), now) : null;
+        List<Revision> revised = revised(o.expectation(), now);
         Optional<Step> late = v.state() == Expectation.State.WAITING ? overdue(steps, now) : Optional.empty();
         if (late.isPresent()) {
             Step s = late.get();
             reasons.add("not " + s.name() + " by " + new Expectation.After(java.time.Duration.ofDays(1)).words(s.by(),
                     ZoneId.of(o.zone())) + "; the owners are told");
             return new Standing(o, Expectation.State.CHASING, s.by(), null, List.of(Action.TELL_OWNERS), reasons, null, steps,
-                    List.of());
+                    danger, revised, List.of());
         }
         if (good != null && good.why() != null) {
             reasons.add(good.why());
@@ -257,7 +323,27 @@ public final class OpenExpectations {
             case BREACHED -> o.giveUp();
         };
         return new Standing(o, v.state(), since, good == null ? null : good.at(), v.actions(), reasons,
-                good == null ? null : good.why(), steps, List.of());
+                good == null ? null : good.why(), steps, danger, revised, List.of());
+    }
+
+    /** Why it can't be met, by the last word we had by {@code now}, unless it has been revised since. */
+    private String danger(String expectation, Instant now) {
+        return since(expectation, TOLD).stream().filter(e -> !e.at().isAfter(now)).reduce((a, b) -> b).map(Event::doubt)
+                .orElse(null);
+    }
+
+    private List<Revision> revised(String expectation, Instant now) {
+        List<Revision> out = new ArrayList<>();
+        Opening was = null;
+        for (Event e : log.all()) {
+            if (e.expectation().equals(expectation) && e.opening() != null && !e.at().isAfter(now)) {
+                if (was != null) {
+                    out.add(new Revision(e.at(), e.by(), e.why(), was.what(), was.start()));
+                }
+                was = e.opening();
+            }
+        }
+        return out;
     }
 
     /** Its milestones, each with what we had been told of it by {@code now}: the first word of each stands. */
@@ -284,7 +370,7 @@ public final class OpenExpectations {
     }
 
     /** As the worst of its parts: met once they all are, and given up as soon as one is. */
-    private static Standing together(Opening o, List<Standing> parts) {
+    private Standing together(Opening o, List<Standing> parts, Instant now) {
         Expectation.State state = parts.stream().map(Standing::state)
                 .max(Comparator.comparingInt(OpenExpectations::badness)).orElseThrow();
         List<Standing> why = parts.stream().filter(p -> p.state() == state).toList();
@@ -295,7 +381,9 @@ public final class OpenExpectations {
         Expectation terms = o.expects();
         return new Standing(o, state, since, state == Expectation.State.MET ? since : null,
                 state == Expectation.State.MET ? terms.happy() : state == Expectation.State.BREACHED ? terms.unhappy() : List.of(),
-                why.stream().map(p -> p.opening().what()).toList(), null, List.of(), parts);
+                why.stream().map(p -> p.opening().what()).toList(), null, List.of(),
+                parts.stream().map(Standing::danger).filter(java.util.Objects::nonNull).findFirst().orElse(null),
+                revised(o.expectation(), now), parts);
     }
 
     private static int badness(Expectation.State s) {
@@ -308,11 +396,15 @@ public final class OpenExpectations {
     }
 
     private List<Opening> openings() {
-        return log.all().stream().filter(e -> e.happened().equals(OPENED)).map(Event::opening).toList();
+        return opened(Instant.MAX);
     }
 
+    /** Each one opened by {@code now}, in the order they were opened, as last revised by then. */
     private List<Opening> opened(Instant now) {
-        return log.all().stream().filter(e -> e.happened().equals(OPENED) && !e.at().isAfter(now)).map(Event::opening).toList();
+        java.util.Map<String, Opening> out = new java.util.LinkedHashMap<>();
+        log.all().stream().filter(e -> e.opening() != null && !e.at().isAfter(now))
+                .forEach(e -> out.put(e.expectation(), e.opening()));
+        return List.copyOf(out.values());
     }
 
     private Optional<Opening> opening(String expectation) {
@@ -325,5 +417,20 @@ public final class OpenExpectations {
 
     private List<Event> events(String expectation, String happened) {
         return log.all().stream().filter(e -> e.expectation().equals(expectation) && e.happened().equals(happened)).toList();
+    }
+
+    /** What has happened to it since it was last revised, or since it was opened. */
+    private List<Event> since(String expectation, String happened) {
+        List<Event> out = new ArrayList<>();
+        for (Event e : log.all()) {
+            if (e.expectation().equals(expectation)) {
+                if (e.happened().equals(REVISED)) {
+                    out.clear();
+                } else if (e.happened().equals(happened)) {
+                    out.add(e);
+                }
+            }
+        }
+        return out;
     }
 }
