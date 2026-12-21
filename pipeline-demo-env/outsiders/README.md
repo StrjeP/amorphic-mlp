@@ -7,5 +7,6 @@ What each outsider of act 2 has on their desk. The pipeline's app never reads th
 Each supplier has its weekly lists of new and withdrawn books, and `sends.csv`, which says when it sends each: on a day,
 or some days after it is chased.
 
-The wholesaler answers whatever it is asked: it confirms on the next working day, says it is sent two days later, and the
-books come two days after that. `answers.csv` says how many copies are missing from which order. Every name here is made up.
+The two wholesalers answer whatever they are asked: each confirms on the next working day, says it is sent some days later,
+and the books come some days after that (`pace.csv`). `answers.csv` names the orders that go otherwise: how many copies are
+missing from the box, how many can come at first, and how many days after confirming the rest can be here. Every name here is made up.

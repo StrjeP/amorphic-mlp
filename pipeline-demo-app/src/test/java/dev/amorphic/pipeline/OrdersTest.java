@@ -25,8 +25,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Act 2, slice 2: a popular book runs low, and an order for it is followed from Saturday 6 February until the books are
- * counted in on Friday the 12th. The wholesaler is played by the real program.
+ * Act 2, slices 2 and 3: a popular book runs low, and an order for it is followed from Saturday 6 February until the books
+ * are counted in by Friday the 12th. The wholesaler can't do all of it in time, so the rest is bought elsewhere. Both
+ * wholesalers are played by the real program.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -82,8 +83,8 @@ class OrdersTest {
         return promise(day).parts().get(0);
     }
 
-    static List<String> posted() throws IOException {
-        Path dir = records.resolve("post/the-wholesaler/to");
+    static List<String> posted(String who) throws IOException {
+        Path dir = records.resolve("post/" + who + "/to");
         if (!Files.isDirectory(dir)) {
             return List.of();
         }
@@ -110,7 +111,7 @@ class OrdersTest {
         });
         assertThat(governance.proposals()).as("the report's own proposals are its own")
                 .noneMatch(p -> p.kind().equals(Orders.KIND));
-        assertThat(posted()).isEmpty();
+        assertThat(posted("the-wholesaler")).isEmpty();
         assertThat(promises.approve("order-BK-018-1", "you").refused()).contains("nothing proposed");
     }
 
@@ -125,7 +126,7 @@ class OrdersTest {
             assertThat(m.ordered()).isEqualTo("2027-02-06");
             assertThat(m.promised()).isEqualTo("2027-02-12");
         });
-        assertThat(posted()).containsExactly("2027-02-06-order-BK-017-1.csv");
+        assertThat(posted("the-wholesaler")).containsExactly("2027-02-06-order-BK-017-1.csv");
         assertThat(order(null).steps()).extracting(s -> s.name() + " " + s.by())
                 .containsExactly("confirmed 2027-02-08T18:00:00Z", "sent 2027-02-10T18:00:00Z");
         assertThat(order(null).giveUp()).isEqualTo("2027-02-12T18:00:00Z");
@@ -136,14 +137,47 @@ class OrdersTest {
 
     @Test
     @Order(3)
-    void whatTheWholesalerSaysMovesItAlongAndMeetsNothing() {
-        nights(6, 9);
+    void onMondayTheWholesalersWordPutsFridayInDangerAndTwoWaysOutAreOffered() {
+        nights(6, 7);
 
         assertThat(order("2027-02-07").steps().get(0).told()).as("nobody confirms on a Sunday").isNull();
-        assertThat(order(null).steps().get(0).says()).isEqualTo("240 copies, here on Friday 12 February");
-        assertThat(order(null).steps().get(1).says()).isEqualTo("240 copies, and an invoice for £1149.60");
-        assertThat(order(null).state()).isEqualTo("waiting");
-        assertThat(shelves.view(null).shops()).allSatisfy(s -> assertThat(s.received()).isZero());
+        assertThat(order(null).steps().get(0).says())
+                .isEqualTo("160 copies, here on Friday 12 February, and 80 on Monday 22 February");
+        assertThat(promise(null).state()).as("nothing is late").isEqualTo("waiting");
+        assertThat(promise(null).danger()).isEqualTo("the wholesaler can send 160 of the 240 by Friday 12 February, and the"
+                + " other 80 on Monday 22 February");
+        List<Promises.Morning> mornings = promises.view(null).mornings();
+        assertThat(mornings.get(mornings.size() - 1).noticed()).singleElement().asString().contains("is in danger");
+        assertThat(promises.proposals()).extracting(Governance.Proposal::id)
+                .containsExactly("new-date-BK-017-1", "buy-elsewhere-BK-017-1");
+        // 25 percent off 7.99, for 80, where the wholesaler takes 40 off.
+        assertThat(promises.proposals().get(1).evidence().get(1))
+                .isEqualTo("80 copies at £5.99: £479.20, £96.00 more than the wholesaler would charge");
+    }
+
+    @Test
+    @Order(4)
+    void boughtElsewhereOnePromiseIsTwoOrdersAndTheRecordShowsBothCameFromIt() throws IOException {
+        assertThat(promises.approve("buy-elsewhere-BK-017-1", "sam").refused()).isNull();
+
+        assertThat(promise(null).danger()).isNull();
+        assertThat(promise(null).on()).as("Friday stands").isEqualTo("2027-02-12");
+        assertThat(promise(null).parts()).extracting(Promises.Waited::what).containsExactly(
+                "Order BK-017-1, 160 copies of The Long Letter", "Order BK-017-2, 80 copies of The Long Letter");
+        assertThat(order(null).revised()).singleElement().satisfies(r -> {
+            assertThat(r.was()).contains("240 copies");
+            assertThat(r.by()).isEqualTo("sam");
+        });
+        assertThat(orders.made()).extracting(Orders.Order::from).containsExactly(null, "BK-017-1");
+        assertThat(orders.made().stream().mapToInt(Orders.Order::copies).sum()).isEqualTo(240);
+        assertThat(promises.proposals()).as("the other way out is closed").isEmpty();
+        assertThat(posted("the-wholesaler")).contains("2027-02-08-only-BK-017-1.txt");
+        assertThat(posted("the-other-wholesaler")).containsExactly("2027-02-08-order-BK-017-2.csv");
+
+        nights(8, 9);
+        assertThat(order(null).steps().get(1).says()).isEqualTo("160 copies, and an invoice for £766.40");
+        assertThat(promise(null).state()).as("their word meets nothing").isEqualTo("waiting");
+        assertThat(shelves.view(null).shops()).allSatisfy(x -> assertThat(x.received()).isZero());
     }
 
     /** Everything again from the records, as after a restart. */
@@ -157,7 +191,7 @@ class OrdersTest {
     }
 
     @Test
-    @Order(4)
+    @Order(5)
     void stoppedAndStartedHalfWayItIsStillFollowedAndAskedForOnce() throws IOException {
         Promises again = restarted();
         assertThat(again.view(null)).isEqualTo(promises.view(null));
@@ -167,55 +201,56 @@ class OrdersTest {
         Path sent = records.resolve("post/the-wholesaler/to/2027-02-06-order-BK-017-1.csv");
         String was = Files.readString(sent);
         Files.delete(sent);
+        long before = Files.lines(records.resolve("open-expectations.jsonl")).count();
         orders.send(Promises.lookedAt(java.time.LocalDate.parse("2027-02-10")));
-        assertThat(posted()).containsExactly("2027-02-06-order-BK-017-1.csv");
+        assertThat(posted("the-wholesaler")).containsExactly("2027-02-06-order-BK-017-1.csv", "2027-02-08-only-BK-017-1.txt");
+        assertThat(Files.lines(records.resolve("open-expectations.jsonl")).count()).as("nothing is done twice").isEqualTo(before);
         assertThat(Files.readString(sent)).isEqualTo(was);
     }
 
     @Test
-    @Order(5)
+    @Order(6)
     void onlyCountingTheBooksKeepsThePromiseAndTheCountIsWhatGoesOnTheShelves() throws IOException {
         List<Shelves.Shelf> before = shelves.view("2027-02-09").shelves();
-        nights(10, 11);
+        nights(10, 10);
+        assertThat(promise(null).state()).as("the quicker one has come, a day early").isEqualTo("waiting");
+        nights(11, 11);
 
         assertThat(promises.view(null).day()).isEqualTo("2027-02-12");
         assertThat(promise(null).state()).isEqualTo("met");
-        assertThat(order(null).found()).isEqualTo("239 counted, where the wholesaler said 240");
-        assertThat(order(null).steps().get(1).says()).as("their word is kept as they gave it").startsWith("240 copies");
+        assertThat(order(null).found()).isEqualTo("159 counted, where the wholesaler said 160");
+        assertThat(order(null).steps().get(1).says()).as("their word is kept as they gave it").startsWith("160 copies");
         assertThat(promise("2027-02-11").state()).as("the day before, it was only their word").isEqualTo("waiting");
         assertThat(promises.proposals()).as("the shelves are last known from before it came").isEmpty();
 
         nights(12, 12);
         assertThat(shelves.view(null).shelves()).filteredOn(s -> s.item().equals("BK-017")).hasSize(6).allSatisfy(s -> {
-            assertThat(s.received()).isEqualTo(s.shop().equals("york") ? 39 : 40);
+            assertThat(s.received()).isEqualTo(s.shop().equals("leeds") ? 39 : 40);
             assertThat(s.left()).isEqualTo(s.counted() - s.sold() + s.returned() + s.received());
         });
         assertThat(shelves.view("2027-02-09").shelves()).as("earlier nights stay as they were").isEqualTo(before);
-        assertThat(posted()).as("asked for once in all").containsExactly("2027-02-06-order-BK-017-1.csv");
-        try (Stream<Path> goods = Files.list(records.resolve("post/the-wholesaler/from"))) {
-            assertThat(goods.count()).isEqualTo(3);
-        }
-    }
-
-    @Test
-    @Order(6)
-    void whenItRunsLowAgainTheNextOrderIsItsOwn() {
-        nights(13, 26);
-
-        assertThat(shelves.view(null).shelves()).as("it lasted").noneMatch(s -> s.left() < 0);
-        assertThat(promises.proposals()).extracting(Governance.Proposal::id).containsExactly("order-BK-017-2");
+        assertThat(posted("the-other-wholesaler")).as("asked for once in all").hasSize(1);
     }
 
     @Test
     @Order(7)
+    void whenItRunsLowAgainTheNextOrderIsItsOwn() {
+        nights(13, 26);
+
+        assertThat(shelves.view(null).shelves()).as("it lasted").noneMatch(s -> s.left() < 0);
+        assertThat(promises.proposals()).extracting(Governance.Proposal::id).containsExactly("order-BK-017-3");
+    }
+
+    @Test
+    @Order(8)
     void somethingThatCannotBeReadIsSentBackAndStopsNothing() throws IOException {
-        promises.approve("order-BK-017-2", "you");
-        Path odd = records.resolve("post/the-wholesaler/from/BK-017-2-confirmed.csv");
+        promises.approve("order-BK-017-3", "you");
+        Path odd = records.resolve("post/the-wholesaler/from/BK-017-3-confirmed.csv");
         Files.writeString(odd, "order,item,quantity,arrives\n");
         Files.setLastModifiedTime(odd, java.nio.file.attribute.FileTime.from(java.time.Instant.parse("2027-02-28T05:00:00Z")));
         nights(27, 27);
 
-        assertThat(posted()).contains("2027-02-28-refused-BK-017-2-confirmed.txt");
+        assertThat(posted("the-wholesaler")).contains("2027-02-28-refused-BK-017-3-confirmed.txt");
         assertThat(promises.view(null).mornings()).flatExtracting(Promises.Morning::came)
                 .filteredOn(c -> c.contains("can't be read")).hasSize(1);
         assertThat(promises.view(null).asked()).filteredOn(w -> w.on().equals("2027-03-05"))

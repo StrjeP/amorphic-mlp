@@ -214,7 +214,7 @@ cmd_night() {
       | "  \(.day | day), 06:00: " + ((.came | if length > 0 then ["in the post, " + join(", ")] else [] end) + .noticed | join("; ")) + "."),
     (if .failure then "  The morning'"'"'s post stopped: \(.failure)" else empty end)' | fold -s -w 110 | sed -e 's/ *$//' -e 's/^\([^ ]\)/    \1/'
   # And what it has led the governor to propose buying.
-  curl -sS "$APP_URL/proposals" | jq -r --arg d "${DEMO_NAME:-./demo}" '.[] | select(.kind == "order")
+  curl -sS "$APP_URL/proposals" | jq -r --arg d "${DEMO_NAME:-./demo}" '.[] | select(.kind == "order" or .kind == "new-date" or .kind == "buy-elsewhere")
     | "  The governor proposes \(.id): \(.why) See \($d) propose."' | fold -s -w 110 | sed -e 's/ *$//' -e 's/^\([^ ]\)/    \1/'
 }
 
@@ -525,12 +525,16 @@ cmd_promises() {
       + (if (.reasons[0] // "" | startswith("what came doesn'"'"'t meet it")) then " (\(.reasons[0]))" else "" end);
     def step: "      " + (if .told then "told it is \(.name), \(.told | day): \(.says)"
       else "to hear that it is \(.name) by \(.by | moment)" end);
+    def was($by): .revised[] | "      was \(if .was == $by.what then "for \(.start | day)" else (.was | sub("^Order [^,]+, "; "") | sub(" copies of .*"; " copies")) end), until \(.by) agreed to change it on \(.at | day)";
     (.asked | map(select(.state == "met"))) as $kept
     | (.asked[] | select(.state != "met")
       | "  \(.what), for \(.on | day): " + (if .state == "breached" then "broken by " else "waiting for " end)
-        + ([.parts[] | select(.state != "met") | .of] | join(" and ")),
-        (.parts[] | "    \(.what): \(state)", (.steps[] | step))),
+        + (reduce (.parts[] | select(.state != "met") | .of) as $o ([]; if index($o) then . else . + [$o] end) | join(" and ")),
+        (if .danger then "    In danger: \(.danger)" else empty end),
+        (. as $p | was($p) | .[2:]),
+        (.parts[] | . as $p | "    \(.what): \(state)", was($p), (.steps[] | step))),
       (if ($kept | length) > 0 then "  Kept:", ($kept[] | "    \(.what), for \(.on | day)"
+        + (if (.revised | length) > 0 then ", first promised for \(.revised[0].start | day)" else "" end)
         + ([.parts[].found // empty] | if length > 0 then " (\(join("; ")))" else "" end)) else empty end)
     ' <<<"$out"
   local books
@@ -830,6 +834,7 @@ Usage: ${DEMO_NAME:-./demo} <command>
                 sales by book, from the orders already staged for the report (2027-02-01 to 28 are nights)
   shelves [shop] [night]  what is left on the shelves, and what is running low
   approve order-<item>-<n>  buys more of a title that is running low, once the governor proposes it
+  approve new-date-<order> | buy-elsewhere-<order>  the two ways out when an order can't all come in time
   promises [day]  what we have promised, what each promise waits for, and who has it
   book-list [day]  the books on sale, and which of each supplier's lists that rests on
   decisions [--short]  every decision recorded, each with its evidence and changes; --short, one line each

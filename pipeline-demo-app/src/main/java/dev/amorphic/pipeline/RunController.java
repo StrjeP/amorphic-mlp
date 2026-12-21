@@ -73,7 +73,7 @@ class RunController {
     @PostMapping("/proposals/{id}/approve")
     ResponseEntity<?> approve(@org.springframework.web.bind.annotation.PathVariable String id,
             @RequestParam(defaultValue = "you") String by) {
-        Governance.Outcome o = id.startsWith(Orders.KIND + "-") ? promises.approve(id, by) : governance.approve(id, by);
+        Governance.Outcome o = Orders.owns(id) ? promises.approve(id, by) : governance.approve(id, by);
         return o.refused() == null ? ResponseEntity.ok(o.decisions())
                 : ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", o.refused()));
     }
