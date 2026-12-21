@@ -2,6 +2,7 @@ package dev.amorphic.capacity;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.delivery.Retention.Allows;
+import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -26,13 +27,13 @@ final class Standing {
     private final Holdings holdings;
     private final Governor governor;
     private final Ahead ahead;
-    private final Lines<Given> lines;
+    private final JsonLines<Given> lines;
 
     Standing(Holdings holdings, Governor governor, Ahead ahead, Path records) {
         this.holdings = holdings;
         this.governor = governor;
         this.ahead = ahead;
-        this.lines = new Lines<>(records.resolve("standing.jsonl"), Given.class);
+        this.lines = new JsonLines<>(records.resolve("standing.jsonl"), Given.class);
     }
 
     /**

@@ -2,6 +2,7 @@ package dev.amorphic.capacity;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.delivery.Storage;
+import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -23,14 +24,14 @@ final class Store {
     private final Disk disk;
     private final Disk slower;
     private final Storage slowerStorage;
-    private final Lines<Place> places;
+    private final JsonLines<Place> places;
     private final Map<String, Place> latest = new HashMap<>();
 
     Store(Disk disk, Disk slower, Storage slowerStorage, Path records) {
         this.disk = disk;
         this.slower = slower;
         this.slowerStorage = slowerStorage;
-        this.places = new Lines<>(records.resolve("places.jsonl"), Place.class);
+        this.places = new JsonLines<>(records.resolve("places.jsonl"), Place.class);
         places.all().forEach(p -> latest.put(p.item(), p));
     }
 

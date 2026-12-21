@@ -1,11 +1,9 @@
 package dev.amorphic.forced;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.amorphic.records.JsonLines;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,18 +14,16 @@ import java.util.List;
  */
 final class Cases {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
-
     /** @param why what it was recorded for; empty for those that were there from the start */
     record Case(String service, List<String> request, String answer, String why) {
     }
 
     private final Path env;
-    private final Path added;
+    private final JsonLines<Case> added;
 
     Cases(Path env, Path records) {
         this.env = env;
-        this.added = records.resolve("cases.jsonl");
+        this.added = new JsonLines<>(records.resolve("cases.jsonl"), Case.class);
     }
 
     synchronized List<Case> of(String service) throws IOException {
@@ -36,12 +32,9 @@ final class Cases {
             List<String> fields = List.of(line.split("\t"));
             cases.add(new Case(service, fields.subList(0, fields.size() - 1), fields.get(fields.size() - 1), ""));
         }
-        if (Files.exists(added)) {
-            for (String line : Files.readAllLines(added)) {
-                Case one = JSON.readValue(line, Case.class);
-                if (one.service().equals(service)) {
-                    cases.add(one);
-                }
+        for (Case one : added.all()) {
+            if (one.service().equals(service)) {
+                cases.add(one);
             }
         }
         return cases;
@@ -52,9 +45,7 @@ final class Cases {
         if (of(one.service()).stream().anyMatch(held -> held.request().equals(one.request()))) {
             return false;
         }
-        Files.createDirectories(added.toAbsolutePath().getParent());
-        Files.writeString(added, JSON.writeValueAsString(one) + "\n", StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        added.add(one);
         return true;
     }
 }

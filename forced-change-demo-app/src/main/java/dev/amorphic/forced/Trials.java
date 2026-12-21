@@ -6,8 +6,8 @@ import dev.amorphic.builds.BuildLog;
 import dev.amorphic.builds.EvidenceLog;
 import dev.amorphic.builds.Gate;
 import dev.amorphic.builds.Run;
+import dev.amorphic.records.JsonLines;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -28,7 +28,6 @@ import java.util.stream.Stream;
  */
 final class Trials {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
     private static final LocalDate FIRST_DAY = LocalDate.of(2027, 3, 1);
     /** The longest word a person may ask of the original build, which may never come back from a very long date. */
     private static final int LONGEST = 16;
@@ -85,6 +84,7 @@ final class Trials {
     private final EvidenceLog evidence;
     private final Gate gate;
     private final Cases cases;
+    private final JsonLines<Decision> decisions;
     private final Map<String, Held> held = new LinkedHashMap<>();
     /** The latest day whose requests have been sent, or null before the first. */
     private LocalDate sentTo;
@@ -96,6 +96,7 @@ final class Trials {
         this.builds = new BuildLog(records.resolve("builds.jsonl"));
         this.evidence = new EvidenceLog(records.resolve("evidence.jsonl"));
         this.cases = new Cases(env, records);
+        this.decisions = new JsonLines<>(records.resolve("decisions.jsonl"), Decision.class);
         this.gate = new Gate(new ObjectMapper(new YAMLFactory()).readTree(env.resolve("gate.yaml").toFile())
                 .get("comparisons").asInt());
         services.all().forEach(service -> builds.record(service.build()));
@@ -307,15 +308,8 @@ final class Trials {
     }
 
     /** Everything decided so far, oldest first, as it was written down. */
-    synchronized List<Decision> decisions() throws IOException {
-        Path file = records.resolve("decisions.jsonl");
-        List<Decision> decisions = new ArrayList<>();
-        if (Files.exists(file)) {
-            for (String line : Files.readAllLines(file)) {
-                decisions.add(JSON.readValue(line, Decision.class));
-            }
-        }
-        return decisions;
+    synchronized List<Decision> decisions() {
+        return decisions.all();
     }
 
     synchronized List<Services.Sent> cases() throws IOException {
@@ -401,19 +395,12 @@ final class Trials {
     }
 
     private void decide(Decision decision) throws IOException {
-        Files.createDirectories(records);
-        Files.writeString(records.resolve("decisions.jsonl"), JSON.writeValueAsString(decision) + "\n",
-                StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        decisions.add(decision);
     }
 
     /** After a restart, what had been patched is built again and what had taken over takes over. */
     private void restore() throws IOException {
-        Path file = records.resolve("decisions.jsonl");
-        if (!Files.exists(file)) {
-            return;
-        }
-        for (String line : Files.readAllLines(file)) {
-            Decision decision = JSON.readValue(line, Decision.class);
+        for (Decision decision : decisions.all()) {
             String name = decision.service();
             if (decision.rewrite() == null) {
                 throw new IllegalStateException("These records were made by an earlier version of the demo; "

@@ -6,6 +6,7 @@ import dev.amorphic.catalogue.Entry;
 import dev.amorphic.delivery.Delivery;
 import dev.amorphic.delivery.DeliveryLog;
 import dev.amorphic.delivery.Reads;
+import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -29,14 +30,14 @@ final class Uses {
     private final DeliveryLog deliveries;
     private final Store store;
     private final Holdings holdings;
-    private final Lines<Reservation> reservations;
+    private final JsonLines<Reservation> reservations;
 
     Uses(Supplier<CatalogueCopy> catalogue, DeliveryLog deliveries, Store store, Holdings holdings, Path records) {
         this.catalogue = catalogue;
         this.deliveries = deliveries;
         this.store = store;
         this.holdings = holdings;
-        this.reservations = new Lines<>(records.resolve("reservations.jsonl"), Reservation.class);
+        this.reservations = new JsonLines<>(records.resolve("reservations.jsonl"), Reservation.class);
     }
 
     /** One item somebody needs, or {@code why} null: they need it no longer. */

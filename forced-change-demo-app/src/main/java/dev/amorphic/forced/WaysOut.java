@@ -7,11 +7,9 @@ import dev.amorphic.builds.Acceptance;
 import dev.amorphic.builds.Acceptances;
 import dev.amorphic.builds.Gate;
 import dev.amorphic.builds.Run;
+import dev.amorphic.records.JsonLines;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,8 +22,6 @@ import java.util.Optional;
  * build only. None is chosen for anybody, and choosing again replaces the last choice.
  */
 final class WaysOut {
-
-    private static final ObjectMapper JSON = new ObjectMapper();
 
     /**
      * @param closes whether the hole is closed
@@ -51,6 +47,7 @@ final class WaysOut {
     private final Gate gate;
     private final Acceptances accepted;
     private final int atMostDays;
+    private final JsonLines<Choice> ways;
     private final List<Choice> choices = new ArrayList<>();
 
     WaysOut(Path env, Path records, String notice, Notices notices, Services services, Trials trials)
@@ -64,13 +61,10 @@ final class WaysOut {
         this.gate = new Gate(rules.get("comparisons").asInt());
         this.atMostDays = rules.get("accept-at-most-days").asInt();
         this.accepted = new Acceptances(records.resolve("accepted.jsonl"), atMostDays);
-        Path file = records.resolve("ways.jsonl");
-        if (Files.exists(file)) {
-            for (String line : Files.readAllLines(file)) {
-                Choice choice = JSON.readValue(line, Choice.class);
-                choices.add(choice);
-                carryOut(choice);
-            }
+        this.ways = new JsonLines<>(records.resolve("ways.jsonl"), Choice.class);
+        for (Choice choice : ways.all()) {
+            choices.add(choice);
+            carryOut(choice);
         }
     }
 
@@ -123,9 +117,7 @@ final class WaysOut {
         }
         var choice = new Choice(service, way, by, today.toString(),
                 way.equals("accept") ? until.toString() : null);
-        Files.createDirectories(records);
-        Files.writeString(records.resolve("ways.jsonl"), JSON.writeValueAsString(choice) + "\n",
-                StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        ways.add(choice);
         choices.add(choice);
         carryOut(choice);
         return choice;
