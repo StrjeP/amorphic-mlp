@@ -5,12 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import dev.amorphic.catalogue.Entry;
 import dev.amorphic.catalogue.FileCatalogue;
+import dev.amorphic.expectation.Asked;
 import dev.amorphic.expectation.Rests;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -30,11 +32,28 @@ final class Links {
         Map<String, Rests> out = new LinkedHashMap<>();
         for (Entry e : published.current().entries()) {
             if (e.address().kind().equals("outcome")) {
-                (e.aspects().containsKey("rests") ? Optional.of(e.aspects().get("rests").body()) : before(e))
-                        .ifPresent(says -> out.put(e.address().name(), Rests.read(says)));
+                says(e).ifPresent(r -> out.put(e.address().name(), r));
             }
         }
         return out;
+    }
+
+    /**
+     * What {@code name} rests on, or if it doesn't say, what an outcome asked of somebody for it does: a promise of ours that
+     * somebody else works for rests on what they are sent.
+     */
+    Optional<Rests> of(String name) {
+        List<Entry> outcomes = published.current().entries().stream().filter(e -> e.address().kind().equals("outcome")).toList();
+        return outcomes.stream().filter(e -> e.address().name().equals(name)).flatMap(e -> says(e).stream())
+                .reduce((a, b) -> b) // the latest version that says
+                .or(() -> outcomes.stream().filter(e -> e.aspects().containsKey("asked"))
+                        .filter(e -> Optional.ofNullable(Asked.read(e.aspects().get("asked").body()).serves())
+                                .filter(s -> s.name().equals(name)).isPresent())
+                        .flatMap(e -> says(e).stream()).findFirst());
+    }
+
+    private Optional<Rests> says(Entry e) {
+        return (e.aspects().containsKey("rests") ? Optional.of(e.aspects().get("rests").body()) : before(e)).map(Rests::read);
     }
 
     /** What the demo's files say, for an outcome published in a run that began before outcomes said it themselves. */

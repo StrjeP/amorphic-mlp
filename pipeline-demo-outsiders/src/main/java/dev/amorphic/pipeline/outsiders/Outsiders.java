@@ -71,12 +71,14 @@ public final class Outsiders {
         }
     }
 
-    /** A shop that is chased for a night's file sends it, so many days after. */
+    /** A shop that is chased for a night's file sends it, so many days after. Some say when it will come, the day after. */
     private static void shops(Path desk, Path files, Path post, LocalDate day) throws IOException {
         List<String> shops = Files.readAllLines(desk.resolve("late-files.csv"));
         for (String line : shops.subList(1, shops.size())) {
-            String shop = line.substring(0, line.indexOf(','));
-            int after = Integer.parseInt(line.substring(line.indexOf(',') + 1).strip());
+            String[] row = line.split(",");
+            String shop = row[0];
+            int after = Integer.parseInt(row[1].strip());
+            boolean says = row[2].strip().equals("yes");
             Path theirs = post.resolve(shop);
             if (!Files.isDirectory(theirs.resolve("to"))) {
                 continue;
@@ -88,7 +90,12 @@ public final class Outsiders {
             }
             for (String night : nights) {
                 Path file = files.resolve(night).resolve(shop + ".csv");
-                LocalDate on = chase(theirs.resolve("to"), night).orElseThrow().plusDays(after);
+                LocalDate chased = chase(theirs.resolve("to"), night).orElseThrow();
+                LocalDate on = chased.plusDays(after);
+                if (says && after > 1 && chased.isBefore(day) && Files.exists(file)) {
+                    post(theirs.resolve("from"), night + "-word.csv", "will come by\n" + on.atTime(POST.plusHours(1)) + "\n",
+                            chased.plusDays(1));
+                }
                 if (!on.isAfter(day) && Files.exists(file)) {
                     post(theirs.resolve("from"), night + ".csv", Files.readString(file), on);
                 }

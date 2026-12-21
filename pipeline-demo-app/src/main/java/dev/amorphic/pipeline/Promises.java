@@ -251,6 +251,11 @@ public final class Promises {
         came.addAll(vat.takeIn(now));
         for (OpenExpectations.Event e : open.look(now)) {
             Standing s = open.standing(e.expectation(), now).orElseThrow();
+            if (e.cause() != null) {
+                noticed.add(s.opening().what() + (e.happened().equals(OpenExpectations.CLEARED) ? ": out of danger, since "
+                        : ": in danger, since ") + e.why());
+                continue;
+            }
             if (e.happened().equals(OpenExpectations.IN_DANGER)) {
                 noticed.add(s.opening().what() + ", is in danger: " + e.why());
                 continue;
@@ -454,7 +459,7 @@ public final class Promises {
     }
 
     /** What put it where it is: why it is in danger or called off, how it was changed that morning, or what was last heard. */
-    private static String said(Standing s, Instant now) {
+    private String said(Standing s, Instant now) {
         if (s.danger() != null) {
             return s.danger();
         }
@@ -466,6 +471,12 @@ public final class Promises {
             Opening o = s.opening();
             return "now " + (changed.get().start().equals(o.start()) ? o.what() : "for " + DAY.format(cycle(o)))
                     + ": agreed by " + changed.get().by();
+        }
+        Optional<OpenExpectations.Event> cleared = open.events().stream().filter(e -> e.happened()
+                .equals(OpenExpectations.CLEARED) && e.at().equals(now) && e.expectation().equals(s.opening().expectation()))
+                .findFirst();
+        if (cleared.isPresent()) {
+            return cleared.get().why();
         }
         List<Work.Reached> reached = s.work().reached();
         return reached.get(reached.size() - 1).why();

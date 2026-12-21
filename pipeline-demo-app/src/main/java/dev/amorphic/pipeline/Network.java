@@ -1,8 +1,10 @@
 package dev.amorphic.pipeline;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Entry;
 import dev.amorphic.catalogue.FileCatalogue;
+import dev.amorphic.expectation.Delay;
 import dev.amorphic.expectation.Expectation;
 import dev.amorphic.expectation.OpenExpectations;
 import dev.amorphic.expectation.Rests;
@@ -11,6 +13,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,6 +25,9 @@ import java.util.TreeMap;
  * rest on or that rests on others, where it stands, and by when it needs what it rests on. To the next pipeline, a
  * pipeline is somebody outside: each says only what it rests on itself, and the network is what those come to together.
  * Worked out each time it is asked for, and stored nowhere.
+ *
+ * <p>Something late travels along it (slice 2). Each hears only of what it rests on itself, and until when; it absorbs that
+ * if there is time, and only if not is its own promise in danger, which those that rest on it then hear of in turn.
  */
 final class Network {
 
@@ -41,6 +47,7 @@ final class Network {
         this.promises = promises;
         this.vat = vat;
         this.runs = runs;
+        open.restingOn(this::held);
     }
 
     /**
@@ -49,20 +56,25 @@ final class Network {
      * @param giveUp when it is given up, or null if nothing says
      * @param needs  how long it takes once what it rests on is there, or null if it rests on nothing
      * @param by     the latest that what it rests on will do
+     * @param danger why what it rests on puts it in danger, or null: there is time, or it is late or done already
      */
     public record Node(String name, String what, String cycle, String state, Instant giveUp, String needs, Instant by,
-            List<Link> on) {}
+            String danger, List<Link> on) {}
 
     /**
      * One outcome that another rests on.
      *
      * @param cycles how many of its cycles are meant, and {@code here} how many of them are done
+     * @param late   how many are late, and {@code until} when the last of those may be here: null where nobody can say
      * @param goesOn what the other goes on with if it isn't there, or null where it can't be done without
      */
-    public record Link(String name, String what, int cycles, int here, String goesOn) {}
+    public record Link(String name, String what, int cycles, int here, int late, Instant until, String goesOn) {}
 
-    /** @param nodes each after all it rests on */
-    public record View(String day, String night, String month, List<Node> nodes) {}
+    /**
+     * @param nodes  each after all it rests on
+     * @param causes where what is late started, in words
+     */
+    public record View(String day, String night, String month, List<Node> nodes, List<String> causes) {}
 
     View view(String day) {
         Promises.View seen = promises.view(day);
@@ -80,21 +92,31 @@ final class Network {
         published.current().entries().stream().filter(e -> e.address().kind().equals("outcome"))
                 .forEach(e -> outcomes.put(e.address().name(), e));
         List<Node> out = new ArrayList<>();
+        Map<String, String> causes = new LinkedHashMap<>();
         for (String name : inOrder(rests, outcomes)) {
             Rests on = rests.get(name);
             String cycle = on != null && on.on().stream().anyMatch(o -> o.cycles() == Rests.Cycles.EACH_DAY) ? month : night;
             Standing s = standing(name, outcomes.get(name), cycle, now);
-            out.add(new Node(name, called(uses, outcomes.get(name)), cycle, word(s.state()), s.giveUp(),
+            Optional<String> danger = on == null || s.giveUp() == null || s.state() != Expectation.State.WAITING
+                    && s.state() != Expectation.State.IN_DANGER ? Optional.empty()
+                            : on.heldUp(s.giveUp(), ZONE, late(name, on, cycle, now, List.of())).map(d -> why(on, d, s.giveUp()));
+            out.add(new Node(name, called(uses, outcomes.get(name)), cycle,
+                    word(danger.isPresent() ? Expectation.State.IN_DANGER : s.state()), s.giveUp(),
                     on == null ? null : on.needs().toString(), on == null || s.giveUp() == null ? null : on.latest(s.giveUp(), ZONE),
+                    danger.orElse(null),
                     on == null ? List.of() : on.on().stream().filter(o -> outcomes.containsKey(o.outcome().name())).map(o -> {
                         Entry other = outcomes.get(o.outcome().name());
                         // One it goes on without has cycles of its own, such as a week's list: only the latest is used.
                         List<String> cycles = o.needed() ? o.cyclesFor(cycle) : List.of();
+                        List<Delay> late = cycles.stream().flatMap(c -> delay(other.address().name(), c, now, List.of(name)).stream())
+                                .toList();
+                        late.forEach(d -> causes.putIfAbsent(d.expectation(), started(d, now)));
                         return new Link(other.address().name(), called(uses, other), cycles.size(), (int) cycles.stream()
-                                .filter(c -> done(other, c, now)).count(), o.goesOn());
+                                .filter(c -> done(other, c, now)).count(), late.size(),
+                                Delay.worst(late).map(Delay::until).orElse(null), o.goesOn());
                     }).toList()));
         }
-        return new View(seen.day(), night, month, out);
+        return new View(seen.day(), night, month, out, List.copyOf(causes.values()));
     }
 
     /** Every outcome that rests on another that is needed, or that one rests on, each after all of those it needs. */
@@ -157,6 +179,81 @@ final class Network {
                 ? promised.get().parts().isEmpty() ? promised.get().arrived() != null
                         : promised.get().parts().stream().allMatch(p -> p.arrived() != null)
                 : promises.delivered(e.address().name(), cycle, now);
+    }
+
+    /** Whether what {@code o} rests on puts it in danger, for {@link OpenExpectations} to ask. */
+    private Optional<OpenExpectations.Held> held(OpenExpectations.Opening o, Instant now) {
+        String name = Address.parse(o.outcome()).name();
+        return links.of(name).flatMap(rests -> rests.heldUp(o.giveUp(), ZONE, late(name, rests, cycle(o.expectation()), now,
+                List.of())).map(d -> new OpenExpectations.Held(why(rests, d, o.giveUp()), d.expectation())));
+    }
+
+    /** What is late of all that {@code cycle} of {@code name} can't do without. */
+    private List<Delay> late(String name, Rests rests, String cycle, Instant now, List<String> via) {
+        if (via.contains(name)) {
+            throw new IllegalStateException("outcomes rest on each other in a circle: " + String.join(", ", via) + ", " + name);
+        }
+        List<String> on = new ArrayList<>(via);
+        on.add(name);
+        return rests.on().stream().filter(Rests.On::needed).flatMap(o -> o.cyclesFor(cycle).stream()
+                .flatMap(c -> delay(o.outcome().name(), c, now, on).stream())).toList();
+    }
+
+    /**
+     * What those that rest on {@code cycle} of {@code name} hear: empty if it is here, or not due, or can still be in time. If
+     * what it rests on holds it up, it is that; or else its own trouble.
+     */
+    private Optional<Delay> delay(String name, String cycle, Instant now, List<String> via) {
+        if (cycle.length() == 10 && Promises.lookedAt(LocalDate.parse(cycle).plusDays(1)).isAfter(now)) {
+            return Optional.empty(); // a night to come
+        }
+        Optional<Entry> found = published.current().entries().stream().filter(e -> e.address().kind().equals("outcome")
+                && e.address().name().equals(name)).reduce((a, b) -> b);
+        if (found.isEmpty() || done(found.get(), cycle, now)) {
+            return Optional.empty();
+        }
+        Standing s = standing(name, found.get(), cycle, now);
+        Optional<Rests> rests = links.of(name);
+        if (rests.isPresent() && s.giveUp() != null) {
+            Optional<Delay> passed = rests.get().heldUp(s.giveUp(), ZONE, late(name, rests.get(), cycle, now, via))
+                    .map(d -> rests.get().passedOn(d, ZONE));
+            if (passed.isPresent()) {
+                return passed;
+            }
+        }
+        String id = OpenExpectations.id(found.get().address(), cycle);
+        if (open.standing(id, now).isPresent()) {
+            return open.delay(id, now);
+        }
+        return s.state() != Expectation.State.CHASING && s.state() != Expectation.State.BREACHED ? Optional.empty()
+                : Optional.of(new Delay(id, called(links.uses(), found.get()), null, now.isBefore(s.giveUp()) ? s.giveUp() : null));
+    }
+
+    private static String cycle(String expectation) {
+        return expectation.replaceFirst(".*[?]id=", "");
+    }
+
+    /** What started it, and the night it is for. */
+    private static String what(Delay d) {
+        String cycle = cycle(d.expectation());
+        return d.what() + (cycle.length() == 10 ? " for " + Promises.day(LocalDate.parse(cycle)) : "") + " is late";
+    }
+
+    private static String why(Rests rests, Delay d, Instant giveUp) {
+        return "all it rests on must be here by " + when(rests.latest(giveUp, ZONE)) + ", and "
+                + (d.until() == null ? "nobody can say when it will be" : "may not be until " + when(d.until())) + ", because "
+                + what(d).replaceFirst("^The ", "the ") + (d.says() == null ? "" : " (" + d.says() + ")");
+    }
+
+    private String started(Delay d, Instant now) {
+        Instant until = open.delay(d.expectation(), now).map(Delay::until).orElse(null);
+        return what(d) + ". " + (d.says() != null ? d.says() : until == null ? "Nobody can say when it will be here"
+                : "There is no word of when it will come, and it is given up on " + when(until)) + ".";
+    }
+
+    /** {@code at}, as it is said: Wednesday 3 March 06:00. */
+    static String when(Instant at) {
+        return Promises.day(Promises.day(at)) + " " + at.atZone(ZONE).toLocalTime();
     }
 
     private static String word(Expectation.State state) {

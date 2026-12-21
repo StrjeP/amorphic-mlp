@@ -416,4 +416,48 @@ class OpenExpectationsTest {
                   "milestones": [{ "name": "agreed", "before": "P2D", "done": true }, { "name": "baked", "before": "PT12H" }] }""")))
                 .hasMessageContaining("nothing is left to hear");
     }
+
+    @Test
+    void theCakeBeingLatePutsThePhotographInDangerUntilTheBakerSaysWhen() {
+        String photo = "pkg:expectation/photograph?id=" + SATURDAY;
+        open = new OpenExpectations(dir.resolve("photograph.jsonl"));
+        Instant wednesday = at("03T00:00");
+        open.open(new Opening(THE_CAKE, CAKE.toString(), "Baker", "The cake", wednesday, "UTC", TERMS, null), at("01T09:00"));
+        open.open(new Opening(photo, "pkg:outcome/photograph@1.0", null, "The photograph", wednesday, "UTC",
+                json("{ \"deadline\": { \"chase\": \"P3DT8H\", \"give-up\": \"P3DT9H\" } }"), null), at("01T09:00"));
+        Rests rests = new Rests(java.time.Duration.ofHours(1), List.of(new Rests.On(CAKE, Rests.Cycles.SAME, null)));
+        java.time.ZoneId utc = java.time.ZoneId.of("UTC");
+        open.restingOn((o, now) -> !o.expectation().equals(photo) ? java.util.Optional.empty()
+                : rests.heldUp(o.giveUp(), utc, open.delay(THE_CAKE, now).stream().toList())
+                        .map(d -> new OpenExpectations.Held("the cake is late", d.expectation())));
+
+        assertThat(open.delay(THE_CAKE, at("05T11:00"))).as("not late yet").isEmpty();
+        assertThat(open.look(at("05T11:00"))).isEmpty();
+        assertThat(open.delay(THE_CAKE, at("05T12:00")).orElseThrow().until()).as("with no word, until it is given up")
+                .isEqualTo(at("06T10:00"));
+        assertThat(open.look(at("05T12:00"))).extracting(Event::happened).containsExactly(OpenExpectations.CHASED,
+                OpenExpectations.IN_DANGER);
+        assertThat(open.look(at("05T12:30"))).as("noticed once").isEmpty();
+        Standing s = open.standing(photo, at("05T13:00")).orElseThrow();
+        assertThat(s.state()).isEqualTo(State.IN_DANGER);
+        assertThat(s.since()).isEqualTo(at("05T12:00"));
+
+        assertThat(open.willCome(THE_CAKE, at("05T14:00"), "note-1", "it will be there by seven", at("06T07:00"))).isTrue();
+        assertThat(open.willCome(THE_CAKE, at("05T14:00"), "note-1", "it will be there by seven", at("06T07:00"))).isFalse();
+        assertThat(open.standing(THE_CAKE, at("05T15:00")).orElseThrow().state()).as("still late").isEqualTo(State.CHASING);
+        assertThat(open.look(at("05T15:00"))).singleElement().satisfies(e -> {
+            assertThat(e.happened()).isEqualTo(OpenExpectations.CLEARED);
+            assertThat(e.why()).isEqualTo("it will be there by seven");
+            assertThat(e.cause()).isEqualTo(THE_CAKE);
+        });
+        assertThat(open.standing(photo, at("05T15:00")).orElseThrow().state()).isEqualTo(State.WAITING);
+        assertThat(open.standing(photo, at("05T13:00")).orElseThrow().state()).as("as it was then").isEqualTo(State.IN_DANGER);
+
+        // Seven comes and goes: their word is worth nothing now, so it is in danger again, and that is noticed again.
+        assertThat(open.look(at("06T07:00"))).extracting(Event::happened).containsExactly(OpenExpectations.IN_DANGER);
+        open.arrived(THE_CAKE, at("06T07:30"), "a cake", iced(true), null);
+        assertThat(open.look(at("06T07:30"))).singleElement().satisfies(e -> assertThat(e.why()).isEqualTo("The cake has come"));
+        assertThat(open.delay(THE_CAKE, at("06T07:30"))).isEmpty();
+        assertThat(new OpenExpectations(dir.resolve("photograph.jsonl")).events()).isEqualTo(open.events());
+    }
 }

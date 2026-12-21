@@ -1413,19 +1413,25 @@ Night 2027-02-28: stopped, nothing delivered. step 'intake': the night is held, 
   Monday 1 March, 06:00: in the post, Tern and Thistle's list for Monday 1 March, Quillmark's list for Monday
     1 March; February's totals can't go to the accountant: the sales aren't added up for 2027-02-28; February's
     popular books can't go to Wellthumbed: the sales aren't added up for 2027-02-28; Leeds' file for Sunday 28
-    February hasn't come, so Leeds has been chased.
+    February hasn't come, so Leeds has been chased; February's popular books: in danger, since all it rests on
+    must be here by Wednesday 3 March 12:00, and may not be until Thursday 4 March 07:30, because Leeds' file for
+    Sunday 28 February is late.
 ```
 
-The report is late, and nothing short has left. `./demo progress` shows which shop everything waits for. Leeds sends its
-file the next morning, and the night is run as soon as it is here:
+The report is late, and nothing short has left. `./demo progress` shows which shop everything waits for. Leeds says the
+next day when its file will come, and sends it the day after. The night is run as soon as it is here:
 
 ```bash
 ./demo mornings 2027-03-02
+./demo mornings 2027-03-03
 ```
 
 ```
 The mornings up to Tuesday 2 March, with no night's files before them:
-  Tuesday 2 March, 06:00: in the post, Leeds' file for Sunday 28 February; the night of Sunday 28 February
+  Tuesday 2 March, 06:00: in the post, word from Leeds, that its file will come by Wednesday 3 March 06:00;
+    February's popular books: out of danger, since Leeds says that its file will come by Wednesday 3 March 06:00.
+The mornings up to Wednesday 3 March, with no night's files before them:
+  Wednesday 3 March, 06:00: in the post, Leeds' file for Sunday 28 February; the night of Sunday 28 February
     was held, and has been run now that every shop's file is in.
 ```
 
@@ -1453,3 +1459,47 @@ Every shop's file is in          kept         Thu 4 Mar 06:00
 
 "Needs it by" is worked back from the promise. The two at the bottom rest on the same nights, and the VAT can wait three
 weeks longer for them. `./demo network 2027-02-11` shows an earlier morning.
+
+## Act 3, slice 2: what one late file means to each
+
+Hold Leeds' file back, as in slice 0, and ask on the Monday:
+
+```bash
+./demo network 2027-03-01
+```
+
+```
+What rests on what, on the morning of Monday 1 March, for the night of Sunday 28 February
+                                 the promise  no later than     needs it by       what it rests on
+Every shop's file is in          LATE         Thu 4 Mar 06:00
+  The daily sales report         LATE         Mon 1 Mar 07:00   Mon 1 Mar 06:00   late until Thu 4 Mar 06:00
+    Sales by book, every night   LATE         Mon 1 Mar 07:00   Mon 1 Mar 06:30   late until Thu 4 Mar 07:00
+      The VAT, worked out        on track     Wed 31 Mar 18:00  Wed 24 Mar 18:00  27 of 28 nights here, 1 late until Thu 4 Mar 07:30
+      The month's popular books  IN DANGER    Wed 3 Mar 18:00   Wed 3 Mar 12:00   27 of 28 nights here, 1 late until Thu 4 Mar 07:30
+
+It starts here: Leeds' file for Sunday 28 February is late. There is no word of when it will come, and it is
+  given up on Thursday 4 March 06:00.
+  The VAT, worked out: can wait for it until Wed 24 Mar 18:00.
+  The month's popular books: can't wait for it past Wed 3 Mar 12:00.
+```
+
+The last two miss the same night, and only one is in danger. Nothing of it is late yet, so there is time to do something.
+On Tuesday Leeds says Wednesday morning, which is soon enough, and the danger is over before the file is here:
+
+```bash
+./demo progress popular books
+```
+
+```
+February's popular books, for Wednesday 3 March: our promise
+              new  started  running  complete  success   the promise
+  Mon 1 Mar   ●                                      IN DANGER
+              all it rests on must be here by Wednesday 3 March 12:00, and may not be until
+              Thursday 4 March 07:30, because Leeds' file for Sunday 28 February is late
+  Tue 2 Mar   ●                                      on track
+              Leeds says that its file will come by Wednesday 3 March 06:00
+  Wed 3 Mar   ●──────────────────────●─────────●     kept
+              sent to Wellthumbed
+```
+
+With `--without york` instead, the word is Thursday. The danger stays, and the promise is broken on the Wednesday.

@@ -575,7 +575,8 @@ cmd_promises() {
       (.asked | map(select(.state == "called_off")) | if length > 0 then "  Called off:", (.[]
         | "    \(.what), for \(.on | day)", (.parts[] | "      \(.what): \(state)")) else empty end),
       (.asked | map(select(.state != "met" and ours)) | if length > 0 then "", "Ours to do, by a day:", (.[]
-        | "  \(.what), by \(.on | day): " + (if .state == "breached" then "broken" elif .state == "chasing" then "late" else "not done yet" end)) else empty end)
+        | "  \(.what), by \(.on | day): " + (if .state == "breached" then "broken" elif .state == "chasing" then "late"
+          elif .state == "in_danger" then "in danger\n    \(.danger)" else "not done yet" end)) else empty end)
     ' <<<"$out"
   local books
   books="$(curl -sS "$APP_URL/book-list${1:+?day=$1}")"
@@ -630,6 +631,8 @@ cmd_network() {
   python3 "$ENV_DIR/scripts/network.py" <<<"$out"
   echo
   echo "Each is under what it rests on, and says only that: the network is worked out from those."
+  jq -e '.causes | length == 0' <<<"$out" >/dev/null \
+    || echo "What is late is passed on only by one that can't wait for it. Day by day: ${DEMO_NAME:-./demo} progress popular books"
   jq -e 'any(.nodes[]; .name == "shops-files")' <<<"$out" >/dev/null \
     || echo "What the shops owe isn't in it until they are asked: ${DEMO_NAME:-./demo} shops"
 }
