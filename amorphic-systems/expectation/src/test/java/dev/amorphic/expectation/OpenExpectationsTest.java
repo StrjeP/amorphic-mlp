@@ -334,7 +334,7 @@ class OpenExpectationsTest {
     }
 
     @Test
-    void theWorkIsFollowedApartFromThePromise() {
+    void theWorkIsFollowedApartFromTheExpectation() {
         orderACakeWhoseBakerSaysWhenItIsDone();
         assertThat(bigCake("03T10:00").work().state()).as("asked").isEqualTo(Work.State.STARTED);
 
@@ -367,7 +367,7 @@ class OpenExpectationsTest {
         open.arrived(THE_CAKE, at("04T10:00"), "cake-1", iced(false), "it has no icing");
         assertThat(cake("04T11:00").work().state()).isEqualTo(Work.State.FAILED);
         assertThat(cake("04T11:00").work().reached().get(3).why()).isEqualTo("it has no icing");
-        assertThat(cake("04T11:00").state()).as("the promise can still be kept").isEqualTo(State.WAITING);
+        assertThat(cake("04T11:00").state()).as("the expectation can still be met").isEqualTo(State.WAITING);
         assertThat(party("04T11:00").work().state()).as("and the party's work isn't right yet").isEqualTo(Work.State.FAILED);
 
         open.arrived(THE_CAKE, at("05T10:00"), "cake-2", iced(true), null);
@@ -376,7 +376,7 @@ class OpenExpectationsTest {
     }
 
     @Test
-    void workCanSucceedTooLateToKeepThePromise() {
+    void workCanSucceedTooLateToMeetTheExpectation() {
         open.arrived(THE_CAKE, at("06T15:00"), "cake-1", iced(true), null);
         assertThat(cake("06T16:00").work().state()).isEqualTo(Work.State.SUCCESS);
         assertThat(cake("06T16:00").state()).isEqualTo(State.BREACHED);
@@ -401,7 +401,7 @@ class OpenExpectationsTest {
 
     @Test
     void workWeCanSeeInsideCanStopHalfWay() {
-        Work w = Work.promised(at("03T09:00")).asked(at("03T09:00")).told(at("03T10:00"), null, false)
+        Work w = Work.wanted(at("03T09:00")).asked(at("03T09:00")).told(at("03T10:00"), null, false)
                 .stopped(at("03T11:00"), "the oven went out");
         assertThat(w.state()).isEqualTo(Work.State.FAILED);
         assertThat(w.reached()).extracting(Work.Reached::state).doesNotContain(Work.State.COMPLETE);

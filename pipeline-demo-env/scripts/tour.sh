@@ -121,7 +121,7 @@ pause
 
 # --- Panel 4 -------------------------------------------------------------------------------
 bold "4 · Proved in shadow"
-para "A plan is a promise until it has run. The bundled pipeline goes on trial in shadow: every night it runs beside the teams' pipeline on the same orders and delivers its report to the same name in a shadow environment, which nothing reads. It must meet the published report's expectation (complete, deduplicated, by 06:00) and match the live report, by hash, seven nights running."
+para "A plan is only a plan until it has run. The bundled pipeline goes on trial in shadow: every night it runs beside the teams' pipeline on the same orders and delivers its report to the same name in a shadow environment, which nothing reads. It must meet the published report's expectation (complete, deduplicated, by 06:00) and match the live report, by hash, seven nights running."
 run shadow
 nights 2026-12-05 2026-12-12
 note "On 2026-12-11 a till left the amounts off a few orders. Intake's check stopped both pipelines: no report that night, and nothing wrong reached the board."

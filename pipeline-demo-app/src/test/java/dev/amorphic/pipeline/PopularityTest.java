@@ -44,7 +44,7 @@ class PopularityTest {
     @Autowired
     Books books;
     @Autowired
-    Promises promises;
+    Expectations expectations;
     @Autowired
     Popularity popularity;
     @Autowired
@@ -61,7 +61,7 @@ class PopularityTest {
     void nights(int from, int to) {
         for (int d = from; d <= to; d++) {
             assertThat(runs.run("2027-02-%02d".formatted(d)).failure()).isNull();
-            assertThat(promises.failure()).isNull();
+            assertThat(expectations.failure()).isNull();
         }
     }
 
@@ -71,22 +71,22 @@ class PopularityTest {
 
     @Test
     void aNewRequestIsMetFromWhatIsKeptAndOnlyWhatMayLeaveDoes() throws IOException {
-        assertThatThrownBy(() -> promises.agreeToPopularity("sam")).hasMessageContaining("start the books");
+        assertThatThrownBy(() -> expectations.agreeToPopularity("sam")).hasMessageContaining("start the books");
         nights(1, 1);
         books.start();
-        promises.start();
+        expectations.start();
         nights(2, 3);
-        assertThat(promises.popularity().agreed()).isNull();
-        assertThat(promises.popularity().mayLeave()).containsExactly("month", "item", "title", "copies");
+        assertThat(expectations.popularity().agreed()).isNull();
+        assertThat(expectations.popularity().mayLeave()).containsExactly("month", "item", "title", "copies");
 
-        Popularity.View agreed = promises.agreeToPopularity("sam");
+        Popularity.View agreed = expectations.agreeToPopularity("sam");
         assertThat(agreed.agreed()).isEqualTo("sam");
         assertThat(agreed.month()).as("February isn't over").isNull();
         assertThat(agreed.way().steps()).as("one step").hasSize(1);
         assertThat(agreed.way().have()).startsWith("pkg:schema/sales-by-book@1.0 is ").contains("complete", "deduplicated");
         assertThat(agreed.way().passes()).isZero();
         assertThat(agreed.way().nightFromFiles()).isPositive();
-        promises.agreeToPopularity("alex");
+        expectations.agreeToPopularity("alex");
         assertThat(governance.decisions()).filteredOn(d -> d.kind().equals("share")).singleElement()
                 .extracting(Governance.Decision::by).isEqualTo("sam");
 
@@ -95,9 +95,9 @@ class PopularityTest {
                 "pkg:schema/sales-by-book@1.0 is complete")).over(published.current()))).isInstanceOf(PlanResult.NoPlan.class);
 
         nights(4, 28);
-        Popularity.View sent = promises.popularity();
+        Popularity.View sent = expectations.popularity();
         assertThat(sent.sent()).isEqualTo("2027-03-01");
-        assertThat(sent.promised()).isEqualTo("2027-03-03");
+        assertThat(sent.expected()).isEqualTo("2027-03-03");
         assertThat(sent.state()).isEqualTo("met");
         assertThat(sent.leftOut()).containsExactly("york");
         // Worked out apart from the app, from the shops' files.
@@ -113,19 +113,19 @@ class PopularityTest {
         Delivery d = log.of(Popularity.LOCATION, Delivery.LIVE, "2027-02").orElseThrow();
         assertThat(d.quality().facts()).extracting(Quality.Fact::condition)
                 .contains("every-night", "agreed-only", "names-nobody", "may-leave");
-        assertThat(promises.view(null).asked()).filteredOn(w -> w.what().contains("popular books")).singleElement()
+        assertThat(expectations.view(null).asked()).filteredOn(w -> w.what().contains("popular books")).singleElement()
                 .satisfies(w -> assertThat(w.found()).isEqualTo("sent to Wellthumbed"));
 
         int events = open.events().size();
         popularity.send(LocalDate.parse("2027-03-02"));
-        popularity.tell(Promises.lookedAt(LocalDate.parse("2027-03-20")));
+        popularity.tell(Expectations.lookedAt(LocalDate.parse("2027-03-20")));
         assertThat(open.events()).as("done again, nothing happens twice").hasSize(events);
         assertThat(post()).isDirectoryContaining(p -> p.equals(message));
         try (var all = Files.list(post())) {
             assertThat(all).hasSize(1);
         }
-        promises.mornings("2027-04-05");
-        assertThat(promises.popularity().month()).as("nothing sold in March that we know of").isEqualTo("2027-02");
+        expectations.mornings("2027-04-05");
+        assertThat(expectations.popularity().month()).as("nothing sold in March that we know of").isEqualTo("2027-02");
     }
 
     @Test
@@ -146,7 +146,7 @@ class PopularityTest {
     private static Delivery night(boolean deduplicated) {
         return new Delivery(Books.LOCATION, Delivery.LIVE, "2027-02-01", new dev.amorphic.delivery.Dataset(
                 dev.amorphic.delivery.Dataset.id("sales-by-book", "2027-02-01", 1), Address.parse("pkg:schema/sales-by-book@1.0"),
-                "x", dev.amorphic.delivery.Dataset.hash("x")), null, null, Promises.lookedAt(LocalDate.parse("2027-02-02")),
+                "x", dev.amorphic.delivery.Dataset.hash("x")), null, null, Expectations.lookedAt(LocalDate.parse("2027-02-02")),
                 Quality.of(Quality.Fact.of("x", "complete", true, java.util.Map.of()),
                         Quality.Fact.of("x", "deduplicated", deduplicated, java.util.Map.of())));
     }

@@ -21,7 +21,7 @@ class NetworkTest(unittest.TestCase):
             node("shopping", state="met"),
             node("dinner", [link("shopping"), link("flowers", 0, 0, "with the candles")], by="2027-03-05T17:30:00Z"),
             node("accounts", [link("shopping", 31, 5)], "in_danger", "2027-03-24T18:00:00Z")]})
-        self.assertRegex(lines[1], r"^Shopping +kept +Fri 5 Mar 19:30$")
+        self.assertRegex(lines[1], r"^Shopping +met +Fri 5 Mar 19:30$")
         self.assertRegex(lines[2], r"^  Dinner +on track +Fri 5 Mar 19:30 +Fri 5 Mar 17:30 +here$")
         self.assertRegex(lines[3], r"^  Accounts +IN DANGER +Fri 5 Mar 19:30 +Wed 24 Mar 18:00 +5 of 31 nights here$")
         self.assertEqual("Dinner can go on without “Flowers”, with the candles.", lines[-1])

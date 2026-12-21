@@ -2,23 +2,23 @@
 
 **TL;DR**
 
-- **Most promises rest on somebody else.** A supplier sends a file, a wholesaler delivers, an accountant returns a figure. You cannot see inside their work or run it again, and you have still made the promise.
-- **Each promise is kept on record as an open expectation:** what was asked of whom, by when, and what has been heard since. It can last for weeks, across every nightly run and restart.
-- **Trouble shows while there is still time to act.** The dates are worked back from the promise, so on Monday you know that Friday cannot be kept.
-- **Being told is not the same as knowing.** The wholesaler said 160 copies, and we counted 159. Both are recorded, and only the count can keep the promise.
-- **The work and the promise are followed apart.** Work can be going well while its promise is in danger, and it can fail while there is still time to do it again.
+- **Most of what is expected of us rests on somebody else.** A supplier sends a file, a wholesaler delivers, an accountant returns a figure. You cannot see inside their work or run it again, and you are still the one expected to deliver.
+- **Each expectation stays open, on record, until it is met:** what was asked of whom, by when, and what has been heard since. It can last for weeks, across every nightly run and restart.
+- **Trouble shows while there is still time to act.** The dates are worked back from the day something is due, so on Monday you know that Friday cannot be met.
+- **Being told is not the same as knowing.** The wholesaler said 160 copies, and we counted 159. Both are recorded, and only the count can meet the expectation.
+- **The work and the expectation are followed apart.** Work can be going well while its expectation is in danger, and it can fail while there is still time to do it again.
 - **What an expert returns can be checked without being the expert.** The accountant's VAT went back once, because it was worked from a figure that we had not sent.
 - **A new request does not need a new pipeline.** A monthly report was made in one step, from data that was already kept.
 
 In [act 1](reshaping-the-pipeline.md) every step of the pipeline was ours. It ran in our app, that night, and it reported what it did. Much of the work a business depends on is nothing like that, and act 2 is about the rest of it.
 
-To see it, run `./pipeline-demo tour promises` from the top of the repository (Java 21, curl, jq, python3 and [uv](https://docs.astral.sh/uv/)). The [step-by-step guide](../promises-guide.md) walks the same story by hand, with every output captured from a fresh clone. The shops, the books and the people outside are invented, and the days are simulated. Everyone outside is played by a program of its own, which sees only what is posted to it, so our app can know nothing beyond what it is sent.
+To see it, run `./pipeline-demo tour partners` from the top of the repository (Java 21, curl, jq, python3 and [uv](https://docs.astral.sh/uv/)). The [step-by-step guide](../partners-guide.md) walks the same story by hand, with every output captured from a fresh clone. The shops, the books and the people outside are invented, and the days are simulated. Everyone outside is played by a program of its own, which sees only what is posted to it, so our app can know nothing beyond what it is sent.
 
 ## You have just taken charge
 
 You run a service for six shops, and the shops now sell books. Two publishers send lists of new and withdrawn titles, when it suits them. A wholesaler takes a week to deliver. An accountant works out the VAT.
 
-You want four things: to know what has been promised and who has it, to hear that a promise is in danger while something can still be done, to believe what you are told only as far as it has been checked, and to answer a new request from data you already have.
+You want four things: to know what is expected and of whom, to hear that an expectation is in danger while something can still be done, to believe what you are told only as far as it has been checked, and to answer a new request from data you already have.
 
 ## An outcome, and what done properly means
 
@@ -35,26 +35,26 @@ In act 1 an expectation lasted for one night. Here it stays open for days or wee
 
 ## An order that outlives the night
 
-By the first Friday in February *The Long Letter* is running low in four shops. The governor proposes buying 240 copies. It spends money and it makes the shops a promise, so a person approves it.
+By the first Friday in February *The Long Letter* is running low in four shops. The governor proposes buying 240 copies. It spends money, and the shops will expect the books, so a person approves it.
 
-Only one date is promised to the shops, which is Friday the 12th. The others are worked back from it: counted in by Friday, so sent by Wednesday, so confirmed by Monday. Silence on Monday is then something the system can notice.
+The shops expect only one date, which is Friday the 12th. The others are worked back from it: counted in by Friday, so sent by Wednesday, so confirmed by Monday. Silence on Monday is then something the system can notice.
 
 Each night's run is over in seconds, and this will take a week. The tour kills the app and starts it again. The order is still being followed, and the wholesaler has been asked only once, because the order was written down under a number of its own before it was sent.
 
 ## In danger before it is late
 
-On Monday the wholesaler confirms 160 copies for Friday, and the other 80 two weeks from now. Nothing is late and nothing has failed. Friday can no longer be kept, though, and the system says so that morning, with two ways out:
+On Monday the wholesaler confirms 160 copies for Friday, and the other 80 two weeks from now. Nothing is late and nothing has failed. Friday can no longer be met, though, and the system says so that morning, with two ways out:
 
 | Way out | What it costs |
 |---|---|
 | Give the shops a new date for the last 80 | Ten more days, and no more money |
 | Buy the 80 from another wholesaler | £96.00 more, and Friday stands |
 
-![One promise becomes two orders, before anything is late](images/promises/two-orders.svg)
+![One expectation becomes two orders, before anything is late](images/partners/two-orders.svg)
 
 The system can lay out the choice, and it has no way of knowing which matters more to you. You choose, and the tour follows your answer.
 
-Either way, one promise becomes two orders. The outcome has not changed, since the shops still need the books. The expectation has been revised, and the record keeps what it was, why it changed and who agreed.
+Either way, one expectation becomes two orders. The outcome has not changed, since the shops still need the books. The expectation has been revised, and the record keeps what it was, why it changed and who agreed.
 
 ## Noticing what did not happen
 
@@ -66,9 +66,9 @@ What notices is the expectation. On Tuesday morning it says which list is missin
 
 Later that week the wholesaler says that 160 copies have been sent, and invoices for all 160. On Friday the box is opened, and 159 are counted.
 
-![Told, and known: only the count keeps the promise](images/promises/told-and-known.svg)
+![Told, and known: only the count meets the expectation](images/partners/told-and-known.svg)
 
-It would be easy to let "sent" close the order, and many systems do. Here what an outsider says moves an expectation along and can never meet it. Only something we have checked can do that. One copy short is near enough by the rule we set, so the promise is kept, and the record holds both numbers. That turns out to matter.
+It would be easy to let "sent" close the order, and many systems do. Here what an outsider says moves an expectation along and can never meet it. Only something we have checked can do that. One copy short is near enough by the rule we set, so the expectation is met, and the record holds both numbers. That turns out to matter.
 
 ## Checking the work of an expert
 
@@ -87,17 +87,17 @@ By now there have been several kinds of trouble, and one list of states could no
 | The question | Its states |
 |---|---|
 | How far has the **work** got? | New, started, running, complete, and then success or failed |
-| Will the **expectation** be met? | On track, in danger, late, and then met, broken or called off |
+| Will the **expectation** be met? | On track, in danger, late, and then met, not met or called off |
 
-![Two questions: how far has the work got, and will the promise be kept?](images/promises/two-questions.svg)
+![Two questions: how far has the work got, and will the expectation be met?](images/partners/two-questions.svg)
 
-They move separately. On the Monday the wholesaler was getting on with our order, and the promise it served was in danger. When the VAT came back wrong the work had failed, and the promise was still on track, because there was time to do it again. Work can also succeed too late, and the promise is broken all the same.
+They move separately. On the Monday the wholesaler was getting on with our order, and the expectation it served was in danger. When the VAT came back wrong the work had failed, and the expectation was still on track, because there was time to do it again. Work can also succeed too late to meet its expectation.
 
 Complete and success are different states for the reason given earlier. Complete is the other side's word, or the thing itself arriving, and success is what our own check then found. Nobody outside can tell us that their work succeeded.
 
 How many of the states we see depends on who does the work. Our own steps show every one. A publisher's list goes from started to complete, and we never see it running, because nobody tells us. The system shows that gap as a gap, and does not guess what happened in it.
 
-`./pipeline-demo progress` shows every promise this way, and with a name after it, such as `progress BK-017-1`, it tells the story of one, day by day.
+`./pipeline-demo progress` shows every expectation this way, and with a name after it, such as `progress BK-017-1`, it tells the story of one, day by day.
 
 ## A new request, and no new pipeline
 
@@ -111,23 +111,23 @@ This is also data leaving the building, so what may leave is part of what done p
 
 The last capability is a question that nobody could have answered from any one screen. A publisher withdraws *A Second Orchard* three days after we ordered 240 copies of it. What does this touch?
 
-The system builds a graph of the present from its records: every promise, order, shelf and figure, and what each one rests on. The answer names six shops' shelves, one open order, the promise that order serves, and the month's figures. Only the order needs anything doing, and the governor proposes cancelling it while the wholesaler still can.
+The system builds a graph of the present from its records: every expectation, order, shelf and figure, and what each one rests on. The answer names six shops' shelves, one open order, the expectation that order serves, and the month's figures. Only the order needs anything doing, and the governor proposes cancelling it while the wholesaler still can.
 
-The same graph answers a harder question: **if the wholesaler went away now, which promises would break?** It names the ones that are open today, and those that could not be made again.
+The same graph answers a harder question: **if the wholesaler went away now, which expectations could not be met?** It names the ones that are open today, and those that could not be made again.
 
 ## What carries over, and what is new
 
 | | Act 1 | Act 2 |
 |---|---|---|
 | Who does the work | Our four teams | Us, and several people outside |
-| What is followed | One report, and how it is made | Every promise, and what each one waits for |
+| What is followed | One report, and how it is made | Every expectation, and what each one waits for |
 | How long an expectation lasts | One night | Days or weeks |
 | What meets it | Our own steps' checks | Facts we have checked, kept apart from what we were told |
 | How progress is shown | Whether the report came in time, and right | The work's states, beside the expectation's |
 | When it is in danger | Hold, or fall back | Chase, revise, split in two, or call it off |
 | A new request | A new version of the report | A new outcome, from data already kept |
 
-The governor plays the part it has in every demo. It proposes from the evidence, a person approves whatever spends money or changes a promise, and each decision is recorded with what it rested on.
+The governor plays the part it has in every demo. It proposes from the evidence, a person approves whatever spends money or changes an expectation, and each decision is recorded with what it rested on.
 
 ## What it does not show yet
 
@@ -136,14 +136,14 @@ The governor plays the part it has in every demo. It proposes from the evidence,
 - **Part of a delivery counts as failed.** A box with too few books shows as failed work until the rest arrives.
 - **Some of the graph is written by hand.** What each outcome is worked out from is listed in a file, where it could be read from the recipes.
 - **Not every order has a way out.** If nothing at all could come in time, the system would say so and offer no choice.
-- **Each promise is followed on its own.** Choosing between two promises when only one can be kept is a different problem.
+- **Each expectation is followed on its own.** Choosing between two when only one can be met is a different problem.
 - **None of it is tax advice,** and nothing is filed or paid.
 
 ## Where it leads
 
-A nightly pipeline that is entirely yours is the easy case, and it is where most monitoring stops: it watches steps, and work done elsewhere has no steps to watch. Following the promise covers both. The same record holds whether the work is done by our code, by a wholesaler, or by an agent that takes a week.
+A nightly pipeline that is entirely yours is the easy case, and it is where most monitoring stops: it watches steps, and work done elsewhere has no steps to watch. Following the expectation covers both. The same record holds whether the work is done by our code, by a wholesaler, or by an agent that takes a week.
 
-It also gives a different first question for the morning. A dashboard can say that everything is running. This says what has been promised, who has it, and what has been checked.
+It also gives a different first question for the morning. A dashboard can say that everything is running. This says what is expected, of whom, and what has been checked.
 
 The plan is [docs/pipeline-partners-plan.md](../pipeline-partners-plan.md).
 

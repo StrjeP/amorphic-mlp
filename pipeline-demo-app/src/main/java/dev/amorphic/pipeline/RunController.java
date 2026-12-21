@@ -35,7 +35,7 @@ class RunController {
     private final Fixes fixes;
     private final Books books;
     private final Shelves shelves;
-    private final Promises promises;
+    private final Expectations expectations;
     private final Present present;
     private final Shops shops;
     private final Network network;
@@ -43,11 +43,11 @@ class RunController {
     RunController(NightlyRuns runs, Explanation explanation, Planning planning, Evidence evidence,
             Deliveries deliveries, FileCatalogue workshop, FileCatalogue published, Governance governance,
             dev.amorphic.pipeline.steps.TeamSteps steps, Fixes fixes, Books books, Shelves shelves,
-            Promises promises, Present present, Shops shops, Network network) {
+            Expectations expectations, Present present, Shops shops, Network network) {
         this.network = network;
         this.shops = shops;
         this.present = present;
-        this.promises = promises;
+        this.expectations = expectations;
         this.books = books;
         this.shelves = shelves;
         this.fixes = fixes;
@@ -72,7 +72,7 @@ class RunController {
     @GetMapping("/proposals")
     List<Governance.Proposal> proposals() {
         List<Governance.Proposal> all = new java.util.ArrayList<>(governance.proposals());
-        all.addAll(promises.proposals());
+        all.addAll(expectations.proposals());
         return all;
     }
 
@@ -80,7 +80,7 @@ class RunController {
     @PostMapping("/proposals/{id}/approve")
     ResponseEntity<?> approve(@org.springframework.web.bind.annotation.PathVariable String id,
             @RequestParam(defaultValue = "you") String by) {
-        Governance.Outcome o = Orders.owns(id) ? promises.approve(id, by) : governance.approve(id, by);
+        Governance.Outcome o = Orders.owns(id) ? expectations.approve(id, by) : governance.approve(id, by);
         return o.refused() == null ? ResponseEntity.ok(o.decisions())
                 : ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", o.refused()));
     }
@@ -128,33 +128,33 @@ class RunController {
     BooksStarted startBooks() {
         published.check();
         Books.Started started = books.start();
-        List<String> suppliers = promises.start();
-        return new BooksStarted(started, suppliers, promises.failure());
+        List<String> suppliers = expectations.start();
+        return new BooksStarted(started, suppliers, expectations.failure());
     }
 
-    /** What we have promised, and what each waits for, on the morning of {@code day} (default: the latest). */
-    @GetMapping("/promises")
-    Promises.View promises(@RequestParam(required = false) String day) {
-        return promises.view(day);
+    /** What is expected, and what each waits for, on the morning of {@code day} (default: the latest). */
+    @GetMapping("/expectations")
+    Expectations.View expectations(@RequestParam(required = false) String day) {
+        return expectations.view(day);
     }
 
-    /** Every promise that {@code named} names, on each morning it stood differently: how it got to where it is. */
-    @GetMapping("/promises/stories")
-    List<Promises.Story> stories(@RequestParam String named) {
-        return promises.stories(named);
+    /** Every expectation that {@code named} names, on each morning it stood differently: how it got to where it is. */
+    @GetMapping("/expectations/stories")
+    List<Expectations.Story> stories(@RequestParam String named) {
+        return expectations.stories(named);
     }
 
     /** Has the mornings up to {@code until} with no night's work before them, once the shops' files have ended (slice 4). */
     @PostMapping("/mornings")
-    Promises.View mornings(@RequestParam String until) {
+    Expectations.View mornings(@RequestParam String until) {
         published.check();
-        return promises.mornings(until);
+        return expectations.mornings(until);
     }
 
     /** The latest month's VAT figures: the totals we sent, and what the accountant made of them (slice 4). */
     @GetMapping("/vat")
     Vat.View vat() {
-        return promises.vat();
+        return expectations.vat();
     }
 
     /** How things stand now, as a graph of what rests on what, in NetworkX's node-link form (slice 6). */
@@ -166,20 +166,20 @@ class RunController {
     /** What a site that ranks books asks for, and what we last sent it (slice 5). */
     @GetMapping("/popularity")
     Popularity.View popularity() {
-        return promises.popularity();
+        return expectations.popularity();
     }
 
     /** Agrees that it may go, as {@code by}: until then nothing leaves. */
     @PostMapping("/popularity")
     Popularity.View agreeToPopularity(@RequestParam(defaultValue = "you") String by) {
         published.check();
-        return promises.agreeToPopularity(by);
+        return expectations.agreeToPopularity(by);
     }
 
     /** The books as the suppliers' lists leave them on the morning of {@code day} (default: the latest). */
     @GetMapping("/book-list")
     BookList.View bookList(@RequestParam(required = false) String day) {
-        return promises.bookList(day);
+        return expectations.bookList(day);
     }
 
     /** Each night's sales by book, as they were run. */

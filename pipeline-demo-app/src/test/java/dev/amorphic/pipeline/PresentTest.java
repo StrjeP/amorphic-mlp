@@ -28,8 +28,8 @@ import org.springframework.test.context.DynamicPropertySource;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class PresentTest {
 
-    static final String ORDER = "promise/purchase-order/BK-040-1";
-    static final String SHOPS = "promise/shelves-stocked/BK-040-2027-02-26";
+    static final String ORDER = "expectation/purchase-order/BK-040-1";
+    static final String SHOPS = "expectation/shelves-stocked/BK-040-2027-02-26";
 
     @TempDir
     static Path records;
@@ -44,7 +44,7 @@ class PresentTest {
     @Autowired
     Books books;
     @Autowired
-    Promises promises;
+    Expectations expectations;
     @Autowired
     Present present;
     @Autowired
@@ -53,7 +53,7 @@ class PresentTest {
     void nights(int from, int to) {
         for (int d = from; d <= to; d++) {
             assertThat(runs.run("2027-02-%02d".formatted(d)).failure()).isNull();
-            assertThat(promises.failure()).isNull();
+            assertThat(expectations.failure()).isNull();
         }
     }
 
@@ -88,9 +88,9 @@ class PresentTest {
     void aBookOnOrderIsRestedOnByItsOrderItsShelvesAndTheMonthSoFar() {
         runs.run("2027-02-01");
         books.start();
-        promises.start();
+        expectations.start();
         nights(2, 18);
-        assertThat(promises.approve("order-BK-040-1", "sam").refused()).isNull();
+        assertThat(expectations.approve("order-BK-040-1", "sam").refused()).isNull();
 
         assertThat(restsOn(ORDER)).containsExactly("book/BK-040 breaks", "who/the-wholesaler breaks");
         assertThat(restsOn(SHOPS)).containsExactly(ORDER + " breaks");
@@ -109,12 +109,12 @@ class PresentTest {
     @Test
     @Order(3)
     void withdrawnWhileOnOrderCancellingIsProposed() {
-        assertThat(promises.proposals()).noneMatch(p -> p.kind().equals(Orders.CANCEL));
+        assertThat(expectations.proposals()).noneMatch(p -> p.kind().equals(Orders.CANCEL));
         nights(19, 21);
 
         assertThat(node("book/BK-040").path("note").asText()).isEqualTo("Quillmark withdrew it, by its list for Monday 22 February");
         assertThat(node(ORDER).path("action").asText()).isEqualTo("the governor proposes cancel-BK-040-1");
-        assertThat(promises.proposals()).filteredOn(p -> p.kind().equals(Orders.CANCEL)).singleElement().satisfies(p -> {
+        assertThat(expectations.proposals()).filteredOn(p -> p.kind().equals(Orders.CANCEL)).singleElement().satisfies(p -> {
             assertThat(p.id()).isEqualTo("cancel-BK-040-1");
             assertThat(p.why()).contains("Quillmark has withdrawn A Second Orchard");
         });
@@ -123,8 +123,8 @@ class PresentTest {
     @Test
     @Order(4)
     void cancelledItIsCalledOffAndNoBooksCome() throws Exception {
-        assertThat(promises.approve("cancel-BK-040-1", "sam").refused()).isNull();
-        assertThat(promises.approve("cancel-BK-040-1", "sam").refused()).as("only once").isNotNull();
+        assertThat(expectations.approve("cancel-BK-040-1", "sam").refused()).isNull();
+        assertThat(expectations.approve("cancel-BK-040-1", "sam").refused()).as("only once").isNotNull();
         assertThat(posted()).containsExactly("2027-02-19-order-BK-040-1.csv", "2027-02-22-cancel-BK-040-1-rest.txt",
                 "2027-02-22-cancel-BK-040-1.txt");
         assertThat(node(ORDER).path("state").asText()).isEqualTo("called off, since Quillmark withdrew it");
@@ -134,9 +134,9 @@ class PresentTest {
         nights(22, 28);
         assertThat(Files.exists(records.resolve("post/the-wholesaler/from/BK-040-1-sent.csv"))).isFalse();
         assertThat(log.deliveries()).noneMatch(d -> d.location().equals(Orders.GOODS_IN) && d.cycle().startsWith("BK-040"));
-        assertThat(promises.view(null).mornings()).allSatisfy(m -> assertThat(m.noticed())
+        assertThat(expectations.view(null).mornings()).allSatisfy(m -> assertThat(m.noticed())
                 .noneMatch(n -> n.contains("A Second Orchard")));
-        assertThat(promises.proposals()).as("and it isn't bought again").noneMatch(p -> p.id().contains("BK-040"));
+        assertThat(expectations.proposals()).as("and it isn't bought again").noneMatch(p -> p.id().contains("BK-040"));
         assertThat(node("data/sales-by-book/2027-02").path("label").asText()).isEqualTo("February's sales by book");
         assertThat(restsOn("data/sales-by-book/2027-02")).contains("outcome/sales-by-book done");
     }

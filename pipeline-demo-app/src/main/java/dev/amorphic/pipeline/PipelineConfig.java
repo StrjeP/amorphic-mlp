@@ -231,8 +231,8 @@ class PipelineConfig {
 
     @Bean
     Present present(FileCatalogue published, OpenExpectations open, Shelves shelves, BookList list, Books books,
-            Promises promises, DeliveryLog log, DatasetStore store, Links links) {
-        return new Present(published, open, shelves, list, books, promises, log, store, links);
+            Expectations expectations, DeliveryLog log, DatasetStore store, Links links) {
+        return new Present(published, open, shelves, list, books, expectations, log, store, links);
     }
 
     @Bean
@@ -241,23 +241,23 @@ class PipelineConfig {
     }
 
     @Bean
-    Network network(FileCatalogue published, Links links, OpenExpectations open, Promises promises, Vat vat, NightlyRuns runs) {
-        return new Network(published, links, open, promises, vat, runs);
+    Network network(FileCatalogue published, Links links, OpenExpectations open, Expectations expectations, Vat vat, NightlyRuns runs) {
+        return new Network(published, links, open, expectations, vat, runs);
     }
 
-    /** What we have promised, and what we wait for from others: looked at each morning, once the night's work is over. */
+    /** What is expected of us, and what we expect of others: looked at each morning, once the night's work is over. */
     @Bean
-    Promises promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat,
+    Expectations expectations(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat,
             Popularity popularity, OpenExpectations open, Books books, Shops shops, TeamSteps steps, Deliveries deliveries, DeliveryLog log, DatasetStore store, NightlyRuns runs, @Value("${pipeline.env}") Path env,
             @Value("${pipeline.records}") Path records) {
-        Promises promises = new Promises(published, outsiders, list, orders, vat, popularity, open, books, shops, runs, deliveries, log, store, env,
+        Expectations expectations = new Expectations(published, outsiders, list, orders, vat, popularity, open, books, shops, runs, deliveries, log, store, env,
                 records);
         steps.expecting(shops::owed, shops::missing);
         runs.waitingFor(shops::expect, shops::lastCame).then(report -> {
             books.afterNight(report);
-            promises.afterNight(report.night());
+            expectations.afterNight(report.night());
         });
-        return promises;
+        return expectations;
     }
 
     @Bean

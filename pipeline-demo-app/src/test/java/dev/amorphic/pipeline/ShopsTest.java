@@ -17,7 +17,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Act 3: each shop owes a file every night. One is missing, so the night is held, and run once it comes; and each pipeline
- * that rests on it works out what that means for its own promise.
+ * that rests on it works out what that means for its own expectation.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 class ShopsTest {
@@ -35,7 +35,7 @@ class ShopsTest {
     @Autowired
     Books books;
     @Autowired
-    Promises promises;
+    Expectations expectations;
     @Autowired
     Shops shops;
     @Autowired
@@ -47,17 +47,17 @@ class ShopsTest {
     @Autowired
     FileCatalogue published;
 
-    private Promises.Waited files(String day, String night) {
-        return promises.view(day).asked().stream().filter(w -> w.id().endsWith("shops-files?id=" + night)).findFirst()
+    private Expectations.Waited files(String day, String night) {
+        return expectations.view(day).asked().stream().filter(w -> w.id().endsWith("shops-files?id=" + night)).findFirst()
                 .orElse(null);
     }
 
-    private Promises.Waited popular(String day) {
-        return promises.view(day).asked().stream().filter(w -> w.id().contains("popular-titles")).findFirst().orElseThrow();
+    private Expectations.Waited popular(String day) {
+        return expectations.view(day).asked().stream().filter(w -> w.id().contains("popular-titles")).findFirst().orElseThrow();
     }
 
-    private Promises.Morning last() {
-        List<Promises.Morning> all = promises.view(null).mornings();
+    private Expectations.Morning last() {
+        List<Expectations.Morning> all = expectations.view(null).mornings();
         return all.get(all.size() - 1);
     }
 
@@ -74,8 +74,8 @@ class ShopsTest {
         assertThatThrownBy(shops::start).hasMessageContaining("start the books first");
         assertThat(runs.run("2027-02-01").failure()).isNull();
         books.start();
-        promises.start();
-        promises.agreeToPopularity("you");
+        expectations.start();
+        expectations.agreeToPopularity("you");
         assertThatThrownBy(() -> shops.withhold("2027-02-02", "leeds")).hasMessageContaining("nobody has asked");
         assertThat(shops.start().changes()).hasSize(8).last().asString().contains("held while one is missing");
         assertThat(shops.start().already()).isTrue();
@@ -83,7 +83,7 @@ class ShopsTest {
 
         for (int d = 2; d <= 27; d++) {
             assertThat(runs.run("2027-02-%02d".formatted(d)).failure()).isNull();
-            assertThat(promises.failure()).isNull();
+            assertThat(expectations.failure()).isNull();
         }
         assertThat(files(null, "2027-02-27").state()).isEqualTo("met");
         assertThat(files(null, "2027-02-26")).as("nothing to say of a night whose files all came").isNull();
@@ -108,14 +108,14 @@ class ShopsTest {
 
         shops.withhold("2027-02-28", "leeds");
         NightlyRuns.RunRecord held = runs.run("2027-02-28");
-        assertThat(promises.failure()).isNull();
+        assertThat(expectations.failure()).isNull();
         assertThat(held.failure()).contains("held", "no file has come from Leeds");
         assertThat(held.dataset()).isNull();
         assertThat(sold("2027-02-28")).isEmpty();
         assertThat(files(null, "2027-02-28").state()).isEqualTo("chasing");
         assertThat(files(null, "2027-02-28").parts()).filteredOn(p -> !p.state().equals("met")).singleElement()
                 .satisfies(p -> assertThat(p.of()).isEqualTo("Leeds"));
-        assertThat(promises.view(null).ours()).allSatisfy(o -> assertThat(o.state()).isEqualTo("chasing"));
+        assertThat(expectations.view(null).ours()).allSatisfy(o -> assertThat(o.state()).isEqualTo("chasing"));
         assertThat(records.resolve("post/the-accountant")).doesNotExist();
         assertThat(records.resolve("post/wellthumbed")).doesNotExist();
         try (var to = Files.list(records.resolve("post/leeds/to"))) {
@@ -139,12 +139,12 @@ class ShopsTest {
         assertThat(popular(null).danger()).isEqualTo("all it rests on must be here by Wednesday 3 March 12:00, and may not be "
                 + "until Thursday 4 March 07:30, because Leeds' file for Sunday 28 February is late");
         assertThat(last().noticed()).contains("February's popular books: in danger, since " + popular(null).danger());
-        assertThat(promises.view(null).asked()).filteredOn(w -> w.id().contains("vat")).extracting(Promises.Waited::state)
+        assertThat(expectations.view(null).asked()).filteredOn(w -> w.id().contains("vat")).extracting(Expectations.Waited::state)
                 .as("absorbed").containsOnly("waiting");
 
         // Leeds says Wednesday morning: soon enough, so it is over on their word alone, and nothing has come.
-        promises.mornings("2027-03-02");
-        assertThat(promises.failure()).isNull();
+        expectations.mornings("2027-03-02");
+        assertThat(expectations.failure()).isNull();
         assertThat(last().came()).containsExactly("word from Leeds, that its file will come by Wednesday 3 March 06:00");
         assertThat(last().noticed()).containsExactly("February's popular books: out of danger, since Leeds says that its file "
                 + "will come by Wednesday 3 March 06:00");
@@ -153,27 +153,27 @@ class ShopsTest {
         assertThat(network.view("2027-03-01").nodes().get(4).state()).as("as it was then").isEqualTo("in_danger");
         assertThat(records.resolve("post/wellthumbed")).doesNotExist();
 
-        promises.mornings("2027-03-03");
+        expectations.mornings("2027-03-03");
         assertThat(network.view(null).nodes().get(4).on().get(0).here()).isEqualTo(28);
         assertThat(network.view(null).causes()).isEmpty();
-        assertThat(promises.failure()).isNull();
+        assertThat(expectations.failure()).isNull();
         assertThat(last().came()).contains("Leeds' file for Sunday 28 February");
         assertThat(last().noticed()).singleElement().asString().contains("has been run now that every shop's file is in");
         assertThat(files(null, "2027-02-28").state()).isEqualTo("met");
         assertThat(sold("2027-02-28")).singleElement().satisfies(n -> assertThat(n).isGreaterThan(1822));
         assertThat(popular(null).state()).as("kept, on its last day").isEqualTo("met");
-        assertThat(promises.popularity().copies()).as("what it is with every file there").isEqualTo(46511);
-        assertThat(promises.vat().sent()).isEqualTo("2027-03-03");
+        assertThat(expectations.popularity().copies()).as("what it is with every file there").isEqualTo(46511);
+        assertThat(expectations.vat().sent()).isEqualTo("2027-03-03");
         assertThat(log.of(Books.LOCATION, "live", "2027-02-28").orElseThrow().at()).as("late, as it was")
-                .isAfter(Promises.lookedAt(java.time.LocalDate.parse("2027-03-01")));
-        assertThat(promises.stories("popular books")).singleElement().satisfies(s -> assertThat(s.days())
-                .extracting(Promises.Then::state).containsExactly("in_danger", "waiting", "met"));
+                .isAfter(Expectations.lookedAt(java.time.LocalDate.parse("2027-03-01")));
+        assertThat(expectations.stories("popular books")).singleElement().satisfies(s -> assertThat(s.days())
+                .extracting(Expectations.Then::state).containsExactly("in_danger", "waiting", "met"));
 
         int ran = runs.runs().size();
-        promises.mornings("2027-03-05");
-        assertThat(promises.failure()).isNull();
+        expectations.mornings("2027-03-05");
+        assertThat(expectations.failure()).isNull();
         assertThat(runs.runs()).as("run once").hasSize(ran);
-        assertThat(promises.stories("leeds")).singleElement().satisfies(s -> assertThat(s.days())
-                .extracting(Promises.Then::state).as("chased, then heard from, then here").containsExactly("chasing", "chasing", "met"));
+        assertThat(expectations.stories("leeds")).singleElement().satisfies(s -> assertThat(s.days())
+                .extracting(Expectations.Then::state).as("chased, then heard from, then here").containsExactly("chasing", "chasing", "met"));
     }
 }

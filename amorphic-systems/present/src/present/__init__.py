@@ -4,15 +4,15 @@ It reads a graph of the present in NetworkX's node-link form, made by whatever h
 what is in it. An edge says that one thing rests on another: `source` rests on `target`. Two questions are asked of it:
 
     present touches <name>   what rests on it, however far away
-    present without <name>   which promises would break if it went away now
+    present without <name>   which expectations couldn't be met if it went away now
 
 A node has an `id`, a `label` and a `kind`, and may have:
 
     names     other things it is called
     short     what to call it in passing, where its label is long
     state     how it stands, in words
-    open      whether it is a promise still to be kept, so that it could break
-    standing  whether it is something promised again and again, so that it could no longer be
+    open      whether it is an expectation still to be met, so that it could fail
+    standing  whether it is something made again and again, so that it could no longer be
     note      something to say of it
     action    what is proposed about it
 
@@ -98,7 +98,7 @@ def without(graph: nx.DiGraph, node: str) -> tuple[dict[str, str | None], dict[s
 
 
 def _tops(graph: nx.DiGraph, nodes: list[str]) -> list[str]:
-    """Those of `nodes` that no other of them rests on: a promise says what the parts of it would."""
+    """Those of `nodes` that no other of them rests on: an expectation says what the parts of it would."""
     chosen = set(nodes)
     return [n for n in nodes if not (nx.ancestors(graph, n) & chosen)]
 
@@ -154,10 +154,10 @@ def say_without(graph: nx.DiGraph, node: str) -> str:
     breaks = [n for n in broken if graph.nodes[n].get("open")]
     never = [n for n in broken if graph.nodes[n].get("standing")]
     out = [f"If {_lower(graph.nodes[node]['label'])} went away now{_title(graph)}"]
-    out += ["", "These promises would break:" if breaks else "No promise that is open now would break."]
+    out += ["", "These expectations couldn't be met:" if breaks else "Every expectation that is open now could still be met."]
     out += [_line(_said(graph, n, broken[n])) for n in _tops(graph, breaks)]
     if never:
-        out += ["", "These couldn't be promised again:"]
+        out += ["", "These couldn't be made again:"]
         out += [_line(graph.nodes[n]["label"] + (f" (through {_short(graph, broken[n])})" if broken[n] else ""))
                 for n in _tops(graph, never)]
     if goes_on:
@@ -165,7 +165,7 @@ def say_without(graph: nx.DiGraph, node: str) -> str:
         out += [_line(graph.nodes[n]["label"] + (f", {why}" if why else "")) for n, why in sorted(goes_on.items())]
     rest = len(_tops(graph, opened)) - len(_tops(graph, breaks))
     if rest:
-        out += ["", f"{'One other open promise doesn' if rest == 1 else f'The other {rest} open promises don'}'t rest on it."]
+        out += ["", f"{'One other open expectation doesn' if rest == 1 else f'The other {rest} open expectations don'}'t rest on it."]
     return "\n".join(out)
 
 

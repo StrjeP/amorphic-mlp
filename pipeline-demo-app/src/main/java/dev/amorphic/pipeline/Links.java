@@ -39,8 +39,8 @@ final class Links {
     }
 
     /**
-     * What {@code name} rests on, or if it doesn't say, what an outcome asked of somebody for it does: a promise of ours that
-     * somebody else works for rests on what they are sent.
+     * What {@code name} rests on, or if it doesn't say, what an outcome asked of somebody for it does: something
+     * expected of us that somebody else works for rests on what they are sent.
      */
     Optional<Rests> of(String name) {
         List<Entry> outcomes = published.current().entries().stream().filter(e -> e.address().kind().equals("outcome")).toList();

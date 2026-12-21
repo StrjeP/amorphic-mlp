@@ -34,7 +34,7 @@ There are demos, at the moment 5, each adding a capability to the one before. Fo
 | Demo | What the system does | Tour | Time | Needs |
 |---|---|---|---|---|
 | **Moving the work** | Moves a pricing capability from Python to Java and then into the app that calls it, proving each move on live traffic before it serves anyone | `./pricing-demo tour` | ~10 min | Docker, curl, jq |
-| **Reshaping the pipeline** | Proposes the shape: finds a cheaper way to build four teams' nightly report | `./pipeline-demo tour` and `./pipeline-demo tour promises` | ~5 min and ~8 min | Java 21, curl, jq, python3; uv for the second |
+| **Reshaping the pipeline** | Proposes the shape: finds a cheaper way to build four teams' nightly report | `./pipeline-demo tour` and `./pipeline-demo tour partners` | ~5 min and ~8 min | Java 21, curl, jq, python3; uv for the second |
 | **Judging the answer** | Adds what is missing: judges prompt-based steps and proposes a new safeguard when the evidence says the shape is unsafe | `./agent-demo tour` | ~10 min | Java 21, curl, jq |
 | **Making room** | Sees a shortage coming and makes room with the cheapest thing the data's own specification allows | `./capacity-demo tour` and `./capacity-demo tour memory` | ~5 min each | Java 21, curl, jq |
 | **Patched by Friday** | Changes by a date: an AI writes the change once, as rules, and plain software applies it to every service | `./forced-change-demo tour` | ~7 min | Java 21, curl, jq |

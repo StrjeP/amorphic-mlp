@@ -39,14 +39,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * What we have promised, and what each promise waits for (act 2). Each morning after a night's run the post is opened:
- * what came is checked and kept, what hasn't come by its time is noticed and chased, and next week's lists are asked for.
- * None of it holds a night's work up.
+ * What is expected, of us and of others, and what each expectation waits for (act 2). Each morning after a night's run
+ * the post is opened: what came is checked and kept, what hasn't come by its time is noticed and chased, and next
+ * week's lists are asked for. None of it holds a night's work up.
  *
  * <p>Mornings are simulated, as nights are, at {@link #LOOKED}. A run that skips nights still has every morning between
  * them, one after another, so nothing is noticed later than it would have been.
  */
-public final class Promises {
+public final class Expectations {
 
     /** When we look at the post, each morning. */
     static final LocalTime LOOKED = LocalTime.of(6, 0);
@@ -74,7 +74,7 @@ public final class Promises {
     private final JsonLines<Morning> mornings;
     private String failure;
 
-    Promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat,
+    Expectations(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat,
             Popularity popularity, OpenExpectations open, Books books, Shops shops, NightlyRuns runs, Deliveries deliveries, DeliveryLog log,
             DatasetStore store, Path env, Path records) {
         this.orders = orders;
@@ -100,7 +100,7 @@ public final class Promises {
     /** An outcome of our own, made every night: how its latest night stands, and how far the work of it got. */
     public record Ours(String outcome, String what, String night, String state, List<String> reasons, Work work) {}
 
-    /** One promise, or one thing it rests on, on each morning that it stood differently from the morning before. */
+    /** One expectation, or one thing it rests on, on each morning that it stood differently from the morning before. */
     public record Story(String id, String what, String of, String on, List<Then> days) {}
 
     /**
@@ -119,10 +119,10 @@ public final class Promises {
     public record View(String day, List<Ours> ours, List<Waited> asked, List<Morning> mornings, String failure) {}
 
     /**
-     * One promise that rests on others, or one of the things it rests on.
+     * One expectation that rests on others, or one of the things it rests on.
      *
      * @param id     its expectation's address
-     * @param of     who it is asked of, or null for a promise of our own
+     * @param of     who it is asked of, or null for what is expected of us
      * @param on     the day it is for
      * @param since  since when it has stood as it does
      * @param giveUp when it is given up
@@ -130,7 +130,7 @@ public final class Promises {
      * @param steps  what we should be told on the way, and what we have been
      * @param danger why it can't be met, by what we have been told, or null
      * @param revised what it was before, each time it was changed: why, and who agreed
-     * @param work   how far the work has got, whoever does it: apart from whether the promise will be kept
+     * @param work   how far the work has got, whoever does it: apart from whether the expectation will be met
      */
     public record Waited(String id, String what, String of, String on, String state, Instant since, Instant chase, Instant giveUp,
             List<String> reasons, String found, List<OpenExpectations.Step> steps, String danger,
@@ -404,8 +404,8 @@ public final class Promises {
     }
 
     /**
-     * Each promise, and each thing one rests on, that {@code named} names, morning by morning: by its number, such as an
-     * order's or a day, or by any words of what it is.
+     * Each expectation, and each thing one rests on, that {@code named} names, morning by morning: by its number, such
+     * as an order's or a day, or by any words of what it is.
      */
     public synchronized List<Story> stories(String named) {
         String wanted = named.toLowerCase(Locale.ROOT).strip();
@@ -500,12 +500,12 @@ public final class Promises {
     }
 
     public synchronized Vat.View vat() {
-        return vat.view(last().map(Promises::lookedAt).orElse(null));
+        return vat.view(last().map(Expectations::lookedAt).orElse(null));
     }
 
     /** The popular books, as they were last sent. */
     public synchronized Popularity.View popularity() {
-        return popularity.view(last().map(Promises::lookedAt).orElse(null));
+        return popularity.view(last().map(Expectations::lookedAt).orElse(null));
     }
 
     /** Agrees, as {@code by}, that the site may have the popular books, and sends the latest month there is, if one is over. */
@@ -569,14 +569,14 @@ public final class Promises {
     private Ours ours(String what, Address outcome, Expectation expected, Address location, String night, Instant now) {
         if (expected == null || location == null) {
             return new Ours(outcome == null ? null : outcome.toString(), what, night, "not known", List.of("nothing says what is expected"),
-                    Work.promised(Deliveries.cycleStart(night)));
+                    Work.wanted(Deliveries.cycleStart(night)));
         }
         Instant start = Deliveries.cycleStart(night);
         Optional<Delivery> came = log.of(location, Delivery.LIVE, night).filter(d -> !d.at().isAfter(now));
         Expectation.Verdict v = expected.judge(start, Deliveries.ZONE,
                 came.map(d -> new Expectation.Arrival(d.at(), d.quality())).orElse(null), now);
         // Ours, so every state of it is seen: a run that stopped says where.
-        Work work = Work.promised(start);
+        Work work = Work.wanted(start);
         Optional<String> stopped = location.equals(Books.LOCATION)
                 ? books.nights().stream().filter(n -> n.night().equals(night)).reduce((a, b) -> b).map(n -> said(n.failure()))
                 : runs.runs().stream().filter(r -> r.night().equals(night) && !Delivery.SHADOW.equals(r.environment()))

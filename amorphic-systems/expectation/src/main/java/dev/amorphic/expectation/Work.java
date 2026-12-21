@@ -8,8 +8,8 @@ import java.util.Optional;
 /**
  * How far a piece of work has got, whoever does it: new, started, running, complete, and then success or failed.
  *
- * <p>This is not whether the promise that rests on it will be kept, which is where its expectation stands
- * ({@link Expectation.State}). The two move apart: work can be running while the promise is in danger, and can fail while
+ * <p>This is not whether what rests on it will be met, which is where its expectation stands ({@link
+ * Expectation.State}). The two move apart: work can be running while the expectation is in danger, and can fail while
  * there is still time to do it again.
  *
  * <p>Complete is their word, or the thing itself arriving; success is what our own check then found. So nobody we ask can
@@ -26,7 +26,7 @@ import java.util.Optional;
 public record Work(State state, Instant since, List<Reached> reached, int tries) {
 
     public enum State {
-        /** Promised, and asked of nobody yet. */
+        /** Wanted, and asked of nobody yet. */
         NEW,
         /** Asked for. */
         STARTED,
@@ -50,8 +50,8 @@ public record Work(State state, Instant since, List<Reached> reached, int tries)
         }
     }
 
-    /** Work promised at {@code at}: new. */
-    public static Work promised(Instant at) {
+    /** Work wanted from {@code at}: new. */
+    public static Work wanted(Instant at) {
         return new Work(State.NEW, at, List.of(new Reached(State.NEW, at, null)), 1);
     }
 
@@ -98,11 +98,11 @@ public record Work(State state, Instant since, List<Reached> reached, int tries)
     }
 
     /**
-     * Several pieces of work as one, promised at {@code promised}: as far as the one furthest behind, and failed while any
+     * Several pieces of work as one, wanted from {@code since}: as far as the one furthest behind, and failed while any
      * of them is.
      */
-    public static Work together(Instant promised, List<Work> parts) {
-        Work w = promised(promised);
+    public static Work together(Instant since, List<Work> parts) {
+        Work w = wanted(since);
         for (State s : List.of(State.STARTED, State.RUNNING, State.COMPLETE)) {
             List<Optional<Instant>> at = parts.stream().map(p -> p.at(s)).toList();
             if (at.stream().allMatch(Optional::isPresent) && parts.stream()
