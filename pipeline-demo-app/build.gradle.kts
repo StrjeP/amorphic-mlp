@@ -31,5 +31,8 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     // The demo's environment: its catalogue and sample data.
+    // The people outside, played by a program of their own (act 2).
+    inputs.files(project(":pipeline-demo-outsiders").tasks.named("jar"))
+    systemProperty("pipeline.outsiders", rootProject.file("pipeline-demo-outsiders/build/libs/pipeline-demo-outsiders.jar").absolutePath)
     systemProperty("pipeline.env", rootProject.file("pipeline-demo-env").absolutePath)
 }

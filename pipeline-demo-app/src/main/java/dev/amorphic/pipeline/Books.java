@@ -159,17 +159,7 @@ public final class Books {
         } catch (IOException e) {
             throw new UncheckedIOException("can't read " + file, e);
         }
-        List<String> changes = new ArrayList<>();
-        for (JsonNode change : books.path("changes")) {
-            Address entry = Address.parse(change.path("entry").asText());
-            if (published.current().entries().stream().anyMatch(e -> e.address().equals(entry))) {
-                continue; // a start that stopped half way
-            }
-            Map<String, JsonNode> aspects = new LinkedHashMap<>();
-            change.properties().stream().filter(p -> !Set.of("entry", "note").contains(p.getKey()))
-                    .forEach(p -> aspects.put(p.getKey(), p.getValue()));
-            changes.add(add(entry, aspects, change.path("note").asText(null)));
-        }
+        List<String> changes = new ArrayList<>(publish(published, books));
         Problem problem = problems.get(SALES).over(published.current());
         if (!(Planner.plan(problem) instanceof PlanResult.Found found)) {
             throw new IllegalStateException("the planner found no way to the sales by book");
@@ -180,11 +170,27 @@ public final class Books {
         Map<String, JsonNode> aspects = PlannedRecipes.aspects(recipe, published.current().version());
         aspects.remove("visibility"); // there is no recipe it would replace, so nothing to try it beside
         books.path("outcome").properties().forEach(p -> aspects.put(p.getKey(), p.getValue()));
-        changes.add(add(recipe.address(), aspects, "Made by the planner from " + recipe.plan() + "."));
+        changes.add(add(published, recipe.address(), aspects, "Made by the planner from " + recipe.plan() + "."));
         return changes;
     }
 
-    private String add(Address entry, Map<String, JsonNode> aspects, String note) {
+    /** Appends the {@code changes} of a file like {@code books.yaml}, leaving out entries that are there already. */
+    static List<String> publish(FileCatalogue published, JsonNode file) {
+        List<String> changes = new ArrayList<>();
+        for (JsonNode change : file.path("changes")) {
+            Address entry = Address.parse(change.path("entry").asText());
+            if (published.current().entries().stream().anyMatch(e -> e.address().equals(entry))) {
+                continue; // a start that stopped half way
+            }
+            Map<String, JsonNode> aspects = new LinkedHashMap<>();
+            change.properties().stream().filter(p -> !Set.of("entry", "note").contains(p.getKey()))
+                    .forEach(p -> aspects.put(p.getKey(), p.getValue()));
+            changes.add(add(published, entry, aspects, change.path("note").asText(null)));
+        }
+        return changes;
+    }
+
+    private static String add(FileCatalogue published, Address entry, Map<String, JsonNode> aspects, String note) {
         return switch (published.append(STOCK, entry, aspects, note)) {
             case FileCatalogue.Added a -> "change " + a.position() + ": " + entry;
             case FileCatalogue.Refused r -> throw new IllegalStateException("the catalogue refused " + entry + ": "

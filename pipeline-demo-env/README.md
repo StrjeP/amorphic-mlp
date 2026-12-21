@@ -1182,3 +1182,27 @@ and staged for the sales report:
 night after that is added up too, once its report is out. `shelves` says what is left in each shop, what is running
 low, and which nights it knows nothing about; `./demo shelves york 2027-02-05` looks at one shop, or at an earlier
 night.
+
+## Act 2, slice 1: a file that didn't come
+
+The books come from two suppliers, who each send a list of new and withdrawn ones every Monday. `books` asks them for it.
+Nobody here makes those lists, so all we can do is say what we expect, notice when it doesn't come, and chase:
+
+```bash
+./demo night 2027-02-08
+./demo promises
+```
+
+```text
+Resting on other people:
+  The book list is current, for Monday 8 February: waiting for Quillmark
+    Tern and Thistle's list: came Monday 8 February 05:00
+    Quillmark's list: late: due Monday 8 February, chased Tuesday 9 February 06:00, needed by Friday 12 February 06:00
+```
+
+The night's report went out as usual, and Quillmark's books are as they were on 1 February, which `./demo shelves` and
+`./demo book-list` both say. Run the nights of the 9th and the 10th, and the list comes in Thursday's post.
+`./demo promises 2027-02-09` looks back at how things stood.
+
+The suppliers are played by a program of their own (`pipeline-demo-outsiders`), which sees only what is posted to them,
+in `.run/records/post/`. What each will send, and when, is in `outsiders/`.

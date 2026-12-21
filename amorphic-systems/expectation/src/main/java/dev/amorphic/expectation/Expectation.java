@@ -67,9 +67,10 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
 
     /**
      * Two boundaries: by {@code chase} (amber) nothing yet means telling the owners; by {@code giveUp} (red) nothing
-     * yet means a breach, and the unhappy path.
+     * yet means a breach, and the unhappy path. Each is a time of day, for a cycle of a night, or a length of time after
+     * the cycle's start, for one that lasts for days.
      */
-    public record Deadline(LocalTime chase, LocalTime giveUp) {
+    public record Deadline(Boundary chase, Boundary giveUp) {
 
         public Deadline {
             if (chase == null || giveUp == null) {
@@ -77,19 +78,79 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
             }
         }
 
-        /** The first chase time at or after {@code start}, in {@code zone}. */
+        /** The chase: its first time at or after {@code start}, in {@code zone}, or its length of time after it. */
         public Instant chase(Instant start, ZoneId zone) {
-            return next(chase, start, zone);
+            return chase.after(start, start, zone);
         }
 
-        /** The first give-up time at or after the chase. */
+        /** The give-up time: the first at or after the chase, or its length of time after {@code start}. */
         public Instant giveUp(Instant start, ZoneId zone) {
-            return next(giveUp, chase(start, zone), zone);
+            return giveUp.after(start, chase(start, zone), zone);
         }
+    }
 
-        private static Instant next(LocalTime time, Instant from, ZoneId zone) {
+    /** When a deadline falls: a time of day ({@code 06:00}), or a length of time ({@code P1DT6H}). */
+    public sealed interface Boundary permits At, After {
+
+        /** When it falls for a cycle that started at {@code start}, no earlier than {@code from}. */
+        Instant after(Instant start, Instant from, ZoneId zone);
+
+        /** {@code moment}, when it falls, in words: a time of day alone where it is one, and with its day otherwise. */
+        String words(Instant moment, ZoneId zone);
+
+        static Boundary parse(String text) {
+            return text.startsWith("P") ? new After(java.time.Duration.parse(text)) : new At(LocalTime.parse(text));
+        }
+    }
+
+    /** A time of day. */
+    public record At(LocalTime time) implements Boundary {
+
+        @Override
+        public Instant after(Instant start, Instant from, ZoneId zone) {
             ZonedDateTime at = from.atZone(zone).with(time);
             return at.toInstant().isBefore(from) ? at.plusDays(1).toInstant() : at.toInstant();
+        }
+
+        @Override
+        public String words(Instant moment, ZoneId zone) {
+            return time.toString();
+        }
+
+        @Override
+        public String toString() {
+            return time.toString();
+        }
+    }
+
+    /** A length of time after the cycle's start; its days are days of the calendar, however long the clocks make them. */
+    public record After(java.time.Duration length) implements Boundary {
+
+        private static final java.time.format.DateTimeFormatter DAY =
+                java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM HH:mm", java.util.Locale.UK);
+
+        public After {
+            if (length.isNegative() || length.isZero()) {
+                throw new IllegalArgumentException("a deadline falls after the start, not " + length + " after it");
+            }
+        }
+
+        @Override
+        public Instant after(Instant start, Instant from, ZoneId zone) {
+            return start.atZone(zone).plusDays(length.toDays()).plus(length.minusDays(length.toDays())).toInstant();
+        }
+
+        @Override
+        public String words(Instant moment, ZoneId zone) {
+            return DAY.format(moment.atZone(zone));
+        }
+
+        /** As it is written, in days and what is left over: {@code P1DT6H}, where Java says {@code PT30H}. */
+        @Override
+        public String toString() {
+            java.time.Duration rest = length.minusDays(length.toDays());
+            return length.toDays() == 0 ? length.toString()
+                    : "P" + length.toDays() + "D" + (rest.isZero() ? "" : rest.toString().substring(1));
         }
     }
 
@@ -166,18 +227,19 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         Instant giveUp = deadline.giveUp(start, zone);
         if (arrival == null || arrival.at().isAfter(now)) {
             if (now.isBefore(chase)) {
-                return new Verdict(State.WAITING, List.of(), List.of("nothing yet; the chase is at " + deadline.chase()));
+                return new Verdict(State.WAITING, List.of(), List.of("nothing yet; the chase is at " + deadline.chase().words(chase, zone)));
             }
             if (now.isBefore(giveUp)) {
                 return new Verdict(State.CHASING, List.of(Action.TELL_OWNERS),
-                        List.of("nothing by the chase at " + deadline.chase() + "; the owners are told"));
+                        List.of("nothing by the chase at " + deadline.chase().words(chase, zone) + "; the owners are told"));
             }
-            return new Verdict(State.BREACHED, unhappy, List.of("nothing by " + deadline.giveUp() + ": given up"));
+            return new Verdict(State.BREACHED, unhappy, List.of("nothing by " + deadline.giveUp().words(giveUp, zone) + ": given up"));
         }
         List<String> reasons = new ArrayList<>();
         if (!arrival.at().isBefore(giveUp)) {
-            reasons.add("arrived at " + arrival.at().atZone(zone).toLocalTime().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
-                    + ", after " + deadline.giveUp());
+            reasons.add("arrived at " + (deadline.giveUp() instanceof At
+                    ? arrival.at().atZone(zone).toLocalTime().truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toString()
+                    : deadline.giveUp().words(arrival.at(), zone)) + ", after " + deadline.giveUp().words(giveUp, zone));
         }
         reasons.addAll(failures(arrival.quality()));
         if (!reasons.isEmpty()) {
@@ -186,7 +248,7 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         List<String> met = new ArrayList<>();
         met.add(quality.isEmpty() ? "arrived in time" : "arrived in time, " + String.join(", ", quality) + " held");
         if (!arrival.at().isBefore(chase)) {
-            met.add("after the chase at " + deadline.chase());
+            met.add("after the chase at " + deadline.chase().words(chase, zone));
         }
         return new Verdict(State.MET, happy, met);
     }
@@ -246,9 +308,9 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         Deadline deadline;
         try {
             deadline = d.isMissingNode() ? null
-                    : new Deadline(LocalTime.parse(d.path("chase").asText()), LocalTime.parse(d.path("give-up").asText()));
+                    : new Deadline(Boundary.parse(d.path("chase").asText()), Boundary.parse(d.path("give-up").asText()));
         } catch (DateTimeParseException e) {
-            throw new IllegalArgumentException("a deadline's times are like 06:00: " + e.getMessage(), e);
+            throw new IllegalArgumentException("a deadline's times are like 06:00, or P1DT6H after the start: " + e.getMessage(), e);
         }
         Match match = n.has("match") ? new Match(n.path("match").path("runs").asInt()) : null;
         Fallback fallback = n.has("fallback") ? Fallback.read(n.path("fallback")) : null;

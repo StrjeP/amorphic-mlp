@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-asked@1.0",
+  "title": "Who an outcome is asked of, when we don't make it ourselves, how often, and which outcome of ours it is for",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["of"],
+  "properties": {
+    "of": { "type": "string", "minLength": 1, "description": "a plain name, as an owner is" },
+    "every": {
+      "enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+      "description": "the day it is expected each week; left out when it is asked for as it is needed"
+    },
+    "for": { "type": "string", "pattern": "^pkg:outcome/[^@?]+@[0-9.]+$" }
+  }
+}

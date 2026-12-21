@@ -26,13 +26,14 @@ cmd_up() {
   need java
   mkdir -p "$RUN_DIR/records"
   say "Building the app"
-  (cd "$REPO_ROOT" && ./gradlew -q :pipeline-demo-app:bootJar)
+  (cd "$REPO_ROOT" && ./gradlew -q :pipeline-demo-app:bootJar :pipeline-demo-outsiders:jar)
   local jar
   jar="$(ls "$REPO_ROOT"/pipeline-demo-app/build/libs/pipeline-demo-app-*.jar | grep -v plain | head -1)"
   say "Starting the app on $APP_URL"
   APP_PORT="$APP_PORT" nohup java -jar "$jar" \
     --pipeline.env="$ENV_DIR" \
     --pipeline.records="$RUN_DIR/records" \
+    --pipeline.outsiders="$REPO_ROOT/pipeline-demo-outsiders/build/libs/pipeline-demo-outsiders.jar" \
     --pipeline.instance=pipeline-app \
     >"$RUN_DIR/app.log" 2>&1 &
   echo $! >"$RUN_DIR/app.pid"
@@ -183,8 +184,9 @@ cmd_night() {
     *) die "night takes --shadow-late or --fault-in-pass" ;;
   esac
   app_up || cmd_up
-  local out before inventory
+  local out before inventory mornings
   before="$(curl -sS "$APP_URL/decisions" | jq 'length')" || die "the app didn't answer"
+  mornings="$(curl -sS "$APP_URL/promises" | jq '.mornings | length')"
   out="$(curl -sS -X POST "$APP_URL/runs?night=$night$late")" || die "the app didn't answer"
   if jq -e '.error' <<<"$out" >/dev/null; then
     die "$(jq -r '.error' <<<"$out")"
@@ -206,6 +208,11 @@ cmd_night() {
   curl -sS "$APP_URL/decisions" | jq -c ".[$before:][]" | while read -r d; do
     show_decision <<<"$d" | sed 's/^/  /'
   done
+  # Act 2: what the mornings since brought, and what they noticed hadn't come.
+  curl -sS "$APP_URL/promises" | jq -r --argjson n "$mornings" "$DAYS"'
+    (.mornings[$n:][] | select((.came + .noticed) | length > 0)
+      | "  \(.day | day), 06:00: " + ((.came | if length > 0 then ["in the post, " + join(", ")] else [] end) + .noticed | join("; ")) + "."),
+    (if .failure then "  The morning'"'"'s post stopped: \(.failure)" else empty end)' | fold -s -w 110 | sed -e 's/ *$//' -e 's/^\([^ ]\)/    \1/'
 }
 
 # Runs every night from one to another, each as `night` does.
@@ -447,6 +454,9 @@ cmd_month() {
 }
 
 # Act 2 (docs/pipeline-partners-plan.md): the shops' files say what was sold, and Stock adds up sales by book.
+# Days in words, for jq: a date, and a moment on it.
+DAYS='def day: .[0:10] | strptime("%Y-%m-%d") | mktime | strftime("%A %e %B") | gsub(" +"; " ");
+  def moment: "\(day) \(.[11:16])"; '
 cmd_books() {
   need jq
   app_up || cmd_up
@@ -455,6 +465,10 @@ cmd_books() {
   if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
     die "$(jq -r '.error' <<<"$out")"
   fi
+  local suppliers failure
+  suppliers="$(jq -r '.suppliers[] | "  " + .' <<<"$out")"
+  failure="$(jq -r '.failure // empty' <<<"$out")"
+  out="$(jq '.books' <<<"$out")"
   if jq -e '.already' <<<"$out" >/dev/null; then
     say "Sales by book are already being added up"
   else
@@ -472,6 +486,67 @@ cmd_books() {
   jq -r '.caughtUp | if length > 0 then "", "Nights already staged, added up now:",
     (.[] | "  \(.night)  " + (if .failure then "stopped: \(.failure)" else "\(.sold) sold, \(.returned) brought back" end))
     else empty end' <<<"$out"
+  if [[ -n "$suppliers" ]]; then
+    echo
+    echo "The two suppliers are asked for a list of new and withdrawn books each Monday:"
+    echo "$suppliers"
+    echo "What is waited for, and from whom: ${DEMO_NAME:-./demo} promises"
+  fi
+  [[ -z "$failure" ]] || die "the morning's post stopped: $failure"
+}
+# What we have promised, and who each promise waits for.
+cmd_promises() {
+  need jq
+  local out
+  app_up || cmd_up
+  out="$(curl -sS "$APP_URL/promises${1:+?day=$1}")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  if jq -e '.day == null' <<<"$out" >/dev/null; then
+    echo "Nothing is waited for from anyone yet."
+    echo "Start with ${DEMO_NAME:-./demo} books, then run a night: ${DEMO_NAME:-./demo} night 2027-02-01"
+    return
+  fi
+  say "What we have promised, on the morning of $(jq -r "$DAYS"'.day | day' <<<"$out")"
+  echo "Made here, every night. For the night of $(jq -r '.ours[0].night' <<<"$out"):"
+  jq -r '.ours[] | [.what, (if .state == "met" then "kept" elif .state == "breached" then "broken: \(.reasons | join(", "))"
+      else "not here yet: \(.reasons | join(", "))" end)] | @tsv' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  echo
+  echo "Resting on other people:"
+  jq -r "$DAYS"'
+    def state: if .state == "met" then "came \(.since | moment)"
+      elif .state == "waiting" then "waiting, due \(.on | day)"
+      elif .state == "chasing" then "late: due \(.on | day), chased \(.chase | moment), needed by \(.giveUp | moment)"
+      else "given up \(.giveUp | moment)" end
+      + (if (.reasons[0] // "" | startswith("what came was refused")) then " (\(.reasons[0]))" else "" end);
+    (.asked | map(select(.state == "met"))) as $kept
+    | (.asked[] | select(.state != "met")
+      | "  \(.what), for \(.on | day): " + (if .state == "breached" then "broken by " else "waiting for " end)
+        + ([.parts[] | select(.state != "met") | .of] | join(" and ")),
+        (.parts[] | "    \(.what): \(state)")),
+      (if ($kept | length) > 0 then "  Kept: " + ($kept | map("\(.what), for \(.on | day)") | join("; ")) else empty end)
+    ' <<<"$out"
+  local books
+  books="$(curl -sS "$APP_URL/book-list${1:+?day=$1}")"
+  echo
+  echo "Until a new list comes, the last one is used:"
+  jq -r "$DAYS"'.lists[] | "  \(.supplier)'"'"'s books are as of " + (if .asOf then (.asOf | day) else "the start: no list has come" end)' <<<"$books"
+  jq -r '.failure // empty' <<<"$out" | while read -r f; do echo; echo "The last morning stopped: $f"; done
+}
+# The books there are, as the suppliers' lists leave them.
+cmd_book_list() {
+  need jq
+  local out
+  app_up || cmd_up
+  out="$(curl -sS "$APP_URL/book-list${1:+?day=$1}")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  say "The book list"
+  jq -r "$DAYS"'"\(.onSale) titles on sale. Since the start, \(.added) added and \(.withdrawn) withdrawn.",
+    (.lists[] | "  \(.supplier): as of " + (if .asOf then (.asOf | day) else "the start, since no list has come" end)),
+    (if .withdrawn > 0 then "", "Withdrawn:", (.books[] | select(.withdrawn) | "  \(.item)  \(.title) (\(.supplier), \(.withdrawn | day))") else empty end)' <<<"$out"
 }
 
 # What is left on the shelves: counted, less what was sold since.
@@ -499,6 +574,7 @@ cmd_shelves() {
   fi
   say "What is left on the shelves${shop:+ in $shop}, after the night of $(jq -r .asOf <<<"$out")"
   echo "Counted on $(jq -r .countedOn <<<"$out"), less what was sold since, plus what was brought back."
+  jq -r "$DAYS"'[.lists[] | select(.asOf)] | if length > 0 then "Titles: " + (map("\(.supplier), as of \(.asOf | day)") | join("; ")) + "." else empty end' <<<"$out"
   jq -r 'if (.missing | length) > 0 then "Not known: what sold on \(.missing | join(", ")). Those nights haven'"'"'t been run, so there may be less than this." else empty end' <<<"$out" | fold -s -w 110
   echo
   if [[ -z "$shop" ]]; then
@@ -747,6 +823,8 @@ Usage: ${DEMO_NAME:-./demo} <command>
   books         act 2: from February 2027 the shops' files say which book was sold; a new team adds up each night's
                 sales by book, from the orders already staged for the report (2027-02-01 to 28 are nights)
   shelves [shop] [night]  what is left on the shelves, and what is running low
+  promises [day]  what we have promised, what each promise waits for, and who has it
+  book-list [day]  the books on sale, and which of each supplier's lists that rests on
   decisions [--short]  every decision recorded, each with its evidence and changes; --short, one line each
   deliveries [--at <time>]  each night's deliveries, live and shadow, judged against their expectations at a
                 time (default now, or the latest delivery), and what the names show
@@ -781,6 +859,8 @@ case "$cmd" in
   replay) cmd_replay "$@" ;;
   books) cmd_books ;;
   shelves) cmd_shelves "$@" ;;
+  promises) cmd_promises "$@" ;;
+  book-list) cmd_book_list "$@" ;;
   regressions) cmd_regressions ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;

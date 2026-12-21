@@ -1,6 +1,6 @@
 # Data Pipeline Demo, Act 2: Work You Don't Run
 
-**Status: slice 0 built, 21 December 2026.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
+**Status: slices 0 and 1 built, 21 December 2026.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
 
 The second act of *Reshaping the pipeline*. Act 1 (`docs/data-pipeline-demo-plan.md`) stays as it is, with its own tour. This act carries on with the same shops, the same app and the same report, and brings in people outside.
 
@@ -196,5 +196,14 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
 - **Slice 0, built 21 December 2026.** February's files (`make-sample-data.py --february`) add `item` and `quantity` to each order; `books.csv` lists 360 books and 40 cards, all made up, and `shelves.csv` what each shop counted on 31 January. `./pipeline-demo books` starts it: a new team, Stock, publishes `stock-sum-by-book@1.0` and the outcome `sales-by-book@1.0`, and nights already staged are added up. **The planner makes the recipe,** from the orders Intake staged and checked: Cleaning's dedupe, then the sum, in one pass. It runs after the report is out, and a failure is recorded against the books alone. `./pipeline-demo shelves [shop] [night]` shows what is left, worked out each time from the count and the delivered sales, and names any night it knows nothing about.
   - **Kept out of `catalogue.yaml`.** Act 1's guide prints the catalogue's change numbers, so Stock's entries are in `books.yaml`, added to the run's own copy when the books are started.
   - **One popular book** (`BK-017`) is low in four shops by Friday 5 February, and gone by about the 12th. The files say what was sold whatever the reader decides, so with no more bought the shelves go below none, and say so. Slice 2 has to give that a meaning.
-  - **Sales by book are not judged yet.** The outcome has an expectation, and nothing reads it until slice 1.
   - Checked: act 1's tour prints exactly what it did before; earlier nights' files come out as committed; sales and shelves agree with figures worked out in the tests from the shops' files alone.
+- **Slice 1, built 21 December 2026.** `./pipeline-demo books` now also asks the two suppliers for a list of new and withdrawn books each Monday. Quillmark's list for 8 February doesn't come. The next morning that is noticed and chased, by name; the nights go on with its list of 1 February, and `shelves` and `book-list` say so; it comes on the Thursday. `./pipeline-demo promises [day]` lists what we make every night (the report and sales by book, both now judged) and what rests on other people, each with who has it and since when, and can look back at an earlier day.
+  - **The framework's piece is `OpenExpectations`, in `:expectation`,** tested with a birthday party. It keeps what happened, one line each: opened, chased, arrived, given up. Where each stands is read from those lines. One may serve another, and one that others serve is judged by them alone, as the worst of them.
+  - **The terms go with it.** An open expectation keeps the terms it was opened with, so changing the catalogue changes what is asked next, not what was asked already.
+  - **A deadline may be a length of time** (`P1DT6H` after the start) as well as a time of day. Those already written read and judge as they did.
+  - **An outcome may be asked of somebody:** the `asked` aspect says who, how often, and which outcome of ours it is for (`pkg:definition/outcome@1.7`). It has no recipe, since how it is met is theirs.
+  - **What comes is checked first.** A list that withdraws another supplier's book, or has a row that can't be read, is refused and sent back with the reason, and nothing changes. A better one may still meet the expectation.
+  - **Mornings, like nights, are simulated,** at 06:00. A run that skips nights still has every morning in between, so nothing is noticed late.
+  - **The people outside are a program of their own** (`pipeline-demo-outsiders`), run once a morning. What they will do is in `pipeline-demo-env/outsiders/`, which the app never reads. It and the app share only the post (`.run/records/post/`).
+  - Suppliers' lists start with the week of the first night whose files say which book was sold. They run to 1 March: after that nobody has written any, so a later slice that goes on must add them.
+  - Checked: act 1's tour prints exactly what it did before; records made by slice 0 open and carry on; the promises read the same after a restart.
