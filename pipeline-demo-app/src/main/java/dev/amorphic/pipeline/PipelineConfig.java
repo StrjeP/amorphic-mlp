@@ -223,6 +223,12 @@ class PipelineConfig {
                 log, store, env, records);
     }
 
+    @Bean
+    Present present(FileCatalogue published, OpenExpectations open, Shelves shelves, BookList list, Books books,
+            Promises promises, DeliveryLog log, DatasetStore store, @Value("${pipeline.env}") Path env) {
+        return new Present(published, open, shelves, list, books, promises, log, store, env);
+    }
+
     /** What we have promised, and what we wait for from others: looked at each morning, once the night's work is over. */
     @Bean
     Promises promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat,

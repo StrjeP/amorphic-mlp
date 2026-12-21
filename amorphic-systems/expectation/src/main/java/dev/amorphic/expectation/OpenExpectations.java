@@ -46,6 +46,7 @@ public final class OpenExpectations {
     public static final String GIVEN_UP = "given-up";
     public static final String IN_DANGER = "in-danger";
     public static final String REVISED = "revised";
+    public static final String CALLED_OFF = "called-off";
 
     /**
      * What is expected, as it was when it was opened.
@@ -98,14 +99,14 @@ public final class OpenExpectations {
      * One thing that happened.
      *
      * @param happened {@link #OPENED}, {@link #CHASED}, {@link #TOLD}, {@link #IN_DANGER}, {@link #REVISED},
-     *                 {@link #ARRIVED} or {@link #GIVEN_UP}
+     *                 {@link #ARRIVED}, {@link #GIVEN_UP} or {@link #CALLED_OFF}
      * @param step     the milestone it is about: the one we were told of, or were chasing; null where it is about none
      * @param why      in words, where there is more to say
      * @param arrived  what arrived, or told us: a reference to it
      * @param facts    what our own checks found of it
      * @param opening  on the line that opens it, and on one that revises it: what is expected from then on
      * @param doubt    why, by what we were told, it can't be met; null if it can
-     * @param by       who agreed to a revision
+     * @param by       who agreed to a revision, or to call it off
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Event(String schema, Instant at, String expectation, String happened, String step, String why,
@@ -233,6 +234,22 @@ public final class OpenExpectations {
     }
 
     /**
+     * Calls one off, for {@code why}, agreed by {@code by}: from then on nobody waits for it, and what it serves is judged by
+     * the others that serve it. Returns whether it was called off now, or was so already; refused once it is met or given up.
+     */
+    public synchronized boolean callOff(String expectation, Instant at, String why, String by) {
+        Opening o = opening(expectation).orElseThrow(() -> new IllegalArgumentException("nothing is expected as " + expectation));
+        if (!events(expectation, CALLED_OFF).isEmpty()) {
+            return false;
+        }
+        if (!standing(o, at).open()) {
+            throw new IllegalStateException(expectation + " is over, so it can't be called off");
+        }
+        log.add(new Event(SCHEMA, at, expectation, CALLED_OFF, null, why, null, null, null, null, by));
+        return true;
+    }
+
+    /**
      * Notices what hasn't happened: records each one that is past its chase, or its give-up time, with nothing to show for
      * it, or that we should have been told more of by now, and each that is in danger, once each. Returns those recorded now, for somebody to act on.
      */
@@ -285,6 +302,11 @@ public final class OpenExpectations {
         if (!serving.isEmpty()) {
             return together(o, serving.stream().map(p -> standing(p, now)).toList(), now);
         }
+        Optional<Event> off = events(o.expectation(), CALLED_OFF).stream().filter(e -> !e.at().isAfter(now)).findFirst();
+        if (off.isPresent()) {
+            return new Standing(o, Expectation.State.CALLED_OFF, off.get().at(), null, List.of(), List.of(off.get().why()), null,
+                    steps(o, now), null, revised(o.expectation(), now), List.of());
+        }
         Expectation terms = o.expects();
         List<Event> came = events(o.expectation(), ARRIVED).stream().filter(e -> !e.at().isAfter(now)).toList();
         List<String> refused = new ArrayList<>();
@@ -320,7 +342,7 @@ public final class OpenExpectations {
             case WAITING -> events(o.expectation(), OPENED).get(0).at();
             case CHASING -> o.chase();
             case MET -> good.at();
-            case BREACHED -> o.giveUp();
+            case BREACHED, CALLED_OFF -> o.giveUp(); // judged, it is never called off
         };
         return new Standing(o, v.state(), since, good == null ? null : good.at(), v.actions(), reasons,
                 good == null ? null : good.why(), steps, danger, revised, List.of());
@@ -369,13 +391,16 @@ public final class OpenExpectations {
         return Optional.ofNullable(late);
     }
 
-    /** As the worst of its parts: met once they all are, and given up as soon as one is. */
+    /**
+     * As the worst of its parts: met once they all are, and given up as soon as one is. One called off no longer counts,
+     * unless they all are.
+     */
     private Standing together(Opening o, List<Standing> parts, Instant now) {
         Expectation.State state = parts.stream().map(Standing::state)
                 .max(Comparator.comparingInt(OpenExpectations::badness)).orElseThrow();
         List<Standing> why = parts.stream().filter(p -> p.state() == state).toList();
         // It is met when the last of them is, and in trouble from the first that is.
-        Instant since = state == Expectation.State.MET
+        Instant since = state == Expectation.State.MET || state == Expectation.State.CALLED_OFF
                 ? why.stream().map(Standing::since).max(Comparator.naturalOrder()).orElseThrow()
                 : why.stream().map(Standing::since).min(Comparator.naturalOrder()).orElseThrow();
         Expectation terms = o.expects();
@@ -388,6 +413,7 @@ public final class OpenExpectations {
 
     private static int badness(Expectation.State s) {
         return switch (s) {
+            case CALLED_OFF -> -1;
             case MET -> 0;
             case WAITING -> 1;
             case CHASING -> 2;

@@ -50,6 +50,9 @@ COUNTED_ON = date(2027, 1, 31)
 BOOKS, CARDS = 360, 40
 SUPPLIERS = ["Tern and Thistle", "Quillmark"]
 POPULAR = "BK-017"
+# Withdrawn by its supplier on 22 February: the shops want ENOUGH of it, so that it is on order by then.
+WITHDRAWN = "BK-040"
+ENOUGH = 20
 RUNS_OUT = date(2027, 2, 12)
 
 
@@ -110,6 +113,7 @@ def write_shelves() -> None:
             keep = 16 if item == POPULAR else 3
             counted = early[shop, item] + rng.randint(0, 2) if item == POPULAR else \
                 max(month[shop, item], 0) + keep + rng.randint(2, 12)
+            keep = ENOUGH if item == WITHDRAWN else keep
             lines.append(f"{shop},{item},{COUNTED_ON.isoformat()},{counted},{keep}")
     (DATA / "shelves.csv").write_text("\n".join(lines) + "\n")
 

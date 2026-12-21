@@ -290,4 +290,33 @@ class OpenExpectationsTest {
         Asked asked = Asked.read(json("{ \"of\": \"the baker\", \"every\": \"friday\", \"for\": \"pkg:outcome/party@1.0\" }"));
         assertThat(asked).isEqualTo(new Asked("the baker", java.time.DayOfWeek.FRIDAY, PARTY));
     }
+
+    @Test
+    void whatIsNoLongerWantedIsCalledOffAndThePartyRestsOnTheOthers() {
+        assertThat(open.callOff(THE_CAKE, at("04T09:00"), "nobody is eating cake", "Sam")).isTrue();
+        assertThat(open.callOff(THE_CAKE, at("04T10:00"), "again", "Sam")).as("once is enough").isFalse();
+        Standing off = cake("06T12:00");
+        assertThat(off.state()).isEqualTo(State.CALLED_OFF);
+        assertThat(off.open()).isFalse();
+        assertThat(off.since()).isEqualTo(at("04T09:00"));
+        assertThat(off.reasons()).containsExactly("nobody is eating cake");
+        assertThat(cake("03T12:00").state()).as("it was wanted then").isEqualTo(State.WAITING);
+
+        open.arrived(THE_MUSIC, at("05T09:00"), "speakers", Quality.NONE, null);
+        assertThat(open.standing(THE_PARTY, at("05T10:00")).orElseThrow().state()).as("without the cake").isEqualTo(State.MET);
+        assertThat(open.look(at("07T09:00"))).as("nobody is chased for it").isEmpty();
+        assertThatThrownBy(() -> open.callOff(THE_MUSIC, at("07T09:00"), "late", "Sam")).hasMessageContaining("is over");
+        assertThat(open.events()).filteredOn(e -> e.happened().equals(OpenExpectations.CALLED_OFF)).singleElement()
+                .extracting(Event::by).isEqualTo("Sam");
+    }
+
+    @Test
+    void thePartyIsOffOnceEverythingItRestsOnIs() {
+        open.callOff(THE_CAKE, at("04T09:00"), "no party", "Sam");
+        open.callOff(THE_MUSIC, at("04T11:00"), "no party", "Sam");
+        Standing party = open.standing(THE_PARTY, at("04T12:00")).orElseThrow();
+        assertThat(party.state()).isEqualTo(State.CALLED_OFF);
+        assertThat(party.since()).isEqualTo(at("04T11:00"));
+        assertThat(party.actions()).isEmpty();
+    }
 }

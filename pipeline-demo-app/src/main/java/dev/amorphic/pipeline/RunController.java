@@ -1,5 +1,6 @@
 package dev.amorphic.pipeline;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.composer.CompositionException;
 import java.util.List;
@@ -35,11 +36,13 @@ class RunController {
     private final Books books;
     private final Shelves shelves;
     private final Promises promises;
+    private final Present present;
 
     RunController(NightlyRuns runs, Explanation explanation, Planning planning, Evidence evidence,
             Deliveries deliveries, FileCatalogue workshop, FileCatalogue published, Governance governance,
             dev.amorphic.pipeline.steps.TeamSteps steps, Fixes fixes, Books books, Shelves shelves,
-            Promises promises) {
+            Promises promises, Present present) {
+        this.present = present;
         this.promises = promises;
         this.books = books;
         this.shelves = shelves;
@@ -142,6 +145,12 @@ class RunController {
     @GetMapping("/vat")
     Vat.View vat() {
         return promises.vat();
+    }
+
+    /** How things stand now, as a graph of what rests on what, in NetworkX's node-link form (slice 6). */
+    @GetMapping("/now")
+    JsonNode now() {
+        return present.graph();
     }
 
     /** What a site that ranks books asks for, and what we last sent it (slice 5). */

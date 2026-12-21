@@ -1335,3 +1335,51 @@ pipeline: the sales were landed, checked and added up for the shelves already.
 What may leave is part of what is expected (`popularity.yaml`): four columns and no others. It is checked at the door,
 whatever the step says it did, along with every value, so no shop or customer is named. York hasn't agreed, so its
 sales aren't counted. If a month isn't ready by the 3rd, the site is told it is late.
+
+## Act 2, slice 6: asking about now
+
+A book is ordered, and then its supplier withdraws it. In a fresh run (this needs [uv](https://docs.astral.sh/uv/)):
+
+```bash
+./demo night 2027-02-01
+./demo books
+./demo nights 2027-02-02 2027-02-18
+./demo approve order-BK-040-1
+./demo nights 2027-02-19 2027-02-21
+./demo touches BK-040
+```
+
+Nobody has the whole picture, so ask what it touches:
+
+```text
+What A Second Orchard (BK-040) touches, on the morning of Monday 22 February
+Quillmark withdrew it, by its list for Monday 22 February.
+
+On the shelves:
+  Bristol: 18 left, and no more will be ordered
+  ...
+Promised:
+  Order BK-040-1, 240 copies of A Second Orchard, for Friday 26 February: waiting
+    -> the governor proposes cancel-BK-040-1
+  Enough of A Second Orchard in every shop, for Friday 26 February: waiting (through order BK-040-1)
+```
+
+Then ask who we depend on:
+
+```bash
+./demo without the wholesaler
+```
+
+It names the open promises that would break, what couldn't be promised again, and what would go on without them. Last,
+cancel the order. That can be done until the wholesaler says it is sent:
+
+```bash
+./demo approve cancel-BK-040-1
+./demo promises
+```
+
+The promise is called off, with why and by whom: neither kept nor broken, and nobody is chased for it.
+
+The app makes a graph of what rests on what from its records, each time it is asked (`GET /now`), and keeps no copy. The
+questions are asked of it by a small Python tool using NetworkX, in `amorphic-systems/present`, which knows nothing of
+books. What each outcome is worked out from is in `uses.yaml`.

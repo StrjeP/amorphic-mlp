@@ -57,12 +57,15 @@ import java.util.stream.Collectors;
  * <p>When their word is that they can't do all of it in time, the promise is in danger days before it is late, and a person
  * chooses (slice 3): give the shops a new date, or buy the rest elsewhere for more. Either way the order is split in two,
  * and both serve the one promise.
+ *
+ * <p>When a supplier withdraws a book that is on order, a person may cancel the order until it is sent (slice 6).
  */
 final class Orders {
 
     static final String KIND = "order";
     static final String NEW_DATE = "new-date";
     static final String BUY_ELSEWHERE = "buy-elsewhere";
+    static final String CANCEL = "cancel";
     /** What is added to an order's number for the part of it that comes later. */
     private static final String REST = "-rest";
     private static final Address ELSEWHERE = Address.parse("pkg:outcome/quick-order@1.0");
@@ -170,12 +173,59 @@ final class Orders {
                             : entry(ELSEWHERE).isEmpty() ? "" : "It is too late to buy the rest elsewhere. ")
                             + "Any one person may approve. Left alone, the promise will be broken."));
         }
+        for (Unwanted u : unwanted(day)) {
+            out.add(new Governance.Proposal(CANCEL + "-" + u.order().id(), CANCEL, subject().toString(), u.why(), u.evidence(),
+                    List.of(), List.of(), List.of(), "Any one person may approve, until " + u.order().of()
+                            + " says it is sent. Left alone, the books will come."));
+        }
         return out;
+    }
+
+    /** An order for a book withdrawn since, that can still be cancelled. */
+    private record Unwanted(Order order, String why, List<String> evidence) {}
+
+    private List<Unwanted> unwanted(LocalDate day) {
+        List<Unwanted> out = new ArrayList<>();
+        if (day == null || made().isEmpty()) {
+            return out;
+        }
+        Instant now = Promises.lookedAt(day);
+        Map<String, BookList.Book> books = list.view(now).books().stream().collect(Collectors.toMap(BookList.Book::item, b -> b));
+        for (Order o : made()) {
+            BookList.Book book = books.get(o.item());
+            Optional<Standing> s = open.standing(o.expectation(), now);
+            if (book == null || book.withdrawn() == null || s.isEmpty() || !s.get().open()
+                    || s.get().steps().stream().anyMatch(x -> x.name().equals(SENT) && x.told() != null)) {
+                continue;
+            }
+            Shelves.View view = shelves.view(null);
+            out.add(new Unwanted(o, book.supplier() + " has withdrawn " + o.title() + " (" + o.item() + ") since it was ordered. "
+                    + "We wouldn't order it now. Cancelling order " + o.id() + " saves £" + o.cost()
+                    + ", and calls off what the shops were promised of it.", List.of(
+                            "withdrawn by " + book.supplier() + "'s list of " + Promises.day(LocalDate.parse(book.withdrawn()))
+                                    + "; ordered on " + Promises.day(LocalDate.parse(o.ordered())),
+                            o.copies() + " copies still to come from " + o.of() + ", not sent yet by anything it has told us",
+                            "on the shelves after the night of " + view.asOf() + ": " + view.shelves().stream()
+                                    .filter(x -> x.item().equals(o.item())).map(x -> x.shop() + " " + x.left())
+                                    .collect(Collectors.joining(", ")))));
+        }
+        return out;
+    }
+
+    /** An order cancelled: when, why, and by whom. */
+    private record Cancelled(Order order, LocalDate day, String why, String by) {}
+
+    private List<Cancelled> cancelled() {
+        Map<String, Order> orders = made().stream().collect(Collectors.toMap(Order::id, o -> o));
+        return decided(CANCEL).map(d -> new Cancelled(orders.get(d.details().path(CANCEL).path("order").asText()),
+                LocalDate.parse(d.details().path(CANCEL).path("day").asText()), d.details().path(CANCEL).path("why").asText(),
+                d.by())).toList();
     }
 
     /** Whether {@code id} is a proposal of ours. */
     static boolean owns(String id) {
-        return id.startsWith(KIND + "-") || id.startsWith(NEW_DATE + "-") || id.startsWith(BUY_ELSEWHERE + "-");
+        return id.startsWith(KIND + "-") || id.startsWith(NEW_DATE + "-") || id.startsWith(BUY_ELSEWHERE + "-")
+                || id.startsWith(CANCEL + "-");
     }
 
     private record Choice(Split split, List<String> evidence) {
@@ -422,6 +472,15 @@ final class Orders {
                         JsonNodeFactory.instance.objectNode().set("split", json.valueToTree(c.split())));
             }
         }
+        for (Unwanted u : unwanted(day)) {
+            if ((CANCEL + "-" + u.order().id()).equals(id)) {
+                return made(id, CANCEL, u.why(), u.evidence(), by, day, JsonNodeFactory.instance.objectNode().set(CANCEL,
+                        JsonNodeFactory.instance.objectNode().put("order", u.order().id()).put("day", day.toString())
+                                .put("why", list.view(Promises.lookedAt(day)).books().stream()
+                                        .filter(b -> b.item().equals(u.order().item())).findFirst().orElseThrow().supplier()
+                                        + " withdrew it")));
+            }
+        }
         return Governance.Outcome.refused("nothing proposed as " + id + " now; ./demo propose says what is");
     }
 
@@ -464,6 +523,16 @@ final class Orders {
                         + ": please send only the " + keep.copies() + ". We don't need the other " + rest.copies() + ".\n");
                 post(rest);
             }
+        }
+        for (Cancelled c : cancelled()) {
+            outsiders.to(c.order().of(), c.day() + "-" + CANCEL + "-" + c.order().id() + ".txt", "Order " + c.order().id()
+                    + ": please cancel it, and send no more of it.\n");
+            if (made().stream().noneMatch(o -> o.id().equals(c.order().id() + REST))) {
+                // Theirs to send later, unless it was made an order of its own.
+                outsiders.to(c.order().of(), c.day() + "-" + CANCEL + "-" + c.order().id() + REST + ".txt", "Order "
+                        + c.order().id() + ": and nothing later of it, please.\n");
+            }
+            open.callOff(c.order().expectation(), Promises.lookedAt(c.day()), c.why(), c.by());
         }
     }
 

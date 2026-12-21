@@ -39,6 +39,9 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       # uv installs Python 3.12 from .python-version and uses the lockfile as-is.
       - run: uv run --frozen pytest
+      - name: Questions about the present
+        working-directory: amorphic-systems/present
+        run: uv run --frozen pytest
 
   demo-env:
     name: Demo scripts and compose

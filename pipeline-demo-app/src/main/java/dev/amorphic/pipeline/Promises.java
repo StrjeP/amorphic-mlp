@@ -31,7 +31,9 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -367,6 +369,13 @@ public final class Promises {
     /** What the governor proposes to buy, as of the latest morning. */
     public synchronized List<Governance.Proposal> proposals() {
         return orders.proposals(last().orElse(null));
+    }
+
+    /** Each order's expectation, and the item it is for. */
+    synchronized Map<String, String> ordered() {
+        Map<String, String> out = new TreeMap<>();
+        orders.made().forEach(o -> out.put(o.expectation(), o.item()));
+        return out;
     }
 
     /** Approves an order the governor proposes, or a way out for one in danger, on the latest morning. */
