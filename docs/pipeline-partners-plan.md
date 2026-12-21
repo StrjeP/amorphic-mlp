@@ -1,6 +1,6 @@
 # Data Pipeline Demo, Act 2: Work You Don't Run
 
-**Status: slices 0 to 6 built, 21 December 2026.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
+**Status: slices 0 to 7 built, 21 December 2026, so finished.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
 
 The second act of *Reshaping the pipeline*. Act 1 (`docs/data-pipeline-demo-plan.md`) stays as it is, with its own tour. This act carries on with the same shops, the same app and the same report, and brings in people outside.
 
@@ -185,7 +185,7 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
 ## Questions
 
 1. **Does a shop have to agree before its sales count towards the popularity site?** Built as suggested in slice 5, and still for the user to confirm: yes, and one shop, York, hasn't.
-2. **Where does act 2 start from?** Suggested: from the end of act 1, set up quietly, so that the tour can be run without the first.
+2. **Where does act 2 start from?** Built as suggested in slice 7, and still for the user to confirm: the tour starts from the end of act 1, set up quietly, so that it can be run without the first. The guide starts from a fresh run, which is shorter by hand.
 
 ## Considered and left out
 
@@ -253,3 +253,9 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
   - **An expectation can be called off**, in `:expectation`, with why and by whom. Nobody is chased for it, and it is neither kept nor broken. A promise is called off once everything it rests on is.
   - Not done: a cancelled order can't be put back, and a withdrawn book already in the post is simply counted in.
   - Checked: act 1's tour prints exactly what it did before; a run started on slice 5 carries on, with nothing to run again; the app killed after the cancelling asks for it once; no books come and none are paid for.
+- **Slice 7, 21 December 2026.** The tour and the guide, so act 2 is finished.
+  - **`./pipeline-demo tour promises`** tells it in eight panels from a fresh run, 1 February to 9 March 2027, with act 1 run quietly first. `--rest elsewhere|new-date` answers panel 3's question beforehand, and the story follows the answer either way.
+  - **`docs/promises-guide.md`** walks it by hand, with every output captured by a script from a fresh clone. Captured twice, only the clock times differed.
+  - **The panels are in the order things happen,** which differs from the sketch: the list that didn't come is noticed on Tuesday 9 February, after the order is placed and in danger, so it is panel 4, along with the box that came one short.
+  - **Panel 8 orders the popular book once more,** so that there is an open promise for "without the wholesaler" to break.
+  - Both tours share `scripts/tour-lib.sh`. Checked: act 1's tour prints exactly what it did before; act 2's was pressed through from the keyboard as well as run straight.

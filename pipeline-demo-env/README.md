@@ -18,6 +18,10 @@ To see it all in five minutes, in plain words, run `./demo tour` (Enter approves
 straight through). To walk through it by hand, follow the [step-by-step guide](../docs/pipeline-guide.md). This
 README is the reference: each section shows what a slice added, with real output.
 
+**Act 2, "Work you don't run"**, is `./demo tour promises` (about eight minutes; it also needs
+[uv](https://docs.astral.sh/uv/)). The shops sell books, and what they are promised rests on suppliers, a wholesaler and
+an accountant. Its [step-by-step guide](../docs/promises-guide.md) starts from a fresh run, with no need of act 1.
+
 ## Run it
 
 You need Java 21, `jq` and `python3`. No Docker: the whole pipeline runs in one app.
@@ -1168,7 +1172,8 @@ build fails if it depends on the pricing demo, or the pricing demo on it (`check
 
 ## Act 2, slice 0: the shops sell books
 
-Act 2 is being built (`docs/pipeline-partners-plan.md`). From February 2027 the shops' files also say which book was
+Act 2 is told by `./demo tour promises` and [its guide](../docs/promises-guide.md); the plan is
+`docs/pipeline-partners-plan.md`. From February 2027 the shops' files also say which book was
 sold and how many. A new team, Stock, adds up each night's sales by book, from the orders Intake has already checked
 and staged for the sales report:
 
