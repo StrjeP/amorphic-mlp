@@ -1,6 +1,6 @@
 # Data Pipeline Demo, Act 3: One Late File
 
-**Status: slice 0 built, 21 December 2026.** What the user has decided is marked. The rest are suggestions, including every name, date and number.
+**Status: slices 0 and 1 built, 21 December 2026.** What the user has decided is marked. The rest are suggestions, including every name, date and number.
 
 Act 1 reshaped one pipeline. Act 2 followed promises that rest on people outside. This act is about **pipelines that rest on each other**: how trouble in one reaches the others early, and what each makes of it. *Decided by the user: show how the individual pipelines connect into a network, with "in danger" passed up to a dependent pipeline, told through one shop's late file.*
 
@@ -33,16 +33,15 @@ A whole night missing is already handled: neither the VAT totals nor the popular
 
 It starts from a run of February with one file held back. Act 2's tour, guide and dates stay as they are.
 
-**Monday 1 March, 06:00.** Five shops' files came for the night of 28 February. Leeds' didn't. One cause, five effects:
+**Monday 1 March, 06:00.** Five shops' files came for the night of 28 February. Leeds' didn't. One cause, and what each makes of it:
 
 ```text
 Leeds' file                      LATE
   The night of 28 February       held: a shop is missing
     Daily sales report           LATE, and broken at 07:00: due this morning, and never sent short
-    Sales by book                IN DANGER
-      Shelves                    on track: they go on, and say what is missing
-      Popularity report          IN DANGER: due Wednesday 3 March
-      VAT figures                on track: due 31 March, so there is time
+      Sales by book              LATE, for the same reason
+        Popularity report        IN DANGER: due Wednesday 3 March
+        VAT figures              on track: due 31 March, so there is time
 ```
 
 **Later on Monday.** Leeds says that its file will come on Tuesday. That is their word, and the popularity report can still be made by Wednesday, so its danger is lifted by the new date. Had they said Thursday, it would have stayed.
@@ -54,7 +53,7 @@ Leeds' file                      LATE
 ## How it could work
 
 - **Each shop owes a file each night,** as an open expectation, like the suppliers' weekly lists.
-- **An outcome says what it rests on,** in the catalogue: which outcome, for which cycles (the VAT rests on every night of its month), and how long it needs once it has them. Today this is written by hand in `uses.yaml`, without cycles or times.
+- **An outcome says what it rests on,** in the catalogue: which outcome, for which cycles (the VAT rests on every night of its month), and how long it needs once it has them.
 - **The latest that will do** is worked back from the promise: due, less the time needed. The popularity report needs hours. The VAT needs about a week with the accountant.
 - **When it will come** is the last word we were given, or, with no word, the date we would give up on it.
 - **In danger** is when the second is after the first. So the same signal puts one promise in danger and leaves another on track, and no pipeline needs to know about any other than those it rests on.
@@ -68,7 +67,7 @@ The rules belong in `:expectation`, tested with something neutral, such as a din
 |---|---|---|
 | 0 | Each shop owes a file, and a night that is short is held | A missing file is noticed, and nothing wrong leaves |
 | 1 | Outcomes say what they rest on, for which cycles, and how long they need | The network, with everything on track |
-| 2 | Danger travels along it, is absorbed or passed on, and clears | The late file's five effects, and why each differs |
+| 2 | Danger travels along it, is absorbed or passed on, and clears | The late file's effects, and why each differs |
 | 3 | A picture of the network, morning by morning | The danger moving through, and clearing |
 | 4 | The tour, the guide and the article | The whole story |
 
@@ -92,6 +91,15 @@ Slice 0 is worth having whatever becomes of the rest. Slices 0 to 2 are already 
   - **Every night's files would be a long list,** so a night whose files all came in time isn't shown once it is past.
   - A report that arrives a day late now says which day, where it said only the time.
   - Not done: nothing passes from one pipeline to the next yet. On the Monday the popularity report says "on track", though it is due on Wednesday and can't be made. A night held in the middle of a month and delivered after the next one would be what the live name shows until the night after.
+- **Slice 1, 21 December 2026.** Each outcome says what it rests on, and `./pipeline-demo network [day]` shows what those come to.
+  - **The `rests` aspect** names the others, which of their cycles are meant (the same night, or each day of the month), how long the outcome needs once they are there, and what it could go on without. `Rests` in `:expectation` reads it, and works back the latest that will do.
+  - **Nobody holds the network.** Each says only what it rests on itself, and `Network` works out the rest each time it is asked. Outcomes that rest on each other in a circle are refused then.
+  - **How long each needs:** the report an hour, the sales by book half an hour, the popularity report six hours (*a suggestion:* for a person to look), the VAT a week. So the VAT can wait for February's nights until 24 March, and the popularity report until noon on Wednesday 3 March.
+  - **It took over from `uses.yaml`,** which now says only what each outcome is called, and what isn't an outcome's to say. `touches` and `without` read the same aspect, so there is one answer to what rests on what.
+  - **The sales by book rest on the report's run,** since they start from the orders staged in it. The first sketch had the two side by side.
+  - **The shelves aren't in it.** They are worked out when somebody looks, and nobody is promised them, so there is nothing to put in danger.
+  - A run started before this carries on: for an outcome published without the aspect, the demo's own files are read in its place.
+  - Not done: every state shown is still each pipeline's own. Nothing passes along until slice 2.
 
 ## Not in it
 

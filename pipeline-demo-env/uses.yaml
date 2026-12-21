@@ -1,7 +1,8 @@
 # What rests on what, for asking about now (act 2, slice 6): `./demo touches <name>` and `./demo without <name>`.
 #
 # Who each outcome is asked of, and which outcome of ours that is for, the catalogue says already (`asked`). This says the
-# rest: what each is worked out from. `goes-on` marks what one could do without, and what it would go on with; without
+# rest of an outcome in its `rests` aspect (act 3, slice 1). This says what each is called, and what is left: what the
+# shelves are worked out from, which nobody is promised, and that the report needs the shops at all. `goes-on` marks what one could do without, and what it would go on with; without
 # it, the one can't be done at all. An outcome not in the run's catalogue yet is left out.
 outcome/daily-sales-report:
   called: The daily sales report
@@ -9,8 +10,6 @@ outcome/daily-sales-report:
     - of: who/the-shops
 outcome/sales-by-book:
   called: Sales by book, every night
-  uses:
-    - of: outcome/daily-sales-report
 data/shelves:
   called: What is left on the shelves
   uses:
@@ -19,12 +18,5 @@ data/shelves:
 outcome/shelves-stocked:
   uses:
     - of: data/shelves
-outcome/vat-worked-out:
-  uses:
-    - of: outcome/sales-by-book
-    - { of: outcome/book-list, goes-on: with what the last lists say each thing is }
 outcome/popular-titles:
   called: The month's popular books
-  uses:
-    - of: outcome/sales-by-book
-    - { of: outcome/book-list, goes-on: with the titles on the last lists that came }

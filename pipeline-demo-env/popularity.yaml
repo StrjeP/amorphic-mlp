@@ -44,3 +44,9 @@ outcome:
     deadline: { chase: PT12H, give-up: PT18H }
     happy: [deliver]
     unhappy: [tell-owners]
+  # Every night of the month, or nothing goes. It takes no time to make: the six hours are for a person to look.
+  rests:
+    needs: PT6H
+    on:
+      - { outcome: pkg:outcome/sales-by-book, cycles: each-day }
+      - { outcome: pkg:outcome/book-list, goes-on: with the titles on the last lists that came }

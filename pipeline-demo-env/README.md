@@ -1390,7 +1390,8 @@ The promise is called off, with why and by whom: neither kept nor broken, and no
 
 The app makes a graph of what rests on what from its records, each time it is asked (`GET /now`), and keeps no copy. The
 questions are asked of it by a small Python tool using NetworkX, in `amorphic-systems/present`, which knows nothing of
-books. What each outcome is worked out from is in `uses.yaml`.
+books. What each outcome is worked out from is in its `rests` aspect, and what each is called in
+`uses.yaml`.
 
 ## Act 3, slice 0: one late file
 
@@ -1430,3 +1431,25 @@ The mornings up to Tuesday 2 March, with no night's files before them:
 
 February's totals and the popularity report go that same morning, whole. The night's report stays late, since it was.
 The plan for the rest is in [docs/pipeline-network-plan.md](../docs/pipeline-network-plan.md).
+
+## Act 3, slice 1: what rests on what
+
+Each pipeline says only what it rests on itself, for which nights, and how long it needs once that is there. The network
+is worked out from those. This is the same run, had Leeds' file come in time:
+
+```bash
+./demo network
+```
+
+```
+What rests on what, on the morning of Monday 1 March, for the night of Sunday 28 February
+                                 the promise  no later than     needs it by       what it rests on
+Every shop's file is in          kept         Thu 4 Mar 06:00
+  The daily sales report         kept         Mon 1 Mar 07:00   Mon 1 Mar 06:00   here
+    Sales by book, every night   kept         Mon 1 Mar 07:00   Mon 1 Mar 06:30   here
+      The VAT, worked out        on track     Wed 31 Mar 18:00  Wed 24 Mar 18:00  28 of 28 nights here
+      The month's popular books  kept         Wed 3 Mar 18:00   Wed 3 Mar 12:00   28 of 28 nights here
+```
+
+"Needs it by" is worked back from the promise. The two at the bottom rest on the same nights, and the VAT can wait three
+weeks longer for them. `./demo network 2027-02-11` shows an earlier morning.

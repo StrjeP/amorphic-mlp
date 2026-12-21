@@ -231,8 +231,18 @@ class PipelineConfig {
 
     @Bean
     Present present(FileCatalogue published, OpenExpectations open, Shelves shelves, BookList list, Books books,
-            Promises promises, DeliveryLog log, DatasetStore store, @Value("${pipeline.env}") Path env) {
-        return new Present(published, open, shelves, list, books, promises, log, store, env);
+            Promises promises, DeliveryLog log, DatasetStore store, Links links) {
+        return new Present(published, open, shelves, list, books, promises, log, store, links);
+    }
+
+    @Bean
+    Links links(FileCatalogue published, @Value("${pipeline.env}") Path env) {
+        return new Links(published, env);
+    }
+
+    @Bean
+    Network network(FileCatalogue published, Links links, OpenExpectations open, Promises promises, Vat vat, NightlyRuns runs) {
+        return new Network(published, links, open, promises, vat, runs);
     }
 
     /** What we have promised, and what we wait for from others: looked at each morning, once the night's work is over. */

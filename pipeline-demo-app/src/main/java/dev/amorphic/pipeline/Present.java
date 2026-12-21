@@ -53,10 +53,10 @@ final class Present {
     private final Promises promises;
     private final KeptSales kept;
     private final DatasetStore store;
-    private final Path env;
+    private final Links links;
 
     Present(FileCatalogue published, OpenExpectations open, Shelves shelves, BookList list, Books books, Promises promises,
-            DeliveryLog log, DatasetStore store, Path env) {
+            DeliveryLog log, DatasetStore store, Links links) {
         this.published = published;
         this.open = open;
         this.shelves = shelves;
@@ -65,7 +65,7 @@ final class Present {
         this.promises = promises;
         this.kept = new KeptSales(log);
         this.store = store;
-        this.env = env;
+        this.links = links;
     }
 
     /** The graph as it is made: nodes by their id, and an edge between two of them once. */
@@ -107,15 +107,6 @@ final class Present {
         return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
-    private JsonNode uses() {
-        Path file = env.resolve("uses.yaml");
-        try {
-            return new ObjectMapper(new YAMLFactory()).readTree(Files.readString(file));
-        } catch (IOException e) {
-            throw new UncheckedIOException("can't read " + file, e);
-        }
-    }
-
     ObjectNode graph() {
         String day = promises.view(null).day();
         if (day == null) {
@@ -134,7 +125,7 @@ final class Present {
 
     /** What we go on promising, and what each is worked out from: the catalogue's word, and {@code uses.yaml}'s. */
     private void outcomes(Graph g) {
-        JsonNode uses = uses();
+        JsonNode uses = links.uses();
         g.node("who/the-shops", "who", "The shops");
         for (Entry e : published.current().entries()) {
             if (!e.address().kind().equals("outcome")) {
@@ -164,6 +155,8 @@ final class Present {
                 g.rests(u.getKey(), use.path("of").asText(), note == null ? BREAKS : GOES_ON, note);
             }
         });
+        links.all().forEach((name, rests) -> rests.on().forEach(on -> g.rests("outcome/" + name, "outcome/" + on.outcome().name(),
+                on.needed() ? BREAKS : GOES_ON, on.goesOn())));
     }
 
     /** The month's sales by book so far, and each book in them. */

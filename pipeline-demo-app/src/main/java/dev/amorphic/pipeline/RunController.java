@@ -38,11 +38,13 @@ class RunController {
     private final Promises promises;
     private final Present present;
     private final Shops shops;
+    private final Network network;
 
     RunController(NightlyRuns runs, Explanation explanation, Planning planning, Evidence evidence,
             Deliveries deliveries, FileCatalogue workshop, FileCatalogue published, Governance governance,
             dev.amorphic.pipeline.steps.TeamSteps steps, Fixes fixes, Books books, Shelves shelves,
-            Promises promises, Present present, Shops shops) {
+            Promises promises, Present present, Shops shops, Network network) {
+        this.network = network;
         this.shops = shops;
         this.present = present;
         this.promises = promises;
@@ -239,6 +241,12 @@ class RunController {
     @GetMapping("/explain")
     Explanation.View explain() {
         return explanation.explain();
+    }
+
+    /** How the pipelines rest on one another, on the morning of {@code day} (default: the latest; act 3, slice 1). */
+    @GetMapping("/network")
+    Network.View network(@RequestParam(required = false) String day) {
+        return network.view(day);
     }
 
     /** Asks every shop for its file each night, from now on (act 3, slice 0). */

@@ -531,7 +531,11 @@ public final class Promises {
 
     /** The night before {@code now}, for each outcome we make every night. */
     private List<Ours> ours(Instant now) {
-        String night = day(now).minusDays(1).toString();
+        return ours(day(now).minusDays(1).toString(), now);
+    }
+
+    /** {@code night}, for each outcome we make every night, as it stood at {@code now}. */
+    List<Ours> ours(String night, Instant now) {
         List<Ours> out = new ArrayList<>();
         if (!filesFor(night)) {
             return out; // no shop sent anything, so nothing was to be made
@@ -543,6 +547,12 @@ public final class Promises {
                 && e.address().name().equals(Books.SALES)).findFirst().ifPresent(e -> out.add(ours("Sales by book",
                         e.address(), Expectation.read(e.aspects().get("expectation").body()), Books.LOCATION, night, now)));
         return out;
+    }
+
+    /** Whether {@code night} of the report, or of the sales by book, had been delivered by {@code now}, in time or not. */
+    boolean delivered(String name, String night, Instant now) {
+        Address location = name.equals(Books.SALES) ? Books.LOCATION : deliveries.location();
+        return log.of(location, Delivery.LIVE, night).filter(d -> !d.at().isAfter(now)).isPresent();
     }
 
     private Ours ours(String what, Address outcome, Expectation expected, Address location, String night, Instant now) {

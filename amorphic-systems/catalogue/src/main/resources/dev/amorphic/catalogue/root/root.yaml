@@ -197,3 +197,21 @@ changes:
       reads: { schema: pkg:schema/catalogue-reads@1.0 }
       wants: { schema: pkg:schema/catalogue-wants@1.0 }
       asked: { schema: pkg:schema/catalogue-asked@1.0 }
+  # An outcome may say which others it rests on, for which of their cycles, and how long it needs once it has them
+  # (pipeline demo, act 3), so that a trouble in one can be judged for what it does to another.
+  - entry: pkg:schema/catalogue-rests@1.0
+    content: { file: schemas/catalogue-rests-1.0.json }
+  - entry: pkg:definition/outcome@1.8
+    aspects:
+      about: { schema: pkg:schema/catalogue-outcome-about@1.0 }
+      recipe: { schema: pkg:schema/catalogue-recipe@1.0 }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      plan: { schema: pkg:schema/catalogue-plan@1.0 }
+      expectation: { schema: pkg:schema/catalogue-expectation@1.0 }
+      delivers: { schema: pkg:schema/catalogue-delivers@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      differs: { schema: pkg:schema/catalogue-differs@1.0 }
+      reads: { schema: pkg:schema/catalogue-reads@1.0 }
+      wants: { schema: pkg:schema/catalogue-wants@1.0 }
+      asked: { schema: pkg:schema/catalogue-asked@1.0 }
+      rests: { schema: pkg:schema/catalogue-rests@1.0 }

@@ -31,3 +31,8 @@ outcome:
     deadline: { chase: "06:00", give-up: "07:00" }
     happy: [deliver]
     unhappy: [tell-owners, hold]
+  # The orders are the ones Intake staged for the report.
+  rests:
+    needs: PT30M
+    on:
+      - { outcome: pkg:outcome/daily-sales-report }

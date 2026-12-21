@@ -64,3 +64,11 @@ changes:
       deadline: { chase: P1DT6H, give-up: P4DT6H }
       happy: [deliver]
       unhappy: [tell-owners, hold]
+
+# What the daily sales report's own entry says from then on: it is held while a file is missing, and rests on all of them.
+report:
+  unhappy: hold
+  rests:
+    needs: PT1H
+    on:
+      - { outcome: pkg:outcome/shops-files }

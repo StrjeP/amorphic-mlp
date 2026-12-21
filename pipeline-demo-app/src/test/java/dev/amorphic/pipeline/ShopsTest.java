@@ -36,6 +36,10 @@ class ShopsTest {
     @Autowired
     Shops shops;
     @Autowired
+    Network network;
+    @Autowired
+    Present present;
+    @Autowired
     DeliveryLog log;
     @Autowired
     FileCatalogue published;
@@ -57,7 +61,7 @@ class ShopsTest {
         promises.start();
         promises.agreeToPopularity("you");
         assertThatThrownBy(() -> shops.withhold("2027-02-02", "leeds")).hasMessageContaining("nobody has asked");
-        assertThat(shops.start().changes()).hasSize(8).last().asString().contains("held while a file is missing");
+        assertThat(shops.start().changes()).hasSize(8).last().asString().contains("held while one is missing");
         assertThat(shops.start().already()).isTrue();
         assertThatThrownBy(() -> shops.withhold("2027-02-02", "paris")).hasMessageContaining("isn't one of the shops");
 
@@ -67,6 +71,23 @@ class ShopsTest {
         }
         assertThat(files(null, "2027-02-27").state()).isEqualTo("met");
         assertThat(files(null, "2027-02-26")).as("nothing to say of a night whose files all came").isNull();
+
+        // Everything is on track, a day before the month's end: each says only what it rests on, and needs it in time.
+        List<Network.Node> all = network.view(null).nodes();
+        assertThat(all).extracting(Network.Node::name).containsExactly("shops-files", "daily-sales-report", "sales-by-book",
+                "vat-worked-out", "popular-titles");
+        assertThat(all).extracting(Network.Node::state).containsExactly("met", "met", "met", "waiting", "waiting");
+        assertThat(all).extracting(n -> n.by() == null ? null : n.by().toString()).containsExactly(null,
+                "2027-02-28T06:00:00Z", "2027-02-28T06:30:00Z", "2027-03-24T18:00:00Z", "2027-03-03T12:00:00Z");
+        assertThat(all.get(4).on()).first().satisfies(l -> {
+            assertThat(l.cycles()).isEqualTo(28);
+            assertThat(l.here()).isEqualTo(27);
+        });
+        assertThat(all.get(4).on()).last().satisfies(l -> assertThat(l.goesOn()).contains("last lists"));
+        assertThat(network.view("2027-02-10").nodes().get(4).on().get(0).here()).as("as it was then").isEqualTo(9);
+        PresentTest.each(present.graph().path("edges")).filter(e -> e.path("source").asText().equals("outcome/daily-sales-report"))
+                .map(e -> e.path("target").asText()).forEach(x -> assertThat(x).isIn("who/the-shops", "outcome/shops-files"));
+
         assertThatThrownBy(() -> shops.withhold("2027-02-27", "leeds")).hasMessageContaining("has been run already");
 
         shops.withhold("2027-02-28", "leeds");
@@ -86,7 +107,10 @@ class ShopsTest {
                     "Your file for the night of Sunday 28 February hasn't come. We need it by Thursday 4 March 06:00.\n"));
         }
 
+        assertThat(network.view(null).nodes().get(4).on().get(0).here()).isEqualTo(27);
+
         promises.mornings("2027-03-02");
+        assertThat(network.view(null).nodes().get(4).on().get(0).here()).isEqualTo(28);
         assertThat(promises.failure()).isNull();
         Promises.Morning tuesday = promises.view(null).mornings().get(promises.view(null).mornings().size() - 1);
         assertThat(tuesday.came()).contains("Leeds' file for Sunday 28 February");
