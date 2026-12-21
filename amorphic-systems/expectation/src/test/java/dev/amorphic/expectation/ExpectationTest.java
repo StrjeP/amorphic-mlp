@@ -122,4 +122,22 @@ class ExpectationTest {
             throw new IllegalStateException(e);
         }
     }
+
+    /** The caterer is told how many of each dish, and never who is coming. */
+    @Test
+    void whatMayLeaveIsPartOfWhatIsExpected() {
+        Expectation e = Expectation.read(json("""
+                { "quality": ["counted"], "deadline": { "chase": "12:00", "give-up": "13:00" },
+                  "may-leave": ["dish", "portions"] }"""));
+        Quality.Fact counted = Quality.Fact.of("order", "counted", true, Map.of());
+
+        assertThat(e.failures(Quality.of(counted))).containsExactly("nothing says it holds only what may leave");
+        assertThat(e.failures(Quality.of(counted, e.leaving("order", List.of("dish", "portions"))))).isEmpty();
+        Quality.Fact named = e.leaving("order", List.of("dish", "portions", "guest"));
+        assertThat(named.measured()).containsEntry("not_allowed", 1L);
+        assertThat(e.failures(Quality.of(counted, named))).containsExactly("may-leave failed on order");
+        assertThat(Expectation.read(e.json())).isEqualTo(e);
+        assertThat(DINNER.leaving("order", List.of("dish")).held()).as("it says nothing may").isFalse();
+        assertThat(DINNER.json().has("may-leave")).isFalse();
+    }
 }

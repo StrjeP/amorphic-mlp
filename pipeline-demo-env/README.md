@@ -1305,3 +1305,33 @@ not even to compare. We check that it was worked from what we sent, and that its
 for their books here because theirs were bought elsewhere.)
 
 A person sends each shop's return. The demo sends and pays nothing, and none of this is tax advice.
+
+## Act 2, slice 5: a new request, and no new pipeline
+
+A site that ranks books, Wellthumbed, asks how many copies of each were sold in the month. See what it wants, and what
+may leave:
+
+```bash
+./demo popularity
+./demo popularity agree
+```
+
+Nothing goes until you agree. After that each month goes on the first morning after it, promised for the 3rd:
+
+```text
+The planner started from the sales by book we keep for each night. Its plan has one step: stock-popular-titles.
+It reads none of the shops' files. Made from them again, each night would take 2 reads.
+
+February went on Monday 1 March, promised by Wednesday 3 March.
+46511 copies of 360 books. Not counted, and not named to them: york. The first ten:
+
+  BK-017  The Long Letter        279
+  BK-137  A Second Voyage        224
+```
+
+The planner is told what the delivery log holds, and only what is true of every night. So nobody builds a second
+pipeline: the sales were landed, checked and added up for the shelves already.
+
+What may leave is part of what is expected (`popularity.yaml`): four columns and no others. It is checked at the door,
+whatever the step says it did, along with every value, so no shop or customer is named. York hasn't agreed, so its
+sales aren't counted. If a month isn't ready by the 3rd, the site is told it is late.

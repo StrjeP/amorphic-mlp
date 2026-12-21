@@ -26,14 +26,24 @@ import java.util.List;
  * nothing. {@code evals} is the gate a new version of one of its steps must pass on cases with known answers before it is
  * tried beside what serves ({@link EvalGate}); null if it has none. {@code live} is how long it is then tried for
  * ({@link Live}); null if it doesn't say. {@code milestones} are what we should be told on the way, and by when
- * ({@link Milestone}), first to last; empty when there is nothing to hear before it arrives.
+ * ({@link Milestone}), first to last; empty when there is nothing to hear before it arrives. {@code may-leave} is for what
+ * goes to somebody outside: the only columns it may hold. Nothing meets the expectation until a check ({@link #leaving})
+ * has found no others, whatever else is right with it; empty when it says nothing about leaving.
  *
  * <p>Every real expectation has a time boundary, and the absence of an arrival is a state to act on: {@link #judge}
  * says where a cycle stands at a moment, whether or not anything has arrived. Only an outcome that isn't made in cycles,
  * and so has nothing to be late for, may leave the deadline out, and then only where {@code evals} says what is expected.
  */
 public record Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
-        Match match, Fallback fallback, EvalGate evals, Live live, List<Milestone> milestones) {
+        Match match, Fallback fallback, EvalGate evals, Live live, List<Milestone> milestones, List<String> mayLeave) {
+
+    /** The condition a check of what is about to leave finds. */
+    public static final String MAY_LEAVE = "may-leave";
+
+    public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
+            Match match, Fallback fallback, EvalGate evals, Live live, List<Milestone> milestones) {
+        this(quality, deadline, happy, unhappy, match, fallback, evals, live, milestones, List.of());
+    }
 
     public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
             Match match, Fallback fallback, EvalGate evals, Live live) {
@@ -60,6 +70,7 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         happy = happy == null ? List.of() : List.copyOf(happy);
         unhappy = unhappy == null ? List.of() : List.copyOf(unhappy);
         milestones = milestones == null ? List.of() : List.copyOf(milestones);
+        mayLeave = mayLeave == null ? List.of() : List.copyOf(mayLeave);
         for (int i = 1; i < milestones.size(); i++) {
             if (milestones.get(i).before().compareTo(milestones.get(i - 1).before()) >= 0) {
                 throw new IllegalArgumentException("milestones come one after another: '" + milestones.get(i).name()
@@ -292,15 +303,30 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
     /** What the quality pass finds wrong with {@code facts}, in words: none if every condition held, and none failed. */
     public List<String> failures(Quality facts) {
         List<String> out = new ArrayList<>();
-        for (String condition : quality) {
+        List<String> needed = new ArrayList<>(quality);
+        if (!mayLeave.isEmpty() && !needed.contains(MAY_LEAVE)) {
+            needed.add(MAY_LEAVE);
+        }
+        for (String condition : needed) {
             List<Quality.Fact> about = facts.facts().stream().filter(f -> f.condition().equals(condition)).toList();
             if (about.isEmpty()) {
-                out.add("nothing says it is " + condition);
+                out.add(condition.equals(MAY_LEAVE) ? "nothing says it holds only what may leave"
+                        : "nothing says it is " + condition);
             }
             about.stream().filter(f -> !f.held()).forEach(f -> out.add(condition + " failed on " + f.dataset()
                     + (f.step() == null ? "" : ", found by " + f.step())));
         }
         return out;
+    }
+
+    /**
+     * Checks what is about to leave, by its columns: whether it holds only what may. An expectation that says nothing about
+     * leaving lets nothing leave.
+     */
+    public Quality.Fact leaving(String dataset, List<String> columns) {
+        long others = columns.stream().filter(c -> !mayLeave.contains(c)).count();
+        return Quality.Fact.of(dataset, MAY_LEAVE, others == 0 && !mayLeave.isEmpty(),
+                java.util.Map.of("columns", (long) columns.size(), "not_allowed", others));
     }
 
     /** Whether every condition of the quality pass held in both: the facts of two results match, as far as it asks. */
@@ -331,6 +357,7 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         }
         milestones.forEach(m -> o.withArray("milestones").addObject().put("name", m.name())
                 .put("before", new After(m.before()).toString()));
+        mayLeave.forEach(c -> o.withArray(MAY_LEAVE).add(c));
         return o;
     }
 
@@ -357,6 +384,8 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         List<Milestone> milestones = new ArrayList<>();
         n.path("milestones").forEach(m -> milestones.add(new Milestone(m.path("name").asText(),
                 java.time.Duration.parse(m.path("before").asText()))));
-        return new Expectation(quality, deadline, happy, unhappy, match, fallback, evals, live, milestones);
+        List<String> mayLeave = new ArrayList<>();
+        n.path(MAY_LEAVE).forEach(c -> mayLeave.add(c.asText()));
+        return new Expectation(quality, deadline, happy, unhappy, match, fallback, evals, live, milestones, mayLeave);
     }
 }

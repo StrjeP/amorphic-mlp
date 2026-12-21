@@ -144,6 +144,19 @@ class RunController {
         return promises.vat();
     }
 
+    /** What a site that ranks books asks for, and what we last sent it (slice 5). */
+    @GetMapping("/popularity")
+    Popularity.View popularity() {
+        return promises.popularity();
+    }
+
+    /** Agrees that it may go, as {@code by}: until then nothing leaves. */
+    @PostMapping("/popularity")
+    Popularity.View agreeToPopularity(@RequestParam(defaultValue = "you") String by) {
+        published.check();
+        return promises.agreeToPopularity(by);
+    }
+
     /** The books as the suppliers' lists leave them on the morning of {@code day} (default: the latest). */
     @GetMapping("/book-list")
     BookList.View bookList(@RequestParam(required = false) String day) {

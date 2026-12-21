@@ -1,6 +1,6 @@
 # Data Pipeline Demo, Act 2: Work You Don't Run
 
-**Status: slices 0 to 4 built, 21 December 2026.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
+**Status: slices 0 to 5 built, 21 December 2026.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
 
 The second act of *Reshaping the pipeline*. Act 1 (`docs/data-pipeline-demo-plan.md`) stays as it is, with its own tour. This act carries on with the same shops, the same app and the same report, and brings in people outside.
 
@@ -184,7 +184,7 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
 
 ## Questions
 
-1. **Does a shop have to agree before its sales count towards the popularity site?** Suggested: yes, and one shop says no. It makes "what may leave" real, and costs little.
+1. **Does a shop have to agree before its sales count towards the popularity site?** Built as suggested in slice 5, and still for the user to confirm: yes, and one shop, York, hasn't.
 2. **Where does act 2 start from?** Suggested: from the end of act 1, set up quietly, so that the tour can be run without the first.
 
 ## Considered and left out
@@ -234,3 +234,12 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
   - **Mornings without nights.** The shops' files end on 28 February, so `./pipeline-demo mornings <day>` lets the post go on without them. It refuses while there is a night still to run. The suppliers' lists now go on to 15 March.
   - The figures are promised for 31 March, a week before returns are due on 7 April. If the accountant goes quiet after saying they have the totals, we chase only on the 31st: their own "done by Friday" is kept as their word, and isn't followed up.
   - Checked: act 1's tour prints exactly what it did before; a run started on slice 3 carries on, after `books` once more; the app killed after the totals went out sends them once.
+- **Slice 5, built 21 December 2026.** A site that ranks books, *Wellthumbed*, asks how many copies of each book were sold in the month. `./pipeline-demo popularity` shows what it asks for, what may leave and which shops have agreed, and nothing goes until a person says so with `popularity agree`. February then goes on the morning of 1 March, promised for the 3rd: 46,511 copies of 360 books. York hasn't agreed, so its sales aren't counted.
+  - **The plan has one step and reads none of the shops' files.** The planner is told what the delivery log holds: sales by book, and only what was found to be true of every night. Had one night not been deduplicated, there would be no plan. Made from the files again, each night would take two reads.
+  - **What may leave is part of the expectation.** `may-leave`, in `:expectation`, names the only columns that may go, and nothing meets the expectation until a check has found no others. It is tested with a caterer, who is told how many of each dish and never who is coming.
+  - **It is checked at the door,** apart from the step that made it: the columns, and that no value in them is a shop or a customer.
+  - **Agreeing is a decision on record,** with who agreed, what may go, and from which shops.
+  - **The shops that agree** are in `popularity.yaml`, for a person to change. A change counts from the next month sent. Who was counted is kept with each month.
+  - **Half a month is never sent.** If it isn't ready by 18:00 on the 3rd, the site is told it is late, and it goes once it can.
+  - Asked for after the 3rd, the first month is promised for the next day.
+  - Checked: act 1's tour prints exactly what it did before; a run started on slice 4 carries on, with nothing to run again; the app killed after the report went out sends it once; the figures agree with ones worked out from the shops' files alone.

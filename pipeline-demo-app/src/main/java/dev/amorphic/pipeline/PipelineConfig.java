@@ -215,12 +215,20 @@ class PipelineConfig {
         return new Vat(published, outsiders, orders, list, open, log, store, env);
     }
 
+    @Bean
+    Popularity popularity(Composer composer, FileCatalogue published, Problems problems, Outsiders outsiders, BookList list,
+            Governance governance, OpenExpectations open, DeliveryLog log, DatasetStore store,
+            @Value("${pipeline.env}") Path env, @Value("${pipeline.records}") Path records) {
+        return new Popularity(composer, published, problems, outsiders, list, governance.approvals(), governance.log(), open,
+                log, store, env, records);
+    }
+
     /** What we have promised, and what we wait for from others: looked at each morning, once the night's work is over. */
     @Bean
     Promises promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat,
-            OpenExpectations open, Books books, Deliveries deliveries, DeliveryLog log, DatasetStore store, NightlyRuns runs, @Value("${pipeline.env}") Path env,
+            Popularity popularity, OpenExpectations open, Books books, Deliveries deliveries, DeliveryLog log, DatasetStore store, NightlyRuns runs, @Value("${pipeline.env}") Path env,
             @Value("${pipeline.records}") Path records) {
-        Promises promises = new Promises(published, outsiders, list, orders, vat, open, books, deliveries, log, store, env,
+        Promises promises = new Promises(published, outsiders, list, orders, vat, popularity, open, books, deliveries, log, store, env,
                 records);
         runs.then(report -> {
             books.afterNight(report);

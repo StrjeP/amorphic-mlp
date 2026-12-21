@@ -531,11 +531,12 @@ cmd_promises() {
       elif .state == "chasing" then "late: due \(.on | day), chased \(.chase | moment), needed by \(.giveUp | moment)"
       else "given up \(.giveUp | moment)" end
       + (if (.reasons[0] // "" | startswith("what came doesn'"'"'t meet it")) then " (\(.reasons[0]))" else "" end);
+    def ours: (.parts | length) == 0;
     def step: "      " + (if .told then "told it is \(.name), \(.told | day): \(.says)"
       else "to hear that it is \(.name) by \(.by | moment)" end);
     def was($by): .revised[] | "      was \(if .was == $by.what then "for \(.start | day)" else (.was | sub("^Order [^,]+, "; "") | sub(" copies of .*"; " copies")) end), until \(.by) agreed to change it on \(.at | day)";
     (.asked | map(select(.state == "met"))) as $kept
-    | (.asked[] | select(.state != "met")
+    | (.asked[] | select(.state != "met" and (ours | not))
       | "  \(.what), for \(.on | day): " + (if .state == "breached" then "broken by " else "waiting for " end)
         + (reduce (.parts[] | select(.state != "met") | .of) as $o ([]; if index($o) then . else . + [$o] end) | if length > 0 then join(" and ") else "us" end),
         (if .danger then "    In danger: \(.danger)" else empty end),
@@ -543,7 +544,9 @@ cmd_promises() {
         (.parts[] | . as $p | "    \(.what): \(state)", was($p), (.steps[] | step))),
       (if ($kept | length) > 0 then "  Kept:", ($kept[] | "    \(.what), for \(.on | day)"
         + (if (.revised | length) > 0 then ", first promised for \(.revised[0].start | day)" else "" end)
-        + ([.parts[].found // empty] | if length > 0 then " (\(join("; ")))" else "" end)) else empty end)
+        + ([(., .parts[]) | .found // empty] | if length > 0 then " (\(join("; ")))" else "" end)) else empty end),
+      (.asked | map(select(.state != "met" and ours)) | if length > 0 then "", "Ours to do, by a day:", (.[]
+        | "  \(.what), by \(.on | day): " + (if .state == "breached" then "broken" elif .state == "chasing" then "late" else "not done yet" end)) else empty end)
     ' <<<"$out"
   local books
   books="$(curl -sS "$APP_URL/book-list${1:+?day=$1}")"
@@ -565,6 +568,50 @@ cmd_book_list() {
   jq -r "$DAYS"'"\(.onSale) titles on sale. Since the start, \(.added) added and \(.withdrawn) withdrawn.",
     (.lists[] | "  \(.supplier): as of " + (if .asOf then (.asOf | day) else "the start, since no list has come" end)),
     (if .withdrawn > 0 then "", "Withdrawn:", (.books[] | select(.withdrawn) | "  \(.item)  \(.title) (\(.supplier), \(.withdrawn | day))") else empty end)' <<<"$out"
+}
+
+# What a site that ranks books asks for: until a person agrees, nothing goes.
+cmd_popularity() {
+  need jq
+  [[ -z "${1:-}" || "$1" == "agree" ]] || die "popularity takes nothing, or agree"
+  app_up || cmd_up
+  local out
+  if [[ "${1:-}" == "agree" ]]; then
+    out="$(curl -sS -X POST "$APP_URL/popularity?by=${DEMO_APPROVER:-you}")" || die "the app didn't answer"
+  else
+    out="$(curl -sS "$APP_URL/popularity")" || die "the app didn't answer"
+  fi
+  if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  say "Popular books, for $(jq -r .by <<<"$out")"
+  jq -r '"A site that ranks books asks: \(.asks | ascii_downcase | rtrimstr("."))?"' <<<"$out" | fold -s -w 110
+  jq -r '"  What may leave:       \(.mayLeave | join(", ")), and nothing else",
+    "  Shops that agreed:    \(.shops | join(", "))"' <<<"$out"
+  if jq -e '.agreed == null' <<<"$out" >/dev/null; then
+    echo
+    echo "Nothing has been sent. To let it go, each month: ${DEMO_NAME:-./demo} popularity agree"
+    return
+  fi
+  jq -r '"  Agreed to by:         \(.agreed)"' <<<"$out"
+  echo
+  jq -r '"The planner started from the sales by book we keep for each night. Its plan has \(.way.steps | if length == 1 then "one step" else "\(length) steps" end): \(.way.steps | join(", ")).",
+    (if .way.passes == 0 then "It reads none of the shops'"'"' files. " else "It reads the shops'"'"' files \(.way.passes) times. " end)
+      + "Made from them again, each night would take \(.way.nightFromFiles) reads."' <<<"$out" | fold -s -w 110
+  echo
+  if jq -e '.month == null' <<<"$out" >/dev/null; then
+    echo "No month is over yet. The first goes on the morning after its last night."
+    return
+  fi
+  jq -r "$DAYS"'(.month + "-01" | strptime("%Y-%m-%d") | mktime | strftime("%B")) as $m
+    | if .sent then "\($m) went on \(.sent | day)" + (if .state == "breached" then ", late: it was promised by \(.promised | day)" else ", promised by \(.promised | day)" end) + "."
+      elif (.missing | length) > 0 then "\($m) can'"'"'t go yet: the sales aren'"'"'t added up for \(.missing | join(", ")). Promised by \(.promised | day)."
+      else "\($m) wasn'"'"'t sent: \(.refused // "it couldn'"'"'t be made; promises says why"). Promised by \(.promised | day)." end' <<<"$out" | fold -s -w 110
+  if jq -e '.sent' <<<"$out" >/dev/null; then
+    jq -r '"\(.copies) copies of \(.books) books" + (if (.leftOut | length) > 0 then ". Not counted, and not named to them: \(.leftOut | join(", "))" else "" end) + ". The first ten:"' <<<"$out"
+    echo
+    jq -r '.top[] | [.item, .title, .copies] | @tsv' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  fi
 }
 
 # What is left on the shelves: counted, less what was sold since.
@@ -893,6 +940,8 @@ Usage: ${DEMO_NAME:-./demo} <command>
   promises [day]  what we have promised, what each promise waits for, and who has it
   mornings <day>  lets the mornings go on to that day, once the shops' files have ended (after 2027-02-28)
   vat           the month's VAT figures: our totals, and what the accountant made of them
+  popularity [agree]  a site asks for each month's popular books: what may leave, how it is made from what is
+                kept already, and what went; nothing goes until you agree
   book-list [day]  the books on sale, and which of each supplier's lists that rests on
   decisions [--short]  every decision recorded, each with its evidence and changes; --short, one line each
   deliveries [--at <time>]  each night's deliveries, live and shadow, judged against their expectations at a
@@ -931,6 +980,7 @@ case "$cmd" in
   promises) cmd_promises "$@" ;;
   mornings) cmd_mornings "$@" ;;
   vat) cmd_vat ;;
+  popularity) cmd_popularity "$@" ;;
   book-list) cmd_book_list "$@" ;;
   regressions) cmd_regressions ;;
   down)  cmd_down ;;
