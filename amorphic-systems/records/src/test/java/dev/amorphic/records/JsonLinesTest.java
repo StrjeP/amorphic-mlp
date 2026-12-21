@@ -63,4 +63,13 @@ class JsonLinesTest {
 
         assertThat(new JsonLines<>(file, Order.class).all()).extracting(Order::dish).containsExactly("soup");
     }
+
+    @Test
+    void twoCooksWritingOneBookEachReadItAfresh() {
+        Path file = dir.resolve("orders.jsonl");
+        JsonLines.append(file, new Order(LocalDate.of(2026, 12, 21), null, "soup", 2));
+        JsonLines.append(file, new Order(LocalDate.of(2026, 12, 21), null, "pie", 4));
+
+        assertThat(new JsonLines<>(file, Order.class).all()).extracting(Order::dish).containsExactly("soup", "pie");
+    }
 }

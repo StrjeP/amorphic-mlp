@@ -65,6 +65,118 @@ The aim: the shared parts move into the framework, each demo keeps only what is 
 
 Each slice is one pull request.
 
+## Shapes for slice 1 (draft, 21 December 2026)
+
+Package `dev.amorphic.approval`, module `:approval` (on `:addressing` and `:records`). Words are the demos' own where they agree.
+
+### How a demo uses it
+
+The demo works out what it proposes, as it does today, and asks `Approvals` where each proposal stands. A person approves by id; `Approvals` finds the proposal among those proposed *now* (so the world is re-checked), checks the person may approve it, and records the approval. When every approval needed is in, the demo carries out the change and tells `Approvals` it was made. Where each proposal stands is always read back from the decision log, never held apart from it.
+
+```java
+List<Proposal> now = demo.proposals();                  // the demo's own looking
+Answer a = approvals.approve(id, now, by, as);          // Refused, Waiting (who is left) or Complete
+if (a instanceof Complete c) {
+    List<String> changes = demo.carryOut(c.proposal()); // catalogue appends, moves, deletions...
+    approvals.made(c.proposal(), "governor", changes);  // the decision that it was done
+}
+```
+
+### Proposal
+
+```java
+record Proposal(String id, String kind, Address subject, String why, List<String> evidence,
+        Approvers approvers, List<CatalogueChange> changes, JsonNode details, boolean closes) {}
+```
+
+- `kind` is the demo's word (`publish`, `delete`, `try`); the framework never switches on it.
+- `subject` is what it is about: a recipe, a dataset, a location, a build.
+- `changes` are the catalogue changes approving it makes. `CatalogueChange` moves here from `:governor-core`, which keeps using it.
+- `details` is whatever else the demo shows or carries out (moves, items, a purchase), kept as JSON so the framework never needs the demo's types.
+- `closes`: carrying it out ends every round on its subject (pipeline: publish, withdraw, fall back, retire).
+
+### Approvers
+
+```java
+sealed interface Approvers {
+    record Anyone() implements Approvers {}
+    record Named(String name) implements Approvers {}             // a person or role: finance, in-charge
+    record Every(List<Owner> owners) implements Approvers {}      // each owner, for what is theirs
+    record Owner(String name, List<String> concerns) {}
+}
+```
+
+An approval says `by` (who did it) and `as` (whom they answered for). For `Named` and `Every`, `as` must be the name; `by` is still recorded, so "you, for finance" reads as it does in the agent demo.
+
+### Decision
+
+```java
+record Decision(String schema, Instant at, String on, String by, String as, String how,
+        String proposal, String kind, Address subject, String why, List<String> evidence,
+        List<String> changes, JsonNode details) {}
+```
+
+- `schema` is `pkg:schema/decision@1.0` on every line written from now on. A line without it was written before, and goes to the demo's own reader (below).
+- `at` is the real moment; `on` is the demo's day (a night, a story day), or null where it has none.
+- `how` is one of: `approved`, `withdrawn` (an approval taken back), `declined`, `made` (the change carried out), `stopped` (by the governor, a wait or a trial), `by-hand` (a change nobody proposed), `in-advance` (an approval given ahead, or taken back).
+- `changes` say what was done, in words (`pkg:catalogue/published change 58`).
+- `details` is the demo's own (the pricing table's generation; the room a deletion made).
+
+### Decisions (the log)
+
+```java
+interface Decisions {
+    void add(Decision d);
+    List<Decision> all();
+}
+final class FileDecisions implements Decisions {
+    FileDecisions(Path file, Function<JsonNode, Decision> older);   // older: the demo's reader for lines before 1.0
+}
+```
+
+One per demo. Nothing reads the file except through this, so it can later be a store or an event stream.
+
+### Approvals
+
+```java
+final class Approvals {
+    Approvals(Decisions log, Clock clock, Supplier<String> day);
+
+    Answer approve(String id, List<Proposal> now, String by, String as);
+    Answer withdraw(String id, List<Proposal> now, String by, String why);
+    Answer decline(String id, List<Proposal> now, String by, String why);
+    Decision made(Proposal p, String by, List<String> changes, String why);
+    Decision stopped(Proposal p, String why);                  // the governor itself; approvals so far become earlier
+    Standing standing(Proposal p);
+
+    sealed interface Answer {
+        record Refused(String why) implements Answer {}
+        record Waiting(Proposal proposal, List<String> left, Decision recorded) implements Answer {}
+        record Complete(Proposal proposal, Decision recorded) implements Answer {}
+    }
+    record Standing(List<Given> given, List<String> left, List<Given> earlier, boolean declined) {}
+    record Given(String by, String as, Instant at, String on) {}
+}
+```
+
+- A **round** is the decisions about one proposal since a `closes` proposal on its subject was last made.
+- `Standing` is read from the round: who has approved, who is left, and approvals given before a wait stopped (`earlier`), which must be given again. The pipeline's "publishes after the next night" is the demo's own: it waits on `Complete` and calls `made` or `stopped` after the night.
+- Refused when: nothing is proposed as `id` now; `as` isn't an approver; that approver has already approved; nothing to withdraw.
+
+### Pricing in slice 1
+
+`:governor-core` depends on `:approval`. Its `DecisionLog` writes through `FileDecisions`, turning its own `Decision` into the shared one (`how`, `by`, `proposal`, `why`, `evidence`; generation, table, catalogue and deploy in `details`) and back, so `/decisions` and `./demo decisions` print exactly what they do now. Its lines from before read through its own reader. Its proposals keep their shape for now; they become shared ones when the governor's approval moves over, which waits for the other demos.
+
+### Later, not in slice 1
+
+- **Approvals in advance** (capacity's `Standing`): `InAdvance.give(kind, subject, by, as, needs)`, void when the subject's specification (`needs`) or owner changes. Built with the capacity demo, slice 4.
+
+### Settled on the shapes (21 December 2026)
+
+1. **`kind` is text for now.** In time a kind should be an address, so that kinds can be catalogued and looked up like everything else (a follow-up).
+2. **`details` is JSON**, so the framework never needs a demo's types.
+3. **A round ends only where the proposal says so.** In the pipeline demo, signing off a night's figures concerns the same recipe as publishing it, but must not wipe the owners' approvals to publish; only publishing, withdrawing, falling back and retiring end a round (`CLOSES` in `Governance`). `closes` on each proposal says that, so nothing more is needed.
+
 ## Out of scope
 
 - Signing decisions, or chaining them by hash so an edit shows. It is the natural next step once every decision is in one shape (walking skeleton, future story 6).
@@ -73,9 +185,18 @@ Each slice is one pull request.
 
 ## Follow-ups
 
+- **A proposal's kind as an address** (21 December 2026). Kinds are words for now; later each kind is an address, catalogued like any other entry.
+
 - **Rules from a file** (21 December 2026, to follow this work). Each demo's situations, what its governor looks for, move to a rules file like the pricing demo's `governor-rules.yaml`. It changes what each demo says, so it is a step of its own once the governors are shared.
 - **The decision log as a store or an event stream.** Once every demo writes through the one interface.
 
 ## Progress
 
 - **Slice 0, built 21 December 2026.** `:records` (`amorphic-systems/records`) has `JsonLines<T>`: opening reads every line, a line that can't be read stops it naming the file and the line, empty lines are passed over, dates are written as text, and the mapper finds its modules as the old copies did. It is a module of its own, not part of `:approval`, since most of what the demos keep this way (nights, measurements, reservations) is not decisions. The agent and capacity demos' `Lines` copies are gone; the forced change demo's `ways.jsonl`, `cases.jsonl` and `decisions.jsonl` are kept through it. Checked: the three tours print what they printed on `main` (the capacity tours differ only in measured times and memory, which vary each run), and a capacity and a forced change run on `main` and on the branch wrote every record file this slice touches byte for byte the same.
+- **Slice 1, built 21 December 2026.** `:approval` (`amorphic-systems/approval`, on `:addressing` and `:records`) has `Proposal`, `Approvers`, `Decision`, `Decisions` with `FileDecisions`, and `Approvals`, as drafted, with these changes found while building:
+  - approving, withdrawing and declining also take `as` and a `why` to record (the pipeline demo writes its own words);
+  - `Answer` has a fourth case, `Declined`;
+  - a decision records `closes` when it made a proposal that closes, since a round is read from the log alone;
+  - `FileDecisions` reads its file afresh each time, because the pricing demo's app and governor service both write it; `JsonLines.append` writes a line without holding the file.
+
+  `CatalogueChange` moved from `:governor-core` to `:approval`. The pricing governor's `DecisionLog` writes through `FileDecisions`: each decision in the shared shape (`made`, `approved` for one waiting on a redeploy, `by-hand`), with its own record kept whole in `details`, so it reads back exactly; its lines from before read as they did. `picture.py` reads either (`decision`). Tests: 14 in the kitchen (`ApprovalsTest`), the pricing log's round trip and old lines (`DecisionLogTest`), and the picture cut the same from shared lines. Checked: the full build, and the pricing tour, whose output differs from `main` only in traffic counts; every decision it wrote was in the shared shape, `./demo decisions` printed them as before, and the picture cut the run into the same 12 periods and 3 report cuts.

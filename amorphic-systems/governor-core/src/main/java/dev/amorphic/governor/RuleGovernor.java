@@ -3,6 +3,7 @@ package dev.amorphic.governor;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Version;
 import dev.amorphic.addressing.Visibility;
+import dev.amorphic.approval.CatalogueChange;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.catalogue.PlannedRecipes;
 import dev.amorphic.composer.Recipe;

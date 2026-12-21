@@ -1,0 +1,204 @@
+package dev.amorphic.approval;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+/**
+ * Approving what a governor proposes, and where each proposal stands.
+ *
+ * <p>The demo works out what it proposes now and passes it in, so approving re-checks the world: a proposal no longer
+ * proposed can't be approved. Where each proposal stands is read back from the decision log every time, never held
+ * apart from it.
+ *
+ * <p>A <em>round</em> is the decisions about one proposal since a proposal that {@link Proposal#closes() closes} was
+ * last made on its subject. Within a round, an approval counts until it is withdrawn, or until the governor stops a
+ * wait, when it becomes <em>earlier</em> and must be given again.
+ */
+public final class Approvals {
+
+    /** Who the governor itself is, in the record. */
+    public static final String GOVERNOR = "governor";
+
+    private final Decisions log;
+    private final Clock clock;
+    private final Supplier<String> day;
+
+    /**
+     * @param log   the demo's decision log
+     * @param clock the real moment of each decision
+     * @param day   the demo's own day, or a supplier of null where it has none
+     */
+    public Approvals(Decisions log, Clock clock, Supplier<String> day) {
+        this.log = log;
+        this.clock = clock;
+        this.day = day == null ? () -> null : day;
+    }
+
+    /** What an approval, a withdrawal or a refusal came to. */
+    public sealed interface Answer {
+        /** Nothing was recorded, and why. */
+        record Refused(String why) implements Answer {}
+
+        /** Recorded, and still waiting for those {@code left}. */
+        record Waiting(Proposal proposal, List<String> left, Decision recorded) implements Answer {}
+
+        /** Recorded, and every approval needed is in: the demo may carry it out. */
+        record Complete(Proposal proposal, Decision recorded) implements Answer {}
+
+        /** Recorded as turned down. */
+        record Declined(Proposal proposal, Decision recorded) implements Answer {}
+    }
+
+    /**
+     * Where a proposal stands in its round.
+     *
+     * @param given    the approvals that count, oldest first
+     * @param left     who must still approve; empty once every approval needed is in
+     * @param earlier  approvals given before the governor stopped a wait, to be given again
+     * @param declined whether it has been turned down in this round
+     */
+    public record Standing(List<Given> given, List<String> left, List<Given> earlier, boolean declined) {
+
+        /** Whether every approval needed is in. */
+        public boolean complete() {
+            return left.isEmpty() && !declined;
+        }
+    }
+
+    /** An approval: who gave it, for whom, and when. */
+    public record Given(String by, String as, Instant at, String on) {}
+
+    /**
+     * Records {@code by}'s approval, as {@code as}, of the proposal called {@code id} among those proposed {@code now}.
+     *
+     * @param as  whom {@code by} answers for; null to answer for themselves
+     * @param why what is recorded as the reason; null to repeat the proposal's
+     */
+    public synchronized Answer approve(String id, List<Proposal> now, String by, String as, String why) {
+        Optional<Proposal> found = find(id, now);
+        if (found.isEmpty()) {
+            return new Answer.Refused("nothing is proposed as " + id + " now");
+        }
+        Proposal p = found.get();
+        String approver = as != null ? as : by;
+        Standing standing = standing(p);
+        switch (p.approvers()) {
+            case Approvers.Anyone anyone -> { }
+            case Approvers.Named named -> {
+                if (!named.name().equals(approver)) {
+                    return new Answer.Refused(id + " is for " + named.name() + " to approve"
+                            + (approver == null ? "" : ", not " + approver));
+                }
+            }
+            case Approvers.Every every -> {
+                if (!every.names().contains(approver)) {
+                    return new Answer.Refused(id + " is approved by the owners it concerns, " + and(every.names())
+                            + "; " + approver + " isn't one of them");
+                }
+            }
+        }
+        if (standing.given().stream().anyMatch(g -> approver.equals(g.as() != null ? g.as() : g.by()))) {
+            return new Answer.Refused(approver + " has already approved " + id);
+        }
+        Decision d = record(p, by, as, Decision.APPROVED, why != null ? why : p.why(), List.of(), null);
+        Standing after = standing(p);
+        return after.complete() ? new Answer.Complete(p, d) : new Answer.Waiting(p, after.left(), d);
+    }
+
+    /** Takes back {@code approver}'s approval of {@code id}, for {@code why}; refused if they haven't approved it. */
+    public synchronized Answer withdraw(String id, List<Proposal> now, String by, String as, String why) {
+        Optional<Proposal> found = find(id, now);
+        String approver = as != null ? as : by;
+        if (found.isEmpty() || standing(found.get()).given().stream()
+                .noneMatch(g -> approver.equals(g.as() != null ? g.as() : g.by()))) {
+            return new Answer.Refused(approver + " hasn't approved " + id + ", so has nothing to withdraw");
+        }
+        Decision d = record(found.get(), by, as, Decision.WITHDRAWN, why, List.of(), null);
+        return new Answer.Waiting(found.get(), standing(found.get()).left(), d);
+    }
+
+    /** Turns down {@code id}, for {@code why}. */
+    public synchronized Answer decline(String id, List<Proposal> now, String by, String as, String why) {
+        Optional<Proposal> found = find(id, now);
+        if (found.isEmpty()) {
+            return new Answer.Refused("nothing is proposed as " + id + " now");
+        }
+        return new Answer.Declined(found.get(), record(found.get(), by, as, Decision.DECLINED, why, List.of(), null));
+    }
+
+    /** Records that {@code p} was carried out by {@code by}, doing {@code changes}. */
+    public synchronized Decision made(Proposal p, String by, String why, List<String> changes, JsonNode details) {
+        return record(p, by, null, Decision.MADE, why != null ? why : p.why(), changes, details);
+    }
+
+    /** Records that the governor stopped {@code p} itself: the approvals so far become earlier. */
+    public synchronized Decision stopped(Proposal p, String why) {
+        return record(p, GOVERNOR, null, Decision.STOPPED, why, List.of(), null);
+    }
+
+    /** Where {@code p} stands in its round, read from the log. */
+    public synchronized Standing standing(Proposal p) {
+        Map<String, Given> current = new LinkedHashMap<>();
+        Map<String, Given> earlier = new LinkedHashMap<>();
+        boolean declined = false;
+        for (Decision d : round(p)) {
+            switch (d.how()) {
+                case Decision.APPROVED -> {
+                    current.put(d.approver(), new Given(d.by(), d.as(), d.at(), d.on()));
+                    earlier.remove(d.approver());
+                }
+                case Decision.WITHDRAWN -> current.remove(d.approver());
+                case Decision.STOPPED -> {
+                    earlier.putAll(current);
+                    current.clear();
+                }
+                case Decision.DECLINED -> declined = true;
+                default -> { }
+            }
+        }
+        List<String> left = switch (p.approvers()) {
+            case Approvers.Anyone anyone -> current.isEmpty() ? List.of("anyone") : List.of();
+            case Approvers.Named named -> current.containsKey(named.name()) ? List.of() : List.of(named.name());
+            case Approvers.Every every -> every.names().stream().filter(n -> !current.containsKey(n)).toList();
+        };
+        return new Standing(List.copyOf(current.values()), left, List.copyOf(earlier.values()), declined);
+    }
+
+    /** The decisions about {@code p} since a proposal that closes was last made on its subject. */
+    private List<Decision> round(Proposal p) {
+        List<Decision> all = log.all();
+        int from = 0;
+        for (int i = 0; i < all.size(); i++) {
+            Decision d = all.get(i);
+            if (Boolean.TRUE.equals(d.closes()) && p.subject() != null && p.subject().equals(d.subject())) {
+                from = i + 1;
+            }
+        }
+        return all.subList(from, all.size()).stream().filter(d -> p.id().equals(d.proposal())).toList();
+    }
+
+    private Decision record(Proposal p, String by, String as, String how, String why, List<String> changes,
+            JsonNode details) {
+        Decision d = new Decision(Decision.SCHEMA, clock.instant(), day.get(), by, as, how, p.id(), p.kind(),
+                p.subject(), why, p.evidence(), changes, details, how.equals(Decision.MADE) && p.closes());
+        log.add(d);
+        return d;
+    }
+
+    private static Optional<Proposal> find(String id, List<Proposal> now) {
+        return now.stream().filter(p -> p.id().equals(id)).findFirst();
+    }
+
+    private static String and(List<String> names) {
+        if (names.size() <= 1) {
+            return String.join("", names);
+        }
+        return String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.get(names.size() - 1);
+    }
+}

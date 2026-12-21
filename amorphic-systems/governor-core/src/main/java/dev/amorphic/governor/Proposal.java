@@ -1,5 +1,6 @@
 package dev.amorphic.governor;
 
+import dev.amorphic.approval.CatalogueChange;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.RoutingView;
 import java.time.Instant;

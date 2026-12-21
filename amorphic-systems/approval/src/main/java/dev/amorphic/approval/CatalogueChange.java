@@ -1,4 +1,4 @@
-package dev.amorphic.governor;
+package dev.amorphic.approval;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.LinkedHashMap;

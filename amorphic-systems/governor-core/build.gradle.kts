@@ -9,6 +9,7 @@ version = "0.1.0"
 
 dependencies {
     api(project(":inventory-core"))
+    api(project(":approval"))
     implementation("com.fasterxml.jackson.core:jackson-databind:2.19.2")
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.19.2")
     testImplementation("org.junit.jupiter:junit-jupiter-params")
