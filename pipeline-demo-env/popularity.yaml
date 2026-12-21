@@ -1,0 +1,46 @@
+# What a site that ranks popular books asks for (act 2, slice 5, docs/pipeline-partners-plan.md). Nothing here is
+# published, and nothing is sent, until a person agrees: `./demo popularity agree`.
+#
+# There is no new pipeline. The step adds up each night's sales by book, which are there already.
+by: Wellthumbed
+asks: "How many copies of each book the agreed shops sold in the month."
+
+# The shops that have agreed to their sales being counted. York hasn't. A change here counts from the next month sent.
+shops:
+  agreed: [bristol, cardiff, glasgow, leeds, norwich]
+
+changes:
+  - entry: pkg:schema/kept-sales@1.0
+    content: { file: schemas/kept-sales-1.0.json }
+  - entry: pkg:schema/popular-titles@1.0
+    content: { file: schemas/popular-titles-1.0.json }
+
+  - entry: pkg:pipeline/stock-popular-titles
+    about: { kind: capability, description: "Adds up a month's sales by book over the shops that have agreed: copies sold, less those brought back." }
+    owner: { name: stock }
+  - entry: pkg:pipeline/stock-popular-titles@1.0?lang=java
+    note: "It starts from each night's sales by book, so it reads no orders: its passes over them are none."
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/kept-sales@1.0
+      requires:
+        month: pkg:schema/month@1.0
+        sales: "pkg:schema/sales-by-book@1.0 is complete, deduplicated"
+        books: pkg:schema/book-titles@1.0
+        shops: pkg:schema/agreed-shops@1.0
+      ensures: { titles: "pkg:schema/popular-titles@1.0 is every-night, agreed-only" }
+    cost: { passes: 0, copies: 0 }
+
+  - entry: pkg:location/to-the-popularity-site
+    about: { description: "Each month's popular books, as they were sent to the site that asked.", owner: stock, environments: [live] }
+
+# The outcome's recipe is the planner's. What may leave is part of what is expected: these columns and no others, and no
+# shop or customer named in any of them. Promised by 18:00 on the 3rd of the next month.
+outcome:
+  delivers: { location: pkg:location/to-the-popularity-site }
+  expectation:
+    quality: [every-night, agreed-only, names-nobody]
+    may-leave: [month, item, title, copies]
+    deadline: { chase: PT12H, give-up: PT18H }
+    happy: [deliver]
+    unhappy: [tell-owners]

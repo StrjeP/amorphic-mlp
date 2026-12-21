@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/popular-titles@1.0",
+  "title": "How many copies of each book were sold in a month, less those brought back, by reference",
+  "type": "object",
+  "required": ["titles"],
+  "properties": {
+    "titles": { "type": "string", "description": "the dataset's place in the store" },
+    "books": { "type": "integer", "description": "how many different books" },
+    "copies": { "type": "integer" },
+    "left_out": { "type": "array", "items": { "type": "string" }, "description": "shops in the sales that haven't agreed; for us, and never sent" }
+  }
+}

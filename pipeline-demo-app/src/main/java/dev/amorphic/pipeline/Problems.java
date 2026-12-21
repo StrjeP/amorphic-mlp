@@ -34,6 +34,20 @@ public final class Problems {
     /** One problem as written: what is held at the start, what is wanted, and the costs that matter, in order. */
     public record Spec(String name, Map<String, Clause> have, Set<Clause> want, List<String> weigh) {
 
+        /** The same, starting from {@code held} too: something the records say we have, and the file can't. */
+        Spec with(String field, Clause held) {
+            Map<String, Clause> more = new LinkedHashMap<>(have);
+            more.put(field, held);
+            return new Spec(name, more, want, weigh);
+        }
+
+        /** The same, without {@code field} to start from. */
+        Spec without(String field) {
+            Map<String, Clause> less = new LinkedHashMap<>(have);
+            less.remove(field);
+            return new Spec(name, less, want, weigh);
+        }
+
         /**
          * The problem over {@code catalogue}'s actions. Every step runs in this one app, so every catalogued version
          * is available; the planner still leaves out what is withdrawn or planned.

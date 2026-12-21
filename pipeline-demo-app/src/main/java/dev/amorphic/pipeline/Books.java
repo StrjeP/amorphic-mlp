@@ -151,27 +151,43 @@ public final class Books {
         JsonNode books;
         try {
             books = YAML.readTree(Files.readString(file));
-            // A run whose records were made before there was a schema for this doesn't have it.
-            Path schema = Path.of("schemas", SALES + "-1.0.json");
+        } catch (IOException e) {
+            throw new UncheckedIOException("can't read " + file, e);
+        }
+        schema(env, records, SALES + "-1.0.json");
+        List<String> changes = new ArrayList<>(publish(published, books));
+        changes.add(outcome(published, problems.get(SALES), ORDERS,
+                "The night's sales by shop and item, from the orders Intake staged for the report.", books.path("outcome")));
+        return changes;
+    }
+
+    /** Copies a schema into the run's records, if they were made before there was one. */
+    static void schema(Path env, Path records, String name) {
+        Path schema = Path.of("schemas", name);
+        try {
             if (!Files.exists(records.resolve(schema))) {
                 Files.copy(env.resolve(schema), records.resolve(schema));
             }
         } catch (IOException e) {
-            throw new UncheckedIOException("can't read " + file, e);
+            throw new UncheckedIOException("can't copy " + schema, e);
         }
-        List<String> changes = new ArrayList<>(publish(published, books));
-        Problem problem = problems.get(SALES).over(published.current());
+    }
+
+    /**
+     * Publishes the outcome {@code spec} is for, with the recipe the planner makes for it and the aspects of
+     * {@code outcome}. Returns the change made.
+     */
+    static String outcome(FileCatalogue published, Problems.Spec spec, Address input, String description, JsonNode outcome) {
+        Problem problem = spec.over(published.current());
         if (!(Planner.plan(problem) instanceof PlanResult.Found found)) {
-            throw new IllegalStateException("the planner found no way to the sales by book");
+            throw new IllegalStateException("the planner found no way to the " + spec.name().replace('-', ' '));
         }
-        Address outcome = Address.of("outcome", SALES);
-        Recipe recipe = PlanRecipe.of(PlannedRecipes.next(outcome, published.current().catalogue()), ORDERS,
-                "The night's sales by shop and item, from the orders Intake staged for the report.", problem, found.plan());
+        Recipe recipe = PlanRecipe.of(PlannedRecipes.next(Address.of("outcome", spec.name()), published.current().catalogue()),
+                input, description, problem, found.plan());
         Map<String, JsonNode> aspects = PlannedRecipes.aspects(recipe, published.current().version());
         aspects.remove("visibility"); // there is no recipe it would replace, so nothing to try it beside
-        books.path("outcome").properties().forEach(p -> aspects.put(p.getKey(), p.getValue()));
-        changes.add(add(published, recipe.address(), aspects, "Made by the planner from " + recipe.plan() + "."));
-        return changes;
+        outcome.properties().forEach(p -> aspects.put(p.getKey(), p.getValue()));
+        return add(published, recipe.address(), aspects, "Made by the planner from " + recipe.plan() + ".");
     }
 
     /** Appends the {@code changes} of a file like {@code books.yaml}, leaving out entries that are there already. */

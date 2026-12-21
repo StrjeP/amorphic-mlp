@@ -28,3 +28,17 @@ problems:
     want:
       - pkg:schema/sales-by-book@1.0
     weigh: [passes, copies]
+
+  # Act 2, slice 5. What is held of the month's nights isn't written here: the app reads it from the delivery log, and
+  # adds it as `sales`.
+  popular-titles:
+    outcome: pkg:outcome/popular-titles
+    input: pkg:schema/kept-sales@1.0
+    description: How many copies of each book the agreed shops sold in a month.
+    have:
+      month: pkg:schema/month@1.0
+      books: pkg:schema/book-titles@1.0
+      shops: pkg:schema/agreed-shops@1.0
+    want:
+      - pkg:schema/popular-titles@1.0 is every-night, agreed-only
+    weigh: [passes, copies]

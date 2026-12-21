@@ -67,6 +67,7 @@ public final class Vat {
     private final OpenExpectations open;
     private final DeliveryLog log;
     private final DatasetStore store;
+    private final KeptSales kept;
     private final JsonNode file;
 
     Vat(FileCatalogue published, Outsiders outsiders, Orders orders, BookList list, OpenExpectations open, DeliveryLog log,
@@ -78,6 +79,7 @@ public final class Vat {
         this.open = open;
         this.log = log;
         this.store = store;
+        this.kept = new KeptSales(log);
         try {
             this.file = new ObjectMapper(new YAMLFactory()).readTree(Files.readString(env.resolve("accountant.yaml")));
         } catch (IOException e) {
@@ -143,7 +145,7 @@ public final class Vat {
      */
     List<String> send(LocalDate day) {
         YearMonth month = YearMonth.from(day).minusMonths(1);
-        Map<LocalDate, Delivery> nights = nights(month);
+        Map<LocalDate, Delivery> nights = kept.nights(month);
         if (entry(WORK).isEmpty() || nights.isEmpty()) {
             return List.of();
         }
@@ -153,7 +155,7 @@ public final class Vat {
         open.open(new Opening(promise, PROMISE.toString(), null, name(month) + "'s VAT figures", start(month),
                 Deliveries.ZONE.getId(), ours.aspects().get("expectation").body(), null), now);
         if (sent(month, PURCHASES).isEmpty()) {
-            List<String> missing = missing(month, nights);
+            List<String> missing = kept.missing(month);
             if (!missing.isEmpty()) {
                 return day.getDayOfMonth() > 1 ? List.of() : List.of(name(month) + "'s totals can't go to the accountant: "
                         + "the sales aren't added up for " + String.join(", ", missing));
@@ -195,19 +197,6 @@ public final class Vat {
     private Optional<Delivery> sent(YearMonth month, String what) {
         return log.deliveries().stream().filter(d -> d.location().equals(SENT)
                 && d.dataset().stored().equals(stored(month, what))).findFirst();
-    }
-
-    /** Each night's latest delivered sales by book in {@code month}. */
-    private Map<LocalDate, Delivery> nights(YearMonth month) {
-        Map<LocalDate, Delivery> out = new TreeMap<>();
-        log.deliveries().stream().filter(d -> d.location().equals(Books.LOCATION) && d.environment().equals(Delivery.LIVE)
-                && d.cycle().startsWith(month.toString())).forEach(d -> out.put(LocalDate.parse(d.cycle()), d));
-        return out;
-    }
-
-    private static List<String> missing(YearMonth month, Map<LocalDate, Delivery> nights) {
-        return month.atDay(1).datesUntil(month.plusMonths(1).atDay(1)).filter(d -> !nights.containsKey(d))
-                .map(LocalDate::toString).toList();
     }
 
     private Map<String, String> kinds(Instant now) {
@@ -418,7 +407,7 @@ public final class Vat {
         String taken = latest.get().parts().stream().flatMap(p -> p.steps().stream()).map(OpenExpectations.Step::says)
                 .filter(java.util.Objects::nonNull).findFirst().orElse(null);
         return new View(month.toString(), Promises.day(start(month)).toString(), due(month).toString(),
-                latest.get().state().name().toLowerCase(Locale.ROOT), sent.isPresent() ? List.of() : missing(month, nights(month)),
+                latest.get().state().name().toLowerCase(Locale.ROOT), sent.isPresent() ? List.of() : kept.missing(month),
                 sent.map(d -> Promises.day(d.at()).toString()).orElse(null), taken, back,
                 figures.map(d -> d.dataset().id().toString()).orElse(null), OURS, accountant(), lines);
     }

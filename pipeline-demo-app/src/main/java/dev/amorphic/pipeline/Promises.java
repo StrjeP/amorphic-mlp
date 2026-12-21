@@ -59,6 +59,7 @@ public final class Promises {
     private final BookList list;
     private final Orders orders;
     private final Vat vat;
+    private final Popularity popularity;
     private final Books books;
     private final Deliveries deliveries;
     private final DeliveryLog log;
@@ -68,10 +69,12 @@ public final class Promises {
     private final JsonLines<Morning> mornings;
     private String failure;
 
-    Promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat, OpenExpectations open,
-            Books books, Deliveries deliveries, DeliveryLog log, DatasetStore store, Path env, Path records) {
+    Promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat,
+            Popularity popularity, OpenExpectations open, Books books, Deliveries deliveries, DeliveryLog log,
+            DatasetStore store, Path env, Path records) {
         this.orders = orders;
         this.vat = vat;
+        this.popularity = popularity;
         this.open = open;
         this.published = published;
         this.outsiders = outsiders;
@@ -211,6 +214,7 @@ public final class Promises {
         }
         orders.send(now);
         List<String> noticed = new ArrayList<>(vat.send(day));
+        noticed.addAll(popularity.send(day));
         outsiders.morning(day);
         List<String> came = new ArrayList<>();
         for (BookList.AskedOf a : BookList.weekly(published)) {
@@ -224,14 +228,19 @@ public final class Promises {
                 noticed.add(s.opening().what() + ", is in danger: " + e.why());
                 continue;
             }
+            if (s.opening().of() == null) {
+                noticed.add(s.opening().what() + ", for " + DAY.format(cycle(s.opening())) + ": not done, so we are late");
+                continue;
+            }
             boolean refused = open.events().stream().anyMatch(x -> x.expectation().equals(e.expectation())
                     && x.happened().equals(OpenExpectations.ARRIVED));
             noticed.add(s.opening().what() + (e.step() != null ? ": no word that it is " + e.step() + ", so "
                     : " for " + DAY.format(cycle(s.opening())) + (refused ? ": not enough that we can use has come, so "
-                            : " hasn't come, so ")) + (s.opening().of() == null ? "we" : s.opening().of())
-                    + (s.opening().of() == null ? " are late with it" : e.happened().equals(OpenExpectations.CHASED) ? " has been chased" : " has been given up on"));
+                            : " hasn't come, so ")) + s.opening().of()
+                    + (e.happened().equals(OpenExpectations.CHASED) ? " has been chased" : " has been given up on"));
         }
         chase(now);
+        popularity.tell(now);
         mornings.add(new Morning(day.toString(), came, noticed));
     }
 
@@ -367,6 +376,20 @@ public final class Promises {
 
     public synchronized Vat.View vat() {
         return vat.view(last().map(Promises::lookedAt).orElse(null));
+    }
+
+    /** The popular books, as they were last sent. */
+    public synchronized Popularity.View popularity() {
+        return popularity.view(last().map(Promises::lookedAt).orElse(null));
+    }
+
+    /** Agrees, as {@code by}, that the site may have the popular books, and sends the latest month there is, if one is over. */
+    public synchronized Popularity.View agreeToPopularity(String by) {
+        LocalDate day = last().orElseThrow(() -> new IllegalArgumentException(
+                "there are no sales by book to start from yet: start the books, and run a night"));
+        popularity.agree(by, day);
+        popularity.send(day);
+        return popularity();
     }
 
     public BookList.View bookList(String day) {

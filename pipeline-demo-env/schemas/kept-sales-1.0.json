@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/kept-sales@1.0",
+  "title": "A month's nights of sales by book, as they were kept, by reference; the books' titles; and the shops to count",
+  "type": "object",
+  "required": ["month", "sales", "books", "shops"],
+  "properties": {
+    "month": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$" },
+    "sales": { "type": "array", "items": { "type": "string" }, "description": "each night's place in the store" },
+    "books": { "type": "string", "description": "where the books and their titles are in the store" },
+    "shops": { "type": "array", "items": { "type": "string" }, "description": "the shops that have agreed" }
+  }
+}
