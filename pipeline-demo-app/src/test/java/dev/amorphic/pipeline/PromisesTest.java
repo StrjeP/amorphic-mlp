@@ -83,7 +83,7 @@ class PromisesTest {
     @Order(2)
     void bothListsComeOnTheFirstMondayAndThePromiseIsKept() {
         books.start();
-        assertThat(promises.start()).hasSize(9);
+        assertThat(promises.start()).hasSize(13);
         assertThat(promises.failure()).isNull();
 
         Promises.Waited first = list("2027-02-01", null);

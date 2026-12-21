@@ -187,7 +187,8 @@ class OrdersTest {
         Path env = NightlyRunsTest.env();
         Orders again = new Orders(published, outsiders, shelves, list,
                 new dev.amorphic.approval.Approvals(decisions, Clock.systemUTC(), null), decisions, open, log, store, env);
-        return new Promises(published, outsiders, list, again, open, books, deliveries, log, store, env, records);
+        Vat vat = new Vat(published, outsiders, again, list, open, log, store, env);
+        return new Promises(published, outsiders, list, again, vat, open, books, deliveries, log, store, env, records);
     }
 
     @Test

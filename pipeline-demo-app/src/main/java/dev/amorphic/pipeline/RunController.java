@@ -131,6 +131,19 @@ class RunController {
         return promises.view(day);
     }
 
+    /** Has the mornings up to {@code until} with no night's work before them, once the shops' files have ended (slice 4). */
+    @PostMapping("/mornings")
+    Promises.View mornings(@RequestParam String until) {
+        published.check();
+        return promises.mornings(until);
+    }
+
+    /** The latest month's VAT figures: the totals we sent, and what the accountant made of them (slice 4). */
+    @GetMapping("/vat")
+    Vat.View vat() {
+        return promises.vat();
+    }
+
     /** The books as the suppliers' lists leave them on the morning of {@code day} (default: the latest). */
     @GetMapping("/book-list")
     BookList.View bookList(@RequestParam(required = false) String day) {

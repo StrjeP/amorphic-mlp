@@ -558,6 +558,42 @@ final class Orders {
         return o.copies() * file.path("ordering").path("missing-percent").asInt() / 100;
     }
 
+    /**
+     * What came of an order for one shop.
+     *
+     * @param invoiced how many of its copies we were charged for, by the wholesaler's word
+     * @param counted  how many we counted in
+     */
+    record Received(LocalDate on, String order, String item, String shop, String price, int invoiced, int counted) {}
+
+    /** Every box counted in, by shop, oldest first. An invoice is for a whole box, filled as the order is, line by line. */
+    List<Received> received() {
+        Map<String, Order> orders = made().stream().collect(Collectors.toMap(Order::id, o -> o));
+        Map<String, Map<String, Integer>> toCome = new TreeMap<>();
+        List<Received> out = new ArrayList<>();
+        for (Delivery d : log.deliveries()) {
+            if (!d.location().equals(GOODS_IN)) {
+                continue;
+            }
+            Table t = store.read(d.dataset().stored()).table();
+            Order o = orders.get(t.rows().get(0).get(t.column("order")));
+            Map<String, Integer> due = toCome.computeIfAbsent(o.id(), k -> new TreeMap<>(o.shops()));
+            Integer said = said(o, d.cycle());
+            int left = said == null ? 0 : said;
+            for (List<String> r : t.rows()) {
+                String shop = r.get(t.column("shop"));
+                int counted = Integer.parseInt(r.get(t.column("counted")));
+                int invoiced = said == null ? counted : Math.min(left, due.getOrDefault(shop, 0));
+                left -= invoiced;
+                due.merge(shop, -invoiced, Integer::sum);
+                if (invoiced > 0 || counted > 0) {
+                    out.add(new Received(Promises.day(d.at()), o.id(), o.item(), shop, o.price(), invoiced, counted));
+                }
+            }
+        }
+        return out;
+    }
+
     /** What the wholesaler said they sent in {@code box}, or null while they haven't. */
     private Integer said(Order o, String box) {
         return outsiders.from(o.of()).stream().filter(c -> c.name().equals(box + "-" + SENT + ".csv")).findFirst()

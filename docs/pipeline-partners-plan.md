@@ -1,6 +1,6 @@
 # Data Pipeline Demo, Act 2: Work You Don't Run
 
-**Status: slices 0 to 2 built, 21 December 2026.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
+**Status: slices 0 to 4 built, 21 December 2026.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
 
 The second act of *Reshaping the pipeline*. Act 1 (`docs/data-pipeline-demo-plan.md`) stays as it is, with its own tour. This act carries on with the same shops, the same app and the same report, and brings in people outside.
 
@@ -224,3 +224,13 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
   - The first 160 fill the order shop by shop, so four shops have theirs and York and Norwich wait. Those two were among the lowest.
   - There are ways out only where part of an order can come in time. An order that is late altogether is only said to be in danger.
   - Checked: act 1's tour prints exactly what it did before; a run started by slice 2 carries on, and running `books` again lets it buy elsewhere; the app killed just after the choice carries on and asks once.
+- **Slice 4, built 21 December 2026.** On the morning of 1 March February's totals go to the accountant: what each shop took, by kind of thing, and what we counted in for it. The accountant says they have them on the 2nd and sends the VAT back on Friday the 5th. One shop's purchases are £191.60 where we sent £186.81, the one copy invoiced and never counted. It goes back with that line, and comes back right on Tuesday the 9th. `./pipeline-demo vat` shows the figures with both names on them: the totals ours, the VAT the accountant's. Two shops are owed money.
+  - **We check what it was worked from, never the VAT.** Each line's totals must be the ones we sent, its own sum must add up, and every shop must be there once. Nothing in the app knows a VAT rate.
+  - **What we sent is kept as it was sent,** and is what the answer is held to, whatever is counted later.
+  - **What only the accountant knows** is on its desk: what carries VAT, and the VAT each shop paid elsewhere, such as on fittings. We never see that second list, only what comes of it. It is why two shops are owed money, since the books we buy for them carry no VAT.
+  - **Putting the purchases right changes no shop's VAT,** for the same reason. It still goes back: a figure worked from the wrong total can't be stood behind, and the return states the purchases too.
+  - **Both sides of the purchases go out,** invoiced and counted. The accountant first works from the wrong column. Where nothing was short, or nothing was bought, the figures come back right the first time.
+  - **Half a month is never sent.** If a night's sales aren't added up, the 1st says which, and the totals go once it has been run.
+  - **Mornings without nights.** The shops' files end on 28 February, so `./pipeline-demo mornings <day>` lets the post go on without them. It refuses while there is a night still to run. The suppliers' lists now go on to 15 March.
+  - The figures are promised for 31 March, a week before returns are due on 7 April. If the accountant goes quiet after saying they have the totals, we chase only on the 31st: their own "done by Friday" is kept as their word, and isn't followed up.
+  - Checked: act 1's tour prints exactly what it did before; a run started on slice 3 carries on, after `books` once more; the app killed after the totals went out sends them once.
