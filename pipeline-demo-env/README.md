@@ -1267,3 +1267,41 @@ A new date is a change to the promise itself, so follow that run to the night of
 still shows what was promised that day. Choose neither, and the promise is broken at the end of Friday.
 
 A run started before this slice needs `./demo books` once more before it can buy elsewhere.
+
+## Act 2, slice 4: worked out by somebody else
+
+February's VAT needs an accountant. We have the totals. They know what carries VAT, and what each shop paid elsewhere.
+
+```bash
+./demo nights 2027-02-12 2027-02-28
+./demo vat
+./demo mornings 2027-03-05
+./demo mornings 2027-03-09
+./demo vat
+```
+
+The totals go out on 1 March, the first morning after the month. The shops' files end there, so `mornings` lets the days
+go on without a night's run. On Friday 5 March the figures come back, and go straight back again:
+
+```text
+  Friday 5 March, 06:00: in the post, February's VAT, worked out: sent back, since for leeds, the purchases
+    are £191.60 where we sent £186.81.
+```
+
+The accountant had used the wholesaler's invoice, and one copy on it was never in the box. On Tuesday the 9th it is right:
+
+```text
+  shop     sales      purchases  VAT on sales  VAT on costs  to pay
+  bristol  113539.82  191.60     441.17        187.60        253.57
+  cardiff  115077.85  191.60     479.13        305.25        173.88
+  glasgow  111644.78  191.60     456.21        544.80        owed 88.59
+  leeds    114348.57  186.81     477.42        212.40        265.02
+  norwich  114797.62  239.60     484.88        96.15         388.73
+  york     109147.29  239.60     473.13        618.00        owed 144.87
+```
+
+Two names stand behind it: ours for the sales and purchases, the accountant's for the VAT. We never work the VAT out,
+not even to compare. We check that it was worked from what we sent, and that its sums add up. (York and Norwich paid more
+for their books here because theirs were bought elsewhere.)
+
+A person sends each shop's return. The demo sends and pays nothing, and none of this is tax advice.

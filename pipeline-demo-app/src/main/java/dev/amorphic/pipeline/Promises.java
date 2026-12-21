@@ -49,6 +49,8 @@ public final class Promises {
     static final LocalTime LOOKED = LocalTime.of(6, 0);
     /** Asked for this many days ahead, so that what is wanted next can be seen. */
     private static final int AHEAD = 6;
+    /** Mornings go on for at most this many days after the last night. */
+    private static final int MOST_WITHOUT = 40;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK);
     private static final Pattern LIST = Pattern.compile("(\\d{4}-\\d{2}-\\d{2})(-\\d+)?\\.csv");
 
@@ -56,6 +58,7 @@ public final class Promises {
     private final Outsiders outsiders;
     private final BookList list;
     private final Orders orders;
+    private final Vat vat;
     private final Books books;
     private final Deliveries deliveries;
     private final DeliveryLog log;
@@ -65,9 +68,10 @@ public final class Promises {
     private final JsonLines<Morning> mornings;
     private String failure;
 
-    Promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, OpenExpectations open,
+    Promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat, OpenExpectations open,
             Books books, Deliveries deliveries, DeliveryLog log, DatasetStore store, Path env, Path records) {
         this.orders = orders;
+        this.vat = vat;
         this.open = open;
         this.published = published;
         this.outsiders = outsiders;
@@ -122,13 +126,14 @@ public final class Promises {
         return day.atTime(LOOKED).atZone(Deliveries.ZONE).toInstant();
     }
 
-    /** Publishes what is asked of the suppliers and the wholesaler, and has the mornings there have been. */
+    /** Publishes what is asked of the suppliers, the wholesalers and the accountant, and has the mornings there have been. */
     public synchronized List<String> start() {
         List<String> changes;
         try {
             changes = new ArrayList<>(Books.publish(published, new ObjectMapper(new YAMLFactory())
                     .readTree(Files.readString(env.resolve("suppliers.yaml")))));
             changes.addAll(orders.publish());
+            changes.addAll(vat.publish());
         } catch (IOException e) {
             throw new UncheckedIOException("can't read suppliers.yaml", e);
         }
@@ -146,9 +151,42 @@ public final class Promises {
         if (first.isEmpty() || BookList.weekly(published).isEmpty()) {
             return;
         }
-        LocalDate next = last().map(d -> d.plusDays(1)).orElse(first.get());
+        haveMornings(last().map(d -> d.plusDays(1)).orElse(first.get()), LocalDate.parse(night).plusDays(1));
+    }
+
+    /**
+     * Has every morning up to {@code until}, though no night is run before them: what others owe us still comes, or
+     * doesn't. Only once the shops' files have ended: a night they have files for is to be run.
+     */
+    public synchronized View mornings(String until) {
+        LocalDate last = last().orElseThrow(() -> new IllegalArgumentException(
+                "there has been no morning yet: start the books, and run a night"));
+        LocalDate day;
         try {
-            for (LocalDate day = next; !day.isAfter(LocalDate.parse(night).plusDays(1)); day = day.plusDays(1)) {
+            day = LocalDate.parse(until);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("'" + until + "' isn't a day: give a date, such as 2027-03-05");
+        }
+        LocalDate night = books.nights().stream().map(n -> LocalDate.parse(n.night())).max(LocalDate::compareTo).orElseThrow();
+        if (day.isAfter(night.plusDays(MOST_WITHOUT))) {
+            throw new IllegalArgumentException("that is more than " + MOST_WITHOUT + " days after the last night, " + night);
+        }
+        for (LocalDate d = last; d.isBefore(day); d = d.plusDays(1)) {
+            if (filesFor(d.toString())) {
+                throw new IllegalArgumentException("the shops have files for the night of " + d + ": run it first");
+            }
+        }
+        haveMornings(last.plusDays(1), day);
+        return view(null);
+    }
+
+    private boolean filesFor(String night) {
+        return Files.isDirectory(env.resolve("data").resolve("shops").resolve(night));
+    }
+
+    private void haveMornings(LocalDate from, LocalDate until) {
+        try {
+            for (LocalDate day = from; !day.isAfter(until); day = day.plusDays(1)) {
                 morning(day);
             }
             failure = null;
@@ -172,13 +210,14 @@ public final class Promises {
             ask(a, day);
         }
         orders.send(now);
+        List<String> noticed = new ArrayList<>(vat.send(day));
         outsiders.morning(day);
         List<String> came = new ArrayList<>();
         for (BookList.AskedOf a : BookList.weekly(published)) {
             came.addAll(open(a, now));
         }
         came.addAll(orders.takeIn(now));
-        List<String> noticed = new ArrayList<>();
+        came.addAll(vat.takeIn(now));
         for (OpenExpectations.Event e : open.look(now)) {
             Standing s = open.standing(e.expectation(), now).orElseThrow();
             if (e.happened().equals(OpenExpectations.IN_DANGER)) {
@@ -189,8 +228,8 @@ public final class Promises {
                     && x.happened().equals(OpenExpectations.ARRIVED));
             noticed.add(s.opening().what() + (e.step() != null ? ": no word that it is " + e.step() + ", so "
                     : " for " + DAY.format(cycle(s.opening())) + (refused ? ": not enough that we can use has come, so "
-                            : " hasn't come, so ")) + s.opening().of()
-                    + (e.happened().equals(OpenExpectations.CHASED) ? " has been chased" : " has been given up on"));
+                            : " hasn't come, so ")) + (s.opening().of() == null ? "we" : s.opening().of())
+                    + (s.opening().of() == null ? " are late with it" : e.happened().equals(OpenExpectations.CHASED) ? " has been chased" : " has been given up on"));
         }
         chase(now);
         mornings.add(new Morning(day.toString(), came, noticed));
@@ -279,6 +318,9 @@ public final class Promises {
         for (OpenExpectations.Event e : open.events()) {
             if (e.happened().equals(OpenExpectations.CHASED)) {
                 Standing s = open.standing(e.expectation(), now).orElseThrow();
+                if (s.opening().of() == null) {
+                    continue; // ours to do: there is nobody to chase
+                }
                 String what = s.opening().what();
                 boolean order = !e.expectation().contains("/list-from-");
                 outsiders.to(s.opening().of(), day(e.at()) + "-chase-" + e.expectation().replaceFirst(".*[?]id=", "")
@@ -323,6 +365,10 @@ public final class Promises {
         return orders.approve(id, by, last().orElse(null));
     }
 
+    public synchronized Vat.View vat() {
+        return vat.view(last().map(Promises::lookedAt).orElse(null));
+    }
+
     public BookList.View bookList(String day) {
         LocalDate asked = parse(day);
         return list.view(asked == null ? null : lookedAt(asked));
@@ -350,6 +396,9 @@ public final class Promises {
     private List<Ours> ours(Instant now) {
         String night = day(now).minusDays(1).toString();
         List<Ours> out = new ArrayList<>();
+        if (!filesFor(night)) {
+            return out; // no shop sent anything, so nothing was to be made
+        }
         Address report = deliveries.servingRecipe();
         out.add(ours("The daily sales report", report, report == null ? null : deliveries.expectation(report),
                 deliveries.location(), night, now));

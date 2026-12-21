@@ -44,6 +44,8 @@ public final class Outsiders {
                     supplier(desk, theirs, day);
                 } else if (Files.exists(desk.resolve("answers.csv"))) {
                     Wholesaler.morning(desk, theirs, day);
+                } else if (Files.exists(desk.resolve("rates.csv"))) {
+                    Accountant.morning(desk, theirs, day);
                 }
             }
         }

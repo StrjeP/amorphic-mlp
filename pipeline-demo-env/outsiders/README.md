@@ -9,4 +9,8 @@ or some days after it is chased.
 
 The two wholesalers answer whatever they are asked: each confirms on the next working day, says it is sent some days later,
 and the books come some days after that (`pace.csv`). `answers.csv` names the orders that go otherwise: how many copies are
-missing from the box, how many can come at first, and how many days after confirming the rest can be here. Every name here is made up.
+missing from the box, how many can come at first, and how many days after confirming the rest can be here.
+
+The accountant has what we aren't told: `rates.csv`, how much VAT each kind of thing carries, and `other-costs.csv`, the
+VAT each shop paid on what it bought elsewhere. `pace.csv` says how many working days it takes, and how many to put right
+what is sent back. At first it works from what was invoiced, and once told, from what was counted. Every name here is made up.

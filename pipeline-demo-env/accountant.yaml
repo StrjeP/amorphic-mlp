@@ -1,0 +1,33 @@
+# What is asked of the accountant once the books are started (act 2, slice 4).
+#
+# A month's VAT return is due a month and seven days after the month ends, and the figures are promised a week before
+# that: for February, by Wednesday 31 March. We send the month's sales and purchases on the first morning after it. The
+# accountant should tell us they have them by 18:00 on the 3rd.
+#
+# We can't check the VAT: that is the accountant's to know. We check what it was worked from.
+changes:
+  - entry: pkg:outcome/vat-figures@1.0
+    about: { description: "The month's VAT figures, a line for each shop" }
+    expectation:
+      deadline: { chase: PT12H, give-up: PT18H }
+      happy: [deliver]
+      unhappy: [tell-owners, hand-to-person]
+
+  - entry: pkg:location/to-the-accountant
+    about: { description: "The month's sales and purchases, as they were sent. What comes back is checked against these.", owner: stock, environments: [live] }
+  - entry: pkg:location/vat-figures
+    about: { description: "Each shop's VAT for the month: the totals are ours, the VAT the accountant's.", owner: stock, environments: [live] }
+  - entry: pkg:outcome/vat-worked-out@1.0
+    about: { description: "The VAT, worked out" }
+    asked: { of: the accountant, for: pkg:outcome/vat-figures@1.0 }
+    delivers: { location: pkg:location/vat-figures }
+    expectation:
+      quality: [complete, as-sent, adds-up]
+      milestones:
+        - { name: taken, before: P27DT6H }
+      deadline: { chase: PT12H, give-up: PT18H }
+      happy: [deliver]
+      unhappy: [tell-owners, hand-to-person]
+
+promised:
+  days-before-due: 7
