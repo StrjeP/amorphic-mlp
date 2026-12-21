@@ -1,0 +1,130 @@
+# Work You Don't Run: Act 2 of the Data Pipeline Demo
+
+**TL;DR**
+
+- **Most promises rest on somebody else.** A supplier sends a file, a wholesaler delivers, an accountant returns a figure. You cannot see inside their work or run it again, and you have still made the promise.
+- **Each promise is kept on record as an open expectation:** what was asked of whom, by when, and what has been heard since. It can last for weeks, across every nightly run and restart.
+- **Trouble shows while there is still time to act.** The dates are worked back from the promise, so on Monday you know that Friday cannot be kept.
+- **Being told is not the same as knowing.** The wholesaler said 160 copies, and we counted 159. Both are recorded, and only the count can keep the promise.
+- **What an expert returns can be checked without being the expert.** The accountant's VAT went back once, because it was worked from a figure that we had not sent.
+- **A new request does not need a new pipeline.** A monthly report was made in one step, from data that was already kept.
+
+In [act 1](reshaping-the-pipeline.md) every step of the pipeline was ours. It ran in our app, that night, and it reported what it did. Much of the work a business depends on is nothing like that, and act 2 is about the rest of it.
+
+To see it, run `./pipeline-demo tour promises` from the top of the repository (Java 21, curl, jq, python3 and [uv](https://docs.astral.sh/uv/)). The [step-by-step guide](../promises-guide.md) walks the same story by hand, with every output captured from a fresh clone. The shops, the books and the people outside are invented, and the days are simulated. Everyone outside is played by a program of its own, which sees only what is posted to it, so our app can know nothing beyond what it is sent.
+
+## You have just taken charge
+
+You run a service for six shops, and the shops now sell books. Two publishers send lists of new and withdrawn titles, when it suits them. A wholesaler takes a week to deliver. An accountant works out the VAT.
+
+You want four things: to know what has been promised and who has it, to hear that a promise is in danger while something can still be done, to believe what you are told only as far as it has been checked, and to answer a new request from data you already have.
+
+## An outcome, and what done properly means
+
+Two words carry the act. An **outcome** is what you want to be true: there are enough copies of a popular book in every shop. An **expectation** says what done properly means, by when, and what to do otherwise. Both hold whoever does the work. What changes is how closely the work can be followed:
+
+| Who does the work | What we can see |
+|---|---|
+| Our own steps | Every step and every check |
+| The wholesaler | Confirmed, sent, delivered: what they choose to tell us, and then our own count |
+| The accountant | Taken, then returned, with nothing in between |
+| The publishers | That a file came |
+
+In act 1 an expectation lasted for one night. Here it stays open for days or weeks. Each one is a record of what was asked, when, and every message since, and where it stands is read back from that record.
+
+## An order that outlives the night
+
+By the first Friday in February *The Long Letter* is running low in four shops. The governor proposes buying 240 copies. It spends money and it makes the shops a promise, so a person approves it.
+
+Only one date is promised to the shops, which is Friday the 12th. The others are worked back from it: counted in by Friday, so sent by Wednesday, so confirmed by Monday. Silence on Monday is then something the system can notice.
+
+Each night's run is over in seconds, and this will take a week. The tour kills the app and starts it again. The order is still being followed, and the wholesaler has been asked only once, because the order was written down under a number of its own before it was sent.
+
+## In danger before it is late
+
+On Monday the wholesaler confirms 160 copies for Friday, and the other 80 two weeks from now. Nothing is late and nothing has failed. Friday can no longer be kept, though, and the system says so that morning, with two ways out:
+
+| Way out | What it costs |
+|---|---|
+| Give the shops a new date for the last 80 | Ten more days, and no more money |
+| Buy the 80 from another wholesaler | £96.00 more, and Friday stands |
+
+![One promise becomes two orders, before anything is late](images/promises/two-orders.svg)
+
+The system can lay out the choice, and it has no way of knowing which matters more to you. You choose, and the tour follows your answer.
+
+Either way, one promise becomes two orders. The outcome has not changed, since the shops still need the books. The expectation has been revised, and the record keeps what it was, why it changed and who agreed.
+
+## Noticing what did not happen
+
+On the same Monday, one publisher's list does not arrive. No step failed, because no step of ours makes that list. There is no error to find in any log.
+
+What notices is the expectation. On Tuesday morning it says which list is missing, from whom and since when, and the publisher is chased. The night's work goes on with last week's list, and what rests on that list says how old it is. The new one arrives on Thursday.
+
+## Told, and known
+
+Later that week the wholesaler says that 160 copies have been sent, and invoices for all 160. On Friday the box is opened, and 159 are counted.
+
+![Told, and known: only the count keeps the promise](images/promises/told-and-known.svg)
+
+It would be easy to let "sent" close the order, and many systems do. Here what an outsider says moves an expectation along and can never meet it. Only something we have checked can do that. One copy short is near enough by the rule we set, so the promise is kept, and the record holds both numbers. That turns out to matter.
+
+## Checking the work of an expert
+
+After February ends, the month's sales and purchases go to the accountant. What comes back is something we could not have made. Printed books carry no VAT, greetings cards do, and what each shop paid on its own costs comes off.
+
+We cannot check the accountant's judgement. We can check what it was worked from, and whether it adds up. For Leeds the purchases came back as £191.60, where we had sent £186.81. The accountant had used the wholesaler's invoice, and the copy that was never in the box was one of Leeds'. The figures go back with that single line, and return correct two working days later.
+
+They are published with two names behind them: ours for the totals, and the accountant's for the VAT. The demo never works out the VAT itself, not even to compare, and a person sends each return.
+
+I think this carries over to any work that is handed to an expert, whether that is a person, another company or a model. You may not be able to judge the answer, and you can still insist that it was worked from what you sent.
+
+## A new request, and no new pipeline
+
+A site that ranks books asks how many copies of each were sold in the month. The usual answer is another pipeline that reads a month of files again, cleans them and adds them up.
+
+Here the planner is told what is kept already. The sales by book for each night are there, because the shelves needed them, and the record shows that every night was checked. Its plan has one step and reads none of the shops' files. The report covers 46,511 copies of 360 books.
+
+This is also data leaving the building, so what may leave is part of what done properly means: the month, the book and the number of copies, and never a shop or a customer. A person agrees before anything goes, and it is checked again at the door. One shop has not agreed, so its sales are not in the count.
+
+## Asking about now
+
+The last capability is a question that nobody could have answered from any one screen. A publisher withdraws *A Second Orchard* three days after we ordered 240 copies of it. What does this touch?
+
+The system builds a graph of the present from its records: every promise, order, shelf and figure, and what each one rests on. The answer names six shops' shelves, one open order, the promise that order serves, and the month's figures. Only the order needs anything doing, and the governor proposes cancelling it while the wholesaler still can.
+
+The same graph answers a harder question: **if the wholesaler went away now, which promises would break?** It names the ones that are open today, and those that could not be made again.
+
+## What carries over, and what is new
+
+| | Act 1 | Act 2 |
+|---|---|---|
+| Who does the work | Our four teams | Us, and several people outside |
+| What is followed | One report, and how it is made | Every promise, and what each one waits for |
+| How long an expectation lasts | One night | Days or weeks |
+| What meets it | Our own steps' checks | Facts we have checked, kept apart from what we were told |
+| When it is in danger | Hold, or fall back | Chase, revise, split in two, or call it off |
+| A new request | A new version of the report | A new outcome, from data already kept |
+
+The governor plays the part it has in every demo. It proposes from the evidence, a person approves whatever spends money or changes a promise, and each decision is recorded with what it rested on.
+
+## What it does not show yet
+
+- **The people outside are played by a program,** and their files are simple. Real partners bring sign-in, message formats and far stranger replies.
+- **Silence is noticed only by the dates we set.** If the accountant went quiet after saying that they had our totals, we would not chase until the end of the month.
+- **Some of the graph is written by hand.** What each outcome is worked out from is listed in a file, where it could be read from the recipes.
+- **Not every order has a way out.** If nothing at all could come in time, the system would say so and offer no choice.
+- **Each promise is followed on its own.** Choosing between two promises when only one can be kept is a different problem.
+- **None of it is tax advice,** and nothing is filed or paid.
+
+## Where it leads
+
+A nightly pipeline that is entirely yours is the easy case, and it is where most monitoring stops: it watches steps, and work done elsewhere has no steps to watch. Following the promise covers both. The same record holds whether the work is done by our code, by a wholesaler, or by an agent that takes a week.
+
+It also gives a different first question for the morning. A dashboard can say that everything is running. This says what has been promised, who has it, and what has been checked.
+
+The plan is [docs/pipeline-partners-plan.md](../pipeline-partners-plan.md).
+
+## A note on LLM assistance
+
+These are my own ideas, realised through discussion and improvements suggested by Claude, who also wrote the first draft of this article. I find it a welcome way to accelerate things.
