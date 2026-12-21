@@ -55,6 +55,7 @@ public final class Promises {
     private final FileCatalogue published;
     private final Outsiders outsiders;
     private final BookList list;
+    private final Orders orders;
     private final Books books;
     private final Deliveries deliveries;
     private final DeliveryLog log;
@@ -64,8 +65,10 @@ public final class Promises {
     private final JsonLines<Morning> mornings;
     private String failure;
 
-    public Promises(FileCatalogue published, Outsiders outsiders, BookList list, Books books, Deliveries deliveries,
-            DeliveryLog log, DatasetStore store, Path env, Path records) {
+    Promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, OpenExpectations open,
+            Books books, Deliveries deliveries, DeliveryLog log, DatasetStore store, Path env, Path records) {
+        this.orders = orders;
+        this.open = open;
         this.published = published;
         this.outsiders = outsiders;
         this.list = list;
@@ -74,7 +77,6 @@ public final class Promises {
         this.log = log;
         this.store = store;
         this.env = env;
-        this.open = new OpenExpectations(records.resolve("open-expectations.jsonl"));
         this.mornings = new JsonLines<>(records.resolve("mornings.jsonl"), Morning.class);
     }
 
@@ -99,14 +101,16 @@ public final class Promises {
      * @param on     the day it is for
      * @param since  since when it has stood as it does
      * @param giveUp when it is given up
+     * @param found  what we found of what came, or null
+     * @param steps  what we should be told on the way, and what we have been
      */
     public record Waited(String what, String of, String on, String state, Instant since, Instant chase, Instant giveUp,
-            List<String> reasons, List<Waited> parts) {
+            List<String> reasons, String found, List<OpenExpectations.Step> steps, List<Waited> parts) {
 
         static Waited of(Standing s) {
             Opening o = s.opening();
             return new Waited(o.what(), o.of(), cycle(o).toString(), s.state().name().toLowerCase(Locale.ROOT), s.since(),
-                    o.chase(), o.giveUp(), s.reasons(), s.parts().stream().map(Waited::of).toList());
+                    o.chase(), o.giveUp(), s.reasons(), s.found(), s.steps(), s.parts().stream().map(Waited::of).toList());
         }
     }
 
@@ -114,12 +118,13 @@ public final class Promises {
         return day.atTime(LOOKED).atZone(Deliveries.ZONE).toInstant();
     }
 
-    /** Asks the suppliers for their lists, by publishing what is expected of them, and has the mornings there have been. */
+    /** Publishes what is asked of the suppliers and the wholesaler, and has the mornings there have been. */
     public synchronized List<String> start() {
         List<String> changes;
         try {
-            changes = Books.publish(published, new ObjectMapper(new YAMLFactory())
-                    .readTree(Files.readString(env.resolve("suppliers.yaml"))));
+            changes = new ArrayList<>(Books.publish(published, new ObjectMapper(new YAMLFactory())
+                    .readTree(Files.readString(env.resolve("suppliers.yaml")))));
+            changes.addAll(orders.publish());
         } catch (IOException e) {
             throw new UncheckedIOException("can't read suppliers.yaml", e);
         }
@@ -162,18 +167,21 @@ public final class Promises {
         for (BookList.AskedOf a : BookList.weekly(published)) {
             ask(a, day);
         }
+        orders.send(now);
         outsiders.morning(day);
         List<String> came = new ArrayList<>();
         for (BookList.AskedOf a : BookList.weekly(published)) {
             came.addAll(open(a, now));
         }
+        came.addAll(orders.takeIn(now));
         List<String> noticed = new ArrayList<>();
         for (OpenExpectations.Event e : open.look(now)) {
             Standing s = open.standing(e.expectation(), now).orElseThrow();
             boolean refused = open.events().stream().anyMatch(x -> x.expectation().equals(e.expectation())
                     && x.happened().equals(OpenExpectations.ARRIVED));
-            noticed.add(s.opening().what() + " for " + DAY.format(cycle(s.opening()))
-                    + (refused ? ": nothing we can use has come, so " : " hasn't come, so ") + s.opening().of()
+            noticed.add(s.opening().what() + (e.step() != null ? ": no word that it is " + e.step() + ", so "
+                    : " for " + DAY.format(cycle(s.opening())) + (refused ? ": nothing we can use has come, so "
+                            : " hasn't come, so ")) + s.opening().of()
                     + (e.happened().equals(OpenExpectations.CHASED) ? " has been chased" : " has been given up on"));
         }
         chase(now);
@@ -263,15 +271,22 @@ public final class Promises {
         for (OpenExpectations.Event e : open.events()) {
             if (e.happened().equals(OpenExpectations.CHASED)) {
                 Standing s = open.standing(e.expectation(), now).orElseThrow();
-                LocalDate cycle = cycle(s.opening());
-                outsiders.to(s.opening().of(), day(e.at()) + "-chase-" + cycle + ".txt", "Your list for " + DAY.format(cycle)
-                        + " hasn't come. We need it by " + s.opening().expects().deadline().giveUp()
+                String what = s.opening().what();
+                boolean order = s.opening().outcome().equals(Orders.OUTCOME.toString());
+                outsiders.to(s.opening().of(), day(e.at()) + "-chase-" + e.expectation().replaceFirst(".*[?]id=", "")
+                        + (e.step() == null ? "" : "-" + e.step()) + ".txt", (order ? what : "Your list for "
+                                + DAY.format(cycle(s.opening()))) + (e.step() == null ? " hasn't come."
+                                        : ": you haven't told us it is " + e.step() + ".") + " We need it by " + s.opening().expects().deadline().giveUp()
                                 .words(s.opening().giveUp(), Deliveries.ZONE) + ".\n");
             }
         }
     }
 
-    private static LocalDate day(Instant at) {
+    static String day(LocalDate day) {
+        return DAY.format(day);
+    }
+
+    static LocalDate day(Instant at) {
         return at.atZone(Deliveries.ZONE).toLocalDate();
     }
 
@@ -288,6 +303,16 @@ public final class Promises {
         Instant now = lookedAt(asked);
         return new View(asked.toString(), ours(now), open.all(now).stream().map(Waited::of).toList(),
                 mornings.all().stream().filter(m -> m.day().compareTo(asked.toString()) <= 0).toList(), failure);
+    }
+
+    /** What the governor proposes to buy, as of the latest morning. */
+    public synchronized List<Governance.Proposal> proposals() {
+        return orders.proposals(last().orElse(null));
+    }
+
+    /** Approves an order the governor proposes, on the latest morning. */
+    public synchronized Governance.Outcome approve(String id, String by) {
+        return orders.approve(id, by, last().orElse(null));
     }
 
     public BookList.View bookList(String day) {

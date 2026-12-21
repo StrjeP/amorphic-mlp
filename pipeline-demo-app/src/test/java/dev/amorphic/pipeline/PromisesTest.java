@@ -83,7 +83,7 @@ class PromisesTest {
     @Order(2)
     void bothListsComeOnTheFirstMondayAndThePromiseIsKept() {
         books.start();
-        assertThat(promises.start()).hasSize(5);
+        assertThat(promises.start()).hasSize(8);
         assertThat(promises.failure()).isNull();
 
         Promises.Waited first = list("2027-02-01", null);
@@ -159,7 +159,7 @@ class PromisesTest {
         Promises.Waited tern = list("2027-02-15", null).parts().stream().filter(p -> p.of().startsWith("Tern")).findFirst()
                 .orElseThrow();
         assertThat(tern.state()).isEqualTo("chasing");
-        assertThat(tern.reasons().get(0)).isEqualTo("what came was refused: row 1: BK-040 is Quillmark's");
+        assertThat(tern.reasons().get(0)).isEqualTo("what came doesn't meet it: row 1: BK-040 is Quillmark's");
         assertThat(posted("tern-and-thistle/to")).contains("2027-02-15-refused-2027-02-15.txt");
         assertThat(promises.bookList(null).books()).filteredOn(b -> b.item().equals("BK-040")).singleElement()
                 .satisfies(b -> assertThat(b.withdrawn()).isNull());

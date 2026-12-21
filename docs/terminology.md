@@ -118,6 +118,7 @@ The suggestion as it stood: **use** everywhere: serve, canary, shadow. "Champion
 | **Condition** | A named fact about a dataset (`deduplicated`, `anonymised`) | `:planner`, `Quality` |
 | **Want** | What a problem asks for, as clauses | `:planner` (`Problem`) |
 | **Expectation** | What an outcome is judged against: quality, deadlines, happy and unhappy actions, match runs | `:expectation` |
+| **Milestone** | What we should be told on the way to something, by a time worked back from the day it is for. Being told never meets an expectation | `:expectation` |
 | **Open expectation** | One case of an expectation, on record from when it is opened until it is met or given up | `:expectation` |
 | **Requirement** | "A new requirement on the outcome", a want added to it | Agent plan, prose only |
 | **Demand** | A specification with no instance, raised when nothing ensures a want | Agent plan, decision 12 |

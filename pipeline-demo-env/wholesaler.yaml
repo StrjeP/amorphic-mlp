@@ -1,0 +1,36 @@
+# What is asked of the wholesaler once the books are started (act 2, slice 2), and when we order.
+#
+# A promise to the shops is for a Friday. The order it rests on is worked back from that day: the wholesaler should have
+# confirmed it by Monday 18:00, and said it was sent by Wednesday 18:00. Those are only what they tell us. What keeps the
+# promise is the books, counted in here by Friday 18:00.
+changes:
+  - entry: pkg:outcome/shelves-stocked@1.0
+    about: { description: "Enough on the shelves" }
+    expectation:
+      deadline: { chase: PT12H, give-up: PT18H }
+      happy: [deliver]
+      unhappy: [tell-owners, hand-to-person]
+
+  - entry: pkg:location/goods-in
+    about: { description: "What we counted in of each purchase order, by shop. What is on the shelves is worked out from it.", owner: stock, environments: [live] }
+  - entry: pkg:outcome/purchase-order@1.0
+    about: { description: "Books bought from the wholesaler" }
+    asked: { of: the wholesaler, for: pkg:outcome/shelves-stocked@1.0 }
+    delivers: { location: pkg:location/goods-in }
+    expectation:
+      quality: [counted, near-enough]
+      milestones:
+        - { name: confirmed, before: P3DT6H }
+        - { name: sent, before: P1DT6H }
+      deadline: { chase: PT12H, give-up: PT18H }
+      happy: [deliver]
+      unhappy: [tell-owners, hand-to-person]
+
+# When we order, and how much. The governor proposes; a person approves, since it spends money.
+ordering:
+  low-in: 3             # a title is ordered once this many shops hold fewer than they want
+  each: 40              # copies for each shop that sells it: about two weeks' sales of the popular one
+  promised: friday      # the day the shops are promised it for,
+  at-least-days: 5      # and the fewest days that leaves the wholesaler
+  percent-off: 40       # what the wholesaler takes off the price on the cover
+  missing-percent: 2    # a delivery this much short is still near enough

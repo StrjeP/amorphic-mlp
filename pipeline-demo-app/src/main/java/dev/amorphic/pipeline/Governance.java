@@ -150,6 +150,15 @@ public final class Governance {
         }
     }
 
+    /** The approvals and the record they are kept in, for what else is decided in this demo (act 2's orders). */
+    Approvals approvals() {
+        return approvals;
+    }
+
+    Decisions log() {
+        return decisions;
+    }
+
     /** What the governor proposes now. */
     public synchronized List<Proposal> proposals() {
         published.check();

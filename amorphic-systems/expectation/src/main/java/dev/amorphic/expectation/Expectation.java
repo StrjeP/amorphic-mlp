@@ -25,14 +25,20 @@ import java.util.List;
  * long this recipe is held as the fallback once another replaces it, per cycle ({@link Fallback}); null if it says
  * nothing. {@code evals} is the gate a new version of one of its steps must pass on cases with known answers before it is
  * tried beside what serves ({@link EvalGate}); null if it has none. {@code live} is how long it is then tried for
- * ({@link Live}); null if it doesn't say.
+ * ({@link Live}); null if it doesn't say. {@code milestones} are what we should be told on the way, and by when
+ * ({@link Milestone}), first to last; empty when there is nothing to hear before it arrives.
  *
  * <p>Every real expectation has a time boundary, and the absence of an arrival is a state to act on: {@link #judge}
  * says where a cycle stands at a moment, whether or not anything has arrived. Only an outcome that isn't made in cycles,
  * and so has nothing to be late for, may leave the deadline out, and then only where {@code evals} says what is expected.
  */
 public record Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
-        Match match, Fallback fallback, EvalGate evals, Live live) {
+        Match match, Fallback fallback, EvalGate evals, Live live, List<Milestone> milestones) {
+
+    public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
+            Match match, Fallback fallback, EvalGate evals, Live live) {
+        this(quality, deadline, happy, unhappy, match, fallback, evals, live, List.of());
+    }
 
     public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
             Match match, Fallback fallback, EvalGate evals) {
@@ -53,6 +59,13 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         quality = quality == null ? List.of() : List.copyOf(quality);
         happy = happy == null ? List.of() : List.copyOf(happy);
         unhappy = unhappy == null ? List.of() : List.copyOf(unhappy);
+        milestones = milestones == null ? List.of() : List.copyOf(milestones);
+        for (int i = 1; i < milestones.size(); i++) {
+            if (milestones.get(i).before().compareTo(milestones.get(i - 1).before()) >= 0) {
+                throw new IllegalArgumentException("milestones come one after another: '" + milestones.get(i).name()
+                        + "' is not after '" + milestones.get(i - 1).name() + "'");
+            }
+        }
         if (deadline == null && evals == null) {
             throw new IllegalArgumentException("an expectation has a deadline: every real expectation has a time"
                     + " boundary");
@@ -151,6 +164,29 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
             java.time.Duration rest = length.minusDays(length.toDays());
             return length.toDays() == 0 ? length.toString()
                     : "P" + length.toDays() + "D" + (rest.isZero() ? "" : rest.toString().substring(1));
+        }
+    }
+
+    /**
+     * Something we should have been told by a moment before the day it is for, worked back from it: ordered for Friday, a
+     * thing is confirmed by Monday. Being told is no more than that. It moves an expectation along, and never meets it.
+     *
+     * @param before how long before the start
+     */
+    public record Milestone(String name, java.time.Duration before) {
+
+        public Milestone {
+            if (name == null || name.isBlank()) {
+                throw new IllegalArgumentException("a milestone has a name");
+            }
+            if (before.isNegative() || before.isZero()) {
+                throw new IllegalArgumentException("a milestone falls before the day it is for, not " + before + " before it");
+            }
+        }
+
+        /** When we should have been told by, for a cycle that starts at {@code start}. */
+        public Instant by(Instant start, ZoneId zone) {
+            return start.atZone(zone).minusDays(before.toDays()).minus(before.minusDays(before.toDays())).toInstant();
         }
     }
 
@@ -293,6 +329,8 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         if (live != null) {
             o.putObject("live").put("compared", live.compared());
         }
+        milestones.forEach(m -> o.withArray("milestones").addObject().put("name", m.name())
+                .put("before", new After(m.before()).toString()));
         return o;
     }
 
@@ -316,6 +354,9 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         Fallback fallback = n.has("fallback") ? Fallback.read(n.path("fallback")) : null;
         EvalGate evals = n.has("evals") ? EvalGate.read(n.path("evals")) : null;
         Live live = n.has("live") ? new Live(n.path("live").path("compared").asInt()) : null;
-        return new Expectation(quality, deadline, happy, unhappy, match, fallback, evals, live);
+        List<Milestone> milestones = new ArrayList<>();
+        n.path("milestones").forEach(m -> milestones.add(new Milestone(m.path("name").asText(),
+                java.time.Duration.parse(m.path("before").asText()))));
+        return new Expectation(quality, deadline, happy, unhappy, match, fallback, evals, live, milestones);
     }
 }

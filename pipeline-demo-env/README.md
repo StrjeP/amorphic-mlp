@@ -1206,3 +1206,32 @@ The night's report went out as usual, and Quillmark's books are as they were on 
 
 The suppliers are played by a program of their own (`pipeline-demo-outsiders`), which sees only what is posted to them,
 in `.run/records/post/`. What each will send, and when, is in `outsiders/`.
+
+## Act 2, slice 2: an order that outlives the night
+
+By the night of 5 February a popular book is running low in four shops, and the governor proposes buying more. It spends
+money, so a person decides:
+
+```bash
+./demo nights 2027-02-02 2027-02-05
+./demo propose
+./demo approve order-BK-017-1
+./demo nights 2027-02-06 2027-02-11
+./demo promises
+```
+
+The shops are promised it for Friday 12 February, and the other dates are worked back from that: confirmed by Monday, sent
+by Wednesday. On the Wednesday, `./demo promises 2027-02-10` shows what we have only been told:
+
+```text
+  Enough of The Long Letter in every shop, for Friday 12 February: waiting for the wholesaler
+    Order BK-017-1, 240 copies of The Long Letter: waiting, due Friday 12 February
+      told it is confirmed, Monday 8 February: 240 copies, here on Friday 12 February
+      told it is sent, Wednesday 10 February: 240 copies, and an invoice for £1149.60
+```
+
+On Friday the books come and we count them: 239, where the wholesaler said 240. The count is what keeps the promise, and
+what `./demo shelves` adds from that day on. Stop the app at any point on the way and start it again: the order is still
+followed, and the wholesaler is not asked twice.
+
+When to order, and how much, is in `wholesaler.yaml`.

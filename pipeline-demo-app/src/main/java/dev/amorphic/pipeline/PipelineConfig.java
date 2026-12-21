@@ -15,6 +15,7 @@ import dev.amorphic.catalogue.CatalogueLog;
 import dev.amorphic.composer.Composer;
 import dev.amorphic.composer.Recipes;
 import dev.amorphic.envelope.InstanceRef;
+import dev.amorphic.expectation.OpenExpectations;
 import dev.amorphic.pipeline.data.DatasetStore;
 import dev.amorphic.pipeline.steps.TeamSteps;
 import dev.amorphic.topology.TopologyLog;
@@ -196,12 +197,25 @@ class PipelineConfig {
         return new BookList(published, log, store);
     }
 
+    @Bean
+    OpenExpectations openExpectations(@Value("${pipeline.records}") Path records) {
+        return new OpenExpectations(records.resolve("open-expectations.jsonl"));
+    }
+
+    @Bean
+    Orders orders(FileCatalogue published, Outsiders outsiders, Shelves shelves, BookList list, Governance governance,
+            OpenExpectations open, DeliveryLog log, DatasetStore store, @Value("${pipeline.env}") Path env) {
+        return new Orders(published, outsiders, shelves, list, governance.approvals(), governance.log(), open, log, store,
+                env);
+    }
+
     /** What we have promised, and what we wait for from others: looked at each morning, once the night's work is over. */
     @Bean
-    Promises promises(FileCatalogue published, Outsiders outsiders, BookList list, Books books, Deliveries deliveries,
-            DeliveryLog log, DatasetStore store, NightlyRuns runs, @Value("${pipeline.env}") Path env,
+    Promises promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders,
+            OpenExpectations open, Books books, Deliveries deliveries, DeliveryLog log, DatasetStore store, NightlyRuns runs, @Value("${pipeline.env}") Path env,
             @Value("${pipeline.records}") Path records) {
-        Promises promises = new Promises(published, outsiders, list, books, deliveries, log, store, env, records);
+        Promises promises = new Promises(published, outsiders, list, orders, open, books, deliveries, log, store, env,
+                records);
         runs.then(report -> {
             books.afterNight(report);
             promises.afterNight(report.night());

@@ -64,14 +64,16 @@ class RunController {
     /** What the governor proposes now. */
     @GetMapping("/proposals")
     List<Governance.Proposal> proposals() {
-        return governance.proposals();
+        List<Governance.Proposal> all = new java.util.ArrayList<>(governance.proposals());
+        all.addAll(promises.proposals());
+        return all;
     }
 
     /** Approves a proposal, as {@code by}. */
     @PostMapping("/proposals/{id}/approve")
     ResponseEntity<?> approve(@org.springframework.web.bind.annotation.PathVariable String id,
             @RequestParam(defaultValue = "you") String by) {
-        Governance.Outcome o = governance.approve(id, by);
+        Governance.Outcome o = id.startsWith(Orders.KIND + "-") ? promises.approve(id, by) : governance.approve(id, by);
         return o.refused() == null ? ResponseEntity.ok(o.decisions())
                 : ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", o.refused()));
     }
@@ -108,12 +110,12 @@ class RunController {
         return runs.replay(night);
     }
 
-    /** What starting the books did: Stock's part, what is asked of the suppliers, and what stopped the mornings. */
+    /** What starting the books did: Stock's part, what is asked of the suppliers and the wholesaler, and what stopped the mornings. */
     record BooksStarted(Books.Started books, List<String> suppliers, String failure) {}
 
     /**
      * Starts the books (act 2): Stock's step and outcome are published, and nights already staged are added up; and the
-     * suppliers are asked for their weekly lists.
+     * suppliers are asked for their weekly lists, and the wholesaler can be ordered from.
      */
     @PostMapping("/books")
     BooksStarted startBooks() {
