@@ -1,5 +1,6 @@
 package dev.amorphic.approval;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -13,4 +14,20 @@ public interface Decisions {
 
     /** Every decision, oldest first. */
     List<Decision> all();
+
+    /** A log kept in memory only, for a demo run with no records and for tests. */
+    static Decisions inMemory() {
+        List<Decision> held = new ArrayList<>();
+        return new Decisions() {
+            @Override
+            public synchronized void add(Decision decision) {
+                held.add(decision);
+            }
+
+            @Override
+            public synchronized List<Decision> all() {
+                return List.copyOf(held);
+            }
+        };
+    }
 }

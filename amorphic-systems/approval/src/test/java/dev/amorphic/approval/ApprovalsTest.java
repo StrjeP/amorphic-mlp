@@ -102,9 +102,9 @@ class ApprovalsTest {
     @Test
     void aWithdrawnApprovalNoLongerCounts() {
         approvals.approve("menu-2.0", List.of(newMenu()), "Sam", "chef", null);
-        var withdrawn = approvals.withdraw("menu-2.0", List.of(newMenu()), "Sam", "chef", "The fish is off.");
+        var withdrawn = approvals.withdraw("menu-2.0", List.of(newMenu()), "Sam", "chef", "The fish is off.", null);
         assertThat(((Approvals.Answer.Waiting) withdrawn).left()).containsExactly("chef", "pastry");
-        assertThat(approvals.withdraw("menu-2.0", List.of(newMenu()), "Kim", "pastry", null))
+        assertThat(approvals.withdraw("menu-2.0", List.of(newMenu()), "Kim", "pastry", null, null))
                 .isEqualTo(new Approvals.Answer.Refused("pastry hasn't approved menu-2.0, so has nothing to withdraw"));
     }
 
@@ -112,7 +112,7 @@ class ApprovalsTest {
     void aStoppedWaitMakesTheApprovalsEarlier() {
         approvals.approve("menu-2.0", List.of(newMenu()), "Sam", "chef", null);
         approvals.approve("menu-2.0", List.of(newMenu()), "Kim", "pastry", null);
-        approvals.stopped(newMenu(), "Dinner service went badly.");
+        approvals.stopped(newMenu(), "Dinner service went badly.", List.of("two plates sent back"));
 
         var standing = approvals.standing(newMenu());
         assertThat(standing.given()).isEmpty();
@@ -129,11 +129,11 @@ class ApprovalsTest {
         approvals.approve("menu-2.0", List.of(newMenu()), "Sam", "chef", null);
         approvals.approve("menu-2.0", List.of(newMenu()), "Kim", "pastry", null);
 
-        approvals.made(notes(), "Sam", null, List.of(), null);
+        approvals.made(notes(), "Sam", null, null, List.of(), null);
         assertThat(approvals.standing(newMenu()).complete()).isTrue();
 
-        Decision made = approvals.made(newMenu(), Approvals.GOVERNOR, null, List.of("pkg:catalogue/kitchen change 4"),
-                null);
+        Decision made = approvals.made(newMenu(), Approvals.GOVERNOR, null, null,
+                List.of("pkg:catalogue/kitchen change 4"), null);
         assertThat(made.closes()).isTrue();
         assertThat(approvals.standing(newMenu()).given()).isEmpty();
         assertThat(approvals.standing(notes()).given()).isEmpty();
@@ -164,7 +164,7 @@ class ApprovalsTest {
 
     @Test
     void decisionsAreWrittenAsText() throws Exception {
-        approvals.made(flour(), "Lee", "Ordered.", List.of("10 kg of flour"),
+        approvals.made(flour(), "Lee", "Ordered.", null, List.of("10 kg of flour"),
                 JsonNodeFactory.instance.objectNode().put("kg", 10));
 
         assertThat(Files.readString(dir.resolve("decisions.jsonl"))).isEqualTo("{\"schema\":\"pkg:schema/decision@1.0\","
@@ -202,5 +202,32 @@ class ApprovalsTest {
 
         assertThat(other.approve("menu-2.0", List.of(newMenu()), "Kim", "pastry", null))
                 .isInstanceOf(Approvals.Answer.Complete.class);
+    }
+
+    @Test
+    void aChangeNobodyProposedThatClosesStartsItsSubjectAfresh() {
+        approvals.approve("menu-2.0", List.of(newMenu()), "Sam", "chef", null);
+        Decision back = approvals.byHand("Sam", "fall-back", MENU, "The old menu again.", List.of(), List.of(), null,
+                true);
+
+        assertThat(back.how()).isEqualTo("by-hand");
+        assertThat(approvals.standing(newMenu()).given()).isEmpty();
+    }
+
+    @Test
+    void aDecisionCanBeRecordedOnAnotherDay() {
+        Decision stopped = approvals.on("dinner").stopped(newMenu(), "Dinner went badly.", List.of("cold soup"));
+
+        assertThat(stopped.on()).isEqualTo("dinner");
+        assertThat(stopped.evidence()).containsExactly("cold soup");
+        assertThat(approvals.round(newMenu())).containsExactly(stopped);
+    }
+
+    @Test
+    void aLogInMemoryHoldsWhatIsAdded() {
+        var held = new Approvals(Decisions.inMemory(), CLOCK, null);
+        held.approve("order-flour", List.of(flour()), "Lee", null, null);
+
+        assertThat(held.standing(flour()).complete()).isTrue();
     }
 }
