@@ -234,7 +234,7 @@ class PipelineConfig {
     Promises promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat,
             Popularity popularity, OpenExpectations open, Books books, Deliveries deliveries, DeliveryLog log, DatasetStore store, NightlyRuns runs, @Value("${pipeline.env}") Path env,
             @Value("${pipeline.records}") Path records) {
-        Promises promises = new Promises(published, outsiders, list, orders, vat, popularity, open, books, deliveries, log, store, env,
+        Promises promises = new Promises(published, outsiders, list, orders, vat, popularity, open, books, runs, deliveries, log, store, env,
                 records);
         runs.then(report -> {
             books.afterNight(report);

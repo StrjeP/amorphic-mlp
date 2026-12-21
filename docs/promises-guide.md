@@ -242,7 +242,39 @@ wholesaler is not asked twice.
     wholesaler for more. See ./demo propose.
 ```
 
-It is Monday. Nothing is late, and nothing has failed, but Friday can't be kept and you know it today. `./demo propose`
+It is Monday. Nothing is late, and nothing has failed, but Friday can't be kept and you know it today:
+
+```bash
+./demo progress
+```
+
+```text
+How far each has got, on the morning of Monday 8 February
+                                                 new  started  running  complete  success   the promise
+Made here, last night:
+The daily sales report                           ●────●────────●────────●─────────●     kept
+Sales by book                                    ●────●────────●────────●─────────●     kept
+Resting on other people, or on a day to come:
+The book list is current                                                                on track, due Mon 8 Feb
+  Tern and Thistle's list                        ●────●─────────────────●─────────●     kept
+  Quillmark's list                               ●────●                                 on track
+Enough of The Long Letter in every shop                                                 IN DANGER, due Fri 12 Feb
+  Order BK-017-1, 240 copies of The Long Letter  ●────●────────●                        IN DANGER
+
+Left out: 1 that was over more than a week before.
+
+● a state we saw   ─ one passed that nobody told us of   ✗ failed
+Complete is their word, or the thing itself arriving. Success is our own check.
+One of them, day by day: ./demo progress <name>
+```
+
+Two things are followed here, each with states of its own. On the left is **the work**: new, started, running, complete,
+and then success or failed. On the right is **the promise**: on track, in danger, late, and then kept, broken or called
+off. They move apart, as they have here: the wholesaler is getting on with the order, and the promise it serves is in
+danger. How many states of the work we see depends on who does it. Our own steps show every one. A supplier's list shows
+nothing between being asked for and arriving.
+
+`./demo propose`
 shows both ways out with their evidence. Approving either closes the other. This guide buys the rest elsewhere:
 
 ```bash
@@ -326,6 +358,29 @@ Until the list comes, last week's is used. The last lines of the same page say s
 
 **Being told is not the same as knowing.** The wholesaler said 160, and invoiced 160. We counted 159. Both are kept, and
 only the count can keep a promise. One short is near enough, by a rule in `wholesaler.yaml`.
+
+The same command, given a name, tells the story of one order. Complete is the wholesaler's word, and success is our own
+check:
+
+```bash
+./demo progress BK-017-1
+```
+
+```text
+Day by day, each morning that something had changed
+Order BK-017-1, 160 copies of The Long Letter, for Friday 12 February: asked of the wholesaler
+              new  started  running  complete  success   the promise
+  Sat 6 Feb   ●────●                                 on track
+  Mon 8 Feb   ●────●────────●                        IN DANGER
+              the wholesaler can send 160 of the 240 by Friday 12 February, and the other 80
+              on Monday 22 February
+  Mon 8 Feb   ●────●────────●                        on track
+              now Order BK-017-1, 160 copies of The Long Letter: agreed by you
+  Wed 10 Feb  ●────●────────●────────●               on track
+              160 copies, and an invoice for £766.40
+  Fri 12 Feb  ●────●────────●────────●─────────●     kept
+              159 counted, where the wholesaler said 160
+```
 
 ## 5. Withdrawn while on order
 
@@ -441,6 +496,25 @@ The mornings up to Tuesday 9 March, with no night's files before them:
   Monday 8 March, 06:00: in the post, Tern and Thistle's list for Monday 8 March, Quillmark's list for Monday
     8 March.
   Tuesday 9 March, 06:00: in the post, February's VAT, worked out from the totals we sent.
+```
+
+The work failed on Friday, and the promise stayed on track, because there was time to do it again:
+
+```bash
+./demo progress VAT, worked out
+```
+
+```text
+Day by day, each morning that something had changed
+The VAT, worked out, for Wednesday 31 March: asked of the accountant
+              new  started  running  complete  success   the promise
+  Mon 1 Mar   ●────●                                 on track
+  Tue 2 Mar   ●────●────────●                        on track
+              they expect to be done on Friday 5 March
+  Fri 5 Mar   ●────●────────●────────●─────────✗     on track
+              leeds, the purchases are £191.60 where we sent £186.81
+  Tue 9 Mar   ●────●─────────────────●─────────●     kept (try 2)
+              worked from the totals we sent
 ```
 
 ```bash

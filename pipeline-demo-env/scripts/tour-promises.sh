@@ -70,6 +70,12 @@ ask() {
   sed -e '1{/^$/d;}' -e 's/^\(.\)/  \1/' <<<"$out"
 }
 
+# How far the work of one promise has got: its lines of the progress page, under the names of the states.
+far() {
+  "$DEMO" progress | tee -a "$LOG" | awk -v p="$1" '/^ +new +started/ {print "  " $0; next}
+    index($0, p) == 1 {on=1; print "  " $0; next} on && /^  / {print "  " $0; next} {on=0}'
+}
+
 # What is proposed now, by the start of its name, which must be there: the story expects it.
 proposed() {
   local p
@@ -163,7 +169,11 @@ pause
 # --- Panel 3 -------------------------------------------------------------------------------
 bold "3 · 160 of 240"
 days 2027-02-06 2027-02-07
-note "It is Monday. Nothing is late, and nothing has failed. But Friday can't be kept, and you know it today, with two ways out:"
+note "It is Monday. Nothing is late, and nothing has failed. Two things are followed, and they have come apart: the work is going on, and the promise is in danger:"
+echo
+far "Enough of The Long Letter"
+echo
+note "Friday can't be kept as things are, and you know it today, with two ways out:"
 jq -r '"1. A new date. " + (.why | sub("^.*?\\. This"; "This"))' <<<"$(proposed new-date-)" | while IFS= read -r l; do note "$l"; done
 elsewhere="$(proposed buy-elsewhere-)"
 jq -r '"2. Buy elsewhere. " + (.why | sub("^.*?\\. This"; "This")) + " (" + .evidence[1] + ")"' <<<"$elsewhere" | while IFS= read -r l; do note "$l"; done
@@ -198,6 +208,10 @@ note "One supplier sent no list on Monday. No step failed, because no step of ou
 "$DEMO" shelves | tee -a "$LOG" | grep '^Titles:' | while IFS= read -r l; do note "$l"; done
 days 2027-02-09 2027-02-11
 note "Look at the last line. The wholesaler said they had sent 160 copies, and invoiced us for 160. We counted 159. Being told is not the same as knowing, so both are kept, and only the count can keep a promise. One short is near enough, by a rule we set."
+echo
+para "Here is that order from the day it was asked for. Complete is their word. Success is our own check:"
+echo
+ask progress BK-017-1
 row 4 "a missing list, and a box one short" "noticed by us; nobody told us"
 pause
 
@@ -223,7 +237,11 @@ before="$(get /promises | jq '.mornings | length')"
 run mornings 2027-03-09
 post "$before"
 echo
-para "On Friday it came back worked from the wholesaler's invoice, which charged for 160 copies. We had counted 159 and sent the cost of those: the missing one was for Leeds. We can't check the accountant's judgement. We can check what it was worked from, so it went straight back with that one line, and came back right:"
+para "On Friday it came back worked from the wholesaler's invoice, which charged for 160 copies. We had counted 159 and sent the cost of those: the missing one was for Leeds. We can't check the accountant's judgement. We can check what it was worked from, so it went straight back with that one line. The work had failed, and the promise was still on track, because there was time to do it again:"
+echo
+ask progress VAT, worked out
+echo
+note "What came back right:"
 echo
 "$DEMO" vat | tee -a "$LOG" | sed -n '/^  shop /,/^$/p' | sed '/^$/d'
 echo

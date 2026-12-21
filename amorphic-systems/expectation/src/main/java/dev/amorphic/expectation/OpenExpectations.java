@@ -23,9 +23,12 @@ import java.util.Optional;
  * is asked next, not what was asked already. They change only by being revised ({@link #revise}), which records what they
  * were, why, and who agreed; and only while there is something still to come.
  *
- * <p>What we are told can put one in danger ({@link #told}): by their own word it can't be met. That is no change to where
- * it stands, since nothing has happened yet, but it is known while there is time to do something: give it a new date, or
- * split it, revising it to what they can do and opening another for the rest, which serves the same one.
+ * <p>What we are told can put one in danger ({@link #told}): by their own word it can't be met. Nothing is late yet, so
+ * there is time to do something: give it a new date, or split it, revising it to what they can do and opening another for
+ * the rest, which serves the same one.
+ *
+ * <p>Two things are said of each, and they move apart: where the expectation stands ({@link Expectation.State}: whether
+ * what was promised will be), and how far the work it waits for has got ({@link Work}).
  *
  * <p>Being told is kept apart from knowing. What somebody says of it ({@link #told}) moves it along its milestones, and is
  * shown as their word; only what arrives, and passes our own checks, meets it. Not being told by a milestone's time is
@@ -142,10 +145,11 @@ public final class OpenExpectations {
      * @param danger  why it can't be met, by what we have been told; null if nobody has said so
      * @param revised how it has been revised, oldest first
      * @param parts   those that serve it, which it is judged by; empty for one judged by what arrives
+     * @param work    how far the work has got
      */
     public record Standing(Opening opening, Expectation.State state, Instant since, Instant arrived, List<Action> actions,
             List<String> reasons, String found, List<Step> steps, String danger, List<Revision> revised,
-            List<Standing> parts) {
+            List<Standing> parts, Work work) {
 
         /** The milestone we should have been told of by {@code now}, and haven't: the last there is, or empty. */
         Optional<Step> overdue(Instant now) {
@@ -154,7 +158,8 @@ public final class OpenExpectations {
 
         /** Whether anything is still to come: it is neither met nor given up. */
         public boolean open() {
-            return state == Expectation.State.WAITING || state == Expectation.State.CHASING;
+            return state == Expectation.State.WAITING || state == Expectation.State.IN_DANGER
+                    || state == Expectation.State.CHASING;
         }
     }
 
@@ -305,7 +310,7 @@ public final class OpenExpectations {
         Optional<Event> off = events(o.expectation(), CALLED_OFF).stream().filter(e -> !e.at().isAfter(now)).findFirst();
         if (off.isPresent()) {
             return new Standing(o, Expectation.State.CALLED_OFF, off.get().at(), null, List.of(), List.of(off.get().why()), null,
-                    steps(o, now), null, revised(o.expectation(), now), List.of());
+                    steps(o, now), null, revised(o.expectation(), now), List.of(), work(o, now));
         }
         Expectation terms = o.expects();
         List<Event> came = events(o.expectation(), ARRIVED).stream().filter(e -> !e.at().isAfter(now)).toList();
@@ -332,26 +337,56 @@ public final class OpenExpectations {
             reasons.add("not " + s.name() + " by " + new Expectation.After(java.time.Duration.ofDays(1)).words(s.by(),
                     ZoneId.of(o.zone())) + "; the owners are told");
             return new Standing(o, Expectation.State.CHASING, s.by(), null, List.of(Action.TELL_OWNERS), reasons, null, steps,
-                    danger, revised, List.of());
+                    danger, revised, List.of(), work(o, now));
         }
         if (good != null && good.why() != null) {
             reasons.add(good.why());
         }
         reasons.addAll(v.reasons());
-        Instant since = switch (v.state()) {
+        Expectation.State state = v.state() == Expectation.State.WAITING && danger != null ? Expectation.State.IN_DANGER
+                : v.state();
+        Instant since = switch (state) {
+            case IN_DANGER -> lastWord(o.expectation(), now).orElseThrow().at();
             case WAITING -> events(o.expectation(), OPENED).get(0).at();
             case CHASING -> o.chase();
             case MET -> good.at();
             case BREACHED, CALLED_OFF -> o.giveUp(); // judged, it is never called off
         };
-        return new Standing(o, v.state(), since, good == null ? null : good.at(), v.actions(), reasons,
-                good == null ? null : good.why(), steps, danger, revised, List.of());
+        return new Standing(o, state, since, good == null ? null : good.at(), v.actions(), reasons,
+                good == null ? null : good.why(), steps, danger, revised, List.of(), work(o, now));
     }
 
     /** Why it can't be met, by the last word we had by {@code now}, unless it has been revised since. */
     private String danger(String expectation, Instant now) {
-        return since(expectation, TOLD).stream().filter(e -> !e.at().isAfter(now)).reduce((a, b) -> b).map(Event::doubt)
-                .orElse(null);
+        return lastWord(expectation, now).map(Event::doubt).orElse(null);
+    }
+
+    private Optional<Event> lastWord(String expectation, Instant now) {
+        return since(expectation, TOLD).stream().filter(e -> !e.at().isAfter(now)).reduce((a, b) -> b);
+    }
+
+    /**
+     * How far the work had got by {@code now}, from what had happened by then. One asked of somebody was asked as it was
+     * opened; one of our own is new until something serves it, or it is made. Told that it is done with a doubt, they have
+     * done only some of it.
+     */
+    private Work work(Opening o, Instant now) {
+        Expectation terms = o.expects();
+        Work w = null;
+        for (Event e : log.all().stream().filter(e -> e.expectation().equals(o.expectation()) && !e.at().isAfter(now))
+                .sorted(Comparator.comparing(Event::at)).toList()) {
+            if (w == null) {
+                w = Work.promised(e.at());
+                w = o.of() == null ? w : w.asked(e.at());
+            }
+            if (e.happened().equals(TOLD)) {
+                w = w.told(e.at(), e.why(), e.doubt() == null && terms.milestones().stream()
+                        .anyMatch(m -> m.name().equals(e.step()) && m.done()));
+            } else if (e.happened().equals(ARRIVED)) {
+                w = w.checked(e.at(), terms.failures(new Quality(e.facts())).isEmpty(), e.why());
+            }
+        }
+        return w;
     }
 
     private List<Revision> revised(String expectation, Instant now) {
@@ -408,7 +443,9 @@ public final class OpenExpectations {
                 state == Expectation.State.MET ? terms.happy() : state == Expectation.State.BREACHED ? terms.unhappy() : List.of(),
                 why.stream().map(p -> p.opening().what()).toList(), null, List.of(),
                 parts.stream().map(Standing::danger).filter(java.util.Objects::nonNull).findFirst().orElse(null),
-                revised(o.expectation(), now), parts);
+                revised(o.expectation(), now), parts, Work.together(work(o, now).at(Work.State.NEW).orElseThrow(),
+                        state == Expectation.State.CALLED_OFF ? parts.stream().map(Standing::work).toList() : parts.stream()
+                                .filter(p -> p.state() != Expectation.State.CALLED_OFF).map(Standing::work).toList()));
     }
 
     private static int badness(Expectation.State s) {
@@ -416,8 +453,9 @@ public final class OpenExpectations {
             case CALLED_OFF -> -1;
             case MET -> 0;
             case WAITING -> 1;
-            case CHASING -> 2;
-            case BREACHED -> 3;
+            case IN_DANGER -> 2;
+            case CHASING -> 3;
+            case BREACHED -> 4;
         };
     }
 

@@ -212,7 +212,8 @@ final class Present {
         ObjectNode n = g.node(id(s), "promise", s.opening().what() + ", for "
                 + Promises.day(Promises.day(s.opening().start())));
         n.put("open", s.open()).put("state", switch (s.state()) {
-            case WAITING -> s.danger() == null ? "waiting" : "in danger";
+            case WAITING -> "waiting";
+            case IN_DANGER -> "in danger";
             case CHASING -> "late";
             case MET -> "kept";
             case BREACHED -> "broken";
