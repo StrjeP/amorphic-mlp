@@ -446,6 +446,77 @@ cmd_month() {
   cmd_decisions --short
 }
 
+# Act 2 (docs/pipeline-partners-plan.md): the shops' files say what was sold, and Stock adds up sales by book.
+cmd_books() {
+  need jq
+  app_up || cmd_up
+  local out
+  out="$(curl -sS -X POST "$APP_URL/books")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  if jq -e '.already' <<<"$out" >/dev/null; then
+    say "Sales by book are already being added up"
+  else
+    say "Sales by book, a second outcome from the same orders"
+    echo "From February 2027 the shops' files say which book was sold. A new team, Stock, adds up each night's" \
+      "sales by shop and book." | fold -s -w 110
+    echo
+    echo "Published:"
+    jq -r '.changes[] | "  " + .' <<<"$out"
+    echo
+    jq -r '"The planner made the recipe: \(.steps | join(", then ")), in one pass."' <<<"$out"
+    echo "It starts from the orders Intake has already checked and staged for the sales report, so nothing is" \
+      "landed or checked twice. It runs once the report is out, and can't hold it up." | fold -s -w 110
+  fi
+  jq -r '.caughtUp | if length > 0 then "", "Nights already staged, added up now:",
+    (.[] | "  \(.night)  " + (if .failure then "stopped: \(.failure)" else "\(.sold) sold, \(.returned) brought back" end))
+    else empty end' <<<"$out"
+}
+
+# What is left on the shelves: counted, less what was sold since.
+cmd_shelves() {
+  need jq
+  local shop="" night="" a out
+  for a in "$@"; do
+    case "$a" in
+      20[0-9][0-9]-*) night="$a" ;;
+      *) shop="$a" ;;
+    esac
+  done
+  app_up || cmd_up
+  out="$(curl -sS "$APP_URL/shelves${night:+?night=$night}")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  if jq -e '.asOf == null' <<<"$out" >/dev/null; then
+    echo "The shelves were counted on $(jq -r .countedOn <<<"$out"), and no sales by book have been added up since."
+    echo "Start with ${DEMO_NAME:-./demo} books, then run a night: ${DEMO_NAME:-./demo} night 2027-02-01"
+    return
+  fi
+  if [[ -n "$shop" ]] && ! jq -e --arg s "$shop" 'any(.shops[]; .shop == $s)' <<<"$out" >/dev/null; then
+    die "no shop is called '$shop': there are $(jq -r '[.shops[].shop] | join(", ")' <<<"$out")"
+  fi
+  say "What is left on the shelves${shop:+ in $shop}, after the night of $(jq -r .asOf <<<"$out")"
+  echo "Counted on $(jq -r .countedOn <<<"$out"), less what was sold since, plus what was brought back."
+  jq -r 'if (.missing | length) > 0 then "Not known: what sold on \(.missing | join(", ")). Those nights haven'"'"'t been run, so there may be less than this." else empty end' <<<"$out" | fold -s -w 110
+  echo
+  if [[ -z "$shop" ]]; then
+    jq -r '(["shop", "titles", "counted", "sold", "brought back", "left", "running low"] | @tsv),
+      (.shops[] | [.shop, .items, .counted, .sold, .returned, .left, (if .low > 0 then .low else "-" end)] | @tsv)' <<<"$out" \
+      | column -t -s $'\t' | sed 's/^/  /'
+  else
+    echo "The ten that sold most:"
+    jq -r --arg s "$shop" '(["item", "title", "counted", "sold", "left", "wants at least"] | @tsv),
+      ([.shelves[] | select(.shop == $s)] | sort_by(-.sold, .item) | .[:10][]
+       | [.item, .title, .counted, .sold, .left, .keep] | @tsv)' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  fi
+  echo
+  jq -r --arg s "$shop" '[.low[] | select($s == "" or .shop == $s)] | if length == 0 then "Nothing is running low."
+    else "Running low:", (group_by(.item)[] | "  \(.[0].title) (\(.[0].item)), wanted: at least \(.[0].keep) in each shop. Left: "
+      + (map("\(.shop) \(if .left < 0 then "none, and \(-.left) more sold than were counted" else .left end)") | join(", "))) end' <<<"$out" | fold -s -w 110
+}
+
 # Reporting's refund fix: its step's new version, published, and the report's new version, on trial in shadow,
 # saying where it differs from the recipe serving.
 cmd_fix() {
@@ -673,6 +744,9 @@ Usage: ${DEMO_NAME:-./demo} <command>
                 nights, 2027-01-12 a night one shop's old till writes "yes" for a refund)
   replay <from> <to>  rebuild past nights' reports with the recipe serving, into shadow, each compared with live
   regressions   the rows that differed on purpose, signed off or corrected, with both figures
+  books         act 2: from February 2027 the shops' files say which book was sold; a new team adds up each night's
+                sales by book, from the orders already staged for the report (2027-02-01 to 28 are nights)
+  shelves [shop] [night]  what is left on the shelves, and what is running low
   decisions [--short]  every decision recorded, each with its evidence and changes; --short, one line each
   deliveries [--at <time>]  each night's deliveries, live and shadow, judged against their expectations at a
                 time (default now, or the latest delivery), and what the names show
@@ -705,6 +779,8 @@ case "$cmd" in
   month) cmd_month ;;
   fix)   cmd_fix ;;
   replay) cmd_replay "$@" ;;
+  books) cmd_books ;;
+  shelves) cmd_shelves "$@" ;;
   regressions) cmd_regressions ;;
   down)  cmd_down ;;
   help|-h|--help) usage ;;

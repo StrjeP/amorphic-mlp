@@ -57,6 +57,8 @@ public final class TeamSteps implements Router {
         handlers.put("reporting-sum-by-region@1.0", new SumByRegion(store, faultInPass, false));
         // The refund fix (slice 9) is listed after the version it fixes: only a recipe that asks for it exactly gets it.
         handlers.put("reporting-sum-by-region@1.1", new SumByRegion(store, faultInPass, true));
+        // Act 2: the Stock team's step. Nothing asks for it until the books are started.
+        handlers.put("stock-sum-by-book@1.0", new SumByBook(store));
         this.locals = handlers.entrySet().stream().map(e -> local(self, e.getKey(), e.getValue())).toList();
     }
 

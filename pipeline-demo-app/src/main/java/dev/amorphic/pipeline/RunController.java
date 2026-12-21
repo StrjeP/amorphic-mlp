@@ -32,10 +32,14 @@ class RunController {
     private final Governance governance;
     private final dev.amorphic.pipeline.steps.TeamSteps steps;
     private final Fixes fixes;
+    private final Books books;
+    private final Shelves shelves;
 
     RunController(NightlyRuns runs, Explanation explanation, Planning planning, Evidence evidence,
             Deliveries deliveries, FileCatalogue workshop, FileCatalogue published, Governance governance,
-            dev.amorphic.pipeline.steps.TeamSteps steps, Fixes fixes) {
+            dev.amorphic.pipeline.steps.TeamSteps steps, Fixes fixes, Books books, Shelves shelves) {
+        this.books = books;
+        this.shelves = shelves;
         this.fixes = fixes;
         this.published = published;
         this.governance = governance;
@@ -99,6 +103,25 @@ class RunController {
         workshop.check();
         published.check();
         return runs.replay(night);
+    }
+
+    /** Starts the books (act 2): Stock's step and outcome are published, and nights already staged are added up. */
+    @PostMapping("/books")
+    Books.Started startBooks() {
+        published.check();
+        return books.start();
+    }
+
+    /** Each night's sales by book, as they were run. */
+    @GetMapping("/books")
+    List<Books.Night> books() {
+        return books.nights();
+    }
+
+    /** What is left on the shelves after {@code night} (default: the latest night added up). */
+    @GetMapping("/shelves")
+    Shelves.View shelves(@RequestParam(required = false) String night) {
+        return shelves.view(night);
     }
 
     /** The regression cases: rows that differed on purpose, signed off or corrected (slice 9). */

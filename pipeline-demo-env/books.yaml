@@ -1,0 +1,33 @@
+# What the Stock team publishes when the books are started (act 2, docs/pipeline-partners-plan.md): the shops' files
+# now say which book was sold, so sales can be added up by book. `./demo books` appends these changes to the run's
+# copy of the catalogue, one after another. They are kept apart from catalogue.yaml so that act 1 runs as it always did.
+#
+# The outcome's recipe isn't here: the planner makes it from the steps' contracts, and `outcome` says what is added to
+# it. It isn't tried beside another first, since there is none that it would replace.
+changes:
+  - entry: pkg:schema/sales-by-book@1.0
+    content: { file: schemas/sales-by-book-1.0.json }
+
+  - entry: pkg:pipeline/stock-sum-by-book
+    about: { kind: capability, description: "Adds up the night's sales by shop and item: how many sold, how many came back, and what was taken." }
+    owner: { name: stock }
+  - entry: pkg:pipeline/stock-sum-by-book@1.0?lang=java
+    note: "An order counted twice would take a book off the shelf twice, so the orders must be deduplicated."
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/orders@1.0
+      requires: { orders: "pkg:schema/order-rows@1.0 is complete, deduplicated", night: pkg:schema/date@1.0 }
+      ensures: { sales: pkg:schema/sales-by-book@1.0 }
+    cost: { passes: 1, copies: 0 }
+    fusion: { over: orders, as: aggregate, cost: { passes: 1, copies: 0 } }
+
+  - entry: pkg:location/sales-by-book
+    about: { description: "Each night's sales by shop and item. What is left on the shelves is worked out from these.", owner: stock, environments: [live] }
+
+outcome:
+  delivers: { location: pkg:location/sales-by-book }
+  expectation:
+    quality: [complete, deduplicated]
+    deadline: { chase: "06:00", give-up: "07:00" }
+    happy: [deliver]
+    unhappy: [tell-owners, hold]

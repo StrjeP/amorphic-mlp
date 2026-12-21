@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/sales-by-book@1.0",
+  "title": "One night's sales by shop and item, by reference: how many were sold and brought back, and what was taken",
+  "type": "object",
+  "required": ["sales"],
+  "properties": {
+    "sales": { "type": "string", "description": "the dataset's place in the store" },
+    "items": { "type": "integer", "description": "how many different items sold" },
+    "sold": { "type": "integer" },
+    "returned": { "type": "integer" }
+  }
+}
