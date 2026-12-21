@@ -187,8 +187,11 @@ cmd_night() {
   case "${2:-}" in
     --shadow-late) late="&shadow-starts=07:15" ;;
     --fault-in-pass) late="&fault-in-pass=true" ;;
+    --without)
+      [[ -n "${3:-}" ]] || die "--without needs a shop, such as leeds"
+      late="&without=$3" ;;
     "") ;;
-    *) die "night takes --shadow-late or --fault-in-pass" ;;
+    *) die "night takes --shadow-late, --fault-in-pass or --without <shop>" ;;
   esac
   app_up || cmd_up
   local out before inventory mornings
@@ -500,6 +503,29 @@ cmd_books() {
     echo "What is waited for, and from whom: ${DEMO_NAME:-./demo} promises"
   fi
   [[ -z "$failure" ]] || die "the morning's post stopped: $failure"
+}
+# Asks every shop for its file each night: from then on a missing one is noticed, and holds the night (act 3).
+cmd_shops() {
+  need jq
+  app_up || cmd_up
+  local out
+  out="$(curl -sS -X POST "$APP_URL/shops")" || die "the app didn't answer"
+  if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
+    die "$(jq -r '.error' <<<"$out")"
+  fi
+  if jq -e '.already' <<<"$out" >/dev/null; then
+    say "The shops are already asked for a file each night"
+  else
+    say "Each shop now owes us a file every night"
+    echo "Until now nobody knew which files to expect: a night short of a shop passed every check. From the next night" \
+      "on, each file is a promise like any other, and a night with one missing is held: late, and never short." | fold -s -w 110 | sed 's/ *$//'
+    echo
+    echo "Published:"
+    jq -r '.changes[] | "  " + .' <<<"$out"
+  fi
+  echo
+  jq -r '"Asked, each night: \(.shops | join(", "))."' <<<"$out"
+  echo "To see one go missing: ${DEMO_NAME:-./demo} night 2027-02-28 --without leeds"
 }
 # What we have promised, and who each promise waits for.
 cmd_promises() {
@@ -993,6 +1019,8 @@ Usage: ${DEMO_NAME:-./demo} <command>
   approve cancel-<order>  cancels an order for a book its supplier has withdrawn, until it is sent
   touches <name>  what rests on a book, a person or a promise now, and what is proposed about it
   without <name>  which promises would break if it went away now (without the wholesaler)
+  shops         asks each shop for its file every night: a missing one is noticed and chased, and holds the night
+  night <night> --without <shop>  the same as night, with that shop's file not here yet (2027-02-28 --without leeds)
   promises [day]  what we have promised, what each promise waits for, and who has it
   progress [day]  how far each piece of work has got (new, started, running, complete, then success or failed),
                   beside whether the promise will be kept
@@ -1037,6 +1065,7 @@ case "$cmd" in
   fix)   cmd_fix ;;
   replay) cmd_replay "$@" ;;
   books) cmd_books ;;
+  shops) cmd_shops ;;
   shelves) cmd_shelves "$@" ;;
   promises) cmd_promises "$@" ;;
   progress) cmd_progress "$@" ;;

@@ -51,6 +51,8 @@ class OrdersTest {
     @Autowired
     Books books;
     @Autowired
+    Shops shops;
+    @Autowired
     Promises promises;
     @Autowired
     Orders orders;
@@ -198,7 +200,7 @@ class OrdersTest {
         Orders again = new Orders(published, outsiders, shelves, list,
                 new dev.amorphic.approval.Approvals(decisions, Clock.systemUTC(), null), decisions, open, log, store, env);
         Vat vat = new Vat(published, outsiders, again, list, open, log, store, env);
-        return new Promises(published, outsiders, list, again, vat, popularity, open, books, runs, deliveries, log, store, env, records);
+        return new Promises(published, outsiders, list, again, vat, popularity, open, books, shops, runs, deliveries, log, store, env, records);
     }
 
     @Test

@@ -57,6 +57,8 @@ public final class NightlyRuns {
     private Governance governance;
     private FallbackGate gate;
     private java.util.function.Consumer<RunRecord> after = r -> { };
+    private java.util.function.Consumer<String> before = night -> { };
+    private Function<String, Instant> filesIn = night -> null;
 
     /** @param records where each run is appended as a JSON line, or null to keep them in memory only */
     public NightlyRuns(Composer composer, Supplier<CatalogueCopy> catalogue, Path records, Clock clock) {
@@ -93,6 +95,24 @@ public final class NightlyRuns {
     public NightlyRuns then(java.util.function.Consumer<RunRecord> after) {
         this.after = after;
         return this;
+    }
+
+    /**
+     * Calls {@code before} with each night before it is run (act 3: that is when its files are owed), and takes its run
+     * to start once {@code filesIn}, when the last of them came, if that is later than it would have; null if none was.
+     * Returns this.
+     */
+    public NightlyRuns waitingFor(java.util.function.Consumer<String> before, Function<String, Instant> filesIn) {
+        this.before = before;
+        this.filesIn = filesIn;
+        return this;
+    }
+
+    /** When night {@code night}'s run starts: at its time the morning after, or once its last file came. */
+    Instant starts(String night, java.time.LocalTime starts) {
+        Instant due = Deliveries.runStarts(night, starts);
+        Instant in = filesIn.apply(night);
+        return in == null || in.isBefore(due) ? due : in;
     }
 
     /** Delivers each night's reports through {@code deliveries} (slice 6). Returns this. */
@@ -184,6 +204,7 @@ public final class NightlyRuns {
      * (null: with the published one's, at 02:00): a late night, forced.
      */
     public RunRecord run(String night, java.time.LocalTime shadowStarts) {
+        before.accept(night);
         RunRecord run = run(night, composer, OUTCOME, null, true, shadowStarts);
         if (governance != null) {
             governance.afterNight(night);
@@ -218,7 +239,7 @@ public final class NightlyRuns {
         CatalogueCopy copy = catalogue.get();
         boolean delivering = deliver && deliveries != null;
         RunRecord served = record(night, run, at, copy, delivering ? Delivery.LIVE : null,
-                delivering ? Deliveries.runStarts(night, null) : null);
+                delivering ? starts(night, null) : null);
         record(served);
         if (!deliver) {
             return served;
@@ -236,7 +257,7 @@ public final class NightlyRuns {
             return served;
         }
         RunRecord shadow = record(night, beside.run(), at, copy, delivering ? Delivery.SHADOW : null,
-                delivering ? Deliveries.runStarts(night, shadowStarts) : null);
+                delivering ? starts(night, shadowStarts) : null);
         record(shadow);
         return served.withShadow(shadow);
     }
@@ -298,7 +319,7 @@ public final class NightlyRuns {
         Run run = gate != null ? gate.holding(false, () -> composer.run(OUTCOME, request, null))
                 : composer.run(OUTCOME, request, null);
         RunRecord replayed = record(night, run, at, catalogue.get(), deliveries == null ? null : Delivery.SHADOW,
-                Deliveries.runStarts(night, null));
+                starts(night, null));
         record(replayed);
         return replayed;
     }

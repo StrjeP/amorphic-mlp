@@ -74,22 +74,60 @@ public final class DatasetStore {
         return bytes.length;
     }
 
-    /** The files that arrived in {@code folder} of the landing area, in name order, each read whole. */
+    /**
+     * The files that have arrived in {@code folder} of the landing area, in name order, each read whole: without any that
+     * are {@link #withhold withheld}, and with those that {@link #land came later}.
+     */
     public List<Landed> landed(String folder) {
         Path dir = resolve(landing, folder);
         if (!Files.isDirectory(dir)) {
             throw new IllegalArgumentException("nothing has landed in " + folder);
         }
-        try (Stream<Path> files = Files.list(dir)) {
-            List<Landed> out = new ArrayList<>();
-            for (Path f : files.filter(p -> p.toString().endsWith(".csv")).sorted().toList()) {
-                String text = Files.readString(f, StandardCharsets.UTF_8);
-                out.add(new Landed(f.getFileName().toString(), Table.parse(text, folder + "/" + f.getFileName()),
-                        text.length()));
+        java.util.Map<String, Path> here = new java.util.TreeMap<>();
+        for (Path from : List.of(dir, resolve(root, LANDED + folder))) {
+            if (!Files.isDirectory(from)) {
+                continue;
             }
-            return out;
+            try (Stream<Path> files = Files.list(from)) {
+                files.filter(p -> p.toString().endsWith(".csv")).filter(p -> !from.equals(dir)
+                        || !Files.exists(resolve(root, WITHHELD + folder + "/" + p.getFileName())))
+                        .forEach(p -> here.put(p.getFileName().toString(), p));
+            } catch (IOException e) {
+                throw new UncheckedIOException("can't read what landed in " + folder, e);
+            }
+        }
+        List<Landed> out = new ArrayList<>();
+        here.forEach((name, file) -> {
+            try {
+                String text = Files.readString(file, StandardCharsets.UTF_8);
+                out.add(new Landed(name, Table.parse(text, folder + "/" + name), text.length()));
+            } catch (IOException e) {
+                throw new UncheckedIOException("can't read what landed in " + folder, e);
+            }
+        });
+        return out;
+    }
+
+    private static final String LANDED = "landed/";
+    private static final String WITHHELD = "withheld/";
+
+    /** Takes {@code file} of the landing area as one that hasn't come, though it is there: a late file, forced. */
+    public void withhold(String file) {
+        put(WITHHELD + file, "");
+    }
+
+    /** Lands {@code text} as {@code file}, after the rest of its folder came. */
+    public void land(String file, String text) {
+        put(LANDED + file, text);
+    }
+
+    private void put(String ref, String text) {
+        Path file = resolve(root, ref);
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, text, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new UncheckedIOException("can't read what landed in " + folder, e);
+            throw new UncheckedIOException("can't write " + ref, e);
         }
     }
 

@@ -301,9 +301,13 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         }
         List<String> reasons = new ArrayList<>();
         if (!arrival.at().isBefore(giveUp)) {
-            reasons.add("arrived at " + (deadline.giveUp() instanceof At
-                    ? arrival.at().atZone(zone).toLocalTime().truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toString()
-                    : deadline.giveUp().words(arrival.at(), zone)) + ", after " + deadline.giveUp().words(giveUp, zone));
+            // On another day, a time of day alone would mislead.
+            Boundary by = arrival.at().atZone(zone).toLocalDate().equals(giveUp.atZone(zone).toLocalDate())
+                    && deadline.giveUp() instanceof At
+                    ? new At(arrival.at().atZone(zone).toLocalTime().truncatedTo(java.time.temporal.ChronoUnit.MINUTES))
+                    : new After(java.time.Duration.ofDays(1));
+            reasons.add("arrived at " + by.words(arrival.at(), zone) + ", after "
+                    + (by instanceof At ? deadline.giveUp() : by).words(giveUp, zone));
         }
         reasons.addAll(failures(arrival.quality()));
         if (!reasons.isEmpty()) {

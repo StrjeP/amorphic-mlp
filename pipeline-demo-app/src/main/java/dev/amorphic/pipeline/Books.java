@@ -254,7 +254,7 @@ public final class Books {
             Dataset dataset = new Dataset(Dataset.id(SALES, night, log.count(SALES, night) + 1), SCHEMA, sales,
                     Dataset.hash(store.bytes(sales)));
             log.append(new Delivery(LOCATION, Delivery.LIVE, night, dataset, run.recipe().address(), run.request().id(),
-                    Deliveries.runStarts(night, null).plusMillis(report.tookMs()).plus(run.took()),
+                    runs.starts(night, null).plusMillis(report.tookMs()).plus(run.took()),
                     new Quality(List.copyOf(facts))));
             made = new Night(night, clock.instant(), recipe, plan, sales, dataset.id().toString(),
                     result.path("items").asInt(), result.path("sold").asInt(), result.path("returned").asInt(), passes,

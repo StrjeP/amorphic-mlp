@@ -64,6 +64,7 @@ public final class Promises {
     private final Vat vat;
     private final Popularity popularity;
     private final Books books;
+    private final Shops shops;
     private final NightlyRuns runs;
     private final Deliveries deliveries;
     private final DeliveryLog log;
@@ -74,7 +75,7 @@ public final class Promises {
     private String failure;
 
     Promises(FileCatalogue published, Outsiders outsiders, BookList list, Orders orders, Vat vat,
-            Popularity popularity, OpenExpectations open, Books books, NightlyRuns runs, Deliveries deliveries, DeliveryLog log,
+            Popularity popularity, OpenExpectations open, Books books, Shops shops, NightlyRuns runs, Deliveries deliveries, DeliveryLog log,
             DatasetStore store, Path env, Path records) {
         this.orders = orders;
         this.vat = vat;
@@ -84,6 +85,7 @@ public final class Promises {
         this.outsiders = outsiders;
         this.list = list;
         this.books = books;
+        this.shops = shops;
         this.runs = runs;
         this.deliveries = deliveries;
         this.log = log;
@@ -230,10 +232,18 @@ public final class Promises {
             ask(a, day);
         }
         orders.send(now);
-        List<String> noticed = new ArrayList<>(vat.send(day));
-        noticed.addAll(popularity.send(day));
+        List<String> waiting = months(day);
         outsiders.morning(day);
-        List<String> came = new ArrayList<>();
+        List<String> came = new ArrayList<>(shops.takeIn(now));
+        List<String> noticed = new ArrayList<>();
+        // A night held for a shop's file is run as soon as it is here, and what waited for the night goes on.
+        for (String night : shops.ready(runs.runs())) {
+            String stopped = runs.run(night).failure();
+            noticed.add("the night of " + DAY.format(LocalDate.parse(night)) + (stopped == null
+                    ? " was held, and has been run now that every shop's file is in" : " was run again, and stopped: " + stopped));
+            waiting = months(day);
+        }
+        noticed.addAll(0, waiting);
         for (BookList.AskedOf a : BookList.weekly(published)) {
             came.addAll(open(a, now));
         }
@@ -259,6 +269,13 @@ public final class Promises {
         chase(now);
         popularity.tell(now);
         mornings.add(new Morning(day.toString(), came, noticed));
+    }
+
+    /** Sends out what is made of a whole month, if it is over and every night of it is here. Returns what can't go. */
+    private List<String> months(LocalDate day) {
+        List<String> cant = new ArrayList<>(vat.send(day));
+        cant.addAll(popularity.send(day));
+        return cant;
     }
 
     /** Opens what is expected of {@code a} for its latest day and the next, and what of ours rests on it. */
@@ -350,8 +367,8 @@ public final class Promises {
                 String what = s.opening().what();
                 boolean order = !e.expectation().contains("/list-from-");
                 outsiders.to(s.opening().of(), day(e.at()) + "-chase-" + e.expectation().replaceFirst(".*[?]id=", "")
-                        + (e.step() == null ? "" : "-" + e.step()) + ".txt", (order ? what : "Your list for "
-                                + DAY.format(cycle(s.opening()))) + (e.step() == null ? " hasn't come."
+                        + (e.step() == null ? "" : "-" + e.step()) + ".txt", (Shops.owes(s.opening()) ? Shops.chasing(s.opening()) : order ? what : "Your list for "
+                                + DAY.format(cycle(s.opening()))) + (Shops.owes(s.opening()) ? "" : e.step() == null ? " hasn't come."
                                         : ": you haven't told us it is " + e.step() + ".") + " We need it by " + s.opening().expects().deadline().giveUp()
                                 .words(s.opening().giveUp(), Deliveries.ZONE) + ".\n");
             }
@@ -377,7 +394,7 @@ public final class Promises {
             return new View(null, List.of(), List.of(), List.of(), failure);
         }
         Instant now = lookedAt(asked);
-        return new View(asked.toString(), ours(now), open.all(now).stream().map(Waited::of).toList(),
+        return new View(asked.toString(), ours(now), open.all(now).stream().filter(s -> !Shops.uneventful(s, asked)).map(Waited::of).toList(),
                 mornings.all().stream().filter(m -> m.day().compareTo(asked.toString()) <= 0).toList(), failure);
     }
 
@@ -389,8 +406,14 @@ public final class Promises {
         String wanted = named.toLowerCase(Locale.ROOT).strip();
         Map<String, Story> out = new java.util.LinkedHashMap<>();
         Map<String, Then> latest = new java.util.HashMap<>();
+        LocalDate last = last().orElse(LocalDate.MIN);
+        java.util.Set<String> uneventful = last().isEmpty() ? java.util.Set.of() : open.all(lookedAt(last)).stream()
+                .filter(s -> Shops.uneventful(s, last)).map(s -> s.opening().expectation()).collect(java.util.stream.Collectors.toSet());
         for (Morning m : mornings.all()) {
             for (Standing whole : open.all(lookedAt(LocalDate.parse(m.day())))) {
+                if (uneventful.contains(whole.opening().expectation())) {
+                    continue; // a night whose files all came in time, one of many
+                }
                 for (Standing s : java.util.stream.Stream.concat(java.util.stream.Stream.of(whole), whole.parts().stream()).toList()) {
                     Opening o = s.opening();
                     String cycle = o.expectation().replaceFirst(".*[?]id=", "").toLowerCase(Locale.ROOT);

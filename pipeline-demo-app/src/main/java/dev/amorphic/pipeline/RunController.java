@@ -37,11 +37,13 @@ class RunController {
     private final Shelves shelves;
     private final Promises promises;
     private final Present present;
+    private final Shops shops;
 
     RunController(NightlyRuns runs, Explanation explanation, Planning planning, Evidence evidence,
             Deliveries deliveries, FileCatalogue workshop, FileCatalogue published, Governance governance,
             dev.amorphic.pipeline.steps.TeamSteps steps, Fixes fixes, Books books, Shelves shelves,
-            Promises promises, Present present) {
+            Promises promises, Present present, Shops shops) {
+        this.shops = shops;
         this.present = present;
         this.promises = promises;
         this.books = books;
@@ -239,14 +241,24 @@ class RunController {
         return explanation.explain();
     }
 
+    /** Asks every shop for its file each night, from now on (act 3, slice 0). */
+    @PostMapping("/shops")
+    Shops.Started askShops() {
+        published.check();
+        return shops.start();
+    }
+
     /**
-     * Runs the report for a night; a recipe on trial runs beside it. {@code shadow-starts} (such as 07:15) forces a late
+     * {@code without} names a shop whose file is taken as not having come (act 3).
+     *
+     * <p>Runs the report for a night; a recipe on trial runs beside it. {@code shadow-starts} (such as 07:15) forces a late
      * night: the recipe on trial's run is taken to start then, the morning after.
      */
     @PostMapping("/runs")
     NightlyRuns.RunRecord run(@RequestParam String night,
             @RequestParam(name = "shadow-starts", required = false) String shadowStarts,
-            @RequestParam(name = "fault-in-pass", defaultValue = "false") boolean faultInPass) {
+            @RequestParam(name = "fault-in-pass", defaultValue = "false") boolean faultInPass,
+            @RequestParam(required = false) String without) {
         workshop.check();
         published.check();
         java.time.LocalTime starts;
@@ -254,6 +266,9 @@ class RunController {
             starts = shadowStarts == null ? null : java.time.LocalTime.parse(shadowStarts);
         } catch (java.time.format.DateTimeParseException e) {
             throw new IllegalArgumentException("'" + shadowStarts + "' isn't a time of day: give one such as 07:15");
+        }
+        if (without != null) {
+            shops.withhold(night, without);
         }
         steps.faultInPass(faultInPass);
         try {

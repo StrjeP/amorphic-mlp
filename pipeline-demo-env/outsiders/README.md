@@ -7,6 +7,8 @@ What each outsider of act 2 has on their desk. The pipeline's app never reads th
 Each supplier has its weekly lists of new and withdrawn books, and `sends.csv`, which says when it sends each: on a day,
 or some days after it is chased.
 
+A shop chased for a night's file sends it some days after (`the-shops/late-files.csv`); the file is the one in `data/shops`.
+
 The two wholesalers answer whatever they are asked: each confirms on the next working day, says it is sent some days later,
 and the books come some days after that (`pace.csv`). `answers.csv` names the orders that go otherwise: how many copies are
 missing from the box, how many can come at first, and how many days after confirming the rest can be here. Asked to cancel an order, they send no more of it than they have by that day.

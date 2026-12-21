@@ -1,0 +1,108 @@
+package dev.amorphic.pipeline;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import dev.amorphic.catalogue.FileCatalogue;
+import dev.amorphic.delivery.DeliveryLog;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/** Act 3, slice 0: each shop owes a file every night. One is missing, so the night is held, and run once it comes. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+class ShopsTest {
+
+    @TempDir
+    static Path records;
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry r) {
+        r.add("pipeline.records", records::toString);
+    }
+
+    @Autowired
+    NightlyRuns runs;
+    @Autowired
+    Books books;
+    @Autowired
+    Promises promises;
+    @Autowired
+    Shops shops;
+    @Autowired
+    DeliveryLog log;
+    @Autowired
+    FileCatalogue published;
+
+    private Promises.Waited files(String day, String night) {
+        return promises.view(day).asked().stream().filter(w -> w.id().endsWith("shops-files?id=" + night)).findFirst()
+                .orElse(null);
+    }
+
+    private List<Integer> sold(String night) {
+        return books.nights().stream().filter(n -> n.night().equals(night)).map(Books.Night::sold).toList();
+    }
+
+    @Test
+    void aNightShortOfAShopIsHeldAndNothingWrongLeaves() throws Exception {
+        assertThatThrownBy(shops::start).hasMessageContaining("start the books first");
+        assertThat(runs.run("2027-02-01").failure()).isNull();
+        books.start();
+        promises.start();
+        promises.agreeToPopularity("you");
+        assertThatThrownBy(() -> shops.withhold("2027-02-02", "leeds")).hasMessageContaining("nobody has asked");
+        assertThat(shops.start().changes()).hasSize(8).last().asString().contains("held while a file is missing");
+        assertThat(shops.start().already()).isTrue();
+        assertThatThrownBy(() -> shops.withhold("2027-02-02", "paris")).hasMessageContaining("isn't one of the shops");
+
+        for (int d = 2; d <= 27; d++) {
+            assertThat(runs.run("2027-02-%02d".formatted(d)).failure()).isNull();
+            assertThat(promises.failure()).isNull();
+        }
+        assertThat(files(null, "2027-02-27").state()).isEqualTo("met");
+        assertThat(files(null, "2027-02-26")).as("nothing to say of a night whose files all came").isNull();
+        assertThatThrownBy(() -> shops.withhold("2027-02-27", "leeds")).hasMessageContaining("has been run already");
+
+        shops.withhold("2027-02-28", "leeds");
+        NightlyRuns.RunRecord held = runs.run("2027-02-28");
+        assertThat(promises.failure()).isNull();
+        assertThat(held.failure()).contains("held", "no file has come from Leeds");
+        assertThat(held.dataset()).isNull();
+        assertThat(sold("2027-02-28")).isEmpty();
+        assertThat(files(null, "2027-02-28").state()).isEqualTo("chasing");
+        assertThat(files(null, "2027-02-28").parts()).filteredOn(p -> !p.state().equals("met")).singleElement()
+                .satisfies(p -> assertThat(p.of()).isEqualTo("Leeds"));
+        assertThat(promises.view(null).ours()).allSatisfy(o -> assertThat(o.state()).isEqualTo("chasing"));
+        assertThat(records.resolve("post/the-accountant")).doesNotExist();
+        assertThat(records.resolve("post/wellthumbed")).doesNotExist();
+        try (var to = Files.list(records.resolve("post/leeds/to"))) {
+            assertThat(to.toList()).singleElement().satisfies(m -> assertThat(Files.readString(m)).isEqualTo(
+                    "Your file for the night of Sunday 28 February hasn't come. We need it by Thursday 4 March 06:00.\n"));
+        }
+
+        promises.mornings("2027-03-02");
+        assertThat(promises.failure()).isNull();
+        Promises.Morning tuesday = promises.view(null).mornings().get(promises.view(null).mornings().size() - 1);
+        assertThat(tuesday.came()).contains("Leeds' file for Sunday 28 February");
+        assertThat(tuesday.noticed()).singleElement().asString().contains("has been run now that every shop's file is in");
+        assertThat(files(null, "2027-02-28").state()).isEqualTo("met");
+        assertThat(sold("2027-02-28")).singleElement().satisfies(n -> assertThat(n).isGreaterThan(1822));
+        assertThat(promises.popularity().copies()).as("what it is with every file there").isEqualTo(46511);
+        assertThat(promises.vat().sent()).isEqualTo("2027-03-02");
+        assertThat(log.of(Books.LOCATION, "live", "2027-02-28").orElseThrow().at()).as("late, as it was")
+                .isAfter(Promises.lookedAt(java.time.LocalDate.parse("2027-03-01")));
+
+        int ran = runs.runs().size();
+        promises.mornings("2027-03-05");
+        assertThat(promises.failure()).isNull();
+        assertThat(runs.runs()).as("run once").hasSize(ran);
+        assertThat(promises.stories("leeds")).singleElement().satisfies(s -> assertThat(s.days())
+                .extracting(Promises.Then::state).containsExactly("chasing", "met"));
+    }
+}
