@@ -16,3 +16,15 @@ problems:
     want:
       - pkg:schema/daily-sales-report@1.0
     weigh: [passes, copies]
+
+  # Act 2. It starts from the orders Intake staged for the report, already checked, so it lands nothing itself.
+  sales-by-book:
+    outcome: pkg:outcome/sales-by-book
+    input: pkg:schema/orders@1.0
+    description: The night's sales by shop and book, for whoever needs to know what sold.
+    have:
+      night: pkg:schema/date@1.0
+      orders: pkg:schema/order-rows@1.0 is complete
+    want:
+      - pkg:schema/sales-by-book@1.0
+    weigh: [passes, copies]

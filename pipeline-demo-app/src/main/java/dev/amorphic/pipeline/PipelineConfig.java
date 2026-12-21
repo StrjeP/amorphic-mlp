@@ -62,8 +62,9 @@ class PipelineConfig {
             }
             Files.copy(env.resolve("catalogue.yaml"), file);
         }
-        // The governor, and Reporting, who publishes its fix's step (slice 9).
-        return new FileCatalogue(file, CATALOGUE).writers(java.util.Set.of(Governance.GOVERNOR, Fixes.REPORTING))
+        // The governor; Reporting, who publishes its fix's step (slice 9); and Stock, who starts the books (act 2).
+        return new FileCatalogue(file, CATALOGUE).writers(java.util.Set.of(Governance.GOVERNOR, Fixes.REPORTING,
+                Books.STOCK))
                 .start(java.time.Duration.ofSeconds(1));
     }
 
@@ -175,6 +176,19 @@ class PipelineConfig {
     @Bean
     Fixes fixes(FileCatalogue published, FileCatalogue workshop, Deliveries deliveries) {
         return new Fixes(published, workshop, deliveries);
+    }
+
+    @Bean
+    Books books(Composer composer, FileCatalogue published, Problems problems, NightlyRuns runs, DeliveryLog log,
+            DatasetStore store, @Value("${pipeline.env}") Path env, @Value("${pipeline.records}") Path records) {
+        Books books = new Books(composer, published, problems, runs, log, store, env, records, Clock.systemUTC());
+        runs.then(books::afterNight);
+        return books;
+    }
+
+    @Bean
+    Shelves shelves(DeliveryLog log, DatasetStore store) {
+        return new Shelves(log, store);
     }
 
     @Bean

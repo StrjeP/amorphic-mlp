@@ -43,6 +43,15 @@ public final class DatasetStore {
         }
     }
 
+    /** The columns of the dataset at {@code ref}, from its first line alone: not a pass over it. */
+    public List<String> columns(String ref) {
+        try (Stream<String> lines = Files.lines(resolve(root, ref), StandardCharsets.UTF_8)) {
+            return lines.findFirst().map(l -> List.of(l.split(",", -1))).orElse(List.of());
+        } catch (IOException e) {
+            throw new UncheckedIOException("can't read the dataset " + ref, e);
+        }
+    }
+
     /** The bytes of the dataset at {@code ref}, as stored: what its hash is taken over. */
     public byte[] bytes(String ref) {
         try {

@@ -1165,3 +1165,20 @@ Decisions
 
 The app is `pipeline-demo-app/` (Gradle project `:pipeline-demo-app`). It depends on the framework only; the
 build fails if it depends on the pricing demo, or the pricing demo on it (`checkFrameworkDependencies`).
+
+## Act 2, slice 0: the shops sell books
+
+Act 2 is being built (`docs/pipeline-partners-plan.md`). From February 2027 the shops' files also say which book was
+sold and how many. A new team, Stock, adds up each night's sales by book, from the orders Intake has already checked
+and staged for the sales report:
+
+```bash
+./demo night 2027-02-01
+./demo books
+./demo shelves
+```
+
+`books` publishes Stock's step, and the planner makes the recipe: remove duplicates and add up, in one pass. Every
+night after that is added up too, once its report is out. `shelves` says what is left in each shop, what is running
+low, and which nights it knows nothing about; `./demo shelves york 2027-02-05` looks at one shop, or at an earlier
+night.

@@ -24,6 +24,8 @@ dependencies {
     // Deliveries to the report's location, and the expectation each night is judged by (slice 6).
     implementation(project(":delivery"))
     implementation(project(":expectation"))
+    // Each night's sales by book, kept as JSON lines (act 2).
+    implementation(project(":records"))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
 

@@ -1,6 +1,6 @@
 # Data Pipeline Demo, Act 2: Work You Don't Run
 
-**Status: draft, 21 December 2026.** Nothing is built. What the user has decided is marked; the rest are suggestions, including every name, date and number.
+**Status: slice 0 built, 21 December 2026.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
 
 The second act of *Reshaping the pipeline*. Act 1 (`docs/data-pipeline-demo-plan.md`) stays as it is, with its own tour. This act carries on with the same shops, the same app and the same report, and brings in people outside.
 
@@ -190,3 +190,11 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
 ## Considered and left out
 
 - **A book data service** that fills in missing subjects. It was the first draft's example of work passed out and brought back. The accountant shows the same thing with more at stake, and needs data the pipeline already has.
+
+## Progress
+
+- **Slice 0, built 21 December 2026.** February's files (`make-sample-data.py --february`) add `item` and `quantity` to each order; `books.csv` lists 360 books and 40 cards, all made up, and `shelves.csv` what each shop counted on 31 January. `./pipeline-demo books` starts it: a new team, Stock, publishes `stock-sum-by-book@1.0` and the outcome `sales-by-book@1.0`, and nights already staged are added up. **The planner makes the recipe,** from the orders Intake staged and checked: Cleaning's dedupe, then the sum, in one pass. It runs after the report is out, and a failure is recorded against the books alone. `./pipeline-demo shelves [shop] [night]` shows what is left, worked out each time from the count and the delivered sales, and names any night it knows nothing about.
+  - **Kept out of `catalogue.yaml`.** Act 1's guide prints the catalogue's change numbers, so Stock's entries are in `books.yaml`, added to the run's own copy when the books are started.
+  - **One popular book** (`BK-017`) is low in four shops by Friday 5 February, and gone by about the 12th. The files say what was sold whatever the reader decides, so with no more bought the shelves go below none, and say so. Slice 2 has to give that a meaning.
+  - **Sales by book are not judged yet.** The outcome has an expectation, and nothing reads it until slice 1.
+  - Checked: act 1's tour prints exactly what it did before; earlier nights' files come out as committed; sales and shelves agree with figures worked out in the tests from the shops' files alone.

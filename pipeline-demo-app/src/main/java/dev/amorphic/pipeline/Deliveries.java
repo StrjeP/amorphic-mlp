@@ -135,7 +135,8 @@ public final class Deliveries {
     /** Every night delivered so far, each judged at {@code at} (null: now, or the latest delivery if that is later). */
     public View view(Instant at) {
         Address location = location();
-        List<Delivery> all = log.deliveries();
+        // Only the report's: other outcomes deliver to locations of their own (act 2).
+        List<Delivery> all = log.deliveries().stream().filter(d -> d.location().equals(location)).toList();
         Instant now = at != null ? at
                 : Stream.concat(Stream.of(Instant.now()), all.stream().map(Delivery::at)).max(Comparator.naturalOrder())
                         .orElseThrow();

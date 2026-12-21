@@ -56,6 +56,7 @@ public final class NightlyRuns {
     private Deliveries deliveries;
     private Governance governance;
     private FallbackGate gate;
+    private java.util.function.Consumer<RunRecord> after = r -> { };
 
     /** @param records where each run is appended as a JSON line, or null to keep them in memory only */
     public NightlyRuns(Composer composer, Supplier<CatalogueCopy> catalogue, Path records, Clock clock) {
@@ -85,6 +86,12 @@ public final class NightlyRuns {
     public NightlyRuns governed(Governance governance, FallbackGate gate) {
         this.governance = governance;
         this.gate = gate;
+        return this;
+    }
+
+    /** Calls {@code after} with each night's run once it is over (act 2: others read what it staged). Returns this. */
+    public NightlyRuns then(java.util.function.Consumer<RunRecord> after) {
+        this.after = after;
         return this;
     }
 
@@ -181,6 +188,7 @@ public final class NightlyRuns {
         if (governance != null) {
             governance.afterNight(night);
         }
+        after.accept(run);
         return run;
     }
 
