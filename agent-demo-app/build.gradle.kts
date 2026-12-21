@@ -9,6 +9,8 @@ plugins {
 version = "0.1.0"
 
 dependencies {
+    // The shared governor: who may approve, and the decision log (the shared governor plan, slice 3).
+    implementation(project(":approval"))
     // Records kept as JSON lines (the shared governor plan, slice 0).
     implementation(project(":records"))
     implementation("org.springframework.boot:spring-boot-starter-web")

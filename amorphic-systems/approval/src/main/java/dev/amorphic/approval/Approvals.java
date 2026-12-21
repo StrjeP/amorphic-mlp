@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -93,20 +94,9 @@ public final class Approvals {
         Proposal p = found.get();
         String approver = as != null ? as : by;
         Standing standing = standing(p);
-        switch (p.approvers()) {
-            case Approvers.Anyone anyone -> { }
-            case Approvers.Named named -> {
-                if (!named.name().equals(approver)) {
-                    return new Answer.Refused(id + " is for " + named.name() + " to approve"
-                            + (approver == null ? "" : ", not " + approver));
-                }
-            }
-            case Approvers.Every every -> {
-                if (!every.names().contains(approver)) {
-                    return new Answer.Refused(id + " is approved by the owners it concerns, " + and(every.names())
-                            + "; " + approver + " isn't one of them");
-                }
-            }
+        Optional<Answer.Refused> refused = mayNot(p, approver);
+        if (refused.isPresent()) {
+            return refused.get();
         }
         if (standing.given().stream().anyMatch(g -> approver.equals(g.as() != null ? g.as() : g.by()))) {
             return new Answer.Refused(approver + " has already approved " + id);
@@ -114,6 +104,32 @@ public final class Approvals {
         Decision d = record(p, by, as, Decision.APPROVED, why != null ? why : p.why(), null, List.of(), null);
         Standing after = standing(p);
         return after.complete() ? new Answer.Complete(p, d) : new Answer.Waiting(p, after.left(), d);
+    }
+
+    /**
+     * Approves {@code id} and carries it out at once, for a proposal that one approval settles. It is recorded as one
+     * decision, {@link Decision#MADE}, and only once {@code doing} has returned: if that throws, nothing is recorded, so
+     * the proposal can be approved again.
+     *
+     * @param as    whom {@code by} answers for; null to answer for themselves
+     * @param doing carries the proposal out, and says what it changed, in words
+     */
+    public synchronized Answer carryOut(String id, List<Proposal> now, String by, String as,
+            Function<Proposal, List<String>> doing) {
+        Optional<Proposal> found = find(id, now);
+        if (found.isEmpty()) {
+            return new Answer.Refused("nothing is proposed as " + id + " now");
+        }
+        Proposal p = found.get();
+        Optional<Answer.Refused> refused = mayNot(p, as != null ? as : by);
+        if (refused.isPresent()) {
+            return refused.get();
+        }
+        if (p.approvers() instanceof Approvers.Every every && every.owners().size() > 1) {
+            return new Answer.Refused(id + " needs the approval of " + and(every.names())
+                    + ", so one approval can't carry it out");
+        }
+        return new Answer.Complete(p, record(p, by, as, Decision.MADE, p.why(), null, doing.apply(p), null));
     }
 
     /**
@@ -221,6 +237,19 @@ public final class Approvals {
                 how.equals(Decision.MADE) && p.closes());
         log.add(d);
         return d;
+    }
+
+    /** Why {@code approver} may not approve {@code p}, if they may not. */
+    private static Optional<Answer.Refused> mayNot(Proposal p, String approver) {
+        return switch (p.approvers()) {
+            case Approvers.Anyone anyone -> Optional.empty();
+            case Approvers.Named named -> named.name().equals(approver) ? Optional.empty()
+                    : Optional.of(new Answer.Refused(p.id() + " is for " + named.name() + " to approve"
+                            + (approver == null ? "" : ", not " + approver)));
+            case Approvers.Every every -> every.names().contains(approver) ? Optional.empty()
+                    : Optional.of(new Answer.Refused(p.id() + " is approved by the owners it concerns, "
+                            + and(every.names()) + "; " + approver + " isn't one of them"));
+        };
     }
 
     private static Optional<Proposal> find(String id, List<Proposal> now) {

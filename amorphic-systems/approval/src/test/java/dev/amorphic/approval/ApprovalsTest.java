@@ -230,4 +230,45 @@ class ApprovalsTest {
 
         assertThat(held.standing(flour()).complete()).isTrue();
     }
+
+    @Test
+    void oneApprovalCanCarryAProposalOutAtOnce() {
+        var answer = approvals.carryOut("notes-2.0", List.of(notes()), "Sam", "chef", p -> List.of("notes pinned up"));
+
+        assertThat(answer).isInstanceOf(Approvals.Answer.Complete.class);
+        assertThat(log.all()).singleElement().satisfies(d -> {
+            assertThat(d.how()).isEqualTo("made");
+            assertThat(d.by()).isEqualTo("Sam");
+            assertThat(d.as()).isEqualTo("chef");
+            assertThat(d.changes()).containsExactly("notes pinned up");
+        });
+    }
+
+    @Test
+    void whatCouldNotBeCarriedOutIsNotRecordedAndCanBeApprovedAgain() {
+        assertThatThrownBy(() -> approvals.carryOut("order-flour", List.of(flour()), "Lee", null, p -> {
+            throw new IllegalStateException("the mill is shut");
+        })).hasMessage("the mill is shut");
+        assertThat(log.all()).isEmpty();
+
+        assertThat(approvals.carryOut("order-flour", List.of(flour()), "Lee", null, p -> List.of("10 kg")))
+                .isInstanceOf(Approvals.Answer.Complete.class);
+    }
+
+    @Test
+    void nothingIsCarriedOutForTheWrongPersonOrOnOneApprovalOfTwo() {
+        List<String> done = new java.util.ArrayList<>();
+        java.util.function.Function<Proposal, List<String>> doing = p -> {
+            done.add(p.id());
+            return List.of();
+        };
+        assertThat(approvals.carryOut("notes-2.0", List.of(notes()), "Kim", "pastry", doing))
+                .isEqualTo(new Approvals.Answer.Refused("notes-2.0 is for chef to approve, not pastry"));
+        assertThat(approvals.carryOut("menu-2.0", List.of(newMenu()), "Sam", "chef", doing)).isEqualTo(
+                new Approvals.Answer.Refused("menu-2.0 needs the approval of chef and pastry, so one approval can't carry it out"));
+        assertThat(approvals.carryOut("notes-2.0", List.of(), "Sam", "chef", doing))
+                .isEqualTo(new Approvals.Answer.Refused("nothing is proposed as notes-2.0 now"));
+        assertThat(done).isEmpty();
+        assertThat(log.all()).isEmpty();
+    }
 }
