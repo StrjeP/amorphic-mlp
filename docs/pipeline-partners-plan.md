@@ -1,0 +1,192 @@
+# Data Pipeline Demo, Act 2: Work You Don't Run
+
+**Status: draft, 21 December 2026.** Nothing is built. What the user has decided is marked; the rest are suggestions, including every name, date and number.
+
+The second act of *Reshaping the pipeline*. Act 1 (`docs/data-pipeline-demo-plan.md`) stays as it is, with its own tour. This act carries on with the same shops, the same app and the same report, and brings in people outside.
+
+It weaves in two articles of The Knowledge: *Outcome to Expectation*, and the forthcoming one on hybrid observation and coordination (*decided by the user*). Between them they say: **an outcome is what you want to be true. An expectation is what "done properly" means, by when, and what to do if it isn't. Both hold whoever does the work. What changes is how closely you can follow it.**
+
+## Intention
+
+Act 1's pipeline is all your own. Every step runs in your app, tonight, and tells you what it did.
+
+Real work isn't like that. A publisher sends a file when it suits them. A wholesaler takes a week to deliver. An accountant takes your figures away and brings back a number you couldn't have worked out yourself. You can't see inside any of them, you can't run them again, and you have still made promises that rest on them.
+
+The reader is still the person in charge. They now want four things:
+
+1. **To know what has been promised, what each promise waits for, and since when.**
+2. **To hear that a promise is in danger while there is still time to act.**
+3. **To believe what they are told only as far as it has been checked.**
+4. **To answer a new request from data they already have,** without building another pipeline.
+
+## The business
+
+*Decided by the user: the pipeline is a service sold to shops, and the shops sell books.* The six shops of act 1 are its customers. They sell greetings cards too, which matters in panel 6.
+
+| Who is outside | What passes between us | Whose choice |
+|---|---|---|
+| **Suppliers** (publishers) | They send us files: new books, and books withdrawn from sale | User |
+| **A wholesaler** | We order books. They confirm, send and deliver, over days | User |
+| **An accountant** | We send the month's sales and purchases. They send back the VAT each shop owes or is owed | User |
+| **A popularity site** (added later) | We send monthly sales by book | User |
+
+Two words, kept apart: a **sale** is a customer buying from a shop (act 1's files call these orders, and go on doing so). A **purchase order** is us buying from the wholesaler.
+
+## Outcomes and expectations
+
+This table is the heart of the act. Everything else is how it comes true.
+
+| Outcome | Done properly means | By when | If it is in danger |
+|---|---|---|---|
+| **The daily sales report** (act 1) | Complete, no duplicates | 07:00 each morning | Hold, tell the owners |
+| **The book list is current** | Both suppliers' lists are in, and every row reads | Each Monday | Chase; use last week's list, and say so |
+| **The shelves are stocked** | Every book on the reorder list is there, counted | The Friday promised to the shops | Chase; give a new date; or buy elsewhere |
+| **VAT returns are ready** | A figure for each shop, worked from the totals we sent | A week before the return is due | Chase; send back with what is wrong; give it to a person |
+| **The popularity report** (added later) | Every agreed shop's sales by book, and nothing about shops or customers | The third of the month | Chase our own steps; tell the site |
+
+**An expectation is made of others.** "The shelves are stocked by Friday" rests on "the wholesaler has sent it by Wednesday", which rests on "they have confirmed it by Monday". Only the first is what the shops care about. The others are worked out backward from it, and they are how you hear about trouble on Monday and not on Friday.
+
+**How closely each can be followed depends on who does the work.** This is the article's point, in one table:
+
+| Work | What we can see |
+|---|---|
+| Our own steps | Every step, every check, every time |
+| The wholesaler | Confirmed, sent, delivered: what they choose to tell us. Then our own count |
+| The accountant | Taken, then returned. Nothing in between |
+| Suppliers | That a file came. Nothing before that |
+
+**The outcome stays; expectations come and go.** When Friday can't be met, "the shelves are stocked" is still what is wanted. The expectation is revised, or split in two, and the record keeps the old one, the reason, and who agreed.
+
+**Being told is not the same as knowing.** "We have sent forty" meets nobody's expectation. It is a claim. Counting thirty-nine on arrival is a fact. The system keeps both, and only facts meet an expectation. Where we can't check, it says so, and says whose word it rests on.
+
+## Storyboard sketch
+
+Eight panels, February and March 2027, following on from act 1.
+
+### Panel 1 · What have we promised?
+
+The shops' files now say what was sold. A new nightly step adds up sales by book and works out what is left on the shelves. One page lists the outcomes, what each is waiting for, and who has it. Most of the names on it aren't ours.
+
+### Panel 2 · A file that didn't come
+
+One Monday, one supplier's list doesn't arrive. Nothing failed, because nothing of ours ran. The expectation notices the absence, says who and since when, and chases. Tonight's work goes on with last week's list, and what rests on it says so: "as of 1 February".
+
+### Panel 3 · An order that outlives the night
+
+A popular book is running low. The governor proposes a purchase order, and a person approves it, since it spends money. The shops are promised Friday. From that one date come the others:
+
+> confirmed by Monday → sent by Wednesday → counted in by Friday
+
+Each night's run is over in seconds. The promise isn't. Restart the app halfway and it is still there, and the wholesaler is not asked twice.
+
+### Panel 4 · Forty of sixty
+
+It is Monday. The wholesaler confirms forty now, and twenty in two weeks. Nothing is late yet, but Friday can no longer be kept, and the system says so today. It offers the choices: give the shops a new date, or buy the twenty elsewhere, at a higher price. A person picks the second. **One promise becomes two orders, and the record shows both came from it.** The forty arrive, and a count finds thirty-nine. The invoice says forty.
+
+### Panel 5 · Withdrawn while on order
+
+A supplier withdraws a book. It is on the shelves in four shops, in one open order, and in this month's figures. Nobody has the whole picture, so the reader asks: *what does this touch?* The answer names each outcome that rests on it, and the governor proposes one action for each that needs it.
+
+### Panel 6 · Out to the accountant, and back
+
+*Decided by the user: sales and purchases go out to an accountant, who works out the VAT.*
+
+February is over. The VAT return needs the month's sales, which we have from act 1's pipeline, and the month's purchases, which we have from panel 4. Both go out. What comes back is something we couldn't have made: printed books carry no VAT, greetings cards do, and what the shops paid on their own purchases comes off. Some shops are owed money.
+
+We can't check the accountant's judgement. We can check what it was worked from. For one shop, the purchases don't match what we sent: the accountant used the wholesaler's invoice, forty, and we counted thirty-nine. It goes back with that one line, and comes back right. **The figure is then published with two names on it: ours for the totals, the accountant's for the VAT.**
+
+A person sends the return. The demo never files or pays anything.
+
+### Panel 7 · A new request, and no new pipeline
+
+*Decided by the user: this is a reader of data that is there already.*
+
+A site that ranks popular books asks for monthly sales. The usual answer is a new pipeline: read a month of sales files again, clean them, join them, add them up. Here it is a new outcome with its own expectation, and the planner asks what is already true. The shelves work keeps sales by book for each night, so the plan is one step: add up what is there. **It reads the sales files no times at all.**
+
+It is also data leaving the building. What may go is part of what "done properly" means: books and totals, never shops or customers.
+
+### Panel 8 · Every promise at once
+
+The page from panel 1 again, two months on. Every outcome, whether it was met, what was revised and why, what we know and what we were only told. Then act 1's question, asked of today: if the wholesaler went away now, which promises would break?
+
+## What this act shows that act 1 doesn't
+
+| | Act 1 | Act 2 |
+|---|---|---|
+| What the reader watches | One report, and how it is made | Several outcomes, and what each waits for |
+| Who does the work | Our four teams | Us, and four kinds of outsider |
+| How long an expectation lasts | One night | Days or weeks, across many nights |
+| What meets it | Our own step's measurements | Facts we checked, kept apart from what we were told |
+| When it is in danger | Hold, or fall back to the old pipeline | Chase, revise it, or split it in two |
+| A new request | A new version of the report | A new outcome, met from data that is there already |
+
+## What exists and what is missing
+
+| Need | Today | Missing |
+|---|---|---|
+| An outcome with an expectation | On the outcome's catalogue entry: quality, deadline, happy and unhappy actions | Nothing for the outcome itself. The outcomes above are entries like the report's |
+| An expectation that lasts for days | A deadline holds times of day, for one night | Dates and lengths of time, and a deadline for each milestone, worked back from the last |
+| **An open expectation** | Each night is judged from that night's delivery, and nothing is kept open | One occurrence, on record: what was asked of whom, when it was opened, each message about it, and where it stands, read back from those messages. This is the main new piece |
+| Expectations made of others | One outcome, one expectation | Each open expectation says which it serves, so trouble travels up and dates travel down |
+| Revising and splitting | Waiting, chasing, met, breached | Revised (old date, new date, why, who agreed), and split into two that serve the same one |
+| Told against known | The planner keeps what a step *claims* apart from what a check *found* | The same for what an outsider says |
+| Asking only once | Not needed so far | The open expectation's id goes with the request, and is written down before sending, so a restart repeats the same request and never makes a second |
+| Planning over kept data | A problem may start from any data it is told about | Telling the planner what the delivery log already holds |
+| What may leave | The agent demo's permission for models | The same for a place data is delivered to |
+| Asking about now | Act 1's report is drawn from finished runs | A graph of the present: outcomes, open expectations, data and who has what |
+
+**The catalogue says what is always expected** ("a purchase order is confirmed within two working days"). **The open expectation is one case of it** ("order 7, asked on Friday, confirmed by Monday"). The first changes only by decision. The second opens and closes every day, on a record of its own.
+
+The open expectation and the graph are general, so they go in `amorphic-systems/`, tested with a kitchen (a birthday party at four o'clock, with the cake ordered from a baker).
+
+## Suggested decisions
+
+1. **The same demo, a second act.** Act 1's data, tour and guide don't change. The new columns start with the February files, so every figure act 1 prints stays true.
+2. **No outsider gets a mechanism of its own.** The file, the order, the VAT figures and the popularity report are all open expectations. If one of them needs something special, the design is wrong.
+3. **The outsiders are played, and made up.** Real books, publishers and services are not used.
+4. **Files in and files out.** Each outsider has a folder to send to and one to receive from. A stand-in plays them all, as a program of its own that sees only those folders, so our app can know nothing but what it is sent. It answers the same way every time, by date.
+5. **Where an expectation stands is read from its record,** never stored beside it, as with approvals.
+6. **Only a fact meets an expectation.** A claim moves it along, and is shown as one.
+7. **A person approves whatever spends money, changes a promise made to the shops, or sends a return.**
+8. **A late outsider never stops tonight's run.** What depends on them waits; the rest carries on, and says how old its data is.
+9. **The accountant's figure is never worked out by us,** not even to compare. The demo shows how to rely on an expert, and gives no tax advice.
+
+## Slices
+
+Each ends with act 1's tour unchanged.
+
+| # | Slice | Done when |
+|---|---|---|
+| 0 | **Books.** February's sales files say what was sold and how many; a list of books and cards; sales by book for each night, and what is left on the shelves | `./pipeline-demo shelves` shows stock by shop. The sales report still comes out right |
+| 1 | **Open expectations, first with suppliers.** The framework's record, deadlines in days, the stand-in, and weekly files in | A missing file is noticed, chased and named; last week's list is used and said to be so; `./pipeline-demo promises` lists what is open |
+| 2 | **The wholesaler.** Purchase orders proposed, approved, confirmed, sent and counted in, with dates worked back from the promise | An order is followed across nights and a restart, is asked only once, and what was counted is kept apart from what was said |
+| 3 | **Revise and split.** A promise seen to be in danger before it is late; a new date with its reason; two orders serving one promise | Panel 4, with the record tying both orders to the promise |
+| 4 | **The accountant.** The month's sales and purchases out, the VAT back, checked against what was sent, returned once, then published with both names | Panel 6 |
+| 5 | **The popularity site.** The planner starts from data already kept; what may leave is part of the expectation | The plan has one step and reads no sales files |
+| 6 | **Asking about now.** The graph of the present, using NetworkX, and the withdrawn book's question | "What does this touch?" and "Which promises would break?" answered from the records |
+| 7 | **Tour and guide.** `./pipeline-demo tour promises`, and a guide with captured output | Someone new can follow it without reading the code |
+
+Slices 0 to 3 are already a demo worth showing, and are the article's argument whole. Slice 4 needs slice 2, for the purchases. Slice 5 needs only slices 0 and 1, so it can move earlier.
+
+## Watch out for
+
+- **One extra read, said plainly.** Sales by book is a second total over the same orders. Act 1's single pass ends in one total, so this needs a pass of its own for now. Panel 7's "no reading" is true of the popularity report alone.
+- **The words.** *Outcome* and *expectation* are the framework's words. On screen the tour says "promise" and "waiting for", and introduces the two words once, in panel 1.
+- **The VAT facts.** Checked on gov.uk on 21 December 2026: printed books are zero-rated, greetings cards and audiobooks are standard-rated, and a return is usually due one calendar month and seven days after the period ends. Returns are usually every three months; the demo uses a single month to stay short, and whether a shop may do that is still to be checked.
+- **The parked objectives demo** (`docs/objectives-demo-plan.md`) also works back from a due time. Here each promise is followed on its own. Choosing between promises when not all can be kept stays there.
+
+## Out of scope
+
+- Real connections, sign-in to partners, and the book trade's real message formats.
+- Filing a return, payments, and matching invoices, beyond the one line in panel 6.
+- Forecasting demand. A shelf is low when it falls below a set number.
+- Several services sharing one system, each unable to see the others.
+
+## Questions
+
+1. **Does a shop have to agree before its sales count towards the popularity site?** Suggested: yes, and one shop says no. It makes "what may leave" real, and costs little.
+2. **Where does act 2 start from?** Suggested: from the end of act 1, set up quietly, so that the tour can be run without the first.
+
+## Considered and left out
+
+- **A book data service** that fills in missing subjects. It was the first draft's example of work passed out and brought back. The accountant shows the same thing with more at stake, and needs data the pipeline already has.
