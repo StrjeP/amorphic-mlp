@@ -6,6 +6,7 @@
 - **Each promise is kept on record as an open expectation:** what was asked of whom, by when, and what has been heard since. It can last for weeks, across every nightly run and restart.
 - **Trouble shows while there is still time to act.** The dates are worked back from the promise, so on Monday you know that Friday cannot be kept.
 - **Being told is not the same as knowing.** The wholesaler said 160 copies, and we counted 159. Both are recorded, and only the count can keep the promise.
+- **The work and the promise are followed apart.** Work can be going well while its promise is in danger, and it can fail while there is still time to do it again.
 - **What an expert returns can be checked without being the expert.** The accountant's VAT went back once, because it was worked from a figure that we had not sent.
 - **A new request does not need a new pipeline.** A monthly report was made in one step, from data that was already kept.
 
@@ -79,6 +80,25 @@ They are published with two names behind them: ours for the totals, and the acco
 
 I think this carries over to any work that is handed to an expert, whether that is a person, another company or a model. You may not be able to judge the answer, and you can still insist that it was worked from what you sent.
 
+## Two questions, kept apart
+
+By now there have been several kinds of trouble, and one list of states could not describe them all. The system asks two questions of everything it follows, and each answer has states of its own:
+
+| The question | Its states |
+|---|---|
+| How far has the **work** got? | New, started, running, complete, and then success or failed |
+| Will the **expectation** be met? | On track, in danger, late, and then met, broken or called off |
+
+![Two questions: how far has the work got, and will the promise be kept?](images/promises/two-questions.svg)
+
+They move separately. On the Monday the wholesaler was getting on with our order, and the promise it served was in danger. When the VAT came back wrong the work had failed, and the promise was still on track, because there was time to do it again. Work can also succeed too late, and the promise is broken all the same.
+
+Complete and success are different states for the reason given earlier. Complete is the other side's word, or the thing itself arriving, and success is what our own check then found. Nobody outside can tell us that their work succeeded.
+
+How many of the states we see depends on who does the work. Our own steps show every one. A publisher's list goes from started to complete, and we never see it running, because nobody tells us. The system shows that gap as a gap, and does not guess what happened in it.
+
+`./pipeline-demo progress` shows every promise this way, and with a name after it, such as `progress BK-017-1`, it tells the story of one, day by day.
+
 ## A new request, and no new pipeline
 
 A site that ranks books asks how many copies of each were sold in the month. The usual answer is another pipeline that reads a month of files again, cleans them and adds them up.
@@ -103,6 +123,7 @@ The same graph answers a harder question: **if the wholesaler went away now, whi
 | What is followed | One report, and how it is made | Every promise, and what each one waits for |
 | How long an expectation lasts | One night | Days or weeks |
 | What meets it | Our own steps' checks | Facts we have checked, kept apart from what we were told |
+| How progress is shown | Whether the report came in time, and right | The work's states, beside the expectation's |
 | When it is in danger | Hold, or fall back | Chase, revise, split in two, or call it off |
 | A new request | A new version of the report | A new outcome, from data already kept |
 
@@ -112,6 +133,7 @@ The governor plays the part it has in every demo. It proposes from the evidence,
 
 - **The people outside are played by a program,** and their files are simple. Real partners bring sign-in, message formats and far stranger replies.
 - **Silence is noticed only by the dates we set.** If the accountant went quiet after saying that they had our totals, we would not chase until the end of the month.
+- **Part of a delivery counts as failed.** A box with too few books shows as failed work until the rest arrives.
 - **Some of the graph is written by hand.** What each outcome is worked out from is listed in a file, where it could be read from the recipes.
 - **Not every order has a way out.** If nothing at all could come in time, the system would say so and offer no choice.
 - **Each promise is followed on its own.** Choosing between two promises when only one can be kept is a different problem.

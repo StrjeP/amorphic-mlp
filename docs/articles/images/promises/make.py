@@ -69,5 +69,42 @@ def told_and_known():
     save("told-and-known.svg", s)
 
 
-two_orders(); told_and_known()
+# ------------------------------------------- how far the work has got, and whether the promise holds
+def two_questions():
+    s = Svg(760, 392, "Two questions: how far has the work got, and will the promise be kept?")
+    at = dict(zip(("new", "started", "running", "complete", "success"), (270, 342, 414, 494, 574)))
+    s.label(24, 72, "Whose work, and when")
+    for name, x in at.items():
+        s.label(x, 72, name, anchor="middle")
+    s.label(681, 72, "The promise", anchor="middle")
+    kept, danger, late, fine = (("kept", GREEN, GREEN_BG), ("in danger", AMBER, AMBER_BG), ("late", RED, RED_BG),
+                                ("on track", BLUE, BLUE_BG))
+    rows = (
+        ("Our nightly report", "every step is ours to see", ("new", "started", "running", "complete", "success"), False, kept),
+        ("A publisher's list", "Monday 8 February", ("new", "started", "complete", "success"), False, kept),
+        ("The book order", "Monday 8 February", ("new", "started", "running"), False, danger),
+        ("The other publisher's list", "Tuesday 9 February", ("new", "started"), False, late),
+        ("The VAT", "Friday 5 March", ("new", "started", "running", "complete", "success"), True, fine),
+    )
+    for i, (who, when, seen, failed, (word, colour, paper)) in enumerate(rows):
+        y = 104 + i * 48
+        s.text(24, y - 1, who, size=12.5, weight=600)
+        s.sub(24, y + 15, when, size=11)
+        s.line(at["new"], y, at["success"], y, stroke=FRAME, sw=1.25, dash="2 4")
+        s.line(at["new"], y, at[seen[-1]], y, stroke=SUB, sw=2)
+        for state in seen:
+            if state != "success":
+                s.circle(at[state], y, 6, SUB)
+        if seen[-1] == "success":
+            (s.cross if failed else s.tick)(at["success"], y)
+            if failed:
+                s.sub(at["success"], y + 21, "failed", anchor="middle", size=10.5, fill=RED)
+        s.rect(636, y - 14, 90, 28, rx=14, fill=paper, stroke=colour)
+        s.text(681, y + 4, word, size=11.5, weight=600, fill=colour, anchor="middle")
+    s.sub(24, 348, "A dot is a state that somebody saw. The first publisher's list has none at running, because nobody told us.")
+    s.sub(24, 366, "Complete is their word, or the thing itself arriving. Success is our own check.")
+    save("two-questions.svg", s)
+
+
+two_orders(); told_and_known(); two_questions()
 print("done")
