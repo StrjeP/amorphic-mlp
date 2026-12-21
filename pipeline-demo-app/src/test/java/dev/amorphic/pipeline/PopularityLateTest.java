@@ -56,7 +56,7 @@ class PopularityLateTest {
 
         Popularity.View view = promises.agreeToPopularity("sam");
         assertThat(view.missing()).containsExactly("2027-02-27");
-        assertThat(view.state()).isEqualTo("waiting");
+        assertThat(view.state()).as("nobody can say when that night will be here").isEqualTo("in_danger");
         assertThat(posted()).isEmpty();
 
         promises.mornings("2027-03-04");

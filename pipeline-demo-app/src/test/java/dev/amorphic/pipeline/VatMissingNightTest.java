@@ -45,10 +45,12 @@ class VatMissingNightTest {
         nights(2, 26);
         nights(28, 28);
 
-        assertThat(promises.view(null).mornings().get(28).noticed()).singleElement().asString()
-                .contains("can't go to the accountant", "2027-02-27");
+        assertThat(promises.view(null).mornings().get(28).noticed()).satisfiesExactly(
+                n -> assertThat(n).contains("can't go to the accountant", "2027-02-27"),
+                n -> assertThat(n).startsWith("February's VAT figures: in danger, since").contains("nobody can say when",
+                        "because the daily sales report for Saturday 27 February is late"));
         assertThat(promises.vat().missing()).containsExactly("2027-02-27");
-        assertThat(promises.vat().state()).isEqualTo("waiting");
+        assertThat(promises.vat().state()).as("whatever time there is").isEqualTo("in_danger");
         assertThat(records.resolve("post/the-accountant")).doesNotExist();
 
         nights(27, 27);

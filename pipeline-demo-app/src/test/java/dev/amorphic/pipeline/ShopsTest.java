@@ -15,7 +15,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Act 3, slice 0: each shop owes a file every night. One is missing, so the night is held, and run once it comes. */
+/**
+ * Act 3: each shop owes a file every night. One is missing, so the night is held, and run once it comes; and each pipeline
+ * that rests on it works out what that means for its own promise.
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 class ShopsTest {
 
@@ -47,6 +50,19 @@ class ShopsTest {
     private Promises.Waited files(String day, String night) {
         return promises.view(day).asked().stream().filter(w -> w.id().endsWith("shops-files?id=" + night)).findFirst()
                 .orElse(null);
+    }
+
+    private Promises.Waited popular(String day) {
+        return promises.view(day).asked().stream().filter(w -> w.id().contains("popular-titles")).findFirst().orElseThrow();
+    }
+
+    private Promises.Morning last() {
+        List<Promises.Morning> all = promises.view(null).mornings();
+        return all.get(all.size() - 1);
+    }
+
+    private List<String> states() {
+        return network.view(null).nodes().stream().map(Network.Node::state).toList();
     }
 
     private List<Integer> sold(String night) {
@@ -107,26 +123,57 @@ class ShopsTest {
                     "Your file for the night of Sunday 28 February hasn't come. We need it by Thursday 4 March 06:00.\n"));
         }
 
-        assertThat(network.view(null).nodes().get(4).on().get(0).here()).isEqualTo(27);
+        // The same night missing: one can't wait for it, and says so before it is late; the other can.
+        assertThat(states()).containsExactly("chasing", "chasing", "chasing", "waiting", "in_danger");
+        Network.View monday = network.view(null);
+        assertThat(monday.causes()).singleElement().asString().isEqualTo("Leeds' file for Sunday 28 February is late. There is "
+                + "no word of when it will come, and it is given up on Thursday 4 March 06:00.");
+        for (int i : List.of(3, 4)) {
+            assertThat(monday.nodes().get(i).on().get(0)).satisfies(l -> {
+                assertThat(l.here()).isEqualTo(27);
+                assertThat(l.late()).isEqualTo(1);
+                assertThat(l.until()).as("the report's hour, and the sales' half").isEqualTo("2027-03-04T07:30:00Z");
+            });
+        }
+        assertThat(popular(null).state()).isEqualTo("in_danger");
+        assertThat(popular(null).danger()).isEqualTo("all it rests on must be here by Wednesday 3 March 12:00, and may not be "
+                + "until Thursday 4 March 07:30, because Leeds' file for Sunday 28 February is late");
+        assertThat(last().noticed()).contains("February's popular books: in danger, since " + popular(null).danger());
+        assertThat(promises.view(null).asked()).filteredOn(w -> w.id().contains("vat")).extracting(Promises.Waited::state)
+                .as("absorbed").containsOnly("waiting");
 
+        // Leeds says Wednesday morning: soon enough, so it is over on their word alone, and nothing has come.
         promises.mornings("2027-03-02");
-        assertThat(network.view(null).nodes().get(4).on().get(0).here()).isEqualTo(28);
         assertThat(promises.failure()).isNull();
-        Promises.Morning tuesday = promises.view(null).mornings().get(promises.view(null).mornings().size() - 1);
-        assertThat(tuesday.came()).contains("Leeds' file for Sunday 28 February");
-        assertThat(tuesday.noticed()).singleElement().asString().contains("has been run now that every shop's file is in");
+        assertThat(last().came()).containsExactly("word from Leeds, that its file will come by Wednesday 3 March 06:00");
+        assertThat(last().noticed()).containsExactly("February's popular books: out of danger, since Leeds says that its file "
+                + "will come by Wednesday 3 March 06:00");
+        assertThat(states()).containsExactly("chasing", "breached", "breached", "waiting", "waiting");
+        assertThat(network.view(null).causes()).singleElement().asString().contains("Leeds says");
+        assertThat(network.view("2027-03-01").nodes().get(4).state()).as("as it was then").isEqualTo("in_danger");
+        assertThat(records.resolve("post/wellthumbed")).doesNotExist();
+
+        promises.mornings("2027-03-03");
+        assertThat(network.view(null).nodes().get(4).on().get(0).here()).isEqualTo(28);
+        assertThat(network.view(null).causes()).isEmpty();
+        assertThat(promises.failure()).isNull();
+        assertThat(last().came()).contains("Leeds' file for Sunday 28 February");
+        assertThat(last().noticed()).singleElement().asString().contains("has been run now that every shop's file is in");
         assertThat(files(null, "2027-02-28").state()).isEqualTo("met");
         assertThat(sold("2027-02-28")).singleElement().satisfies(n -> assertThat(n).isGreaterThan(1822));
+        assertThat(popular(null).state()).as("kept, on its last day").isEqualTo("met");
         assertThat(promises.popularity().copies()).as("what it is with every file there").isEqualTo(46511);
-        assertThat(promises.vat().sent()).isEqualTo("2027-03-02");
+        assertThat(promises.vat().sent()).isEqualTo("2027-03-03");
         assertThat(log.of(Books.LOCATION, "live", "2027-02-28").orElseThrow().at()).as("late, as it was")
                 .isAfter(Promises.lookedAt(java.time.LocalDate.parse("2027-03-01")));
+        assertThat(promises.stories("popular books")).singleElement().satisfies(s -> assertThat(s.days())
+                .extracting(Promises.Then::state).containsExactly("in_danger", "waiting", "met"));
 
         int ran = runs.runs().size();
         promises.mornings("2027-03-05");
         assertThat(promises.failure()).isNull();
         assertThat(runs.runs()).as("run once").hasSize(ran);
         assertThat(promises.stories("leeds")).singleElement().satisfies(s -> assertThat(s.days())
-                .extracting(Promises.Then::state).containsExactly("chasing", "met"));
+                .extracting(Promises.Then::state).as("chased, then heard from, then here").containsExactly("chasing", "chasing", "met"));
     }
 }

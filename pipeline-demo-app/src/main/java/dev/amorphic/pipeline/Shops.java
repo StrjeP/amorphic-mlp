@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -38,6 +39,8 @@ import java.util.Set;
 public final class Shops {
 
     static final Address FILES = Address.parse("pkg:outcome/shops-files@1.0");
+    /** What a message that says when a file will come is called, after its night. */
+    private static final String WORD = "-word.csv";
 
     private final FileCatalogue published;
     private final Deliveries deliveries;
@@ -210,6 +213,10 @@ public final class Shops {
         List<String> out = new ArrayList<>();
         for (BookList.AskedOf a : owed()) {
             for (Outsiders.Came c : outsiders.from(a.asked().of())) {
+                if (c.name().endsWith(WORD)) {
+                    word(a, c, now).ifPresent(out::add);
+                    continue;
+                }
                 String night = c.name().replaceFirst("[.]csv$", "");
                 String what = "post/" + Outsiders.slug(a.asked().of()) + "/" + c.name();
                 if (c.at().isAfter(now) || open.standing(id(a, night), now).isEmpty()
@@ -233,6 +240,25 @@ public final class Shops {
             }
         }
         return out;
+    }
+
+    /** Takes in what a shop says of when a late file will come. Returns it, the first time. */
+    private Optional<String> word(BookList.AskedOf a, Outsiders.Came c, Instant now) {
+        String id = id(a, c.name().substring(0, c.name().length() - WORD.length()));
+        if (c.at().isAfter(now) || open.standing(id, now).isEmpty()) {
+            return Optional.empty();
+        }
+        Instant coming;
+        try {
+            Table t = Table.parse(c.text(), c.name());
+            coming = LocalDateTime.parse(t.rows().get(0).get(t.column("will come by"))).atZone(Deliveries.ZONE).toInstant();
+        } catch (IllegalArgumentException | IndexOutOfBoundsException | DateTimeParseException e) {
+            return Optional.empty(); // no word we can read is no word
+        }
+        String says = a.asked().of() + " says that its file will come by " + Network.when(coming);
+        return open.willCome(id, c.at(), "post/" + Outsiders.slug(a.asked().of()) + "/" + c.name(), says, coming)
+                ? Optional.of("word from " + a.asked().of() + ", that its file will come by " + Network.when(coming))
+                : Optional.empty();
     }
 
     /** The nights held for a file, whose files are all here now: to be run. */

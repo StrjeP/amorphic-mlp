@@ -10,6 +10,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * What an outcome rests on: the body of its {@code rests} aspect,
@@ -70,6 +71,20 @@ public record Rests(Duration needs, List<On> on) {
      */
     public Instant latest(Instant giveUp, ZoneId zone) {
         return giveUp.atZone(zone).minusDays(needs.toDays()).minus(needs.minusDays(needs.toDays())).toInstant();
+    }
+
+    /**
+     * What of {@code late} this one can't absorb, given up at {@code giveUp}: the longest of them, if it lasts past the
+     * latest that will do. Empty while there is time, so that nothing is passed on to those that rest on this one.
+     */
+    public Optional<Delay> heldUp(Instant giveUp, ZoneId zone, List<Delay> late) {
+        return Delay.worst(late).filter(d -> d.until() == null || d.until().isAfter(latest(giveUp, zone)));
+    }
+
+    /** {@code delay}, as those that rest on this one hear of it: this one still needs its time once it is over. */
+    public Delay passedOn(Delay delay, ZoneId zone) {
+        return delay.until() == null ? delay : new Delay(delay.expectation(), delay.what(), delay.says(), delay.until()
+                .atZone(zone).plusDays(needs.toDays()).plus(needs.minusDays(needs.toDays())).toInstant());
     }
 
     public static Rests read(JsonNode n) {

@@ -1,7 +1,7 @@
-shop,days after a chase
-bristol,1
-cardiff,1
-glasgow,1
-leeds,1
-norwich,1
-york,1
+shop,days after a chase,says when it will come
+bristol,1,no
+cardiff,1,no
+glasgow,1,no
+leeds,2,yes
+norwich,1,no
+york,3,yes

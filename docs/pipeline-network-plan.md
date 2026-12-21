@@ -1,6 +1,6 @@
 # Data Pipeline Demo, Act 3: One Late File
 
-**Status: slices 0 and 1 built, 21 December 2026.** What the user has decided is marked. The rest are suggestions, including every name, date and number.
+**Status: slices 0 to 2 built, 21 December 2026.** What the user has decided is marked. The rest are suggestions, including every name, date and number.
 
 Act 1 reshaped one pipeline. Act 2 followed promises that rest on people outside. This act is about **pipelines that rest on each other**: how trouble in one reaches the others early, and what each makes of it. *Decided by the user: show how the individual pipelines connect into a network, with "in danger" passed up to a dependent pipeline, told through one shop's late file.*
 
@@ -44,9 +44,9 @@ Leeds' file                      LATE
         VAT figures              on track: due 31 March, so there is time
 ```
 
-**Later on Monday.** Leeds says that its file will come on Tuesday. That is their word, and the popularity report can still be made by Wednesday, so its danger is lifted by the new date. Had they said Thursday, it would have stayed.
+**Tuesday 2 March.** Leeds says that its file will come by 06:00 on Wednesday. That is their word, and the popularity report can still be made by noon that day, so its danger is lifted by the new date. Had they said Thursday, as York does, it would have stayed.
 
-**Tuesday 2 March.** The file comes and is checked. The night is run, the sales by book are added, and everything that waited goes on, in order. The danger clears along the way it came. The night's report stays broken, because it was late.
+**Wednesday 3 March.** The file comes and is checked. The night is run, the sales by book are added, and everything that waited goes on, in order. The danger clears along the way it came. The night's report stays broken, because it was late.
 
 **The question at the end:** what did one late file touch, and who heard of it before it hurt them?
 
@@ -86,7 +86,7 @@ Slice 0 is worth having whatever becomes of the rest. Slices 0 to 2 are already 
 - **Slice 0, 21 December 2026.** Each shop owes a file every night, and a night short of one is held.
   - **It starts when it is asked for,** with `./pipeline-demo shops`, which publishes `shops.yaml` (one outcome asked of each shop, all serving "every shop's file is in") and adds `hold` to the daily report's specification. Acts 1 and 2 are unchanged without it, so **act 2 on its own still has the gap.**
   - **Intake holds the night,** by a fact of its own, `every-shop`. The hold itself is Intake's rule: it doesn't read the specification's `hold`, which only says so. Another action would need the two joined up.
-  - **A missing file is forced** with `./pipeline-demo night 2027-02-28 --without leeds`, since every file is really there. Any shop and any night will do. Chased, the shop sends it a day later (`outsiders/the-shops/late-files.csv`).
+  - **A missing file is forced** with `./pipeline-demo night 2027-02-28 --without leeds`, since every file is really there. Any shop and any night will do. Chased, the shop sends it some days later (`outsiders/the-shops/late-files.csv`; a day, until slice 2).
   - **The night is run as soon as its last file is in,** and dated by when that was, so the report stays late. The VAT totals and the popularity report then go the same morning, the second with the right 46,511 copies.
   - **Every night's files would be a long list,** so a night whose files all came in time isn't shown once it is past.
   - A report that arrives a day late now says which day, where it said only the time.
@@ -100,6 +100,14 @@ Slice 0 is worth having whatever becomes of the rest. Slices 0 to 2 are already 
   - **The shelves aren't in it.** They are worked out when somebody looks, and nobody is promised them, so there is nothing to put in danger.
   - A run started before this carries on: for an outcome published without the aspect, the demo's own files are read in its place.
   - Not done: every state shown is still each pipeline's own. Nothing passes along until slice 2.
+- **Slice 2, 21 December 2026.** A late file reaches each pipeline that rests on it, and each works out what it means for its own promise.
+  - **What travels is a `Delay`** (in `:expectation`): what is late, where it started, the last word on it, and until when. It says nothing of what to do. `Rests.heldUp` absorbs it if it ends in time, and if not it is passed on, later by what this pipeline needs.
+  - **On the Monday** the same night is missing for both. The popularity report is in danger, since it can wait until Wednesday noon and the night may not be here until Thursday 07:30. The VAT can wait until 24 March, so it says nothing.
+  - **A shop's word lifts it.** Leeds now says on Tuesday that its file will come on Wednesday morning, so the danger is over a day before the file is here. York says Thursday, so there it stays, and the report is broken on Wednesday. This moved Leeds' file from Tuesday to Wednesday, so that each morning shows one thing.
+  - **A word is good until it is past.** If the time they gave goes by with nothing here, it counts for nothing, and the danger is back. It moves no deadline of ours.
+  - **Noticed once, with where it started,** in the open expectations' log: `in-danger` with its `cause`, and `cleared` when it is over. Where each stands is still worked out each time, so any earlier morning can be asked for.
+  - **A night that stopped for another reason, or was never run,** has no date to come by, so nobody can say when it will be here, and what rests on it is in danger whatever time it has.
+  - Not done: act 2 chases the accountant if it hasn't said by 4 March that it has the totals, so where York's file holds them until that morning, the accountant is chased as they are sent. The delay is absorbed by the VAT's own date, and that milestone doesn't know of it.
 
 ## Not in it
 

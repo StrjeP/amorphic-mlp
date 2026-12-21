@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Dinner rests on the shopping, and can go on without the flowers; the month's kitchen accounts on every day's shopping. */
@@ -43,5 +44,26 @@ class RestsTest {
         assertThatThrownBy(() -> read("{ \"needs\": \"PT1H\", \"on\": [ { \"outcome\": \"pkg:outcome/shopping\", \"cycles\": \"often\" } ] }"))
                 .hasMessageContaining("often");
         assertThatThrownBy(() -> read("{ \"needs\": \"-PT1H\", \"on\": [] }")).hasMessageContaining("less than no time");
+    }
+
+    @Test
+    void oneDelayIsAbsorbedByOneAndPassedOnByAnother() throws Exception {
+        ZoneId zone = ZoneId.of("UTC");
+        Rests dinner = read("{ \"needs\": \"PT2H\", \"on\": [ { \"outcome\": \"pkg:outcome/shopping\" } ] }");
+        Delay van = new Delay("pkg:expectation/van?id=2027-03-05", "The van", null, Instant.parse("2027-03-05T18:00:00Z"));
+        Delay oven = new Delay("pkg:expectation/oven?id=2027-03-05", "The oven", null, Instant.parse("2027-03-05T16:00:00Z"));
+        Delay lost = new Delay("pkg:expectation/list?id=2027-03-05", "The list", null, null);
+
+        assertThat(dinner.heldUp(Instant.parse("2027-03-05T20:00:00Z"), zone, List.of(van, oven))).as("just in time").isEmpty();
+        Delay held = dinner.heldUp(Instant.parse("2027-03-05T19:30:00Z"), zone, List.of(oven, van)).orElseThrow();
+        assertThat(held).as("the one that lasts longest").isEqualTo(van);
+        assertThat(dinner.passedOn(held, zone)).satisfies(d -> {
+            assertThat(d.until()).isEqualTo("2027-03-05T20:00:00Z");
+            assertThat(d.expectation()).as("where it started").isEqualTo(van.expectation());
+        });
+        assertThat(dinner.heldUp(Instant.parse("2027-04-05T19:30:00Z"), zone, List.of(van, lost, oven))).as("no end to it")
+                .contains(lost);
+        assertThat(dinner.passedOn(lost, zone)).isEqualTo(lost);
+        assertThat(dinner.heldUp(Instant.parse("2027-03-05T10:00:00Z"), zone, List.of())).isEmpty();
     }
 }
