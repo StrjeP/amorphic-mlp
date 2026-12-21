@@ -5,6 +5,10 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Visibility;
+import dev.amorphic.approval.Approvals;
+import dev.amorphic.approval.Approvers;
+import dev.amorphic.approval.Decisions;
+import dev.amorphic.approval.FileDecisions;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.Entry;
@@ -15,7 +19,8 @@ import dev.amorphic.expectation.EvalGate;
 import dev.amorphic.expectation.Expectation;
 import dev.amorphic.planner.Contract;
 import dev.amorphic.planner.Permission;
-import dev.amorphic.records.JsonLines;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -39,6 +44,10 @@ import java.util.stream.Stream;
  * publishing; one on trial that turns out worse, for stopping. It also proposes what the outcome should ask for that it
  * doesn't, and a step to meet it where there is none ({@link Wants}). Nothing moves until a person approves, and each approval is
  * recorded with the evidence it rested on.
+ *
+ * <p>What it looks for and what its moves do are the demo's own. Who may approve, and the record, are the framework's
+ * ({@link Approvals}): each decision is written as {@code pkg:schema/decision@1.0} and read back as this demo's
+ * {@link Decision}. Lines written before that are read as they were.
  */
 public final class Governor {
 
@@ -113,7 +122,8 @@ public final class Governor {
     private final Built built;
     private final Models models;
     private final List<Together> together;
-    private final JsonLines<Decision> decisions;
+    private final Decisions decisions;
+    private final Approvals approvals;
     private final Clock clock;
 
     public Governor(FileCatalogue published, FileCatalogue workshop, Candidates candidates, Live live, Wants wants,
@@ -126,7 +136,8 @@ public final class Governor {
         this.built = built;
         this.models = models;
         this.together = List.copyOf(together);
-        this.decisions = new JsonLines<>(records.resolve("decisions.jsonl"), Decision.class);
+        this.decisions = new FileDecisions(records.resolve("decisions.jsonl"), Governor::older);
+        this.approvals = new Approvals(decisions, clock, null);
         this.clock = clock;
     }
 
@@ -354,10 +365,10 @@ public final class Governor {
         String what = "Customers' tickets may go to " + model + (asked == Permission.Use.EVAL ? " as test cases."
                 : asked == Permission.Use.SHADOW ? " to be answered beside what serves." : " to answer customers.");
         List<String> terms = now.instead().entrySet().stream().map(e -> "In place of " + e.getKey() + ", only " + e.getValue() + ".").toList();
-        Decision d = new Decision(clock.instant(), by, "permit-" + model + "-" + asked.word(), Move.PERMIT, address.toString(), what, terms,
-                List.of(add(published, address, Map.of("permission", body), what, by)), null);
-        decisions.add(d);
-        return d;
+        // Nobody proposed it, so what this demo calls it goes in the details.
+        return own(approvals.byHand(by, word(Move.PERMIT), address, what, terms,
+                List.of(add(published, address, Map.of("permission", body), what, by)),
+                called("permit-" + model + "-" + asked.word()), false));
     }
 
     private static Proposal proposal(Move move, Subject it, String what, List<String> evidence) {
@@ -391,7 +402,42 @@ public final class Governor {
     }
 
     public List<Decision> decisions() {
-        return decisions.all();
+        return decisions.all().stream().map(Governor::own).toList();
+    }
+
+    /** A proposal as the framework knows it: its owner approves it, or anyone does where it has none. */
+    private static dev.amorphic.approval.Proposal shared(Proposal p) {
+        return new dev.amorphic.approval.Proposal(p.id(), word(p.move()), p.candidate(), p.what(), p.evidence(),
+                p.owner() == null ? Approvers.anyone() : Approvers.named(p.owner()), null, null, false);
+    }
+
+    private static String word(Move move) {
+        return move.name().toLowerCase(Locale.ROOT);
+    }
+
+    private static JsonNode called(String id) {
+        return JsonNodeFactory.instance.objectNode().put("called", id);
+    }
+
+    /** A decision as this demo shows it, from the shared shape. */
+    static Decision own(dev.amorphic.approval.Decision d) {
+        return new Decision(d.at(), d.by(), d.proposal() != null ? d.proposal() : d.details().path("called").asText(),
+                Move.valueOf(d.kind().toUpperCase(Locale.ROOT)), d.subject().toString(), d.why(), d.evidence(), d.changes(), d.as());
+    }
+
+    /** A decision written before the shared shape, in it: a permission was signed by hand, and any other move was made. */
+    static dev.amorphic.approval.Decision older(JsonNode line) {
+        Decision d;
+        try {
+            d = FileDecisions.json().treeToValue(line, Decision.class);
+        } catch (IOException e) {
+            throw new UncheckedIOException("can't read a decision written before " + dev.amorphic.approval.Decision.SCHEMA, e);
+        }
+        boolean signed = d.move() == Move.PERMIT;
+        return new dev.amorphic.approval.Decision(dev.amorphic.approval.Decision.SCHEMA, d.at(), null, d.by(), d.as(),
+                signed ? dev.amorphic.approval.Decision.BY_HAND : dev.amorphic.approval.Decision.MADE, signed ? null : d.proposal(),
+                word(d.move()), Address.parse(d.candidate()), d.what(), d.evidence(), d.changes(),
+                signed ? called(d.proposal()) : null, null);
     }
 
     /**
@@ -410,17 +456,19 @@ public final class Governor {
                     + (as == null ? "" : "; not " + as));
         }
         Together several = found.stream().filter(f -> f.proposal() == p).map(Finding::together).filter(Objects::nonNull).findFirst().orElse(null);
-        List<String> changes = switch (p.move()) {
+        Approvals.Answer answer = approvals.carryOut(id, List.of(shared(p)), by, p.owner(), x -> switch (p.move()) {
             case TRY -> beginTrial(p, several, as == null ? by : by + " for " + as);
             case PUBLISH -> publish(p, several, as == null ? by : by + " for " + as);
             case STOP -> stop(p, several, by);
             case WANT -> List.of(add(published, p.candidate(), wants.withWant(p.id()), "A new want.", by));
             case DEMAND -> demand(p, by + " for " + as);
             case PERMIT -> throw new IllegalStateException("a permission is signed, not proposed");
+        });
+        return switch (answer) {
+            case Approvals.Answer.Complete made -> own(made.recorded());
+            case Approvals.Answer.Refused refused -> throw new IllegalArgumentException(refused.why());
+            default -> throw new IllegalStateException("an approval came to " + answer);
         };
-        Decision d = new Decision(clock.instant(), by, p.id(), p.move(), p.candidate().toString(), p.what(), p.evidence(), changes, p.owner());
-        decisions.add(d);
-        return d;
     }
 
     /**
