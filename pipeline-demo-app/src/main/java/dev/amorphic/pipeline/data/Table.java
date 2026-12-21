@@ -39,7 +39,7 @@ public record Table(List<String> columns, List<List<String>> rows) {
         return new Table(cols, out);
     }
 
-    static Table parse(String text, String where) {
+    public static Table parse(String text, String where) {
         List<String> lines = text.lines().filter(l -> !l.isBlank()).toList();
         if (lines.isEmpty()) {
             throw new IllegalArgumentException(where + " is empty: it needs at least a header");

@@ -9,6 +9,8 @@ version = "0.1.0"
 
 dependencies {
     api(project(":envelope"))
+    // An open expectation's record is kept as JSON lines.
+    implementation(project(":records"))
     api("com.fasterxml.jackson.core:jackson-databind:2.19.2")
     testImplementation("org.assertj:assertj-core:3.27.3")
 }

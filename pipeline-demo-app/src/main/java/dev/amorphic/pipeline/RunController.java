@@ -34,10 +34,13 @@ class RunController {
     private final Fixes fixes;
     private final Books books;
     private final Shelves shelves;
+    private final Promises promises;
 
     RunController(NightlyRuns runs, Explanation explanation, Planning planning, Evidence evidence,
             Deliveries deliveries, FileCatalogue workshop, FileCatalogue published, Governance governance,
-            dev.amorphic.pipeline.steps.TeamSteps steps, Fixes fixes, Books books, Shelves shelves) {
+            dev.amorphic.pipeline.steps.TeamSteps steps, Fixes fixes, Books books, Shelves shelves,
+            Promises promises) {
+        this.promises = promises;
         this.books = books;
         this.shelves = shelves;
         this.fixes = fixes;
@@ -105,11 +108,31 @@ class RunController {
         return runs.replay(night);
     }
 
-    /** Starts the books (act 2): Stock's step and outcome are published, and nights already staged are added up. */
+    /** What starting the books did: Stock's part, what is asked of the suppliers, and what stopped the mornings. */
+    record BooksStarted(Books.Started books, List<String> suppliers, String failure) {}
+
+    /**
+     * Starts the books (act 2): Stock's step and outcome are published, and nights already staged are added up; and the
+     * suppliers are asked for their weekly lists.
+     */
     @PostMapping("/books")
-    Books.Started startBooks() {
+    BooksStarted startBooks() {
         published.check();
-        return books.start();
+        Books.Started started = books.start();
+        List<String> suppliers = promises.start();
+        return new BooksStarted(started, suppliers, promises.failure());
+    }
+
+    /** What we have promised, and what each waits for, on the morning of {@code day} (default: the latest). */
+    @GetMapping("/promises")
+    Promises.View promises(@RequestParam(required = false) String day) {
+        return promises.view(day);
+    }
+
+    /** The books as the suppliers' lists leave them on the morning of {@code day} (default: the latest). */
+    @GetMapping("/book-list")
+    BookList.View bookList(@RequestParam(required = false) String day) {
+        return promises.bookList(day);
     }
 
     /** Each night's sales by book, as they were run. */

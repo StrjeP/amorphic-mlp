@@ -182,13 +182,36 @@ class PipelineConfig {
     Books books(Composer composer, FileCatalogue published, Problems problems, NightlyRuns runs, DeliveryLog log,
             DatasetStore store, @Value("${pipeline.env}") Path env, @Value("${pipeline.records}") Path records) {
         Books books = new Books(composer, published, problems, runs, log, store, env, records, Clock.systemUTC());
-        runs.then(books::afterNight);
         return books;
     }
 
     @Bean
-    Shelves shelves(DeliveryLog log, DatasetStore store) {
-        return new Shelves(log, store);
+    Outsiders outsiders(@Value("${pipeline.outsiders}") Path program, @Value("${pipeline.env}") Path env,
+            @Value("${pipeline.records}") Path records) {
+        return new Outsiders(program, env.resolve("outsiders"), records.resolve("post"));
+    }
+
+    @Bean
+    BookList bookList(FileCatalogue published, DeliveryLog log, DatasetStore store) {
+        return new BookList(published, log, store);
+    }
+
+    /** What we have promised, and what we wait for from others: looked at each morning, once the night's work is over. */
+    @Bean
+    Promises promises(FileCatalogue published, Outsiders outsiders, BookList list, Books books, Deliveries deliveries,
+            DeliveryLog log, DatasetStore store, NightlyRuns runs, @Value("${pipeline.env}") Path env,
+            @Value("${pipeline.records}") Path records) {
+        Promises promises = new Promises(published, outsiders, list, books, deliveries, log, store, env, records);
+        runs.then(report -> {
+            books.afterNight(report);
+            promises.afterNight(report.night());
+        });
+        return promises;
+    }
+
+    @Bean
+    Shelves shelves(DeliveryLog log, DatasetStore store, BookList list) {
+        return new Shelves(log, store, list);
     }
 
     @Bean

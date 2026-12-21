@@ -460,6 +460,12 @@ permission:
 
 The root holds the schema only (`pkg:schema/catalogue-permission@1.0`); a catalogue that keeps permissions names the aspect in a capability definition of its own.
 
+## 47. Asked of somebody else
+
+21 December 2026, for slice 1 of the pipeline demo's second act. An outcome may be somebody else's to meet: the `asked` aspect (`pkg:definition/outcome@1.7`) says who it is asked of, the day of the week it is expected if it is a weekly thing, and which outcome of ours rests on it. Such an outcome has no recipe, since how it is met is theirs, and so it is left out of the typed view's recipes. Its `expectation` holds as anybody's would.
+
+In an expectation, a deadline's chase and give-up may each be a length of time after the start (`P1DT6H`) as well as a time of day. Every aspect already written means what it did.
+
 ## Decisions
 
 5 December 2026, with the user:

@@ -22,8 +22,10 @@ public final class Shelves {
 
     private final DeliveryLog log;
     private final DatasetStore store;
+    private final BookList list;
 
-    public Shelves(DeliveryLog log, DatasetStore store) {
+    public Shelves(DeliveryLog log, DatasetStore store, BookList list) {
+        this.list = list;
         this.log = log;
         this.store = store;
     }
@@ -49,9 +51,10 @@ public final class Shelves {
      * @param asOf      the last night taken into account, or null when none has been
      * @param missing   nights between the two with no sales added up: what is left is too high by whatever they sold
      * @param low       the shelves holding fewer than the shop wants, the emptiest first
+     * @param lists     which of each supplier's lists the titles come from, on the morning after {@code asOf}
      */
     public record View(String countedOn, String asOf, List<String> missing, List<Shop> shops, List<Shelf> low,
-            List<Shelf> shelves) {}
+            List<Shelf> shelves, List<BookList.From> lists) {}
 
     /** @param night the last night to take into account, or null for the latest there is */
     public View view(String night) {
@@ -86,7 +89,9 @@ public final class Shelves {
                 m[1] += Integer.parseInt(r.get(returned));
             }
         }
-        Map<String, String> titles = titles();
+        BookList.View books = list.view(asOf == null ? null : Promises.lookedAt(asOf.plusDays(1)));
+        Map<String, String> titles = new java.util.HashMap<>();
+        books.books().forEach(b -> titles.put(b.item(), b.title()));
         List<Shelf> shelves = new ArrayList<>();
         for (List<String> r : counted.rows()) {
             String shop = r.get(counted.column("shop"));
@@ -109,7 +114,7 @@ public final class Shelves {
                 (int) e.getValue().stream().filter(Shelf::low).count())).toList();
         List<Shelf> low = shelves.stream().filter(Shelf::low).sorted(Comparator.comparingInt(Shelf::left)
                 .thenComparing(Shelf::item).thenComparing(Shelf::shop)).toList();
-        return new View(countedOn.toString(), asOf == null ? null : asOf.toString(), missing, shops, low, shelves);
+        return new View(countedOn.toString(), asOf == null ? null : asOf.toString(), missing, shops, low, shelves, books.lists());
     }
 
     /** Each night's latest delivered sales, after {@code countedOn} and no later than {@code last}. */
@@ -122,13 +127,6 @@ public final class Shelves {
                         out.put(night, d); // the log is in order, so the last one stands
                     }
                 });
-        return out;
-    }
-
-    private Map<String, String> titles() {
-        Table books = store.reference("books.csv");
-        Map<String, String> out = new java.util.HashMap<>();
-        books.rows().forEach(r -> out.put(r.get(books.column("item")), r.get(books.column("title"))));
         return out;
     }
 }

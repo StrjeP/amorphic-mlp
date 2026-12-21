@@ -1,0 +1,35 @@
+# What is asked of the suppliers once the books are started (act 2, slice 1). Nobody here makes these: each outcome says
+# who it is asked of and how often, and has no recipe. The book list rests on both.
+#
+# The deadline is counted from the start of the Monday: chased on Tuesday at 06:00, given up on Friday at 06:00.
+changes:
+  - entry: pkg:outcome/book-list@1.0
+    about: { description: "The book list is current" }
+    expectation:
+      deadline: { chase: P1DT6H, give-up: P4DT6H }
+      happy: [deliver]
+      unhappy: [tell-owners, hand-to-person]
+
+  - entry: pkg:location/list-from-tern-and-thistle
+    about: { description: "Tern and Thistle's weekly lists, as they came, once checked.", owner: stock, environments: [live] }
+  - entry: pkg:outcome/list-from-tern-and-thistle@1.0
+    about: { description: "Tern and Thistle's list" }
+    asked: { of: Tern and Thistle, every: monday, for: pkg:outcome/book-list@1.0 }
+    delivers: { location: pkg:location/list-from-tern-and-thistle }
+    expectation:
+      quality: [complete]
+      deadline: { chase: P1DT6H, give-up: P4DT6H }
+      happy: [deliver]
+      unhappy: [tell-owners, hand-to-person]
+
+  - entry: pkg:location/list-from-quillmark
+    about: { description: "Quillmark's weekly lists, as they came, once checked.", owner: stock, environments: [live] }
+  - entry: pkg:outcome/list-from-quillmark@1.0
+    about: { description: "Quillmark's list" }
+    asked: { of: Quillmark, every: monday, for: pkg:outcome/book-list@1.0 }
+    delivers: { location: pkg:location/list-from-quillmark }
+    expectation:
+      quality: [complete]
+      deadline: { chase: P1DT6H, give-up: P4DT6H }
+      happy: [deliver]
+      unhappy: [tell-owners, hand-to-person]
