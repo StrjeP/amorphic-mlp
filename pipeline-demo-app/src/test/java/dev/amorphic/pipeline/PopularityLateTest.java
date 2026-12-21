@@ -31,7 +31,7 @@ class PopularityLateTest {
     @Autowired
     Books books;
     @Autowired
-    Promises promises;
+    Expectations expectations;
 
     private static List<String> posted() throws IOException {
         Path to = records.resolve("post/wellthumbed/to");
@@ -51,28 +51,28 @@ class PopularityLateTest {
             }
         }
         books.start();
-        promises.start();
-        assertThat(promises.failure()).isNull();
+        expectations.start();
+        assertThat(expectations.failure()).isNull();
 
-        Popularity.View view = promises.agreeToPopularity("sam");
+        Popularity.View view = expectations.agreeToPopularity("sam");
         assertThat(view.missing()).containsExactly("2027-02-27");
         assertThat(view.state()).as("nobody can say when that night will be here").isEqualTo("in_danger");
         assertThat(posted()).isEmpty();
 
-        promises.mornings("2027-03-04");
-        assertThat(promises.failure()).isNull();
-        assertThat(promises.popularity().state()).isEqualTo("breached");
+        expectations.mornings("2027-03-04");
+        assertThat(expectations.failure()).isNull();
+        assertThat(expectations.popularity().state()).isEqualTo("breached");
         assertThat(posted()).containsExactly("2027-03-03-late-2027-02.txt");
-        assertThat(promises.view(null).mornings().getLast().noticed()).singleElement()
+        assertThat(expectations.view(null).mornings().getLast().noticed()).singleElement()
                 .isEqualTo("February's popular books, for Wednesday 3 March: not done, so we are late");
 
         runs.run("2027-02-27");
-        promises.mornings("2027-03-05");
-        assertThat(promises.popularity().sent()).isEqualTo("2027-03-05");
-        assertThat(promises.popularity().state()).as("it went, and it was late").isEqualTo("breached");
+        expectations.mornings("2027-03-05");
+        assertThat(expectations.popularity().sent()).isEqualTo("2027-03-05");
+        assertThat(expectations.popularity().state()).as("it went, and it was late").isEqualTo("breached");
         assertThat(posted()).containsExactly("2027-03-03-late-2027-02.txt", "2027-03-05-popular-titles-2027-02.csv");
 
-        promises.agreeToPopularity("sam");
+        expectations.agreeToPopularity("sam");
         assertThat(posted()).hasSize(2);
     }
 }

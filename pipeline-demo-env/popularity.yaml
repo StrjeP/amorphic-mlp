@@ -35,7 +35,7 @@ changes:
     about: { description: "Each month's popular books, as they were sent to the site that asked.", owner: stock, environments: [live] }
 
 # The outcome's recipe is the planner's. What may leave is part of what is expected: these columns and no others, and no
-# shop or customer named in any of them. Promised by 18:00 on the 3rd of the next month.
+# shop or customer named in any of them. Expected by 18:00 on the 3rd of the next month.
 outcome:
   delivers: { location: pkg:location/to-the-popularity-site }
   expectation:

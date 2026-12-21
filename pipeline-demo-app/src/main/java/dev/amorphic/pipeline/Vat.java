@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
  */
 public final class Vat {
 
-    static final Address PROMISE = Address.parse("pkg:outcome/vat-figures@1.0");
+    static final Address OUTCOME = Address.parse("pkg:outcome/vat-figures@1.0");
     static final Address WORK = Address.parse("pkg:outcome/vat-worked-out@1.0");
     static final Address SENT = Address.parse("pkg:location/to-the-accountant");
     static final Address FIGURES = Address.parse("pkg:location/vat-figures");
@@ -100,16 +100,16 @@ public final class Vat {
 
     /**
      * @param month    the month, such as 2027-02, or null before there is one
-     * @param promised the day the figures are promised by
+     * @param expected the day the figures are expected by
      * @param due      the day each shop's return is due
-     * @param state    where the promise stands
+     * @param state    where the expectation stands
      * @param missing  the month's nights with no sales added up: nothing is sent until there are none
      * @param sent     the day the totals went out, or null
      * @param taken    what the accountant said when they had them, or null
      * @param sentBack why each answer that was sent back was
      * @param published the inventory id of the published figures, or null
      */
-    public record View(String month, String promised, String due, String state, List<String> missing, String sent,
+    public record View(String month, String expected, String due, String state, List<String> missing, String sent,
             String taken, List<String> sentBack, String published, String totalsBy, String vatBy, List<Line> lines) {}
 
     /** Publishes what is asked of the accountant, unless it is there. */
@@ -130,9 +130,9 @@ public final class Vat {
         return month.plusMonths(2).atDay(7);
     }
 
-    /** The day {@code month}'s figures are promised for. */
+    /** The day {@code month}'s figures are expected by. */
     Instant start(YearMonth month) {
-        return due(month).minusDays(file.path("promised").path("days-before-due").asInt())
+        return due(month).minusDays(file.path("expected").path("days-before-due").asInt())
                 .atStartOfDay(Deliveries.ZONE).toInstant();
     }
 
@@ -141,8 +141,8 @@ public final class Vat {
     }
 
     /**
-     * Once a month is over, promises its figures and sends its totals out: kept first, then asked for, then posted, so
-     * stopping anywhere on the way sends them once. Returns what can't be done, to be noticed.
+     * Once a month is over, opens what is expected of its figures and sends its totals out: kept first, then asked for,
+     * then posted, so stopping anywhere on the way sends them once. Returns what can't be done, to be noticed.
      */
     List<String> send(LocalDate day) {
         YearMonth month = YearMonth.from(day).minusMonths(1);
@@ -150,11 +150,11 @@ public final class Vat {
         if (entry(WORK).isEmpty() || nights.isEmpty()) {
             return List.of();
         }
-        Instant now = Promises.lookedAt(day);
-        Entry ours = entry(PROMISE).orElseThrow();
-        String promise = OpenExpectations.id(PROMISE, month.toString());
-        open.open(new Opening(promise, PROMISE.toString(), null, name(month) + "'s VAT figures", start(month),
-                Deliveries.ZONE.getId(), ours.aspects().get("expectation").body(), null), now);
+        Instant now = Expectations.lookedAt(day);
+        Entry entry = entry(OUTCOME).orElseThrow();
+        String ours = OpenExpectations.id(OUTCOME, month.toString());
+        open.open(new Opening(ours, OUTCOME.toString(), null, name(month) + "'s VAT figures", start(month),
+                Deliveries.ZONE.getId(), entry.aspects().get("expectation").body(), null), now);
         if (sent(month, PURCHASES).isEmpty()) {
             List<String> missing = kept.missing(month);
             if (!missing.isEmpty()) {
@@ -167,11 +167,11 @@ public final class Vat {
         Entry work = entry(WORK).orElseThrow();
         open.open(new Opening(work(month), WORK.toString(), accountant(), work.aspects().get("about").body()
                 .path("description").asText(), start(month), Deliveries.ZONE.getId(),
-                work.aspects().get("expectation").body(), promise), now);
+                work.aspects().get("expectation").body(), ours), now);
         // The sales last: the accountant starts once they have both.
         for (String what : List.of(PURCHASES, SALES)) {
             Delivery d = sent(month, what).orElseThrow();
-            outsiders.to(accountant(), Promises.day(d.at()) + "-" + what + "-" + month + ".csv",
+            outsiders.to(accountant(), Expectations.day(d.at()) + "-" + what + "-" + month + ".csv",
                     store.read(d.dataset().stored()).table().text());
         }
         return List.of();
@@ -284,9 +284,9 @@ public final class Vat {
         String says;
         try {
             Table t = Table.parse(c.text(), c.name());
-            says = "they expect to be done on " + Promises.day(LocalDate.parse(t.rows().get(0).get(t.column("ready"))));
+            says = "they expect to be done on " + Expectations.day(LocalDate.parse(t.rows().get(0).get(t.column("ready"))));
         } catch (IllegalArgumentException | IndexOutOfBoundsException | java.time.DateTimeException e) {
-            return outsiders.to(accountant(), Promises.day(now) + "-refused-" + c.name().replace(".csv", ".txt"),
+            return outsiders.to(accountant(), Expectations.day(now) + "-refused-" + c.name().replace(".csv", ".txt"),
                     "We can't read what you sent: " + e.getMessage() + ". Please send it again.\n")
                     ? "something from " + accountant() + " that can't be read: " + e.getMessage() : null;
         }
@@ -313,7 +313,7 @@ public final class Vat {
             publish(month, figures, checked.quality(), c.at());
         } else {
             found = checked.problem();
-            outsiders.to(accountant(), Promises.day(now) + "-refused-" + c.name().replace(".csv", ".txt"),
+            outsiders.to(accountant(), Expectations.day(now) + "-refused-" + c.name().replace(".csv", ".txt"),
                     "Your figures for " + name(month) + " weren't worked from the totals we sent, or don't add up: " + found
                             + ". Please put them right and send them again.\n");
         }
@@ -383,10 +383,10 @@ public final class Vat {
                         Map.of("shops", rows, "wrong", (long) wrongSums.size()))), all.isEmpty() ? null : String.join("; ", all));
     }
 
-    /** The latest month promised by {@code now}. */
+    /** The latest month whose figures were expected by {@code now}. */
     View view(Instant now) {
         Optional<Standing> latest = now == null ? Optional.empty() : open.all(now).stream()
-                .filter(s -> s.opening().outcome().equals(PROMISE.toString())).reduce((a, b) -> b);
+                .filter(s -> s.opening().outcome().equals(OUTCOME.toString())).reduce((a, b) -> b);
         if (latest.isEmpty()) {
             return new View(null, null, null, null, List.of(), null, null, List.of(), null, null, null, List.of());
         }
@@ -407,9 +407,9 @@ public final class Vat {
                 .map(OpenExpectations.Event::why).toList();
         String taken = latest.get().parts().stream().flatMap(p -> p.steps().stream()).map(OpenExpectations.Step::says)
                 .filter(java.util.Objects::nonNull).findFirst().orElse(null);
-        return new View(month.toString(), Promises.day(start(month)).toString(), due(month).toString(),
+        return new View(month.toString(), Expectations.day(start(month)).toString(), due(month).toString(),
                 latest.get().state().name().toLowerCase(Locale.ROOT), sent.isPresent() ? List.of() : kept.missing(month),
-                sent.map(d -> Promises.day(d.at()).toString()).orElse(null), taken, back,
+                sent.map(d -> Expectations.day(d.at()).toString()).orElse(null), taken, back,
                 figures.map(d -> d.dataset().id().toString()).orElse(null), OURS, accountant(), lines);
     }
 }

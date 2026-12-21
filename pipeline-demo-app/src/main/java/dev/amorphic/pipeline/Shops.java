@@ -152,16 +152,16 @@ public final class Shops {
         Instant now = Deliveries.runStarts(night, null);
         Instant start = LocalDate.parse(night).atStartOfDay(Deliveries.ZONE).toInstant();
         Entry ours = published.current().entries().stream().filter(e -> e.address().equals(FILES)).findFirst().orElseThrow();
-        String promise = OpenExpectations.id(FILES, night);
+        String whole = OpenExpectations.id(FILES, night);
         Map<String, Table> here = here(night);
         if (here == null) {
             return; // no shop has anything for this night at all: there is nothing to run
         }
-        open.open(new Opening(promise, FILES.toString(), null, ours.aspects().get("about").body().path("description").asText(),
+        open.open(new Opening(whole, FILES.toString(), null, ours.aspects().get("about").body().path("description").asText(),
                 start, Deliveries.ZONE.getId(), ours.aspects().get("expectation").body(), null), now);
         for (BookList.AskedOf a : owed) {
             open.open(new Opening(id(a, night), a.entry().address().toString(), a.asked().of(), a.what(), start,
-                    Deliveries.ZONE.getId(), a.entry().aspects().get("expectation").body(), promise), now);
+                    Deliveries.ZONE.getId(), a.entry().aspects().get("expectation").body(), whole), now);
             Table file = here.get(Outsiders.slug(a.asked().of()));
             boolean came = open.standing(id(a, night), Instant.MAX).orElseThrow().arrived() != null;
             if (file != null && !came) {
@@ -235,7 +235,7 @@ public final class Shops {
                     open.arrived(id(a, night), c.at(), what, Quality.of(Quality.Fact.of(what, "complete", false, Map.of())),
                             problem);
                 }
-                out.add(a.what() + " for " + Promises.day(LocalDate.parse(night))
+                out.add(a.what() + " for " + Expectations.day(LocalDate.parse(night))
                         + (problem == null ? "" : ": refused, " + problem));
             }
         }
@@ -280,12 +280,12 @@ public final class Shops {
     static boolean uneventful(Standing s, LocalDate today) {
         return Address.parse(s.opening().outcome()).equals(FILES) && s.state() == Expectation.State.MET
                 && s.parts().stream().allMatch(p -> p.arrived().isBefore(p.opening().chase()))
-                && Promises.day(s.opening().start()).isBefore(today.minusDays(1));
+                && Expectations.day(s.opening().start()).isBefore(today.minusDays(1));
     }
 
     /** What the message asking for a late file says. */
     static String chasing(Opening o) {
-        return "Your file for the night of " + Promises.day(Promises.day(o.start())) + " hasn't come.";
+        return "Your file for the night of " + Expectations.day(Expectations.day(o.start())) + " hasn't come.";
     }
 
     /** Whether {@code o} is a shop's file. */

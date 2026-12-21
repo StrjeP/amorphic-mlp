@@ -54,9 +54,9 @@ import java.util.stream.Collectors;
  * <p>The wholesaler tells us it is confirmed, and that it is sent. That is their word. Only the books, counted here, meet
  * what we expect of them.
  *
- * <p>When their word is that they can't do all of it in time, the promise is in danger days before it is late, and a person
- * chooses (slice 3): give the shops a new date, or buy the rest elsewhere for more. Either way the order is split in two,
- * and both serve the one promise.
+ * <p>When their word is that they can't do all of it in time, the expectation is in danger days before it is late, and
+ * a person chooses (slice 3): give the shops a new date, or buy the rest elsewhere for more. Either way the order is
+ * split in two, and both serve the one expectation.
  *
  * <p>When a supplier withdraws a book that is on order, a person may cancel the order until it is sent (slice 6).
  */
@@ -112,14 +112,14 @@ final class Orders {
      * @param id       its number: the title's, and how many times we have ordered it
      * @param outcome  the outcome it is a case of, which says what is expected of whom
      * @param ordered  the morning it was approved
-     * @param promised the day it is needed by
-     * @param promise  the cycle of the promise to the shops it serves
+     * @param needed   the day it is needed by
+     * @param serves   the cycle of what the shops expect, which it serves
      * @param from     the order it was split from, or null
      * @param shops    how many copies for each shop
      * @param price    what we pay for a copy
      */
-    record Order(String id, String outcome, String item, String title, String of, String ordered, String promised,
-            String promise, String from, Map<String, Integer> shops, int copies, String price, String cost) {
+    record Order(String id, String outcome, String item, String title, String of, String ordered, String needed,
+            String serves, String from, Map<String, Integer> shops, int copies, String price, String cost) {
 
         String expectation() {
             return OpenExpectations.id(Address.parse(outcome), id);
@@ -130,13 +130,13 @@ final class Orders {
         }
 
         Instant start() {
-            return LocalDate.parse(promised).atStartOfDay(Deliveries.ZONE).toInstant();
+            return LocalDate.parse(needed).atStartOfDay(Deliveries.ZONE).toInstant();
         }
 
         /** The same order, for only these shops' copies. */
         Order only(Map<String, Integer> shops) {
             int copies = shops.values().stream().mapToInt(Integer::intValue).sum();
-            return new Order(id, outcome, item, title, of, ordered, promised, promise, from, shops, copies, price,
+            return new Order(id, outcome, item, title, of, ordered, needed, serves, from, shops, copies, price,
                     new BigDecimal(price).multiply(BigDecimal.valueOf(copies)).toPlainString());
         }
     }
@@ -164,14 +164,14 @@ final class Orders {
     List<Governance.Proposal> proposals(LocalDate day) {
         List<Governance.Proposal> out = new ArrayList<>(wanted(day).stream().map(w -> new Governance.Proposal(
                 KIND + "-" + w.order().id(), KIND, subject().toString(), w.why(), w.evidence(), List.of(), List.of(),
-                List.of(), "Waiting for any one person to approve: it spends money, and makes the shops a promise.")).toList());
+                List.of(), "Waiting for any one person to approve: it spends money, and the shops will expect the books.")).toList());
         List<Choice> choices = choices(day);
         for (Choice c : choices) {
             boolean both = choices.stream().filter(o -> o.split().keep().id().equals(c.split().keep().id())).count() > 1;
             out.add(new Governance.Proposal(c.id(), c.split().choice(), subject().toString(), c.split().why(), c.evidence(),
                     List.of(), List.of(), List.of(), (both ? "One of two ways out: approving either closes the other. "
                             : entry(ELSEWHERE).isEmpty() ? "" : "It is too late to buy the rest elsewhere. ")
-                            + "Any one person may approve. Left alone, the promise will be broken."));
+                            + "Any one person may approve. Left alone, the expectation won't be met."));
         }
         for (Unwanted u : unwanted(day)) {
             out.add(new Governance.Proposal(CANCEL + "-" + u.order().id(), CANCEL, subject().toString(), u.why(), u.evidence(),
@@ -189,7 +189,7 @@ final class Orders {
         if (day == null || made().isEmpty()) {
             return out;
         }
-        Instant now = Promises.lookedAt(day);
+        Instant now = Expectations.lookedAt(day);
         Map<String, BookList.Book> books = list.view(now).books().stream().collect(Collectors.toMap(BookList.Book::item, b -> b));
         for (Order o : made()) {
             BookList.Book book = books.get(o.item());
@@ -201,9 +201,9 @@ final class Orders {
             Shelves.View view = shelves.view(null);
             out.add(new Unwanted(o, book.supplier() + " has withdrawn " + o.title() + " (" + o.item() + ") since it was ordered. "
                     + "We wouldn't order it now. Cancelling order " + o.id() + " saves £" + o.cost()
-                    + ", and calls off what the shops were promised of it.", List.of(
-                            "withdrawn by " + book.supplier() + "'s list of " + Promises.day(LocalDate.parse(book.withdrawn()))
-                                    + "; ordered on " + Promises.day(LocalDate.parse(o.ordered())),
+                    + ", and calls off what the shops expect of it.", List.of(
+                            "withdrawn by " + book.supplier() + "'s list of " + Expectations.day(LocalDate.parse(book.withdrawn()))
+                                    + "; ordered on " + Expectations.day(LocalDate.parse(o.ordered())),
                             o.copies() + " copies still to come from " + o.of() + ", not sent yet by anything it has told us",
                             "on the shelves after the night of " + view.asOf() + ": " + view.shelves().stream()
                                     .filter(x -> x.item().equals(o.item())).map(x -> x.shop() + " " + x.left())
@@ -241,7 +241,7 @@ final class Orders {
         if (day == null) {
             return out;
         }
-        Instant now = Promises.lookedAt(day);
+        Instant now = Expectations.lookedAt(day);
         for (Order o : approved()) {
             Optional<Standing> s = open.standing(o.expectation(), now);
             if (s.isEmpty() || !s.get().open() || s.get().danger() == null || open.events().stream()
@@ -249,7 +249,7 @@ final class Orders {
                 continue;
             }
             Confirmed c = confirmed(o).orElseThrow();
-            LocalDate promised = LocalDate.parse(o.promised());
+            LocalDate needed = LocalDate.parse(o.needed());
             if (c.inTime() == 0 || c.later() == null) {
                 continue; // nothing to split
             }
@@ -274,23 +274,23 @@ final class Orders {
                     && later.containsKey(x.shop())).map(x -> x.shop() + " has " + x.left()).collect(Collectors.joining(", "))
                     + " after the night of " + view.asOf();
             String danger = capital(s.get().danger()) + ".";
-            if (day.isBefore(promised)) {
+            if (day.isBefore(needed)) {
                 Order second = new Order(o.id() + REST, o.outcome(), o.item(), o.title(), o.of(), day.toString(),
-                        c.later().toString(), o.promise(), o.id(), later, rest.copies(), o.price(), rest.cost());
+                        c.later().toString(), o.serves(), o.id(), later, rest.copies(), o.price(), rest.cost());
                 out.add(new Choice(new Split(NEW_DATE, danger + " This gives the shops a new date, "
-                        + Promises.day(c.later()) + " in place of " + Promises.day(promised) + ", and costs no more.",
+                        + Expectations.day(c.later()) + " in place of " + Expectations.day(needed) + ", and costs no more.",
                         keep, second), List.of(waiting, "the " + o.copies() + " copies still cost £" + o.cost())));
             }
             JsonNode rules = file.path("ordering").path("elsewhere");
             // A run started before there was anywhere else to buy has nobody to ask.
-            if (entry(ELSEWHERE).isPresent() && !day.plusDays(rules.path("at-least-days").asInt()).isAfter(promised)) {
+            if (entry(ELSEWHERE).isPresent() && !day.plusDays(rules.path("at-least-days").asInt()).isAfter(needed)) {
                 String of = Asked.read(entry(ELSEWHERE).get().aspects().get("asked").body()).of();
                 BigDecimal price = price(o.item(), day, rules);
                 BigDecimal cost = price.multiply(BigDecimal.valueOf(rest.copies()));
                 Order second = new Order(o.item() + "-" + next(o.item()), ELSEWHERE.toString(), o.item(), o.title(), of,
-                        day.toString(), o.promised(), o.promise(), o.id(), later, rest.copies(), price.toPlainString(),
+                        day.toString(), o.needed(), o.serves(), o.id(), later, rest.copies(), price.toPlainString(),
                         cost.toPlainString());
-                out.add(new Choice(new Split(BUY_ELSEWHERE, danger + " This keeps " + Promises.day(promised)
+                out.add(new Choice(new Split(BUY_ELSEWHERE, danger + " This keeps " + Expectations.day(needed)
                         + ", by buying the other " + rest.copies() + " from " + of + " for more.", keep, second),
                         List.of(waiting, rest.copies() + " copies at £" + price + ": £" + cost.toPlainString() + ", £"
                                 + cost.subtract(new BigDecimal(rest.cost())).toPlainString() + " more than " + o.of()
@@ -306,7 +306,7 @@ final class Orders {
 
     /** What we pay for a copy: the price on the cover, less what they take off. */
     private BigDecimal price(String item, LocalDate day, JsonNode rules) {
-        BookList.Book book = list.view(Promises.lookedAt(day)).books().stream().filter(b -> b.item().equals(item))
+        BookList.Book book = list.view(Expectations.lookedAt(day)).books().stream().filter(b -> b.item().equals(item))
                 .findFirst().orElseThrow();
         return new BigDecimal(book.price()).multiply(BigDecimal.valueOf(100 - rules.path("percent-off").asInt()))
                 .movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
@@ -335,8 +335,8 @@ final class Orders {
         for (List<String> row : t.rows()) {
             int copies = Integer.parseInt(row.get(t.column("quantity")));
             LocalDate arrives = LocalDate.parse(row.get(t.column("arrives")));
-            says.add(copies + (says.isEmpty() ? " copies, here" : "") + " on " + Promises.day(arrives));
-            if (arrives.isAfter(LocalDate.parse(o.promised()))) {
+            says.add(copies + (says.isEmpty() ? " copies, here" : "") + " on " + Expectations.day(arrives));
+            if (arrives.isAfter(LocalDate.parse(o.needed()))) {
                 later = later == null || arrives.isAfter(later) ? arrives : later;
             } else {
                 inTime += copies;
@@ -364,7 +364,7 @@ final class Orders {
             return List.of();
         }
         JsonNode rules = file.path("ordering");
-        Map<String, BookList.Book> books = list.view(Promises.lookedAt(day)).books().stream()
+        Map<String, BookList.Book> books = list.view(Expectations.lookedAt(day)).books().stream()
                 .collect(Collectors.toMap(BookList.Book::item, b -> b));
         Map<String, List<Shelves.Shelf>> low = view.low().stream()
                 .collect(Collectors.groupingBy(Shelves.Shelf::item, TreeMap::new, Collectors.toList()));
@@ -380,11 +380,11 @@ final class Orders {
                     .forEach(s -> shops.put(s.shop(), rules.path("each").asInt()));
             int copies = shops.values().stream().mapToInt(Integer::intValue).sum();
             BigDecimal price = price(item, day, rules);
-            LocalDate promised = day.plusDays(rules.path("at-least-days").asInt()).with(TemporalAdjusters.nextOrSame(
-                    DayOfWeek.valueOf(rules.path("promised").asText().toUpperCase(Locale.ROOT))));
+            LocalDate needed = day.plusDays(rules.path("at-least-days").asInt()).with(TemporalAdjusters.nextOrSame(
+                    DayOfWeek.valueOf(rules.path("needed").asText().toUpperCase(Locale.ROOT))));
             String of = Asked.read(asked.get().aspects().get("asked").body()).of();
             Order order = new Order(item + "-" + next(item), OUTCOME.toString(), item, book.title(), of, day.toString(),
-                    promised.toString(), item + "-" + promised, null, shops, copies, price.toPlainString(),
+                    needed.toString(), item + "-" + needed, null, shops, copies, price.toPlainString(),
                     price.multiply(BigDecimal.valueOf(copies)).toPlainString());
             List<String> evidence = new ArrayList<>();
             evidence.add("after the night of " + view.asOf() + ", left: " + shelvesLow.stream()
@@ -396,8 +396,8 @@ final class Orders {
                 evidence.add("not known: what sold on " + String.join(", ", view.missing()));
             }
             out.add(new Wanted(order, book.title() + " (" + item + ") is running low in " + shelvesLow.size()
-                    + " shops. Buying " + copies + " copies from " + of + " promises the shops enough of it by "
-                    + Promises.day(promised) + ".", evidence));
+                    + " shops. Buying " + copies + " copies from " + of + " puts enough of it in the shops by "
+                    + Expectations.day(needed) + ".", evidence));
         });
         return out;
     }
@@ -408,9 +408,9 @@ final class Orders {
             if (!o.item().equals(item)) {
                 continue;
             }
-            Optional<Standing> s = open.standing(o.expectation(), Promises.lookedAt(day));
+            Optional<Standing> s = open.standing(o.expectation(), Expectations.lookedAt(day));
             if (s.isEmpty() || s.get().open() || s.get().arrived() != null
-                    && Promises.day(s.get().arrived()).isAfter(asOf)) {
+                    && Expectations.day(s.get().arrived()).isAfter(asOf)) {
                 return true;
             }
         }
@@ -446,14 +446,16 @@ final class Orders {
         return List.copyOf(out.values());
     }
 
-    private static Order order(JsonNode n) {
+    static Order order(JsonNode n) {
         Map<String, Integer> shops = new TreeMap<>();
         n.path("shops").properties().forEach(e -> shops.put(e.getKey(), e.getValue().asInt()));
         String item = n.path("item").asText();
-        String promised = n.path("promised").asText();
-        // An order written before there were two wholesalers says neither which it is nor what it serves.
+        String needed = n.path("needed").asText(n.path("promised").asText());
+        // An order written before there were two wholesalers says neither which it is nor what it serves, and one written
+        // on or before 21 December 2026 may have other names for the day and for that.
         return new Order(n.path("id").asText(), n.path("outcome").asText(OUTCOME.toString()), item, n.path("title").asText(),
-                n.path("of").asText(), n.path("ordered").asText(), promised, n.path("promise").asText(item + "-" + promised),
+                n.path("of").asText(), n.path("ordered").asText(), needed,
+                n.path("serves").asText(n.path("promise").asText(item + "-" + needed)),
                 n.path("from").asText(null), shops, n.path("copies").asInt(), n.path("price").asText(), n.path("cost").asText());
     }
 
@@ -476,7 +478,7 @@ final class Orders {
             if ((CANCEL + "-" + u.order().id()).equals(id)) {
                 return made(id, CANCEL, u.why(), u.evidence(), by, day, JsonNodeFactory.instance.objectNode().set(CANCEL,
                         JsonNodeFactory.instance.objectNode().put("order", u.order().id()).put("day", day.toString())
-                                .put("why", list.view(Promises.lookedAt(day)).books().stream()
+                                .put("why", list.view(Expectations.lookedAt(day)).books().stream()
                                         .filter(b -> b.item().equals(u.order().item())).findFirst().orElseThrow().supplier()
                                         + " withdrew it")));
             }
@@ -488,7 +490,7 @@ final class Orders {
             JsonNode details) {
         Decision d = approvals.made(new dev.amorphic.approval.Proposal(id, kind, subject(), why, evidence,
                 Approvers.anyone(), List.of(), details, false), by, null, null, List.of(), details);
-        send(Promises.lookedAt(day));
+        send(Expectations.lookedAt(day));
         return new Governance.Outcome(List.of(Governance.own(d)), null);
     }
 
@@ -500,7 +502,7 @@ final class Orders {
     void send(Instant now) {
         for (Order o : approved()) {
             Entry shelf = entry(subject()).orElseThrow();
-            open.open(new Opening(promise(o), shelf.address().toString(), null, "Enough of " + o.title() + " in every shop",
+            open.open(new Opening(expectation(o), shelf.address().toString(), null, "Enough of " + o.title() + " in every shop",
                     o.start(), Deliveries.ZONE.getId(), shelf.aspects().get("expectation").body(), null), now);
             open(o, now);
             post(o);
@@ -511,13 +513,13 @@ final class Orders {
             revise(keep.expectation(), keep.what(), keep.start(), c, now);
             open(rest, now);
             if (c.split().choice().equals(NEW_DATE)) {
-                revise(promise(keep), null, rest.start(), c, now);
+                revise(expectation(keep), null, rest.start(), c, now);
                 outsiders.to(keep.of(), rest.ordered() + "-yes-" + rest.id() + ".txt", "Order " + keep.id() + ": please send the "
-                        + keep.copies() + " as you said, and the other " + rest.copies() + " for " + Promises.day(LocalDate
-                                .parse(rest.promised())) + ".\n");
+                        + keep.copies() + " as you said, and the other " + rest.copies() + " for " + Expectations.day(LocalDate
+                                .parse(rest.needed())) + ".\n");
                 // They have confirmed it already, when they confirmed the whole.
                 open.told(rest.expectation(), now, CONFIRMED, keep.id() + "-" + CONFIRMED + ".csv", rest.copies()
-                        + " copies, here on " + Promises.day(LocalDate.parse(rest.promised())));
+                        + " copies, here on " + Expectations.day(LocalDate.parse(rest.needed())));
             } else {
                 outsiders.to(keep.of(), rest.ordered() + "-only-" + keep.id() + ".txt", "Order " + keep.id()
                         + ": please send only the " + keep.copies() + ". We don't need the other " + rest.copies() + ".\n");
@@ -532,17 +534,17 @@ final class Orders {
                 outsiders.to(c.order().of(), c.day() + "-" + CANCEL + "-" + c.order().id() + REST + ".txt", "Order "
                         + c.order().id() + ": and nothing later of it, please.\n");
             }
-            open.callOff(c.order().expectation(), Promises.lookedAt(c.day()), c.why(), c.by());
+            open.callOff(c.order().expectation(), Expectations.lookedAt(c.day()), c.why(), c.by());
         }
     }
 
-    private static String promise(Order o) {
-        return OpenExpectations.id(subject(), o.promise());
+    private static String expectation(Order o) {
+        return OpenExpectations.id(subject(), o.serves());
     }
 
     private void open(Order o, Instant now) {
         open.open(new Opening(o.expectation(), o.outcome(), o.of(), o.what(), o.start(), Deliveries.ZONE.getId(),
-                entry(Address.parse(o.outcome())).orElseThrow().aspects().get("expectation").body(), promise(o),
+                entry(Address.parse(o.outcome())).orElseThrow().aspects().get("expectation").body(), expectation(o),
                 o.from() == null ? null : OpenExpectations.id(OUTCOME, o.from())), now);
     }
 
@@ -556,7 +558,7 @@ final class Orders {
         outsiders.to(o.of(), o.ordered() + "-order-" + o.id() + ".csv", new Table(
                 List.of("order", "item", "shop", "quantity", "price", "wanted_by"),
                 o.shops().entrySet().stream().map(s -> List.of(o.id(), o.item(), s.getKey(),
-                        Integer.toString(s.getValue()), o.price(), o.promised())).toList()).text());
+                        Integer.toString(s.getValue()), o.price(), o.needed())).toList()).text());
     }
 
     /** Takes in what the wholesaler has sent by {@code now}: what they tell us as their word, and the books by counting. */
@@ -581,7 +583,7 @@ final class Orders {
                         out.add(said);
                     }
                 } catch (IllegalArgumentException | IndexOutOfBoundsException | java.time.DateTimeException e) {
-                    if (outsiders.to(of, Promises.day(now) + "-refused-" + c.name().replace(".csv", ".txt"),
+                    if (outsiders.to(of, Expectations.day(now) + "-refused-" + c.name().replace(".csv", ".txt"),
                             "We can't read what you sent about order " + o.id() + ": " + e.getMessage()
                                     + ". Please send it again.\n")) {
                         out.add("something about order " + o.id() + " that can't be read: " + e.getMessage());
@@ -618,8 +620,8 @@ final class Orders {
             return null;
         }
         return o.of() + " can send " + c.inTime() + " of the " + o.copies() + " by "
-                + Promises.day(LocalDate.parse(o.promised())) + (c.later() == null ? "" : ", and the other "
-                        + (o.copies() - c.inTime()) + " on " + Promises.day(c.later()));
+                + Expectations.day(LocalDate.parse(o.needed())) + (c.later() == null ? "" : ", and the other "
+                        + (o.copies() - c.inTime()) + " on " + Expectations.day(c.later()));
     }
 
     /** How many copies may be missing from {@code o} for it still to be near enough. */
@@ -656,7 +658,7 @@ final class Orders {
                 left -= invoiced;
                 due.merge(shop, -invoiced, Integer::sum);
                 if (invoiced > 0 || counted > 0) {
-                    out.add(new Received(Promises.day(d.at()), o.id(), o.item(), shop, o.price(), invoiced, counted));
+                    out.add(new Received(Expectations.day(d.at()), o.id(), o.item(), shop, o.price(), invoiced, counted));
                 }
             }
         }

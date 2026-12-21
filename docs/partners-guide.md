@@ -2,21 +2,21 @@
 
 This guide takes you through act 2, "Work you don't run", on your own machine, one step at a time. In
 [act 1](pipeline-guide.md) every step of a nightly pipeline was yours: it ran in your app, that night, and told you what
-it did. Now the six shops sell books, and what you promise them rests on other people. Publishers send you lists when it
+it did. Now the six shops sell books, and what they expect of you rests on other people. Publishers send you lists when it
 suits them. A wholesaler takes a week to deliver. An accountant takes your figures away and brings back numbers you
 couldn't have made.
 
-You can't see inside any of them, and you can't run them again. You have still made promises. Over five simulated weeks
+You can't see inside any of them, and you can't run them again. You are still expected to deliver. Over five simulated weeks
 you will:
 
-1. see what has been promised, and who has it;
+1. see what is expected, and of whom;
 2. order books, and follow the order for longer than any night's run;
-3. hear on Monday that Friday can't be kept, and choose what to do;
+3. hear on Monday that Friday can't be met, and choose what to do;
 4. notice a list that didn't come, and a box that came one short;
 5. ask what a withdrawn book touches;
 6. send figures out to an accountant, and check what comes back;
 7. meet a new request from data you already keep;
-8. see every promise at once, and ask which would break without the wholesaler.
+8. see every expectation at once, and ask which couldn't be met without the wholesaler.
 
 Allow about 30 minutes, or eight for the [narrated tour](#the-short-version-a-narrated-tour). You don't need to have done
 act 1. Every output below is real, captured from a fresh clone on 2026-12-21, and `...` marks lines left out. The
@@ -52,7 +52,7 @@ Every command here runs from that directory. The first one builds the app, which
 ## The short version: a narrated tour
 
 ```bash
-./demo tour promises
+./demo tour partners
 ```
 
 The tour tells the same story in plain words, pausing for you to approve what is proposed, and following your answer
@@ -60,20 +60,20 @@ when an order can't all come in time (`--no-pause` approves everything). It ends
 
 ```text
 What just happened
-      What was promised                            What we knew, and how
+      What was expected                            What we knew, and how
   1   both suppliers' first lists                  in, and every row read
-  2   240 copies ordered, promised for Friday      nobody has said anything yet
-  3   Friday kept, by buying 80 elsewhere          in danger on Monday, settled on Monday
+  2   240 copies ordered, expected by Friday       nobody has said anything yet
+  3   Friday met, by buying 80 elsewhere           in danger on Monday, settled on Monday
   4   a missing list, and a box one short          noticed by us; nobody told us
   5   an order for a withdrawn book, cancelled     found by asking what it touches
   6   February's VAT, for six shops                sent back once; two names behind it
   7   the month's popular books, sent out          one step, over data kept already
-  8   every promise, on one page                   and who each one rests on
+  8   every expectation, on one page                and who each one rests on
 ```
 
 Run `./demo down` before following the rest, so you start fresh.
 
-## 1. What have we promised?
+## 1. What is expected, and of whom?
 
 Build and start the app:
 
@@ -117,20 +117,20 @@ checked twice. It runs once the report is out, and can't hold it up.
 ```
 
 ```bash
-./demo promises
+./demo expectations
 ```
 
 ```text
-What we have promised, on the morning of Tuesday 2 February
+What is expected, on the morning of Tuesday 2 February
 Made here, every night. For the night of 2027-02-01:
-  The daily sales report  kept
-  Sales by book           kept
+  The daily sales report  met
+  Sales by book           met
 
 Resting on other people:
   The book list is current, for Monday 8 February: waiting for Tern and Thistle and Quillmark
     Tern and Thistle's list: waiting, due Monday 8 February
     Quillmark's list: waiting, due Monday 8 February
-  Kept:
+  Met:
     The book list is current, for Monday 1 February
 
 Until a new list comes, the last one is used:
@@ -153,7 +153,7 @@ Run on to Friday. A popular book is running low:
 ```text
 ...
   The governor proposes order-BK-017-1: The Long Letter (BK-017) is running low in 4 shops. Buying 240 copies
-    from the wholesaler promises the shops enough of it by Friday 12 February. See ./demo propose.
+    from the wholesaler puts enough of it in the shops by Friday 12 February. See ./demo propose.
 ```
 
 ```bash
@@ -162,14 +162,14 @@ Run on to Friday. A popular book is running low:
 
 ```text
 Proposal order-BK-017-1: order shelves-stocked@1.0
-The Long Letter (BK-017) is running low in 4 shops. Buying 240 copies from the wholesaler promises the shops
-enough of it by Friday 12 February.
+The Long Letter (BK-017) is running low in 4 shops. Buying 240 copies from the wholesaler puts enough of it
+in the shops by Friday 12 February.
 
 Evidence:
   - after the night of 2027-02-05, left: york 12, bristol 14, glasgow 15, norwich 15; each wants at least 16
   - 240 copies, 40 for each of 6 shops, at £4.79: £1149.60
 
-Waiting for any one person to approve: it spends money, and makes the shops a promise.
+Waiting for any one person to approve: it spends money, and the shops will expect the books.
 
 Approve with: ./demo approve order-BK-017-1
 ```
@@ -184,13 +184,13 @@ Buying spends money, so it waits for a person:
 Approving order-BK-017-1
 
 2026-12-21 14:57:20 you: order shelves-stocked@1.0. The Long Letter (BK-017) is running low in 4 shops.
-Buying 240 copies from the wholesaler promises the shops enough of it by Friday 12 February.
+Buying 240 copies from the wholesaler puts enough of it in the shops by Friday 12 February.
   Evidence: after the night of 2027-02-05, left: york 12, bristol 14, glasgow 15, norwich 15; each wants at
 least 16; 240 copies, 40 for each of 6 shops, at £4.79: £1149.60.
 ```
 
 ```bash
-./demo promises
+./demo expectations
 ```
 
 ```text
@@ -206,7 +206,7 @@ Resting on other people:
 ...
 ```
 
-Only Friday was promised to the shops. The other two dates are worked back from it, so silence is noticed on Monday and
+The shops expect only the Friday. The other two dates are worked back from it, so silence is noticed on Monday and
 not on Friday.
 
 Each night is over in seconds, and this will take a week. Try stopping the app halfway:
@@ -219,7 +219,7 @@ kill "$(cat .run/app.pid)"
 ./demo up
 ```
 
-`./demo promises` says the same as before. The order was written down before it was sent, so nothing is lost and the
+`./demo expectations` says the same as before. The order was written down before it was sent, so nothing is lost and the
 wholesaler is not asked twice.
 
 ## 3. 160 of 240
@@ -242,7 +242,7 @@ wholesaler is not asked twice.
     wholesaler for more. See ./demo propose.
 ```
 
-It is Monday. Nothing is late, and nothing has failed, but Friday can't be kept and you know it today:
+It is Monday. Nothing is late, and nothing has failed, but Friday can't be met and you know it today:
 
 ```bash
 ./demo progress
@@ -250,13 +250,13 @@ It is Monday. Nothing is late, and nothing has failed, but Friday can't be kept 
 
 ```text
 How far each has got, on the morning of Monday 8 February
-                                                 new  started  running  complete  success   the promise
+                                                 new  started  running  complete  success   the expectation
 Made here, last night:
-The daily sales report                           ●────●────────●────────●─────────●     kept
-Sales by book                                    ●────●────────●────────●─────────●     kept
+The daily sales report                           ●────●────────●────────●─────────●     met
+Sales by book                                    ●────●────────●────────●─────────●     met
 Resting on other people, or on a day to come:
 The book list is current                                                                on track, due Mon 8 Feb
-  Tern and Thistle's list                        ●────●─────────────────●─────────●     kept
+  Tern and Thistle's list                        ●────●─────────────────●─────────●     met
   Quillmark's list                               ●────●                                 on track
 Enough of The Long Letter in every shop                                                 IN DANGER, due Fri 12 Feb
   Order BK-017-1, 240 copies of The Long Letter  ●────●────────●                        IN DANGER
@@ -269,9 +269,9 @@ One of them, day by day: ./demo progress <name>
 ```
 
 Two things are followed here, each with states of its own. On the left is **the work**: new, started, running, complete,
-and then success or failed. On the right is **the promise**: on track, in danger, late, and then kept, broken or called
-off. They move apart, as they have here: the wholesaler is getting on with the order, and the promise it serves is in
-danger. How many states of the work we see depends on who does it. Our own steps show every one. A supplier's list shows
+and then success or failed. On the right is **the expectation**: on track, in danger, late, and then met, not met or
+called off. They move apart, as they have here: the wholesaler is getting on with the order, and the expectation it serves
+is in danger. How many states of the work we see depends on who does it. Our own steps show every one. A supplier's list shows
 nothing between being asked for and arriving.
 
 `./demo propose`
@@ -292,7 +292,7 @@ from the other wholesaler for more.
 ```
 
 ```bash
-./demo promises
+./demo expectations
 ```
 
 ```text
@@ -308,9 +308,9 @@ from the other wholesaler for more.
 ...
 ```
 
-One promise is now two orders, and the record shows what it was, who changed it, and when.
+One expectation is now two orders, and the record shows what it was, who changed it, and when.
 
-If you choose `new-date-BK-017-1` instead, the shops are promised Monday 22 February, the figures in step 6 differ
+If you choose `new-date-BK-017-1` instead, the shops expect the rest on Monday 22 February, the figures in step 6 differ
 for York and Norwich, and the order in step 8 is `order-BK-017-2`.
 
 ## 4. What didn't come, and what came short
@@ -330,7 +330,7 @@ Quillmark sent no list on Monday. No step failed, because no step of ours makes 
 knows who, and since when, and it has chased them:
 
 ```bash
-./demo promises
+./demo expectations
 ```
 
 ```text
@@ -356,8 +356,8 @@ Until the list comes, last week's is used. The last lines of the same page say s
   Friday 12 February, 06:00: in the post, order BK-017-1 itself: 159 counted, where the wholesaler said 160.
 ```
 
-**Being told is not the same as knowing.** The wholesaler said 160, and invoiced 160. We counted 159. Both are kept, and
-only the count can keep a promise. One short is near enough, by a rule in `wholesaler.yaml`.
+**Being told is not the same as knowing.** The wholesaler said 160, and invoiced 160. We counted 159. Both are recorded,
+and only the count can meet the expectation. One short is near enough, by a rule in `wholesaler.yaml`.
 
 The same command, given a name, tells the story of one order. Complete is the wholesaler's word, and success is our own
 check:
@@ -369,7 +369,7 @@ check:
 ```text
 Day by day, each morning that something had changed
 Order BK-017-1, 160 copies of The Long Letter, for Friday 12 February: asked of the wholesaler
-              new  started  running  complete  success   the promise
+              new  started  running  complete  success   the expectation
   Sat 6 Feb   ●────●                                 on track
   Mon 8 Feb   ●────●────────●                        IN DANGER
               the wholesaler can send 160 of the 240 by Friday 12 February, and the other 80
@@ -378,7 +378,7 @@ Order BK-017-1, 160 copies of The Long Letter, for Friday 12 February: asked of 
               now Order BK-017-1, 160 copies of The Long Letter: agreed by you
   Wed 10 Feb  ●────●────────●────────●               on track
               160 copies, and an invoice for £766.40
-  Fri 12 Feb  ●────●────────●────────●─────────●     kept
+  Fri 12 Feb  ●────●────────●────────●─────────●     met
               159 counted, where the wholesaler said 160
 ```
 
@@ -405,7 +405,7 @@ Another book runs low, and is ordered on Friday 19 February:
     February.
   The governor proposes cancel-BK-040-1: Quillmark has withdrawn A Second Orchard (BK-040) since it was
     ordered. We wouldn't order it now. Cancelling order BK-040-1 saves £1293.60, and calls off what the shops
-    were promised of it. See ./demo propose.
+    expect of it. See ./demo propose.
 ```
 
 Its supplier has just withdrawn it. It is on shelves, on order, and in the month's figures, and nobody has the whole
@@ -427,7 +427,7 @@ On the shelves:
   Norwich: 18 left, and no more will be ordered
   York: 21 left, and no more will be ordered
 
-Promised:
+Expected:
   Order BK-040-1, 240 copies of A Second Orchard, for Friday 26 February: waiting
     -> the governor proposes cancel-BK-040-1
   Enough of A Second Orchard in every shop, for Friday 26 February: waiting (through order BK-040-1)
@@ -436,7 +436,7 @@ Worked out from it:
   February's sales by book, so far
   What is left on the shelves (through what each shop has)
 
-What we go on promising:
+Made again and again:
   Enough on the shelves (through what each shop has)
   The month's VAT figures, a line for each shop (through February's sales by book, so far)
 ```
@@ -448,7 +448,7 @@ Only the order needs anything doing. It can be cancelled until the wholesaler sa
 ```
 
 ```bash
-./demo promises
+./demo expectations
 ```
 
 ```text
@@ -459,7 +459,7 @@ Only the order needs anything doing. It can be cancelled until the wholesaler sa
 ...
 ```
 
-A promise called off is neither kept nor broken, and nobody is chased for it.
+An expectation called off is neither met nor missed, and nobody is chased for it.
 
 ## 6. Out to the accountant, and back
 
@@ -498,7 +498,7 @@ The mornings up to Tuesday 9 March, with no night's files before them:
   Tuesday 9 March, 06:00: in the post, February's VAT, worked out from the totals we sent.
 ```
 
-The work failed on Friday, and the promise stayed on track, because there was time to do it again:
+The work failed on Friday, and the expectation stayed on track, because there was time to do it again:
 
 ```bash
 ./demo progress VAT, worked out
@@ -507,13 +507,13 @@ The work failed on Friday, and the promise stayed on track, because there was ti
 ```text
 Day by day, each morning that something had changed
 The VAT, worked out, for Wednesday 31 March: asked of the accountant
-              new  started  running  complete  success   the promise
+              new  started  running  complete  success   the expectation
   Mon 1 Mar   ●────●                                 on track
   Tue 2 Mar   ●────●────────●                        on track
               they expect to be done on Friday 5 March
   Fri 5 Mar   ●────●────────●────────●─────────✗     on track
               leeds, the purchases are £191.60 where we sent £186.81
-  Tue 9 Mar   ●────●─────────────────●─────────●     kept (try 2)
+  Tue 9 Mar   ●────●─────────────────●─────────●     met (try 2)
               worked from the totals we sent
 ```
 
@@ -522,7 +522,7 @@ The VAT, worked out, for Wednesday 31 March: asked of the accountant
 ```
 
 ```text
-VAT for February 2027, promised by Wednesday 31 March
+VAT for February 2027, expected by Wednesday 31 March
 Our totals went to the accountant on Monday 1 March.
 Told they have them: they expect to be done on Friday 5 March.
 Sent back: for leeds, the purchases are £191.60 where we sent £186.81.
@@ -577,7 +577,7 @@ The planner started from the sales by book we keep for each night. Its plan has 
 stock-popular-titles.
 It reads none of the shops' files. Made from them again, each night would take 2 reads.
 
-February went on Tuesday 9 March, promised by Wednesday 10 March.
+February went on Tuesday 9 March, expected by Wednesday 10 March.
 46511 copies of 360 books. Not counted, and not named to them: york. The first ten:
 
   BK-017  The Long Letter        279
@@ -595,7 +595,7 @@ February went on Tuesday 9 March, promised by Wednesday 10 March.
 The usual answer is another pipeline over the same files. Here the planner is told what is kept already, and one step is
 enough. What may leave is part of what is expected, and is checked at the door. York hasn't agreed, so it isn't counted.
 
-## 8. Every promise at once
+## 8. Every expectation at once
 
 The Long Letter has run low again. Order more, then look at the page from step 1, five weeks on:
 
@@ -604,11 +604,11 @@ The Long Letter has run low again. Order more, then look at the page from step 1
 ```
 
 ```bash
-./demo promises
+./demo expectations
 ```
 
 ```text
-What we have promised, on the morning of Tuesday 9 March
+What is expected, on the morning of Tuesday 9 March
 Made here, every night: nothing for the last one, since the shops sent no files for it.
 
 Resting on other people:
@@ -619,7 +619,7 @@ Resting on other people:
     Order BK-017-3, 240 copies of The Long Letter: waiting, due Friday 19 March
       to hear that it is confirmed by Monday 15 March 18:00
       to hear that it is sent by Wednesday 17 March 18:00
-  Kept:
+  Met:
     The book list is current, for Monday 1 February
     The book list is current, for Monday 8 February
     Enough of The Long Letter in every shop, for Friday 12 February (159 counted, where the wholesaler said 160; 80 counted, as the other wholesaler said)
@@ -647,13 +647,13 @@ Then the last question:
 ```text
 If the wholesaler went away now, on the morning of Tuesday 9 March
 
-These promises would break:
+These expectations couldn't be met:
   Enough of The Long Letter in every shop, for Friday 19 March: waiting (through order BK-017-3)
 
-These couldn't be promised again:
+These couldn't be made again:
   Enough on the shelves (through Books bought from the wholesaler)
 
-One other open promise doesn't rest on it.
+One other open expectation doesn't rest on it.
 ```
 
 ## Every decision, on record
@@ -676,9 +676,9 @@ Decisions
 
 ## Things to try
 
-- `./demo promises 2027-02-09` looks back at how things stood on any morning.
+- `./demo expectations 2027-02-09` looks back at how things stood on any morning.
 - `./demo without quillmark` and `./demo touches the long letter` ask the same questions of something else.
-- Start again and approve nothing on Monday 8 February: the promise is broken at the end of Friday, and says why.
+- Start again and approve nothing on Monday 8 February: the expectation isn't met by the end of Friday, and it says why.
 - `./demo book-list` shows the books on sale, what has been withdrawn, and which list that rests on.
 
 ## When you're done

@@ -26,7 +26,7 @@ import org.springframework.test.context.DynamicPropertySource;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class PromisesTest {
+class ExpectationsTest {
 
     @TempDir
     static Path records;
@@ -43,7 +43,7 @@ class PromisesTest {
     Books books;
 
     @Autowired
-    Promises promises;
+    Expectations expectations;
 
     @Autowired
     Shelves shelves;
@@ -51,11 +51,11 @@ class PromisesTest {
     @Autowired
     DeliveryLog log;
 
-    Promises.Waited list(String on, String day) {
-        return promises.view(day).asked().stream().filter(w -> w.on().equals(on)).findFirst().orElseThrow();
+    Expectations.Waited list(String on, String day) {
+        return expectations.view(day).asked().stream().filter(w -> w.on().equals(on)).findFirst().orElseThrow();
     }
 
-    Promises.Waited quillmark(String on, String day) {
+    Expectations.Waited quillmark(String on, String day) {
         return list(on, day).parts().stream().filter(p -> p.of().equals("Quillmark")).findFirst().orElseThrow();
     }
 
@@ -74,31 +74,31 @@ class PromisesTest {
     void nothingIsAskedOfAnyoneUntilTheBooksAreStarted() {
         runs.run("2027-02-01");
 
-        assertThat(promises.view(null).day()).isNull();
+        assertThat(expectations.view(null).day()).isNull();
         assertThat(records.resolve("post")).doesNotExist();
-        assertThatThrownBy(() -> promises.view("2027-02-02")).hasMessageContaining("no morning yet");
+        assertThatThrownBy(() -> expectations.view("2027-02-02")).hasMessageContaining("no morning yet");
     }
 
     @Test
     @Order(2)
-    void bothListsComeOnTheFirstMondayAndThePromiseIsKept() {
+    void bothListsComeOnTheFirstMondayAndTheExpectationIsMet() {
         books.start();
-        assertThat(promises.start()).hasSize(13);
-        assertThat(promises.failure()).isNull();
+        assertThat(expectations.start()).hasSize(13);
+        assertThat(expectations.failure()).isNull();
 
-        Promises.Waited first = list("2027-02-01", null);
+        Expectations.Waited first = list("2027-02-01", null);
         assertThat(first.what()).isEqualTo("The book list is current");
         assertThat(first.state()).isEqualTo("met");
         assertThat(first.parts()).hasSize(2).allSatisfy(p -> assertThat(p.state()).isEqualTo("met"));
-        assertThat(promises.view(null).ours()).extracting(Promises.Ours::state).containsExactly("met", "met");
-        assertThat(promises.start()).as("started again, nothing is published twice").isEmpty();
+        assertThat(expectations.view(null).ours()).extracting(Expectations.Ours::state).containsExactly("met", "met");
+        assertThat(expectations.start()).as("started again, nothing is published twice").isEmpty();
 
-        BookList.View list = promises.bookList(null);
+        BookList.View list = expectations.bookList(null);
         assertThat(list.added()).isEqualTo(3);
         assertThat(list.withdrawn()).isEqualTo(1);
         assertThat(list.books()).filteredOn(b -> b.item().equals("BK-043")).singleElement()
                 .satisfies(b -> assertThat(b.withdrawn()).isEqualTo("2027-02-01"));
-        assertThat(promises.bookList(null).onSale()).isEqualTo(400 + 3 - 1);
+        assertThat(expectations.bookList(null).onSale()).isEqualTo(400 + 3 - 1);
     }
 
     @Test
@@ -108,14 +108,14 @@ class PromisesTest {
         NightlyRuns.RunRecord report = runs.run("2027-02-08");
 
         assertThat(report.failure()).isNull();
-        assertThat(promises.failure()).isNull();
-        assertThat(promises.view(null).day()).isEqualTo("2027-02-09");
+        assertThat(expectations.failure()).isNull();
+        assertThat(expectations.view(null).day()).isEqualTo("2027-02-09");
         assertThat(list("2027-02-08", "2027-02-08").state()).as("on the Monday, still in time").isEqualTo("waiting");
-        Promises.Waited late = list("2027-02-08", null);
+        Expectations.Waited late = list("2027-02-08", null);
         assertThat(late.state()).isEqualTo("chasing");
         assertThat(late.reasons()).containsExactly("Quillmark's list");
         assertThat(late.since()).isEqualTo("2027-02-09T06:00:00Z");
-        List<Promises.Morning> mornings = promises.view(null).mornings();
+        List<Expectations.Morning> mornings = expectations.view(null).mornings();
         assertThat(mornings.get(mornings.size() - 1).noticed())
                 .containsExactly("Quillmark's list for Monday 8 February hasn't come, so Quillmark has been chased");
         assertThat(posted("quillmark/to")).containsExactly("2027-02-09-chase-2027-02-08.txt");
@@ -127,7 +127,7 @@ class PromisesTest {
     @Test
     @Order(4)
     void lastWeeksListIsUsedAndSaidToBeSo() {
-        assertThat(promises.bookList(null).lists()).containsExactlyInAnyOrder(
+        assertThat(expectations.bookList(null).lists()).containsExactlyInAnyOrder(
                 new BookList.From("Tern and Thistle", "2027-02-08"), new BookList.From("Quillmark", "2027-02-01"));
         assertThat(shelves.view(null).lists()).contains(new BookList.From("Quillmark", "2027-02-01"));
     }
@@ -142,8 +142,8 @@ class PromisesTest {
         assertThat(quillmark("2027-02-08", null).since()).isEqualTo("2027-02-11T05:00:00Z");
         assertThat(list("2027-02-08", null).state()).isEqualTo("met");
         assertThat(list("2027-02-08", "2027-02-10").state()).as("and looking back, it was late").isEqualTo("chasing");
-        assertThat(promises.bookList(null).lists()).allSatisfy(f -> assertThat(f.asOf()).isEqualTo("2027-02-08"));
-        assertThat(promises.bookList("2027-02-10").lists()).contains(new BookList.From("Quillmark", "2027-02-01"));
+        assertThat(expectations.bookList(null).lists()).allSatisfy(f -> assertThat(f.asOf()).isEqualTo("2027-02-08"));
+        assertThat(expectations.bookList("2027-02-10").lists()).contains(new BookList.From("Quillmark", "2027-02-01"));
         assertThat(log.deliveries()).filteredOn(d -> d.location().toString().contains("quillmark")).hasSize(2);
     }
 
@@ -156,12 +156,12 @@ class PromisesTest {
         Files.setLastModifiedTime(bad, FileTime.from(java.time.Instant.parse("2027-02-15T05:00:00Z")));
         runs.run("2027-02-15");
 
-        Promises.Waited tern = list("2027-02-15", null).parts().stream().filter(p -> p.of().startsWith("Tern")).findFirst()
+        Expectations.Waited tern = list("2027-02-15", null).parts().stream().filter(p -> p.of().startsWith("Tern")).findFirst()
                 .orElseThrow();
         assertThat(tern.state()).isEqualTo("chasing");
         assertThat(tern.reasons().get(0)).isEqualTo("what came doesn't meet it: row 1: BK-040 is Quillmark's");
         assertThat(posted("tern-and-thistle/to")).contains("2027-02-15-refused-2027-02-15.txt");
-        assertThat(promises.bookList(null).books()).filteredOn(b -> b.item().equals("BK-040")).singleElement()
+        assertThat(expectations.bookList(null).books()).filteredOn(b -> b.item().equals("BK-040")).singleElement()
                 .satisfies(b -> assertThat(b.withdrawn()).isNull());
 
         // A better one is another file, and nothing that came is changed.
@@ -175,10 +175,10 @@ class PromisesTest {
     @Test
     @Order(7)
     void startedAgainFromItsRecordsItSaysTheSame() {
-        Promises.View before = promises.view(null);
-        promises.afterNight("2027-02-16"); // a night run twice has one morning
-        assertThat(promises.view(null)).isEqualTo(before);
-        assertThatThrownBy(() -> promises.view("2027-03-20")).hasMessageContaining("the latest morning is 2027-02-17");
-        assertThatThrownBy(() -> promises.view("monday")).hasMessageContaining("isn't a day");
+        Expectations.View before = expectations.view(null);
+        expectations.afterNight("2027-02-16"); // a night run twice has one morning
+        assertThat(expectations.view(null)).isEqualTo(before);
+        assertThatThrownBy(() -> expectations.view("2027-03-20")).hasMessageContaining("the latest morning is 2027-02-17");
+        assertThatThrownBy(() -> expectations.view("monday")).hasMessageContaining("isn't a day");
     }
 }

@@ -1,6 +1,6 @@
 # What is asked of the accountant once the books are started (act 2, slice 4).
 #
-# A month's VAT return is due a month and seven days after the month ends, and the figures are promised a week before
+# A month's VAT return is due a month and seven days after the month ends, and the figures are expected a week before
 # that: for February, by Wednesday 31 March. We send the month's sales and purchases on the first morning after it. The
 # accountant should tell us they have them by 18:00 on the 3rd.
 #
@@ -35,5 +35,5 @@ changes:
         - { outcome: pkg:outcome/sales-by-book, cycles: each-day }
         - { outcome: pkg:outcome/book-list, goes-on: with what the last lists say each thing is }
 
-promised:
+expected:
   days-before-due: 7

@@ -122,12 +122,15 @@ The suggestion as it stood: **use** everywhere: serve, canary, shadow. "Champion
 | **In danger** | Said of an open expectation when, by the last word we were given, it can't be met. It is still waiting: nothing has happened yet | `:expectation` |
 | **Revised** | An open expectation given new terms. What it was, why, and who agreed stay on record | `:expectation` |
 | **Open expectation** | One case of an expectation, on record from when it is opened until it is met or given up | `:expectation` |
+| **Promise** | Not used: it is an **expectation**, which is **met** or **not met** | Dropped, below |
 | **Requirement** | "A new requirement on the outcome", a want added to it | Agent plan, prose only |
 | **Demand** | A specification with no instance, raised when nothing ensures a want | Agent plan, decision 12 |
 
 **The clash.** "Requirement" is new and overlaps "want" and "requires". "Requires" already means what a contract needs from its input.
 
 **Decided, 11 December 2026.** **Requirement** is dropped: the governor proposes a **want** on the outcome. **Requires** keeps its contract meaning. The agent plan says so.
+
+**Decided by the user, 21 December 2026.** **Promise** is not a word of ours. It had come in with the second act of the pipeline demo, for an open expectation. A promise is made by whoever does the work, while an expectation is held by whoever is waiting for it: a shop never promised us its file, we expect one. What somebody outside tells us is their **word**, recorded beside the expectation, and it never meets one.
 
 The suggestion as it stood: drop **requirement**: the governor proposes a **want** on the outcome. Keep the rest, which are distinct: a contract is made of clauses, a clause names conditions, a want is a clause an outcome asks for, an expectation is how an outcome's runs are judged, and a demand asks for something that doesn't exist.
 

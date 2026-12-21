@@ -7,7 +7,7 @@ import json
 import sys
 import textwrap
 
-from progress import PROMISE
+from progress import STANDS
 
 
 def when(text):
@@ -42,7 +42,7 @@ def view(out):
 
     def draw(node, depth):
         under = needed[node["name"]]
-        rows.append(("  " * depth + node["what"], PROMISE[node["state"]], when(node["giveUp"]),
+        rows.append(("  " * depth + node["what"], STANDS[node["state"]], when(node["giveUp"]),
                      when(node["by"]) if under else "", ", ".join(here(o) for o in under)))
         for other in nodes:
             if needed[other["name"]] and needed[other["name"]][-1]["name"] == node["name"]:
@@ -51,7 +51,7 @@ def view(out):
     for node in nodes:
         if not needed[node["name"]]:
             draw(node, 0)
-    rows.insert(0, ("", "the promise", "no later than", "needs it by", "what it rests on"))
+    rows.insert(0, ("", "the expectation", "no later than", "needs it by", "what it rests on"))
     widths = [max(len(r[i]) for r in rows) for i in range(5)]
     lines = ["  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip() for r in rows]
     if out["causes"]:

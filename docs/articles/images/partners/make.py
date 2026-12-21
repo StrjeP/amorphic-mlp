@@ -1,6 +1,6 @@
-"""Draws the pictures for docs/articles/work-you-dont-run.md: python3 make.py docs/articles/images/promises
+"""Draws the pictures for docs/articles/work-you-dont-run.md: python3 make.py docs/articles/images/partners
 
-The figures are what ./pipeline-demo tour promises prints (21 December 2026)."""
+The figures are what ./pipeline-demo tour partners prints (21 December 2026)."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pipeline"))
 from svgkit import *
@@ -20,11 +20,11 @@ def box(s, x, y, w, h, title, *lines, fill=PAPER, stroke=EDGE, sw=1.25, dash=Non
         s.sub(x + w / 2, top + 17 + i * 16, line, size=11, anchor="middle")
 
 
-# ------------------------------------------------------- one promise, then two orders
+# ------------------------------------------------------- one expectation, then two orders
 def two_orders():
-    s = Svg(760, 334, "One promise becomes two orders, before anything is late")
+    s = Svg(760, 334, "One expectation becomes two orders, before anything is late")
     s.label(24, 66, "Agreed on Saturday")
-    box(s, 24, 80, 190, 66, "The promise", "enough in every shop", "by Friday 12 February", fill=BLUE_BG, stroke=BLUE, sw=1.5)
+    box(s, 24, 80, 190, 66, "The expectation", "enough in every shop", "by Friday 12 February", fill=BLUE_BG, stroke=BLUE, sw=1.5)
     s.line(119, 148, 119, 189, arrow="edge")
     box(s, 24, 192, 190, 66, "One order", "240 copies", "from the wholesaler")
 
@@ -36,7 +36,7 @@ def two_orders():
     s.line(422, 113, 447, 113, arrow="edge")
 
     s.label(450, 66, "Chosen on Monday", fill=GREEN)
-    box(s, 450, 80, 286, 66, "The same promise", "enough in every shop", "by Friday 12 February", fill=BLUE_BG, stroke=BLUE, sw=1.5)
+    box(s, 450, 80, 286, 66, "The same expectation", "enough in every shop", "by Friday 12 February", fill=BLUE_BG, stroke=BLUE, sw=1.5)
     s.line(518, 148, 518, 189, arrow="edge")
     s.line(668, 148, 668, 189, arrow="edge")
     box(s, 450, 192, 136, 66, "The first order", "now 160 copies,", "the wholesaler")
@@ -48,7 +48,7 @@ def two_orders():
 
 # ----------------------------------------------------------- what they said, what we counted
 def told_and_known():
-    s = Svg(760, 310, "Told, and known: only the count keeps the promise")
+    s = Svg(760, 310, "Told, and known: only the count meets the expectation")
     cols = (120, 330, 540)
     for x, day in zip(cols, ("Monday", "Wednesday", "Friday")):
         s.label(x + 98, 66, day, anchor="middle")
@@ -69,19 +69,19 @@ def told_and_known():
     save("told-and-known.svg", s)
 
 
-# ------------------------------------------- how far the work has got, and whether the promise holds
+# ------------------------------------------- how far the work has got, and whether the expectation is met
 def two_questions():
-    s = Svg(760, 392, "Two questions: how far has the work got, and will the promise be kept?")
+    s = Svg(760, 392, "Two questions: how far has the work got, and will the expectation be met?")
     at = dict(zip(("new", "started", "running", "complete", "success"), (270, 342, 414, 494, 574)))
     s.label(24, 72, "Whose work, and when")
     for name, x in at.items():
         s.label(x, 72, name, anchor="middle")
-    s.label(681, 72, "The promise", anchor="middle")
-    kept, danger, late, fine = (("kept", GREEN, GREEN_BG), ("in danger", AMBER, AMBER_BG), ("late", RED, RED_BG),
+    s.label(681, 72, "The expectation", anchor="middle")
+    met, danger, late, fine = (("met", GREEN, GREEN_BG), ("in danger", AMBER, AMBER_BG), ("late", RED, RED_BG),
                                 ("on track", BLUE, BLUE_BG))
     rows = (
-        ("Our nightly report", "every step is ours to see", ("new", "started", "running", "complete", "success"), False, kept),
-        ("A publisher's list", "Monday 8 February", ("new", "started", "complete", "success"), False, kept),
+        ("Our nightly report", "every step is ours to see", ("new", "started", "running", "complete", "success"), False, met),
+        ("A publisher's list", "Monday 8 February", ("new", "started", "complete", "success"), False, met),
         ("The book order", "Monday 8 February", ("new", "started", "running"), False, danger),
         ("The other publisher's list", "Tuesday 9 February", ("new", "started"), False, late),
         ("The VAT", "Friday 5 March", ("new", "started", "running", "complete", "success"), True, fine),

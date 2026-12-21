@@ -60,7 +60,7 @@ public final class Popularity {
     private static final Address INPUT = Address.parse("pkg:schema/kept-sales@1.0");
     private static final Address SCHEMA = Address.parse("pkg:schema/popular-titles@1.0");
     private static final String SHARE = "share";
-    /** Promised by this day of the next month. */
+    /** Expected by this day of the next month. */
     private static final int BY = 3;
     private static final int TOP = 10;
 
@@ -114,8 +114,8 @@ public final class Popularity {
      * @param mayLeave the only columns that may go
      * @param shops    the shops counted, once it is sent, and before that those that have agreed
      * @param agreed   who agreed to send it, or null: until then nothing goes
-     * @param month    the latest month promised, or null
-     * @param state    where that promise stands
+     * @param month    the latest month expected, or null
+     * @param state    where that expectation stands
      * @param missing  the month's nights with no sales added up: nothing goes until there are none
      * @param refused  why what was made wasn't sent, or null
      * @param leftOut  the shops whose sales aren't in it
@@ -123,7 +123,7 @@ public final class Popularity {
      * @param top      the first of them
      */
     public record View(String by, String asks, List<String> mayLeave, List<String> shops, String agreed, Way way,
-            String month, String promised, String state, List<String> missing, String refused, String sent,
+            String month, String expected, String state, List<String> missing, String refused, String sent,
             List<String> leftOut, int books, int copies, List<Title> top) {}
 
     /** Read each time, since a person changes it: a shop that agrees, or no longer does, counts from the next month sent. */
@@ -186,12 +186,12 @@ public final class Popularity {
         return Expectation.read(file.path("outcome").path("expectation")).mayLeave();
     }
 
-    /** The day {@code month}'s report is promised for, unless it was first asked for later. */
+    /** The day {@code month}'s report is expected by, unless it was first asked for later. */
     static Instant start(YearMonth month) {
         return month.plusMonths(1).atDay(BY).atStartOfDay(Deliveries.ZONE).toInstant();
     }
 
-    private static String promise(YearMonth month) {
+    private static String expectation(YearMonth month) {
         return OpenExpectations.id(Address.of("outcome", TITLES), month.toString());
     }
 
@@ -200,8 +200,8 @@ public final class Popularity {
     }
 
     /**
-     * Once a month is over, promises its report and sends it: made and checked, kept, then posted, so stopping anywhere on
-     * the way sends it once. Returns what can't be done, to be noticed.
+     * Once a month is over, opens what is expected of its report and sends it: made and checked, kept, then posted, so
+     * stopping anywhere on the way sends it once. Returns what can't be done, to be noticed.
      */
     List<String> send(LocalDate day) {
         YearMonth month = YearMonth.from(day).minusMonths(1);
@@ -209,13 +209,13 @@ public final class Popularity {
         if (outcome().isEmpty() || nights.isEmpty()) {
             return List.of();
         }
-        Instant now = Promises.lookedAt(day);
+        Instant now = Expectations.lookedAt(day);
         Entry ours = outcome().get();
         JsonNode file = file();
         // By the 3rd; or the day after it was first asked for, where that is later.
         LocalDate by = month.plusMonths(1).atDay(BY);
         by = day.plusDays(1).isAfter(by) ? day.plusDays(1) : by;
-        open.open(new Opening(promise(month), ours.address().toString(), null, Vat.name(month) + "'s popular books",
+        open.open(new Opening(expectation(month), ours.address().toString(), null, Vat.name(month) + "'s popular books",
                 by.atStartOfDay(Deliveries.ZONE).toInstant(), Deliveries.ZONE.getId(),
                 ours.aspects().get("expectation").body(), null), now);
         List<String> noticed = new ArrayList<>();
@@ -229,9 +229,9 @@ public final class Popularity {
                     + "'s popular books weren't sent: " + why));
         }
         made(month).ifPresent(d -> {
-            outsiders.to(file.path("by").asText(), Promises.day(d.at()) + "-" + TITLES + "-" + month + ".csv",
+            outsiders.to(file.path("by").asText(), Expectations.day(d.at()) + "-" + TITLES + "-" + month + ".csv",
                     store.read(d.dataset().stored()).table().text());
-            open.arrived(promise(month), d.at(), d.dataset().stored(), d.quality(), "sent to " + file.path("by").asText());
+            open.arrived(expectation(month), d.at(), d.dataset().stored(), d.quality(), "sent to " + file.path("by").asText());
         });
         return noticed;
     }
@@ -263,7 +263,7 @@ public final class Popularity {
         List<String> failures = expected.failures(found);
         if (!failures.isEmpty()) {
             String why = String.join("; ", failures);
-            return open.arrived(promise(month), now, stored, found, why) ? Optional.of(why) : Optional.empty();
+            return open.arrived(expectation(month), now, stored, found, why) ? Optional.of(why) : Optional.empty();
         }
         log.append(new Delivery(LOCATION, Delivery.LIVE, month.toString(), new Dataset(Dataset.id(TITLES, month.toString(), 1),
                 SCHEMA, stored, Dataset.hash(store.bytes(stored))), run.recipe().address(), run.request().id(), now, found));
@@ -300,7 +300,7 @@ public final class Popularity {
     void tell(Instant now) {
         for (Standing s : open.all(now)) {
             if (Address.parse(s.opening().outcome()).name().equals(TITLES) && s.state() == Expectation.State.BREACHED && s.arrived() == null) {
-                outsiders.to(file().path("by").asText(), Promises.day(s.opening().giveUp()) + "-late-" + cycle(s.opening()) + ".txt",
+                outsiders.to(file().path("by").asText(), Expectations.day(s.opening().giveUp()) + "-late-" + cycle(s.opening()) + ".txt",
                         Vat.name(cycle(s.opening())) + "'s popular books are late. We will send them once they are right.\n");
             }
         }
@@ -342,11 +342,11 @@ public final class Popularity {
             store.read(counted(month)).table().rows().forEach(r -> (r.get(1).equals("yes") ? shops : leftOut).add(r.get(0)));
         }
         return new View(who, asks, mayLeave, shops, by, way, month.toString(),
-                Promises.day(latest.get().opening().start()).toString(), latest.get().state().name().toLowerCase(Locale.ROOT),
+                Expectations.day(latest.get().opening().start()).toString(), latest.get().state().name().toLowerCase(Locale.ROOT),
                 made.isPresent() ? List.of() : kept.missing(month),
                 made.isPresent() ? null : latest.get().reasons().stream().filter(r -> r.startsWith("what came")).findFirst()
                         .map(r -> r.replaceFirst("^what came doesn't meet it: ", "")).orElse(null),
-                made.map(d -> Promises.day(d.at()).toString()).orElse(null), leftOut, titles.size(),
+                made.map(d -> Expectations.day(d.at()).toString()).orElse(null), leftOut, titles.size(),
                 titles.stream().mapToInt(Title::copies).sum(), titles.stream().limit(TOP).toList());
     }
 

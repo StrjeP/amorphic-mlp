@@ -91,7 +91,7 @@ public final class Shelves {
             }
         }
         Map<List<String>, Integer> received = received(asOf);
-        BookList.View books = list.view(asOf == null ? null : Promises.lookedAt(asOf.plusDays(1)));
+        BookList.View books = list.view(asOf == null ? null : Expectations.lookedAt(asOf.plusDays(1)));
         Map<String, String> titles = new java.util.HashMap<>();
         books.books().forEach(b -> titles.put(b.item(), b.title()));
         List<Shelf> shelves = new ArrayList<>();
@@ -125,7 +125,7 @@ public final class Shelves {
     private Map<List<String>, Integer> received(LocalDate asOf) {
         Map<List<String>, Integer> out = new java.util.HashMap<>();
         log.deliveries().stream().filter(d -> asOf != null && d.location().equals(Orders.GOODS_IN)
-                && !Promises.day(d.at()).isAfter(asOf)).forEach(d -> {
+                && !Expectations.day(d.at()).isAfter(asOf)).forEach(d -> {
                     Table t = store.read(d.dataset().stored()).table();
                     t.rows().forEach(r -> out.merge(List.of(r.get(t.column("shop")), r.get(t.column("item"))),
                             Integer.parseInt(r.get(t.column("counted"))), Integer::sum));

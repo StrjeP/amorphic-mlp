@@ -27,12 +27,12 @@ class VatMissingNightTest {
     @Autowired
     Books books;
     @Autowired
-    Promises promises;
+    Expectations expectations;
 
     void nights(int from, int to) {
         for (int d = from; d <= to; d++) {
             assertThat(runs.run("2027-02-%02d".formatted(d)).failure()).isNull();
-            assertThat(promises.failure()).isNull();
+            assertThat(expectations.failure()).isNull();
         }
     }
 
@@ -41,24 +41,24 @@ class VatMissingNightTest {
     void halfAMonthIsNeverSentAndFiguresThatAreRightComeBackOnce() {
         runs.run("2027-02-01");
         books.start();
-        promises.start();
+        expectations.start();
         nights(2, 26);
         nights(28, 28);
 
-        assertThat(promises.view(null).mornings().get(28).noticed()).satisfiesExactly(
+        assertThat(expectations.view(null).mornings().get(28).noticed()).satisfiesExactly(
                 n -> assertThat(n).contains("can't go to the accountant", "2027-02-27"),
                 n -> assertThat(n).startsWith("February's VAT figures: in danger, since").contains("nobody can say when",
                         "because the daily sales report for Saturday 27 February is late"));
-        assertThat(promises.vat().missing()).containsExactly("2027-02-27");
-        assertThat(promises.vat().state()).as("whatever time there is").isEqualTo("in_danger");
+        assertThat(expectations.vat().missing()).containsExactly("2027-02-27");
+        assertThat(expectations.vat().state()).as("whatever time there is").isEqualTo("in_danger");
         assertThat(records.resolve("post/the-accountant")).doesNotExist();
 
         nights(27, 27);
-        promises.mornings("2027-03-08");
-        assertThat(promises.failure()).isNull();
-        assertThat(promises.vat().sent()).isEqualTo("2027-03-02");
-        assertThat(promises.vat().sentBack()).isEmpty();
-        assertThat(promises.vat().state()).isEqualTo("met");
-        assertThat(promises.vat().lines()).hasSize(6).allSatisfy(l -> assertThat(l.purchases()).isEqualTo("0.00"));
+        expectations.mornings("2027-03-08");
+        assertThat(expectations.failure()).isNull();
+        assertThat(expectations.vat().sent()).isEqualTo("2027-03-02");
+        assertThat(expectations.vat().sentBack()).isEmpty();
+        assertThat(expectations.vat().state()).isEqualTo("met");
+        assertThat(expectations.vat().lines()).hasSize(6).allSatisfy(l -> assertThat(l.purchases()).isEqualTo("0.00"));
     }
 }

@@ -27,7 +27,7 @@ import java.util.TreeMap;
  * Worked out each time it is asked for, and stored nowhere.
  *
  * <p>Something late travels along it (slice 2). Each hears only of what it rests on itself, and until when; it absorbs that
- * if there is time, and only if not is its own promise in danger, which those that rest on it then hear of in turn.
+ * if there is time, and only if not is its own expectation in danger, which those that rest on it then hear of in turn.
  */
 final class Network {
 
@@ -36,15 +36,15 @@ final class Network {
     private final FileCatalogue published;
     private final Links links;
     private final OpenExpectations open;
-    private final Promises promises;
+    private final Expectations expectations;
     private final Vat vat;
     private final NightlyRuns runs;
 
-    Network(FileCatalogue published, Links links, OpenExpectations open, Promises promises, Vat vat, NightlyRuns runs) {
+    Network(FileCatalogue published, Links links, OpenExpectations open, Expectations expectations, Vat vat, NightlyRuns runs) {
         this.published = published;
         this.links = links;
         this.open = open;
-        this.promises = promises;
+        this.expectations = expectations;
         this.vat = vat;
         this.runs = runs;
         open.restingOn(this::held);
@@ -77,12 +77,12 @@ final class Network {
     public record View(String day, String night, String month, List<Node> nodes, List<String> causes) {}
 
     View view(String day) {
-        Promises.View seen = promises.view(day);
+        Expectations.View seen = expectations.view(day);
         if (seen.day() == null) {
             throw new IllegalArgumentException("there has been no morning yet: start the books, and run a night");
         }
         LocalDate morning = LocalDate.parse(seen.day());
-        Instant now = Promises.lookedAt(morning);
+        Instant now = Expectations.lookedAt(morning);
         String night = runs.runs().stream().map(NightlyRuns.RunRecord::night).filter(n -> n.compareTo(seen.day()) < 0)
                 .max(String::compareTo).orElseThrow();
         String month = YearMonth.from(LocalDate.parse(night)).toString();
@@ -150,11 +150,11 @@ final class Network {
 
     private record Standing(Expectation.State state, Instant giveUp) {}
 
-    /** Where {@code cycle} of an outcome stands: as it was promised, or by what would be promised if it hasn't been yet. */
+    /** Where {@code cycle} of an outcome stands: as it was opened, or as it would be if it hasn't been yet. */
     private Standing standing(String name, Entry e, String cycle, Instant now) {
-        Optional<OpenExpectations.Standing> promised = open.standing(OpenExpectations.id(e.address(), cycle), now);
-        if (promised.isPresent()) {
-            return new Standing(promised.get().state(), promised.get().opening().giveUp());
+        Optional<OpenExpectations.Standing> opened = open.standing(OpenExpectations.id(e.address(), cycle), now);
+        if (opened.isPresent()) {
+            return new Standing(opened.get().state(), opened.get().opening().giveUp());
         }
         JsonNode terms = e.aspects().containsKey("expectation") ? e.aspects().get("expectation").body() : null;
         if (terms == null) {
@@ -167,18 +167,18 @@ final class Network {
             return new Standing(expected.judge(start, ZONE, null, now).state(), expected.deadline().giveUp(start, ZONE));
         }
         Instant start = Deliveries.cycleStart(cycle);
-        return new Standing(promises.ours(cycle, now).stream().filter(o -> o.outcome().contains("/" + name + "@"))
+        return new Standing(expectations.ours(cycle, now).stream().filter(o -> o.outcome().contains("/" + name + "@"))
                 .map(o -> Expectation.State.valueOf(o.state().toUpperCase(Locale.ROOT))).findFirst().orElse(null),
                 Expectation.read(terms).deadline().giveUp(start, ZONE));
     }
 
     /** Whether {@code cycle} of it is there to be used, however late it came. */
     private boolean done(Entry e, String cycle, Instant now) {
-        Optional<OpenExpectations.Standing> promised = open.standing(OpenExpectations.id(e.address(), cycle), now);
-        return promised.isPresent()
-                ? promised.get().parts().isEmpty() ? promised.get().arrived() != null
-                        : promised.get().parts().stream().allMatch(p -> p.arrived() != null)
-                : promises.delivered(e.address().name(), cycle, now);
+        Optional<OpenExpectations.Standing> opened = open.standing(OpenExpectations.id(e.address(), cycle), now);
+        return opened.isPresent()
+                ? opened.get().parts().isEmpty() ? opened.get().arrived() != null
+                        : opened.get().parts().stream().allMatch(p -> p.arrived() != null)
+                : expectations.delivered(e.address().name(), cycle, now);
     }
 
     /** Whether what {@code o} rests on puts it in danger, for {@link OpenExpectations} to ask. */
@@ -200,11 +200,11 @@ final class Network {
     }
 
     /**
-     * What those that rest on {@code cycle} of {@code name} hear: empty if it is here, or not due, or can still be in time. If
-     * what it rests on holds it up, it is that; or else its own trouble.
+     * What those that rest on {@code cycle} of {@code name} hear: empty if it is here, or not due, or can still be in
+     * time. If what it rests on holds it up, it is that; or else its own trouble.
      */
     private Optional<Delay> delay(String name, String cycle, Instant now, List<String> via) {
-        if (cycle.length() == 10 && Promises.lookedAt(LocalDate.parse(cycle).plusDays(1)).isAfter(now)) {
+        if (cycle.length() == 10 && Expectations.lookedAt(LocalDate.parse(cycle).plusDays(1)).isAfter(now)) {
             return Optional.empty(); // a night to come
         }
         Optional<Entry> found = published.current().entries().stream().filter(e -> e.address().kind().equals("outcome")
@@ -236,7 +236,7 @@ final class Network {
     /** What started it, and the night it is for. */
     private static String what(Delay d) {
         String cycle = cycle(d.expectation());
-        return d.what() + (cycle.length() == 10 ? " for " + Promises.day(LocalDate.parse(cycle)) : "") + " is late";
+        return d.what() + (cycle.length() == 10 ? " for " + Expectations.day(LocalDate.parse(cycle)) : "") + " is late";
     }
 
     private static String why(Rests rests, Delay d, Instant giveUp) {
@@ -253,7 +253,7 @@ final class Network {
 
     /** {@code at}, as it is said: Wednesday 3 March 06:00. */
     static String when(Instant at) {
-        return Promises.day(Promises.day(at)) + " " + at.atZone(ZONE).toLocalTime();
+        return Expectations.day(Expectations.day(at)) + " " + at.atZone(ZONE).toLocalTime();
     }
 
     private static String word(Expectation.State state) {

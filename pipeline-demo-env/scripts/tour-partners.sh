@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# tour-promises.sh: the data pipeline demo's second act in eight panels, narrated in plain words from the reader's side.
-# The shops sell books, and most of what is promised now rests on people outside: suppliers, a wholesaler, an accountant.
-# The reader is told what was promised, hears of trouble while there is time, believes only what was checked, and meets a
+# tour-partners.sh: the data pipeline demo's second act in eight panels, narrated in plain words from the reader's side.
+# The shops sell books, and most of what is expected now rests on people outside: suppliers, a wholesaler, an accountant.
+# The reader is told what is expected, hears of trouble while there is time, believes only what was checked, and meets a
 # new request from data already kept. Act 1 runs quietly first, to 14 January 2027; this act is 1 February to 9 March.
 # The detail goes to .run/tour.log.
 set -euo pipefail
@@ -12,10 +12,10 @@ REST=""
 
 usage() {
   cat <<EOF
-Usage: $DEMO_NAME tour promises [--no-pause] [--rest elsewhere|new-date]
+Usage: $DEMO_NAME tour partners [--no-pause] [--rest elsewhere|new-date]
 
 Tells act 2, "Work you don't run", in eight panels, in about eight minutes, starting from a fresh run (it stops a running
-demo and removes what it wrote first). The promises you have made now rest on other people. You approve what is proposed
+demo and removes what it wrote first). What is expected of you now rests on other people. You approve what is proposed
 by pressing Enter, and choose what to do when an order can't all come in time; the story follows your answer.
 --no-pause runs straight through, approving every proposal.
 --rest answers the question beforehand (with --no-pause it is elsewhere unless you say new-date).
@@ -41,23 +41,23 @@ done
 # Every night from one to another, and what the mornings after them brought.
 days() {
   local before
-  before="$(get /promises | jq '.mornings | length')"
+  before="$(get /expectations | jq '.mornings | length')"
   nights "$1" "$2"
   post "$before"
 }
 
 # The mornings since a count, for those that brought something or noticed something missing.
 post() {
-  get /promises | jq -r --argjson n "$1" '
+  get /expectations | jq -r --argjson n "$1" '
     def day: strptime("%Y-%m-%d") | mktime | strftime("%A %d %B") | sub(" 0"; " ");
     .mornings[$n:][] | (.day | day) as $d
     | (.came | select(length > 0) | "\($d), in the post: \(join("; "))."), (.noticed[] | "\($d), noticed: \(.).")' \
     | while IFS= read -r l; do note "$l"; done
 }
 
-# The page of promises, without what is said of the lists.
+# The page of expectations, without what is said of the lists.
 page() {
-  "$DEMO" promises | tee -a "$LOG" | sed -n '/^Resting on other people:/,/^Until a new list/p' \
+  "$DEMO" expectations | tee -a "$LOG" | sed -n '/^Resting on other people:/,/^Until a new list/p' \
     | sed -e '/^Until a new list/d' -e 's/^/  /' -e 's/ *$//' | sed -e '${/^$/d;}'
 }
 
@@ -70,7 +70,7 @@ ask() {
   sed -e '1{/^$/d;}' -e 's/^\(.\)/  \1/' <<<"$out"
 }
 
-# How far the work of one promise has got: its lines of the progress page, under the names of the states.
+# How far the work of one expectation has got: its lines of the progress page, under the names of the states.
 far() {
   "$DEMO" progress | tee -a "$LOG" | awk -v p="$1" '/^ +new +started/ {print "  " $0; next}
     index($0, p) == 1 {on=1; print "  " $0; next} on && /^  / {print "  " $0; next} {on=0}'
@@ -122,16 +122,16 @@ start_fresh
 clear 2>/dev/null || true
 bold "The data pipeline demo, act 2: work you don't run"
 echo
-para "You run a nightly pipeline for six shops. In act 1 every step of it was yours: it ran in your app, that night, and told you what it did. Now the shops sell books, and what you promise them rests on other people. Publishers send you lists when it suits them. A wholesaler takes a week to deliver. An accountant takes your figures away and brings back numbers you couldn't have made."
+para "You run a nightly pipeline for six shops. In act 1 every step of it was yours: it ran in your app, that night, and told you what it did. Now the shops sell books, and what they expect of you rests on other people. Publishers send you lists when it suits them. A wholesaler takes a week to deliver. An accountant takes your figures away and brings back numbers you couldn't have made."
 echo
-para "You can't see inside any of them, and you can't run them again. You have still made promises. So you want to know what is promised and who has it, to hear of trouble while there is time to act, and to believe what you are told only as far as it has been checked."
+para "You can't see inside any of them, and you can't run them again. You are still expected to deliver. So you want to know what is expected and who has it, to hear of trouble while there is time to act, and to believe what you are told only as far as it has been checked."
 echo
 dim "Days are simulated: each night runs at 02:00, and the post is opened at 06:00. The people outside are played by a"
 dim "program of their own, which sees only what is posted to it. The full output is in .run/tour.log."
 pause
 
 # --- Panel 1 -------------------------------------------------------------------------------
-bold "1 · What have we promised?"
+bold "1 · What is expected, and of whom?"
 printf '  Starting the app, and running act 1 quietly '
 run up
 act_one
@@ -151,10 +151,10 @@ pause
 bold "2 · An order that outlives the night"
 days 2027-02-02 2027-02-05
 para "A popular book is running low. More have to be bought, which spends money, so it waits for you."
-approve order-BK-017- "buy more of The Long Letter, and promise it to the shops for Friday"
+approve order-BK-017- "buy more of The Long Letter, and have it in the shops by Friday"
 echo
-para "Only Friday was promised. The other dates are worked back from it, so that silence is noticed on Monday and not on Friday:"
-get /promises | jq -r '.asked[] | select(.what | startswith("Enough of The Long Letter")) | .parts[0].steps | map("\(.name) by \(.by | sub("Z$"; "Z") | fromdate | strftime("%A"))") + ["counted in by Friday"] | "    " + join(" -> ")'
+para "The shops expect only the Friday. The other dates are worked back from it, so that silence is noticed on Monday and not on Friday:"
+get /expectations | jq -r '.asked[] | select(.what | startswith("Enough of The Long Letter")) | .parts[0].steps | map("\(.name) by \(.by | sub("Z$"; "Z") | fromdate | strftime("%A"))") + ["counted in by Friday"] | "    " + join(" -> ")'
 echo
 printf '  Each night is over in seconds. This will take a week, so the app is killed now, and started again '
 kill -9 "$(cat "$RUN_DIR/app.pid")" 2>/dev/null || true
@@ -163,17 +163,17 @@ run up
 echo "... up"
 sent="$(ls "$RUN_DIR/records/post/the-wholesaler/to" | grep -c -- '-order-' || true)"
 note "The order is still followed, and the wholesaler has been asked $([[ "$sent" == 1 ]] && echo once || echo "$sent times"): it was written down before it was sent, under a number of its own."
-row 2 "240 copies ordered, promised for Friday" "nobody has said anything yet"
+row 2 "240 copies ordered, expected by Friday" "nobody has said anything yet"
 pause
 
 # --- Panel 3 -------------------------------------------------------------------------------
 bold "3 · 160 of 240"
 days 2027-02-06 2027-02-07
-note "It is Monday. Nothing is late, and nothing has failed. Two things are followed, and they have come apart: the work is going on, and the promise is in danger:"
+note "It is Monday. Nothing is late, and nothing has failed. Two things are followed, and they have come apart: the work is going on, and the expectation is in danger:"
 echo
 far "Enough of The Long Letter"
 echo
-note "Friday can't be kept as things are, and you know it today, with two ways out:"
+note "Friday can't be met as things are, and you know it today, with two ways out:"
 jq -r '"1. A new date. " + (.why | sub("^.*?\\. This"; "This"))' <<<"$(proposed new-date-)" | while IFS= read -r l; do note "$l"; done
 elsewhere="$(proposed buy-elsewhere-)"
 jq -r '"2. Buy elsewhere. " + (.why | sub("^.*?\\. This"; "This")) + " (" + .evidence[1] + ")"' <<<"$elsewhere" | while IFS= read -r l; do note "$l"; done
@@ -189,16 +189,16 @@ if [[ -z "$REST" ]]; then
 fi
 if [[ "$REST" == elsewhere ]]; then
   run approve "$(jq -r .id <<<"$elsewhere")"
-  green "  You bought the other 80 elsewhere, and kept Friday."
-  row 3 "Friday kept, by buying 80 elsewhere" "in danger on Monday, settled on Monday"
+  green "  You bought the other 80 elsewhere, and Friday stands."
+  row 3 "Friday met, by buying 80 elsewhere" "in danger on Monday, settled on Monday"
 else
   run approve "$(proposed new-date- | jq -r .id)"
   green "  You gave the shops a new date for the other 80."
   row 3 "80 copies moved to Monday 22 February" "in danger on Monday, settled on Monday"
 fi
-note "One promise is now two orders. The record keeps what it was, why it changed and who agreed, and shows that both came from it:"
+note "One expectation is now two orders. The record keeps what it was, why it changed and who agreed, and shows that both came from it:"
 echo
-"$DEMO" promises | tee -a "$LOG" | awk '/^  Enough of The Long Letter/ {on=1; print "  " $0; next} on && /^    / {print "  " $0; next} {on=0}'
+"$DEMO" expectations | tee -a "$LOG" | awk '/^  Enough of The Long Letter/ {on=1; print "  " $0; next} on && /^    / {print "  " $0; next} {on=0}'
 pause
 
 # --- Panel 4 -------------------------------------------------------------------------------
@@ -207,7 +207,7 @@ days 2027-02-08 2027-02-08
 note "One supplier sent no list on Monday. No step failed, because no step of ours makes it. What noticed was the expectation: it knows who, and since when, and it has chased them. Until the list comes we use last week's, and say so:"
 "$DEMO" shelves | tee -a "$LOG" | grep '^Titles:' | while IFS= read -r l; do note "$l"; done
 days 2027-02-09 2027-02-11
-note "Look at the last line. The wholesaler said they had sent 160 copies, and invoiced us for 160. We counted 159. Being told is not the same as knowing, so both are kept, and only the count can keep a promise. One short is near enough, by a rule we set."
+note "Look at the last line. The wholesaler said they had sent 160 copies, and invoiced us for 160. We counted 159. Being told is not the same as knowing, so both are recorded, and only the count can meet the expectation. One short is near enough, by a rule we set."
 echo
 para "Here is that order from the day it was asked for. Complete is their word. Success is our own check:"
 echo
@@ -225,7 +225,7 @@ para "Look at what came with Monday's lists: Quillmark has withdrawn A Second Or
 echo
 ask touches BK-040
 approve cancel-BK-040- "cancel the order, while the wholesaler still can"
-note "The promise is called off, with why and by whom. It is neither kept nor broken, and nobody is chased for it. The rest needs nothing: the shops sell what they have."
+note "The expectation is called off, with why and by whom. It is neither met nor missed, and nobody is chased for it. The rest needs nothing: the shops sell what they have."
 row 5 "an order for a withdrawn book, cancelled" "found by asking what it touches"
 pause
 
@@ -233,11 +233,11 @@ pause
 bold "6 · Out to the accountant, and back"
 days 2027-02-22 2027-02-28
 para "February is over, and each shop's VAT is due. We have the sales and the purchases. The accountant knows what carries VAT and what each shop paid elsewhere. So our totals go out, and we wait:"
-before="$(get /promises | jq '.mornings | length')"
+before="$(get /expectations | jq '.mornings | length')"
 run mornings 2027-03-09
 post "$before"
 echo
-para "On Friday it came back worked from the wholesaler's invoice, which charged for 160 copies. We had counted 159 and sent the cost of those: the missing one was for Leeds. We can't check the accountant's judgement. We can check what it was worked from, so it went straight back with that one line. The work had failed, and the promise was still on track, because there was time to do it again:"
+para "On Friday it came back worked from the wholesaler's invoice, which charged for 160 copies. We had counted 159 and sent the cost of those: the missing one was for Leeds. We can't check the accountant's judgement. We can check what it was worked from, so it went straight back with that one line. The work had failed, and the expectation was still on track, because there was time to do it again:"
 echo
 ask progress VAT, worked out
 echo
@@ -269,22 +269,22 @@ row 7 "the month's popular books, sent out" "one step, over data kept already"
 pause
 
 # --- Panel 8 -------------------------------------------------------------------------------
-bold "8 · Every promise at once"
+bold "8 · Every expectation at once"
 para "The Long Letter kept selling, and has run low again. One more order, and then the page from panel 1, five weeks on."
 approve order-BK-017- "buy more of The Long Letter"
 echo
 page
 echo
-para "Every kept promise that waited on goods or figures says what kept it: something we counted, checked or did ourselves. Under the open ones is what we still wait to be told. One question is left. If the wholesaler went away now, which promises would break?"
+para "Every expectation that waited on goods or figures and was met says what met it: something we counted, checked or did ourselves. Under the open ones is what we still wait to be told. One question is left. If the wholesaler went away now, which expectations couldn't be met?"
 echo
 ask without the wholesaler
-row 8 "every promise, on one page" "and who each one rests on"
+row 8 "every expectation, on one page" "and who each one rests on"
 
 # --- Summary -------------------------------------------------------------------------------
 bold "What just happened"
-printf '  %-3s %-44s %s\n' "" "What was promised" "What we knew, and how"
+printf '  %-3s %-44s %s\n' "" "What was expected" "What we knew, and how"
 printf '%s\n' "${SUMMARY[@]}"
 echo
-para "Nobody outside changed how they work, and you never saw inside any of them. You said what you expected, by when, and what to do otherwise, and each promise was followed for as long as it took. Trouble showed on the day it could first be known. What you were told was kept apart from what was checked, and only what was checked kept a promise."
+para "Nobody outside changed how they work, and you never saw inside any of them. You said what you expected, by when, and what to do otherwise, and each expectation was followed for as long as it took. Trouble showed on the day it could first be known. What you were told was kept apart from what was checked, and only what was checked met an expectation."
 echo
-para "Every decision is on record, with who made it and why: $DEMO_NAME decisions. To do each step by hand, follow docs/promises-guide.md. When you're done: $DEMO_NAME down"
+para "Every decision is on record, with who made it and why: $DEMO_NAME decisions. To do each step by hand, follow docs/partners-guide.md. When you're done: $DEMO_NAME down"

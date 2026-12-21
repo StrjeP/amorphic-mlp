@@ -18,17 +18,18 @@ import java.util.Optional;
  * far as they let us see. The catalogue says what is always expected of an outcome; each of these is one case of it.
  *
  * <p>What is kept is what happened, one line at a time and never changed: it was opened, on these terms; it was chased;
- * we were told something of it; something arrived; it was given up. Where each stands is read from those lines at any moment asked about, and never
- * stored, so the two can't disagree. The terms are those it was opened with: a later change to the catalogue changes what
- * is asked next, not what was asked already. They change only by being revised ({@link #revise}), which records what they
- * were, why, and who agreed; and only while there is something still to come.
+ * we were told something of it; something arrived; it was given up. Where each stands is read from those lines at any
+ * moment asked about, and never stored, so the two can't disagree. The terms are those it was opened with: a later
+ * change to the catalogue changes what is asked next, not what was asked already. They change only by being revised
+ * ({@link #revise}), which records what they were, why, and who agreed; and only while there is something still to
+ * come.
  *
  * <p>What we are told can put one in danger ({@link #told}): by their own word it can't be met. Nothing is late yet, so
  * there is time to do something: give it a new date, or split it, revising it to what they can do and opening another for
  * the rest, which serves the same one.
  *
  * <p>Two things are said of each, and they move apart: where the expectation stands ({@link Expectation.State}: whether
- * what was promised will be), and how far the work it waits for has got ({@link Work}).
+ * what is expected will come), and how far the work it waits for has got ({@link Work}).
  *
  * <p>Being told is kept apart from knowing. What somebody says of it ({@link #told}) moves it along its milestones, and is
  * shown as their word; only what arrives, and passes our own checks, meets it. Not being told by a milestone's time is
@@ -234,8 +235,8 @@ public final class OpenExpectations {
     }
 
     /**
-     * Records that we were told when it will come: {@code coming}, by {@code says}, in the message {@code what}. It is their
-     * word, so it moves no deadline of ours, but those that rest on it may count on it until it is past.
+     * Records that we were told when it will come: {@code coming}, by {@code says}, in the message {@code what}. It is
+     * their word, so it moves no deadline of ours, but those that rest on it may count on it until it is past.
      */
     public synchronized boolean willCome(String expectation, Instant at, String what, String says, Instant coming) {
         opening(expectation).orElseThrow(() -> new IllegalArgumentException("nothing is expected as " + expectation));
@@ -247,8 +248,9 @@ public final class OpenExpectations {
     }
 
     /**
-     * How long those that rest on {@code expectation} may have to wait for it, as far as anybody can say at {@code now}: until
-     * the time we were last told, if that isn't past, or else until it would be given up. Empty if it isn't late.
+     * How long those that rest on {@code expectation} may have to wait for it, as far as anybody can say at {@code
+     * now}: until the time we were last told, if that isn't past, or else until it would be given up. Empty if it isn't
+     * late.
      */
     public synchronized Optional<Delay> delay(String expectation, Instant now) {
         Optional<Standing> found = standing(expectation, now);
@@ -303,8 +305,9 @@ public final class OpenExpectations {
     }
 
     /**
-     * Calls one off, for {@code why}, agreed by {@code by}: from then on nobody waits for it, and what it serves is judged by
-     * the others that serve it. Returns whether it was called off now, or was so already; refused once it is met or given up.
+     * Calls one off, for {@code why}, agreed by {@code by}: from then on nobody waits for it, and what it serves is
+     * judged by the others that serve it. Returns whether it was called off now, or was so already; refused once it is
+     * met or given up.
      */
     public synchronized boolean callOff(String expectation, Instant at, String why, String by) {
         Opening o = opening(expectation).orElseThrow(() -> new IllegalArgumentException("nothing is expected as " + expectation));
@@ -319,9 +322,9 @@ public final class OpenExpectations {
     }
 
     /**
-     * Notices what hasn't happened: records each one that is past its chase, or its give-up time, with nothing to show for
-     * it, or that we should have been told more of by now, and each that is in danger, once each, and each that what it rests on no longer
-     * puts in danger. Returns those recorded now, for somebody to act on.
+     * Notices what hasn't happened: records each one that is past its chase, or its give-up time, with nothing to show
+     * for it, or that we should have been told more of by now, and each that is in danger, once each, and each that
+     * what it rests on no longer puts in danger. Returns those recorded now, for somebody to act on.
      */
     public synchronized List<Event> look(Instant now) {
         List<Event> out = new ArrayList<>();
@@ -447,7 +450,8 @@ public final class OpenExpectations {
     }
 
     /**
-     * Why it can't be met: by the last word we had by {@code now}, unless it has been revised since, or by what it rests on.
+     * Why it can't be met: by the last word we had by {@code now}, unless it has been revised since, or by what it
+     * rests on.
      */
     private String danger(Opening o, Instant now) {
         return lastWord(o.expectation(), now).map(Event::doubt)
@@ -469,7 +473,7 @@ public final class OpenExpectations {
         for (Event e : log.all().stream().filter(e -> e.expectation().equals(o.expectation()) && !e.at().isAfter(now))
                 .sorted(Comparator.comparing(Event::at)).toList()) {
             if (w == null) {
-                w = Work.promised(e.at());
+                w = Work.wanted(e.at());
                 w = o.of() == null ? w : w.asked(e.at());
             }
             if (e.happened().equals(TOLD)) {

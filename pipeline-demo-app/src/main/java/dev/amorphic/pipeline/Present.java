@@ -31,7 +31,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 
 /**
- * How things stand on the latest morning, as a graph of what rests on what (act 2, slice 6): the outcomes, each promise
+ * How things stand on the latest morning, as a graph of what rests on what (act 2, slice 6): the outcomes, each expectation
  * open or over, the books on every shelf and in the month's figures, and the people outside. Made from the records each
  * time it is asked for, and stored nowhere.
  *
@@ -50,19 +50,19 @@ final class Present {
     private final Shelves shelves;
     private final BookList list;
     private final Books books;
-    private final Promises promises;
+    private final Expectations expectations;
     private final KeptSales kept;
     private final DatasetStore store;
     private final Links links;
 
-    Present(FileCatalogue published, OpenExpectations open, Shelves shelves, BookList list, Books books, Promises promises,
+    Present(FileCatalogue published, OpenExpectations open, Shelves shelves, BookList list, Books books, Expectations expectations,
             DeliveryLog log, DatasetStore store, Links links) {
         this.published = published;
         this.open = open;
         this.shelves = shelves;
         this.list = list;
         this.books = books;
-        this.promises = promises;
+        this.expectations = expectations;
         this.kept = new KeptSales(log);
         this.store = store;
         this.links = links;
@@ -89,8 +89,8 @@ final class Present {
         ObjectNode json(String now) {
             ObjectNode out = F.objectNode().put("directed", true).put("multigraph", false);
             ObjectNode graph = out.putObject("graph").put("now", now);
-            graph.putObject("kinds").put("shelf", "On the shelves").put("promise", "Promised").put("data", "Worked out from it")
-                    .put("outcome", "What we go on promising");
+            graph.putObject("kinds").put("shelf", "On the shelves").put("expectation", "Expected").put("data", "Worked out from it")
+                    .put("outcome", "Made again and again");
             nodes.values().forEach(out.putArray("nodes")::add);
             var all = out.putArray("edges");
             edges.values().stream().filter(e -> nodes.containsKey(e.path("source").asText())
@@ -108,22 +108,22 @@ final class Present {
     }
 
     ObjectNode graph() {
-        String day = promises.view(null).day();
+        String day = expectations.view(null).day();
         if (day == null) {
             throw new IllegalArgumentException("there has been no morning yet: start the books, and run a night");
         }
-        Instant now = Promises.lookedAt(LocalDate.parse(day));
+        Instant now = Expectations.lookedAt(LocalDate.parse(day));
         Graph g = new Graph();
         outcomes(g);
         LocalDate night = books.nights().stream().map(n -> LocalDate.parse(n.night())).max(LocalDate::compareTo)
                 .orElse(LocalDate.parse(day));
         String month = month(g, YearMonth.from(night));
-        promised(g, now, month, YearMonth.from(night));
+        expected(g, now, month, YearMonth.from(night));
         items(g, now);
-        return g.json("on the morning of " + Promises.day(LocalDate.parse(day)));
+        return g.json("on the morning of " + Expectations.day(LocalDate.parse(day)));
     }
 
-    /** What we go on promising, and what each is worked out from: the catalogue's word, and {@code uses.yaml}'s. */
+    /** What we make again and again, and what each is worked out from: the catalogue's word, and {@code uses.yaml}'s. */
     private void outcomes(Graph g) {
         JsonNode uses = links.uses();
         g.node("who/the-shops", "who", "The shops");
@@ -175,17 +175,17 @@ final class Present {
         return id;
     }
 
-    /** Every promise there is, open or over, with what it rests on; and what is still to be made of the month. */
-    private void promised(Graph g, Instant now, String month, YearMonth of) {
+    /** Every expectation there is, open or over, with what it rests on; and what is still to be made of the month. */
+    private void expected(Graph g, Instant now, String month, YearMonth of) {
         Map<String, String> proposed = new TreeMap<>();
-        promises.proposals().forEach(p -> proposed.merge(p.id().replaceFirst("^" + p.kind() + "-", ""), p.id(),
+        expectations.proposals().forEach(p -> proposed.merge(p.id().replaceFirst("^" + p.kind() + "-", ""), p.id(),
                 (a, b) -> a + ", or " + b));
         List<String> made = new ArrayList<>();
         for (Standing s : open.all(now)) {
-            if (Shops.uneventful(s, Promises.day(now))) {
+            if (Shops.uneventful(s, Expectations.day(now))) {
                 continue;
             }
-            promise(g, s, proposed);
+            expectation(g, s, proposed);
             Address outcome = Address.parse(s.opening().outcome());
             if (s.opening().expectation().endsWith("?id=" + of)) {
                 made.add(outcome.name());
@@ -193,7 +193,7 @@ final class Present {
                 g.rests(id(s), month, had ? DONE : BREAKS, null);
             }
         }
-        for (String each : List.of(Popularity.TITLES, Vat.PROMISE.name())) {
+        for (String each : List.of(Popularity.TITLES, Vat.OUTCOME.name())) {
             if (!made.contains(each)) {
                 g.rests("outcome/" + each, month, BREAKS, null);
             }
@@ -201,18 +201,18 @@ final class Present {
     }
 
     private static String id(Standing s) {
-        return "promise/" + s.opening().expectation().replaceFirst("^pkg:expectation/", "").replace("?id=", "/");
+        return "expectation/" + s.opening().expectation().replaceFirst("^pkg:expectation/", "").replace("?id=", "/");
     }
 
-    private void promise(Graph g, Standing s, Map<String, String> proposed) {
-        ObjectNode n = g.node(id(s), "promise", s.opening().what() + ", for "
-                + Promises.day(Promises.day(s.opening().start())));
+    private void expectation(Graph g, Standing s, Map<String, String> proposed) {
+        ObjectNode n = g.node(id(s), "expectation", s.opening().what() + ", for "
+                + Expectations.day(Expectations.day(s.opening().start())));
         n.put("open", s.open()).put("state", switch (s.state()) {
             case WAITING -> "waiting";
             case IN_DANGER -> "in danger";
             case CHASING -> "late";
-            case MET -> "kept";
-            case BREACHED -> "broken";
+            case MET -> "met";
+            case BREACHED -> "not met";
             case CALLED_OFF -> "called off" + (s.parts().isEmpty() ? ", since " + s.reasons().get(0) : "");
         });
         String cycle = s.opening().expectation().replaceFirst(".*[?]id=", "");
@@ -226,7 +226,7 @@ final class Present {
             g.rests(id(s), who(s.opening().of()), s.open() ? BREAKS : DONE, null);
         }
         for (Standing part : s.parts()) {
-            promise(g, part, proposed);
+            expectation(g, part, proposed);
             g.rests(id(s), id(part), part.open() ? BREAKS : DONE, null);
         }
     }
@@ -239,7 +239,7 @@ final class Present {
             ObjectNode n = g.node("book/" + b.item(), "book", b.title() + " (" + b.item() + ")");
             n.putArray("names").add(b.item()).add(b.title());
             if (b.withdrawn() != null) {
-                n.put("note", b.supplier() + " withdrew it, by its list for " + Promises.day(LocalDate.parse(b.withdrawn())));
+                n.put("note", b.supplier() + " withdrew it, by its list for " + Expectations.day(LocalDate.parse(b.withdrawn())));
             }
         }
         for (Shelves.Shelf s : shelves.view(null).shelves()) {
@@ -250,7 +250,7 @@ final class Present {
             g.rests(id, "book/" + s.item(), BREAKS, null);
             g.rests("data/shelves", id, BREAKS, null);
         }
-        promises.ordered().forEach((expectation, item) -> g.rests("promise/" + expectation.replaceFirst("^pkg:expectation/", "")
+        expectations.ordered().forEach((expectation, item) -> g.rests("expectation/" + expectation.replaceFirst("^pkg:expectation/", "")
                 .replace("?id=", "/"), "book/" + item, BREAKS, null));
     }
 }

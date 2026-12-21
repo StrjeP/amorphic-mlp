@@ -2,8 +2,9 @@
 #
 # Who each outcome is asked of, and which outcome of ours that is for, the catalogue says already (`asked`). This says the
 # rest of an outcome in its `rests` aspect (act 3, slice 1). This says what each is called, and what is left: what the
-# shelves are worked out from, which nobody is promised, and that the report needs the shops at all. `goes-on` marks what one could do without, and what it would go on with; without
-# it, the one can't be done at all. An outcome not in the run's catalogue yet is left out.
+# shelves are worked out from, which nobody expects of us, and that the report needs the shops at all. `goes-on` marks
+# what one could do without, and what it would go on with; without it, the one can't be done at all. An outcome not in
+# the run's catalogue yet is left out.
 outcome/daily-sales-report:
   called: The daily sales report
   uses:

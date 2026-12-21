@@ -176,7 +176,7 @@ TEXT
 # Runs one night; --shadow-late takes the recipe on trial's run to start at 07:15, after its deadline.
 # What the mornings brought and noticed, all but the first $1 of them.
 show_mornings() {
-  curl -sS "$APP_URL/promises" | jq -r --argjson n "$1" "$DAYS"'
+  curl -sS "$APP_URL/expectations" | jq -r --argjson n "$1" "$DAYS"'
     (.mornings[$n:][] | select((.came + .noticed) | length > 0)
       | "  \(.day | day), 06:00: " + ((.came | if length > 0 then ["in the post, " + join(", ")] else [] end) + .noticed | join("; ")) + "."),
     (if .failure then "  The morning'"'"'s post stopped: \(.failure)" else empty end)' | fold -s -w 110 | sed -e 's/ *$//' -e 's/^\([^ ]\)/    \1/'
@@ -196,7 +196,7 @@ cmd_night() {
   app_up || cmd_up
   local out before inventory mornings
   before="$(curl -sS "$APP_URL/decisions" | jq 'length')" || die "the app didn't answer"
-  mornings="$(curl -sS "$APP_URL/promises" | jq '.mornings | length')"
+  mornings="$(curl -sS "$APP_URL/expectations" | jq '.mornings | length')"
   out="$(curl -sS -X POST "$APP_URL/runs?night=$night$late")" || die "the app didn't answer"
   if jq -e '.error' <<<"$out" >/dev/null; then
     die "$(jq -r '.error' <<<"$out")"
@@ -500,7 +500,7 @@ cmd_books() {
     echo
     echo "The two suppliers are asked for a list of new and withdrawn books each Monday, the wholesalers can be ordered from, and the accountant works out the VAT:"
     echo "$suppliers"
-    echo "What is waited for, and from whom: ${DEMO_NAME:-./demo} promises"
+    echo "What is waited for, and from whom: ${DEMO_NAME:-./demo} expectations"
   fi
   [[ -z "$failure" ]] || die "the morning's post stopped: $failure"
 }
@@ -518,7 +518,7 @@ cmd_shops() {
   else
     say "Each shop now owes us a file every night"
     echo "Until now nobody knew which files to expect: a night short of a shop passed every check. From the next night" \
-      "on, each file is a promise like any other, and a night with one missing is held: late, and never short." | fold -s -w 110 | sed 's/ *$//'
+      "on, each file is an expectation like any other, and a night with one missing is held: late, and never short." | fold -s -w 110 | sed 's/ *$//'
     echo
     echo "Published:"
     jq -r '.changes[] | "  " + .' <<<"$out"
@@ -527,12 +527,12 @@ cmd_shops() {
   jq -r '"Asked, each night: \(.shops | join(", "))."' <<<"$out"
   echo "To see one go missing: ${DEMO_NAME:-./demo} night 2027-02-28 --without leeds"
 }
-# What we have promised, and who each promise waits for.
-cmd_promises() {
+# What is expected, and who each expectation waits for.
+cmd_expectations() {
   need jq
   local out
   app_up || cmd_up
-  out="$(curl -sS "$APP_URL/promises${1:+?day=$1}")" || die "the app didn't answer"
+  out="$(curl -sS "$APP_URL/expectations${1:+?day=$1}")" || die "the app didn't answer"
   if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
     die "$(jq -r '.error' <<<"$out")"
   fi
@@ -541,13 +541,13 @@ cmd_promises() {
     echo "Start with ${DEMO_NAME:-./demo} books, then run a night: ${DEMO_NAME:-./demo} night 2027-02-01"
     return
   fi
-  say "What we have promised, on the morning of $(jq -r "$DAYS"'.day | day' <<<"$out")"
+  say "What is expected, on the morning of $(jq -r "$DAYS"'.day | day' <<<"$out")"
   if jq -e '.ours | length == 0' <<<"$out" >/dev/null; then
     echo "Made here, every night: nothing for the last one, since the shops sent no files for it."
   else
     echo "Made here, every night. For the night of $(jq -r '.ours[0].night' <<<"$out"):"
   fi
-  jq -r '.ours[] | [.what, (if .state == "met" then "kept" elif .state == "breached" then "broken: \(.reasons | join(", "))"
+  jq -r '.ours[] | [.what, (if .state == "met" then "met" elif .state == "breached" then "not met: \(.reasons | join(", "))"
       else "not here yet: \(.reasons | join(", "))" end)] | @tsv' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   echo
   echo "Resting on other people:"
@@ -564,18 +564,18 @@ cmd_promises() {
     def was($by): .revised[] | "      was \(if .was == $by.what then "for \(.start | day)" else (.was | sub("^Order [^,]+, "; "") | sub(" copies of .*"; " copies")) end), until \(.by) agreed to change it on \(.at | day)";
     (.asked | map(select(.state == "met"))) as $kept
     | (.asked[] | select(.state != "met" and .state != "called_off" and (ours | not))
-      | "  \(.what), for \(.on | day): " + (if .state == "breached" then "broken by " else "waiting for " end)
+      | "  \(.what), for \(.on | day): " + (if .state == "breached" then "not met by " else "waiting for " end)
         + (reduce (.parts[] | select(.state != "met" and .state != "called_off") | .of) as $o ([]; if index($o) then . else . + [$o] end) | if length > 0 then join(" and ") else "us" end),
         (if .danger then "    In danger: \(.danger)" else empty end),
         (. as $p | was($p) | .[2:]),
         (.parts[] | . as $p | "    \(.what): \(state)", was($p), (.steps[] | step))),
-      (if ($kept | length) > 0 then "  Kept:", ($kept[] | "    \(.what), for \(.on | day)"
-        + (if (.revised | length) > 0 then ", first promised for \(.revised[0].start | day)" else "" end)
+      (if ($kept | length) > 0 then "  Met:", ($kept[] | "    \(.what), for \(.on | day)"
+        + (if (.revised | length) > 0 then ", first expected by \(.revised[0].start | day)" else "" end)
         + ([(., .parts[]) | .found // empty] | if length > 0 then " (\(join("; ")))" else "" end)) else empty end),
       (.asked | map(select(.state == "called_off")) | if length > 0 then "  Called off:", (.[]
         | "    \(.what), for \(.on | day)", (.parts[] | "      \(.what): \(state)")) else empty end),
       (.asked | map(select(.state != "met" and ours)) | if length > 0 then "", "Ours to do, by a day:", (.[]
-        | "  \(.what), by \(.on | day): " + (if .state == "breached" then "broken" elif .state == "chasing" then "late"
+        | "  \(.what), by \(.on | day): " + (if .state == "breached" then "not met" elif .state == "chasing" then "late"
           elif .state == "in_danger" then "in danger\n    \(.danger)" else "not done yet" end)) else empty end)
     ' <<<"$out"
   local books
@@ -585,14 +585,14 @@ cmd_promises() {
   jq -r "$DAYS"'.lists[] | "  \(.supplier)'"'"'s books are as of " + (if .asOf then (.asOf | day) else "the start: no list has come" end)' <<<"$books"
   jq -r '.failure // empty' <<<"$out" | while read -r f; do echo; echo "The last morning stopped: $f"; done
 }
-# How far each piece of promised work has got, beside whether the promise will be kept; or one promise, day by day.
+# How far each piece of work has got, beside whether what is expected of it will be met; or one expectation, day by day.
 cmd_progress() {
   need jq
   need python3
   local out asked="${*:-}"
   app_up || cmd_up
   if [[ -z "$asked" || "$asked" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
-    out="$(curl -sS "$APP_URL/promises${asked:+?day=$asked}")" || die "the app didn't answer"
+    out="$(curl -sS "$APP_URL/expectations${asked:+?day=$asked}")" || die "the app didn't answer"
     if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
       die "$(jq -r '.error' <<<"$out")"
     fi
@@ -609,11 +609,11 @@ cmd_progress() {
     echo "One of them, day by day: ${DEMO_NAME:-./demo} progress <name>"
     return
   fi
-  out="$(curl -sS -G --data-urlencode "named=$asked" "$APP_URL/promises/stories")" || die "the app didn't answer"
+  out="$(curl -sS -G --data-urlencode "named=$asked" "$APP_URL/expectations/stories")" || die "the app didn't answer"
   if jq -e 'type == "object" and has("error")' <<<"$out" >/dev/null; then
     die "$(jq -r '.error' <<<"$out")"
   fi
-  jq -e 'length > 0' <<<"$out" >/dev/null || die "nothing promised is called '$asked': ${DEMO_NAME:-./demo} progress lists what is"
+  jq -e 'length > 0' <<<"$out" >/dev/null || die "nothing expected is called '$asked': ${DEMO_NAME:-./demo} progress lists what is"
   say "Day by day, each morning that something had changed"
   python3 "$ENV_DIR/scripts/progress.py" --story <<<"$out"
 }
@@ -701,9 +701,9 @@ cmd_popularity() {
     return
   fi
   jq -r "$DAYS"'(.month + "-01" | strptime("%Y-%m-%d") | mktime | strftime("%B")) as $m
-    | if .sent then "\($m) went on \(.sent | day)" + (if .state == "breached" then ", late: it was promised by \(.promised | day)" else ", promised by \(.promised | day)" end) + "."
-      elif (.missing | length) > 0 then "\($m) can'"'"'t go yet: the sales aren'"'"'t added up for \(.missing | join(", ")). Promised by \(.promised | day)."
-      else "\($m) wasn'"'"'t sent: \(.refused // "it couldn'"'"'t be made; promises says why"). Promised by \(.promised | day)." end' <<<"$out" | fold -s -w 110
+    | if .sent then "\($m) went on \(.sent | day)" + (if .state == "breached" then ", late: it was expected by \(.expected | day)" else ", expected by \(.expected | day)" end) + "."
+      elif (.missing | length) > 0 then "\($m) can'"'"'t go yet: the sales aren'"'"'t added up for \(.missing | join(", ")). Expected by \(.expected | day)."
+      else "\($m) wasn'"'"'t sent: \(.refused // "it couldn'"'"'t be made; expectations says why"). Expected by \(.expected | day)." end' <<<"$out" | fold -s -w 110
   if jq -e '.sent' <<<"$out" >/dev/null; then
     jq -r '"\(.copies) copies of \(.books) books" + (if (.leftOut | length) > 0 then ". Not counted, and not named to them: \(.leftOut | join(", "))" else "" end) + ". The first ten:"' <<<"$out"
     echo
@@ -717,7 +717,7 @@ cmd_mornings() {
   [[ -n "${1:-}" ]] || die "mornings needs the last day, such as 2027-03-05"
   app_up || cmd_up
   local before out
-  before="$(curl -sS "$APP_URL/promises" | jq '.mornings | length')"
+  before="$(curl -sS "$APP_URL/expectations" | jq '.mornings | length')"
   out="$(curl -sS -X POST "$APP_URL/mornings?until=$1")" || die "the app didn't answer"
   if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
     die "$(jq -r '.error' <<<"$out")"
@@ -738,7 +738,7 @@ cmd_vat() {
     echo "No month is over yet. February's totals go to the accountant on the morning after the night of 2027-02-28."
     return
   fi
-  say "VAT for $(jq -r '.month + "-01" | strptime("%Y-%m-%d") | mktime | strftime("%B %Y")' <<<"$out"), promised by $(jq -r "$DAYS"'.promised | day' <<<"$out")"
+  say "VAT for $(jq -r '.month + "-01" | strptime("%Y-%m-%d") | mktime | strftime("%B %Y")' <<<"$out"), expected by $(jq -r "$DAYS"'.expected | day' <<<"$out")"
   if jq -e '.sent == null' <<<"$out" >/dev/null; then
     jq -r '"Not sent yet: the sales aren'"'"'t added up for \(.missing | join(", "))."' <<<"$out" | fold -s -w 110
     return
@@ -995,7 +995,7 @@ Usage: ${DEMO_NAME:-./demo} <command>
 
   tour [--no-pause]  the whole story in eight panels, narrated in plain words, from a fresh run (about
                 five minutes); you approve each proposal with Enter, --no-pause approves them all
-  tour promises [--no-pause] [--rest elsewhere|new-date]  act 2 in eight panels, about eight minutes: promises that
+  tour partners [--no-pause] [--rest elsewhere|new-date]  act 2 in eight panels, about eight minutes: expectations that
                 rest on people outside; you approve, and choose what to do when an order can't all come in time
   up            build the app and start it ($APP_URL; APP_PORT moves it)
   run [night]   run the daily sales report for a night (default $DEFAULT_NIGHT), starting the app if
@@ -1037,15 +1037,15 @@ Usage: ${DEMO_NAME:-./demo} <command>
   approve order-<item>-<n>  buys more of a title that is running low, once the governor proposes it
   approve new-date-<order> | buy-elsewhere-<order>  the two ways out when an order can't all come in time
   approve cancel-<order>  cancels an order for a book its supplier has withdrawn, until it is sent
-  touches <name>  what rests on a book, a person or a promise now, and what is proposed about it
-  without <name>  which promises would break if it went away now (without the wholesaler)
+  touches <name>  what rests on a book, a person or an expectation now, and what is proposed about it
+  without <name>  which expectations couldn't be met if it went away now (without the wholesaler)
   shops         asks each shop for its file every night: a missing one is noticed and chased, and holds the night
   night <night> --without <shop>  the same as night, with that shop's file not here yet (2027-02-28 --without leeds)
-  promises [day]  what we have promised, what each promise waits for, and who has it
+  expectations [day]  what is expected, what each waits for, and who has it
   progress [day]  how far each piece of work has got (new, started, running, complete, then success or failed),
-                  beside whether the promise will be kept
+                  beside whether the expectation will be met
   network [day]  how the pipelines rest on one another: where each stands, and by when it needs what it rests on
-  progress <name>  one promise, day by day (progress BK-017-1)
+  progress <name>  one expectation, day by day (progress BK-017-1)
   mornings <day>  lets the mornings go on to that day, once the shops' files have ended (after 2027-02-28)
   vat           the month's VAT figures: our totals, and what the accountant made of them
   popularity [agree]  a site asks for each month's popular books: what may leave, how it is made from what is
@@ -1080,7 +1080,7 @@ case "$cmd" in
   fallback) cmd_fallback "$@" ;;
   decisions) cmd_decisions "$@" ;;
   tour)
-    if [[ "${1:-}" == "promises" ]]; then shift; exec "$ENV_DIR/scripts/tour-promises.sh" "$@"; fi
+    if [[ "${1:-}" == "partners" ]]; then shift; exec "$ENV_DIR/scripts/tour-partners.sh" "$@"; fi
     exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
   month) cmd_month ;;
   fix)   cmd_fix ;;
@@ -1088,7 +1088,7 @@ case "$cmd" in
   books) cmd_books ;;
   shops) cmd_shops ;;
   shelves) cmd_shelves "$@" ;;
-  promises) cmd_promises "$@" ;;
+  expectations) cmd_expectations "$@" ;;
   progress) cmd_progress "$@" ;;
   mornings) cmd_mornings "$@" ;;
   network) cmd_network "$@" ;;

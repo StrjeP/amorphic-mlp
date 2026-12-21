@@ -18,9 +18,9 @@ To see it all in five minutes, in plain words, run `./demo tour` (Enter approves
 straight through). To walk through it by hand, follow the [step-by-step guide](../docs/pipeline-guide.md). This
 README is the reference: each section shows what a slice added, with real output.
 
-**Act 2, "Work you don't run"**, is `./demo tour promises` (about eight minutes; it also needs
-[uv](https://docs.astral.sh/uv/)). The shops sell books, and what they are promised rests on suppliers, a wholesaler and
-an accountant. Its [step-by-step guide](../docs/promises-guide.md) starts from a fresh run, with no need of act 1,
+**Act 2, "Work you don't run"**, is `./demo tour partners` (about eight minutes; it also needs
+[uv](https://docs.astral.sh/uv/)). The shops sell books, and what they expect rests on suppliers, a wholesaler and
+an accountant. Its [step-by-step guide](../docs/partners-guide.md) starts from a fresh run, with no need of act 1,
 and [an article](../docs/articles/work-you-dont-run.md) says what it shows.
 
 ## Run it
@@ -1173,7 +1173,7 @@ build fails if it depends on the pricing demo, or the pricing demo on it (`check
 
 ## Act 2, slice 0: the shops sell books
 
-Act 2 is told by `./demo tour promises` and [its guide](../docs/promises-guide.md); the plan is
+Act 2 is told by `./demo tour partners` and [its guide](../docs/partners-guide.md); the plan is
 `docs/pipeline-partners-plan.md`. From February 2027 the shops' files also say which book was
 sold and how many. A new team, Stock, adds up each night's sales by book, from the orders Intake has already checked
 and staged for the sales report:
@@ -1196,7 +1196,7 @@ Nobody here makes those lists, so all we can do is say what we expect, notice wh
 
 ```bash
 ./demo night 2027-02-08
-./demo promises
+./demo expectations
 ```
 
 ```text
@@ -1208,8 +1208,8 @@ Resting on other people:
 
 The night's report went out as usual, and Quillmark's books are as they were on 1 February, which `./demo shelves` and
 `./demo book-list` both say. Run the nights of the 9th and the 10th, and the list comes in Thursday's post.
-`./demo promises 2027-02-09` looks back at how things stood. `./demo progress` shows how far each piece of work has got
-(new, started, running, complete, then success or failed) beside where its promise stands, and `./demo progress BK-017-1`
+`./demo expectations 2027-02-09` looks back at how things stood. `./demo progress` shows how far each piece of work has got
+(new, started, running, complete, then success or failed) beside where its expectation stands, and `./demo progress BK-017-1`
 tells one day by day.
 
 The suppliers are played by a program of their own (`pipeline-demo-outsiders`), which sees only what is posted to them,
@@ -1225,19 +1225,19 @@ money, so a person decides:
 ./demo propose
 ./demo approve order-BK-017-1
 ./demo nights 2027-02-06 2027-02-07
-./demo promises
+./demo expectations
 ```
 
-The shops are promised it for Friday 12 February, and the other dates are worked back from that: confirmed by Monday, sent
-by Wednesday. What the wholesaler tells us is kept as its word. Only our own count of the books keeps the promise, and is
-what `./demo shelves` adds. Stop the app at any point on the way and start it again: the order is still
-followed, and the wholesaler is not asked twice.
+The shops expect it by Friday 12 February, and the other dates are worked back from that: confirmed by Monday, sent
+by Wednesday. What the wholesaler tells us is kept as its word. Only our own count of the books meets the expectation,
+and is what `./demo shelves` adds. Stop the app at any point on the way and start it again: the order is still followed,
+and the wholesaler is not asked twice.
 
 When to order, and how much, is in `wholesaler.yaml`.
 
 ## Act 2, slice 3: in danger before it is late
 
-On Monday the wholesaler's word comes, and it can't do all of it. Nothing is late, but Friday can't be kept:
+On Monday the wholesaler's word comes, and it can't do all of it. Nothing is late, but Friday can't be met:
 
 ```text
   Enough of The Long Letter in every shop, for Friday 12 February: waiting for the wholesaler
@@ -1248,16 +1248,16 @@ On Monday the wholesaler's word comes, and it can't do all of it. Nothing is lat
 
 | Way out | What it does |
 |---|---|
-| `./demo approve new-date-BK-017-1` | Promises the shops Monday 22 February instead. It costs no more |
+| `./demo approve new-date-BK-017-1` | The shops expect the rest on Monday 22 February instead. It costs no more |
 | `./demo approve buy-elsewhere-BK-017-1` | Keeps Friday, by buying the other 80 from the other wholesaler for £96.00 more |
 
-Say you buy elsewhere. One promise is now two orders, and the record shows both came from it:
+Say you buy elsewhere. One expectation is now two orders, and the record shows both came from it:
 
 ```bash
 ./demo approve buy-elsewhere-BK-017-1
-./demo promises
+./demo expectations
 ./demo nights 2027-02-08 2027-02-11
-./demo promises
+./demo expectations
 ```
 
 ```text
@@ -1269,10 +1269,10 @@ Say you buy elsewhere. One promise is now two orders, and the record shows both 
     Order BK-017-2, 80 copies of The Long Letter: waiting, due Friday 12 February
 ```
 
-By Friday both have come, and the promise is kept: 80 counted from one, and 159 from the other, which said 160.
+By Friday both have come, and the expectation is met: 80 counted from one, and 159 from the other, which said 160.
 
-A new date is a change to the promise itself, so follow that run to the night of 21 February. `./demo promises 2027-02-07`
-still shows what was promised that day. Choose neither, and the promise is broken at the end of Friday.
+A new date is a change to the expectation itself, so follow that run to the night of 21 February. `./demo expectations 2027-02-07`
+still shows what was expected that day. Choose neither, and the expectation isn't met by the end of Friday.
 
 A run started before this slice needs `./demo books` once more before it can buy elsewhere.
 
@@ -1324,13 +1324,13 @@ may leave:
 ./demo popularity agree
 ```
 
-Nothing goes until you agree. After that each month goes on the first morning after it, promised for the 3rd:
+Nothing goes until you agree. After that each month goes on the first morning after it, expected by the 3rd:
 
 ```text
 The planner started from the sales by book we keep for each night. Its plan has one step: stock-popular-titles.
 It reads none of the shops' files. Made from them again, each night would take 2 reads.
 
-February went on Monday 1 March, promised by Wednesday 3 March.
+February went on Monday 1 March, expected by Wednesday 3 March.
 46511 copies of 360 books. Not counted, and not named to them: york. The first ten:
 
   BK-017  The Long Letter        279
@@ -1366,7 +1366,7 @@ Quillmark withdrew it, by its list for Monday 22 February.
 On the shelves:
   Bristol: 18 left, and no more will be ordered
   ...
-Promised:
+Expected:
   Order BK-040-1, 240 copies of A Second Orchard, for Friday 26 February: waiting
     -> the governor proposes cancel-BK-040-1
   Enough of A Second Orchard in every shop, for Friday 26 February: waiting (through order BK-040-1)
@@ -1378,15 +1378,15 @@ Then ask who we depend on:
 ./demo without the wholesaler
 ```
 
-It names the open promises that would break, what couldn't be promised again, and what would go on without them. Last,
+It names the open expectations that couldn't be met, what couldn't be made again, and what would go on without them. Last,
 cancel the order. That can be done until the wholesaler says it is sent:
 
 ```bash
 ./demo approve cancel-BK-040-1
-./demo promises
+./demo expectations
 ```
 
-The promise is called off, with why and by whom: neither kept nor broken, and nobody is chased for it.
+The expectation is called off, with why and by whom: neither met nor missed, and nobody is chased for it.
 
 The app makes a graph of what rests on what from its records, each time it is asked (`GET /now`), and keeps no copy. The
 questions are asked of it by a small Python tool using NetworkX, in `amorphic-systems/present`, which knows nothing of
@@ -1449,15 +1449,15 @@ is worked out from those. This is the same run, had Leeds' file come in time:
 
 ```
 What rests on what, on the morning of Monday 1 March, for the night of Sunday 28 February
-                                 the promise  no later than     needs it by       what it rests on
-Every shop's file is in          kept         Thu 4 Mar 06:00
-  The daily sales report         kept         Mon 1 Mar 07:00   Mon 1 Mar 06:00   here
-    Sales by book, every night   kept         Mon 1 Mar 07:00   Mon 1 Mar 06:30   here
-      The VAT, worked out        on track     Wed 31 Mar 18:00  Wed 24 Mar 18:00  28 of 28 nights here
-      The month's popular books  kept         Wed 3 Mar 18:00   Wed 3 Mar 12:00   28 of 28 nights here
+                                 the expectation  no later than     needs it by       what it rests on
+Every shop's file is in          met              Thu 4 Mar 06:00
+  The daily sales report         met              Mon 1 Mar 07:00   Mon 1 Mar 06:00   here
+    Sales by book, every night   met              Mon 1 Mar 07:00   Mon 1 Mar 06:30   here
+      The VAT, worked out        on track         Wed 31 Mar 18:00  Wed 24 Mar 18:00  28 of 28 nights here
+      The month's popular books  met              Wed 3 Mar 18:00   Wed 3 Mar 12:00   28 of 28 nights here
 ```
 
-"Needs it by" is worked back from the promise. The two at the bottom rest on the same nights, and the VAT can wait three
+"Needs it by" is worked back from the expectation. The two at the bottom rest on the same nights, and the VAT can wait three
 weeks longer for them. `./demo network 2027-02-11` shows an earlier morning.
 
 ## Act 3, slice 2: what one late file means to each
@@ -1470,12 +1470,12 @@ Hold Leeds' file back, as in slice 0, and ask on the Monday:
 
 ```
 What rests on what, on the morning of Monday 1 March, for the night of Sunday 28 February
-                                 the promise  no later than     needs it by       what it rests on
-Every shop's file is in          LATE         Thu 4 Mar 06:00
-  The daily sales report         LATE         Mon 1 Mar 07:00   Mon 1 Mar 06:00   late until Thu 4 Mar 06:00
-    Sales by book, every night   LATE         Mon 1 Mar 07:00   Mon 1 Mar 06:30   late until Thu 4 Mar 07:00
-      The VAT, worked out        on track     Wed 31 Mar 18:00  Wed 24 Mar 18:00  27 of 28 nights here, 1 late until Thu 4 Mar 07:30
-      The month's popular books  IN DANGER    Wed 3 Mar 18:00   Wed 3 Mar 12:00   27 of 28 nights here, 1 late until Thu 4 Mar 07:30
+                                 the expectation  no later than     needs it by       what it rests on
+Every shop's file is in          LATE             Thu 4 Mar 06:00
+  The daily sales report         LATE             Mon 1 Mar 07:00   Mon 1 Mar 06:00   late until Thu 4 Mar 06:00
+    Sales by book, every night   LATE             Mon 1 Mar 07:00   Mon 1 Mar 06:30   late until Thu 4 Mar 07:00
+      The VAT, worked out        on track         Wed 31 Mar 18:00  Wed 24 Mar 18:00  27 of 28 nights here, 1 late until Thu 4 Mar 07:30
+      The month's popular books  IN DANGER        Wed 3 Mar 18:00   Wed 3 Mar 12:00   27 of 28 nights here, 1 late until Thu 4 Mar 07:30
 
 It starts here: Leeds' file for Sunday 28 February is late. There is no word of when it will come, and it is
   given up on Thursday 4 March 06:00.
@@ -1491,15 +1491,15 @@ On Tuesday Leeds says Wednesday morning, which is soon enough, and the danger is
 ```
 
 ```
-February's popular books, for Wednesday 3 March: our promise
-              new  started  running  complete  success   the promise
+February's popular books, for Wednesday 3 March: expected of us
+              new  started  running  complete  success   the expectation
   Mon 1 Mar   ●                                      IN DANGER
               all it rests on must be here by Wednesday 3 March 12:00, and may not be until
               Thursday 4 March 07:30, because Leeds' file for Sunday 28 February is late
   Tue 2 Mar   ●                                      on track
               Leeds says that its file will come by Wednesday 3 March 06:00
-  Wed 3 Mar   ●──────────────────────●─────────●     kept
+  Wed 3 Mar   ●──────────────────────●─────────●     met
               sent to Wellthumbed
 ```
 
-With `--without york` instead, the word is Thursday. The danger stays, and the promise is broken on the Wednesday.
+With `--without york` instead, the word is Thursday. The danger stays, and on the Wednesday the expectation isn't met.

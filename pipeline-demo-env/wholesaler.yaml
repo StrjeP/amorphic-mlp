@@ -1,8 +1,8 @@
 # What is asked of the wholesaler once the books are started (act 2, slice 2), and when we order.
 #
-# A promise to the shops is for a Friday. The order it rests on is worked back from that day: the wholesaler should have
+# What the shops expect is for a Friday. The order it rests on is worked back from that day: the wholesaler should have
 # confirmed it by Monday 18:00, and said it was sent by Wednesday 18:00. Those are only what they tell us. What keeps the
-# promise is the books, counted in here by Friday 18:00.
+# expectation is the books, counted in here by Friday 18:00.
 changes:
   - entry: pkg:outcome/shelves-stocked@1.0
     about: { description: "Enough on the shelves" }
@@ -44,7 +44,7 @@ changes:
 ordering:
   low-in: 3             # a title is ordered once this many shops hold fewer than they want
   each: 40              # copies for each shop that sells it: about two weeks' sales of the popular one
-  promised: friday      # the day the shops are promised it for,
+  needed: friday        # the day the shops expect it by,
   at-least-days: 5      # and the fewest days that leaves the wholesaler
   percent-off: 40       # what the wholesaler takes off the price on the cover
   missing-percent: 2    # a delivery this much short is still near enough

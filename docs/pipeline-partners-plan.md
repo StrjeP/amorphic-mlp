@@ -10,12 +10,12 @@ It weaves in two articles of The Knowledge: *Outcome to Expectation*, and the fo
 
 Act 1's pipeline is all your own. Every step runs in your app, tonight, and tells you what it did.
 
-Real work isn't like that. A publisher sends a file when it suits them. A wholesaler takes a week to deliver. An accountant takes your figures away and brings back a number you couldn't have worked out yourself. You can't see inside any of them, you can't run them again, and you have still made promises that rest on them.
+Real work isn't like that. A publisher sends a file when it suits them. A wholesaler takes a week to deliver. An accountant takes your figures away and brings back a number you couldn't have worked out yourself. You can't see inside any of them, you can't run them again, and what is expected of you still rests on them.
 
 The reader is still the person in charge. They now want four things:
 
-1. **To know what has been promised, what each promise waits for, and since when.**
-2. **To hear that a promise is in danger while there is still time to act.**
+1. **To know what is expected, what each expectation waits for, and since when.**
+2. **To hear that an expectation is in danger while there is still time to act.**
 3. **To believe what they are told only as far as it has been checked.**
 4. **To answer a new request from data they already have,** without building another pipeline.
 
@@ -40,7 +40,7 @@ This table is the heart of the act. Everything else is how it comes true.
 |---|---|---|---|
 | **The daily sales report** (act 1) | Complete, no duplicates | 07:00 each morning | Hold, tell the owners |
 | **The book list is current** | Both suppliers' lists are in, and every row reads | Each Monday | Chase; use last week's list, and say so |
-| **The shelves are stocked** | Every book on the reorder list is there, counted | The Friday promised to the shops | Chase; give a new date; or buy elsewhere |
+| **The shelves are stocked** | Every book on the reorder list is there, counted | The Friday the shops expect it by | Chase; give a new date; or buy elsewhere |
 | **VAT returns are ready** | A figure for each shop, worked from the totals we sent | A week before the return is due | Chase; send back with what is wrong; give it to a person |
 | **The popularity report** (added later) | Every agreed shop's sales by book, and nothing about shops or customers | The third of the month | Chase our own steps; tell the site |
 
@@ -63,7 +63,7 @@ This table is the heart of the act. Everything else is how it comes true.
 
 Eight panels, February and March 2027, following on from act 1.
 
-### Panel 1 · What have we promised?
+### Panel 1 · What is expected, and of whom?
 
 The shops' files now say what was sold. A new nightly step adds up sales by book and works out what is left on the shelves. One page lists the outcomes, what each is waiting for, and who has it. Most of the names on it aren't ours.
 
@@ -73,15 +73,15 @@ One Monday, one supplier's list doesn't arrive. Nothing failed, because nothing 
 
 ### Panel 3 · An order that outlives the night
 
-A popular book is running low. The governor proposes a purchase order, and a person approves it, since it spends money. The shops are promised Friday. From that one date come the others:
+A popular book is running low. The governor proposes a purchase order, and a person approves it, since it spends money. The shops expect it by Friday. From that one date come the others:
 
 > confirmed by Monday → sent by Wednesday → counted in by Friday
 
-Each night's run is over in seconds. The promise isn't. Restart the app halfway and it is still there, and the wholesaler is not asked twice.
+Each night's run is over in seconds. The expectation isn't. Restart the app halfway and it is still there, and the wholesaler is not asked twice.
 
 ### Panel 4 · 160 of 240
 
-It is Monday. The wholesaler confirms 160 now, and 80 in two weeks. Nothing is late yet, but Friday can no longer be kept, and the system says so today. It offers the choices: give the shops a new date, or buy the 80 elsewhere, at a higher price. A person picks the second. **One promise becomes two orders, and the record shows both came from it.** The 160 arrive, and a count finds 159. The invoice says 160.
+It is Monday. The wholesaler confirms 160 now, and 80 in two weeks. Nothing is late yet, but Friday can no longer be met, and the system says so today. It offers the choices: give the shops a new date, or buy the 80 elsewhere, at a higher price. A person picks the second. **One expectation becomes two orders, and the record shows both came from it.** The 160 arrive, and a count finds 159. The invoice says 160.
 
 ### Panel 5 · Withdrawn while on order
 
@@ -105,9 +105,9 @@ A site that ranks popular books asks for monthly sales. The usual answer is a ne
 
 It is also data leaving the building. What may go is part of what "done properly" means: books and totals, never shops or customers.
 
-### Panel 8 · Every promise at once
+### Panel 8 · Every expectation at once
 
-The page from panel 1 again, two months on. Every outcome, whether it was met, what was revised and why, what we know and what we were only told. Then act 1's question, asked of today: if the wholesaler went away now, which promises would break?
+The page from panel 1 again, two months on. Every outcome, whether it was met, what was revised and why, what we know and what we were only told. Then act 1's question, asked of today: if the wholesaler went away now, which expectations couldn't be met?
 
 ## What this act shows that act 1 doesn't
 
@@ -147,7 +147,7 @@ The open expectation and the graph are general, so they go in `amorphic-systems/
 4. **Files in and files out.** Each outsider has a folder to send to and one to receive from. A stand-in plays them all, as a program of its own that sees only those folders, so our app can know nothing but what it is sent. It answers the same way every time, by date.
 5. **Where an expectation stands is read from its record,** never stored beside it, as with approvals.
 6. **Only a fact meets an expectation.** A claim moves it along, and is shown as one.
-7. **A person approves whatever spends money, changes a promise made to the shops, or sends a return.**
+7. **A person approves whatever spends money, changes what the shops expect, or sends a return.**
 8. **A late outsider never stops tonight's run.** What depends on them waits; the rest carries on, and says how old its data is.
 9. **The accountant's figure is never worked out by us,** not even to compare. The demo shows how to rely on an expert, and gives no tax advice.
 
@@ -158,22 +158,22 @@ Each ends with act 1's tour unchanged.
 | # | Slice | Done when |
 |---|---|---|
 | 0 | **Books.** February's sales files say what was sold and how many; a list of books and cards; sales by book for each night, and what is left on the shelves | `./pipeline-demo shelves` shows stock by shop. The sales report still comes out right |
-| 1 | **Open expectations, first with suppliers.** The framework's record, deadlines in days, the stand-in, and weekly files in | A missing file is noticed, chased and named; last week's list is used and said to be so; `./pipeline-demo promises` lists what is open |
-| 2 | **The wholesaler.** Purchase orders proposed, approved, confirmed, sent and counted in, with dates worked back from the promise | An order is followed across nights and a restart, is asked only once, and what was counted is kept apart from what was said |
-| 3 | **Revise and split.** A promise seen to be in danger before it is late; a new date with its reason; two orders serving one promise | Panel 4, with the record tying both orders to the promise |
+| 1 | **Open expectations, first with suppliers.** The framework's record, deadlines in days, the stand-in, and weekly files in | A missing file is noticed, chased and named; last week's list is used and said to be so; `./pipeline-demo expectations` lists what is open |
+| 2 | **The wholesaler.** Purchase orders proposed, approved, confirmed, sent and counted in, with dates worked back from the day it is needed | An order is followed across nights and a restart, is asked only once, and what was counted is kept apart from what was said |
+| 3 | **Revise and split.** An expectation seen to be in danger before it is late; a new date with its reason; two orders serving one expectation | Panel 4, with the record tying both orders to the expectation |
 | 4 | **The accountant.** The month's sales and purchases out, the VAT back, checked against what was sent, returned once, then published with both names | Panel 6 |
 | 5 | **The popularity site.** The planner starts from data already kept; what may leave is part of the expectation | The plan has one step and reads no sales files |
-| 6 | **Asking about now.** The graph of the present, using NetworkX, and the withdrawn book's question | "What does this touch?" and "Which promises would break?" answered from the records |
-| 7 | **Tour and guide.** `./pipeline-demo tour promises`, and a guide with captured output | Someone new can follow it without reading the code |
+| 6 | **Asking about now.** The graph of the present, using NetworkX, and the withdrawn book's question | "What does this touch?" and "Which expectations couldn't be met?" answered from the records |
+| 7 | **Tour and guide.** `./pipeline-demo tour partners`, and a guide with captured output | Someone new can follow it without reading the code |
 
 Slices 0 to 3 are already a demo worth showing, and are the article's argument whole. Slice 4 needs slice 2, for the purchases. Slice 5 needs only slices 0 and 1, so it can move earlier.
 
 ## Watch out for
 
 - **One extra read, said plainly.** Sales by book is a second total over the same orders. Act 1's single pass ends in one total, so this needs a pass of its own for now. Panel 7's "no reading" is true of the popularity report alone.
-- **The words.** *Outcome* and *expectation* are the framework's words. On screen the tour says "promise" and "waiting for", and introduces the two words once, in panel 1.
+- **The words.** *Outcome* and *expectation* are the framework's words. On screen the tour uses both. It said "promise" until 21 December 2026, when the user dropped the word (`docs/terminology.md` §8).
 - **The VAT facts.** Checked on gov.uk on 21 December 2026: printed books are zero-rated, greetings cards and audiobooks are standard-rated, and a return is usually due one calendar month and seven days after the period ends. Returns are usually every three months; the demo uses a single month to stay short, and whether a shop may do that is still to be checked.
-- **The parked objectives demo** (`docs/objectives-demo-plan.md`) also works back from a due time. Here each promise is followed on its own. Choosing between promises when not all can be kept stays there.
+- **The parked objectives demo** (`docs/objectives-demo-plan.md`) also works back from a due time. Here each expectation is followed on its own. Choosing between them when not all can be met stays there.
 
 ## Out of scope
 
@@ -197,7 +197,7 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
   - **Kept out of `catalogue.yaml`.** Act 1's guide prints the catalogue's change numbers, so Stock's entries are in `books.yaml`, added to the run's own copy when the books are started.
   - **One popular book** (`BK-017`) is low in four shops by Friday 5 February, and gone by about the 12th. The files say what was sold whatever the reader decides, so with no more bought the shelves go below none, and say so.
   - Checked: act 1's tour prints exactly what it did before; earlier nights' files come out as committed; sales and shelves agree with figures worked out in the tests from the shops' files alone.
-- **Slice 1, built 21 December 2026.** `./pipeline-demo books` now also asks the two suppliers for a list of new and withdrawn books each Monday. Quillmark's list for 8 February doesn't come. The next morning that is noticed and chased, by name; the nights go on with its list of 1 February, and `shelves` and `book-list` say so; it comes on the Thursday. `./pipeline-demo promises [day]` lists what we make every night (the report and sales by book, both now judged) and what rests on other people, each with who has it and since when, and can look back at an earlier day.
+- **Slice 1, built 21 December 2026.** `./pipeline-demo books` now also asks the two suppliers for a list of new and withdrawn books each Monday. Quillmark's list for 8 February doesn't come. The next morning that is noticed and chased, by name; the nights go on with its list of 1 February, and `shelves` and `book-list` say so; it comes on the Thursday. `./pipeline-demo expectations [day]` lists what we make every night (the report and sales by book, both now judged) and what rests on other people, each with who has it and since when, and can look back at an earlier day.
   - **The framework's piece is `OpenExpectations`, in `:expectation`,** tested with a birthday party. It keeps what happened, one line each: opened, chased, arrived, given up. Where each stands is read from those lines. One may serve another, and one that others serve is judged by them alone, as the worst of them.
   - **The terms go with it.** An open expectation keeps the terms it was opened with, so changing the catalogue changes what is asked next, not what was asked already.
   - **A deadline may be a length of time** (`P1DT6H` after the start) as well as a time of day. Those already written read and judge as they did.
@@ -206,20 +206,20 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
   - **Mornings, like nights, are simulated,** at 06:00. A run that skips nights still has every morning in between, so nothing is noticed late.
   - **The people outside are a program of their own** (`pipeline-demo-outsiders`), run once a morning. What they will do is in `pipeline-demo-env/outsiders/`, which the app never reads. It and the app share only the post (`.run/records/post/`).
   - Suppliers' lists start with the week of the first night whose files say which book was sold. They run to 1 March: after that nobody has written any, so a later slice that goes on must add them.
-  - Checked: act 1's tour prints exactly what it did before; records made by slice 0 open and carry on; the promises read the same after a restart.
-- **Slice 2, built 21 December 2026.** After the night of Friday 5 February, four shops hold less of *The Long Letter* than they want, and the governor proposes `order-BK-017-1`: 240 copies, £1149.60, promised to the shops for Friday the 12th. A person approves it with `./pipeline-demo approve`. The wholesaler says it is confirmed on Monday and sent on Wednesday, and the books come on Friday. We count 239, where they said 240 (since slice 3, 159 where they said 160). The count goes on the shelves; their word is kept as they gave it.
-  - **Dates are worked back from the promise.** An expectation may have `milestones`: what we should be told on the way, and how long before the day. Hearing nothing by then is noticed and chased, so trouble is heard of before it is late. The wholesaler is never late in this slice, so only the framework's tests show that.
+  - Checked: act 1's tour prints exactly what it did before; records made by slice 0 open and carry on; the expectations read the same after a restart.
+- **Slice 2, built 21 December 2026.** After the night of Friday 5 February, four shops hold less of *The Long Letter* than they want, and the governor proposes `order-BK-017-1`: 240 copies, £1149.60, to be in the shops by Friday the 12th. A person approves it with `./pipeline-demo approve`. The wholesaler says it is confirmed on Monday and sent on Wednesday, and the books come on Friday. We count 239, where they said 240 (since slice 3, 159 where they said 160). The count goes on the shelves; their word is kept as they gave it.
+  - **Dates are worked back from the day it is needed.** An expectation may have `milestones`: what we should be told on the way, and how long before the day. Hearing nothing by then is noticed and chased, so trouble is heard of before it is late. The wholesaler is never late in this slice, so only the framework's tests show that.
   - **Told is kept apart from known.** `OpenExpectations.told` moves an expectation along its milestones and never meets it. Only our own count does.
   - **Asked only once.** The decision that approves an order holds the whole of it, and is written down before anything is sent. What follows is done from that record, under the order's own number, so it can be done again safely. Checked by killing the app halfway.
-  - **When to order is in `wholesaler.yaml`,** for a person to change: once three shops are low, 40 copies for each shop, for the first Friday that leaves the wholesaler five days. A delivery up to 2 in 100 short still keeps the promise. A title a supplier has withdrawn isn't ordered, nor one already on its way.
+  - **When to order is in `wholesaler.yaml`,** for a person to change: once three shops are low, 40 copies for each shop, for the first Friday that leaves the wholesaler five days. A delivery up to 2 in 100 short still meets the expectation. A title a supplier has withdrawn isn't ordered, nor one already on its way.
   - **240 copies, not the sketch's sixty.** Sixty would have sold out before a second order could arrive. 240 lasts until the end of February. So panel 4 became 160 now and 80 in two weeks (slice 3).
   - An order can't be turned down, only left; and nothing yet follows up the missing copy with the wholesaler. Slice 4 meets it on the invoice.
   - Checked: act 1's tour prints exactly what it did before; records made by slice 1 open and carry on.
-- **Slice 3, built 21 December 2026.** On Monday the 8th the wholesaler confirms 160 of the 240 for Friday, and 80 for Monday the 22nd. That morning the promise is said to be in danger, four days before it would be late, and a person is offered two ways out: `new-date-BK-017-1` (the shops are promised the 22nd, at no more cost) or `buy-elsewhere-BK-017-1` (Friday stands, and the 80 come from the other wholesaler, for £96.00 more). Either closes the other.
-  - **In danger is not a state** (changed by slice 8, which makes it one). Nothing has happened yet, so the promise is still waiting. The danger comes from the last word we were given, and travels up to what rests on it. Hearing that part of an order is sent doesn't clear it.
-  - **What is expected can be revised,** and the record keeps what it was, why, and who agreed. `./pipeline-demo promises <day>` still shows what was promised on that day. What is met or broken can't be revised.
-  - **One promise, two orders.** Either choice splits the order. The second says which it was split from, and both serve the same promise, which is kept only once both have come.
-  - **Left alone, the promise is broken** at the end of the Friday. Whatever comes, then or later, still goes on the shelves.
+- **Slice 3, built 21 December 2026.** On Monday the 8th the wholesaler confirms 160 of the 240 for Friday, and 80 for Monday the 22nd. That morning the expectation is said to be in danger, four days before it would be late, and a person is offered two ways out: `new-date-BK-017-1` (the shops expect it on the 22nd, at no more cost) or `buy-elsewhere-BK-017-1` (Friday stands, and the 80 come from the other wholesaler, for £96.00 more). Either closes the other.
+  - **In danger is not a state** (changed by slice 8, which makes it one). Nothing has happened yet, so the expectation is still waiting. The danger comes from the last word we were given, and travels up to what rests on it. Hearing that part of an order is sent doesn't clear it.
+  - **What is expected can be revised,** and the record keeps what it was, why, and who agreed. `./pipeline-demo expectations <day>` still shows what was expected on that day. What is met or not met can't be revised.
+  - **One expectation, two orders.** Either choice splits the order. The second says which it was split from, and both serve the same expectation, which is met only once both have come.
+  - **Left alone, the expectation isn't met** by the end of the Friday. Whatever comes, then or later, still goes on the shelves.
   - Buying elsewhere needs three days, so from Wednesday only the new date is offered. The other wholesaler takes 25 percent off the cover price, where the first takes 40. Both are in `wholesaler.yaml`.
   - The first 160 fill the order shop by shop, so four shops have theirs and York and Norwich wait. Those two were among the lowest.
   - There are ways out only where part of an order can come in time. An order that is late altogether is only said to be in danger.
@@ -232,41 +232,41 @@ Slices 0 to 3 are already a demo worth showing, and are the article's argument w
   - **Both sides of the purchases go out,** invoiced and counted. The accountant first works from the wrong column. Where nothing was short, or nothing was bought, the figures come back right the first time.
   - **Half a month is never sent.** If a night's sales aren't added up, the 1st says which, and the totals go once it has been run.
   - **Mornings without nights.** The shops' files end on 28 February, so `./pipeline-demo mornings <day>` lets the post go on without them. It refuses while there is a night still to run. The suppliers' lists now go on to 15 March.
-  - The figures are promised for 31 March, a week before returns are due on 7 April. If the accountant goes quiet after saying they have the totals, we chase only on the 31st: their own "done by Friday" is kept as their word, and isn't followed up.
+  - The figures are expected by 31 March, a week before returns are due on 7 April. If the accountant goes quiet after saying they have the totals, we chase only on the 31st: their own "done by Friday" is kept as their word, and isn't followed up.
   - Checked: act 1's tour prints exactly what it did before; a run started on slice 3 carries on, after `books` once more; the app killed after the totals went out sends them once.
-- **Slice 5, built 21 December 2026.** A site that ranks books, *Wellthumbed*, asks how many copies of each book were sold in the month. `./pipeline-demo popularity` shows what it asks for, what may leave and which shops have agreed, and nothing goes until a person says so with `popularity agree`. February then goes on the morning of 1 March, promised for the 3rd: 46,511 copies of 360 books. York hasn't agreed, so its sales aren't counted.
+- **Slice 5, built 21 December 2026.** A site that ranks books, *Wellthumbed*, asks how many copies of each book were sold in the month. `./pipeline-demo popularity` shows what it asks for, what may leave and which shops have agreed, and nothing goes until a person says so with `popularity agree`. February then goes on the morning of 1 March, expected by the 3rd: 46,511 copies of 360 books. York hasn't agreed, so its sales aren't counted.
   - **The plan has one step and reads none of the shops' files.** The planner is told what the delivery log holds: sales by book, and only what was found to be true of every night. Had one night not been deduplicated, there would be no plan. Made from the files again, each night would take two reads.
   - **What may leave is part of the expectation.** `may-leave`, in `:expectation`, names the only columns that may go, and nothing meets the expectation until a check has found no others. It is tested with a caterer, who is told how many of each dish and never who is coming.
   - **It is checked at the door,** apart from the step that made it: the columns, and that no value in them is a shop or a customer.
   - **Agreeing is a decision on record,** with who agreed, what may go, and from which shops.
   - **The shops that agree** are in `popularity.yaml`, for a person to change. A change counts from the next month sent. Who was counted is kept with each month.
   - **Half a month is never sent.** If it isn't ready by 18:00 on the 3rd, the site is told it is late, and it goes once it can.
-  - Asked for after the 3rd, the first month is promised for the next day.
+  - Asked for after the 3rd, the first month is expected the next day.
   - Checked: act 1's tour prints exactly what it did before; a run started on slice 4 carries on, with nothing to run again; the app killed after the report went out sends it once; the figures agree with ones worked out from the shops' files alone.
 - **Slice 6, 21 December 2026.** The present as a graph, two questions asked of it, and a book withdrawn while on order.
-  - **The app gives the graph** (`GET /now`), made from the records each time and stored nowhere: outcomes, promises open and over, orders, books, shelves, the month's figures, and the people outside. An edge says that one thing rests on another, and what would become of it without: it breaks, it goes on with what it has, or it has had what it needed.
+  - **The app gives the graph** (`GET /now`), made from the records each time and stored nowhere: outcomes, expectations open and over, orders, books, shelves, the month's figures, and the people outside. An edge says that one thing rests on another, and what would become of it without: it breaks, it goes on with what it has, or it has had what it needed.
   - **NetworkX asks the questions**, in a small Python tool, `amorphic-systems/present`. It knows nothing of books, and is tested with the birthday party. Nothing in Java depends on it.
-  - **`touches`: what does this touch?** Everything that rests on it, with what the governor proposes beside it. **`without`: which promises would break?** The open ones that would, what couldn't be promised again, and what would go on.
+  - **`touches`: what does this touch?** Everything that rests on it, with what the governor proposes beside it. **`without`: which expectations couldn't be met?** The open ones that couldn't, what couldn't be made again, and what would go on.
   - What each outcome is worked out from is written by hand, in `uses.yaml`. Who it is asked of comes from the catalogue. *A suggestion: reading it from the recipes would be better, and is for later.*
   - **The withdrawn book is *A Second Orchard*.** The shops now want 20 of it in place of 3, so it runs low and is ordered on Friday 19 February; its supplier withdraws it on Monday the 22nd. It is on six shops' shelves, where the storyboard said four.
   - **Only the order needs an action.** The governor proposes cancelling it, until the wholesaler says it is sent. The shelves keep what they have, and we had already stopped ordering a withdrawn book.
-  - **An expectation can be called off**, in `:expectation`, with why and by whom. Nobody is chased for it, and it is neither kept nor broken. A promise is called off once everything it rests on is.
+  - **An expectation can be called off**, in `:expectation`, with why and by whom. Nobody is chased for it, and it is neither met nor missed. One that rests on others is called off once everything it rests on is.
   - Not done: a cancelled order can't be put back, and a withdrawn book already in the post is simply counted in.
   - Checked: act 1's tour prints exactly what it did before; a run started on slice 5 carries on, with nothing to run again; the app killed after the cancelling asks for it once; no books come and none are paid for.
 - **Slice 7, 21 December 2026.** The tour and the guide, so act 2 is finished.
-  - **`./pipeline-demo tour promises`** tells it in eight panels from a fresh run, 1 February to 9 March 2027, with act 1 run quietly first. `--rest elsewhere|new-date` answers panel 3's question beforehand, and the story follows the answer either way.
-  - **`docs/promises-guide.md`** walks it by hand, with every output captured by a script from a fresh clone. Captured twice, only the clock times differed.
+  - **`./pipeline-demo tour partners`** tells it in eight panels from a fresh run, 1 February to 9 March 2027, with act 1 run quietly first. `--rest elsewhere|new-date` answers panel 3's question beforehand, and the story follows the answer either way.
+  - **`docs/partners-guide.md`** walks it by hand, with every output captured by a script from a fresh clone. Captured twice, only the clock times differed.
   - **The panels are in the order things happen,** which differs from the sketch: the list that didn't come is noticed on Tuesday 9 February, after the order is placed and in danger, so it is panel 4, along with the box that came one short.
-  - **Panel 8 orders the popular book once more,** so that there is an open promise for "without the wholesaler" to break.
+  - **Panel 8 orders the popular book once more,** so that there is an open expectation for "without the wholesaler" to name.
   - Both tours share `scripts/tour-lib.sh`. Checked: act 1's tour prints exactly what it did before; act 2's was pressed through from the keyboard as well as run straight.
-- **Article, 21 December 2026.** `docs/articles/work-you-dont-run.md`, a first draft for the user to edit, with pictures (`docs/articles/images/promises/make.py`). After slice 8 it gained a section and a picture on the two sets of states.
-- **Slice 8, 21 December 2026.** How the expectations progress, which the brief asked for and the slices before showed only in notes. `./pipeline-demo progress` has a line for each promise, and `progress <name>` tells one day by day.
-  - **Two sets of states, which move apart** (*decided by the user: late and in danger are states of the expectation*). The work is new, started, running, complete, and then success or failed (`Work`, in `:expectation`). The expectation is on track, in danger, late, and then met, broken or called off (`Expectation.State`, which gains `IN_DANGER`).
-  - **Both are needed.** On Monday 8 February the order is running and the promise in danger. On Friday 5 March the VAT has failed and the promise is on track, since there is time to do it again. Work can also succeed too late to keep a promise.
+- **Article, 21 December 2026.** `docs/articles/work-you-dont-run.md`, a first draft for the user to edit, with pictures (`docs/articles/images/partners/make.py`). After slice 8 it gained a section and a picture on the two sets of states.
+- **Slice 8, 21 December 2026.** How the expectations progress, which the brief asked for and the slices before showed only in notes. `./pipeline-demo progress` has a line for each expectation, and `progress <name>` tells one day by day.
+  - **Two sets of states, which move apart** (*decided by the user: late and in danger are states of the expectation*). The work is new, started, running, complete, and then success or failed (`Work`, in `:expectation`). The expectation is on track, in danger, late, and then met, not met or called off (`Expectation.State`, which gains `IN_DANGER`).
+  - **Both are needed.** On Monday 8 February the order is running and the expectation in danger. On Friday 5 March the VAT has failed and the expectation is on track, since there is time to do it again. Work can also succeed too late to meet one.
   - **Complete is their word, or the thing arriving. Success is our own check.** So nobody we ask can say that their work succeeded.
   - **Only what was seen is shown.** Our own steps show every state. A supplier's list goes from started to complete, with a line through running, because nobody told us. That is the hybrid observation: how closely work can be followed depends on who does it.
   - **Nothing more is stored.** Both are worked out from the events already recorded, for any day asked about. A milestone may say `done: true`, that being told of it means the work is done; both wholesalers' `sent` does.
-  - Our own promises are new until something is asked for them. What others do starts as soon as it is opened, since that is when it is asked for.
+  - What is expected of us is new until something is asked for them. What others do starts as soon as it is opened, since that is when it is asked for.
   - A change of the same morning is shown after the danger it answers, so choosing a way out doesn't hide that one was needed.
   - A run started before this slice carries on. Its orders stay running, where they would say complete, because its catalogue doesn't say that sent means done.
   - Not done: only the pipeline demo's act 2 shows them. A box with too few books counts as failed until the rest comes.
