@@ -38,7 +38,7 @@ import record  # noqa: E402
 REFINER = "refiner"
 VERSION = "1.0"
 STEPS = ("policy", "draft")  # the steps whose right answer the eval set holds
-MAX_TOKENS = 8000  # it writes a whole prompt, and thinks first
+MAX_TOKENS = 20000  # it writes a whole prompt, and thinks first: about 7,000 for an easy question, and more for a hard one
 SHOWN = 12
 KEEP = "{policy}"
 record.ANSWERS[REFINER] = record.record_of(finding={"type": "string"}, note={"type": "string"}, prompt={"type": "string"})
@@ -258,7 +258,8 @@ def main(argv=None, clients=record.CLIENTS) -> int:
         print(f"Its proposal can't be used: {why}. The answer is kept in {refiner.path.name}; add --run {args.run + 1} to ask again.")
         return 1
     except record.Stopped as why:
-        print(f"No proposal: {why}. Nothing was written.")
+        cut = " (it used all its room thinking, before it had finished writing)" if "ended length" in str(why) else ""
+        print(f"No proposal: {why}{cut}. Nothing was written.")
         return 1
     except record.Refused:
         print("A limit is reached, or the service is busy; the message above says which. Nothing was written.")

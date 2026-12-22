@@ -2,9 +2,12 @@ package dev.amorphic.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.agent.steps.SupportSteps;
 import dev.amorphic.catalogue.Catalogue;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -102,12 +105,15 @@ class SupportTest {
     }
 
     @Test
-    void everythingThatAnswersIsInTheCatalogueAndTheDataTeamsCodeIsThereUnused() {
+    void everythingThatAnswersIsInTheCatalogueAndTheDataTeamsCodeIsThereUnused() throws IOException {
         Catalogue catalogue = Catalogue.load(Path.of(System.getProperty("agent.env"), "catalogue.yaml"));
         Catalogue workshop = Catalogue.load(Path.of(System.getProperty("agent.env"), "workshop.yaml"));
+        java.util.List<Address> refined = new java.util.ArrayList<>();
+        new ObjectMapper(new YAMLFactory()).readTree(Path.of(System.getProperty("agent.env"), "refinements.yaml").toFile())
+                .path("refinements").forEach(r -> refined.add(Address.parse(r.path("version").asText())));
         assertThat(java.util.stream.Stream.concat(versions(catalogue).stream(), versions(workshop).stream()))
-                // What was built to order is catalogued only once it is delivered.
-                .containsAll(steps.running().stream().filter(a -> !a.name().equals("refund-rule")).toList());
+                // What was built to order is catalogued only once it is delivered, and the refiner's prompts once it proposes them.
+                .containsAll(steps.running().stream().filter(a -> !a.name().equals("refund-rule")).filter(a -> !refined.contains(a)).toList());
         assertThat(versions(catalogue)).extracting(Object::toString)
                 .contains("pkg:data/anonymise@1.0?lang=java", "pkg:data/restore@1.0?lang=java");
         assertThat(catalogue.outcomes()).allSatisfy(o -> assertThat(o.steps())
