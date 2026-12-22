@@ -1018,6 +1018,8 @@ Usage: ${DEMO_NAME:-./demo} <command>
                 five minutes); you approve each proposal with Enter, --no-pause approves them all
   tour partners [--no-pause] [--rest elsewhere|new-date]  act 2 in eight panels, about eight minutes: expectations that
                 rest on people outside; you approve, and choose what to do when an order can't all come in time
+  tour network [--no-pause]  act 3 in five panels, about four minutes: one shop's file is late, and each
+                pipeline that rests on it works out what that means for itself
   up            build the app and start it ($APP_URL; APP_PORT moves it)
   run [night]   run the daily sales report for a night (default $DEFAULT_NIGHT), starting the app if
                 needed, and show what each team's step did and cost, and the quality facts the report carries
@@ -1104,6 +1106,7 @@ case "$cmd" in
   decisions) cmd_decisions "$@" ;;
   tour)
     if [[ "${1:-}" == "partners" ]]; then shift; exec "$ENV_DIR/scripts/tour-partners.sh" "$@"; fi
+    if [[ "${1:-}" == "network" ]]; then shift; exec "$ENV_DIR/scripts/tour-network.sh" "$@"; fi
     exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
   month) cmd_month ;;
   fix)   cmd_fix ;;

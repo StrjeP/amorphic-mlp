@@ -19,7 +19,7 @@ agreed by the teams whose work it touches. Over six simulated weeks you will see
 7. retire the fallback and the staging nothing uses any more;
 8. take in a fix that is meant to change the figures, and correct the past with it.
 
-Act 2, where what is expected of you rests on people outside, has [a guide of its own](partners-guide.md).
+Act 2, where what is expected of you rests on people outside, has [a guide of its own](partners-guide.md), and so has act 3, [one late file](network-guide.md).
 
 Allow about 30 minutes, or five for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is
 real, captured from a fresh clone on 2026-12-11. The sample data is committed and the same on every machine, so

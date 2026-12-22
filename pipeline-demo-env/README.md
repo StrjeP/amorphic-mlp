@@ -23,6 +23,10 @@ README is the reference: each section shows what a slice added, with real output
 an accountant. Its [step-by-step guide](../docs/partners-guide.md) starts from a fresh run, with no need of act 1,
 and [an article](../docs/articles/work-you-dont-run.md) says what it shows.
 
+**Act 3, "One late file"**, is `./demo tour network` (about four minutes). One shop's file is late, and each pipeline
+that rests on it works out what that means for itself. Its [step-by-step guide](../docs/network-guide.md) starts from a
+fresh run, and [an article](../docs/articles/one-late-file.md) says what it shows.
+
 ## Run it
 
 You need Java 21, `jq` and `python3`. No Docker: the whole pipeline runs in one app.
@@ -1394,6 +1398,9 @@ books. What each outcome is worked out from is in its `rests` aspect, and what e
 `uses.yaml`.
 
 ## Act 3, slice 0: one late file
+
+Act 3 is told by `./demo tour network` and [its guide](../docs/network-guide.md); the plan is
+`docs/pipeline-network-plan.md`.
 
 Until now nothing knew that a shop's file was missing. The night passed every check, and figures short of a shop went to
 the popularity site and the accountant. From a fresh start, ask the shops for their files, then hold one back:
