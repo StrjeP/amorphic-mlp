@@ -71,7 +71,7 @@ class GovernanceTest {
         assertThat(p.owners()).filteredOn(o -> o.owner().equals("cleaning")).singleElement()
                 .satisfies(o -> assertThat(o.concerns()).containsExactly("cleaning-check", "cleaning-dedupe"));
         assertThat(p.state()).startsWith("Waiting for intake, cleaning, enrichment and reporting");
-        assertThat(p.evidence()).anyMatch(e -> e.contains("complete held") && e.contains("deduplicated held"));
+        assertThat(p.evidence()).anyMatch(e -> e.contains("complete (2 checks passed)") && e.contains("deduplicated (1 check passed)"));
     }
 
     @Test
@@ -142,7 +142,7 @@ class GovernanceTest {
     @Order(6)
     void theFallbackAndTheStagingNothingWritesAreRetiredOneProposalEach() {
         assertThat(governance.proposals()).extracting(Governance.Proposal::id).containsExactly("retire-1.1");
-        assertThat(governance.proposals().get(0).evidence()).contains("month-end: let go on 2026-12-31, after a clean"
+        assertThat(governance.proposals().get(0).evidence()).contains("month end: not needed since 2026-12-31, after a good"
                 + " month end");
         Trials.OWNERS.forEach(o -> assertThat(governance.approve("retire-1.1", o).refused()).isNull());
 

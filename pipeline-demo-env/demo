@@ -10,6 +10,30 @@ APP_PORT="${APP_PORT:-8200}"
 APP_URL="${APP_URL:-http://localhost:$APP_PORT}"
 DEFAULT_NIGHT="2026-12-10"
 
+# shellcheck source=scripts/names.sh
+source "$ENV_DIR/scripts/names.sh"
+
+# For jq: what a proposal would do and what a decision did, in words, and the parts of a catalogue entry.
+WORDS='
+  def name: sub("pkg:(outcome|location|pipeline)/"; "") | sub("\\?lang=java"; "") | sub("@"; " ");
+  def id: if . == null then "nothing" else sub(".*\\?id="; "") end;
+  def list: if length < 2 then join("") else (.[:-1] | join(", ")) + " and " + .[-1] end;
+  def part: {"about": "its description", "visibility": "who may see it", "expectation": "what is expected of it",
+    "lifecycle": "whether it may be used", "differs": "where it may differ"}[.] // "its \(.)";
+  def who: if .by == "governor" then "the governor" else .by end;
+  def proposed: {"publish": "put \(.subject | name) into use", "withdraw": "withdraw \(.subject | name)",
+    "retire": "retire \(.subject | name)", "sign-off": "sign off figures changed by \(.subject | name)",
+    "correct": "correct past nights, with \(.subject | name)", "order": "order more copies of a book",
+    "new-date": "agree a later date for an order", "buy-elsewhere": "buy the rest of an order elsewhere",
+    "cancel": "cancel an order"}[.kind] // "\(.kind) \(.subject | name)";
+  def decided: {"approval": "approved \(.proposal)", "approval-withdrawn": "withdrew their approval of \(.proposal)",
+    "wait-stopped": "didn\u0027t go ahead with \(.proposal)", "publish": "put \(.subject | name) into use",
+    "withdraw": "withdrew \(.subject | name)", "fall-back": "fell back from \(.subject | name)",
+    "retire": "retired \(.subject | name)", "sign-off": "recorded the figures signed off for \(.subject | name)",
+    "correct": "corrected past nights, with \(.subject | name)", "share": "agreed to what is sent \(.subject | name | gsub("-"; " "))"
+    }[.kind] // (if .proposal then "approved \(.proposal)" else "\(.kind) \(.subject | name)" end);
+'
+
 die() { echo "demo: $*" >&2; exit 1; }
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
@@ -59,7 +83,7 @@ cmd_run() {
     die "$(jq -r '.error' <<<"$out")"
   fi
   show_run "$out" "Night $night: the daily sales report, by the pipeline the teams run today" \
-    "Recipe $(jq -r '.outcome' <<<"$out"), written by hand: each team's steps, the orders and the customers."
+    "Its recipe, $(jq -r '.outcome' <<<"$out" | plain_names), was written by hand, from each team's own steps."
 }
 
 # Runs the planner's recipe for a night (the plan from ./demo plan), recorded like any other run.
@@ -73,7 +97,7 @@ cmd_run_plan() {
     die "$(jq -r '.error' <<<"$out")"
   fi
   show_run "$out" "Night $night: the daily sales report, by the planner's plan" \
-    "Recipe $(jq -r '.outcome' <<<"$out"), made from $(jq -r '.plan' <<<"$out"), private to the planner."
+    "Its recipe, $(jq -r '.outcome' <<<"$out" | plain_names), was made by the planner. Nobody else can see it yet."
 }
 
 # Prints a run: its steps, what ran side by side, the report and what it cost.
@@ -84,7 +108,7 @@ show_run() {
   echo
   jq -r '
     def plural(n; one; many): "\(n) \(if n == 1 then one else many end)";
-    (["team", "step", "passes", "copies", "rows read", "staged"] | @tsv),
+    (["team", "step", "passes", "copies", "rows read", "copy kept in"] | @tsv),
     (.steps[] | [ .owner, .step, (.passes | tostring), (if .copies > 0 then (.copies | tostring) else "-" end),
                   (.rowsRead | tostring), (.staged // "") ] | @tsv)
   ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
@@ -101,32 +125,32 @@ show_run() {
   echo
   if jq -e '.quality | length > 0' <<<"$out" >/dev/null; then
     if jq -e '.failure' <<<"$out" >/dev/null; then
-      echo "What the run carries: what each step measured, on which data, before it stopped."
+      echo "What was checked before it stopped, and what each check found:"
     else
-      echo "What the report carries: what each step measured, on which data. Every fact travelled with the data."
+      echo "What was checked on the way, and what each check found. These results are kept with the report."
     fi
     echo
     jq -r '
-      (["step", "condition", "held", "measured", "on"] | @tsv),
+      (["step", "the orders are", "passed", "found", "in"] | @tsv),
       (.quality[] | [ .step, .condition, (if .held then "yes" else "NO" end),
          (.measured | to_entries | map("\(.key | gsub("_"; " ")) \(.value)") | join(", ")), .dataset ] | @tsv)
     ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
     echo
   fi
-  jq -r '.waves[] | select(length > 1) | "Side by side: \(join(" and ")), since neither takes from the other."' <<<"$out"
+  jq -r '.waves[] | select(length > 1) | "Side by side: \(join(" and ")), since neither needs the other."' <<<"$out"
   jq -r 'def words: if length < 2 then join("") else (.[:-1] | join(", ")) + " and " + .[-1] end;
-         .bundles[] | "One pass: \(.parts | words) read the orders once, staging nothing between them."' <<<"$out" \
+         .bundles[] | "In one pass: \(.parts | words) read the orders once between them, and keep no copies."' <<<"$out" \
     | fold -s -w 110 | sed 's/ *$//'
   jq -r 'def plural(n; one; many): "\(n) \(if n == 1 then one else many end)";
          "\(plural(.passes; "pass"; "passes")), \(plural(.copies; "copy"; "copies"))."' <<<"$out"
   if jq -e '.dataset' <<<"$out" >/dev/null; then
     echo
-    jq -r '"Delivered to live as \(.dataset)."' <<<"$out"
-    jq -r 'select(.shadow) | .shadow | "On trial beside it, \(.outcome) delivered to shadow"
-           + (if .dataset then " as \(.dataset)" else ", nothing: it stopped" end) + "."' <<<"$out"
+    jq -r '"This is the live report for the night, \(.dataset)."' <<<"$out" | plain_names
+    jq -r 'select(.shadow) | .shadow | "Beside it, \(.outcome) "
+           + (if .dataset then "made \(.dataset) in shadow: kept and compared, and not sent to the board" else "stopped, and made nothing" end) + "."' <<<"$out" | plain_names
     jq -r 'select(.shadow.report and .report) | if .shadow.report == .report
-           then "The same report: its name is its content'"'"'s hash, so it is stored once."
-           else "A different report: \(.shadow.report)." end' <<<"$out"
+           then "The two are exactly the same, so one file is stored for both."
+           else "The two differ: the other is \(.shadow.report)." end' <<<"$out"
   fi
 }
 
@@ -140,14 +164,14 @@ cmd_shadow() {
     die "$(jq -r '.error' <<<"$out")"
   fi
   recipe="$(jq -r '.recipe' <<<"$out")"
-  say "On trial: $recipe, the planner's recipe"
+  say "On trial: $(plain_names <<<"$recipe"), the planner's recipe"
   if jq -e '.already' <<<"$out" >/dev/null; then
-    echo "The workshop already holds it."
+    echo "It is already in the workshop."
   else
-    echo "The planner added it to the workshop (pkg:catalogue/pipeline-workshop), private to the planner."
+    echo "The planner has put it in the workshop, where new recipes are kept until they earn their place."
   fi
   if grep -q "Widened to shadow by hand (./demo shadow)" "$workshop"; then
-    echo "It is already widened to shadow."
+    echo "It already runs in shadow every night."
     return
   fi
   cat >>"$workshop" <<YAML
@@ -164,12 +188,12 @@ cmd_shadow() {
 YAML
   sleep 2
   cat <<TEXT
-Widened to shadow by hand: from now on it runs beside the published recipe every night, on the same input, and
-delivers its report to the shadow name of pkg:location/sales-report. Live is untouched.
+It now runs in shadow: every night, beside the recipe in use and on the same orders. Its report is kept and
+compared. The board still gets the usual one.
 
-Its expectation: the published one's (complete and deduplicated, chase at 06:00, give up at 07:00), plus a
-report matching live's 7 nights in a row. Met, it counts towards promotion; breached, the owners are told and
-it stops counting (hold).
+What is expected of it, every night: a report that is complete, with nothing counted twice, by 07:00 (its
+owners are told at 06:00 if it isn't there), and exactly the same as the live one. After 7 nights in a row
+like that, it can be proposed for use. A night that misses is reported to its owners, and doesn't count.
 TEXT
 }
 
@@ -205,15 +229,17 @@ cmd_night() {
   local compared
   compared="$(curl -sS "$APP_URL/deliveries" | jq --arg n "$night" '[.nights[] | select(.night == $n) | .match][0]')"
   jq -r --arg late "$late" --argjson inventory "$inventory" --argjson match "$compared" '
-    def short: if . == null then "nothing" else sub(".*\\?id="; "") end;
-    if .failure then "Night \(.night): stopped, nothing delivered. \(.failure)" else
-    "Night \(.night): live \(.dataset | short) by \(.outcome | sub("pkg:outcome/"; ""))"
-    + (if .shadow then ", shadow \(.shadow.dataset | short) by \(.shadow.outcome | sub("pkg:outcome/"; ""))"
-         + (if ($late | contains("shadow-starts")) then ", its run started late, at 07:15" else "" end)
-         + (if .shadow.report == .report then ": the same report"
-            elif $match.rows then "; the report \($match.summary)"
-            else ": a different report" end)
-       elif $inventory.fallback then "; the fallback, \($inventory.fallback.recipe | sub("pkg:outcome/"; "")), isn'"'"'t held on this night"
+    def version: sub(".*@"; "");
+    if .failure then "Night \(.night): stopped, and no report was made. \(.failure)" else
+    "Night \(.night): version \(.outcome | version) made the live report"
+    + (if .shadow then
+         (if .shadow.dataset == null then ", and \(.shadow.outcome | version) stopped in shadow"
+          else ", and \(.shadow.outcome | version) made one in shadow"
+            + (if ($late | contains("shadow-starts")) then ", starting late, at 07:15" else "" end)
+            + (if .shadow.report == .report then ": exactly the same"
+               elif $match.rows then ". It \($match.summary)"
+               else ": different" end) end)
+       elif $inventory.fallback then ". The fallback, \($inventory.fallback.recipe | version), wasn'"'"'t needed"
        else "" end) + "." end' <<<"$out" | fold -s -w 110 | sed -e 's/ *$//' -e '2,$s/^/  /'
   curl -sS "$APP_URL/decisions" | jq -c ".[$before:][]" | while read -r d; do
     show_decision <<<"$d" | sed 's/^/  /'
@@ -260,7 +286,7 @@ cmd_deliveries() {
   if jq -e '.error' <<<"$out" >/dev/null; then
     die "$(jq -r '.error' <<<"$out")"
   fi
-  say "Deliveries to $(jq -r '.location' <<<"$out"), as they stand at $(jq -r '.at[0:16] | sub("T"; " ")' <<<"$out")"
+  say "Each night's report, as things stood at $(jq -r '.at[0:16] | sub("T"; " ")' <<<"$out")"
   echo
   jq -r '
     def short: if . == null then "-" else sub(".*\\?id="; "") end;
@@ -268,26 +294,29 @@ cmd_deliveries() {
     def yes(b): if b == null then "-" elif b then "yes" else "NO" end;
     def compared: if .match == null then "-" elif .match.sameReport then "the same"
       elif .match.rows == null then "DIFFERENT"
-      elif any(.match.rows[]; .kind == "UNEXPLAINED") then "UNEXPLAINED"
+      elif any(.match.rows[]; .kind == "UNEXPLAINED") then "NOT EXPLAINED"
       elif any(.match.rows[]; .kind == "TO_SIGN_OFF") then "to sign off"
-      else "as declared" end;
-    (["night", "live", "landed", "verdict", "shadow", "landed", "verdict", "report", "facts match"] | @tsv),
-    (.nights[] | [ .night, (.live.dataset | short), (.live.at | time), .live.state,
-                   (.shadow.dataset | short), (.shadow.at | time), (.shadow.state // "-"),
+      else "as intended" end;
+    def met: if . == null then "-" else {"breached": "NOT MET", "held": "for a person", "chasing": "late"}[.] // . end;
+    (["night", "live", "came", "expected", "shadow", "came", "expected", "compared", "same checks"] | @tsv),
+    (.nights[] | [ .night, (.live.dataset | short), (.live.at | time), (.live.state | met),
+                   (.shadow.dataset | short), (.shadow.at | time), (.shadow.state | met),
                    compared, yes(.match.factsMatch) ] | @tsv)
   ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
-  jq -r '
+  jq -r "$WORDS"'
     .nights[] | . as $n | (["live", "shadow"][] as $side | $n[$side] | select(. != null and .state != "met")
-      | "\n\($n.night), \($side): \(.state), \(.reasons | join("; "))."
-        + (if .state == "breached" then " Unhappy path: \(.actions | join(", "))." else "" end))' <<<"$out" \
-    | fold -s -w 110 | sed 's/ *$//'
+      | "\n\($n.night), \($side): " + ({"breached": "didn\u0027t meet its expectation: ", "held": "held for a person. It ", "chasing": "late, with "}[.state] // "\(.state): ")
+        + "\(.reasons | join("; "))."
+        + (if .state == "breached" then " So \(.actions | map({"tell-owners": "its owners are told", "hold": "the night doesn\u0027t count",
+            "withdraw": "it is withdrawn", "fall-back": "falling back is proposed", "hand-to-person": "a person decides"}[.] // .) | list)." else "" end))' <<<"$out" \
+    | plain_names | fold -s -w 110 | sed 's/ *$//'
   echo
-  jq -r 'select(.trial) | .trial |
-    if .role != "trial" then "The recipe held as the fallback, \(.recipe | sub("pkg:outcome/"; "")), runs in shadow on the nights a cycle still needs it (./demo inventory says how long)." else
-    ("The recipe on trial, \(.recipe | sub("pkg:outcome/"; "")), met its expectation \(.metInARow) night\(if .metInARow == 1 then "" else "s" end) in a row, of \(.needed) needed"
-    + (if .ready then ": its happy path is \(.happy | join(", ")), to propose publishing it." else "." end)) end' <<<"$out" \
+  jq -r "$WORDS"'select(.trial) | .trial |
+    if .role != "trial" then "The fallback, \(.recipe | name), still runs in shadow on some nights: ./demo inventory says which, and for how long." else
+    ("The recipe on trial, \(.recipe | name), has met its expectation \(.metInARow) night\(if .metInARow == 1 then "" else "s" end) in a row, of \(.needed) needed"
+    + (if .ready then ", so it is proposed for use: see ./demo propose." else "." end)) end' <<<"$out" \
     | fold -s -w 110 | sed 's/ *$//'
-  jq -r '.shows[] | "The \(.environment) name shows \(.dataset) (night \(.night))."' <<<"$out"
+  jq -r '.shows[] | "The latest \(.environment) report is \(.dataset), for the night of \(.night)."' <<<"$out" | plain_names
 }
 
 # What the report's location holds, live and shadow, every recipe for the report, the fallback held per cycle, and
@@ -297,35 +326,35 @@ cmd_inventory() {
   app_up || cmd_up
   local out
   out="$(curl -sS "$APP_URL/inventory")" || die "the app didn't answer"
-  say "What $(jq -r '.location' <<<"$out") holds"
+  say "The sales report: what the board sees, and what is kept beside it"
   echo
   jq -r '
-    (["name", "shows", "hash", "made by", "landed", "night", "quality"] | @tsv),
-    (.names[] | [ .environment, (.dataset | sub(".*\\?id="; "")), .hash[0:12], (.recipe | sub("pkg:outcome/"; "")),
-                  (.landed[11:16]), "\(.night), \(.state)", (.facts | join(", ")) ] | @tsv)
+    (["which", "report", "hash", "made by", "came", "expected", "checks"] | @tsv),
+    (.names[] | [ .environment, (.dataset | sub(".*\\?id="; "")), .hash[0:12], (.recipe | sub("pkg:outcome/"; "") | sub("@"; " ")),
+                  (.landed[11:16]), ({"breached": "NOT MET", "held": "for a person"}[.state] // .state), (.facts | join(", ")) ] | @tsv)
   ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   echo
   echo "The recipes for the report:"
   echo
-  jq -r '.recipes[] | [ (.recipe | sub("pkg:outcome/"; "")), .catalogue, .role ] | @tsv' <<<"$out" \
+  jq -r '.recipes[] | [ (.recipe | sub("pkg:outcome/"; "") | sub("@"; " ")), "in \(.catalogue)", (if .role == "everyone" then "an older version, not run" else .role end) ] | @tsv' <<<"$out" | plain_names \
     | column -t -s $'\t' | sed 's/^/  /'
-  jq -r '.recipes[] | select(.withdrawn) | "\n\(.recipe | sub("pkg:outcome/"; "")) was \(if (.withdrawn | startswith("Retired")) then "retired" else "withdrawn" end): \(.withdrawn | sub("^Retired: "; ""))"' <<<"$out" \
-    | fold -s -w 110 | sed 's/ *$//'
+  jq -r '.recipes[] | select(.withdrawn) | "\n\(.recipe | sub("pkg:outcome/"; "") | sub("@"; " ")) was \(if (.withdrawn | startswith("Retired")) then "retired" else "withdrawn" end): \(.withdrawn | sub("^Retired: "; ""))"' <<<"$out" \
+    | plain_names | fold -s -w 110 | sed 's/ *$//'
   if jq -e '.fallback' <<<"$out" >/dev/null; then
     echo
-    jq -r '.fallback | "The fallback, \(.recipe | sub("pkg:outcome/"; "")), held per cycle since \(.since):"' <<<"$out"
+    jq -r '.fallback | "The fallback, \(.recipe | sub("pkg:outcome/"; "") | sub("@"; " ")), is kept until each kind of night has gone well without it.\nCounted since \(.since):"' <<<"$out"
     echo
     jq -r '
-      (["cycle", "runs", "clean in a row", "needed", "ceiling", "held"] | @tsv),
-      (.fallback.cycles[] | [ .cycle, .runs, .cleanInARow, .hold.clean, .hold.ceiling,
-         (if .letGo then "let go on \(.letGo)" elif .ceilingReached then "ceiling reached: a person decides" else "yes" end) ] | @tsv)
+      (["kind of night", "so far", "good in a row", "needed", "at most", "still kept for"] | @tsv),
+      (.fallback.cycles[] | [ ({"daily": "any night", "weekly": "Sunday", "month-end": "month end", "quarter-end": "quarter end"}[.cycle] // .cycle), .runs, .cleanInARow, .hold.clean, .hold.ceiling,
+         (if .letGo then "no, since \(.letGo)" elif .ceilingReached then "at its limit: a person decides" else "yes" end) ] | @tsv)
     ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   fi
   echo
-  echo "The teams' staging:"
+  echo "The copies the teams keep of a night's orders (staging):"
   echo
   jq -r '.staging[] | [ (.location | sub("pkg:location/"; "")), .owner,
-      (if .retired then "retired" elif (.stagedBy | length) > 0 then "staged by " + (.stagedBy | join(", ")) else "nothing still running stages here" end) ] | @tsv' <<<"$out" \
+      (if .retired then "retired" elif (.stagedBy | length) > 0 then "written by " + (.stagedBy | join(", ")) else "nothing still running writes here" end) ] | @tsv' <<<"$out" \
     | column -t -s $'\t' | sed 's/^/  /'
 }
 
@@ -339,38 +368,39 @@ cmd_propose() {
     echo "The governor proposes nothing now."
     return
   fi
-  jq -r '.[] |
-    def short: sub("pkg:outcome/"; "") | sub("pkg:location/"; "");
-    "\nProposal \(.id): \(.kind) \(.subject | short)\n\(.why)\n\nEvidence:\n"
+  jq -r "$WORDS"'.[] |
+    "\nProposal \(.id): \(proposed)\n\(.why)\n\nEvidence:\n"
     + (.evidence | map("  - " + .) | join("\n"))
-    + (if (.owners | length) > 0 then "\n\nOwners:\n"
-       + (.owners | map("  - \(.owner), for \(.concerns | join(", ")): "
-           + (if .approved then "approved \(.approved[0:16] | sub("T"; " ")), on the evidence up to \(.night)"
-              elif .earlier then "approved before the wait stopped; to approve again"
-              else "to approve" end)) | join("\n"))
+    + (if (.owners | length) > 0 then "\n\nWho has to approve:\n"
+       + (.owners | map("  - \(.owner) (owns \(.concerns | list)): "
+           + (if .approved then "approved \(.approved[0:16] | sub("T"; " ")), knowing the nights up to \(.night)"
+              elif .earlier then "approved earlier, and is asked again"
+              else "not yet" end)) | join("\n"))
        else "" end)
     + "\n\n\(.state)"
-    + (if (.changes | length) > 0 then "\n\nWhen it is made, it changes the catalogue:\n"
-       + (.changes | map("  - \(.catalogue): \(.entry | short), \(.aspects | keys | join(" and ")): \(.note)") | join("\n"))
+    + (if (.changes | length) > 0 then "\n\nOnce approved, it changes the catalogue:\n"
+       + (.changes | map("  - \(.entry | name)\(if .catalogue | endswith("workshop") then " (in the workshop)" else "" end): \(.note)") | join("\n"))
        else "" end)
-    + (if (.moves | length) > 0 then (if (.changes | length) > 0 then "\n\nand moves the names, rebuilding nothing:\n"
-         else "\n\nWhen it is made, it moves the names, rebuilding nothing:\n" end)
-       + (.moves | map("  - \(.environment) shows \(.dataset | sub(".*\\?id="; "")) (was \(.from | sub(".*\\?id="; "")))") | join("\n"))
+    + (if (.moves | length) > 0 then (if (.changes | length) > 0 then "\n\nAnd the live and shadow reports change places. As things stand:\n"
+         else "\n\nOnce approved, each night shows a report already made:\n" end)
+       + (.moves | map("  - the \(.environment) report becomes \(.dataset | id) (it was \(.from | id))") | join("\n"))
        else "" end)
     + (if (.owners | length) > 0 and all(.owners[]; .approved) then ""
        else "\n\nApprove with: ./demo approve \(.id)"
          + (if (.owners | length) > 1 then " (as each owner in turn), or --as <owner>" elif (.owners | length) == 1 then " (as \(.owners[0].owner))" else "" end) end)' <<<"$out" \
-    | fold -s -w 110 | sed 's/ *$//'
+    | plain_names | fold -s -w 110 | sed 's/ *$//'
 }
 
+# One decision: when, who and what, why, the evidence behind it, and what it changed.
 show_decision() {
-  jq -r '
-    def short: sub("pkg:outcome/"; "") | sub("pkg:location/"; "");
-    "\(.at[0:19] | sub("T"; " ")) \(.by): \(.kind) \(if .kind | startswith("approval") or . == "wait-stopped" then .proposal else .subject | short end). \(.why)"
+  jq -r "$WORDS"'
+    "\(.at[0:19] | sub("T"; " ")) \(who) \(decided). \(.why)"
     + (if (.evidence | length) > 0 then "\n  Evidence: " + (.evidence | join("; ")) + "." else "" end)
-    + (if (.changes | length) > 0 then "\n" + (.changes | map("  Changed: " + .) | join("\n")) else "" end)
-    + (if (.moves | length) > 0 then "\n" + (.moves | map("  Moved: \(.environment) now shows \(.dataset | sub(".*\\?id="; "")) (was \(.from | sub(".*\\?id="; "")))") | join("\n")) else "" end)
-    + (if .rebuilt then "\n  Rebuilt: \(.rebuilt)." else "" end)' | fold -s -w 110 | sed 's/ *$//'
+    + (if (.changes | length) > 0 then "\n" + (.changes | map(
+        ((capture("^(?<c>[^ ]+) change (?<n>[0-9]+): (?<e>[^,]+), (?<a>.*)$")
+          | "  Changed: \(.e | name): \(.a | split(" and ") | map(part) | list) (change \(.n) in \(.c))") // "  Changed: \(.)")) | join("\n")) else "" end)
+    + (if (.moves | length) > 0 then "\n" + (.moves | map("  The \(.environment) report is now \(.dataset | id) (it was \(.from | id))") | join("\n")) else "" end)
+    + (if (.moves | length) > 0 then "\n  Nothing was made again: these reports already existed." else "" end)' | plain_names | fold -s -w 110 | sed 's/ *$//'
 }
 
 # Approves a proposal: as one owner (--as), or as each owner still to approve, in turn. A proposal no owner is named
@@ -448,7 +478,7 @@ cmd_month() {
   need jq
   app_up || cmd_up
   cmd_shadow >/dev/null
-  say "December, quietly: the planner's recipe on trial, published, its fallback retired (slice 8)"
+  say "December, quietly: the planner's recipe on trial, published, its fallback retired"
   local night="2026-12-04" id
   while [[ ! "$night" > "2026-12-31" ]]; do
     curl -sS -X POST "$APP_URL/runs?night=$night" >/dev/null || die "the app didn't answer"
@@ -487,19 +517,19 @@ cmd_books() {
       "sales by shop and book." | fold -s -w 110
     echo
     echo "Published:"
-    jq -r '.changes[] | "  " + .' <<<"$out"
+    jq -r '.changes[] | "  " + .' <<<"$out" | published_names
     echo
     jq -r '"The planner made the recipe: \(.steps | join(", then ")), in one pass."' <<<"$out"
-    echo "It starts from the orders Intake has already checked and staged for the sales report, so nothing is" \
-      "landed or checked twice. It runs once the report is out, and can't hold it up." | fold -s -w 110
+    echo "It starts from the orders Intake has already checked and kept for the sales report, so nothing is" \
+      "read in or checked twice. It runs once the report is out, and can't hold it up." | fold -s -w 110
   fi
-  jq -r '.caughtUp | if length > 0 then "", "Nights already staged, added up now:",
+  jq -r '.caughtUp | if length > 0 then "", "Nights already run, added up now:",
     (.[] | "  \(.night)  " + (if .failure then "stopped: \(.failure)" else "\(.sold) sold, \(.returned) brought back" end))
     else empty end' <<<"$out"
   if [[ -n "$suppliers" ]]; then
     echo
     echo "The two suppliers are asked for a list of new and withdrawn books each Monday, the wholesalers can be ordered from, and the accountant works out the VAT:"
-    echo "$suppliers"
+    published_names <<<"$suppliers"
     echo "What is waited for, and from whom: ${DEMO_NAME:-./demo} expectations"
   fi
   [[ -z "$failure" ]] || die "the morning's post stopped: $failure"
@@ -521,7 +551,7 @@ cmd_shops() {
       "on, each file is an expectation like any other, and a night with one missing is held: late, and never short." | fold -s -w 110 | sed 's/ *$//'
     echo
     echo "Published:"
-    jq -r '.changes[] | "  " + .' <<<"$out"
+    jq -r '.changes[] | "  " + .' <<<"$out" | published_names
   fi
   echo
   jq -r '"Asked, each night: \(.shops | join(", "))."' <<<"$out"
@@ -835,15 +865,13 @@ cmd_fix() {
   fi
   say "Reporting's refund fix"
   jq -r '
-    "Since the tills began sending refunds in the same files, the sum has counted each one as a sale. Reporting fixes it:\n"
-    + "\n  - \(.step | sub("\\?lang=java"; "") | sub("pkg:pipeline/"; "")), the sum subtracting refunds:"
-    + "\n    published with 1.0\u0027s contract (\(.stepChange));"
-    + "\n  - \(.outcome | sub("pkg:outcome/"; "")), the recipe serving with its sum asking for the fix exactly:"
-    + "\n    added to the workshop, on trial in shadow (\(.outcomeChange)).\n"
-    + "\nIt says where it differs: \(.differs)\n"
-    + "\nEach night the governor compares its report with live\u0027s. Where they differ, each row is expected if the rule"
-    + " accounts for the change, shown for a person to sign off if it doesn\u0027t, and unexplained if it differs anywhere"
-    + " the fix doesn\u0027t say it does: an unexplained row is the unhappy path."' <<<"$out" | fold -s -w 110 | sed 's/ *$//'
+    "Since the tills began sending refunds in the same files, the sum has counted each one as a sale. Reporting fixes it with:\n"
+    + "\n  - \(.step), a new version of the sum, which subtracts refunds (\(.stepChange) in the catalogue)"
+    + "\n  - \(.outcome), the recipe in use with that sum in it, on trial in shadow (\(.outcomeChange) in the workshop)\n"
+    + "\nThis version is meant to give different figures, so it says where: \(.differs)\n"
+    + "\nEach night its report is compared with the live one. A figure that changed is fine if the rule explains all of the"
+    + " change. If the rule explains only part of it, a person has to sign it off. If anything else changed, the night"
+    + " doesn\u0027t meet its expectation."' <<<"$out" | plain_names | fold -s -w 110 | sed 's/ *$//'
 }
 
 # Rebuilds past nights' reports with the recipe serving now, into shadow, each compared with what live showed.
@@ -851,7 +879,7 @@ cmd_replay() {
   need jq
   [[ -n "${1:-}" && -n "${2:-}" ]] || die "replay needs the first and the last night, such as 2027-01-04 2027-01-10"
   app_up || cmd_up
-  say "Rebuilding $1 to $2 with the recipe serving, into shadow"
+  say "Making the reports for $1 to $2 again in shadow, with the recipe now in use"
   local night="$1" out match
   while [[ ! "$night" > "$2" ]]; do
     out="$(curl -sS -X POST "$APP_URL/replays?night=$night")" || die "the app didn't answer"
@@ -859,8 +887,8 @@ cmd_replay() {
       die "$(jq -r '.error' <<<"$out")"
     fi
     match="$(curl -sS "$APP_URL/deliveries" | jq --arg n "$night" '[.nights[] | select(.night == $n) | .match][0]')"
-    jq -r --argjson match "$match" '"  \(.night): shadow \(.dataset | sub(".*\\?id="; "")) by \(.outcome | sub("pkg:outcome/"; ""))"
-      + (if $match.sameReport then ", the same report" elif $match.rows then "; the report \($match.summary)" else "" end) + "."' <<<"$out" \
+    jq -r --argjson match "$match" '"  \(.night): \(.outcome | sub(".*@"; "")) made \(.dataset | sub(".*\\?id="; ""))"
+      + (if $match.sameReport then ", exactly the same as the live one" elif $match.rows then ". It \($match.summary)" else "" end) + "."' <<<"$out" \
       | fold -s -w 106 | sed -e '2,$s/^/    /' -e 's/ *$//'
     night="$(python3 -c "import datetime,sys; print(datetime.date.fromisoformat(sys.argv[1]) + datetime.timedelta(days=1))" "$night")"
   done
@@ -873,13 +901,13 @@ cmd_regressions() {
   local out
   out="$(curl -sS "$APP_URL/regressions")" || die "the app didn't answer"
   if [[ "$(jq 'length' <<<"$out")" == "0" ]]; then
-    echo "No regression cases yet."
+    echo "No figures have changed on purpose yet."
     return
   fi
-  say "Regression cases: rows that differed on purpose, which a later version must make the same"
+  say "Figures that changed on purpose, kept as test cases: a later version must give the same ones"
   echo
-  jq -r '(["night", "region", "sales was", "now", "explained", "by"] | @tsv),
-    (.[] | [ .night, (.row | sub("^[0-9-]+, "; "")), .was.sales, .now.sales, .explained, .proposal ] | @tsv)' <<<"$out" \
+  jq -r '(["night", "region", "sales were", "now", "why it is right", "accepted in"] | @tsv),
+    (.[] | [ .night, (.row | sub("^[0-9-]+, "; "")), .was.sales, .now.sales, (if .explained == "expected" then "the rule explains it" else "a person \(.explained) on it" end | sub("signed off on it"; "signed it off")), .proposal ] | @tsv)' <<<"$out" \
     | column -t -s $'\t' | sed 's/^/  /'
 }
 
@@ -895,11 +923,12 @@ cmd_decisions() {
   fi
   say "Decisions"
   if [[ "${1:-}" == "--short" ]]; then
-    jq -r '.[] | def short: sub("pkg:outcome/"; "") | sub("pkg:location/"; "");
-      "  \(.at[0:16] | sub("T"; " "))  \(.by)  \(.kind) \(if .kind | startswith("approval") or . == "wait-stopped" then .proposal else .subject | short end)"
-      + (if .night then ", on \(.night)" else "" end)
-      + (if (.changes | length) > 0 then ": catalogue " + ([.changes[] | capture("change (?<n>[0-9]+)").n] | join(", ")) else "" end)
-      + (if (.moves | length) > 0 then "; names moved, nothing rebuilt" else "" end)' <<<"$out"
+    jq -r "$WORDS"'.[] |
+      "  \(.at[0:16] | sub("T"; " "))  \(who) \(decided)"
+      + (if .night then ", after the night of \(.night)" else "" end)
+      + (if (.changes | length) > 0 then " (" + ([.changes[] | capture("^(?<c>[^ ]+) change (?<n>[0-9]+)")] | group_by(.c)
+          | map((if length == 1 then "change " else "changes " end) + (map(.n) | list)
+            + (if .[0].c | endswith("workshop") then " in the workshop" else " in the catalogue" end)) | list) + ")" else "" end)' <<<"$out"
     return
   fi
   jq -c '.[]' <<<"$out" | while read -r d; do
@@ -917,16 +946,16 @@ cmd_explain() {
   if jq -e '.error' <<<"$out" >/dev/null; then
     die "$(jq -r '.error' <<<"$out")"
   fi
-  say "The pipeline the teams run today, read against its steps' contracts"
-  echo "Recipe $(jq -r '.outcome' <<<"$out"). Each step says what it needs and what it guarantees: a check"
-  echo "passes the orders through and guarantees something about them; a transform makes new data."
+  say "The pipeline the teams run today, and what each step adds"
+  echo "Each step says what it needs and what it guarantees; together that is its contract. A check only looks at"
+  echo "the orders and guarantees something about them. A transform makes new data. This is $(jq -r '.outcome' <<<"$out" | plain_names)."
   echo
   jq -r '
     (["team", "step", "kind", ""] | @tsv),
     (.steps[] | [ .owner, .step, .kind, (if .redundant then "adds nothing" elif .fault then "can'"'"'t say: \(.fault)" else "" end) ] | @tsv)
   ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   echo
-  jq -r '.steps[] | select(.redundant) | "\(.owner | (.[:1] | ascii_upcase) + .[1:])'"'"'s \(.step) ensures nothing new: \(.why)."' <<<"$out" \
+  jq -r '.steps[] | select(.redundant) | "\(.owner | (.[:1] | ascii_upcase) + .[1:])'"'"'s \(.step) adds nothing, since \(.why)."' <<<"$out" \
     | while IFS= read -r line; do fold -s -w 104 <<<"$line" | sed -e '1s/^/  /' -e '2,$s/^/    /' -e 's/ *$//'; done
   echo
   jq -r '.summary' <<<"$out"
@@ -941,8 +970,9 @@ cmd_plan() {
   if jq -e '.error' <<<"$out" >/dev/null; then
     die "$(jq -r '.error' <<<"$out")"
   fi
-  say "The planner's way to the report, from the contracts and the catalogue's costs"
-  echo "Weighed in order: $(jq -r '.weigh | join(", then ")' <<<"$out"). Nobody wrote this plan; it is $(jq -r '.plan.address // "none"' <<<"$out")."
+  say "The planner's own way to make the report"
+  echo "Nobody wrote it. The planner worked it out from what each step needs, what it guarantees and what it costs,"
+  echo "looking for the fewest $(jq -r '.weigh | join(", then the fewest ")' <<<"$out"). A pass is one reading of the night's orders."
   echo
   local way
   for way in plan recipe; do
@@ -953,24 +983,22 @@ cmd_plan() {
       (["team", "step", "kind", "passes", "copies"] | @tsv),
       (.[$w].steps[] | . as $s | ($bs | map(select(.parts | index($s.step))) | first) as $b |
         if $b == null then [ .owner, .step, .kind, (.cost.passes // 0), (.cost.copies // 0) ] | @tsv
-        else (if $b.parts[0] == .step then ([ "\($b.parts | length) teams", "one pass:", "bundle", ($b.cost.passes // 0), ($b.cost.copies // 0) ] | @tsv) else empty end),
+        else (if $b.parts[0] == .step then ([ "\($b.parts | length) teams", "one pass:", "joined", ($b.cost.passes // 0), ($b.cost.copies // 0) ] | @tsv) else empty end),
              ([ .owner, "  " + .step, .kind, "-", "-" ] | @tsv)
         end)
     ' <<<"$out" | column -t -s $'\t' | sed 's/^/    /'
   done
   echo
-  echo "  The plan as a graph: each step and what it takes from. Steps on one line run side by side."
+  echo "  What each step takes from (<-). Steps on one line run side by side."
   jq -r '.plan as $p | $p.waves[] | map(. as $s | "\($s) <- \(($p.feeds[$s] | if length == 0 then ["the night"] else . end) | join(" + "))") | join("    ")' <<<"$out" | sed 's/^/    /'
   echo
   jq -r 'def words: if length < 2 then join("") else (.[:-1] | join(", ")) + " and " + .[-1] end;
     .plan.bundles[]? |
-    "One pass: \(.parts | words) each work a row at a time, one after another in the app, so the planner fuses them: the orders are read once and nothing is staged between them. Nobody wrote the bundle; what it needs is what its parts need from outside it (\(.requires | keys | words)), and it gives the \(.ensures | keys | words)."' <<<"$out" \
+    "In one pass: \(.parts | words) each work on one order at a time. So the planner joins them: the orders are read once for all \(.parts | length), and no copies are kept in between. Together they need the \(.requires | keys | words), and give the \(.ensures | keys | words)."' <<<"$out" \
     | fold -s -w 110 | sed 's/ *$//; s/^/  /'
-  jq -r '.plan.bundles[]? | "  It is \(.address)."' <<<"$out"
   echo
-  jq -r '.summary' <<<"$out"
-  echo "A check only finds what's true of the data; the plan leaves them out, since each confirms what an earlier"
-  echo "step already makes so, and none can stand in for a step that makes it so without evidence that it passes."
+  jq -r '.summary' <<<"$out" | fold -s -w 110 | sed 's/ *$//'
+  echo "The plan leaves out the teams' checks: each only confirms what an earlier step has already made true."
 }
 
 # What the runs did, beside what the catalogue says they cost, and the planner's plan.
@@ -979,17 +1007,17 @@ cmd_evidence() {
   app_up || cmd_up
   local out
   out="$(curl -sS "$APP_URL/evidence")" || die "the app didn't answer"
-  say "What the runs did, and what the catalogue says"
+  say "What each run cost, beside what the catalogue says it should"
   jq -r '
     def n: tostring | sub("\\.0$"; "");
     def cost: "\(.passes // 0 | n) \(if (.passes // 0) == 1 then "pass" else "passes" end), \(.copies // 0 | n) \(if (.copies // 0) == 1 then "copy" else "copies" end)";
-    (["recipe", "runs", "catalogued", "measured"] | @tsv),
+    (["recipe", "runs", "the catalogue says", "measured"] | @tsv),
     (.recipes[] | [ (if .plan then "the planner'"'"'s plan" else .outcome end), .runs, (.catalogued | cost), (.measured | cost) ] | @tsv),
     (.planned // empty | select(.runs == 0) | [ "the planner'"'"'s plan", .runs, (.catalogued | cost), "not run yet" ] | @tsv)
-  ' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+  ' <<<"$out" | plain_names | column -t -s $'\t' | sed 's/^/  /'
   jq -r '.recipes[].disagreements[] | "  \(.step) did \(.passes) passes and \(.copies) copies; the catalogue says \(.catalogued)."' <<<"$out"
   echo
-  jq -r '.summary' <<<"$out" | fold -s -w 110 | sed 's/ *$//'
+  jq -r '.summary' <<<"$out" | plain_names | fold -s -w 110 | sed 's/ *$//'
 }
 
 # Lists every run recorded since ./demo up.
@@ -999,7 +1027,7 @@ cmd_runs() {
   curl -fsS "$APP_URL/runs" | jq -r '
     def plural(n; one; many): "\(n) \(if n == 1 then one else many end)";
     .[] | "\(.night)  \(.outcome)  \(plural(.passes; "pass"; "passes")), \(plural(.copies; "copy"; "copies"))"
-          + (if .failure then "  stopped: \(.failure)" else "" end)'
+          + (if .failure then "  stopped: \(.failure)" else "" end)' | plain_names
 }
 
 cmd_down() {
@@ -1022,40 +1050,37 @@ Usage: ${DEMO_NAME:-./demo} <command>
                 pipeline that rests on it works out what that means for itself
   up            build the app and start it ($APP_URL; APP_PORT moves it)
   run [night]   run the daily sales report for a night (default $DEFAULT_NIGHT), starting the app if
-                needed, and show what each team's step did and cost, and the quality facts the report carries
+                needed, and show what each team's step did and cost, and what was checked on the way
                 (2026-12-11 is a night a till left amounts off: Intake's check stops it)
-  explain       read the report's recipe against its steps' contracts: which checks add nothing, and who
-                made each fact true first
-  plan          the planner's plan for the report, weighed by passes then copies, beside the teams' recipe, the
-                plan as a graph, and the steps it fuses into one pass
+  explain       what each step of the report adds: which checks add nothing, and which step made
+                each thing true first
+  plan          the planner's own way to make the report, with the fewest readings of the orders and then the fewest
+                copies, beside the teams' recipe
   run-plan [night]  run the planner's plan for a night (default the sample night), recorded like any run
-  evidence      what the runs did, beside what the catalogue says they cost, and the plan's cost
+  evidence      what each run cost, beside what the catalogue says it should
   runs          every run recorded since up
-  shadow        put the planner's recipe on trial: added to the workshop, then widened to shadow by hand, to
-                run beside the published recipe every night and deliver to the shadow name
-  night [night] [--shadow-late|--fault-in-pass]  run one night, the recipe in shadow beside the published one;
-                --shadow-late takes the shadow's run to start at 07:15, after its deadline; --fault-in-pass forces
-                a fault in the fused pass, which loses its last order (2026-12-12 to 31 are spare nights)
+  shadow        put the planner's recipe on trial: it runs every night beside the recipe in use, and its report
+                is compared and not sent to the board
+  night [night] [--shadow-late|--fault-in-pass]  run one night, with any recipe in shadow beside the one in use;
+                --shadow-late makes the one in shadow start at 07:15, after its deadline; --fault-in-pass makes
+                the planner's recipe lose its last order (2026-12-12 to 31 are spare nights)
   nights <from> <to>  run every night from one to another, as night does
   week          shadow, then a week of sample nights (2026-12-04 to 2026-12-10), then deliveries
-  inventory     what the report's location holds, live and shadow, every recipe for the report, the fallback
-                held per cycle, and the teams' staging
-  propose       what the governor proposes: publishing a trial that met its expectation, withdrawing one whose
-                report was wrong, retiring a fallback every cycle has proved, or staging nothing writes, signing
-                off rows a fix's rule doesn't account for, or correcting past nights a fix rebuilt; with the
-                evidence, the owners who approve, and the changes approving it makes
+  inventory     the latest report, live and in shadow, every recipe for it, how long the fallback is still kept,
+                and the copies the teams keep
+  propose       what the governor proposes now, such as using a recipe that met its expectation, or retiring one
+                nothing needs; with the evidence, who has to approve, and what approving it changes
   approve <id> [--as <owner>]  approve a proposal as one owner, or as each owner still to approve in turn;
-                one no owner is named for, as DEMO_APPROVER (default you). Publishing then waits for a night
-  withdraw-approval <id> --as <owner> [why]  withdraw an owner's approval, with its cause: the wait stops
-  fallback [why]  fall back to the recipe held in shadow, at once; no proposal needed, recorded with who
-  month         the December story quietly: shadow, December's nights, every proposal approved as it comes
-  fix           Reporting's refund fix: the sum's new version, published, and the report's new version on trial
-                in shadow, saying where it differs (from 2027 the tills send refunds; 2027-01-04 to 14 are
-                nights, 2027-01-12 a night one shop's old till writes "yes" for a refund)
-  replay <from> <to>  rebuild past nights' reports with the recipe serving, into shadow, each compared with live
-  regressions   the rows that differed on purpose, signed off or corrected, with both figures
+                one that anybody may approve, as DEMO_APPROVER (default you)
+  withdraw-approval <id> --as <owner> [why]  take an owner's approval back, saying why
+  fallback [why]  go back to the older recipe kept in shadow, at once; no proposal needed
+  month         the December story quietly: the trial, December's nights, every proposal approved as it comes
+  fix           Reporting's refund fix, on trial in shadow: a new version meant to give different figures, which
+                says where (from 2027 the tills send refunds; 2027-01-04 to 14 are nights, 2027-01-12 a night one shop's old till writes "yes" for a refund)
+  replay <from> <to>  make past nights' reports again in shadow, with the recipe in use, each compared with live
+  regressions   the figures that changed on purpose, before and after
   books         act 2: from February 2027 the shops' files say which book was sold; a new team adds up each night's
-                sales by book, from the orders already staged for the report (2027-02-01 to 28 are nights)
+                sales by book, from the orders already kept for the report (2027-02-01 to 28 are nights)
   shelves [shop] [night]  what is left on the shelves, and what is running low
   approve order-<item>-<n>  buys more of a title that is running low, once the governor proposes it
   approve new-date-<order> | buy-elsewhere-<order>  the two ways out when an order can't all come in time
@@ -1077,8 +1102,8 @@ Usage: ${DEMO_NAME:-./demo} <command>
                 kept already, and what went; nothing goes until you agree
   book-list [day]  the books on sale, and which of each supplier's lists that rests on
   decisions [--short]  every decision recorded, each with its evidence and changes; --short, one line each
-  deliveries [--at <time>]  each night's deliveries, live and shadow, judged against their expectations at a
-                time (default now, or the latest delivery), and what the names show
+  deliveries [--at <time>]  each night's report, live and in shadow, and whether it met its expectation, as things
+                stood at a time (default now)
   down          stop the app and remove what it wrote (.run/)
 EOF
 }

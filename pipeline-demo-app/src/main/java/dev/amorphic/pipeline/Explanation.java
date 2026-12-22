@@ -51,7 +51,7 @@ public final class Explanation {
                     s.redundant() ? why(s, owners) : null, s.fault()));
         }
         int redundant = replay.redundant().size();
-        String summary = !replay.complete() ? "The replay stopped before the end: see the step that couldn't be read."
+        String summary = !replay.complete() ? "A step couldn't be read, so this stops before the end."
                 : redundant == 0 ? "Every step adds something."
                 : redundant + " of " + steps.size() + " steps add nothing: each checks what an earlier team already"
                         + " made true.";
@@ -59,17 +59,24 @@ public final class Explanation {
                 redundant, summary);
     }
 
-    /** "intake.orders is already complete, made so by Intake's intake". */
+    /** "the orders from intake are already complete: Intake's intake made them so". */
     static String why(Replay.Step s, Map<String, String> owners) {
         List<String> parts = new ArrayList<>();
         for (Datasets.AlreadyHeld h : s.alreadyHeld()) {
             Datasets.Origin o = h.origin();
             String by = o == null ? "an earlier step" : o.ensuredBy().equals(Datasets.INPUT) ? "the input"
                     : team(owners.get(o.ensuredBy())) + "'s " + o.ensuredBy();
-            String kept = o == null || o.keptBy().isEmpty() ? "" : ", and kept so by " + String.join(" and ", o.keptBy());
-            parts.add(h.source() + " is already " + h.condition() + ", made so by " + by + kept);
+            String kept = o == null || o.keptBy().isEmpty() ? ""
+                    : ", and " + String.join(" and ", o.keptBy()) + " kept them so";
+            parts.add(from(h.source()) + " are already " + h.condition() + ": " + by + " made them so" + kept);
         }
         return String.join("; ", parts);
+    }
+
+    /** "the orders from intake", for {@code intake.orders}. */
+    private static String from(String source) {
+        int dot = source.indexOf('.');
+        return dot < 0 ? "the " + source : "the " + source.substring(dot + 1) + " from " + source.substring(0, dot);
     }
 
     private static String team(String owner) {

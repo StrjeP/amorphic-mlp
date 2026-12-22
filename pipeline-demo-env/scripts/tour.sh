@@ -49,19 +49,19 @@ tally() {
 # The app's evidence in plain words. A line it doesn't know is shown as it is; the full text is in the log.
 plainly() {
   sed -E \
-    -e '/^on [0-9-]+ it delivered /d' \
+    -e '/^its latest report is /d' \
     -e 's/^met its expectation ([0-9]+) nights in a row, (.*), of ([0-9]+) needed$/it met its expectation \1 nights in a row, \2 (\3 are needed)/' \
-    -e 's/^met its expectation ([0-9]+) nights in a row before the wait stopped; not since$/it met its expectation \1 nights in a row, and then missed one/' \
-    -e "s/^each night the same report as live's, by hash, and the quality facts matching$/each night its report was exactly the same as the board's/" \
-    -e "s/^each night differing from live's only as it declares: ([0-9]+) rows its rule accounts for, ([0-9]+) signed off by hand.*$/its report differed only where it said it would: \1 rows explained by refunds, and \2 checked by a person/" \
-    -e 's/^([0-9.]+) has served since (.*)$/version \1 has made the board'"'"'s report since \2/' \
-    -e 's/^daily: let go on ([0-9-]+), after ([0-9]+) .*$/ordinary nights: not needed since \1, after \2 good ones in a row/' \
-    -e 's/^weekly: let go on ([0-9-]+), after ([0-9]+) .*$/Sundays: not needed since \1, after \2 good ones in a row/' \
-    -e 's/^(month|quarter)-end: let go on ([0-9-]+), after .*$/\1 end: not needed since \2, after a good one/' \
-    -e 's/^no recipe still running \([^)]*\) stages there: what ([a-z]+) did there runs inside a pass now, staging nothing$/nothing that still runs keeps a copy there: what \1 did is now part of the combined step/' \
-    -e 's/differs(: | as declared: )([0-9]+) rows expected \(refund = true accounts for them\)/\2 rows differ because of refunds/' \
-    -e "s/, 1 row the rule doesn't account for: to sign off/, and 1 differs for a reason the rule doesn't cover/" \
-    -e 's/, 1 row signed off by hand/, and 1 was checked by a person/' \
+    -e 's/^met its expectation ([0-9]+) nights in a row, and then missed one$/it met its expectation \1 nights in a row, and then missed one/' \
+    -e "s/^each night it made exactly the same report as the live one, and passed the same checks$/each night its report was exactly the same as the board's/" \
+    -e "s/^each night its report differed from the live one only where it should: ([0-9]+) rows explained by its rule, and ([0-9]+) signed off by a person.*$/its report differed only where it said it would: \1 rows explained by refunds, and \2 checked by a person/" \
+    -e 's/^([0-9.]+) has made the live report since (.*)$/version \1 has made the board'"'"'s report since \2/' \
+    -e 's/^any night: not needed since ([0-9-]+), after ([0-9]+) .*$/ordinary nights: not needed since \1, after \2 good ones in a row/' \
+    -e 's/^Sunday: not needed since ([0-9-]+), after ([0-9]+) .*$/Sundays: not needed since \1, after \2 good ones in a row/' \
+    -e 's/^(month|quarter) end: not needed since ([0-9-]+), after .*$/\1 end: not needed since \2, after a good one/' \
+    -e 's/^no recipe still running \([^)]*\) keeps a copy there: what ([a-z]+) did is now part of a joined step, which keeps none$/nothing that still runs keeps a copy there: what \1 did is now part of the combined step/' \
+    -e 's/differs(: | only where it should: )([0-9]+) rows explained by refund = true/\2 rows differ because of refunds/' \
+    -e "s/, 1 row the rule doesn't explain, for a person to sign off/, and 1 differs for a reason the rule doesn't cover/" \
+    -e 's/, 1 row signed off by a person/, and 1 was checked by a person/' \
     -e 's/: sales was ([0-9.]+), [0-9.]+ makes it ([0-9.]+); refund = true accounts for -([0-9.]+), leaving -([0-9.]+)$/: sales were \1, and the fix makes them \2. The rule explains \3 of the difference, and not the other \4/'
 }
 

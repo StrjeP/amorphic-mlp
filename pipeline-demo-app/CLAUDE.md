@@ -12,6 +12,13 @@ Three stories: "Reshaping the pipeline", "Work you don't run" (act 2) and "One l
 - `NightlyRuns` runs `pkg:outcome/daily-sales-report@1.*` from the demo's catalogue and appends each run to `.run/records/runs.jsonl`; owners come from an `owner` aspect the demo's catalogue adds itself.
 - `./demo run [night]` (port 8200, no Docker) says "8 passes, 3 copies".
 
+## What the commands print
+
+- For somebody who has never seen the demo. The code, the JSON and the records keep their own words (`breached`, `staged`, `wait-stopped`, `differs`, a cycle let go) and addresses; what is printed says it plainly ("NOT MET", "copy kept in", "didn't go ahead with"). `pipeline-demo-env/DETAILS.md` has the list of both.
+- Addresses become names in `pipeline-demo-env/scripts/names.sh` (`plain_names`, and `published_names` for a list of what was published). What each kind of proposal and decision is called is in `WORDS`, near the top of `demo`: add a new kind there.
+- The governor's sentences come from `Governance`, how two reports compare from `Deliveries.match`, and why a check adds nothing from `Explanation`. They are recorded, so older records keep the older wording.
+- `scripts/tour.sh` turns the governor's evidence into the tour's words with patterns (`plainly`): change both together. A line that no longer matches is shown as it is, without an error.
+
 ## Contracts, costs and the plan (slices 1 to 4)
 
 - Slice 1: every team step has a contract (catalogue changes 24 to 31), `problems.yaml` says what the report starts from, and `Explanation` (`GET /explain`, `./demo explain`) replays the published recipe and names the four checks that add nothing, with the team and step that first made each fact true.
