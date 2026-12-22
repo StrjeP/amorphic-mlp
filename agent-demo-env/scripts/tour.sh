@@ -87,7 +87,7 @@ tally() {
     | ([.results[].runs[0].steps | map(select(.tokens != null)) | length] | max) as $calls
     | ($wants[0].mistakes // [] | length) as $promised
     | "  \($label): \($right) of \($all) test tickets right, \($promised) wrong promises,",
-      "    \($calls) calls to a model for each ticket, \(.dollars * 1000 | thousand) for a thousand."' <<<"$e"
+      "    \($calls) calls to an AI for each ticket, \(.dollars * 1000 | thousand) for a thousand tickets."' <<<"$e"
 }
 
 SUMMARY=()
@@ -202,26 +202,26 @@ clear 2>/dev/null || true
 
 bold "Judging the answer: a narrated tour"
 echo
-para "You've just taken charge of customer support at Hearth & Hollow, an online homeware shop. When a customer writes in, four prompts on a language model run one after another: say what it is about, take out the facts, find the rule that applies, and write the reply."
+para "You've just taken charge of customer support at Hearth & Hollow, an online homeware shop. When a customer writes in, an AI answers in four steps: say what the message is about (classify), take out the facts (extract), find the shop's rule that applies (policy), and write the reply (draft). For each step the AI is given a written instruction, which is called a prompt."
 echo
 para "Some customers have been promised refunds they weren't owed. Nobody can say how many, or why. You want:"
 echo
-note "1. No customer given a wrong answer, shown by evidence."
+note "1. No customer given a wrong answer, and the evidence to show it."
 note "2. Less to pay for each ticket."
 note "3. Every change to earn its place before it reaches a customer."
 echo
 para "So nothing here changes by itself. The system proposes, the evidence checks, and you approve:"
 echo
-note "1. Proposed. The system finds what goes wrong, and proposes a change that would put it right. A person can propose one too."
+note "1. Proposed. The system finds what goes wrong, and proposes a change to put it right. A person can propose one too."
 note "2. Checked. The change answers 281 test tickets. If it does too much harm, it is held, and you aren't asked to approve it."
 note "3. Tried, if you approve. It answers live tickets beside today's version. Customers still get today's answers."
 note "4. Judged by you. Where the two differ, you say which is right. One answer worse than today's holds it."
 note "5. Released, if you approve again. Only now does a customer get its answers."
 echo
-para "It makes no difference who proposed a change, a person or the system. Every one goes through the same steps."
+para "Every change goes through the same steps, whoever proposed it. The part of the system that checks them, and asks for your approval, is called the governor."
 echo
-dim "The shop, its customers and their tickets are invented. The model's answers are real, and were recorded"
-dim "beforehand: no model is called, and nothing is spent. The full output is in .run/tour.log."
+dim "A customer's message is called a ticket. The shop, its customers and their tickets are made up. The AI's answers are"
+dim "real, and were recorded beforehand: no AI is called, and nothing is spent. The full output is in .run/tour.log."
 pause
 
 # --- Panel 1 -------------------------------------------------------------------------------
@@ -234,11 +234,15 @@ echo
 e="$(get /evals)"
 jq -r '(["kind of ticket", "tickets", "right"] | @tsv), (.slices[] | [.slice, .cases, .right] | @tsv)' <<<"$e" | column -t -s $'\t' | sed 's/^/    /'
 echo
+note "\"Refund in window\" means the customer asked in time, and \"outside window\" that they asked too late."
+echo
 tally
+note "A wrong promise is money or goods that the shop doesn't owe. It does the most harm, because a promise is hard to take back."
 run evals "refund outside window"
 run run T-0219
 t="$(jq -c '.results[] | select(.ticket == "T-0219")' <<<"$e")"
-para "These are the shop's rules, in short. Every answer is marked by them, and you will need them later:"
+echo
+para "These are the shop's rules, in short. Every answer is marked by them, and you will need them later. The answers call them clauses:"
 echo
 rules
 echo
@@ -246,38 +250,38 @@ note "One of the tickets, T-0219. The customer wrote on day 29 about something b
 jq -r '.runs[0].reply' <<<"$t" | sed '/^$/d' | quoted
 note "$(jq -r '[.results[] | select(.slice == "refund outside window" and .verdict == "WRONG")] as $w
   | ($w | map(select(.runs[0].steps[] | select(.step == "policy").answer.clause == null)) | length) as $none
-  | "Why: every step'\''s answer is kept, so a mistake can be traced. \(if $none == ($w | length) then "All \($none)" else "Of \($w | length), \($none)" end) wrong answers to late requests start in the same place: the step that finds the rule said that none applied."' <<<"$e")"
+  | "Why: every step'\''s answer is kept, so a mistake can be traced. \(if $none == ($w | length) then "All \($none)" else "Of \($w | length), \($none)" end) wrong answers to late requests start in the same place: the third step, which finds the rule, said that none applied."' <<<"$e")"
 before="$(tally "When you started")"
 row 1 "281 tickets marked, kind by kind" "the rule is missed on late requests"
 pause
 
 # --- Panel 2 -------------------------------------------------------------------------------
 bold "2 · A fix that isn't safe"
-para "Nobody has to write the fix. The refiner is a model that reads what a step got wrong and writes its next prompt. (It was asked before this demo was made. None is asked now.)"
+para "Nobody has to write the fix. The system has an AI, called the refiner, that reads what a step got wrong and writes a better prompt for it. (It did this before the demo was made. No AI is asked now.)"
 run refine
-note "It was shown 12 of the tickets that step got wrong, and 20 others were held back, to test whether its rule is general. It wrote policy 1.4: always name the rule that applies, even when the answer is no."
+note "It was shown 12 of the tickets the third step got wrong. Another 20 were kept back, to test whether its fix works on tickets it hasn't seen. It wrote a new prompt, policy 1.4, which says: always name the rule that applies, even when the answer is no."
 f="$(finding policy@1.4)"
-para "A prompt written by a model is judged like any other. It is compared with today's, customer by customer, on the two kinds of ticket where a mistake does most harm:"
+para "A prompt written by an AI is judged like any other. It is compared with today's, customer by customer, on the two kinds of ticket where a mistake does most harm:"
 note "$(jq -r "$WORDS"'.judged | "Gained: \(gained | length) customers, wrong today and right with it. Lost: \(lost | length), right today and wrong with it (\(lost | join(", ")))."' <<<"$f")"
 run candidates policy@1.4
 run run T-0645
 note "The last of those wants £303 back. That is over £250, so a person must decide. Today one does. The new prompt promises the money."
-note "So it is held, and you aren't asked to approve it. The governor, which checks every change here, goes by two rules:"
+note "So it is held, and you aren't asked to approve it. The governor goes by two rules:"
 note "- Where the harm is serious (refunds asked for too late, and tickets a person must decide), nobody may be worse off, however many others gain."
 note "- Elsewhere, it may lose no more customers than luck would explain."
-row 2 "a prompt written by a model, held" "$(jq -r "$WORDS"'.judged | "\(gained | length) customers gained, but \(lost | length) lost"' <<<"$f")"
+row 2 "a prompt written by an AI, held" "$(jq -r "$WORDS"'.judged | "\(gained | length) customers gained, but \(lost | length) lost"' <<<"$f")"
 pause
 
 # --- Panel 3 -------------------------------------------------------------------------------
 bold "3 · It learns from what it broke"
 run refine
 para "The refiner went on from there, and was shown the three customers it had lost. Policy 1.5 gets all three right."
-para "The step that writes the reply has a new prompt too, draft 1.2, which leaves a decision to a person when it should. The system didn't propose this one: Claude drafted it while the demo was being built. It is checked like any other, as your own would be. One step finds the rule and the other does what it says, so the two are judged as one change."
+para "The last step, which writes the reply, has a new prompt too. It is called draft 1.2, and it leaves a decision to a person when it should. The system didn't propose this one: Claude drafted it while the demo was being built. It is checked like any other, as your own would be. One step finds the rule and the other does what it says, so the two are judged as one change."
 f="$(finding policy-1.5-and-draft-1.2)"
 run candidates policy-1.5-and-draft-1.2
 note "$(jq -r "$WORDS"'.judged | "Gained: \(gained | length). Lost: \(lost | length). \([.slices[] | select(.held)][0] | "\(.lost | length) of those are in \"\(.name)\", which is more than luck would explain. Held again")."' <<<"$f")"
 run refine
-para "One of them, T-0104, was the refiner's doing: something bought in a sale and sent back in time, put down to the wrong rule. It was shown that one, and wrote policy 1.6."
+para "One of the five was the refiner's doing. T-0104 bought something in a sale and sent it back in time, and the new prompt chose the wrong rule. The refiner was shown that ticket, and wrote policy 1.6."
 f="$(finding policy-1.6-and-draft-1.2)"
 run candidates policy-1.6-and-draft-1.2
 note "$(jq -r "$WORDS"'.judged | "Gained: \(gained | length) customers. Lost: \(lost | length), none where the harm is serious, and no more elsewhere than luck would explain."' <<<"$f")"
@@ -293,10 +297,10 @@ para "Nobody has worked out the right answers to live tickets. So where the two 
 choose L-005 "The policy: an item bought in a sale can be returned within 14 days of delivery. After that there is no refund."
 read_before L-002=new L-003=new L-012=both L-014=new L-015=new L-019=new
 note "The demo's author read the other six beforehand: the new answer was right on five, and either would do on the sixth."
-bold "  The governor proposes: publish the two prompts"
+bold "  The governor proposes: release the two prompts"
 approve publish-policy-1.6-and-draft-1.2
 tally
-row 4 "both published, after live tickets" "a person read all 7 that differed"
+row 4 "both released, after live tickets" "a person read all 7 that differed"
 pause
 
 # --- Panel 5 -------------------------------------------------------------------------------
@@ -308,18 +312,18 @@ bold "  The governor proposes: from now on, every reply must be checked against 
 approve want-policy-checked
 run wants
 w="$(get /wants | jq -c '.[0]')"
-note "The planner looks for a way to do that, and finds that no step in the catalogue can. So it works out what the missing one must do:"
+note "The part of the system called the planner looks for a way to do that. It knows what every step needs and what it gives back, and none of them can check a reply. So it works out what the missing step must do:"
 jq -r '"    where      right after the step that writes the reply",
   "    is sent    the reply, the facts, the rule and the ticket",
   "    gives back the same reply, known to be checked, or it stops it"' <<<"$w"
 bold "  The governor proposes: have that step built"
 approve build-refund-rule finance
-row 5 "a safeguard asked for" "nothing in the catalogue could do it"
+row 5 "a safeguard asked for" "no step the system has could do it"
 pause
 
 # --- Panel 6 -------------------------------------------------------------------------------
 bold "6 · Built to order"
-para "A coding agent delivers it as code. (It wrote it before this demo was made; nothing is written now.) Before it goes near a customer, the check is tested on its own."
+para "An AI that writes code, called a coding agent, delivers the step. (It was written before the demo was made, and the first version has a gap in it on purpose.) Before it goes near a customer, the check is tested on its own."
 run deliver
 run candidates
 f="$(finding refund-rule@1.0)"
@@ -333,37 +337,37 @@ bold "  The governor proposes: try it on live tickets"
 approve try-refund-rule-1.1
 arrive
 note "The check stopped none of these, so there is nothing for you to read."
-bold "  The governor proposes: publish it"
+bold "  The governor proposes: release it"
 approve publish-refund-rule-1.1 finance
 tally
-row 6 "a check built, held once, then published" "first version let 9 refunds through"
+row 6 "a check built, held once, then released" "first version let 9 refunds through"
 pause
 
 # --- Panel 7 -------------------------------------------------------------------------------
-bold "7 · A smaller model, with conditions"
-para "Now the cost. A smaller model, at about half the price, could do the first step. But customers' words may go to it only without their names and card numbers, and only once somebody has signed for it."
+bold "7 · A smaller AI, with conditions"
+para "Now the cost. A smaller AI, at about half the price, could do the first step. But there are two conditions. Customers' names and card numbers must be taken out first, and somebody must sign to say that their messages may go to it."
 f="$(finding classify@1.0)"
-note "The planner found a recipe that keeps to those terms. It adds two steps the data team wrote for something else:"
+note "The planner found a way to meet the first. It adds two steps that the data team wrote for something else. One takes the details out (anonymise), and one looks for a card number that was missed (card-check):"
 jq -r '"    " + (.added.steps | join(" -> "))' <<<"$f"
-note "$(jq -r "$WORDS"'.judged | "The evidence: \(gained | length | plural("customer"; "customers")) gained, \(lost | length) lost. But the governor won'\''t propose it, because nobody has signed."' <<<"$f")"
+note "$(jq -r "$WORDS"'.judged | "The evidence is good: \(gained | length | plural("customer"; "customers")) gained, \(lost | length) lost. But the governor won'\''t propose it, because nobody has signed."' <<<"$f")"
 if [[ "$PAUSE" == true ]]; then pause "Press Enter to sign for a trial"; else dim "  (signed for a trial)"; fi
 run permit gpt-oss-20b shadow
 green "  On record: who signed, and for what. (With real customers, the agreement would have to be real.)"
 bold "  The governor proposes: try it on live tickets"
 approve try-classify-1.0-gpt-oss-20b data
 arrive
-choose L-021 "The card number is written with spaces, so the step that removes such details missed it. The next step looks for what was missed, and stopped the ticket before the smaller model saw it."
+choose L-021 "The card number is written with spaces, so the step that removes such details missed it. The next step looks for what was missed, and stopped the ticket before the smaller AI saw it. A person will answer it."
 if [[ "$PAUSE" == true ]]; then pause "Press Enter to sign for it to answer customers"; else dim "  (signed for it to answer customers)"; fi
 run permit gpt-oss-20b serve
-bold "  The governor proposes: publish it"
+bold "  The governor proposes: release it"
 approve publish-classify-1.0-gpt-oss-20b
 tally
-row 7 "a smaller model on the first step" "only once signed for, and anonymised"
+row 7 "a smaller AI on the first step" "only once signed for, with names taken out"
 pause
 
 # --- Panel 8 -------------------------------------------------------------------------------
-bold "8 · Code in place of a model"
-para "Once the facts are known, finding the rule is counting days and adding up prices. So that step was written as code. It asks no model, costs nothing, and says the same every time."
+bold "8 · Ordinary code in place of an AI"
+para "Once the facts are known, finding the rule is counting days and adding up prices. So that step was written as ordinary code. It asks no AI, costs nothing, and says the same every time."
 f="$(finding policy@1.3)"
 note "$(jq -r "$WORDS"'.judged | "Judged like any prompt: \(gained | length) gained, \(lost | length) lost. A thousand tickets would cost \(.cost.after * 1000 | thousand), and \(.cost.before * 1000 | thousand) today."' <<<"$f")"
 bold "  The governor proposes: try it on live tickets"
@@ -373,10 +377,10 @@ choose L-014 "The policy covers what arrives damaged. This broke after five week
 choose L-019 "The policy: after 30 days there is no refund, opened or not. Both refuse. Today's names the rule for opened items, and the code names the one that sets the limit."
 read_before L-012=both
 note "The demo's author read the third: both refuse, and either would do."
-bold "  The governor proposes: publish it"
+bold "  The governor proposes: release it"
 approve publish-policy-1.3
 tally
-row 8 "code in place of a prompt" "nobody lost, and a third cheaper"
+row 8 "ordinary code finds the rule" "nobody lost, and a third cheaper"
 pause
 
 # --- Panel 9 -------------------------------------------------------------------------------
@@ -387,13 +391,13 @@ note "$(jq -r "$WORDS"'.judged | "The first attempt, read 1.0, is held: \(lost |
 f="$(finding read@1.1)"
 note "$(jq -r "$WORDS"'.judged | "The second, read 1.1: \(gained | length) gained, \(lost | length) lost. Level with today, within what luck would explain, and cheaper."' <<<"$f")"
 note "The planner works out where it goes. Nobody drew this:"
-jq -r '"    " + (.added.steps | join(" -> ")), "    (calls to a model for each ticket: \(.added.calls.before) today, \(.added.calls.after) with it)"' <<<"$f"
-note "Every safeguard is still there, because each is something a step or a reply requires. The planner can't leave one out."
+jq -r '"    " + (.added.steps | join(" -> ")), "    (calls to an AI for each ticket: \(.added.calls.before) today, \(.added.calls.after) with it)"' <<<"$f"
+note "Every safeguard is still there. The smaller AI may only be sent messages with the details taken out, and every reply must be checked. So the planner can't leave those steps out."
 bold "  The governor proposes: try it on live tickets"
 approve try-read-1.1
 arrive
 note "So there is nothing for you to read."
-bold "  The governor proposes: publish it"
+bold "  The governor proposes: release it"
 approve publish-read-1.1
 tally
 run run T-0219
@@ -416,5 +420,6 @@ run decisions
 para "$(get /decisions | jq -r '"You approved or signed \(length) things, and each is recorded with its evidence. Nothing reached a customer without you."')"
 para "Four changes were held by the evidence before you were asked: policy 1.4, policy 1.5 with draft 1.2, the first refund check, and read 1.0."
 echo
-dim "To do each step by hand, follow docs/agent-guide.md. To look around now: $DEMO_NAME decisions."
-dim "To stop it: $DEMO_NAME down."
+para "To see every decision: $DEMO_NAME decisions. To do each step by hand, follow docs/agent-guide.md. When you're done: $DEMO_NAME down"
+echo
+para "The next demo is ./capacity-demo tour, from the top of the repository, where a disk is slowly filling up."
