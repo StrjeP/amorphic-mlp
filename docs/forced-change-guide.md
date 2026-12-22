@@ -1,9 +1,12 @@
 # The forced change demo: a step-by-step guide
 
 You are in charge of a shop's six small services. They all work, and nobody wants to touch them. On Monday a notice
-arrives: a library has a hole in it, and everything that contains it must be patched by Friday.
+arrives about a library, a ready-made piece of software that others are built from. It has a security hole, and everything
+that contains it must be patched by Friday.
 
-The fixed library renamed some of its methods, so the services' code must change too. An AI writes that change once, as a
+New here? [The demo's short page](../forced-change-demo-env/README.md) takes five minutes, and says what this is about.
+
+In the fixed library, some of the names that other code calls it by have changed, so each service's code must change too. An AI writes that change once, as a
 short set of rules called a **rewrite**. From then on no AI is needed. The same rewrite on the same code gives the same
 result every time, so the change can be read, corrected in one place, and checked long afterwards.
 
@@ -11,7 +14,7 @@ You will see the system:
 
 1. find every build that contains the library, even inside a supplier's;
 2. apply one rewrite to four services, and make each patched build earn its place;
-3. catch a wrong answer that every recorded case had missed;
+3. catch a wrong answer that every test had missed;
 4. correct the rewrite once, and find the same fault in a service nobody suspected;
 5. ask you what to do about the one service that can't be patched;
 6. make every change again, and show that the result is the same to the last byte.
@@ -19,7 +22,26 @@ You will see the system:
 Allow about 25 minutes, or seven for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
 captured on 20 December 2026. The requests are made up the same way every time, so your figures will match. The AI's work
 was recorded beforehand: **no AI is called**, and nothing is spent. For the why behind it, read
-[what it shows](articles/patched-by-friday.md) or [the plan](history/forced-change-demo-plan.md).
+[the article](articles/patched-by-friday.md).
+
+## Words you will see in the output
+
+You don't need to learn these now: come back when you meet one.
+
+| Word | What it means here |
+|---|---|
+| **rewrite** | The set of rules that makes the change. In the commands, `rewrite` works with it |
+| **proved** | The rewrite did what its examples say, and left alone what it should |
+| **build** | A service made ready to run. Its short code, such as `7d151862`, is a fingerprint: the same code means the same build, to the last byte |
+| **serving** | The build whose answers are used |
+| **on trial** | Sent the same requests as the one serving, and only compared |
+| **recorded cases** | Tests: requests whose right answers are written down. Every build must get them all right |
+| **replay** | Send the requests from before again, to compare more of them sooner |
+| **evidence** | How many requests were compared, and how many were answered differently |
+| **withdrawn** | Not to be used again, with the reason kept |
+| **tokens** | How an AI's work is measured and charged for |
+| **governor** | The part of the system that weighs the evidence and says what comes next. A person decides |
+| `pkg:...` | The full name of something the system keeps track of |
 
 ## Before you start
 
@@ -34,10 +56,10 @@ The first command builds the app and starts it, which takes a minute or two the 
 ./forced-change-demo tour
 ```
 
-The tour tells the same story in plain words. You approve the rewrite and each patched service by pressing Enter, and you
+The tour tells the same story with less to read. You approve the rewrite and each patched service by pressing Enter, and you
 are asked two questions. It always starts afresh, and the detail goes to `forced-change-demo-env/.run/tour.log`.
 
-Before following the rest of this guide, start afresh too:
+Before following the rest of this guide, stop it and clear what it recorded. The next command starts afresh:
 
 ```bash
 ./forced-change-demo down
@@ -131,8 +153,8 @@ What's the plan?
   No plan for labels (warehouse): its own code doesn't use tidy-dates 1.4; the library is inside a supplier's, so no rewrite changes that. A person chooses a way out: ways labels.
 ```
 
-The goal is a fact about the whole system, and the planner works out the steps from what each one needs and gives, and
-what it would cost in the AI's work (counted in tokens). Nobody told it to write one rewrite and use it four times.
+The goal is something that must be true of the whole system. The planner, the part that works out how to get there, chooses
+the steps from what each one needs and gives, and what it would cost in the AI's work (counted in tokens). Nobody told it to write one rewrite and use it four times.
 
 There is no plan for `labels`. That one waits for Friday.
 
@@ -334,8 +356,8 @@ Wednesday 3 March 2027: a day's requests
   gift-cards: the patched build was sent the same 6 and answered 0 differently.
 ```
 
-Neither has been asked enough. `delivery` gets 40 requests a day, and `gift-cards` gets six. The deadline doesn't lower the
-bar, so the evidence has to come faster: what each was asked before is sent again, to both builds.
+Neither has been asked enough. `delivery` gets 40 requests a day, and `gift-cards` gets six. The deadline doesn't change how
+much is needed, so the evidence has to come faster: what each was asked before is sent again, to both builds.
 
 ```bash
 ./forced-change-demo replay delivery
@@ -409,7 +431,7 @@ returns: the rewrite applied, with no AI. The patched build starts with no evide
     At 30 requests a day that is 4 more days. Replay the 90 it was sent before.
 ```
 
-All its recorded cases are right. It only needs more requests.
+It passes all its recorded cases, the tests it was given. It only needs more requests.
 
 ## 5. Thursday: caught
 
@@ -449,8 +471,8 @@ Look at the first: bought on `02/03/2027`, brought back on 4 March.
 - The old library reads the day first. That is **2 March**, two days ago, so the return is allowed.
 - The fixed library tries the month first. That is **3 February**, 29 days ago, so it would be refused.
 
-The fixed library's release notes don't mention this. The AI was given the notes, so nothing warned it, and no
-recorded case had a date that showed it.
+The fixed library's release notes don't mention this. (The library was made that way on purpose, for this story.) The AI was
+given the notes, so nothing warned it, and no recorded case had a date that showed it.
 
 The governor holds the build and puts both costs side by side: what another day of waiting means, and what letting it go
 would. You say that the old answer is the right one:
@@ -508,7 +530,7 @@ Thursday 4 March 2027. One day left
 
 ## 6. One catch, every service
 
-The AI was sent the rewrite and the gap it had left, and wrote the next version:
+The AI was told what its rewrite had missed, and wrote the next version:
 
 ```bash
 ./forced-change-demo rewrite write
@@ -888,3 +910,9 @@ records.
 | A command says something hasn't been done yet | The steps build on each other. `./forced-change-demo today` says where each service stands, and what comes next |
 | Your figures differ | Something from an earlier run is still there. `./forced-change-demo down`, and start from step 1 |
 | You want to see every command | `./forced-change-demo help` |
+
+## Where next
+
+- **Why it works this way:** [the article](articles/patched-by-friday.md)
+- **Every command and file:** [the demo in detail](../forced-change-demo-env/DETAILS.md)
+- **Every document, and who it is for:** [the map](README.md)

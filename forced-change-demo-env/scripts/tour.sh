@@ -113,17 +113,17 @@ clear 2>/dev/null || true
 
 bold "Patched by Friday: a narrated tour"
 echo
-para "You are in charge of a shop's six small services. They all work, and nobody wants to touch them. This morning a notice arrived: a library has a hole in it, and everything that contains it must be patched by Friday."
+para "You are in charge of a shop's six small services. They all work, and nobody wants to touch them. This morning a notice arrived about a library, a ready-made piece of software that others are built from. It has a security hole, and everything that contains it must be patched by Friday."
 echo
-para "The fixed library renamed some of its methods, so the services' code must change too. You want:"
+para "In the fixed library, some of the names that other code calls it by have changed. So each service's own code must change too. You want:"
 echo
 note "1. Every service patched by Friday, or a person knowingly accepting the one that isn't."
 note "2. Nobody given a wrong answer by the patch."
 note "3. To be able to show afterwards exactly what was changed, and why."
 echo
-para "An AI could change each service in turn. You would then have several separate changes to read, and asking again might give you different ones. Here the AI writes the change once, as a short set of rules. Plain software applies them, and the same rules on the same code give the same result every time."
+para "An AI could change each service in turn. You would then have several separate changes to read, and asking again might give you different ones. Here the AI writes the change once, as a short set of rules, called a rewrite. Ordinary software applies the rules, and the same rules on the same code give the same result every time."
 echo
-dim "The shop, the library and the notice are invented. The AI's work is real, and was recorded beforehand:"
+dim "The shop, the library and the notice are made up. The AI's work is real, and was recorded beforehand:"
 dim "no AI is called, and nothing is spent. The full output is in .run/tour.log."
 pause
 
@@ -135,12 +135,12 @@ echo "... up"
 found="$(get /notices/long-dates)"
 para "$(jq -r '"The notice: \(.says | rtrimstr(".")). \(.fixed) has the fix."' <<<"$found")"
 echo
-para "Every build says what is inside it, so nobody has to remember or guess:"
+para "A build is a service made ready to run. Every build here says what is inside it, so nobody has to remember or guess:"
 echo
 jq -r '(.contain[] | "    \(.service | . + " " * (12 - length)) used by \(.faces | . + " " * (10 - length)) " + (if (.way | length) == 1 then "contains it" else "contains it, inside \(.way[0].library) from \(.way[0].supplier)" end)),
   (.clear[] | "    \(. | . + " " * (12 - length)) " + " " * 18 + " doesn'\''t contain it")' <<<"$found"
 echo
-note "$(jq -r '"\(.contain | length) of \((.contain | length) + (.clear | length)) contain it, and one of those has it through a supplier."' <<<"$found")"
+note "$(jq -r '"\(.contain | length) of \((.contain | length) + (.clear | length)) contain it. In labels it is hidden inside a library bought from a supplier."' <<<"$found")"
 echo
 para "Is the hole real? A copy of checkout is asked for a date 60 digits long, in a program of its own, so the one serving customers isn't touched:"
 h="$(curl -fsS -X POST "$APP_URL/hole/long-dates/checkout")"
@@ -154,11 +154,11 @@ pause
 bold "2 · What's the plan?"
 p="$(get /plan/long-dates)"
 run plan
-para "The goal: nothing running contains the old library. The planner works out the steps, weighing what each would cost in the AI's work:"
+para "The goal: nothing running contains the old library. The part of the system called the planner works out the steps, and looks for the way that needs least work from the AI:"
 echo
 jq -r '.steps[] | "    \(.number). \(.does)" + (if .service != null then " (\(.faces))" else "" end)' <<<"$p"
 echo
-note "One rewrite, used four times. The services that customers reach come first."
+note "Nobody told it to write one rewrite and use it four times. The services that customers reach come first."
 note "It has no plan for labels: the library is inside a supplier's, and that isn't your code to change. That one waits for Friday."
 row 2 "a plan for the week" "one rewrite, used four times"
 pause
@@ -170,17 +170,17 @@ para "The AI was given the library's release notes and one service, checkout. Th
 echo
 show rewrite show
 echo
-note "That is the whole change, for every service. It only names methods, so there is no program in it to trust, and a person can read it in a minute."
+note "The two rules at the end are the whole change, for every service: what was called parseIso is now readIso, and what was called parse is now read. It holds no program that you would have to trust, and a person can read it in a minute."
 run rewrite prove
 note "$(get /rewrites | jq -r '.[-1] | "Before it is used, it is proved: \(.changed) examples come out as they should, \(.left) are left alone as they should be, and running it a second time finds nothing more to do."')"
 approve_rewrite
 echo
-para "Now it is applied to checkout. No AI is involved from here on:"
+para "Now it is applied to checkout, by ordinary software. This is the line it changed, before and after:"
 run rewrite apply checkout
 echo
 show rewrite show checkout
 echo
-note "The patched checkout starts with no evidence. It is sent everything the old one is sent, and only the old one's answers are used."
+note "The rules do what they say. But does checkout still give the right answers? The patched one has yet to show it. So it is sent everything the old one is sent, and customers get only the old one's answers."
 day 2027-03-02 "Tuesday's requests:"
 note "$(trial checkout '.standing | "The patched checkout was asked the same \(.compared) things (\(.needed) are needed), and answered \(.differs | length | if . == 0 then "none" else tostring end) differently."')"
 take_over checkout
@@ -201,7 +201,7 @@ echo
 day 2027-03-03 "Wednesday's requests:"
 before="$(trial delivery '.standing.compared')"
 run replay delivery
-note "delivery gets 40 requests a day, so it has $before, and 100 are needed. A close date doesn't lower that. Instead, what it was asked earlier in the week is sent again to both builds, which makes $(trial delivery '.standing.compared'). None differ."
+note "delivery gets 40 requests a day, so it has $before, and 100 are needed. The deadline doesn't lower that. Instead, what it was asked earlier in the week is sent again to both builds, which makes $(trial delivery '.standing.compared'). None differ."
 take_over delivery
 row 4 "the same rewrite, code written differently" "delivery patched on Wednesday"
 pause
@@ -213,17 +213,17 @@ run replay gift-cards
 note "$(trial gift-cards '.standing | "\(.compared) compared, \(.differs | length | if . == 0 then "none" else tostring end) different. It has earned its place."')"
 take_over gift-cards
 run rewrite apply returns
-note "Keep this one in mind."
+note "Keep gift-cards in mind. The fourth and last service, returns, is patched too, and starts being compared."
 row 5 "a quiet service, on earlier requests" "gift-cards patched on Wednesday"
 pause
 
 # --- Panel 6 -------------------------------------------------------------------------------
 bold "6 · Thursday: caught"
-para "returns decides at the till whether something may be brought back, within 28 days. Its patched build got every recorded case right. Then real customers came:"
+para "returns decides at the till whether something may be brought back, within 28 days. Its patched build passed every test it was given. Then Thursday's customers came:"
 echo
 day 2027-03-04 "Thursday's requests:"
 t="$(get /trials | jq -c '.[] | select(.service == "returns")')"
-note "$(jq -r '.standing | "But the patched returns, answering alongside, disagreed on \(.differs | length) of \(.compared). So it is held, with one day left."' <<<"$t")"
+note "$(jq -r '.standing | "But the patched returns, answering alongside, disagreed on \(.differs | length) of \(.compared). So the governor, the part of the system that weighs the evidence, holds it back, with one day left."' <<<"$t")"
 echo
 l="$(get /today/long-dates | jq -c '.lines[] | select(.service == "returns")')"
 note "Waiting costs: $(jq -r '.waiting' <<<"$l")."
@@ -243,7 +243,7 @@ else
   word=old
   dim "  (which is right? answered old)"
 fi
-note "The old library reads people's dates with the day first: 2 March, two days ago. The fixed library tries the month first: 3 February, 29 days ago. Its release notes don't say so."
+note "The old library reads people's dates with the day first: 2 March, two days ago. The fixed library tries the month first: 3 February, 29 days ago. Its release notes don't say so. (The library was made that way on purpose, for this story.)"
 if [[ "$word" == patched ]]; then
   note "So the customer would be refused a refund two days after buying. To let the story go on, the tour says old. It is recorded as the tour's word, not yours."
   DEMO_APPROVER="the tour" run rewrite withdraw returns
@@ -251,9 +251,9 @@ else
   run rewrite withdraw returns
   green "  Noted. The customer had the right answer all along, because the old build was still the one serving."
 fi
-note "The rewrite is withdrawn, for that reason, and what was caught becomes a recorded case that every later build must get right."
+note "The rewrite is withdrawn, for that reason, and what was caught becomes a test that every later build must pass."
 echo
-para "The AI was sent the rewrite and the gap it left. This is its next version:"
+para "The AI was told what its rewrite had missed. This is its next version:"
 run rewrite write
 echo
 show rewrite show
@@ -266,13 +266,13 @@ pause
 
 # --- Panel 7 -------------------------------------------------------------------------------
 bold "7 · One catch, every service"
-para "The fault was in the rewrite, so every service it patched is in doubt. The new version is run over all four again, from their original code, and the builds are compared:"
+para "The fault was in the rules, so every service they patched is in doubt. The new version is run over all four again, from their original code, and the builds are compared:"
 echo
 run rewrite again
 printf '    %-12s %s\n' checkout "the same build as before, so there is nothing to do"
 printf '    %-12s %s\n' delivery "the same build as before, so there is nothing to do"
 printf '    %-12s %s\n' returns "a different build, in place of the one held"
-red "    gift-cards   A DIFFERENT BUILD"
+red "    gift-cards   A DIFFERENT BUILD, and the faulty one is in use"
 echo
 para "gift-cards had the same fault, and has been serving since Wednesday. It had passed on everything it was asked, because every card it was asked about ran out at the end of a month, and there is no month 28, 30 or 31 to mistake it for. No customer had met it yet. They would have."
 run replay gift-cards
@@ -359,7 +359,7 @@ s="$(get /took/long-dates)"
 echo
 note "$(jq -r '[.uses[] | {rewrite: (.rewrite | split("@")[1]), by: .allowed.by}] | unique | map("version \(.rewrite) by \(.by)") | "The record also says who approved the rewrite before it was used: " + join(", ") + "."' <<<"$a")"
 echo
-para "And what it took:"
+para "And what it took. (Tokens are how an AI's work is measured and charged for.)"
 echo
 show took
 echo
@@ -376,5 +376,6 @@ note "1. Patched by Friday: the four you could patch. $(if [[ "$open" == 0 ]]; t
 note "2. Wrong answers given: none. One fault was held before it was used, and one was replaced before anybody met it."
 note "3. What was changed, and why: on record, and it can be made again."
 echo
-dim "To do each step by hand, follow docs/forced-change-guide.md. To look around now: $DEMO_NAME audit."
-dim "To stop it: $DEMO_NAME down."
+para "To make every change again and compare: $DEMO_NAME audit. To do each step by hand, follow docs/forced-change-guide.md. When you're done: $DEMO_NAME down"
+echo
+para "This is the last of the five demos. docs/README.md says what else there is to read."
