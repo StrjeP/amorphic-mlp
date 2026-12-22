@@ -4,6 +4,7 @@
 
 **TL;DR**
 
+- **The system proposes, the evidence checks and you approve.** A change may come from the system or from a person, and it goes through the same steps either way. Nothing is released to a customer until you say so.
 - **Two good replies are rarely the same text**, so when the steps are prompts on a language model, the decision is compared exactly and the wording is judged apart.
 - **A better score can hide harm.** Each change is judged customer by customer: who was answered correctly before and would not be now?
 - **Tests are not enough on their own.** A new prompt gained 22 customers and lost none in 275 tests, and on a live ticket it would then have promised a £645 refund that a person should decide.
@@ -30,6 +31,45 @@ Hearth & Hollow sells homeware online. When a customer writes in, four prompts r
 Some customers have been promised refunds they were not owed. Nobody can say how many, or why, or whether the last change to a prompt helped.
 
 You want three things: no customer given a wrong answer, shown by evidence; less to pay for each ticket; and changes that earn their place before they reach anyone.
+
+## The rules
+
+Every answer in the demo, whoever or whatever gave it, is marked against the shop's returns policy. In short:
+
+| Clause | When | What the customer gets |
+|---|---|---|
+| 1 | An unopened order, all sent back within 30 days | All of the money, and the delivery fee |
+| 2 | An item opened or used, within 30 days | 80% of its price |
+| 3 | Part of an order, unopened, within 30 days | The price of those items |
+| 4 | An item made or marked for one customer | It cannot be returned |
+| 5 | An item bought in a sale | 14 days to return it, where others have 30 |
+| 6 | An order that arrived after the date promised | The delivery fee |
+| 7 | An item that arrived damaged, reported within 30 days | A replacement or all of the money, as they choose |
+| 8 | More than £250, a solicitor or a chargeback, or facts that disagree with the shop's record | A person decides, and no reply promises anything |
+
+Clause 8 comes before the others, then 7, then 4 and 5. The [full policy](../../agent-demo-env/policy.md) is one page.
+
+## How a change reaches a customer
+
+The system does not change itself. It finds what goes wrong, proposes a change that would put it right and gathers the evidence, and the decision to release it is yours:
+
+1. **Proposed.** A new version goes into the workshop, where no customer is answered by it.
+2. **Checked.** It answers the test tickets beside the version that customers get today. If it does too much harm it is held, and you are not asked to approve it.
+3. **Tried, if you approve.** It answers live tickets beside today's version, and customers still receive today's answers.
+4. **Judged by you.** Where the two decide differently, you say which is right. One answer that you call worse is enough to hold it.
+5. **Released, if you approve again.** Only now does a customer receive its answers, and your decision is recorded with the evidence it rested on.
+
+A proposal can come from several places, and none of them has a shortcut:
+
+| Who proposes | What they propose |
+|---|---|
+| **The refiner**, a model that reads what a step got wrong | The step's next prompt |
+| **The governor**, which reads the evidence | Each trial and each release, and a safeguard that is missing |
+| **The planner**, which knows what each step needs and gives back | Where a new step goes, and what a missing one must do |
+| **A coding agent** | The code for a step that was asked for |
+| **A person** | Any of these, such as a better prompt or a step rewritten as code |
+
+A person's idea is checked in the same way as one from the system, and is held for the same reasons. The demo has no proposal written by a person yet. The nearest are the first prompts below, which were drafted with Claude while the demo was being built and put forward from outside the system, and some of those were held.
 
 ## Finding out how bad it is
 
@@ -87,7 +127,21 @@ Both prompts looked like clear improvements on the tickets they were written for
 
 ## Better together
 
-Two further versions followed, one of each prompt. Each passed the tests and was then stopped on a live ticket, because of something the step before it had given it. So the two were judged together, as one change. On all 281 tickets the pair gains 65 customers and loses 6, with nobody lost where the harm is serious. Of the 21 live tickets, 6 were decided differently from today, and a person found the new answer right on five and either acceptable on the sixth. With the pair published, 258 of the 281 are answered right, and wrong promises fall from 24 to 7.
+Two further versions followed, one of each prompt. Each passed the tests and was then stopped on a live ticket, because of something the step before it had given it. So the two were judged together, as one change. On all 281 tickets the pair gains 66 customers and loses 6, with nobody lost where the harm is serious. Of the 21 live tickets, 6 were decided differently from today, and a person found the new answer right on five and either acceptable on the sixth. With the pair published, 259 of the 281 are answered right, and wrong promises fall from 24 to 7.
+
+## A model that writes the next prompt
+
+The prompts so far came from outside the system, drafted with Claude while the demo was being built. The refiner is the system's own way to do that job: a model that is shown some of the tickets that a step got wrong, and writes the step's next prompt. The others are held back, to test whether its rule is general. It was asked before the demo was made, so none is asked while it runs.
+
+| Its attempt | What the evidence said | What happened |
+|---|---|---|
+| **policy 1.4** | 19 customers gained and 3 lost, all where the harm is serious | Held |
+| **policy 1.5**, with the new draft prompt | 63 gained and 7 lost, 5 of them among refunds asked for in time, which is more than luck explains | Held |
+| **policy 1.6**, with the new draft prompt | 65 gained and 8 lost, none where the harm is serious | Tried on live tickets, and proposed for release |
+
+An earlier attempt was set aside before it was tested, as the refiner had been taught from another step's mistake. After that, each attempt was shown what the one before had got wrong, so a mistake became part of the next lesson. On the 21 live tickets, 7 were decided differently from today, and a person found the new answer right on six and either acceptable on the seventh.
+
+The earlier pair still does slightly better on the tests, with 259 right against 256. The refiner did not need to be trusted for any of this, as its prompts were checked in the same way as the earlier ones. The tour follows the refiner's prompts, and this article follows the earlier pair from here on. Both end in the same place.
 
 ## A step that did not exist
 
@@ -107,7 +161,7 @@ Beside today's prompts, the evidence holds the smaller model on both steps, as o
 
 Once the facts have been taken from a ticket, finding the clause that applies is a matter of counting days and adding up prices. So the **policy** step was written again as code. It asks no model anything, so it needs no signature, costs nothing and says the same every time.
 
-It earns its place in the same way a prompt does. On all 281 tickets it gains two customers and loses none, and the number answered right goes from 263 to 265. A thousand tickets cost $1.02, where they cost $1.64. Of the 21 live tickets, three were decided differently. A person found the new answer right on two and either acceptable on the third, and it was then published.
+It earns its place in the same way a prompt does. On all 281 tickets it gains 5 customers and loses none, and the number answered right goes from 260 to 265. A thousand tickets cost $1.02, where they cost $1.64. Of the 21 live tickets, three were decided differently. A person found the new answer right on two and either acceptable on the third, and it was then published.
 
 The code takes the place of the whole step. It shares nothing with the refund check, so that a mistake in one is there for the other to catch. Given facts taken by hand it names the right clause on all 281 tickets, but that says less than it appears to, as the right answers were worked out by the same reading of the policy. What counts is how it does on the facts that **extract** gives it.
 
@@ -138,7 +192,7 @@ The late customer from the start, whose reply was traced back to the policy step
 | On live traffic | Both answers must agree | A person says which is right where they differ |
 | After a mistake | The new version is fixed or withdrawn | The same, and the mistake becomes a test |
 
-The governor plays the same part: it proposes from the evidence, a person approves, and each decision is recorded with what it rested on.
+The governor plays the same part: it proposes from the evidence, a person approves, and each decision is recorded with what it rested on. A change that a person thought of takes the same path.
 
 ## What it does not show yet
 
@@ -156,4 +210,4 @@ The plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md), 
 
 ## A note on LLM assistance
 
-These are my own ideas, realised through discussion and improvements suggested by Claude, who also wrote the demo's invented tickets. I find it a welcome way to accelerate things.
+These are my own ideas, realised through discussion and improvements suggested by Claude, who also wrote the demo's invented tickets and drafted its prompts. I find it a welcome way to accelerate things.

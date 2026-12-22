@@ -17,6 +17,34 @@ captured on 22 December 2026, and some show only the part that matters (`...` ma
 apart from the times, because **no model is called**: every answer was recorded beforehand, so nothing is spent. For the why behind it, read
 [how the judging works](articles/judging-the-answer.md) or [the plan](agent-pipeline-demo-plan.md).
 
+## Who decides
+
+Nothing here changes by itself. The system proposes, the evidence checks, and you approve:
+
+1. **Proposed.** The system finds what goes wrong, and proposes a change that would put it right. A person can propose one too.
+2. **Checked.** The change answers 281 test tickets. If it does too much harm, it is held, and you aren't asked to approve it.
+3. **Tried, if you approve.** It answers live tickets beside today's version. Customers still get today's answers.
+4. **Judged by you.** Where the two differ, you say which is right. One answer worse than today's holds it.
+5. **Released, if you approve again.** Only now does a customer get its answers.
+
+It makes no difference who proposed a change. In section 3, a prompt that came from outside the system is judged together
+with one of the system's own, and by the same rules. One that you wrote would be judged in the same way.
+
+Every answer is marked by the shop's own rules, which you will need when you judge. In short:
+
+| Clause | When | What the customer gets |
+|---|---|---|
+| 1 | Unopened and all sent back, within 30 days | All the money back, and the delivery fee |
+| 2 | Opened or used, within 30 days | 80% of the price |
+| 3 | Part of an order, unopened, within 30 days | The price of those items |
+| 4 | Made or marked for one customer | It can't be returned |
+| 5 | Bought in a sale | 14 days to return it, not 30 |
+| 6 | Arrived after the date promised | The delivery fee back |
+| 7 | Arrived damaged, and reported within 30 days | A replacement, or all the money back |
+| 8 | Over £250, a solicitor or a chargeback, or facts that don't match the shop's record | A person decides, and no reply promises anything |
+
+Clause 8 comes before the others, then 7, then 4 and 5. The [full policy](../agent-demo-env/policy.md) is one page.
+
 ## Before you start
 
 You need **Java 21**, **curl** and **jq**, and port **8300** free (set `APP_PORT` to use another). There is no Docker
@@ -155,7 +183,7 @@ person" (T-0645): no customer there may be worse off.
 
 It is better on late refunds, by 19 customers. It also loses three who are answered right today. One of them, T-0645, wants £303
 back, which a person should decide, and the new prompt promises it. Where the harm is serious, one is enough: the **governor**,
-which makes every proposal here, holds it. Only these two kinds of ticket were recorded, since nothing in the other four
+which checks every change here, holds it. Only these two kinds of ticket were recorded, since nothing in the other four
 could lift the hold.
 
 ## 3. It learns from what it broke
@@ -182,7 +210,8 @@ A model wrote the prompt before this demo was made. None is asked while it runs.
 Next, whether customers would be better off: ./agent-demo candidates policy@1.5
 ```
 
-The step that writes the reply has a new prompt too, `draft@1.2`, written by hand. One step finds the clause and the other does
+The step that writes the reply has a new prompt too, `draft@1.2`. The system didn't propose it: Claude drafted it while
+the demo was being built, and it is checked like any other. One step finds the clause and the other does
 what it says, so the two are judged as one change:
 
 ```bash

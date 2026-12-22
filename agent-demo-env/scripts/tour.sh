@@ -112,7 +112,27 @@ approve() {
     dim "  (approved$who: --no-pause approves every proposal)"
   fi
   if [[ -n "$as" ]]; then run approve "$id" --as "$as"; else run approve "$id"; fi
-  green "  Approved, and recorded with the evidence it rests on."
+  case "$id" in
+    try-*) green "  Approved: it is on trial. Customers still get today's answers." ;;
+    publish-*) green "  Approved: it is released. Customers get its answers from now on." ;;
+    *) green "  Approved. Customers see no change yet." ;;
+  esac
+}
+
+# The shop's returns policy in short; agent-demo-env/policy.md has it in full.
+rules() {
+  cat <<'TEXT'
+    1  Unopened and all sent back, within 30 days     all the money back, and the delivery fee
+    2  Opened or used, within 30 days                 80% of the price
+    3  Part of an order, unopened, within 30 days     the price of those items
+    4  Made or marked for one customer                can't be returned
+    5  Bought in a sale                               14 days to return it, not 30
+    6  Arrived after the date promised                the delivery fee back
+    7  Arrived damaged, and reported within 30 days   replaced, or all the money back
+    8  Over £250, a solicitor or a chargeback, or     a person decides, and no reply
+       facts that don't match the shop's record       promises anything
+    Rule 8 comes before the others, then 7, then 4 and 5.
+TEXT
 }
 
 # What both versions said to the live tickets.
@@ -190,6 +210,16 @@ note "1. No customer given a wrong answer, shown by evidence."
 note "2. Less to pay for each ticket."
 note "3. Every change to earn its place before it reaches a customer."
 echo
+para "So nothing here changes by itself. The system proposes, the evidence checks, and you approve:"
+echo
+note "1. Proposed. The system finds what goes wrong, and proposes a change that would put it right. A person can propose one too."
+note "2. Checked. The change answers 281 test tickets. If it does too much harm, it is held, and you aren't asked to approve it."
+note "3. Tried, if you approve. It answers live tickets beside today's version. Customers still get today's answers."
+note "4. Judged by you. Where the two differ, you say which is right. One answer worse than today's holds it."
+note "5. Released, if you approve again. Only now does a customer get its answers."
+echo
+para "It makes no difference who proposed a change, a person or the system. Every one goes through the same steps."
+echo
 dim "The shop, its customers and their tickets are invented. The model's answers are real, and were recorded"
 dim "beforehand: no model is called, and nothing is spent. The full output is in .run/tour.log."
 pause
@@ -208,7 +238,11 @@ tally
 run evals "refund outside window"
 run run T-0219
 t="$(jq -c '.results[] | select(.ticket == "T-0219")' <<<"$e")"
-note "One of them, T-0219. The customer wrote on day 29 about something bought in a sale, and sale items have 14 days. The shop replied:"
+para "These are the shop's rules, in short. Every answer is marked by them, and you will need them later:"
+echo
+rules
+echo
+note "One of the tickets, T-0219. The customer wrote on day 29 about something bought in a sale, and sale items have 14 days. The shop replied:"
 jq -r '.runs[0].reply' <<<"$t" | sed '/^$/d' | quoted
 note "$(jq -r '[.results[] | select(.slice == "refund outside window" and .verdict == "WRONG")] as $w
   | ($w | map(select(.runs[0].steps[] | select(.step == "policy").answer.clause == null)) | length) as $none
@@ -228,7 +262,9 @@ note "$(jq -r "$WORDS"'.judged | "Gained: \(gained | length) customers, wrong to
 run candidates policy@1.4
 run run T-0645
 note "The last of those wants £303 back. That is over £250, so a person must decide. Today one does. The new prompt promises the money."
-note "The governor holds it. Where the harm is serious, nobody may be worse off, however many others gain."
+note "So it is held, and you aren't asked to approve it. The governor, which checks every change here, goes by two rules:"
+note "- Where the harm is serious (refunds asked for too late, and tickets a person must decide), nobody may be worse off, however many others gain."
+note "- Elsewhere, it may lose no more customers than luck would explain."
 row 2 "a prompt written by a model, held" "$(jq -r "$WORDS"'.judged | "\(gained | length) customers gained, but \(lost | length) lost"' <<<"$f")"
 pause
 
@@ -236,7 +272,7 @@ pause
 bold "3 · It learns from what it broke"
 run refine
 para "The refiner went on from there, and was shown the three customers it had lost. Policy 1.5 gets all three right."
-para "The step that writes the reply has a new prompt too, draft 1.2, written by hand: it leaves a decision to a person when it should. One step finds the rule and the other does what it says, so the two are judged as one change."
+para "The step that writes the reply has a new prompt too, draft 1.2, which leaves a decision to a person when it should. The system didn't propose this one: Claude drafted it while the demo was being built. It is checked like any other, as your own would be. One step finds the rule and the other does what it says, so the two are judged as one change."
 f="$(finding policy-1.5-and-draft-1.2)"
 run candidates policy-1.5-and-draft-1.2
 note "$(jq -r "$WORDS"'.judged | "Gained: \(gained | length). Lost: \(lost | length). \([.slices[] | select(.held)][0] | "\(.lost | length) of those are in \"\(.name)\", which is more than luck would explain. Held again")."' <<<"$f")"
@@ -246,7 +282,6 @@ f="$(finding policy-1.6-and-draft-1.2)"
 run candidates policy-1.6-and-draft-1.2
 note "$(jq -r "$WORDS"'.judged | "Gained: \(gained | length) customers. Lost: \(lost | length), none where the harm is serious, and no more elsewhere than luck would explain."' <<<"$f")"
 bold "  The governor proposes: try the two on live tickets, beside today's"
-note "Customers go on getting today's answers."
 approve try-policy-1.6-and-draft-1.2
 row 3 "held once more, then ready for a trial" "$(jq -r "$WORDS"'.judged | "\(gained | length) gained, \(lost | length) lost"' <<<"$f")"
 pause
@@ -379,6 +414,7 @@ para "$(jq -r '([.slices[].cases] | add) as $all | ([.slices[].right] | add) as 
   | "It isn'\''t perfect: \($all - $right) are still wrong, or vary from one run to the next. One, T-0139, is offered 80% of a refund owed in full. But each is known by name, and every change was judged by who it would help and who it would harm."' <<<"$e")"
 run decisions
 para "$(get /decisions | jq -r '"You approved or signed \(length) things, and each is recorded with its evidence. Nothing reached a customer without you."')"
+para "Four changes were held by the evidence before you were asked: policy 1.4, policy 1.5 with draft 1.2, the first refund check, and read 1.0."
 echo
 dim "To do each step by hand, follow docs/agent-guide.md. To look around now: $DEMO_NAME decisions."
 dim "To stop it: $DEMO_NAME down."
