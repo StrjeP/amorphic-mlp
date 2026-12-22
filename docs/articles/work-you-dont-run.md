@@ -1,28 +1,31 @@
-# Work You Don't Run: Act 2 of the Data Pipeline Demo
+# Work You Don't Run: The Data Pipeline Demo's Second Story
 
-**TL;DR**
+You order books from a wholesaler. They say 160 copies are on their way, and send a bill for 160. The box holds 159. Did the order arrive?
 
-- **Most of what is expected of us rests on somebody else.** A supplier sends a file, a wholesaler delivers, an accountant returns a figure. You cannot see inside their work or run it again, and you are still the one expected to deliver.
-- **Each expectation stays open, on record, until it is met:** what was asked of whom, by when, and what has been heard since. It can last for weeks, across every nightly run and restart.
+Most of what is expected of us depends on somebody else. A supplier sends a file, a wholesaler delivers, an accountant returns a figure. You cannot see inside their work or do it again for them, and you are still the one expected to deliver. This story is about following work like that, for as long as it takes.
+
+In the first story, [Reshaping the pipeline](reshaping-the-pipeline.md), every step of the nightly job was ours. It ran in our app, that night, and it reported what it did. Much of the work a business depends on is nothing like that.
+
+What you will see:
+
+- **What is expected stays on record until it is met:** what was asked, of whom, by when, and what has been heard since. That can take weeks, through every nightly run and restart.
 - **Trouble shows while there is still time to act.** The dates are worked back from the day something is due, so on Monday you know that Friday cannot be met.
-- **Being told is not the same as knowing.** The wholesaler said 160 copies, and we counted 159. Both are recorded, and only the count can meet the expectation.
-- **The work and the expectation are followed apart.** Work can be going well while its expectation is in danger, and it can fail while there is still time to do it again.
-- **What an expert returns can be checked without being the expert.** The accountant's VAT went back once, because it was worked from a figure that we had not sent.
+- **Being told is not the same as knowing.** The wholesaler said 160 copies, and we counted 159. Both are recorded, and only the count can settle it.
+- **How the work is going is kept apart from whether it will be done in time.** Work can be going well and still be too late, and it can fail while there is time to do it again.
+- **What an expert returns can be checked without being the expert.** The accountant's figures went back once, because they were worked from a number that we had not sent.
 - **A new request does not need a new pipeline.** A monthly report was made in one step, from data that was already kept.
 
-In [act 1](reshaping-the-pipeline.md) every step of the pipeline was ours. It ran in our app, that night, and it reported what it did. Much of the work a business depends on is nothing like that, and act 2 is about the rest of it.
-
-To see it, run `./pipeline-demo tour partners` from the top of the repository (Java 21, curl, jq, python3 and [uv](https://docs.astral.sh/uv/)). The [step-by-step guide](../partners-guide.md) walks the same story by hand, with every output captured from a fresh clone. The shops, the books and the people outside are invented, and the days are simulated. Everyone outside is played by a program of its own, which sees only what is posted to it, so our app can know nothing beyond what it is sent.
+To see it, run `./pipeline-demo tour partners` from the top of the repository. It takes about eight minutes, and needs Java 21, curl, jq, python3 and [uv](https://docs.astral.sh/uv/). The [step-by-step guide](../partners-guide.md) goes through the same story by hand. The shops, the books and the people outside are made up, the days are simulated, and everything that goes wrong was planted. Everyone outside is played by a program of its own, which sees only what is posted to it, so our app can know nothing beyond what it is sent.
 
 ## You have just taken charge
 
-You run a service for six shops, and the shops now sell books. Two publishers send lists of new and withdrawn titles, when it suits them. A wholesaler takes a week to deliver. An accountant works out the VAT.
+You look after a service for six shops, and the shops now sell books. Two publishers, Quillmark and Tern and Thistle, send lists of new and withdrawn titles. A wholesaler takes a week to deliver. An accountant works out the VAT, the tax on what each shop sells.
 
-You want four things: to know what is expected and of whom, to hear that an expectation is in danger while something can still be done, to believe what you are told only as far as it has been checked, and to answer a new request from data you already have.
+You want four things: to know what is expected and of whom, to hear of trouble while something can still be done, to believe what you are told only once it has been checked, and to answer a new request from data you already have.
 
 ## An outcome, and what done properly means
 
-Two words carry the act. An **outcome** is what you want to be true: there are enough copies of a popular book in every shop. An **expectation** says what done properly means, by when, and what to do otherwise. Both hold whoever does the work. What changes is how closely the work can be followed:
+Two words carry this story. An **outcome** is what you want to be true: there are enough copies of a popular book in every shop. An **expectation** says what done properly means, by when, and what to do otherwise. Both hold whoever does the work. What changes is how closely the work can be followed:
 
 | Who does the work | What we can see |
 |---|---|
@@ -31,15 +34,15 @@ Two words carry the act. An **outcome** is what you want to be true: there are e
 | The accountant | Taken, then returned, with nothing in between |
 | The publishers | That a file came |
 
-In act 1 an expectation lasted for one night. Here it stays open for days or weeks. Each one is a record of what was asked, when, and every message since, and where it stands is read back from that record.
+In the first story an expectation lasted for one night. Here it stays open for days or weeks. Each one is a record of what was asked, when, and every message since, and where it stands is read back from that record.
 
 ## An order that outlives the night
 
-By the first Friday in February *The Long Letter* is running low in four shops. The governor proposes buying 240 copies. It spends money, and the shops will expect the books, so a person approves it.
+By the first Friday in February *The Long Letter* is running low in four shops. The **governor**, the part of the system that proposes what to do next, proposes buying 240 copies. It spends money, and the shops will expect the books, so a person approves it.
 
 The shops expect only one date, which is Friday the 12th. The others are worked back from it: counted in by Friday, so sent by Wednesday, so confirmed by Monday. Silence on Monday is then something the system can notice.
 
-Each night's run is over in seconds, and this will take a week. The tour kills the app and starts it again. The order is still being followed, and the wholesaler has been asked only once, because the order was written down under a number of its own before it was sent.
+This will take a week, and anything can happen in a week. So the tour stops the app dead and starts it again. The order is still being followed, and the wholesaler has been asked only once, because the order was written down, with a number of its own, before it was sent.
 
 ## In danger before it is late
 
@@ -58,9 +61,9 @@ Either way, one expectation becomes two orders. The outcome has not changed, sin
 
 ## Noticing what did not happen
 
-On the same Monday, one publisher's list does not arrive. No step failed, because no step of ours makes that list. There is no error to find in any log.
+On the same Monday, Quillmark's list does not arrive. No step failed, because no step of ours makes that list. There is no error to find anywhere.
 
-What notices is the expectation. On Tuesday morning it says which list is missing, from whom and since when, and the publisher is chased. The night's work goes on with last week's list, and what rests on that list says how old it is. The new one arrives on Thursday.
+What notices is the expectation. On Tuesday morning the system says which list is missing, from whom and since when, and asks for it again. The night's work goes on with last week's list, and anything made from that list says how old it is. The new one arrives on Thursday.
 
 ## Told, and known
 
@@ -91,9 +94,9 @@ By now there have been several kinds of trouble, and one list of states could no
 
 ![Two questions: how far has the work got, and will the expectation be met?](images/partners/two-questions.svg)
 
-They move separately. On the Monday the wholesaler was getting on with our order, and the expectation it served was in danger. When the VAT came back wrong the work had failed, and the expectation was still on track, because there was time to do it again. Work can also succeed too late to meet its expectation.
+They move separately. On that Monday the wholesaler was getting on with our order, and the expectation it served was in danger. When the VAT came back wrong the work had failed, and the expectation was still on track, because there was time to do it again. Work can also succeed too late to meet its expectation.
 
-Complete and success are different states for the reason given earlier. Complete is the other side's word, or the thing itself arriving, and success is what our own check then found. Nobody outside can tell us that their work succeeded.
+Complete and success are different states for the same reason that told and known are. Complete is the other side's word, or the thing itself arriving, and success is what our own check then found. Nobody outside can tell us that their work succeeded.
 
 How many of the states we see depends on who does the work. Our own steps show every one. A publisher's list goes from started to complete, and we never see it running, because nobody tells us. The system shows that gap as a gap, and does not guess what happened in it.
 
@@ -103,38 +106,38 @@ How many of the states we see depends on who does the work. Our own steps show e
 
 A site that ranks books asks how many copies of each were sold in the month. The usual answer is another pipeline that reads a month of files again, cleans them and adds them up.
 
-Here the planner is told what is kept already. The sales by book for each night are there, because the shelves needed them, and the record shows that every night was checked. Its plan has one step and reads none of the shops' files. The report covers 46,511 copies of 360 books.
+Here the **planner**, the part of the system that works out how to get something made, is told what is kept already. The sales by book for each night are there, because the shelves needed them, and the record shows that every night was checked. Its plan has one step and reads none of the shops' files. The report covers 46,511 copies of 360 books.
 
-This is also data leaving the building, so what may leave is part of what done properly means: the month, the book and the number of copies, and never a shop or a customer. A person agrees before anything goes, and it is checked again at the door. One shop has not agreed, so its sales are not in the count.
+This is also our data going to somebody outside, so what may leave is part of what done properly means: the month, the book and the number of copies, and never a shop or a customer. A person agrees before anything goes, and it is checked again at the door. One shop has not agreed, so its sales are not in the count.
 
 ## Asking about now
 
-The last capability is a question that nobody could have answered from any one screen. A publisher withdraws *A Second Orchard* three days after we ordered 240 copies of it. What does this touch?
+The last capability is a question that nobody could have answered from any one screen. Quillmark withdraws *A Second Orchard* three days after we ordered 240 copies of it. What does that touch?
 
-The system builds a graph of the present from its records: every expectation, order, shelf and figure, and what each one rests on. The answer names six shops' shelves, one open order, the expectation that order serves, and the month's figures. Only the order needs anything doing, and the governor proposes cancelling it while the wholesaler still can.
+The system works out a map of the present from its records: every expectation, order, shelf and figure, and what each one rests on. The answer names six shops' shelves, one open order, the expectation that order serves, and the month's figures. Only the order needs anything doing, and the governor proposes cancelling it while the wholesaler still can.
 
-The same graph answers a harder question: **if the wholesaler went away now, which expectations could not be met?** It names the ones that are open today, and those that could not be made again.
+The same map answers a harder question: **if the wholesaler went away now, which expectations could not be met?** It names the ones that are open today, and those that could not be made again.
 
 ## What carries over, and what is new
 
-| | Act 1 | Act 2 |
+| | Reshaping the pipeline | Work you don't run |
 |---|---|---|
 | Who does the work | Our four teams | Us, and several people outside |
 | What is followed | One report, and how it is made | Every expectation, and what each one waits for |
 | How long an expectation lasts | One night | Days or weeks |
 | What meets it | Our own steps' checks | Facts we have checked, kept apart from what we were told |
 | How progress is shown | Whether the report came in time, and right | The work's states, beside the expectation's |
-| When it is in danger | Hold, or fall back | Chase, revise, split in two, or call it off |
+| When it is in danger | Wait, or go back to the old pipeline | Ask again, change the date, split the order, or call it off |
 | A new request | A new version of the report | A new outcome, from data already kept |
 
 The governor plays the part it has in every demo. It proposes from the evidence, a person approves whatever spends money or changes an expectation, and each decision is recorded with what it rested on.
 
 ## What it does not show yet
 
-- **The people outside are played by a program,** and their files are simple. Real partners bring sign-in, message formats and far stranger replies.
-- **Silence is noticed only by the dates we set.** If the accountant went quiet after saying that they had our totals, we would not chase until the end of the month.
+- **The people outside are played by a program,** and their files are simple. Real partners bring passwords, message formats and far stranger replies.
+- **Silence is noticed only by the dates we set.** If the accountant went quiet after saying that they had our totals, we would not ask again until the end of the month.
 - **Part of a delivery counts as failed.** A box with too few books shows as failed work until the rest arrives.
-- **Some of the graph is written by hand.** What each outcome is worked out from is listed in a file, where it could be read from the recipes.
+- **Some of the map is written by hand.** What each outcome is worked out from is listed in a file, where it could be read from the recipes.
 - **Not every order has a way out.** If nothing at all could come in time, the system would say so and offer no choice.
 - **Each expectation is followed on its own.** Choosing between two when only one can be met is a different problem.
 - **None of it is tax advice,** and nothing is filed or paid.
@@ -145,7 +148,7 @@ A nightly pipeline that is entirely yours is the easy case, and it is where most
 
 It also gives a different first question for the morning. A dashboard can say that everything is running. This says what is expected, of whom, and what has been checked.
 
-The plan is [docs/history/pipeline-partners-plan.md](../history/pipeline-partners-plan.md). Act 3, [One late file](one-late-file.md), follows what happens when one of our own pipelines is late for the others that rest on it.
+The plan is [docs/history/pipeline-partners-plan.md](../history/pipeline-partners-plan.md). The third story, [One late file](one-late-file.md), follows what happens when several of our own pipelines rest on each other and one file is late.
 
 ## A note on LLM assistance
 

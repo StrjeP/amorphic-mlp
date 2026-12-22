@@ -25,7 +25,7 @@ There are about 196,000 words of documents here, and about 80,000 of them are pl
 | 1 | **A way in.** The front page says what this is in plain words, and [a map](README.md) says which document is for whom | Done, 22 December 2026 |
 | 2 | **Put the history away.** Finished plans move to [a folder of their own](history/README.md) | Done, 22 December 2026 |
 | 3 | **One page for each demo.** Each demo's `README.md` is a short page, read in under five minutes: what it shows, how to run it, where to read more. The long pages are kept beside them as `DETAILS.md` | Done, 22 December 2026 |
-| 4 | **Plain words throughout.** Each article and guide is read as a newcomer would, and any word used before it is explained is fixed. Done for the pricing demo, and for the first of the pipeline demo's three stories | Somebody who has never seen this can follow the first demo without asking |
+| 4 | **Plain words throughout.** Each article and guide is read as a newcomer would, and any word used before it is explained is fixed. Done for the pricing demo, and for the first two of the pipeline demo's three stories | Somebody who has never seen this can follow the first demo without asking |
 | 5 | **The notes for AI assistants.** `CLAUDE.md` is over 11,000 words. Each part moves beside the code it describes | The main file fits on a page or two |
 | 6 | **The code.** Old words that remain in names (`champion`, for the version that serves), and a short page for each part of the framework | The words in the code match [the glossary](terminology.md) |
 
