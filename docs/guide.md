@@ -1105,7 +1105,7 @@ This stops every container and forgets the active step. The built images stay, s
 ## Where next
 
 - [The story](story.md): how the steps connect, in plain words.
-- [The plan](amorphic-mlp-plan.md): what was built, the design decisions, and progress.
+- [The plan](history/amorphic-mlp-plan.md): what was built, the design decisions, and progress.
 - [The demo README](../amorphic-demo-env/README.md): every command, endpoint and evidence shape, with more captured runs.
 - [What this demo shows](articles/what-this-demo-shows.md) and [The Governor](articles/the-governor.md): the wider argument.
 - Run the tests yourself, from the repository root: `./gradlew build` (Java 21) and `cd pricing-calc-py && uv run pytest`.

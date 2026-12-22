@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# demo: drive the agent demo (docs/agent-pipeline-demo-plan.md).
+# demo: drive the agent demo (docs/history/agent-pipeline-demo-plan.md).
 # Run ./demo help for usage.
 set -euo pipefail
 

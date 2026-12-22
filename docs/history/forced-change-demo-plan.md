@@ -1,12 +1,12 @@
 # Forced Change Demo: Plan
 
-**Status: built.** All the slices, 0 to 8, are done. `./forced-change-demo tour` tells the story, [the guide](forced-change-guide.md) walks it by hand, and [the article](articles/patched-by-friday.md) says what it shows. In order: the test, the six services, what is inside them, a patched build earning its place, a rewrite written once, proved and used again, the catch that puts it right everywhere, the three ways out for the service nothing here can patch, and what it all took. The decisions the user has made are marked; the rest are suggestions, including every service, date and library named here.
+**Status: built.** All the slices, 0 to 8, are done. `./forced-change-demo tour` tells the story, [the guide](../forced-change-guide.md) walks it by hand, and [the article](../articles/patched-by-friday.md) says what it shows. In order: the test, the six services, what is inside them, a patched build earning its place, a rewrite written once, proved and used again, the catch that puts it right everywhere, the three ways out for the service nothing here can patch, and what it all took. The decisions the user has made are marked; the rest are suggestions, including every service, date and library named here.
 
 **Where its governor lives (22 December 2026).** What it looks for, what its changes do and its wording are this demo's own (`Governor`, `Trials`, `WaysOut`). Approving and the one decision log are the framework's shared governor, `:approval` ([the shared governor plan](shared-governor-plan.md), slice 5). A rewrite's history (`Rewrites`) and a risk accepted (`Acceptances`) keep their own logs in `:builds`.
 
 A fifth demo in this repo. Its working name is **Patched by Friday**. In the series: *Moving the work* changes shapes safely, *Reshaping the pipeline* proposes the shape, *Judging the answer* adds what the shape lacks, *Making room* sees a shortage coming, and this one has to change by a date that somebody else set.
 
-Like the others, it has its own app, environment and tour, and takes ideas, not code, from them. Read with future stories 5 and 7 in `docs/walking-skeleton-plan.md` (the redeploy is a goal; a build earns the versions it realises) and "Plans and topologies" in `docs/planner-plan.md`.
+Like the others, it has its own app, environment and tour, and takes ideas, not code, from them. Read with future stories 5 and 7 in `docs/history/walking-skeleton-plan.md` (the redeploy is a goal; a build earns the versions it realises) and "Plans and topologies" in `docs/history/planner-plan.md`.
 
 ## Intention
 
@@ -203,7 +203,7 @@ Each slice ends with the other demos' tours still passing unchanged. Framework w
 
 ## Out of scope
 
-- **Business value.** The order follows who uses a service, a ranking fixed in the demo's code. It could be prioritised by what each service contributes to the business, including what waits on it: without labels, orders may not leave. It would never lower the evidence a build needs. The user's idea, 20 December 2026; see the next demo in `docs/walking-skeleton-plan.md`, "Future stories".
+- **Business value.** The order follows who uses a service, a ranking fixed in the demo's code. It could be prioritised by what each service contributes to the business, including what waits on it: without labels, orders may not leave. It would never lower the evidence a build needs. The user's idea, 20 December 2026; see the next demo in `docs/history/walking-skeleton-plan.md`, "Future stories".
 - **Real notices and scanners.** The notice is a file in the demo.
 - **Finding holes.** Somebody else has found this one.
 - **Languages other than Java.** OpenRewrite's core and its Java support are under the Apache 2.0 licence; several of its newer languages are not ([licensing](https://docs.openrewrite.org/licensing/openrewrite-licensing)).

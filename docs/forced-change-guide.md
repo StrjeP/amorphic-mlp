@@ -19,7 +19,7 @@ You will see the system:
 Allow about 25 minutes, or seven for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
 captured on 20 December 2026. The requests are made up the same way every time, so your figures will match. The AI's work
 was recorded beforehand: **no AI is called**, and nothing is spent. For the why behind it, read
-[what it shows](articles/patched-by-friday.md) or [the plan](forced-change-demo-plan.md).
+[what it shows](articles/patched-by-friday.md) or [the plan](history/forced-change-demo-plan.md).
 
 ## Before you start
 

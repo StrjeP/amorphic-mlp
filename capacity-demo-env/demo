@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# demo: drive the capacity demo, "Making room" (docs/capacity-demo-plan.md).
+# demo: drive the capacity demo, "Making room" (docs/history/capacity-demo-plan.md).
 # Run ./demo help for usage.
 set -euo pipefail
 

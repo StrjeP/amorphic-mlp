@@ -1,6 +1,6 @@
 # Spec 06: Eval runs and the gate
 
-**Status:** pass 1, draft, 13 December 2026. Written by Claude from decisions 8, 15, 25 and 26 of the agent demo's plan (`docs/agent-pipeline-demo-plan.md`) and from the code, which came first this time. What has been settled with the user is at the end.
+**Status:** pass 1, draft, 13 December 2026. Written by Claude from decisions 8, 15, 25 and 26 of the agent demo's plan (`docs/history/agent-pipeline-demo-plan.md`) and from the code, which came first this time. What has been settled with the user is at the end.
 
 **Pass 1** covers comparing two instances on cases with known answers. **Pass 2** (section 10, the same day) covers comparing two answers by judgement, and what a judge must show first. **Pass 3** (section 11, the same day) covers the trial on live requests that follows.
 

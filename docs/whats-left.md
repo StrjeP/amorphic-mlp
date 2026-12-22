@@ -14,7 +14,7 @@ A review on 22 December 2026. This is the one list of what is left. When a plan 
 | [Making room](articles/making-room.md) | A shortage of disk, then of memory, is seen coming and dealt with in time |
 | [Patched by Friday](articles/patched-by-friday.md) | One change, written once by an AI, is applied to six services and can be audited afterwards |
 
-The framework beneath them (`amorphic-systems/`) is finished as far as the demos need it. So is the [walking skeleton](walking-skeleton-plan.md), the plan it grew from: its status had not been brought up to date.
+The framework beneath them (`amorphic-systems/`) is finished as far as the demos need it. So is the [walking skeleton](history/walking-skeleton-plan.md), the plan it grew from: its status had not been brought up to date.
 
 ## Now: make it easy to read
 
@@ -23,7 +23,7 @@ There are about 196,000 words of documents here, and about 80,000 of them are pl
 | | Step | Done when |
 |---|---|---|
 | 1 | **A way in.** The front page says what this is in plain words, and [a map](README.md) says which document is for whom | Done, 22 December 2026 |
-| 2 | **Put the history away.** Finished plans move to a folder of their own, `docs/history/` | The `docs` folder shows only what a reader needs |
+| 2 | **Put the history away.** Finished plans move to [a folder of their own](history/README.md) | Done, 22 December 2026 |
 | 3 | **One page for each demo.** The pipeline and pricing demos' own pages are 11,000 and 9,000 words, and repeat much of the guides. Each becomes a short page: what it shows, how to run it, where to read more | Each demo's page can be read in five minutes |
 | 4 | **Plain words throughout.** Each article and guide is read as a newcomer would, and any word used before it is explained is fixed | Somebody who has never seen this can follow the first demo without asking |
 | 5 | **The notes for AI assistants.** `CLAUDE.md` is over 11,000 words. Each part moves beside the code it describes | The main file fits on a page or two |
@@ -39,7 +39,7 @@ These are ideas, not promises. Nothing depends on them.
 
 - **Bringing pricing inside the app with no restart that anybody notices.** Today that move rebuilds and restarts the app. The new build could run beside the old one and take over once it has proved itself.
 
-**The shared governor** ([follow-ups](shared-governor-plan.md#follow-ups)). The governor is the part that proposes changes.
+**The shared governor** ([follow-ups](history/shared-governor-plan.md#follow-ups)). The governor is the part that proposes changes.
 
 - The pricing demo's proposals take the same shape as the other demos'.
 - Each demo keeps its rules in a file, as the pricing demo does.
@@ -52,9 +52,9 @@ These are ideas, not promises. Nothing depends on them.
 - **Lenses:** reading something written in an old format as if it were in the new one. The app's own entry in the catalogue waits for this.
 - **Routing by stage:** a version on trial is sent only the traffic its stage allows.
 - **The planner:** choosing between plans by how well their steps share one pass over the data, and reusing groups of steps.
-- **From the early plan:** how addresses are written, a gate that checks which cases were seen as well as how many, and decisions that would stand up to an audit. [The list](walking-skeleton-plan.md#what-became-of-the-open-items) says where each stands.
+- **From the early plan:** how addresses are written, a gate that checks which cases were seen as well as how many, and decisions that would stand up to an audit. [The list](history/walking-skeleton-plan.md#what-became-of-the-open-items) says where each stands.
 
-**The agent demo** ([questions](agent-pipeline-demo-plan.md#questions))
+**The agent demo** ([questions](history/agent-pipeline-demo-plan.md#questions))
 
 - An anonymiser that finds card numbers written with spaces. It misses them on purpose today, so that the check after it has something to catch.
 - The smaller model on the `extract` step has four kinds of ticket left to record. The story no longer needs them.

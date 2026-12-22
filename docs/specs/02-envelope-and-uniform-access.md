@@ -2,7 +2,7 @@
 
 **Status:** pass 1, settled 23 November 2026. Drafted by Claude from the notes below and the slice 2 decisions, then settled with the user; the decisions are listed at the end.
 
-**Pass 1** is the general spec: no language, no framework. Pass 2 is the JVM build, which is slice 2 of the walking skeleton in `amorphic-mlp` (`docs/walking-skeleton-plan.md`).
+**Pass 1** is the general spec: no language, no framework. Pass 2 is the JVM build, which is slice 2 of the walking skeleton in `amorphic-mlp` (`docs/history/walking-skeleton-plan.md`).
 
 **Sources:** *Envelope Evolved* (unpublished note), *The Envelope Evolved 1* (unpublished note), *Short note - contract for content not for structure* (unpublished note), *Envelope a simple paradigm to allow type two decisions for interactions* (unpublished note), *Uniform Access proposed API* (unpublished note), *Motivations behind Uniform Access* (unpublished note). Builds on [spec 01](01-consistent-addressing.md).
 

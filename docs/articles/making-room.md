@@ -134,7 +134,7 @@ The governor plays the same part: it proposes from the evidence, a person approv
 
 [The Governor](the-governor.md) ends by looking ahead to capacity that rises before it is needed. This is a first, small version of that. It also suggests that capacity may not need to rise as often as we think. At the end of the year the disk held about a tenth of what keeping everything there would have taken, and what made the difference was the data's owners saying what they need.
 
-The plan is [docs/capacity-demo-plan.md](../capacity-demo-plan.md).
+The plan is [docs/history/capacity-demo-plan.md](../history/capacity-demo-plan.md).
 
 ## A note on LLM assistance
 

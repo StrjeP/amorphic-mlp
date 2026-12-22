@@ -1,4 +1,4 @@
-# What the Stock team publishes when the books are started (act 2, docs/pipeline-partners-plan.md): the shops' files
+# What the Stock team publishes when the books are started (act 2, docs/history/pipeline-partners-plan.md): the shops' files
 # now say which book was sold, so sales can be added up by book. `./demo books` appends these changes to the run's
 # copy of the catalogue, one after another. They are kept apart from catalogue.yaml so that act 1 runs as it always did.
 #

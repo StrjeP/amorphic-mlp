@@ -2,7 +2,7 @@
 
 **Status:** pass 1, settled 1 December 2026: drafted by Claude from the notes below and the slice 5 decisions, then settled with the user. Pass 2 (lookups, sections 9 to 14), drafted by Claude on 4 December 2026 from section 7, the notes below and the visibility work, at the user's request. Pass 3 (entries made of aspects, and the catalogue as a log of changes, sections 15 to 21), drafted by Claude on 5 December 2026 at the user's request. Pass 4 (the definition in the catalogue, sections 22 to 27), drafted by Claude on 5 December 2026 at the user's request. Pass 5 (more than one catalogue, sections 28 to 34), drafted by Claude on 5 December 2026 at the user's request. The decisions are listed at the end.
 
-**Pass 1** is the general spec: no language, no framework. Passes 2 to 5 are the JVM build, which is slice 5 of the walking skeleton in `amorphic-mlp` (`docs/walking-skeleton-plan.md`).
+**Pass 1** is the general spec: no language, no framework. Passes 2 to 5 are the JVM build, which is slice 5 of the walking skeleton in `amorphic-mlp` (`docs/history/walking-skeleton-plan.md`).
 
 **Sources:** *A catalogue for all seasons* (unpublished note), *Directory a simplified Catalogue* (unpublished note), *Catalogue from trying to make it* (unpublished note). Builds on [spec 01](01-consistent-addressing.md) (addresses, resolution), [spec 02](02-envelope-and-uniform-access.md) (bindings), [spec 03](03-topology.md) (instances) and [spec 04](04-composition.md) (outcomes and recipes).
 

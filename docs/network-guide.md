@@ -21,7 +21,7 @@ sample data is the same on every machine, so your figures will match.
 **Days are simulated.** Each night runs at 02:00, and the post is opened at 06:00. The shops and everyone else outside
 are made up, and played by a program of their own, which sees only what is posted to it.
 
-For the why behind it, read [the article](articles/one-late-file.md) or [the plan](pipeline-network-plan.md). For the full
+For the why behind it, read [the article](articles/one-late-file.md) or [the plan](history/pipeline-network-plan.md). For the full
 reference, see the [demo's README](../pipeline-demo-env/README.md).
 
 ## Before you start

@@ -2,7 +2,7 @@
 
 **Status:** pass 1, settled 16 November 2026; section 9 has the author's first write-up, and a consistency pass brought it in line with the code and spec 02 (both 23 November 2026). Drafted from the notes below, refined item by item, and checked against The Governor v2 on 17 November 2026; the decisions are listed at the end.
 
-**Pass 1** is the general spec: no language, no framework. Pass 2 is the JVM build, which is slice 1 of the walking skeleton in `amorphic-mlp` (`docs/walking-skeleton-plan.md`).
+**Pass 1** is the general spec: no language, no framework. Pass 2 is the JVM build, which is slice 1 of the walking skeleton in `amorphic-mlp` (`docs/history/walking-skeleton-plan.md`).
 
 **Sources:** *Consistent Addressing - 2024* (unpublished note), *Coding the addressing - logically* (unpublished note), *Consistent Addressing Overview* (unpublished note).
 

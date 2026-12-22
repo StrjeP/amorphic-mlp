@@ -1,7 +1,7 @@
 # The data pipeline demo
 
 A second demo beside the pricing tour, built on the same framework (`amorphic-systems/`). The plan, its story
-and its decisions are in [`docs/data-pipeline-demo-plan.md`](../docs/data-pipeline-demo-plan.md).
+and its decisions are in [`docs/history/data-pipeline-demo-plan.md`](../docs/history/data-pipeline-demo-plan.md).
 
 Four teams run a nightly pipeline, one after another, that turns a day's orders from the shops into a daily sales
 report. Each team checks what it is handed before trusting it, and keeps its own staging copy so it can rerun its
@@ -1178,7 +1178,7 @@ build fails if it depends on the pricing demo, or the pricing demo on it (`check
 ## Act 2, slice 0: the shops sell books
 
 Act 2 is told by `./demo tour partners` and [its guide](../docs/partners-guide.md); the plan is
-`docs/pipeline-partners-plan.md`. From February 2027 the shops' files also say which book was
+`docs/history/pipeline-partners-plan.md`. From February 2027 the shops' files also say which book was
 sold and how many. A new team, Stock, adds up each night's sales by book, from the orders Intake has already checked
 and staged for the sales report:
 
@@ -1400,7 +1400,7 @@ books. What each outcome is worked out from is in its `rests` aspect, and what e
 ## Act 3, slice 0: one late file
 
 Act 3 is told by `./demo tour network` and [its guide](../docs/network-guide.md); the plan is
-`docs/pipeline-network-plan.md`.
+`docs/history/pipeline-network-plan.md`.
 
 Until now nothing knew that a shop's file was missing. The night passed every check, and figures short of a shop went to
 the popularity site and the accountant. From a fresh start, ask the shops for their files, then hold one back:
@@ -1443,7 +1443,7 @@ The mornings up to Wednesday 3 March, with no night's files before them:
 ```
 
 February's totals and the popularity report go that same morning, whole. The night's report stays late, since it was.
-The plan for the rest is in [docs/pipeline-network-plan.md](../docs/pipeline-network-plan.md).
+The plan for the rest is in [docs/history/pipeline-network-plan.md](../docs/history/pipeline-network-plan.md).
 
 ## Act 3, slice 1: what rests on what
 

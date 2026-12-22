@@ -4,7 +4,7 @@
 
 **Where its governor lives (22 December 2026).** What it looks for, what its moves do and its wording are this demo's own (`Governor`, `Wants`). Who may approve and the one decision log are the framework's shared governor, `:approval` ([the shared governor plan](shared-governor-plan.md), slice 3).
 
-A third demo in this repo, apart from the pricing tour and the data pipeline demo (`docs/data-pipeline-demo-plan.md`, built). Its name is **Judging the answer**, the third of the series in the root README: *Moving the work* shows shapes changing safely, *Reshaping the pipeline* shows the system proposing the shape, and this one shows the system adding what the shape lacks, and asking for what does not exist yet. It builds on the same framework (`amorphic-systems/`) and has its own app, its own environment and its own storyboard. Read with `docs/planner-plan.md` and future story 7 in `docs/walking-skeleton-plan.md` (a build earns the specification versions it realises).
+A third demo in this repo, apart from the pricing tour and the data pipeline demo (`docs/history/data-pipeline-demo-plan.md`, built). Its name is **Judging the answer**, the third of the series in the root README: *Moving the work* shows shapes changing safely, *Reshaping the pipeline* shows the system proposing the shape, and this one shows the system adding what the shape lacks, and asking for what does not exist yet. It builds on the same framework (`amorphic-systems/`) and has its own app, its own environment and its own storyboard. Read with `docs/history/planner-plan.md` and future story 7 in `docs/history/walking-skeleton-plan.md` (a build earns the specification versions it realises).
 
 ## Intention
 
@@ -115,7 +115,7 @@ On the way, one ticket arrives with a card number the anonymiser can't place (wr
 1. **Its own demo.** Not an act of the pricing tour or the data pipeline demo. Own app, environment, `demo` script, storyboard and guide.
 2. **Same repo, same framework.** It builds on `amorphic-systems/`; the pricing demo is not touched.
 3. **The planner stays central,** with the governor and a human as before. The planner adds the safeguards in act 2 and finds the shorter path in act 3; act 1 uses contracts the planner reads.
-4. **The framework knows nothing of the demo.** The dependency rule from `docs/walking-skeleton-plan.md` applies. A file under `amorphic-systems/` that mentions tickets, refunds, prompts of this story or the tour is in the wrong place. Framework tests use neutral examples (`greeter`, the kitchen); a judged comparison is tested on greetings ("hello" and "hi" are close; "goodbye" is not).
+4. **The framework knows nothing of the demo.** The dependency rule from `docs/history/walking-skeleton-plan.md` applies. A file under `amorphic-systems/` that mentions tickets, refunds, prompts of this story or the tour is in the wrong place. Framework tests use neutral examples (`greeter`, the kitchen); a judged comparison is tested on greetings ("hello" and "hi" are close; "goodbye" is not).
 
 11 December 2026, with the user:
 
@@ -306,7 +306,7 @@ Each can wait until its slice.
 - A general eval platform. The eval set is a few hundred invented tickets; what matters is that evals are evidence the governor reads.
 - Agents that choose their own tools. Each step is one call with a fixed prompt; the pipeline's shape is the recipe's or the planner's.
 - Demands across many capabilities, with agents competing to fulfil them. That belongs to the extensibility end of the series.
-- Authenticated identity for approvers (future story 6 in `docs/walking-skeleton-plan.md`).
+- Authenticated identity for approvers (future story 6 in `docs/history/walking-skeleton-plan.md`).
 
 ## Progress
 
@@ -321,4 +321,4 @@ Each can wait until its slice.
 | 6 | Built 18 December 2026 (decisions 48 to 54): `Models`, `card-check`, `./agent-demo permit`, the cost of a ticket in `run`, `evals` and `candidates`. In the framework, `Permission` in `:planner` (tested in a kitchen) and the `permission` schema in `:catalogue`. From recorded answers the governor holds the smaller model for want of a signature, and the planner adds the two safeguards; once it is signed for, the evidence holds both steps (decision 54). The way on to publishing is tested with made-up answers. Left: `anonymise@1.1`, which finds a card number written with spaces |
 | 7 | The first half is done: `gpt-oss-20b` is published on `classify` (decision 63), beside the pair of decision 60, and was held on `extract` (decisions 61 and 65) until the clause was scored differently (decision 66): four slices are left to record. The second half is done too: the policy step as code, `policy@1.3`, published after a live trial (decision 64) |
 | 8 | Done: `read@1.1` does the work of `classify` and `extract` in one call, the planner found its recipe, and it is published after a live trial (decisions 67 to 69). `read@1.0` is held. The refund check works in the shorter recipe too (decision 70) |
-| 9 | Built 20 December 2026 (decision 70): `./agent-demo tour` (`agent-demo-env/scripts/tour.sh`), and `docs/agent-guide.md`, captured from a fresh clone. `./agent-demo candidates <version>` shows one version. The article, [judging-the-answer.md](articles/judging-the-answer.md), gained the last part of the story (one prompt in place of two), an ending (where customers stand, from the tour's own figures) and pictures for its second half (`images/judging/make.py`: `built`, `safeguards`, `ends`) on 20 December 2026 |
+| 9 | Built 20 December 2026 (decision 70): `./agent-demo tour` (`agent-demo-env/scripts/tour.sh`), and `docs/agent-guide.md`, captured from a fresh clone. `./agent-demo candidates <version>` shows one version. The article, [judging-the-answer.md](../articles/judging-the-answer.md), gained the last part of the story (one prompt in place of two), an ending (where customers stand, from the tour's own figures) and pictures for its second half (`images/judging/make.py`: `built`, `safeguards`, `ends`) on 20 December 2026 |

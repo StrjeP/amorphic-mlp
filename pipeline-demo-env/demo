@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# demo: drive the data pipeline demo (docs/data-pipeline-demo-plan.md).
+# demo: drive the data pipeline demo (docs/history/data-pipeline-demo-plan.md).
 # Run ./demo help for usage.
 set -euo pipefail
 
@@ -463,7 +463,7 @@ cmd_month() {
   cmd_decisions --short
 }
 
-# Act 2 (docs/pipeline-partners-plan.md): the shops' files say what was sold, and Stock adds up sales by book.
+# Act 2 (docs/history/pipeline-partners-plan.md): the shops' files say what was sold, and Stock adds up sales by book.
 # Days in words, for jq: a date, and a moment on it.
 DAYS='def day: .[0:10] | strptime("%Y-%m-%d") | mktime | strftime("%A %e %B") | gsub(" +"; " ");
   def moment: "\(day) \(.[11:16])"; '

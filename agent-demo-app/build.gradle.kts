@@ -3,7 +3,7 @@ plugins {
     id("io.spring.dependency-management")
 }
 
-// The agent demo's app (docs/agent-pipeline-demo-plan.md). Every step of the support pipeline runs in here as a local
+// The agent demo's app (docs/history/agent-pipeline-demo-plan.md). Every step of the support pipeline runs in here as a local
 // capability, answering from recordings: no model is ever called (decision 5).
 // It depends on the framework only, never on the other demos.
 version = "0.1.0"

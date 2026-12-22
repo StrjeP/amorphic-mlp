@@ -1,4 +1,4 @@
-# What a site that ranks popular books asks for (act 2, slice 5, docs/pipeline-partners-plan.md). Nothing here is
+# What a site that ranks popular books asks for (act 2, slice 5, docs/history/pipeline-partners-plan.md). Nothing here is
 # published, and nothing is sent, until a person agrees: `./demo popularity agree`.
 #
 # There is no new pipeline. The step adds up each night's sales by book, which are there already.

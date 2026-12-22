@@ -6,7 +6,7 @@
 
 A second act, with work done by people outside, is drafted in [pipeline-partners-plan.md](pipeline-partners-plan.md).
 
-A second demo in this repo, apart from the pricing tour. It builds on the same framework (`amorphic-systems/`) and has its own app, its own environment and its own storyboard. Read with `docs/planner-plan.md`, since most of the framework work here is the planner's next iterations.
+A second demo in this repo, apart from the pricing tour. It builds on the same framework (`amorphic-systems/`) and has its own app, its own environment and its own storyboard. Read with `docs/history/planner-plan.md`, since most of the framework work here is the planner's next iterations.
 
 ## Intention
 
@@ -148,7 +148,7 @@ In this demo, the teams' steps are the smallest units the planner sees; their in
 1. **Its own demo.** Not a fourth act of the pricing tour. It has its own app, environment, `demo` script, storyboard and guide.
 2. **Same repo, same framework.** It builds on `amorphic-systems/`, beside the pricing demo, and the pricing demo is not touched.
 3. **The planner is the focus.** Each act shows something the planner works out, with the governor and a human as before.
-4. **The framework knows nothing of the demo.** The dependency rule and the "where things belong" rule from `docs/walking-skeleton-plan.md` apply as they do to pricing. A file under `amorphic-systems/` that mentions orders, shops, teams of this story or the tour is in the wrong place. Framework tests keep using the kitchen (`planner/src/test/resources/problems/`): washing vegetables twice is the neutral example of a repeated check.
+4. **The framework knows nothing of the demo.** The dependency rule and the "where things belong" rule from `docs/history/walking-skeleton-plan.md` apply as they do to pricing. A file under `amorphic-systems/` that mentions orders, shops, teams of this story or the tour is in the wrong place. Framework tests keep using the kitchen (`planner/src/test/resources/problems/`): washing vegetables twice is the neutral example of a repeated check.
 
 Proposed then, confirmed 10 December 2026 with the story (orders to a daily sales report, four teams):
 
@@ -293,7 +293,7 @@ Question 1 of the first draft (where the data lives) is settled: by reference, i
 - Real data infrastructure (Spark, Airflow, a warehouse). The pipeline runs on a few thousand rows on one machine; what matters is the shape and the evidence.
 - Streaming. A night's run is a batch.
 - Attaching new demands to running work (DAG amortisation), and planning by value as well as cost.
-- Authenticated identity for approvers (see Future story 6 in `docs/walking-skeleton-plan.md`).
+- Authenticated identity for approvers (see Future story 6 in `docs/history/walking-skeleton-plan.md`).
 - Auto-approval (decision 15): an owner letting the system decide against a stated bar. The decision log already records who decided; the system would be one more "who". With it, a quorum (a share of owners, decision 26) for outcomes with many owners.
 - Opening the teams' steps into data functions (decision 20, "Towards data functions"): the planner sees each team's step whole in this demo.
 

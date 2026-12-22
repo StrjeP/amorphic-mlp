@@ -1,4 +1,4 @@
-# What each shop owes us every night, once they are asked (act 3, slice 0, docs/pipeline-network-plan.md):
+# What each shop owes us every night, once they are asked (act 3, slice 0, docs/history/pipeline-network-plan.md):
 # `./demo shops`. A night waits for all of them, and is held while one is missing.
 #
 # The deadline is counted from the start of the night's own day: a file not here by 06:00 the morning after is chased,

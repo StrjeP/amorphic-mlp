@@ -11,7 +11,7 @@ writes one page. Quotes are cut into periods, one for each decision that changed
 with who answered, what share of the requests each answered, and who decided. Account reports are cut where a recipe was
 put beside the published one or published, and each period is drawn as the steps of each recipe that ran, with the calls
 a report took. Under each box: what would stop if it went away then, quotes and account reports alike. Nothing to
-install, and the page needs no network (docs/topology-picture-plan.md).
+install, and the page needs no network (docs/history/topology-picture-plan.md).
 """
 import argparse
 import json

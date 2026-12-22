@@ -206,7 +206,7 @@ The governor plays the same part: it proposes from the evidence, a person approv
 
 `./agent-demo tour` tells the whole story from the start, in about ten minutes, and [the guide](../agent-guide.md) walks through it by hand.
 
-The plan is [docs/agent-pipeline-demo-plan.md](../agent-pipeline-demo-plan.md), and the wider argument is in [The Governor: Letting Evidence Reshape a System](the-governor.md).
+The plan is [docs/history/agent-pipeline-demo-plan.md](../history/agent-pipeline-demo-plan.md), and the wider argument is in [The Governor: Letting Evidence Reshape a System](the-governor.md).
 
 ## A note on LLM assistance
 
