@@ -76,7 +76,7 @@ class FallBackTest {
         assertThat(inventory.names()).filteredOn(h -> h.environment().equals("live")).singleElement()
                 .satisfies(h -> assertThat(h.recipe()).isEqualTo("pkg:outcome/daily-sales-report@1.1"));
         assertThat(inventory.recipes()).extracting(Deliveries.RecipeState::role)
-                .contains("serving, delivers to live", "on trial, delivers to shadow");
+                .contains("in use: makes the live report", "on trial: its report goes to shadow");
         assertThat(deliveries.view(null).trial().needed()).isEqualTo(7);
     }
 
@@ -94,7 +94,7 @@ class FallBackTest {
             assertThat(p.id()).isEqualTo("withdraw-1.2");
             assertThat(p.owners()).isEmpty();
             assertThat(p.evidence()).anyMatch(e -> e.contains("complete failed"));
-            assertThat(p.evidence()).anyMatch(e -> e.contains("rows differing"));
+            assertThat(p.evidence()).anyMatch(e -> e.contains("rows differ"));
         });
         assertThat(governance.approve("withdraw-1.2", "you").refused()).isNull();
 

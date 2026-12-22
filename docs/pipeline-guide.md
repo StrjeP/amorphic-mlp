@@ -34,28 +34,26 @@ For why it works this way, read [the article](articles/reshaping-the-pipeline.md
 
 ## Words you will see in the output
 
-The commands print more than the tour does, and use some words of their own. You don't need to learn these now: come
+The commands print more than the tour does, and a few words come up again and again. You don't need to learn these now: come
 back when you meet one.
 
 | Word | What it means here |
 |---|---|
 | **pass** | One reading of the whole night's orders |
-| **staged** | Kept as a copy. A team's **staging** is the place it keeps its copies |
+| **staging** | The place where a team keeps its copies of a night's orders |
 | **dedupe**, **deduplicated** | Taking out orders that were sent twice; having none left |
 | **join** | Adding each customer's region to their orders |
 | **contract** | What a step says it needs and what it guarantees |
 | **catalogue** | The list of every step and version there is, with their contracts |
-| **recipe** | The list of steps that makes the report. `daily-sales-report@1.1` is the teams' recipe, and `@1.2` is the shorter one |
-| **bundle** | Several steps done together, in one pass |
+| **recipe** | The list of steps that makes the report. `daily-sales-report 1.1` is the teams' recipe, and `1.2` is the shorter one |
+| **joined** | Several steps done together, in one pass |
+| **workshop** | Where a new version is kept until it has earned its place in the catalogue |
 | **live**, **shadow** | The report the board reads; the one that is only compared |
-| **expectation** | What a report must be, and by when. **Met** or not; **breached** means it was not met in time |
-| **facts** | What the checks found out about the data, which travel with it to the report |
+| **expectation** | What a report must be, and by when. It is **met** or **not met** |
 | **hash** | A short fingerprint of a file. Two files with the same hash are the same |
-| **happy path**, **unhappy path** | What happens when an expectation is met, and when it isn't |
 | **fallback** | The old recipe, kept ready in case it is needed |
-| **cycle** | A kind of night: ordinary (`daily`), Sunday (`weekly`), month end or quarter end |
 | **governor** | The part of the system that reads the evidence and proposes each change. A person approves it |
-| `pkg:...` | An address: the full name of one thing, such as one version of a recipe or one night's report |
+| `2026-12-04.1` | One report: the first one made for that night |
 
 ## Before you start
 
@@ -129,9 +127,9 @@ Starting the app on http://localhost:8200
 Up. Its log is ~/amorphic-mlp/pipeline-demo-env/.run/app.log.
 
 Night 2026-12-04: the daily sales report, by the pipeline the teams run today
-Recipe pkg:outcome/daily-sales-report@1.1, written by hand: each team's steps, the orders and the customers.
+Its recipe, daily-sales-report 1.1, was written by hand, from each team's own steps.
 
-  team        step                        passes  copies  rows read  staged
+  team        step                        passes  copies  rows read  copy kept in
   intake      intake                      1       1       2125       staging/intake/2026-12-04/orders.csv
   enrichment  enrichment-customers        0       -       400
   cleaning    cleaning-check              1       -       2125
@@ -151,21 +149,21 @@ The report, reports/daily-sales/2026-12-04/d541533ec4f7.csv:
   2026-12-04  South West  436     25903.06
   2026-12-04  Wales       364     22448.96
 
-What the report carries: what each step measured, on which data. Every fact travelled with the data.
+What was checked on the way, and what each check found. These results are kept with the report.
 
-  step                        condition     held  measured                                  on
-  intake                      complete      yes   rows checked 2125, rows rejected 0        staging/intake/2026-12-04/orders.csv
-  cleaning-check              complete      yes   rows checked 2125, rows rejected 0        staging/intake/2026-12-04/orders.csv
-  cleaning-dedupe             deduplicated  yes   duplicates removed 60, rows checked 2125  staging/cleaning/2026-12-04/orders.csv
-  enrichment-check            deduplicated  yes   rows checked 2065, rows rejected 0        staging/cleaning/2026-12-04/orders.csv
-  reporting-check-fields      complete      yes   rows checked 2065, rows rejected 0        staging/enrichment/2026-12-04/orders.csv
-  reporting-check-duplicates  deduplicated  yes   rows checked 2065, rows rejected 0        staging/enrichment/2026-12-04/orders.csv
-  reporting-sum               complete      yes   orders counted 2065, rows checked 2065    reports/daily-sales/2026-12-04/d541533ec4f7.csv
+  step                        the orders are  passed  found                                     in
+  intake                      complete        yes     rows checked 2125, rows rejected 0        staging/intake/2026-12-04/orders.csv
+  cleaning-check              complete        yes     rows checked 2125, rows rejected 0        staging/intake/2026-12-04/orders.csv
+  cleaning-dedupe             deduplicated    yes     duplicates removed 60, rows checked 2125  staging/cleaning/2026-12-04/orders.csv
+  enrichment-check            deduplicated    yes     rows checked 2065, rows rejected 0        staging/cleaning/2026-12-04/orders.csv
+  reporting-check-fields      complete        yes     rows checked 2065, rows rejected 0        staging/enrichment/2026-12-04/orders.csv
+  reporting-check-duplicates  deduplicated    yes     rows checked 2065, rows rejected 0        staging/enrichment/2026-12-04/orders.csv
+  reporting-sum               complete        yes     orders counted 2065, rows checked 2065    reports/daily-sales/2026-12-04/d541533ec4f7.csv
 
-Side by side: intake and enrichment-customers, since neither takes from the other.
+Side by side: intake and enrichment-customers, since neither needs the other.
 8 passes, 3 copies.
 
-Delivered to live as pkg:dataset/daily-sales-report?id=2026-12-04.1.
+This is the live report for the night, 2026-12-04.1.
 ```
 
 The first table has a line for each step: the team that owns it, how many times it read the whole night's orders
@@ -185,9 +183,9 @@ see which steps guarantee something new:
 ```
 
 ```text
-The pipeline the teams run today, read against its steps' contracts
-Recipe pkg:outcome/daily-sales-report@1.1. Each step says what it needs and what it guarantees: a check
-passes the orders through and guarantees something about them; a transform makes new data.
+The pipeline the teams run today, and what each step adds
+Each step says what it needs and what it guarantees; together that is its contract. A check only looks at
+the orders and guarantees something about them. A transform makes new data. This is daily-sales-report 1.1.
 
   team        step                        kind
   intake      intake                      transform
@@ -200,14 +198,14 @@ passes the orders through and guarantees something about them; a transform makes
   reporting   reporting-check-duplicates  check      adds nothing
   reporting   reporting-sum               transform
 
-  Cleaning's cleaning-check ensures nothing new: intake.orders is already complete, made so by Intake's
-    intake.
-  Enrichment's enrichment-check ensures nothing new: cleaning-dedupe.orders is already deduplicated, made
-    so by Cleaning's cleaning-dedupe.
-  Reporting's reporting-check-fields ensures nothing new: enrichment-join.orders is already complete,
-    made so by Intake's intake, and kept so by cleaning-dedupe and enrichment-join.
-  Reporting's reporting-check-duplicates ensures nothing new: enrichment-join.orders is already
-    deduplicated, made so by Cleaning's cleaning-dedupe, and kept so by enrichment-join.
+  Cleaning's cleaning-check adds nothing, since the orders from intake are already complete: Intake's
+    intake made them so.
+  Enrichment's enrichment-check adds nothing, since the orders from cleaning-dedupe are already
+    deduplicated: Cleaning's cleaning-dedupe made them so.
+  Reporting's reporting-check-fields adds nothing, since the orders from enrichment-join are already
+    complete: Intake's intake made them so, and cleaning-dedupe and enrichment-join kept them so.
+  Reporting's reporting-check-duplicates adds nothing, since the orders from enrichment-join are already
+    deduplicated: Cleaning's cleaning-dedupe made them so, and enrichment-join kept them so.
 
 4 of 9 steps add nothing: each checks what an earlier team already made true.
 ```
@@ -227,14 +225,15 @@ report: as few passes as it can, and then as few copies:
 ```
 
 ```text
-The planner's way to the report, from the contracts and the catalogue's costs
-Weighed in order: passes, then copies. Nobody wrote this plan; it is pkg:plan/daily-sales-report?hash=05698ed542ac9efa36a1845234b3a9db360b9727e2ea3c937fc70b0ca1472f8b.
+The planner's own way to make the report
+Nobody wrote it. The planner worked it out from what each step needs, what it guarantees and what it costs,
+looking for the fewest passes, then the fewest copies. A pass is one reading of the night's orders.
 
   The plan:
     team        step                         kind       passes  copies
     enrichment  enrichment-pick-customers    transform  0       0
     intake      intake-land-orders           transform  1       1
-    3 teams     one pass:                    bundle     1       0
+    3 teams     one pass:                    joined     1       0
     cleaning      cleaning-dedupe            transform  -       -
     enrichment    enrichment-join-customers  transform  -       -
     reporting     reporting-sum-by-region    transform  -       -
@@ -251,26 +250,24 @@ Weighed in order: passes, then copies. Nobody wrote this plan; it is pkg:plan/da
     reporting   reporting-check-duplicates  check      1       0
     reporting   reporting-sum               transform  1       0
 
-  The plan as a graph: each step and what it takes from. Steps on one line run side by side.
+  What each step takes from (<-). Steps on one line run side by side.
     enrichment-pick-customers <- the night    intake-land-orders <- the night
     cleaning-dedupe <- intake-land-orders
     enrichment-join-customers <- cleaning-dedupe + enrichment-pick-customers
     reporting-sum-by-region <- enrichment-join-customers
 
-  One pass: cleaning-dedupe, enrichment-join-customers and reporting-sum-by-region each work a row at a time,
-  one after another in the app, so the planner fuses them: the orders are read once and nothing is staged
-  between them. Nobody wrote the bundle; what it needs is what its parts need from outside it (customers, night
-  and orders), and it gives the report.
-  It is pkg:bundle/cleaning-dedupe-to-reporting-sum-by-region@1.0?hash=2cb30bee967ff6e59d416be41df0d104775ad8d8ce0db6dcf6e1d2564ddd70e9.
+  In one pass: cleaning-dedupe, enrichment-join-customers and reporting-sum-by-region each work on one order at
+  a time. So the planner joins them: the orders are read once for all 3, and no copies are kept in between.
+  Together they need the customers, night and orders, and give the report.
 
-The planner's plan: 2 passes and 1 copy, in 5 steps, three of them in one pass. The recipe the teams run: 8 passes and 3 copies, in 9 steps.
-A check only finds what's true of the data; the plan leaves them out, since each confirms what an earlier
-step already makes so, and none can stand in for a step that makes it so without evidence that it passes.
+The planner's plan: 2 passes and 1 copy, in 5 steps, three of them in one pass. The recipe the teams run: 8
+passes and 3 copies, in 9 steps.
+The plan leaves out the teams' checks: each only confirms what an earlier step has already made true.
 ```
 
 Two passes and one copy, instead of eight and three. The plan leaves out the checks that add nothing. It also joins
-three steps into one, the bundle: taking out repeats, adding regions and adding up each deal with one order at a time,
-so each order can be read once and go straight through all three. The bundle crosses the lines between three teams, so
+three steps into one: taking out repeats, adding regions and adding up each deal with one order at a time,
+so each order can be read once and go straight through all three. The joined step crosses the lines between three teams, so
 no team could have drawn it alone.
 
 ## 4. Side by side
@@ -282,14 +279,14 @@ A plan is only a plan until it has run. Put it on trial, where it runs every nig
 ```
 
 ```text
-On trial: pkg:outcome/daily-sales-report@1.2, the planner's recipe
-The planner added it to the workshop (pkg:catalogue/pipeline-workshop), private to the planner.
-Widened to shadow by hand: from now on it runs beside the published recipe every night, on the same input, and
-delivers its report to the shadow name of pkg:location/sales-report. Live is untouched.
+On trial: daily-sales-report 1.2, the planner's recipe
+The planner has put it in the workshop, where new recipes are kept until they earn their place.
+It now runs in shadow: every night, beside the recipe in use and on the same orders. Its report is kept and
+compared. The board still gets the usual one.
 
-Its expectation: the published one's (complete and deduplicated, chase at 06:00, give up at 07:00), plus a
-report matching live's 7 nights in a row. Met, it counts towards promotion; breached, the owners are told and
-it stops counting (hold).
+What is expected of it, every night: a report that is complete, with nothing counted twice, by 07:00 (its
+owners are told at 06:00 if it isn't there), and exactly the same as the live one. After 7 nights in a row
+like that, it can be proposed for use. A night that misses is reported to its owners, and doesn't count.
 ```
 
 Now run the nights up to 2026-12-12. Each night both pipelines run on the same orders. The board gets the report from
@@ -300,22 +297,15 @@ the teams' pipeline, `live`. The planner's report is kept in `shadow`, and nobod
 ```
 
 ```text
-Night 2026-12-05: live 2026-12-05.1 by daily-sales-report@1.1, shadow 2026-12-05.2 by daily-sales-report@1.2:
-  the same report.
-Night 2026-12-06: live 2026-12-06.1 by daily-sales-report@1.1, shadow 2026-12-06.2 by daily-sales-report@1.2:
-  the same report.
-Night 2026-12-07: live 2026-12-07.1 by daily-sales-report@1.1, shadow 2026-12-07.2 by daily-sales-report@1.2:
-  the same report.
-Night 2026-12-08: live 2026-12-08.1 by daily-sales-report@1.1, shadow 2026-12-08.2 by daily-sales-report@1.2:
-  the same report.
-Night 2026-12-09: live 2026-12-09.1 by daily-sales-report@1.1, shadow 2026-12-09.2 by daily-sales-report@1.2:
-  the same report.
-Night 2026-12-10: live 2026-12-10.1 by daily-sales-report@1.1, shadow 2026-12-10.2 by daily-sales-report@1.2:
-  the same report.
-Night 2026-12-11: stopped, nothing delivered. step 'intake': 3 row(s) of norwich.csv fail the field check;
-  the first, row 82: a field is missing
-Night 2026-12-12: live 2026-12-12.1 by daily-sales-report@1.1, shadow 2026-12-12.2 by daily-sales-report@1.2:
-  the same report.
+Night 2026-12-05: version 1.1 made the live report, and 1.2 made one in shadow: exactly the same.
+Night 2026-12-06: version 1.1 made the live report, and 1.2 made one in shadow: exactly the same.
+Night 2026-12-07: version 1.1 made the live report, and 1.2 made one in shadow: exactly the same.
+Night 2026-12-08: version 1.1 made the live report, and 1.2 made one in shadow: exactly the same.
+Night 2026-12-09: version 1.1 made the live report, and 1.2 made one in shadow: exactly the same.
+Night 2026-12-10: version 1.1 made the live report, and 1.2 made one in shadow: exactly the same.
+Night 2026-12-11: stopped, and no report was made. step 'intake': 3 row(s) of norwich.csv fail the field
+  check; the first, row 82: a field is missing
+Night 2026-12-12: version 1.1 made the live report, and 1.2 made one in shadow: exactly the same.
 ```
 
 On 2026-12-11 a till left the amount off a few orders. (This was planted.) Intake's check stopped both pipelines, so
@@ -327,63 +317,63 @@ see whether each report met its expectation:
 ```
 
 ```text
-Deliveries to pkg:location/sales-report, as they stand at 2026-12-22 18:38
+Each night's report, as things stood at 2026-12-22 20:56
 
-  night       live          landed  verdict  shadow        landed  verdict  report    facts match
-  2026-12-04  2026-12-04.1  02:00   met      -             -       -        -         -
-  2026-12-05  2026-12-05.1  02:00   met      2026-12-05.2  02:00   met      the same  yes
-  2026-12-06  2026-12-06.1  02:00   met      2026-12-06.2  02:00   met      the same  yes
-  2026-12-07  2026-12-07.1  02:00   met      2026-12-07.2  02:00   met      the same  yes
-  2026-12-08  2026-12-08.1  02:00   met      2026-12-08.2  02:00   met      the same  yes
-  2026-12-09  2026-12-09.1  02:00   met      2026-12-09.2  02:00   met      the same  yes
-  2026-12-10  2026-12-10.1  02:00   met      2026-12-10.2  02:00   met      the same  yes
-  2026-12-12  2026-12-12.1  02:00   met      2026-12-12.2  02:00   met      the same  yes
+  night       live          came   expected  shadow        came   expected  compared  same checks
+  2026-12-04  2026-12-04.1  02:00  met       -             -      -         -         -
+  2026-12-05  2026-12-05.1  02:00  met       2026-12-05.2  02:00  met       the same  yes
+  2026-12-06  2026-12-06.1  02:00  met       2026-12-06.2  02:00  met       the same  yes
+  2026-12-07  2026-12-07.1  02:00  met       2026-12-07.2  02:00  met       the same  yes
+  2026-12-08  2026-12-08.1  02:00  met       2026-12-08.2  02:00  met       the same  yes
+  2026-12-09  2026-12-09.1  02:00  met       2026-12-09.2  02:00  met       the same  yes
+  2026-12-10  2026-12-10.1  02:00  met       2026-12-10.2  02:00  met       the same  yes
+  2026-12-12  2026-12-12.1  02:00  met       2026-12-12.2  02:00  met       the same  yes
 
-The recipe on trial, daily-sales-report@1.2, met its expectation 7 nights in a row, of 7 needed: its happy
-path is promote, to propose publishing it.
-The live name shows pkg:dataset/daily-sales-report?id=2026-12-12.1 (night 2026-12-12).
-The shadow name shows pkg:dataset/daily-sales-report?id=2026-12-12.2 (night 2026-12-12).
+The recipe on trial, daily-sales-report 1.2, has met its expectation 7 nights in a row, of 7 needed, so it is
+proposed for use: see ./demo propose.
+The latest live report is 2026-12-12.1, for the night of 2026-12-12.
+The latest shadow report is 2026-12-12.2, for the night of 2026-12-12.
 ```
 
-The two columns to look at are `verdict`, which says whether the report was right and on time, and `report`, which says
+The two columns to look at are `expected`, which says whether a report was right and on time, and `compared`, which says
 whether the two were the same. Seven nights in a row, they were.
 
 ## 5. Every team agrees
 
-That is enough for the governor to propose that the new pipeline takes over, which is called publishing it:
+That is enough for the governor to propose that the new pipeline takes over, which the demo calls publishing it:
 
 ```bash
 ./demo propose
 ```
 
 ```text
-Proposal publish-1.2: publish daily-sales-report@1.2
-Its happy path: promote. It replaces the steps of every team below, so each team approves; then it waits for
-one more night that meets its expectation. Publishing makes the live name show the report it already
-delivered.
+Proposal publish-1.2: put daily-sales-report 1.2 into use
+It has met its expectation, so it can take over. It replaces the steps of every team below, so each of them
+approves. Then it waits for one more night that meets its expectation. The report it made that night becomes
+the live one: nothing is made again.
 
 Evidence:
   - met its expectation 7 nights in a row, 2026-12-05 to 2026-12-12, of 7 needed
-  - each night the same report as live's, by hash, and the quality facts matching
-  - on 2026-12-12 it delivered pkg:dataset/daily-sales-report?id=2026-12-12.2, hash 6a5e3a726963, carrying
-complete held (2 facts), deduplicated held (1 fact)
+  - each night it made exactly the same report as the live one, and passed the same checks
+  - its latest report is 2026-12-12.2 (hash 6a5e3a726963): complete (2 checks passed), deduplicated (1 check
+passed)
 
-Owners:
-  - intake, for intake: to approve
-  - cleaning, for cleaning-check, cleaning-dedupe: to approve
-  - enrichment, for enrichment-customers, enrichment-check, enrichment-join: to approve
-  - reporting, for reporting-check-fields, reporting-check-duplicates, reporting-sum: to approve
+Who has to approve:
+  - intake (owns intake): not yet
+  - cleaning (owns cleaning-check and cleaning-dedupe): not yet
+  - enrichment (owns enrichment-customers, enrichment-check and enrichment-join): not yet
+  - reporting (owns reporting-check-fields, reporting-check-duplicates and reporting-sum): not yet
 
 Waiting for intake, cleaning, enrichment and reporting to approve.
 
-When it is made, it changes the catalogue:
-  - pkg:catalogue/pipeline: daily-sales-report@1.2, about and expectation and plan and recipe and visibility:
-Published: met its expectation in shadow, approved by every owner, and the night after too.
-  - pkg:catalogue/pipeline: daily-sales-report@1.1, visibility: Kept in shadow as the fallback for 1.2.
+Once approved, it changes the catalogue:
+  - daily-sales-report 1.2: In use for everyone: it met its expectation in shadow, and again on the night
+after every owner approved.
+  - daily-sales-report 1.1: Kept in shadow as the fallback for 1.2.
 
-and moves the names, rebuilding nothing:
-  - live shows 2026-12-12.2 (was 2026-12-12.1)
-  - shadow shows 2026-12-12.1 (was 2026-12-12.2)
+And the live and shadow reports change places. As things stand:
+  - the live report becomes 2026-12-12.2 (it was 2026-12-12.1)
+  - the shadow report becomes 2026-12-12.1 (it was 2026-12-12.2)
 
 Approve with: ./demo approve publish-1.2 (as each owner in turn), or --as <owner>
 ```
@@ -399,22 +389,20 @@ approves as each in turn, or as one team with `--as`:
 ```text
 Approving publish-1.2
 
-2026-12-22 18:38:31 intake: approval publish-1.2. Approved as intake, the owner of intake. Still to approve:
-cleaning, enrichment and reporting.
-  Evidence: met its expectation 7 nights in a row, 2026-12-05 to 2026-12-12, of 7 needed; each night the same
-report as live's, by hash, and the quality facts matching; on 2026-12-12 it delivered
-pkg:dataset/daily-sales-report?id=2026-12-12.2, hash 6a5e3a726963, carrying complete held (2 facts),
-deduplicated held (1 fact).
+2026-12-22 20:56:27 intake approved publish-1.2. It owns intake. Still to approve: cleaning, enrichment and
+reporting.
+  Evidence: met its expectation 7 nights in a row, 2026-12-05 to 2026-12-12, of 7 needed; each night it made
+exactly the same report as the live one, and passed the same checks; its latest report is 2026-12-12.2 (hash
+6a5e3a726963): complete (2 checks passed), deduplicated (1 check passed).
 
 ...
 
-2026-12-22 18:38:31 reporting: approval publish-1.2. Approved as reporting, the owner of
-reporting-check-fields, reporting-check-duplicates and reporting-sum. Every owner has approved: it publishes
-after the next night's run, if that run meets its expectation (decision 26).
-  Evidence: met its expectation 7 nights in a row, 2026-12-05 to 2026-12-12, of 7 needed; each night the same
-report as live's, by hash, and the quality facts matching; on 2026-12-12 it delivered
-pkg:dataset/daily-sales-report?id=2026-12-12.2, hash 6a5e3a726963, carrying complete held (2 facts),
-deduplicated held (1 fact).
+2026-12-22 20:56:27 reporting approved publish-1.2. It owns reporting-check-fields,
+reporting-check-duplicates and reporting-sum. Every owner has approved, so it takes over after the next
+night's run, if that run meets its expectation.
+  Evidence: met its expectation 7 nights in a row, 2026-12-05 to 2026-12-12, of 7 needed; each night it made
+exactly the same report as the live one, and passed the same checks; its latest report is 2026-12-12.2 (hash
+6a5e3a726963): complete (2 checks passed), deduplicated (1 check passed).
 ```
 
 Each approval is recorded with the evidence that team was shown. All four have approved, but one more night still has
@@ -425,10 +413,10 @@ to go well. Make that night go wrong. The new pipeline starts at 07:15, and its 
 ```
 
 ```text
-Night 2026-12-13: live 2026-12-13.1 by daily-sales-report@1.1, shadow 2026-12-13.2 by daily-sales-report@1.2,
-  its run started late, at 07:15: the same report.
-  2026-12-22 18:38:31 governor: wait-stopped publish-1.2. 2026-12-13's run didn't meet its expectation, so the
-  wait stops. The approvals stay, marked as given on earlier evidence: each owner approves again.
+Night 2026-12-13: version 1.1 made the live report, and 1.2 made one in shadow, starting late, at 07:15:
+  exactly the same.
+  2026-12-22 20:56:28 the governor didn't go ahead with publish-1.2. 2026-12-13's run didn't meet its
+  expectation. The approvals were given before that, so each owner is asked again.
     Evidence: 2026-12-13: arrived at 07:15, after 07:00.
 ```
 
@@ -445,23 +433,22 @@ asked again. Approve, and run the next night:
 ```
 
 ```text
-Night 2026-12-14: live 2026-12-14.1 by daily-sales-report@1.1, shadow 2026-12-14.2 by daily-sales-report@1.2:
-  the same report.
-  2026-12-22 18:38:32 governor: publish daily-sales-report@1.2. Approved by all four owners, and 2026-12-14's
-  run met its expectation, ending the wait.
+Night 2026-12-14: version 1.1 made the live report, and 1.2 made one in shadow: exactly the same.
+  2026-12-22 20:56:29 the governor put daily-sales-report 1.2 into use. Approved by all four owners, and
+  2026-12-14's run met its expectation.
     Evidence: approved by intake, cleaning, enrichment and reporting on the evidence up to 2026-12-13; on
-  2026-12-14, the night after the last approval, it delivered pkg:dataset/daily-sales-report?id=2026-12-14.2:
-  the same report as live's, the quality facts matching.
-    Changed: pkg:catalogue/pipeline change 58: pkg:outcome/daily-sales-report@1.2, about and recipe and plan
-  and visibility and expectation
-    Changed: pkg:catalogue/pipeline change 59: pkg:outcome/daily-sales-report@1.1, visibility
-    Moved: live now shows 2026-12-14.2 (was 2026-12-14.1)
-    Moved: shadow now shows 2026-12-14.1 (was 2026-12-14.2)
-    Rebuilt: nothing: the names show reports already made.
+  2026-12-14, the night after the last approval, it made 2026-12-14.2: exactly the same report as the live one;
+  it passed the same checks.
+    Changed: daily-sales-report 1.2: its description, its recipe, its plan, who may see it and what is expected
+  of it (change 58 in the catalogue)
+    Changed: daily-sales-report 1.1: who may see it (change 59 in the catalogue)
+    The live report is now 2026-12-14.2 (it was 2026-12-14.1)
+    The shadow report is now 2026-12-14.1 (it was 2026-12-14.2)
+    Nothing was made again: these reports already existed.
 ```
 
-The new pipeline now makes the board's report. Look at the last three lines. `live` is a name that points to a report,
-and now it points to the one the new pipeline had already made and the governor had already compared. Nothing was made
+The new pipeline now makes the board's report. Look at the last three lines. The live report for that
+night is now the one the new pipeline had already made and the governor had already compared. Nothing was made
 again, so the board got exactly what was shown to be right.
 
 ## 6. The old pipeline, just in case
@@ -478,21 +465,13 @@ the year's last full week:
 ```
 
 ```text
-Night 2026-12-15: live 2026-12-15.1 by daily-sales-report@1.2, shadow 2026-12-15.2 by daily-sales-report@1.1:
-  the same report.
-Night 2026-12-16: live 2026-12-16.1 by daily-sales-report@1.2, shadow 2026-12-16.2 by daily-sales-report@1.1:
-  the same report.
-Night 2026-12-17: live 2026-12-17.1 by daily-sales-report@1.2, shadow 2026-12-17.2 by daily-sales-report@1.1:
-  the same report.
-Night 2026-12-18: live 2026-12-18.1 by daily-sales-report@1.2, shadow 2026-12-18.2 by daily-sales-report@1.1:
-  the same report.
+Night 2026-12-15: version 1.2 made the live report, and 1.1 made one in shadow: exactly the same.
+Night 2026-12-16: version 1.2 made the live report, and 1.1 made one in shadow: exactly the same.
+Night 2026-12-17: version 1.2 made the live report, and 1.1 made one in shadow: exactly the same.
 ...
-Night 2026-12-25: live 2026-12-25.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't
-  held on this night.
-Night 2026-12-26: live 2026-12-26.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't
-  held on this night.
-Night 2026-12-27: live 2026-12-27.1 by daily-sales-report@1.2, shadow 2026-12-27.2 by daily-sales-report@1.1:
-  the same report.
+Night 2026-12-25: version 1.2 made the live report. The fallback, 1.1, wasn't needed.
+Night 2026-12-26: version 1.2 made the live report. The fallback, 1.1, wasn't needed.
+Night 2026-12-27: version 1.2 made the live report, and 1.1 made one in shadow: exactly the same.
 ```
 
 On a night when the fallback isn't needed, it doesn't run at all. See where things stand:
@@ -502,35 +481,36 @@ On a night when the fallback isn't needed, it doesn't run at all. See where thin
 ```
 
 ```text
-What pkg:location/sales-report holds
+The sales report: what the board sees, and what is kept beside it
 
-  name    shows         hash          made by                 landed  night            quality
-  live    2026-12-27.1  cf2c69c86d5c  daily-sales-report@1.2  02:00   2026-12-27, met  complete held (2 facts), deduplicated held (1 fact)
-  shadow  2026-12-27.2  cf2c69c86d5c  daily-sales-report@1.1  02:00   2026-12-27, met  complete held (4 facts), deduplicated held (3 facts)
+  which   report        hash          made by                 came   expected  checks
+  live    2026-12-27.1  cf2c69c86d5c  daily-sales-report 1.2  02:00  met       complete (2 checks passed), deduplicated (1 check passed)
+  shadow  2026-12-27.2  cf2c69c86d5c  daily-sales-report 1.1  02:00  met       complete (4 checks passed), deduplicated (3 checks passed)
 
 The recipes for the report:
 
-  daily-sales-report@1.0  pkg:catalogue/pipeline  everyone
-  daily-sales-report@1.1  pkg:catalogue/pipeline  the fallback, delivers to shadow
-  daily-sales-report@1.2  pkg:catalogue/pipeline  serving, delivers to live
+  daily-sales-report 1.0  in the catalogue  an older version, not run
+  daily-sales-report 1.1  in the catalogue  the fallback: its report goes to shadow
+  daily-sales-report 1.2  in the catalogue  in use: makes the live report
 
-The fallback, daily-sales-report@1.1, held per cycle since 2026-12-14:
+The fallback, daily-sales-report 1.1, is kept until each kind of night has gone well without it.
+Counted since 2026-12-14:
 
-  cycle        runs  clean in a row  needed  ceiling  held
-  daily        13    13              7       30       let go on 2026-12-21
-  weekly       2     2               2       8        let go on 2026-12-27
-  month-end    0     0               1       4        yes
-  quarter-end  0     0               1       2        yes
+  kind of night  so far  good in a row  needed  at most  still kept for
+  any night      13      13             7       30       no, since 2026-12-21
+  Sunday         2       2              2       8        no, since 2026-12-27
+  month end      0       0              1       4        yes
+  quarter end    0       0              1       2        yes
 
-The teams' staging:
+The copies the teams keep of a night's orders (staging):
 
-  staging-intake      intake      staged by 1.1's intake, 1.2's intake-land-orders
-  staging-cleaning    cleaning    staged by 1.1's cleaning-dedupe
-  staging-enrichment  enrichment  staged by 1.1's enrichment-join
+  staging-intake      intake      written by 1.1's intake, 1.2's intake-land-orders
+  staging-cleaning    cleaning    written by 1.1's cleaning-dedupe
+  staging-enrichment  enrichment  written by 1.1's enrichment-join
 ```
 
-The middle table is the one to read. Ordinary nights and Sundays have gone well often enough, so the fallback has been
-let go for those. A month end and a quarter end haven't come yet, so it is still held for them.
+The table by kind of night is the one to read. Ordinary nights and Sundays have gone well often enough, so the fallback
+is no longer kept for those. A month end and a quarter end haven't come yet, so it is still kept for them.
 
 ## 7. Switched off
 
@@ -541,14 +521,10 @@ Run to the end of the month, which is also the end of the quarter, and see what 
 ```
 
 ```text
-Night 2026-12-28: live 2026-12-28.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't
-  held on this night.
-Night 2026-12-29: live 2026-12-29.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't
-  held on this night.
-Night 2026-12-30: live 2026-12-30.1 by daily-sales-report@1.2; the fallback, daily-sales-report@1.1, isn't
-  held on this night.
-Night 2026-12-31: live 2026-12-31.1 by daily-sales-report@1.2, shadow 2026-12-31.2 by daily-sales-report@1.1:
-  the same report.
+Night 2026-12-28: version 1.2 made the live report. The fallback, 1.1, wasn't needed.
+Night 2026-12-29: version 1.2 made the live report. The fallback, 1.1, wasn't needed.
+Night 2026-12-30: version 1.2 made the live report. The fallback, 1.1, wasn't needed.
+Night 2026-12-31: version 1.2 made the live report, and 1.1 made one in shadow: exactly the same.
 ```
 
 ```bash
@@ -556,28 +532,28 @@ Night 2026-12-31: live 2026-12-31.1 by daily-sales-report@1.2, shadow 2026-12-31
 ```
 
 ```text
-Proposal retire-1.1: retire daily-sales-report@1.1
-Its fallback period has ended: every cycle the report has was proved without it, so it stops running beside
-1.2. Its reports stay in the delivery log.
+Proposal retire-1.1: retire daily-sales-report 1.1
+It was kept to fall back to. Every kind of night has now gone well without it, so it can stop running beside
+1.2. The reports it made are kept.
 
 Evidence:
-  - 1.2 has served since 2026-12-14
-  - daily: let go on 2026-12-21, after 7 clean nights in a row
-  - weekly: let go on 2026-12-27, after 2 clean week ends in a row
-  - month-end: let go on 2026-12-31, after a clean month end
-  - quarter-end: let go on 2026-12-31, after a clean quarter end
+  - 1.2 has made the live report since 2026-12-14
+  - any night: not needed since 2026-12-21, after 7 good nights in a row
+  - Sunday: not needed since 2026-12-27, after 2 good Sundays in a row
+  - month end: not needed since 2026-12-31, after a good month end
+  - quarter end: not needed since 2026-12-31, after a good quarter end
 
-Owners:
-  - intake, for intake: to approve
-  - cleaning, for cleaning-check, cleaning-dedupe: to approve
-  - enrichment, for enrichment-customers, enrichment-check, enrichment-join: to approve
-  - reporting, for reporting-check-fields, reporting-check-duplicates, reporting-sum: to approve
+Who has to approve:
+  - intake (owns intake): not yet
+  - cleaning (owns cleaning-check and cleaning-dedupe): not yet
+  - enrichment (owns enrichment-customers, enrichment-check and enrichment-join): not yet
+  - reporting (owns reporting-check-fields, reporting-check-duplicates and reporting-sum): not yet
 
 Waiting for intake, cleaning, enrichment and reporting to approve.
 
-When it is made, it changes the catalogue:
-  - pkg:catalogue/pipeline: daily-sales-report@1.1, lifecycle: Retired: its fallback period ended on
-2026-12-31, every cycle proved without it.
+Once approved, it changes the catalogue:
+  - daily-sales-report 1.1: Retired: nothing has needed it since 2026-12-31, when the last kind of night went
+well without it.
 
 Approve with: ./demo approve retire-1.1 (as each owner in turn), or --as <owner>
 ```
@@ -594,13 +570,13 @@ Approving retire-1.1
 
 ...
 
-2026-12-22 18:38:36 governor: retire daily-sales-report@1.1. Its fallback period has ended: every cycle the
-report has was proved without it, so it stops running beside 1.2. Its reports stay in the delivery log.
-  Evidence: 1.2 has served since 2026-12-14; daily: let go on 2026-12-21, after 7 clean nights in a row;
-weekly: let go on 2026-12-27, after 2 clean week ends in a row; month-end: let go on 2026-12-31, after a
-clean month end; quarter-end: let go on 2026-12-31, after a clean quarter end.
-  Changed: pkg:catalogue/pipeline change 60: pkg:outcome/daily-sales-report@1.1, lifecycle
-  Rebuilt: nothing.
+2026-12-22 20:56:35 the governor retired daily-sales-report 1.1. It was kept to fall back to. Every kind of
+night has now gone well without it, so it can stop running beside 1.2. The reports it made are kept.
+  Evidence: 1.2 has made the live report since 2026-12-14; any night: not needed since 2026-12-21, after 7
+good nights in a row; Sunday: not needed since 2026-12-27, after 2 good Sundays in a row; month end: not
+needed since 2026-12-31, after a good month end; quarter end: not needed since 2026-12-31, after a good
+quarter end.
+  Changed: daily-sales-report 1.1: whether it may be used (change 60 in the catalogue)
 ```
 
 Two teams' copies aren't used by anything that still runs. Each team is asked whether its own can go:
@@ -612,17 +588,15 @@ Two teams' copies aren't used by anything that still runs. Each team is asked wh
 ```text
 Approving retire-staging-cleaning
 
-2026-12-22 18:38:36 cleaning: approval retire-staging-cleaning. Approved as cleaning, the owner of
-staging-cleaning.
-  Evidence: no recipe still running (1.2) stages there: what cleaning did there runs inside a pass now,
-staging nothing.
+2026-12-22 20:56:35 cleaning approved retire-staging-cleaning. It owns staging-cleaning.
+  Evidence: no recipe still running (1.2) keeps a copy there: what cleaning did is now part of a joined step,
+which keeps none.
 
-2026-12-22 18:38:36 governor: retire staging-cleaning. Nothing still running writes or reads the staging
-copies cleaning made, so the location is retired.
-  Evidence: no recipe still running (1.2) stages there: what cleaning did there runs inside a pass now,
-staging nothing.
-  Changed: pkg:catalogue/pipeline change 61: pkg:location/staging-cleaning, lifecycle
-  Rebuilt: nothing.
+2026-12-22 20:56:35 the governor retired staging-cleaning. Nothing still running writes or reads the copies
+cleaning kept there, so it can be retired.
+  Evidence: no recipe still running (1.2) keeps a copy there: what cleaning did is now part of a joined step,
+which keeps none.
+  Changed: staging-cleaning: whether it may be used (change 61 in the catalogue)
 ```
 
 ```bash
@@ -630,7 +604,7 @@ staging nothing.
 ```
 
 Intake's copy stays, because the new pipeline reads from it. The teams still own their work. It is done inside the
-bundle now, and must still keep to their contracts.
+joined step now, and must still keep to their contracts.
 
 ## 8. A change that is meant to differ
 
@@ -641,10 +615,10 @@ In January the tills start sending refunds in the same files as sales. Run a wee
 ```
 
 ```text
-Night 2027-01-04: live 2027-01-04.1 by daily-sales-report@1.2.
-Night 2027-01-05: live 2027-01-05.1 by daily-sales-report@1.2.
+Night 2027-01-04: version 1.2 made the live report.
+Night 2027-01-05: version 1.2 made the live report.
 ...
-Night 2027-01-10: live 2027-01-10.1 by daily-sales-report@1.2.
+Night 2027-01-10: version 1.2 made the live report.
 ```
 
 Every check passes, because a refund looks like any other order. Then Reporting finds that a refund is being counted as
@@ -658,19 +632,19 @@ question. Instead, the fix says what will differ, and why:
 ```text
 Reporting's refund fix
 Since the tills began sending refunds in the same files, the sum has counted each one as a sale. Reporting
-fixes it:
+fixes it with:
 
-  - reporting-sum-by-region@1.1, the sum subtracting refunds:
-    published with 1.0's contract (change 63);
-  - daily-sales-report@1.3, the recipe serving with its sum asking for the fix exactly:
-    added to the workshop, on trial in shadow (change 4).
+  - reporting-sum-by-region 1.1, a new version of the sum, which subtracts refunds (change 63 in the
+catalogue)
+  - daily-sales-report 1.3, the recipe in use with that sum in it, on trial in shadow (change 4 in the
+workshop)
 
-It says where it differs: Refunds are subtracted from sales, not counted as sales. Columns: sales. Rule:
-refund = true.
+This version is meant to give different figures, so it says where: Refunds are subtracted from sales, not
+counted as sales. Columns: sales. Rule: refund = true.
 
-Each night the governor compares its report with live's. Where they differ, each row is expected if the rule
-accounts for the change, shown for a person to sign off if it doesn't, and unexplained if it differs anywhere
-the fix doesn't say it does: an unexplained row is the unhappy path.
+Each night its report is compared with the live one. A figure that changed is fine if the rule explains all
+of the change. If the rule explains only part of it, a person has to sign it off. If anything else changed,
+the night doesn't meet its expectation.
 ```
 
 Run three nights with the fix on trial:
@@ -680,13 +654,12 @@ Run three nights with the fix on trial:
 ```
 
 ```text
-Night 2027-01-11: live 2027-01-11.1 by daily-sales-report@1.2, shadow 2027-01-11.2 by daily-sales-report@1.3;
-  the report differs as declared: 5 rows expected (refund = true accounts for them).
-Night 2027-01-12: live 2027-01-12.1 by daily-sales-report@1.2, shadow 2027-01-12.2 by daily-sales-report@1.3;
-  the report differs: 4 rows expected (refund = true accounts for them), 1 row the rule doesn't account for: to
-  sign off.
-Night 2027-01-13: live 2027-01-13.1 by daily-sales-report@1.2, shadow 2027-01-13.2 by daily-sales-report@1.3;
-  the report differs as declared: 5 rows expected (refund = true accounts for them).
+Night 2027-01-11: version 1.2 made the live report, and 1.3 made one in shadow. It differs only where it
+  should: 5 rows explained by refund = true.
+Night 2027-01-12: version 1.2 made the live report, and 1.3 made one in shadow. It differs: 4 rows explained
+  by refund = true, 1 row the rule doesn't explain, for a person to sign off.
+Night 2027-01-13: version 1.2 made the live report, and 1.3 made one in shadow. It differs only where it
+  should: 5 rows explained by refund = true.
 ```
 
 ```bash
@@ -694,22 +667,24 @@ Night 2027-01-13: live 2027-01-13.1 by daily-sales-report@1.2, shadow 2027-01-13
 ```
 
 ```text
-...
-  2027-01-11  2027-01-11.1  02:00   met      2027-01-11.2  02:00   met       as declared  yes
-  2027-01-12  2027-01-12.1  02:00   met      2027-01-12.2  02:00   held      to sign off  yes
-  2027-01-13  2027-01-13.1  02:00   met      2027-01-13.2  02:00   met       as declared  yes
+  night       live          came   expected  shadow        came   expected      compared     same checks
+  ...
+  2027-01-11  2027-01-11.1  02:00  met       2027-01-11.2  02:00  met           as intended  yes
+  2027-01-12  2027-01-12.1  02:00  met       2027-01-12.2  02:00  for a person  to sign off  yes
+  2027-01-13  2027-01-13.1  02:00  met       2027-01-13.2  02:00  met           as intended  yes
 
-2026-12-13, shadow: breached, arrived at 07:15, after 07:00. Unhappy path: tell-owners, hold.
+2026-12-13, shadow: didn't meet its expectation: arrived at 07:15, after 07:00. So its owners are told and
+the night doesn't count.
 
-2027-01-12, shadow: held, differs: 4 rows expected (refund = true accounts for them), 1 row the rule doesn't
-account for: to sign off.
+2027-01-12, shadow: held for a person. It differs: 4 rows explained by refund = true, 1 row the rule doesn't
+explain, for a person to sign off.
 
-The recipe on trial, daily-sales-report@1.3, met its expectation 1 night in a row, of 3 needed.
-The live name shows pkg:dataset/daily-sales-report?id=2027-01-13.1 (night 2027-01-13).
-The shadow name shows pkg:dataset/daily-sales-report?id=2027-01-13.2 (night 2027-01-13).
+The recipe on trial, daily-sales-report 1.3, has met its expectation 1 night in a row, of 3 needed.
+The latest live report is 2027-01-13.1, for the night of 2027-01-13.
+The latest shadow report is 2027-01-13.2, for the night of 2027-01-13.
 ```
 
-Two nights differ `as declared`, which means only where the fix said they would. The third is held. On 2027-01-12 one
+Two nights differ `as intended`, which means only where the fix said they would. The third is held for a person. On 2027-01-12 one
 shop's old till wrote `yes` for a refund, where the others write `true`. (This was planted too.) The fix takes the
 refund off, as it should, but the rule `refund = true` doesn't cover it, so a person has to look:
 
@@ -718,22 +693,22 @@ refund off, as it should, but the rule `refund = true` doesn't cover it, so a pe
 ```
 
 ```text
-Proposal sign-off-1.3-2027-01-12: sign-off daily-sales-report@1.3
-Rows 1.3 says may differ, where its rule doesn't account for the difference. The location's owner checks the
-figures; signed off, the rows are kept with the version, which is then validated by hand, and they join the
-regression cases.
+Proposal sign-off-1.3-2027-01-12: sign off figures changed by daily-sales-report 1.3
+Version 1.3 was meant to change these figures, but its rule doesn't explain all of the change. The team that
+owns the report checks them by hand. Once signed off, they are kept as test cases: a later version must give
+the same figures.
 
 Evidence:
   - 2027-01-12, Scotland: sales was 24951.82, 1.3 makes it 23205.30; refund = true accounts for -1433.92,
 leaving -312.60
 
-Owners:
-  - reporting, for 2027-01-12's rows: to approve
+Who has to approve:
+  - reporting (owns 2027-01-12's rows): not yet
 
 Waiting for reporting to approve.
 
-When it is made, it changes the catalogue:
-  - pkg:catalogue/pipeline-workshop: daily-sales-report@1.3, differs: Signed off 2027-01-12's rows by hand.
+Once approved, it changes the catalogue:
+  - daily-sales-report 1.3 (in the workshop): A person signed off 2027-01-12's rows.
 
 Approve with: ./demo approve sign-off-1.3-2027-01-12 (as reporting)
 ```
@@ -749,18 +724,16 @@ Reporting owns the report, so Reporting says so, which is called signing it off:
 ```text
 Approving sign-off-1.3-2027-01-12
 
-2026-12-22 18:38:39 reporting: approval sign-off-1.3-2027-01-12. Approved as reporting, the owner of
-2027-01-12's rows.
+2026-12-22 20:56:37 reporting approved sign-off-1.3-2027-01-12. It owns 2027-01-12's rows.
   Evidence: 2027-01-12, Scotland: sales was 24951.82, 1.3 makes it 23205.30; refund = true accounts for
 -1433.92, leaving -312.60.
 
-2026-12-22 18:38:39 governor: sign-off daily-sales-report@1.3. Rows 1.3 says may differ, where its rule
-doesn't account for the difference. The location's owner checks the figures; signed off, the rows are kept
-with the version, which is then validated by hand, and they join the regression cases.
+2026-12-22 20:56:37 the governor recorded the figures signed off for daily-sales-report 1.3. Version 1.3 was
+meant to change these figures, but its rule doesn't explain all of the change. The team that owns the report
+checks them by hand. Once signed off, they are kept as test cases: a later version must give the same figures.
   Evidence: 2027-01-12, Scotland: sales was 24951.82, 1.3 makes it 23205.30; refund = true accounts for
 -1433.92, leaving -312.60.
-  Changed: pkg:catalogue/pipeline-workshop change 5: pkg:outcome/daily-sales-report@1.3, differs
-  Rebuilt: nothing.
+  Changed: daily-sales-report 1.3: where it may differ (change 5 in the workshop)
 ```
 
 Now the fix can take over, and every team is asked, as before. Approve it, and run the night after:
@@ -774,20 +747,19 @@ Now the fix can take over, and every team is asked, as before. Approve it, and r
 ```
 
 ```text
-Night 2027-01-14: live 2027-01-14.1 by daily-sales-report@1.2, shadow 2027-01-14.2 by daily-sales-report@1.3;
-  the report differs as declared: 5 rows expected (refund = true accounts for them).
-  2026-12-22 18:38:39 governor: publish daily-sales-report@1.3. Approved by all four owners, and 2027-01-14's
-  run met its expectation, ending the wait.
+Night 2027-01-14: version 1.2 made the live report, and 1.3 made one in shadow. It differs only where it
+  should: 5 rows explained by refund = true.
+  2026-12-22 20:56:38 the governor put daily-sales-report 1.3 into use. Approved by all four owners, and
+  2027-01-14's run met its expectation.
     Evidence: approved by intake, cleaning, enrichment and reporting on the evidence up to 2027-01-13; on
-  2027-01-14, the night after the last approval, it delivered pkg:dataset/daily-sales-report?id=2027-01-14.2: a
-  report that differs as declared: 5 rows expected (refund = true accounts for them), the quality facts
-  matching.
-    Changed: pkg:catalogue/pipeline change 64: pkg:outcome/daily-sales-report@1.3, about and recipe and differs
-  and visibility and expectation
-    Changed: pkg:catalogue/pipeline change 65: pkg:outcome/daily-sales-report@1.2, visibility
-    Moved: live now shows 2027-01-14.2 (was 2027-01-14.1)
-    Moved: shadow now shows 2027-01-14.1 (was 2027-01-14.2)
-    Rebuilt: nothing: the names show reports already made.
+  2027-01-14, the night after the last approval, it made 2027-01-14.2: a report that differs only where it
+  should: 5 rows explained by refund = true; it passed the same checks.
+    Changed: daily-sales-report 1.3: its description, its recipe, where it may differ, who may see it and what
+  is expected of it (change 64 in the catalogue)
+    Changed: daily-sales-report 1.2: who may see it (change 65 in the catalogue)
+    The live report is now 2027-01-14.2 (it was 2027-01-14.1)
+    The shadow report is now 2027-01-14.1 (it was 2027-01-14.2)
+    Nothing was made again: these reports already existed.
 ```
 
 The first week of January went to the board with refunds counted as sales. Make those nights' reports again with the
@@ -798,25 +770,18 @@ fix. They go to shadow, and each is compared with the one the board was given:
 ```
 
 ```text
-Rebuilding 2027-01-04 to 2027-01-10 with the recipe serving, into shadow
-  2027-01-04: shadow 2027-01-04.2 by daily-sales-report@1.3; the report differs as declared: 5 rows
-    expected (refund = true accounts for them).
-  2027-01-05: shadow 2027-01-05.2 by daily-sales-report@1.3; the report differs as declared: 5 rows
-    expected (refund = true accounts for them).
-  2027-01-06: shadow 2027-01-06.2 by daily-sales-report@1.3; the report differs as declared: 5 rows
-    expected (refund = true accounts for them).
-  2027-01-07: shadow 2027-01-07.2 by daily-sales-report@1.3; the report differs as declared: 5 rows
-    expected (refund = true accounts for them).
-  2027-01-08: shadow 2027-01-08.2 by daily-sales-report@1.3; the report differs as declared: 5 rows
-    expected (refund = true accounts for them).
-  2027-01-09: shadow 2027-01-09.2 by daily-sales-report@1.3; the report differs as declared: 5 rows
-    expected (refund = true accounts for them).
-  2027-01-10: shadow 2027-01-10.2 by daily-sales-report@1.3; the report differs as declared: 5 rows
-    expected (refund = true accounts for them).
+Making the reports for 2027-01-04 to 2027-01-10 again in shadow, with the recipe now in use
+  2027-01-04: 1.3 made 2027-01-04.2. It differs only where it should: 5 rows explained by refund = true.
+  2027-01-05: 1.3 made 2027-01-05.2. It differs only where it should: 5 rows explained by refund = true.
+  2027-01-06: 1.3 made 2027-01-06.2. It differs only where it should: 5 rows explained by refund = true.
+  2027-01-07: 1.3 made 2027-01-07.2. It differs only where it should: 5 rows explained by refund = true.
+  2027-01-08: 1.3 made 2027-01-08.2. It differs only where it should: 5 rows explained by refund = true.
+  2027-01-09: 1.3 made 2027-01-09.2. It differs only where it should: 5 rows explained by refund = true.
+  2027-01-10: 1.3 made 2027-01-10.2. It differs only where it should: 5 rows explained by refund = true.
 ```
 
 Every night from the 4th to the 13th now has a report made with the fix, which differs from the board's only where the
-fix said it would. The governor proposes correcting the past by pointing each night's `live` name to that report.
+fix said it would. The governor proposes correcting the past, by making that the live report for each night.
 Approve it, as Reporting:
 
 ```bash
@@ -825,20 +790,20 @@ Approve it, as Reporting:
 
 ```text
 ...
-  Moved: live now shows 2027-01-04.2 (was 2027-01-04.1)
-  Moved: live now shows 2027-01-05.2 (was 2027-01-05.1)
-  Moved: live now shows 2027-01-06.2 (was 2027-01-06.1)
-  Moved: live now shows 2027-01-07.2 (was 2027-01-07.1)
-  Moved: live now shows 2027-01-08.2 (was 2027-01-08.1)
-  Moved: live now shows 2027-01-09.2 (was 2027-01-09.1)
-  Moved: live now shows 2027-01-10.2 (was 2027-01-10.1)
-  Moved: live now shows 2027-01-11.2 (was 2027-01-11.1)
-  Moved: live now shows 2027-01-12.2 (was 2027-01-12.1)
-  Moved: live now shows 2027-01-13.2 (was 2027-01-13.1)
-  Rebuilt: nothing: the names show reports already made.
+  The live report is now 2027-01-04.2 (it was 2027-01-04.1)
+  The live report is now 2027-01-05.2 (it was 2027-01-05.1)
+  The live report is now 2027-01-06.2 (it was 2027-01-06.1)
+  The live report is now 2027-01-07.2 (it was 2027-01-07.1)
+  The live report is now 2027-01-08.2 (it was 2027-01-08.1)
+  The live report is now 2027-01-09.2 (it was 2027-01-09.1)
+  The live report is now 2027-01-10.2 (it was 2027-01-10.1)
+  The live report is now 2027-01-11.2 (it was 2027-01-11.1)
+  The live report is now 2027-01-12.2 (it was 2027-01-12.1)
+  The live report is now 2027-01-13.2 (it was 2027-01-13.1)
+  Nothing was made again: these reports already existed.
 ```
 
-Every row that changed on those nights is now kept as a test, called a regression case. Any later version must get the
+Every row that changed on those nights is now kept as a test. Any later version must get the
 same figures from the same nights' orders:
 
 ```bash
@@ -846,17 +811,17 @@ same figures from the same nights' orders:
 ```
 
 ```text
-Regression cases: rows that differed on purpose, which a later version must make the same
+Figures that changed on purpose, kept as test cases: a later version must give the same ones
 
-  night       region      sales was  now       explained   by
-  2027-01-12  East        25436.84   24368.26  expected    sign-off-1.3-2027-01-12
-  2027-01-12  North       23356.84   22859.58  expected    sign-off-1.3-2027-01-12
-  2027-01-12  Scotland    24951.82   23205.30  signed off  sign-off-1.3-2027-01-12
-  2027-01-12  South West  25838.96   25108.32  expected    sign-off-1.3-2027-01-12
-  2027-01-12  Wales       20944.13   20434.47  expected    sign-off-1.3-2027-01-12
-  2027-01-04  East        26022.14   25091.56  expected    correct-2027-01-04-to-2027-01-13
-  2027-01-04  North       23208.81   21137.55  expected    correct-2027-01-04-to-2027-01-13
-...
+  night       region      sales were  now       why it is right         accepted in
+  2027-01-12  East        25436.84    24368.26  the rule explains it    sign-off-1.3-2027-01-12
+  2027-01-12  North       23356.84    22859.58  the rule explains it    sign-off-1.3-2027-01-12
+  2027-01-12  Scotland    24951.82    23205.30  a person signed it off  sign-off-1.3-2027-01-12
+  2027-01-12  South West  25838.96    25108.32  the rule explains it    sign-off-1.3-2027-01-12
+  2027-01-12  Wales       20944.13    20434.47  the rule explains it    sign-off-1.3-2027-01-12
+  2027-01-04  East        26022.14    25091.56  the rule explains it    correct-2027-01-04-to-2027-01-13
+  2027-01-04  North       23208.81    21137.55  the rule explains it    correct-2027-01-04-to-2027-01-13
+  ...
 ```
 
 ```bash
@@ -864,32 +829,34 @@ Regression cases: rows that differed on purpose, which a later version must make
 ```
 
 ```text
-What pkg:location/sales-report holds
+The sales report: what the board sees, and what is kept beside it
 
-  name    shows         hash          made by                 landed  night            quality
-  live    2027-01-14.2  d8b2d8be5bef  daily-sales-report@1.3  02:00   2027-01-14, met  complete held (2 facts), deduplicated held (1 fact)
-  shadow  2027-01-14.1  ec8767e6cdf4  daily-sales-report@1.2  02:00   2027-01-14, met  complete held (2 facts), deduplicated held (1 fact)
+  which   report        hash          made by                 came   expected  checks
+  live    2027-01-14.2  d8b2d8be5bef  daily-sales-report 1.3  02:00  met       complete (2 checks passed), deduplicated (1 check passed)
+  shadow  2027-01-14.1  ec8767e6cdf4  daily-sales-report 1.2  02:00  met       complete (2 checks passed), deduplicated (1 check passed)
 
 The recipes for the report:
 
-  daily-sales-report@1.0  pkg:catalogue/pipeline  everyone
-  daily-sales-report@1.1  pkg:catalogue/pipeline  retired
-  daily-sales-report@1.2  pkg:catalogue/pipeline  the fallback, delivers to shadow
-  daily-sales-report@1.3  pkg:catalogue/pipeline  serving, delivers to live
+  daily-sales-report 1.0  in the catalogue  an older version, not run
+  daily-sales-report 1.1  in the catalogue  retired
+  daily-sales-report 1.2  in the catalogue  the fallback: its report goes to shadow
+  daily-sales-report 1.3  in the catalogue  in use: makes the live report
 
-daily-sales-report@1.1 was retired: its fallback period ended on 2026-12-31, every cycle proved without it.
+daily-sales-report 1.1 was retired: nothing has needed it since 2026-12-31, when the last kind of night went
+well without it.
 
-The fallback, daily-sales-report@1.2, held per cycle since 2027-01-14:
+The fallback, daily-sales-report 1.2, is kept until each kind of night has gone well without it.
+Counted since 2027-01-14:
 
-  cycle        runs  clean in a row  needed  ceiling  held
-  daily        0     0               7       30       yes
-  weekly       0     0               2       8        yes
-  month-end    0     0               1       4        yes
-  quarter-end  0     0               1       2        yes
+  kind of night  so far  good in a row  needed  at most  still kept for
+  any night      0       0              7       30       yes
+  Sunday         0       0              2       8        yes
+  month end      0       0              1       4        yes
+  quarter end    0       0              1       2        yes
 
-The teams' staging:
+The copies the teams keep of a night's orders (staging):
 
-  staging-intake      intake      staged by 1.2's intake-land-orders, 1.3's intake-land-orders
+  staging-intake      intake      written by 1.2's intake-land-orders, 1.3's intake-land-orders
   staging-cleaning    cleaning    retired
   staging-enrichment  enrichment  retired
 ```
@@ -906,34 +873,34 @@ and not the one the board sees today.
 
 ```text
 Decisions
-  2026-12-22 18:38  intake  approval publish-1.2, on 2026-12-12
-  2026-12-22 18:38  cleaning  approval publish-1.2, on 2026-12-12
-  2026-12-22 18:38  enrichment  approval publish-1.2, on 2026-12-12
-  2026-12-22 18:38  reporting  approval publish-1.2, on 2026-12-12
-  2026-12-22 18:38  governor  wait-stopped publish-1.2, on 2026-12-13
-  2026-12-22 18:38  intake  approval publish-1.2, on 2026-12-13
-  2026-12-22 18:38  cleaning  approval publish-1.2, on 2026-12-13
-  2026-12-22 18:38  enrichment  approval publish-1.2, on 2026-12-13
-  2026-12-22 18:38  reporting  approval publish-1.2, on 2026-12-13
-  2026-12-22 18:38  governor  publish daily-sales-report@1.2, on 2026-12-14: catalogue 58, 59; names moved, nothing rebuilt
-  2026-12-22 18:38  intake  approval retire-1.1, on 2026-12-31
-  2026-12-22 18:38  cleaning  approval retire-1.1, on 2026-12-31
-  2026-12-22 18:38  enrichment  approval retire-1.1, on 2026-12-31
-  2026-12-22 18:38  reporting  approval retire-1.1, on 2026-12-31
-  2026-12-22 18:38  governor  retire daily-sales-report@1.1, on 2026-12-31: catalogue 60
-  2026-12-22 18:38  cleaning  approval retire-staging-cleaning, on 2026-12-31
-  2026-12-22 18:38  governor  retire staging-cleaning, on 2026-12-31: catalogue 61
-  2026-12-22 18:38  enrichment  approval retire-staging-enrichment, on 2026-12-31
-  2026-12-22 18:38  governor  retire staging-enrichment, on 2026-12-31: catalogue 62
-  2026-12-22 18:38  reporting  approval sign-off-1.3-2027-01-12, on 2027-01-13
-  2026-12-22 18:38  governor  sign-off daily-sales-report@1.3, on 2027-01-13: catalogue 5
-  2026-12-22 18:38  intake  approval publish-1.3, on 2027-01-13
-  2026-12-22 18:38  cleaning  approval publish-1.3, on 2027-01-13
-  2026-12-22 18:38  enrichment  approval publish-1.3, on 2027-01-13
-  2026-12-22 18:38  reporting  approval publish-1.3, on 2027-01-13
-  2026-12-22 18:38  governor  publish daily-sales-report@1.3, on 2027-01-14: catalogue 64, 65; names moved, nothing rebuilt
-  2026-12-22 18:38  reporting  approval correct-2027-01-04-to-2027-01-13, on 2027-01-14
-  2026-12-22 18:38  governor  correct daily-sales-report@1.3, on 2027-01-14; names moved, nothing rebuilt
+  2026-12-22 20:56  intake approved publish-1.2, after the night of 2026-12-12
+  2026-12-22 20:56  cleaning approved publish-1.2, after the night of 2026-12-12
+  2026-12-22 20:56  enrichment approved publish-1.2, after the night of 2026-12-12
+  2026-12-22 20:56  reporting approved publish-1.2, after the night of 2026-12-12
+  2026-12-22 20:56  the governor didn't go ahead with publish-1.2, after the night of 2026-12-13
+  2026-12-22 20:56  intake approved publish-1.2, after the night of 2026-12-13
+  2026-12-22 20:56  cleaning approved publish-1.2, after the night of 2026-12-13
+  2026-12-22 20:56  enrichment approved publish-1.2, after the night of 2026-12-13
+  2026-12-22 20:56  reporting approved publish-1.2, after the night of 2026-12-13
+  2026-12-22 20:56  the governor put daily-sales-report 1.2 into use, after the night of 2026-12-14 (changes 58 and 59 in the catalogue)
+  2026-12-22 20:56  intake approved retire-1.1, after the night of 2026-12-31
+  2026-12-22 20:56  cleaning approved retire-1.1, after the night of 2026-12-31
+  2026-12-22 20:56  enrichment approved retire-1.1, after the night of 2026-12-31
+  2026-12-22 20:56  reporting approved retire-1.1, after the night of 2026-12-31
+  2026-12-22 20:56  the governor retired daily-sales-report 1.1, after the night of 2026-12-31 (change 60 in the catalogue)
+  2026-12-22 20:56  cleaning approved retire-staging-cleaning, after the night of 2026-12-31
+  2026-12-22 20:56  the governor retired staging-cleaning, after the night of 2026-12-31 (change 61 in the catalogue)
+  2026-12-22 20:56  enrichment approved retire-staging-enrichment, after the night of 2026-12-31
+  2026-12-22 20:56  the governor retired staging-enrichment, after the night of 2026-12-31 (change 62 in the catalogue)
+  2026-12-22 20:56  reporting approved sign-off-1.3-2027-01-12, after the night of 2027-01-13
+  2026-12-22 20:56  the governor recorded the figures signed off for daily-sales-report 1.3, after the night of 2027-01-13 (change 5 in the workshop)
+  2026-12-22 20:56  intake approved publish-1.3, after the night of 2027-01-13
+  2026-12-22 20:56  cleaning approved publish-1.3, after the night of 2027-01-13
+  2026-12-22 20:56  enrichment approved publish-1.3, after the night of 2027-01-13
+  2026-12-22 20:56  reporting approved publish-1.3, after the night of 2027-01-13
+  2026-12-22 20:56  the governor put daily-sales-report 1.3 into use, after the night of 2027-01-14 (changes 64 and 65 in the catalogue)
+  2026-12-22 20:56  reporting approved correct-2027-01-04-to-2027-01-13, after the night of 2027-01-14
+  2026-12-22 20:56  the governor corrected past nights, with daily-sales-report 1.3, after the night of 2027-01-14
 ```
 
 `./demo decisions` shows each one in full, with the evidence it rested on and what it changed.
@@ -944,7 +911,7 @@ Decisions
   the board's report goes back on trial.
 - `./demo withdraw-approval publish-1.2 --as cleaning "why"` lets one team change its mind, while everybody is waiting
   for the one more night. Nothing is published until it approves again.
-- `./demo night <night> --fault-in-pass` makes the bundle lose its last order. The checks notice, and the governor
+- `./demo night <night> --fault-in-pass` makes the new pipeline lose its last order. The checks notice, and the governor
   proposes ending the trial.
 - `./demo run-plan 2026-12-10` runs the planner's pipeline on its own, and `./demo evidence` compares what runs
   really cost with what the catalogue says.

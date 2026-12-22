@@ -94,7 +94,7 @@ class FixTest {
         assertThat(records.resolve("regressions.jsonl")).exists();
         Governance.Proposal publish = governance.proposals().stream().filter(p -> p.id().equals("publish-1.2"))
                 .findFirst().orElseThrow();
-        assertThat(publish.evidence()).anyMatch(e -> e.contains("only as it declares") && e.contains("validated by hand"));
+        assertThat(publish.evidence()).anyMatch(e -> e.contains("only where it should") && e.contains("signed off by a person"));
         assertThat(publish.owners()).extracting(Governance.Owner::owner).containsExactlyElementsOf(Trials.OWNERS);
     }
 

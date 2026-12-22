@@ -38,12 +38,13 @@ class ExplanationTest {
                 "transform", "transform", "check", "transform", "check", "transform", "check", "check", "transform");
         assertThat(view.summary()).startsWith("4 of 9 steps add nothing");
         assertThat(view.steps().get(2).why())
-                .isEqualTo("intake.orders is already complete, made so by Intake's intake");
+                .isEqualTo("the orders from intake are already complete: Intake's intake made them so");
         assertThat(view.steps().get(4).why())
-                .isEqualTo("cleaning-dedupe.orders is already deduplicated, made so by Cleaning's cleaning-dedupe");
-        assertThat(view.steps().get(6).why()).isEqualTo("enrichment-join.orders is already complete, made so by"
-                + " Intake's intake, and kept so by cleaning-dedupe and enrichment-join");
-        assertThat(view.steps().get(7).why()).isEqualTo("enrichment-join.orders is already deduplicated, made so by"
-                + " Cleaning's cleaning-dedupe, and kept so by enrichment-join");
+                .isEqualTo("the orders from cleaning-dedupe are already deduplicated: Cleaning's cleaning-dedupe"
+                        + " made them so");
+        assertThat(view.steps().get(6).why()).isEqualTo("the orders from enrichment-join are already complete:"
+                + " Intake's intake made them so, and cleaning-dedupe and enrichment-join kept them so");
+        assertThat(view.steps().get(7).why()).isEqualTo("the orders from enrichment-join are already deduplicated:"
+                + " Cleaning's cleaning-dedupe made them so, and enrichment-join kept them so");
     }
 }

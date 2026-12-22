@@ -206,17 +206,17 @@ public final class Deliveries {
                 reasons.add(match.summary());
             }
             if (!match.factsMatch()) {
-                reasons.add("its quality facts don't match live's");
+                reasons.add("it didn't pass the same checks as the live report");
                 state = Expectation.State.BREACHED;
                 actions = expectation.unhappy();
             }
         } else if (match != null && v.met()) {
             if (!match.sameReport()) {
-                reasons.add("its report differs from live's: " + match.rowsOnlyShadow() + " row(s) only in the shadow, "
-                        + match.rowsOnlyLive() + " only in live");
+                reasons.add("its report differs from the live one: " + match.rowsOnlyShadow() + " row(s) only in the"
+                        + " shadow, " + match.rowsOnlyLive() + " only in live");
             }
             if (!match.factsMatch()) {
-                reasons.add("its quality facts don't match live's");
+                reasons.add("it didn't pass the same checks as the live report");
             }
             if (!match.sameReport() || !match.factsMatch()) {
                 state = Expectation.State.BREACHED;
@@ -258,7 +258,7 @@ public final class Deliveries {
         Differs differs = newer == null ? null : differs(newer);
         if (differs == null) {
             return new Match(false, onlyLive, onlyShadow, facts, null, null,
-                    (onlyLive + onlyShadow) + " rows differing");
+                    (onlyLive + onlyShadow) + " rows differ");
         }
         Table older = liveNewer ? shadowTable : liveTable;
         Table newerTable = liveNewer ? liveTable : shadowTable;
@@ -269,17 +269,16 @@ public final class Deliveries {
             long n = rows.stream().filter(r -> r.kind() == kind).count();
             if (n > 0) {
                 parts.add(n + (n == 1 ? " row " : " rows ") + switch (kind) {
-                    case EXPECTED -> "expected (" + differs.rule() + " accounts for "
-                            + (n == 1 ? "it" : "them") + ")";
-                    case SIGNED_OFF -> "signed off by hand";
-                    case TO_SIGN_OFF -> "the rule doesn't account for: to sign off";
-                    case UNEXPLAINED -> "differing where " + newer.version().orElseThrow() + " doesn't say it differs";
+                    case EXPECTED -> "explained by " + differs.rule();
+                    case SIGNED_OFF -> "signed off by a person";
+                    case TO_SIGN_OFF -> "the rule doesn't explain, for a person to sign off";
+                    case UNEXPLAINED -> "changed where " + newer.version().orElseThrow() + " doesn't say it would";
                 });
             }
         }
         return new Match(false, onlyLive, onlyShadow, facts, newer.toString(), rows,
                 (rows.stream().allMatch(r -> r.kind() == Differs.Kind.EXPECTED || r.kind() == Differs.Kind.SIGNED_OFF)
-                        ? "differs as declared: " : "differs: ") + String.join(", ", parts));
+                        ? "differs only where it should: " : "differs: ") + String.join(", ", parts));
     }
 
     private static List<java.util.Map<String, String>> maps(Table t) {
@@ -407,9 +406,10 @@ public final class Deliveries {
     static List<String> facts(Quality quality) {
         java.util.Map<String, List<Boolean>> conditions = new java.util.TreeMap<>();
         quality.facts().forEach(f -> conditions.computeIfAbsent(f.condition(), k -> new ArrayList<>()).add(f.held()));
-        return conditions.entrySet().stream().map(e -> e.getKey() + " "
-                + (e.getValue().stream().allMatch(b -> b) ? "held" : "FAILED") + " (" + e.getValue().size()
-                + (e.getValue().size() == 1 ? " fact)" : " facts)")).toList();
+        return conditions.entrySet().stream().map(e -> e.getKey() + " ("
+                + (e.getValue().stream().allMatch(b -> b) ? "" : "FAILED: ") + e.getValue().stream()
+                        .filter(b -> b).count() + (e.getValue().stream().allMatch(b -> b) ? "" : " of " + e.getValue().size())
+                + (e.getValue().size() == 1 ? " check passed)" : " checks passed)")).toList();
     }
 
     /** What the location's names hold now, and the recipes for the outcome, read from the delivery log and catalogues. */
@@ -438,11 +438,11 @@ public final class Deliveries {
                     continue;
                 }
                 String role = r.isWithdrawn() ? (r.withdrawn().startsWith("Retired") ? "retired" : "withdrawn")
-                        : r.address().equals(serving) ? "serving, delivers to live"
+                        : r.address().equals(serving) ? "in use: makes the live report"
                         : r.address().equals(inShadow)
                                 ? (serving != null && r.address().version().orElseThrow()
                                         .isNewerThan(serving.version().orElseThrow()) ? "on trial" : "the fallback")
-                                        + ", delivers to shadow"
+                                        + ": its report goes to shadow"
                         : r.visibility().stage().name().toLowerCase(java.util.Locale.ROOT);
                 recipes.add(new RecipeState(r.address().toString(), pair.getKey(), role, r.withdrawn()));
             }

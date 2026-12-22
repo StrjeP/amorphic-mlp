@@ -105,14 +105,14 @@ Until now nobody knew which files to expect: a night short of a shop passed ever
 on, each file is an expectation like any other, and a night with one missing is held: late, and never short.
 
 Published:
-  change 82: pkg:outcome/shops-files@1.0
-  change 83: pkg:outcome/file-from-bristol@1.0
-  change 84: pkg:outcome/file-from-cardiff@1.0
-  change 85: pkg:outcome/file-from-glasgow@1.0
-  change 86: pkg:outcome/file-from-leeds@1.0
-  change 87: pkg:outcome/file-from-norwich@1.0
-  change 88: pkg:outcome/file-from-york@1.0
-  change 89: pkg:outcome/daily-sales-report@1.1, which rests on them all and is held while one is missing
+  change 82: the outcome shops-files 1.0
+  change 83: the outcome file-from-bristol 1.0
+  change 84: the outcome file-from-cardiff 1.0
+  change 85: the outcome file-from-glasgow 1.0
+  change 86: the outcome file-from-leeds 1.0
+  change 87: the outcome file-from-norwich 1.0
+  change 88: the outcome file-from-york 1.0
+  change 89: the outcome daily-sales-report 1.1, which rests on them all and is held while one is missing
 
 Asked, each night: Bristol, Cardiff, Glasgow, Leeds, Norwich, York.
 To see one go missing: ./demo night 2027-02-28 --without leeds
@@ -170,8 +170,8 @@ Run the last night of February with Leeds' file held back. Every file is really 
 ```
 
 ```text
-Night 2027-02-28: stopped, nothing delivered. step 'intake': the night is held, since no file has come from
-  Leeds
+Night 2027-02-28: stopped, and no report was made. step 'intake': the night is held, since no file has come
+  from Leeds
   Monday 1 March, 06:00: in the post, Tern and Thistle's list for Monday 1 March, Quillmark's list for Monday
     1 March; February's totals can't go to the accountant: the sales aren't added up for 2027-02-28; February's
     popular books can't go to Wellthumbed: the sales aren't added up for 2027-02-28; Leeds' file for Sunday 28

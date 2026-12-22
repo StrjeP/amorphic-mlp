@@ -94,7 +94,7 @@ book was sold:
 ```
 
 ```text
-Night 2027-02-01: live 2027-02-01.1 by daily-sales-report@1.1.
+Night 2027-02-01: version 1.1 made the live report.
 ```
 
 Now start the books. A new team, Stock, adds up each night's sales of each book, and the people outside are asked for
@@ -110,14 +110,14 @@ From February 2027 the shops' files say which book was sold. A new team, Stock, 
 shop and book.
 
 Published:
-  change 58: pkg:schema/sales-by-book@1.0
-  change 59: pkg:pipeline/stock-sum-by-book
-  change 60: pkg:pipeline/stock-sum-by-book@1.0?lang=java
-  change 61: pkg:location/sales-by-book
-  change 62: pkg:outcome/sales-by-book@1.0
+  change 58: the format sales-by-book 1.0
+  change 59: the contract of the step stock-sum-by-book
+  change 60: the step stock-sum-by-book 1.0
+  change 61: the place sales-by-book
+  change 62: the outcome sales-by-book 1.0
 
 The planner made the recipe: cleaning-dedupe, then stock-sum-by-book, in one pass.
-It starts from the orders Intake has already checked and staged for the sales report, so nothing is landed or
+It starts from the orders Intake has already checked and kept for the sales report, so nothing is read in or
 checked twice. It runs once the report is out, and can't hold it up.
 ...
 ```
@@ -173,7 +173,7 @@ proposes buying more:
 ```
 
 ```text
-Proposal order-BK-017-1: order shelves-stocked@1.0
+Proposal order-BK-017-1: order more copies of a book
 The Long Letter (BK-017) is running low in 4 shops. Buying 240 copies from the wholesaler puts enough of it
 in the shops by Friday 12 February.
 
@@ -195,8 +195,8 @@ Buying spends money, so it waits for a person:
 ```text
 Approving order-BK-017-1
 
-2026-12-22 18:48:57 you: order shelves-stocked@1.0. The Long Letter (BK-017) is running low in 4 shops.
-Buying 240 copies from the wholesaler puts enough of it in the shops by Friday 12 February.
+2026-12-22 20:54:43 you approved order-BK-017-1. The Long Letter (BK-017) is running low in 4 shops. Buying
+240 copies from the wholesaler puts enough of it in the shops by Friday 12 February.
   Evidence: after the night of 2027-02-05, left: york 12, bristol 14, glasgow 15, norwich 15; each wants at
 least 16; 240 copies, 40 for each of 6 shops, at £4.79: £1149.60.
 ```
@@ -302,9 +302,9 @@ guide buys the rest elsewhere:
 ```text
 Approving buy-elsewhere-BK-017-1
 
-2026-12-22 18:49:05 you: buy-elsewhere shelves-stocked@1.0. The wholesaler can send 160 of the 240 by Friday
-12 February, and the other 80 on Monday 22 February. This keeps Friday 12 February, by buying the other 80
-from the other wholesaler for more.
+2026-12-22 20:54:54 you approved buy-elsewhere-BK-017-1. The wholesaler can send 160 of the 240 by Friday 12
+February, and the other 80 on Monday 22 February. This keeps Friday 12 February, by buying the other 80 from
+the other wholesaler for more.
   Evidence: without the rest, york has 9, norwich has 9 after the night of 2027-02-07; 80 copies at £5.99:
 £479.20, £96.00 more than the wholesaler would charge.
 ```
@@ -367,14 +367,14 @@ Until the list comes, last week's is used. The last lines of the same page say s
 ```
 
 ```text
-Night 2027-02-09: live 2027-02-09.1 by daily-sales-report@1.1.
+Night 2027-02-09: version 1.1 made the live report.
   Wednesday 10 February, 06:00: in the post, the wholesaler's word that order BK-017-1 is sent: 160 copies,
     and an invoice for £766.40, the other wholesaler's word that order BK-017-2 is sent: 80 copies, and an
     invoice for £479.20.
-Night 2027-02-10: live 2027-02-10.1 by daily-sales-report@1.1.
+Night 2027-02-10: version 1.1 made the live report.
   Thursday 11 February, 06:00: in the post, Quillmark's list for Monday 8 February, order BK-017-2 itself: 80
     counted, as the other wholesaler said.
-Night 2027-02-11: live 2027-02-11.1 by daily-sales-report@1.1.
+Night 2027-02-11: version 1.1 made the live report.
   Friday 12 February, 06:00: in the post, order BK-017-1 itself: 159 counted, where the wholesaler said 160.
 ```
 
@@ -692,12 +692,12 @@ One other open expectation doesn't rest on it.
 
 ```text
 Decisions
-  2026-12-22 18:48  you  order shelves-stocked@1.0, on 2027-02-05
-  2026-12-22 18:49  you  buy-elsewhere shelves-stocked@1.0, on 2027-02-07
-  2026-12-22 18:49  you  order shelves-stocked@1.0, on 2027-02-18
-  2026-12-22 18:49  you  cancel shelves-stocked@1.0, on 2027-02-21
-  2026-12-22 18:49  you  share to-the-popularity-site, on 2027-03-09
-  2026-12-22 18:49  you  order shelves-stocked@1.0, on 2027-02-28
+  2026-12-22 20:54  you approved order-BK-017-1, after the night of 2027-02-05
+  2026-12-22 20:54  you approved buy-elsewhere-BK-017-1, after the night of 2027-02-07
+  2026-12-22 20:55  you approved order-BK-040-1, after the night of 2027-02-18
+  2026-12-22 20:55  you approved cancel-BK-040-1, after the night of 2027-02-21
+  2026-12-22 20:55  you agreed to what is sent to the popularity site, after the night of 2027-03-09
+  2026-12-22 20:55  you approved order-BK-017-3, after the night of 2027-02-28
 ```
 
 `./demo decisions` shows each one in full, with the evidence it rested on.
