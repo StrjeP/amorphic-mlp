@@ -2,6 +2,8 @@
 
 **Status: built.** All the slices, 0 to 8, are done. `./forced-change-demo tour` tells the story, [the guide](forced-change-guide.md) walks it by hand, and [the article](articles/patched-by-friday.md) says what it shows. In order: the test, the six services, what is inside them, a patched build earning its place, a rewrite written once, proved and used again, the catch that puts it right everywhere, the three ways out for the service nothing here can patch, and what it all took. The decisions the user has made are marked; the rest are suggestions, including every service, date and library named here.
 
+**Where its governor lives (22 December 2026).** What it looks for, what its changes do and its wording are this demo's own (`Governor`, `Trials`, `WaysOut`). Approving and the one decision log are the framework's shared governor, `:approval` ([the shared governor plan](shared-governor-plan.md), slice 5). A rewrite's history (`Rewrites`) and a risk accepted (`Acceptances`) keep their own logs in `:builds`.
+
 A fifth demo in this repo. Its working name is **Patched by Friday**. In the series: *Moving the work* changes shapes safely, *Reshaping the pipeline* proposes the shape, *Judging the answer* adds what the shape lacks, *Making room* sees a shortage coming, and this one has to change by a date that somebody else set.
 
 Like the others, it has its own app, environment and tour, and takes ideas, not code, from them. Read with future stories 5 and 7 in `docs/walking-skeleton-plan.md` (the redeploy is a goal; a build earns the versions it realises) and "Plans and topologies" in `docs/planner-plan.md`.
