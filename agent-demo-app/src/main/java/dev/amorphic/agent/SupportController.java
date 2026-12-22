@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * and proposes; {@code POST /proposals/{id}/approve?by=} approves it ({@code &as=} for an owner), and {@code GET /decisions} lists what was approved.
  * {@code GET /wants} says what the outcome should ask for that the pipeline doesn't do, and what that leads to.
  * {@code POST /deliveries} has the coding agent deliver what was asked for.
+ * {@code POST /refinements} has the refiner put its next prompt in the workshop.
  * {@code POST /models/{model}/permission?use=&by=} puts on record that customers' tickets may go to a model.
  * {@code POST /live} answers the live tickets; {@code GET /live/{ticket}} shows the two answers to one, and
  * {@code POST /live/{ticket}/reading?better=&by=} says which is right.
@@ -32,13 +33,14 @@ class SupportController {
     private final Governor governor;
     private final Wants wants;
     private final Built built;
+    private final Refiner refiner;
     private final Judge judge;
     private final EvalRunLog evalRuns;
     private final Live live;
     private final Policy policy;
     private final Models models;
 
-    SupportController(Tickets tickets, Support support, Evals evals, Governor governor, Wants wants, Built built, Judge judge,
+    SupportController(Tickets tickets, Support support, Evals evals, Governor governor, Wants wants, Built built, Refiner refiner, Judge judge,
             EvalRunLog evalRuns, Live live, Policy policy, Models models) {
         this.tickets = tickets;
         this.support = support;
@@ -46,6 +48,7 @@ class SupportController {
         this.governor = governor;
         this.wants = wants;
         this.built = built;
+        this.refiner = refiner;
         this.judge = judge;
         this.evalRuns = evalRuns;
         this.live = live;
@@ -91,6 +94,11 @@ class SupportController {
     @PostMapping("/deliveries")
     Built.Delivered deliver() {
         return built.deliver();
+    }
+
+    @PostMapping("/refinements")
+    Refiner.Proposed refine() {
+        return refiner.propose();
     }
 
     @PostMapping("/live")

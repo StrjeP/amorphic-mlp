@@ -1,0 +1,10 @@
+# What the refiner proposed, in order (slice 3): the next version of a step's prompt, written by a model from tickets the step got
+# wrong. scripts/refine.py asks it, with the maintainer's own key, and adds each proposal here; the demo itself asks no model.
+# `./agent-demo refine` has the refiner put the next one in the workshop, where it is judged like any other version.
+#
+#   version    what it proposes
+#   after      the version whose mistakes it was written from
+#   finding    what the refiner says the mistakes have in common, and note, what it changed
+#   shown      the tickets it was shown; held-back are the others of the same mistakes, which test whether the rule is general
+#   recorded   the recording its answer is kept in, and input, which answer
+refinements:
