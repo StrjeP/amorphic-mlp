@@ -257,6 +257,21 @@ class TrialTest {
         assertThat(again.support().both(fixed, 1).served().decision()).isEqualTo("refuse");
     }
 
+    /** The refiner's version comes in while the app runs, and what it is paired with was there before. */
+    @Test
+    void aPairIsJudgedOnceTheWorkshopHasBoth() throws IOException {
+        App app = start();
+        assertThat(pair(app).together().words()).isEqualTo("policy@1.2 and draft@1.2");
+
+        Refiner refiner = new AgentConfig().refiner(dir.resolve("env"), app.published(), app.workshop());
+        refiner.propose();
+        pair(app);
+        refiner.propose();
+
+        assertThat(app.governor().look().stream().filter(f -> f.together() != null).map(f -> f.together().words()))
+                .containsExactly("policy@1.2 and draft@1.2", "policy@1.5 and draft@1.2");
+    }
+
     @Test
     void stoppingTwoTogetherIsPutDownToNeither() throws IOException {
         onlyTogether();

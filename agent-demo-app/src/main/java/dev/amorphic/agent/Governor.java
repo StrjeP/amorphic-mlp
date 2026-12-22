@@ -143,7 +143,8 @@ public final class Governor {
 
     /**
      * Every version in the workshop that somebody has built, in the order they were added, and then those judged together.
-     * Once one of those is published alone, the other is judged beside it as any version is, and they are left out.
+     * Those are left out until the workshop has all of them, since the refiner's come in later. Once one is published alone, the
+     * other is judged beside it as any version is, and they are left out again.
      */
     public synchronized List<Finding> look() {
         List<Catalogue.Version> versions = versions(workshop.current()).filter(v -> !v.isPlanned()).toList();
@@ -151,6 +152,7 @@ public final class Governor {
                 .map(Catalogue.Version::address).findFirst()
                 .or(() -> together.stream().filter(t -> stage(t) == Stage.ON_TRIAL).map(t -> made(t).orElseThrow().address()).findFirst());
         return Stream.concat(versions.stream().map(v -> find(v, onTrial)), together.stream()
+                .filter(t -> versions.stream().map(Catalogue.Version::address).toList().containsAll(t.versions()))
                 .filter(t -> t.versions().stream().map(this::isPublished).distinct().count() == 1).map(t -> find(t, onTrial))).toList();
     }
 
