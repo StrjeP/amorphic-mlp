@@ -69,7 +69,7 @@ A proposal can come from several places, and none of them has a shortcut:
 | **A coding agent** | The code for a step that was asked for |
 | **A person** | Any of these, such as a better prompt or a step rewritten as code |
 
-A person's idea is checked in the same way as one from the system, and is held for the same reasons. The demo has no proposal written by a person yet. The nearest are the first prompts below, which were drafted with Claude while the demo was being built and put forward from outside the system, and some of those were held.
+A person's idea is checked in the same way as one from the system, and is held for the same reasons. The demo is about the system proposing its own improvements, so it doesn't show one written by a person. The nearest are the first prompts below, which were drafted with Claude while the demo was being built and put forward from outside the system, and some of those were held.
 
 ## Finding out how bad it is
 
