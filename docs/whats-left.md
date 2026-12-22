@@ -27,7 +27,7 @@ There are about 196,000 words of documents here, and about 80,000 of them are pl
 | 3 | **One page for each demo.** Each demo's `README.md` is a short page, read in under five minutes: what it shows, how to run it, where to read more. The long pages are kept beside them as `DETAILS.md` | Done, 22 December 2026 |
 | 4 | **Plain words throughout.** Each article and guide is read as a newcomer would, and any word used before it is explained is fixed. Done for all five demos, 22 December 2026. Still to come: a real newcomer trying it | Somebody who has never seen this can follow the first demo without asking |
 | 5 | **The notes for AI assistants.** `CLAUDE.md` was over 11,000 words. Each part is now beside the code it describes, and [the main file](../CLAUDE.md) says where | Done, 22 December 2026 |
-| 6 | **The code.** Old words that remain in names: done, 22 December 2026. Still to do: technical wording in what the longer commands print, and a short page for each part of the framework | The words in the code match [the glossary](terminology.md), and each part can be understood without reading its code |
+| 6 | **The code.** Old words that remain in names: done, 22 December 2026. What the commands print, in plain words: done for the pricing demo, 22 December 2026. Still to do: the same for the pipeline demo, whose longer commands are the other hard ones, a last look at the other three, and a short page for each part of the framework | The words in the code match [the glossary](terminology.md), and each part can be understood without reading its code |
 
 The best test of step 4 is a real person: somebody new follows the first demo while you watch where they stop.
 

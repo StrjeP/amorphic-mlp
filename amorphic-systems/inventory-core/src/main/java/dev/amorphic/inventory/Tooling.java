@@ -22,7 +22,7 @@ public final class Tooling {
 
     /** Where the tooling runs when the address table doesn't route it. Shown against its catalogue entry. */
     public static Map<Address, String> defaultPlacements() {
-        String inApp = "in-process in the demo app (no address-table entry, so the default)";
+        String inApp = "inside the app (the default: the address table has no entry for it)";
         return Map.of(INVENTORY_ADDRESS, inApp, GOVERNOR_ADDRESS, inApp, CATALOGUE_ADDRESS, inApp);
     }
 }

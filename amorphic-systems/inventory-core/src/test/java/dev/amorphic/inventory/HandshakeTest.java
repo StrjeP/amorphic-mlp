@@ -33,7 +33,7 @@ class HandshakeTest {
     void aLingeringOldVersionIsRefusedNamingBothSides() {
         assertThatThrownBy(() -> Handshake.check(URL, V2, new InstanceRef("greeter-1", V1, null), DECLARED, false))
                 .isInstanceOf(Handshake.Refused.class)
-                .hasMessage("routed to " + V2 + ", but " + URL + " is pkg:instance/greeter-1, which realises " + V1);
+                .hasMessage("routed to " + V2 + ", but " + URL + " is pkg:instance/greeter-1, which runs " + V1);
     }
 
     @Test
@@ -48,7 +48,7 @@ class HandshakeTest {
     @Test
     void aDeclaredIdentityMustMatchItsDeclaration() {
         assertThatThrownBy(() -> Handshake.check(URL, V2, new InstanceRef("greeter-1", V2, null), DECLARED, false))
-                .hasMessageContaining("declared as realising " + V1);
+                .hasMessageContaining("declared as running " + V1);
         assertThatThrownBy(() -> Handshake.check("http://elsewhere:9000", V2, new InstanceRef("greeter-2", V2, null),
                 DECLARED, false)).hasMessageContaining("declared at " + URL);
     }

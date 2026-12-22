@@ -5,9 +5,15 @@
 ## Its documents
 
 - The demo's scope and its step table are in `docs/history/amorphic-mlp-plan.md`. Each of that plan's "repositories" is a top-level directory here.
-- The pricing demo's scope and its step table are in `docs/history/amorphic-mlp-plan.md`.
 - `amorphic-demo-env/README.md` is the pricing demo's short page, for a newcomer (under five minutes to read: keep it so), and `amorphic-demo-env/DETAILS.md` is the reference, with the walkthrough and real captured output: new detail goes there.
 - `docs/guide.md` is the step-by-step guide for newcomers, with output captured from a fresh clone; keep it in step with `./demo` when commands or output change.
+
+## What the commands print
+
+- For somebody who has never seen the demo: who answers and what is compared, in words ("Java 1.1 as a service", "inside the app"). `scripts/names.sh` (`plain_names`) turns addresses into those names, for `demo` and `scripts/gate.sh`; add a name there, not in a command.
+- Addresses stay where they are the point: address tables and their diffs, all JSON (`quote`, `report`, `evidence`, `inventory --json`) and the records.
+- The number of the live table is `generation` in JSON and in the code, and "address table N" in what is printed.
+- The governor's sentences come from `RuleGovernor`, the inventory's from `ObservedInventory`. The tour shows the governor's evidence as it is, up to ", comparing".
 
 ## The tour
 

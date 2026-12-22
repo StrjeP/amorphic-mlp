@@ -52,10 +52,10 @@ class InventoryConfig {
 
     static Map<dev.amorphic.addressing.Address, String> placements() {
         Map<dev.amorphic.addressing.Address, String> m = new java.util.LinkedHashMap<>(Tooling.defaultPlacements());
-        m.put(LocalCapabilities.POSITIONS, "in-process in the demo app (always)");
-        m.put(LocalCapabilities.SUM, "in-process in the demo app (always)");
+        m.put(LocalCapabilities.POSITIONS, "inside the app (always)");
+        m.put(LocalCapabilities.SUM, "inside the app (always)");
         if (dev.amorphic.demo.pricing.BatchConvert.ifCoreInside().isPresent()) {
-            m.put(LocalCapabilities.BATCH_CONVERT, "in-process in the demo app (pricing-calc-core is inside it)");
+            m.put(LocalCapabilities.BATCH_CONVERT, "inside the app (it came with the pricing module)");
         }
         return m;
     }

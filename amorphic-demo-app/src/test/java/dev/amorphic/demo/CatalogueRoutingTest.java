@@ -199,7 +199,7 @@ class CatalogueRoutingTest {
         mvc.perform(get("/inventory"))
                 .andExpect(jsonPath("$.ready").value(false))
                 .andExpect(jsonPath("$.notReadyBecause", hasItem(containsString("the catalogue (remote at " + stubUrl
-                        + ") can't be reached"))));
+                        + ") hasn't answered since"))));
         // Quotes still work, on the answers the app holds.
         mvc.perform(get("/quote").param("amount", "10.00").param("from", "GBP").param("to", "USD"))
                 .andExpect(status().isOk());

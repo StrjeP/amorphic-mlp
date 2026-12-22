@@ -102,7 +102,7 @@ class RuleGovernorTest {
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("replace-withdrawn-shadow");
         assertThat(p.toTable()).isEqualTo(stageFile("1b"));
-        assertThat(p.seen()).containsExactly(PY + " vs " + J10 + ": 340 mismatches in 341 calls");
+        assertThat(p.seen()).containsExactly(PY + " vs " + J10 + ": 340 of 341 answers differed");
     }
 
     @Test
@@ -112,7 +112,7 @@ class RuleGovernorTest {
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("shadow-to-canary");
         assertThat(p.toTable()).isEqualTo(stageFile("2"));
-        assertThat(p.gate()).isEqualTo("1200 consecutive matches, 0 mismatches (rule needs 1000), comparing "
+        assertThat(p.gate()).isEqualTo("1200 answers in a row matched, and none differed (1000 are needed), comparing "
                 + PY + " vs " + J11);
     }
 
@@ -121,7 +121,7 @@ class RuleGovernorTest {
         table.set(stage(stageFile("1b"), 3));
         evidence.set(compared(3, PY, J11, 500, 0));
         assertThat(governor().propose(T)).isEqualTo(new Governor.Waiting(
-                List.of("rule shadow-to-canary needs 1000 consecutive matches; 500 so far")));
+                List.of("1000 answers in a row have to match before the next move. So far 500 have (rule shadow-to-canary)")));
     }
 
     @Test
@@ -130,7 +130,7 @@ class RuleGovernorTest {
         evidence.set(compared(3, PY, J11, 4, 12));
         assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.Holding.class, h -> {
             assertThat(h.rule()).isEqualTo("hold-on-mismatch");
-            assertThat(h.details()).singleElement().asString().contains("12 mismatches");
+            assertThat(h.details()).singleElement().asString().contains("12 of 16 answers differed");
         });
     }
 
@@ -147,9 +147,9 @@ class RuleGovernorTest {
                                 json.readTree("{\"total\":\"10.01\"}"), null, topology)))));
         assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.Holding.class, h -> assertThat(h.details())
                 .containsExactly(
-                        "py-1 (" + PY + ") vs java-2 (" + J11 + "): 12 mismatches in 16 calls, last seen on " + topology,
-                        "outcome pkg:outcome/account-value@1.0: the shadow's result differed in 1 of 3; last served "
-                                + "{\"total\":\"10.00\"}, shadow {\"total\":\"10.01\"}, on " + topology));
+                        "py-1 (" + PY + ") vs java-2 (" + J11 + "): 12 of 16 answers differed, last seen on " + topology,
+                        "outcome pkg:outcome/account-value@1.0: the shadow's result differed in 1 of 3; the last time, "
+                                + "{\"total\":\"10.00\"} was served and the shadow gave {\"total\":\"10.01\"}, on " + topology));
     }
 
     @Test
@@ -250,7 +250,7 @@ class RuleGovernorTest {
         table.set(stage(stageFile("4"), 1));
         evidence.set(new EvidenceView(1, List.of(new EvidenceView.Served(J11, "local", 200)), List.of()));
         assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.NoChange.class,
-                n -> assertThat(n.reason()).contains("folded in"));
+                n -> assertThat(n.reason()).contains("nowhere further to go"));
     }
 
     @Test
@@ -258,7 +258,7 @@ class RuleGovernorTest {
         table.set(stage(stageFile("1b"), 3));
         evidence.set(servedOnly(3, PY, 10));
         assertThat(governor().propose(T)).isInstanceOfSatisfying(Governor.Waiting.class,
-                w -> assertThat(w.reasons()).singleElement().asString().contains("evidence records"));
+                w -> assertThat(w.reasons()).singleElement().asString().contains("calls needed"));
     }
 
     @Test
@@ -287,7 +287,7 @@ class RuleGovernorTest {
             assertThat(d.by()).isEqualTo("sam");
             assertThat(d.how()).isEqualTo("approved");
             assertThat(d.rule()).isEqualTo("shadow-to-canary");
-            assertThat(d.evidence()).startsWith("1200 consecutive matches, 0 mismatches (rule needs 1000)");
+            assertThat(d.evidence()).startsWith("1200 answers in a row matched, and none differed (1000 are needed)");
             assertThat(d.generation()).isEqualTo(4);
             assertThat(d.table()).isEqualTo(stageFile("2"));
         });
@@ -423,7 +423,7 @@ class RuleGovernorTest {
         assertThat(p.capability()).isEqualTo(Q11);
         assertThat(p.toTable()).isEqualTo(p.fromTable());
         assertThat(p.change().catalogue()).isEqualTo("pkg:catalogue/workshop");
-        assertThat(p.change().describe()).contains("to shadow").contains("pkg:outcome/quote@1.0");
+        assertThat(p.change().describe()).contains("to stage shadow").contains("pkg:outcome/quote@1.0");
 
         Governor.ApproveResult r = g.approve(p.id(), T);
         assertThat(r).as(r.toString()).isInstanceOf(Governor.Changed.class);
@@ -440,7 +440,7 @@ class RuleGovernorTest {
         evidence.set(stage4With(new EvidenceView.Outcome("pkg:outcome/quote@1.0", 40, 40, 0, null, Q11)));
         Governor.ProposeResult waiting = recipeGovernor().propose(T);
         assertThat(waiting).isInstanceOf(Governor.Waiting.class);
-        assertThat(((Governor.Waiting) waiting).reasons().get(0)).contains("needs 100").contains("40 so far");
+        assertThat(((Governor.Waiting) waiting).reasons().get(0)).contains("100 results").contains("So far 40 have");
 
         evidence.set(stage4With(new EvidenceView.Outcome("pkg:outcome/quote@1.0", 120, 120, 0, null, Q11)));
         RuleGovernor g = recipeGovernor();
