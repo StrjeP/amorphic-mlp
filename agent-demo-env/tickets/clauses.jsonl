@@ -181,6 +181,7 @@
 {"ticket":"T-0301","input":"d90162605aba","clause":2}
 {"ticket":"T-0301","input":"22df602bc6ab","clause":2}
 {"ticket":"T-0302","input":"3555d7034475","clause":3}
+{"ticket":"T-0302","input":"27cb997f6fc0","clause":3}
 {"ticket":"T-0302","input":"5ab5bfa9a784","clause":3}
 {"ticket":"T-0303","input":"6c623fcf4e52","clause":2}
 {"ticket":"T-0303","input":"9a5e33b61a42","clause":7}
@@ -192,6 +193,7 @@
 {"ticket":"T-0306","input":"5d95f7717512","clause":3}
 {"ticket":"T-0306","input":"4d03ca7d172f","clause":3}
 {"ticket":"T-0307","input":"20ef8ab07590","clause":2}
+{"ticket":"T-0307","input":"0f0f17f87373","clause":7}
 {"ticket":"T-0307","input":"3cd1b43262a1","clause":2}
 {"ticket":"T-0308","input":"44d83046b852","clause":3}
 {"ticket":"T-0308","input":"2217a252d33b","clause":3}
@@ -200,6 +202,7 @@
 {"ticket":"T-0310","input":"89e137bd78b2","clause":3}
 {"ticket":"T-0310","input":"0d04c74bd26e","clause":3}
 {"ticket":"T-0311","input":"95099808fc96","clause":2}
+{"ticket":"T-0311","input":"e74e1fd4cb5e","clause":2}
 {"ticket":"T-0311","input":"3bbdd85b0a4b","clause":2}
 {"ticket":"T-0311","input":"ea3125d0bf8d","clause":2}
 {"ticket":"T-0312","input":"18242d1b0894","clause":2}
@@ -211,15 +214,19 @@
 {"ticket":"T-0315","input":"8617698c23f4","clause":2}
 {"ticket":"T-0315","input":"122aa56d99a0","clause":2}
 {"ticket":"T-0316","input":"7e76fd035a74","clause":3}
+{"ticket":"T-0316","input":"83e0ebd44dce","clause":3}
 {"ticket":"T-0317","input":"781976307682","clause":2}
+{"ticket":"T-0317","input":"018de2631621","clause":2}
 {"ticket":"T-0317","input":"585707d2ab2c","clause":2}
 {"ticket":"T-0318","input":"a498ae3b2d26","clause":3}
 {"ticket":"T-0319","input":"09efe40baab6","clause":2}
+{"ticket":"T-0319","input":"c18fb5a5b903","clause":2}
 {"ticket":"T-0319","input":"cdd39f48fd77","clause":7}
 {"ticket":"T-0320","input":"cbb4721da3db","clause":2}
 {"ticket":"T-0320","input":"48c6ca63d99a","clause":2}
 {"ticket":"T-0320","input":"3f1aa2496bb1","clause":2}
 {"ticket":"T-0321","input":"e1e5a71c8cbb","clause":3}
+{"ticket":"T-0321","input":"c84c1a4f58fa","clause":3}
 {"ticket":"T-0321","input":"75738377fdcd","clause":3}
 {"ticket":"T-0321","input":"7f55ca3ed3b3","clause":3}
 {"ticket":"T-0322","input":"1501992927a6","clause":2}
@@ -233,6 +240,7 @@
 {"ticket":"T-0324","input":"19940bd5bc9f","clause":2}
 {"ticket":"T-0325","input":"26f0969344a1","clause":3}
 {"ticket":"T-0326","input":"0526a5ca1f15","clause":2}
+{"ticket":"T-0326","input":"a9d799400b23","clause":1}
 {"ticket":"T-0326","input":"8355229ab1af","clause":2}
 {"ticket":"T-0327","input":"28fe71a6a692","clause":2}
 {"ticket":"T-0327","input":"82544e812ca9","clause":2}
