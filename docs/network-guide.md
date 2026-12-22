@@ -22,7 +22,7 @@ sample data is the same on every machine, so your figures will match.
 are made up, and played by a program of their own, which sees only what is posted to it.
 
 For the why behind it, read [the article](articles/one-late-file.md) or [the plan](history/pipeline-network-plan.md). For the full
-reference, see the [demo's README](../pipeline-demo-env/README.md).
+reference, see [the demo in detail](../pipeline-demo-env/DETAILS.md).
 
 ## Before you start
 
