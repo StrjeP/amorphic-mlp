@@ -19,7 +19,7 @@ class BundleTest {
     }
 
     private static Problem with(Problem p, Set<Clause> want, Set<Address> inProcess) {
-        return new Problem(p.name(), p.have(), want, p.catalogued(), p.available(), p.catalogueVersion(), p.weigh(),
+        return new Problem(p.name(), p.have(), want, p.catalogued(), p.available(), p.catalogueChangeNumber(), p.weigh(),
                 p.passed(), inProcess);
     }
 
@@ -59,7 +59,7 @@ class BundleTest {
         assertThat(plan.bundles()).isEmpty();
         assertThat(plan.cost()).isEqualTo(Cost.of(Map.of("trips", 3L, "trays", 2L)));
         // A plan can't claim a pass its steps can't share.
-        Plan claimed = new Plan(plan.name(), plan.have(), plan.want(), plan.steps(), plan.catalogueVersion(),
+        Plan claimed = new Plan(plan.name(), plan.have(), plan.want(), plan.steps(), plan.catalogueChangeNumber(),
                 plan.with(), plan(TRAY).bundles());
         assertThat(claimed.faults(remote)).anyMatch(f -> f.contains("can't share a pass"));
     }

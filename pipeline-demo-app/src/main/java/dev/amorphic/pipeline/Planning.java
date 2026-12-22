@@ -70,9 +70,9 @@ public final class Planning {
         Catalogue seen = Catalogue.join(catalogue.get().catalogue(), workshop.current().catalogue());
         return switch (PlannedRecipes.add(workshop, seen, Address.of(recipe.address().kind(), recipe.name()),
                 recipe.input(), recipe.description(), problem, found.plan())) {
-            case PlannedRecipes.Added a -> new Added(a.recipe().address().toString(), recipe.name(), false, a.version());
+            case PlannedRecipes.Added a -> new Added(a.recipe().address().toString(), recipe.name(), false, a.changeNumber());
             case PlannedRecipes.AlreadyHeld h -> new Added(h.recipe().address().toString(), recipe.name(), true,
-                    workshop.current().version());
+                    workshop.current().changeNumber());
             case PlannedRecipes.Refused r -> throw new IllegalArgumentException("the workshop refused the recipe: "
                     + r.reason());
         };

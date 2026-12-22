@@ -26,14 +26,14 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The catalogue's store: a log of changes, in order, never edited (spec 05, section 17). A change sets aspects of one
  * entry (the first change to an address adds it) or sets the policy. Changes are numbered from 1; the catalogue's
- * version is the number of the last one. Reading the log from the start gives the catalogue as of now ({@link #fold}).
+ * change number is the number of the last one. Reading the log from the start gives the catalogue as of now ({@link #fold}).
  *
  * <p>The store is YAML: {@code changes:}, a list, each item either {@code entry: <address>} with the aspects it sets
  * and an optional {@code note}, or {@code policy: { accept-undeclared: ... }}. A schema's {@code content} aspect names
  * its file, relative to the store, and the text is read in when the log is read.
  *
  * <p>Every change is checked against the catalogue's definition as of that point in the log (pass 4, sections 23 to 25):
- * the sort's definition must name each aspect set, each body must satisfy its aspect's schema, and an aspect the definition marks
+ * the kind's definition must name each aspect set, each body must satisfy its aspect's schema, and an aspect the definition marks
  * fixed can't be set again differently. The log starts from the {@link #ROOT root}, built in.
  */
 public final class CatalogueLog {
@@ -179,10 +179,10 @@ public final class CatalogueLog {
             throw new IllegalArgumentException(at + " names neither an entry nor the policy");
         }
         Address entry;
-        Aspects.Sort sort;
+        Aspects.Kind kind;
         try {
             entry = Address.parse(o.get("entry").asText());
-            sort = Aspects.Sort.of(entry);
+            kind = Aspects.Kind.of(entry);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(at + ": " + e.getMessage(), e);
         }
@@ -197,7 +197,7 @@ public final class CatalogueLog {
             if (!body.isObject()) {
                 throw new IllegalArgumentException(at + " (" + entry + "): aspect '" + name + "' is a mapping");
             }
-            if (sort == Aspects.Sort.SCHEMA && name.equals(Aspects.CONTENT) && body.has("content")) {
+            if (kind == Aspects.Kind.SCHEMA && name.equals(Aspects.CONTENT) && body.has("content")) {
                 throw new IllegalArgumentException(at + " (" + entry + "): a schema's content names its file; its text"
                         + " is read in from there");
             }
@@ -213,14 +213,14 @@ public final class CatalogueLog {
         return changes;
     }
 
-    /** The number of the last change: the catalogue's version, as text. "0" for an empty log. */
-    public String version() {
+    /** The number of the last change: the catalogue's change number, as text. "0" for an empty log. */
+    public String changeNumber() {
         return String.valueOf(changes.size());
     }
 
     /**
      * The catalogue as of now: the root, then the log read from the start. A change that breaks the log's rules fails
-     * here, naming it: an aspect its sort's definition doesn't name, a body its schema refuses, a fixed aspect set again
+     * here, naming it: an aspect its kind's definition doesn't name, a body its schema refuses, a fixed aspect set again
      * differently, an entry's version before its capability, a schema file that isn't there, a definition that drops an
      * aspect.
      */
@@ -228,27 +228,27 @@ public final class CatalogueLog {
         Folding f = new Folding(ROOT, where);
         changes.forEach(c -> f.apply(c, files, true));
         List<Entry> all = List.copyOf(f.entries.values());
-        return new CatalogueCopy(catalogue, version(), all, f.acceptUndeclared,
+        return new CatalogueCopy(catalogue, changeNumber(), all, f.acceptUndeclared,
                 Entries.catalogue(all, f.acceptUndeclared, where));
     }
 
-    /** The entries as changes are applied, with the definition in force for each sort. */
+    /** The entries as changes are applied, with the definition in force for each kind. */
     private static final class Folding {
         final Map<Address, Entry> entries;
-        final Map<Aspects.Sort, Definition> definitions = new java.util.EnumMap<>(Aspects.Sort.class);
+        final Map<Aspects.Kind, Definition> definitions = new java.util.EnumMap<>(Aspects.Kind.class);
         final String where;
         Boolean acceptUndeclared;
 
         Folding(Map<Address, Entry> start, String where) {
             this.entries = new LinkedHashMap<>(start);
             this.where = where;
-            start.values().stream().filter(e -> e.sort() == Aspects.Sort.DEFINITION).map(Definition::of).forEach(this::use);
+            start.values().stream().filter(e -> e.kind() == Aspects.Kind.DEFINITION).map(Definition::of).forEach(this::use);
         }
 
         private void use(Definition m) {
-            Definition now = definitions.get(m.sort());
+            Definition now = definitions.get(m.kind());
             if (now == null || m.address().version().orElseThrow().isNewerThan(now.address().version().orElseThrow())) {
-                definitions.put(m.sort(), m);
+                definitions.put(m.kind(), m);
             }
         }
 
@@ -258,26 +258,26 @@ public final class CatalogueLog {
                 acceptUndeclared = c.acceptUndeclared();
                 return;
             }
-            Aspects.Sort sort = Aspects.Sort.of(c.entry());
+            Aspects.Kind kind = Aspects.Kind.of(c.entry());
             Entry was = entries.get(c.entry());
-            if (was == null && sort == Aspects.Sort.VERSION
+            if (was == null && kind == Aspects.Kind.VERSION
                     && !entries.containsKey(Address.of(c.entry().kind(), c.entry().name()))) {
                 throw new IllegalArgumentException(at + ": add the capability " + Address.of(c.entry().kind(),
                         c.entry().name()) + " before its versions");
             }
-            Definition definition = definitions.get(sort);
+            Definition definition = definitions.get(kind);
             if (checked && definition == null) {
-                throw new IllegalArgumentException(at + ": there is no definition for a " + sort.label());
+                throw new IllegalArgumentException(at + ": there is no definition for a " + kind.label());
             }
             Map<String, Aspect> set = new LinkedHashMap<>();
             for (Map.Entry<String, JsonNode> s : c.set().entrySet()) {
                 String name = s.getKey();
-                JsonNode body = sort == Aspects.Sort.SCHEMA && name.equals(Aspects.CONTENT)
+                JsonNode body = kind == Aspects.Kind.SCHEMA && name.equals(Aspects.CONTENT)
                         ? content(c, s.getValue(), files, at) : s.getValue();
                 Definition.Part part = definition == null ? null : definition.aspects().get(name);
                 if (checked) {
                     if (part == null) {
-                        throw new IllegalArgumentException(at + ": a " + sort.label() + " has no aspect '" + name
+                        throw new IllegalArgumentException(at + ": a " + kind.label() + " has no aspect '" + name
                                 + "' (its definition, " + definition.address() + ", names " + String.join(", ",
                                         definition.aspects().keySet()) + ")");
                     }
@@ -293,10 +293,10 @@ public final class CatalogueLog {
                                 + " instead");
                     }
                 }
-                set.put(name, new Aspect(part != null ? part.schema() : schemaOfRoot(sort, name), body));
+                set.put(name, new Aspect(part != null ? part.schema() : schemaOfRoot(kind, name), body));
             }
             Entry next = was == null ? new Entry(c.entry(), set) : was.with(set);
-            if (sort == Aspects.Sort.DEFINITION) {
+            if (kind == Aspects.Kind.DEFINITION) {
                 Definition m;
                 try {
                     m = Definition.of(next);
@@ -315,14 +315,14 @@ public final class CatalogueLog {
 
         /** A new definition keeps every aspect of the earlier versions in its major, and names schemas the catalogue has. */
         private void checkDefinition(Definition m, String at) {
-            Definition now = definitions.get(m.sort());
+            Definition now = definitions.get(m.kind());
             if (now != null && m.major() != now.major()) {
-                throw new IllegalArgumentException(at + ": " + m.address() + " is a new major of the " + m.sort().label()
+                throw new IllegalArgumentException(at + ": " + m.address() + " is a new major of the " + m.kind().label()
                         + " definition; reading entries written under one major as another needs lenses, which aren't"
                         + " built yet");
             }
             for (Entry e : entries.values()) {
-                if (e.sort() != Aspects.Sort.DEFINITION || e.address().equals(m.address())
+                if (e.kind() != Aspects.Kind.DEFINITION || e.address().equals(m.address())
                         || !e.address().name().equals(m.address().name())) {
                     continue;
                 }
@@ -353,12 +353,12 @@ public final class CatalogueLog {
         }
 
         /** Only while the root itself is read: the schema the root gives an aspect, from its own definitions. */
-        private Address schemaOfRoot(Aspects.Sort sort, String name) {
-            Definition m = definitions.get(sort);
+        private Address schemaOfRoot(Aspects.Kind kind, String name) {
+            Definition m = definitions.get(kind);
             if (m != null && m.aspects().containsKey(name)) {
                 return m.aspects().get(name).schema();
             }
-            return Address.parse("pkg:schema/catalogue-" + (name.equals(Aspects.ABOUT) ? sort.label() + "-" : "")
+            return Address.parse("pkg:schema/catalogue-" + (name.equals(Aspects.ABOUT) ? kind.label() + "-" : "")
                     + name + "@1.0");
         }
     }
@@ -394,9 +394,9 @@ public final class CatalogueLog {
                 out.add(now.address());
             } else {
                 out.add(c.entry());
-                if (Aspects.Sort.of(c.entry()) == Aspects.Sort.CAPABILITY) {
+                if (Aspects.Kind.of(c.entry()) == Aspects.Kind.CAPABILITY) {
                     now.entries().stream()
-                            .filter(e -> e.sort() == Aspects.Sort.VERSION && e.address().kind().equals(c.entry().kind())
+                            .filter(e -> e.kind() == Aspects.Kind.VERSION && e.address().kind().equals(c.entry().kind())
                                     && e.address().name().equals(c.entry().name()))
                             .forEach(e -> out.add(e.address()));
                 }

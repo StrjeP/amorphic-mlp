@@ -7,10 +7,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Which aspects one sort of entry may have, each with its schema and whether it is fixed once given (spec 05, section
- * 23). A definition is itself an entry, {@code pkg:definition/<sort>@<version>}, whose {@code aspects} aspect says this.
+ * Which aspects one kind of entry may have, each with its schema and whether it is fixed once given (spec 05, section
+ * 23). A definition is itself an entry, {@code pkg:definition/<kind>@<version>}, whose {@code aspects} aspect says this.
  */
-public record Definition(Address address, Aspects.Sort sort, Map<String, Part> aspects) {
+public record Definition(Address address, Aspects.Kind kind, Map<String, Part> aspects) {
 
     /** One aspect a definition names. */
     public record Part(Address schema, boolean fixed) {}
@@ -21,10 +21,10 @@ public record Definition(Address address, Aspects.Sort sort, Map<String, Part> a
 
     /** The definition {@code entry} says, or why it can't be one. */
     static Definition of(Entry entry) {
-        Aspects.Sort sort = Aspects.Sort.labelled(entry.address().name());
-        if (sort == null) {
+        Aspects.Kind kind = Aspects.Kind.labelled(entry.address().name());
+        if (kind == null) {
             throw new IllegalArgumentException(entry.address() + " is a definition for '" + entry.address().name()
-                    + "', which is not a sort of entry (a new sort needs code for now)");
+                    + "', which is not a kind of entry (a new kind needs code for now)");
         }
         Aspect a = entry.aspects().get(Aspects.ASPECTS);
         if (a == null) {
@@ -35,7 +35,7 @@ public record Definition(Address address, Aspects.Sort sort, Map<String, Part> a
             JsonNode n = p.getValue();
             parts.put(p.getKey(), new Part(Address.parse(n.get("schema").asText()), n.path("fixed").asBoolean(false)));
         }
-        return new Definition(entry.address(), sort, parts);
+        return new Definition(entry.address(), kind, parts);
     }
 
     public int major() {

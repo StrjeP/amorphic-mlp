@@ -17,10 +17,10 @@ import java.util.Set;
 
 /**
  * The catalogue's wire forms (spec 05). An entry is {@code {address, aspects: {<name>: {schema, body}}}} (section 16).
- * A lookup's answer is {@code {address, version, asked, entries, chosen, warnings, noMatch}}, its entries a list; the
- * listing is {@code {address, version, accept-undeclared, entries}}; the policy is {@code {address, version,
- * accept-undeclared}}; a change event is {@code {address, version, changed}}; subscribing sends {@code {subscriber}} and
- * gets {@code {address, version, problem}}. Addresses are canonical text, read at the edge.
+ * A lookup's answer is {@code {address, changeNumber, asked, entries, chosen, warnings, noMatch}}, its entries a list; the
+ * listing is {@code {address, changeNumber, accept-undeclared, entries}}; the policy is {@code {address, changeNumber,
+ * accept-undeclared}}; a change event is {@code {address, changeNumber, changed}}; subscribing sends {@code {subscriber}} and
+ * gets {@code {address, changeNumber, problem}}. Addresses are canonical text, read at the edge.
  */
 public final class CatalogueJson {
 
@@ -76,7 +76,7 @@ public final class CatalogueJson {
         }
         ObjectNode n = JSON.createObjectNode();
         n.put("address", a.catalogue().toString());
-        n.put("version", a.version());
+        n.put("changeNumber", a.changeNumber());
         n.set("asked", asked(a.asked()));
         n.set("entries", entries(a.wire()));
         if (a.chosen() != null) {
@@ -167,7 +167,7 @@ public final class CatalogueJson {
             for (Answer r : referred) {
                 typed = Catalogue.join(typed, r.entries());
             }
-            return new Answer(Address.parse(n.get("address").asText()), n.get("version").asText(), l, typed, entries,
+            return new Answer(Address.parse(n.get("address").asText()), n.get("changeNumber").asText(), l, typed, entries,
                     n.hasNonNull("chosen") ? Address.parse(n.get("chosen").asText()) : null, warnings,
                     n.hasNonNull("noMatch") ? n.get("noMatch").asText() : null, referrals, referred);
         } catch (RuntimeException e) {
@@ -175,14 +175,14 @@ public final class CatalogueJson {
         }
     }
 
-    /** The listing: the capability and version entries, at the whole catalogue's version. */
+    /** The listing: the capability and version entries, at the whole catalogue's change number. */
     public static ObjectNode listing(CatalogueCopy listing) {
         if (listing.entries() == null) {
             throw new IllegalArgumentException("a listing made in memory has no wire form");
         }
         ObjectNode n = JSON.createObjectNode();
         n.put("address", listing.address().toString());
-        n.put("version", listing.version());
+        n.put("changeNumber", listing.changeNumber());
         if (listing.acceptUndeclared() != null) {
             n.put("accept-undeclared", listing.acceptUndeclared());
         }
@@ -201,8 +201,8 @@ public final class CatalogueJson {
     }
 
     private static CatalogueCopy readListing(JsonNode n) {
-        if (!n.hasNonNull("address") || !n.hasNonNull("version") || !n.has("entries")) {
-            throw new CatalogueUnavailableException("a listing needs address, version and entries");
+        if (!n.hasNonNull("address") || !n.hasNonNull("changeNumber") || !n.has("entries")) {
+            throw new CatalogueUnavailableException("a listing needs address, changeNumber and entries");
         }
         try {
             Address address = Address.parse(n.get("address").asText());
@@ -212,7 +212,7 @@ public final class CatalogueJson {
             n.path("referrals").forEach(r -> referrals.add(Address.parse(r.asText())));
             List<CatalogueCopy> referred = new ArrayList<>();
             n.path("referred").forEach(r -> referred.add(readListing(r)));
-            CatalogueCopy own = new CatalogueCopy(address, n.get("version").asText(), entries, policy,
+            CatalogueCopy own = new CatalogueCopy(address, n.get("changeNumber").asText(), entries, policy,
                     Entries.catalogue(entries, policy, address.toString()), referrals, List.of());
             return referred.isEmpty() ? own : own.joined(referred);
         } catch (RuntimeException e) {
@@ -221,21 +221,21 @@ public final class CatalogueJson {
     }
 
     public static ObjectNode policy(Policy p) {
-        return JSON.createObjectNode().put("address", p.catalogue().toString()).put("version", p.version())
+        return JSON.createObjectNode().put("address", p.catalogue().toString()).put("changeNumber", p.changeNumber())
                 .put("accept-undeclared", p.acceptUndeclared());
     }
 
     public static Policy readPolicy(String text) {
         JsonNode n = parse(text);
-        if (!n.hasNonNull("address") || !n.hasNonNull("version")) {
-            throw new CatalogueUnavailableException("a policy needs address and version");
+        if (!n.hasNonNull("address") || !n.hasNonNull("changeNumber")) {
+            throw new CatalogueUnavailableException("a policy needs address and changeNumber");
         }
-        return new Policy(Address.parse(n.get("address").asText()), n.get("version").asText(),
+        return new Policy(Address.parse(n.get("address").asText()), n.get("changeNumber").asText(),
                 n.path("accept-undeclared").asBoolean(false));
     }
 
-    public static ObjectNode event(Address address, String version, Set<Address> changed) {
-        ObjectNode n = JSON.createObjectNode().put("address", address.toString()).put("version", version);
+    public static ObjectNode event(Address address, String changeNumber, Set<Address> changed) {
+        ObjectNode n = JSON.createObjectNode().put("address", address.toString()).put("changeNumber", changeNumber);
         if (changed != null) {
             ArrayNode list = n.putArray("changed");
             changed.forEach(a -> list.add(a.toString()));
@@ -258,7 +258,7 @@ public final class CatalogueJson {
     }
 
     public static ObjectNode renewal(Address address, Renewal r) {
-        ObjectNode n = JSON.createObjectNode().put("address", address.toString()).put("version", r.version());
+        ObjectNode n = JSON.createObjectNode().put("address", address.toString()).put("changeNumber", r.changeNumber());
         if (r.problem() != null) {
             n.put("problem", r.problem());
         }
@@ -267,10 +267,10 @@ public final class CatalogueJson {
 
     public static Renewal readRenewal(String text) {
         JsonNode n = parse(text);
-        if (!n.hasNonNull("version")) {
-            throw new CatalogueUnavailableException("a subscription reply needs a version");
+        if (!n.hasNonNull("changeNumber")) {
+            throw new CatalogueUnavailableException("a subscription reply needs a changeNumber");
         }
-        return new Renewal(n.get("version").asText(), n.hasNonNull("problem") ? n.get("problem").asText() : null);
+        return new Renewal(n.get("changeNumber").asText(), n.hasNonNull("problem") ? n.get("problem").asText() : null);
     }
 
     /** A change to append (spec 05, section 42): who writes, the entry, the aspects it sets and an optional note. */
@@ -284,11 +284,11 @@ public final class CatalogueJson {
         return n;
     }
 
-    /** What an append did: {@code {added: true, position, version}} or {@code {added: false, reason}}. */
+    /** What an append did: {@code {added: true, position, changeNumber}} or {@code {added: false, reason}}. */
     public static ObjectNode appended(FileCatalogue.Appended a) {
         return switch (a) {
             case FileCatalogue.Added added -> JSON.createObjectNode().put("added", true).put("position", added.position())
-                    .put("version", added.version());
+                    .put("changeNumber", added.changeNumber());
             case FileCatalogue.Refused r -> JSON.createObjectNode().put("added", false).put("reason", r.reason());
         };
     }
@@ -296,7 +296,7 @@ public final class CatalogueJson {
     public static FileCatalogue.Appended readAppended(String text) {
         JsonNode n = parse(text);
         return n.path("added").asBoolean(false)
-                ? new FileCatalogue.Added(n.path("position").asInt(), n.path("version").asText())
+                ? new FileCatalogue.Added(n.path("position").asInt(), n.path("changeNumber").asText())
                 : new FileCatalogue.Refused(n.path("reason").asText("refused, with no reason given"));
     }
 

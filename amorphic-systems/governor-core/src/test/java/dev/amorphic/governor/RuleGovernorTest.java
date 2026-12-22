@@ -427,7 +427,7 @@ class RuleGovernorTest {
 
         Governor.ApproveResult r = g.approve(p.id(), T);
         assertThat(r).as(r.toString()).isInstanceOf(Governor.Changed.class);
-        assertThat(((Governor.Changed) r).version()).isEqualTo("33");
+        assertThat(((Governor.Changed) r).changeNumber()).isEqualTo("33");
         assertThat(appended).containsExactly("pkg:catalogue/workshop " + Q11 + " [visibility] {\"stage\":\"shadow\"}");
         assertThat(applied).isEmpty();
         assertThat(g.approve(p.id(), T)).isInstanceOf(Governor.Rejected.class);

@@ -152,7 +152,7 @@ class CatalogueContractsTest {
         Path store = dir.resolve("catalogue.yaml");
         Files.writeString(store, KITCHEN_LOG);
         try (FileCatalogue served = new FileCatalogue(store, CATALOGUE, Clock.systemUTC(), Runnable::run)) {
-            String before = served.current().version();
+            String before = served.current().changeNumber();
 
             // Neither by a later change...
             Files.writeString(store, KITCHEN_LOG + """
@@ -163,7 +163,7 @@ class CatalogueContractsTest {
                           ensures: { dough: pkg:schema/dough@1.0 is proved, cloth: pkg:schema/cloth@1.0 }
                     """);
             assertThat(served.check()).isFalse();
-            assertThat(served.current().version()).isEqualTo(before);
+            assertThat(served.current().changeNumber()).isEqualTo(before);
             assertThat(served.health().problem()).contains("changes the contract of pkg:amorphic/prove@1.0?lang=java")
                     .contains("publish a new version");
 

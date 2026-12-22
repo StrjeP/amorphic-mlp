@@ -18,7 +18,7 @@ From what each step needs and gives back. Its decisions are in `docs/history/pla
 
 - A `Problem` is a name (what the plan is for), have (input field to clause) and want (clauses), the catalogued versions, the versions available (the inventory's word) and the catalogue's change number.
 - `Planner.plan` is a cheapest-path search over the highest usable version of each major and implementation (`Problem.usable`, via the `Resolver`), weighed by `Problem.weigh` then fewest steps, with no estimate yet
-  - it returns `Found(Plan)` (name, have, want, pinned versions, the catalogue's change number; addressed `pkg:plan/<name>?hash=<sha-256>` over name, have, want and steps, not the catalogue version, since published contracts never change) or `NoPlan` (unreachable wants, `missing` clauses nothing ensures, `wouldHelp`: catalogued versions not running that would make a plan).
+  - it returns `Found(Plan)` (name, have, want, pinned versions, the catalogue's change number; addressed `pkg:plan/<name>?hash=<sha-256>` over name, have, want and steps, not the change number, since published contracts never change) or `NoPlan` (unreachable wants, `missing` clauses nothing ensures, `wouldHelp`: catalogued versions not running that would make a plan).
 - `Plan.faults(problem)` checks any plan, whoever made it.
 - `Replay.of(recipe, have, actions)` runs any recipe against the contracts and names the steps passing data through that ensure nothing new (`redundant()`).
 - `Demand.of(specification, request, missing, problem)` turns a missing condition into what would have to be built: a check right after the step that makes the data, sent the data and all that step was sent (`without(field)` leaves one out).

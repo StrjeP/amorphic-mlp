@@ -15,8 +15,8 @@ public interface CatalogueSink {
 
     sealed interface Result permits Accepted, Refused {}
 
-    /** Appended: the catalogue is now at {@code version}. */
-    record Accepted(String version) implements Result {}
+    /** Appended: the catalogue is now at {@code changeNumber}. */
+    record Accepted(String changeNumber) implements Result {}
 
     record Refused(String reason) implements Result {}
 }

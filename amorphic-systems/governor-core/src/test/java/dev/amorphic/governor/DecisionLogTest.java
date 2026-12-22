@@ -57,4 +57,16 @@ class DecisionLogTest {
 
         assertThat(log.read()).containsExactly(BY_HAND, APPROVED);
     }
+
+    /** The catalogue's change number was written as {@code catalogueVersion} until 22 December 2026. */
+    @Test
+    void aChangeNumberWrittenUnderItsOldNameStillReads() throws Exception {
+        Path file = dir.resolve("decisions.jsonl");
+        new DecisionLog(file).record(CATALOGUE);
+        String now = Files.readString(file);
+        assertThat(now).contains("\"catalogueChangeNumber\":\"38\"");
+        Files.writeString(file, now.replace("catalogueChangeNumber", "catalogueVersion"));
+
+        assertThat(new DecisionLog(file).read()).containsExactly(CATALOGUE);
+    }
 }

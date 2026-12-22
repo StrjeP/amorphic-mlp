@@ -27,11 +27,11 @@ import java.util.function.Supplier;
  *   <li>a change event marks every answer whose request matches an address the event names (and the listing and the
  *       policy), so they are asked again the next time they are wanted ({@link #changed});
  *   <li>renewing its lease ({@link #renew}, every few seconds once {@link #startRenewing started}) says the catalogue's
- *       version; if it isn't the last one heard of, the cache doesn't know what changed, so it marks everything.
+ *       change number; if it isn't the last one heard of, the cache doesn't know what changed, so it marks everything.
  * </ul>
  *
  * <p>If the catalogue can't be reached, an answer the cache holds is served as it was and the cache is stale; a lookup
- * it has never been given fails. Each answer is whole and stamped with the catalogue version it came from.
+ * it has never been given fails. Each answer is whole and stamped with the change number of the catalogue it came from.
  *
  * <p>Where the catalogue is can change ({@link #prepare} then {@link #commit}): a new place is asked for its policy and
  * listing first, so a routing table that names a catalogue that doesn't answer can be refused before anything changes.
@@ -50,20 +50,20 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
     public static final Duration RENEW_EVERY = Duration.ofSeconds(5);
 
     /**
-     * What a reader can say about its cache. {@code version} is the latest catalogue version it has heard of;
+     * What a reader can say about its cache. {@code changeNumber} is the latest it has heard of;
      * {@code confirmed} is when the catalogue last answered; {@code staleSince} is set while it can't be reached, with
      * {@code error} saying why. {@code problem} is what the catalogue itself is reporting (a refused edit), or null.
      * {@code answers} is how many answers the cache holds. {@code others} are the catalogues it has been referred to.
      */
-    public record Status(Address address, String version, String where, boolean stale, Instant confirmed,
+    public record Status(Address address, String changeNumber, String where, boolean stale, Instant confirmed,
             Instant staleSince, String problem, String error, int answers, List<Other> others) {
 
         public Status {
             others = others == null ? List.of() : List.copyOf(others);
         }
 
-        public String shortVersion() {
-            return CatalogueCopy.shorten(version);
+        public String shortChangeNumber() {
+            return CatalogueCopy.shorten(changeNumber);
         }
     }
 
@@ -78,10 +78,10 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
         }
     }
 
-    /** A catalogue the cache was referred to: its name, the latest version heard of, where it is, and whether it can be reached. */
-    public record Other(Address address, String version, String where, boolean stale) {}
+    /** A catalogue the cache was referred to: its name, the latest change number heard of, where it is, and whether it can be reached. */
+    public record Other(Address address, String changeNumber, String where, boolean stale) {}
 
-    private record Followed(CatalogueSource source, String version, String error) {}
+    private record Followed(CatalogueSource source, String changeNumber, String error) {}
 
     private static final String LISTING = "listing";
     private static final String POLICY = "policy";
@@ -89,7 +89,7 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
     /** An answer held, and whether it is still current. */
     private record Held(Object answer, boolean current) {}
 
-    private record State(CatalogueSource source, String version, Instant confirmed, Instant staleSince,
+    private record State(CatalogueSource source, String changeNumber, Instant confirmed, Instant staleSince,
             String problem, String error) {}
 
     private final String id;
@@ -115,7 +115,7 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
         this.clock = clock;
         this.catalogues = catalogues;
         Prepared p = ask(source);
-        this.state = new State(source, p.listing().version(), clock.instant(), null, null, null);
+        this.state = new State(source, p.listing().changeNumber(), clock.instant(), null, null, null);
         keep(p);
         renew();
     }
@@ -127,17 +127,17 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
 
     @Override
     public Answer lookup(Lookup lookup) {
-        return get(lookup, () -> follow(state.source().lookup(lookup)), Answer::version);
+        return get(lookup, () -> follow(state.source().lookup(lookup)), Answer::changeNumber);
     }
 
     @Override
     public CatalogueCopy listing() {
-        return get(LISTING, () -> follow(state.source().listing()), CatalogueCopy::version);
+        return get(LISTING, () -> follow(state.source().listing()), CatalogueCopy::changeNumber);
     }
 
     @Override
     public Policy policy() {
-        return get(POLICY, () -> state.source().policy(), Policy::version);
+        return get(POLICY, () -> state.source().policy(), Policy::changeNumber);
     }
 
     public CatalogueSource source() {
@@ -147,8 +147,8 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
     public Status status() {
         State s = state;
         List<Other> o = new ArrayList<>();
-        others.forEach((name, f) -> o.add(new Other(name, f.version(), f.source().describe(), f.error() != null)));
-        return new Status(s.source().address(), s.version(), s.source().describe(), s.staleSince() != null,
+        others.forEach((name, f) -> o.add(new Other(name, f.changeNumber(), f.source().describe(), f.error() != null)));
+        return new Status(s.source().address(), s.changeNumber(), s.source().describe(), s.staleSince() != null,
                 s.confirmed(), s.staleSince(), s.problem(), s.error(), held.size(), o);
     }
 
@@ -172,7 +172,7 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
         CatalogueSource was = state.source();
         java.util.List<Lookup> asked = held.keySet().stream().filter(Lookup.class::isInstance).map(Lookup.class::cast)
                 .toList();
-        state = new State(p.source(), p.listing().version(), clock.instant(), null, null, null);
+        state = new State(p.source(), p.listing().changeNumber(), clock.instant(), null, null, null);
         held.clear();
         keep(p);
         for (Lookup l : asked) {
@@ -185,53 +185,53 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
         if (was != p.source()) {
             was.unsubscribe(this);
             LOG.log(System.Logger.Level.INFO, "catalogue now " + p.source().describe() + ", at "
-                    + p.listing().shortVersion());
+                    + p.listing().shortChangeNumber());
         }
         renew();
     }
 
     @Override
-    public synchronized void changed(Address catalogue, String version, Set<Address> changed) {
+    public synchronized void changed(Address catalogue, String changeNumber, Set<Address> changed) {
         State s = state;
         Followed other = others.get(catalogue);
         if (!catalogue.equals(s.source().address()) && other != null) {
-            if (!version.equals(other.version())) {
+            if (!changeNumber.equals(other.changeNumber())) {
                 int marked = mark(changed);
-                others.put(catalogue, new Followed(other.source(), version, other.error()));
-                LOG.log(System.Logger.Level.INFO, catalogue + " changed: " + other.version() + " -> " + version + "; "
+                others.put(catalogue, new Followed(other.source(), changeNumber, other.error()));
+                LOG.log(System.Logger.Level.INFO, catalogue + " changed: " + other.changeNumber() + " -> " + changeNumber + "; "
                         + marked + " answer(s) to ask again");
             }
             return;
         }
-        if (!catalogue.equals(s.source().address()) || version.equals(s.version())) {
+        if (!catalogue.equals(s.source().address()) || changeNumber.equals(s.changeNumber())) {
             return;
         }
         int marked = mark(changed);
-        state = new State(s.source(), version, s.confirmed(), s.staleSince(), s.problem(), s.error());
-        LOG.log(System.Logger.Level.INFO, "catalogue changed: " + CatalogueCopy.shorten(s.version()) + " -> "
-                + CatalogueCopy.shorten(version) + "; " + marked + " answer(s) to ask again");
+        state = new State(s.source(), changeNumber, s.confirmed(), s.staleSince(), s.problem(), s.error());
+        LOG.log(System.Logger.Level.INFO, "catalogue changed: " + CatalogueCopy.shorten(s.changeNumber()) + " -> "
+                + CatalogueCopy.shorten(changeNumber) + "; " + marked + " answer(s) to ask again");
     }
 
-    /** Renews the lease; if the catalogue's version isn't the last one heard of, marks every answer. */
+    /** Renews the lease; if the catalogue's change number isn't the last one heard of, marks every answer. */
     public synchronized void renew() {
         State s = state;
         try {
             Renewal r = s.source().subscribe(this);
-            if (!r.version().equals(s.version())) {
+            if (!r.changeNumber().equals(s.changeNumber())) {
                 int marked = mark(null);
-                LOG.log(System.Logger.Level.INFO, "catalogue version on renewal is " + CatalogueCopy.shorten(r.version())
-                        + ", not " + CatalogueCopy.shorten(s.version()) + "; " + marked + " answer(s) to ask again");
+                LOG.log(System.Logger.Level.INFO, "the catalogue on renewal is at change " + CatalogueCopy.shorten(r.changeNumber())
+                        + ", not " + CatalogueCopy.shorten(s.changeNumber()) + "; " + marked + " answer(s) to ask again");
             }
-            state = new State(s.source(), r.version(), clock.instant(), null, r.problem(), null);
+            state = new State(s.source(), r.changeNumber(), clock.instant(), null, r.problem(), null);
         } catch (RuntimeException e) {
             stale(e);
         }
         others.forEach((name, f) -> {
             try {
                 Renewal r = f.source().subscribe(this);
-                heard(name, f.source(), r.version());
+                heard(name, f.source(), r.changeNumber());
             } catch (RuntimeException e) {
-                others.put(name, new Followed(f.source(), f.version(), e.getMessage()));
+                others.put(name, new Followed(f.source(), f.changeNumber(), e.getMessage()));
             }
         });
     }
@@ -278,7 +278,7 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
      * can't be reached, an answer held is returned as it was and the cache is stale.
      */
     @SuppressWarnings("unchecked")
-    private <T> T get(Object key, Supplier<T> ask, java.util.function.Function<T, String> version) {
+    private <T> T get(Object key, Supplier<T> ask, java.util.function.Function<T, String> changeNumber) {
         Held h = held.get(key);
         if (h != null && h.current()) {
             return (T) h.answer();
@@ -293,23 +293,23 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
             }
             throw e;
         }
-        answered(key, answer, version.apply(answer));
+        answered(key, answer, changeNumber.apply(answer));
         return answer;
     }
 
     /**
-     * Keeps a new answer. One from a version not yet heard of means the catalogue changed without this cache being
+     * Keeps a new answer. One at a change number not yet heard of means the catalogue changed without this cache being
      * told: everything else held is marked, since the cache doesn't know what changed.
      */
-    private synchronized void answered(Object key, Object answer, String version) {
+    private synchronized void answered(Object key, Object answer, String changeNumber) {
         State s = state;
-        if (!version.equals(s.version())) {
+        if (!changeNumber.equals(s.changeNumber())) {
             mark(null);
-            LOG.log(System.Logger.Level.INFO, "an answer came at catalogue version " + CatalogueCopy.shorten(version)
-                    + ", not " + CatalogueCopy.shorten(s.version()) + "; everything else held is to be asked again");
+            LOG.log(System.Logger.Level.INFO, "an answer came at catalogue change " + CatalogueCopy.shorten(changeNumber)
+                    + ", not " + CatalogueCopy.shorten(s.changeNumber()) + "; everything else held is to be asked again");
         }
         held.put(key, new Held(answer, true));
-        state = new State(s.source(), version, clock.instant(), null, s.problem(), null);
+        state = new State(s.source(), changeNumber, clock.instant(), null, s.problem(), null);
     }
 
     /** Marks the answers {@code changed} touches (every answer, when it is null); returns how many. */
@@ -341,7 +341,7 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
         walk(first.catalogue(), first.referrals(), source -> {
             Answer a = source.lookup(first.asked());
             got.add(a);
-            return new Step(a.version(), a.referrals());
+            return new Step(a.changeNumber(), a.referrals());
         }, missing);
         return first.joined(got, missing);
     }
@@ -355,12 +355,12 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
         walk(first.address(), first.referrals(), source -> {
             CatalogueCopy c = source.listing();
             got.add(c);
-            return new Step(c.version(), c.referrals());
+            return new Step(c.changeNumber(), c.referrals());
         }, new ArrayList<>());
         return first.joined(got);
     }
 
-    private record Step(String version, List<Address> referrals) {}
+    private record Step(String changeNumber, List<Address> referrals) {}
 
     /** Asks each catalogue referred to, once, following their referrals; notes in {@code missing} what can't be asked. */
     private void walk(Address from, List<Address> referrals, java.util.function.Function<CatalogueSource, Step> ask,
@@ -379,11 +379,11 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
             }
             try {
                 Step step = ask.apply(source.get());
-                heard(name, source.get(), step.version());
+                heard(name, source.get(), step.changeNumber());
                 todo.addAll(step.referrals());
             } catch (CatalogueUnavailableException e) {
                 Followed f = others.get(name);
-                others.put(name, new Followed(source.get(), f == null ? null : f.version(), e.getMessage()));
+                others.put(name, new Followed(source.get(), f == null ? null : f.changeNumber(), e.getMessage()));
                 missing.add("referred to " + name + ", which can't be reached (" + e.getMessage()
                         + "); answered without it");
             }
@@ -398,36 +398,36 @@ public final class CatalogueCache implements Subscriber, Lookups, AutoCloseable 
         }
         Optional<CatalogueSource> found = catalogues.find(name);
         found.ifPresent(source -> {
-            String version = null;
+            String changeNumber = null;
             String error = null;
             try {
-                version = source.subscribe(this).version();
+                changeNumber = source.subscribe(this).changeNumber();
             } catch (RuntimeException e) {
                 error = e.getMessage();
             }
-            others.putIfAbsent(name, new Followed(source, version, error));
+            others.putIfAbsent(name, new Followed(source, changeNumber, error));
         });
         return found;
     }
 
-    /** Notes {@code version} of a referred catalogue; one not heard of before means it changed unannounced. */
-    private synchronized void heard(Address name, CatalogueSource source, String version) {
+    /** Notes {@code changeNumber} of a referred catalogue; one not heard of before means it changed unannounced. */
+    private synchronized void heard(Address name, CatalogueSource source, String changeNumber) {
         Followed f = others.get(name);
-        if (f != null && f.version() != null && !f.version().equals(version)) {
+        if (f != null && f.changeNumber() != null && !f.changeNumber().equals(changeNumber)) {
             int marked = mark(null);
-            LOG.log(System.Logger.Level.INFO, name + " is at version " + version + ", not " + f.version() + "; "
+            LOG.log(System.Logger.Level.INFO, name + " is at change " + changeNumber + ", not " + f.changeNumber() + "; "
                     + marked + " answer(s) to ask again");
         }
-        others.put(name, new Followed(source, version, null));
+        others.put(name, new Followed(source, changeNumber, null));
     }
 
     private synchronized void stale(RuntimeException e) {
         State s = state;
         if (s.staleSince() == null) {
             LOG.log(System.Logger.Level.WARNING, "catalogue can't be reached (" + e.getMessage()
-                    + "); carrying on with the answers held, at " + CatalogueCopy.shorten(s.version()));
+                    + "); carrying on with the answers held, at " + CatalogueCopy.shorten(s.changeNumber()));
         }
-        state = new State(s.source(), s.version(), s.confirmed(), s.staleSince() == null ? clock.instant()
+        state = new State(s.source(), s.changeNumber(), s.confirmed(), s.staleSince() == null ? clock.instant()
                 : s.staleSince(), s.problem(), e.getMessage());
     }
 

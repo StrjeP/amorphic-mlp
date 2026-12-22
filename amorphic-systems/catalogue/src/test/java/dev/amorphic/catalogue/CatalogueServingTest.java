@@ -92,7 +92,7 @@ class CatalogueServingTest {
     void aLookupAnswersWithTheEntriesItMatchesTheChoiceAndTheVersion() {
         Answer a = catalogue.lookup(Lookup.of(GREETER));
         assertThat(a.catalogue()).isEqualTo(CATALOGUE);
-        assertThat(a.version()).isEqualTo("3").isEqualTo(catalogue.current().version());
+        assertThat(a.changeNumber()).isEqualTo("3").isEqualTo(catalogue.current().changeNumber());
         assertThat(versions(a)).containsExactly(GREETER_1_0);
         assertThat(a.chosen()).isEqualTo(GREETER_1_0);
         assertThat(a.entries().schemas()).isEmpty();
@@ -103,7 +103,7 @@ class CatalogueServingTest {
         assertThat(none.chosen()).isNull();
         assertThat(none.noMatch()).contains("nothing matches pkg:amorphic/greeter@2.*");
         // The version is the number of the log's last change.
-        assertThat(CatalogueLog.read(store).version()).isEqualTo(a.version());
+        assertThat(CatalogueLog.read(store).changeNumber()).isEqualTo(a.changeNumber());
     }
 
     @Test
@@ -120,7 +120,7 @@ class CatalogueServingTest {
     @Test
     void theListingIsTheCapabilitiesAndThePolicyIsTheCatalogueAboutItself() {
         CatalogueCopy listing = catalogue.listing();
-        assertThat(listing.version()).isEqualTo(catalogue.current().version());
+        assertThat(listing.changeNumber()).isEqualTo(catalogue.current().changeNumber());
         assertThat(listing.catalogue().versions("greeter")).hasSize(1);
         assertThat(listing.catalogue().schemas()).isEmpty();
         assertThat(listing.entries()).extracting(Entry::address)
@@ -133,12 +133,12 @@ class CatalogueServingTest {
         Answer a = catalogue.lookup(Lookup.of(REQUEST, "reader", dev.amorphic.addressing.Visibility.Use.SHADOW));
         Answer back = CatalogueJson.readAnswer(CatalogueJson.answer(a).toString());
         assertThat(back.asked()).isEqualTo(a.asked());
-        assertThat(back.version()).isEqualTo(a.version());
+        assertThat(back.changeNumber()).isEqualTo(a.changeNumber());
         assertThat(back.chosen()).isEqualTo(REQUEST);
         assertThat(back.schema().chosen().orElseThrow().text()).contains("a greeting request");
 
         CatalogueCopy listing = CatalogueJson.readListing(CatalogueJson.listing(catalogue.listing()).toString());
-        assertThat(listing.version()).isEqualTo(a.version());
+        assertThat(listing.changeNumber()).isEqualTo(a.changeNumber());
         assertThat(CatalogueJson.readPolicy(CatalogueJson.policy(catalogue.policy()).toString()))
                 .isEqualTo(catalogue.policy());
         assertThat(CatalogueJson.changed(CatalogueJson.event(CATALOGUE, "v", Set.of(GREETER_1_1))))
@@ -149,13 +149,13 @@ class CatalogueServingTest {
     @Test
     void anEditThatAddsIsServedAndAnnouncedNamingWhatChanged() throws IOException {
         catalogue.subscribe(recording("a"));
-        String before = catalogue.current().version();
+        String before = catalogue.current().changeNumber();
         assertThat(catalogue.check()).isFalse();
 
         Files.writeString(store, TWO);
         assertThat(catalogue.check()).isTrue();
 
-        String after = catalogue.current().version();
+        String after = catalogue.current().changeNumber();
         assertThat(after).isNotEqualTo(before);
         assertThat(versions(catalogue.lookup(Lookup.of(GREETER)))).hasSize(2);
         assertThat(events).containsExactly("a " + after + " [" + GREETER_1_1 + "]");
@@ -198,7 +198,7 @@ class CatalogueServingTest {
         catalogue.subscribe(recording("a"));
         Files.writeString(store, ONE.replace("Says hello.", "Says hi.") + ADD_1_1);
         assertThat(catalogue.check()).isFalse();
-        assertThat(catalogue.current().version()).isEqualTo("3");
+        assertThat(catalogue.current().changeNumber()).isEqualTo("3");
         assertThat(catalogue.health().problem()).contains("change 1 is not as it was").contains("append only");
         assertThat(events).isEmpty();
     }
@@ -207,12 +207,12 @@ class CatalogueServingTest {
     void anEditThatRemovesAnAddressIsRefusedUntilPutRight() throws IOException {
         Files.writeString(store, TWO);
         catalogue.check();
-        String served = catalogue.current().version();
+        String served = catalogue.current().changeNumber();
         catalogue.subscribe(recording("a"));
 
         Files.writeString(store, ONE);
         assertThat(catalogue.check()).isFalse();
-        assertThat(catalogue.current().version()).isEqualTo(served);
+        assertThat(catalogue.current().changeNumber()).isEqualTo(served);
         assertThat(events).isEmpty();
         assertThat(catalogue.health().problem()).contains("removes change 4").contains("append only");
 
@@ -223,10 +223,10 @@ class CatalogueServingTest {
 
     @Test
     void anEditThatCannotBeReadIsRefused() throws IOException {
-        String served = catalogue.current().version();
+        String served = catalogue.current().changeNumber();
         Files.writeString(store, "changes: [ nope");
         assertThat(catalogue.check()).isFalse();
-        assertThat(catalogue.current().version()).isEqualTo(served);
+        assertThat(catalogue.current().changeNumber()).isEqualTo(served);
         assertThat(catalogue.health().problem()).contains("can't be read");
     }
 
@@ -280,7 +280,7 @@ class CatalogueServingTest {
                 """);
         assertThat(catalogue.check()).isFalse();
         assertThat(catalogue.health().problem()).contains("changes the content of pkg:schema/greeting-request@1.0");
-        assertThat(catalogue.current().version()).isEqualTo("3");
+        assertThat(catalogue.current().changeNumber()).isEqualTo("3");
     }
 
     @Test
@@ -319,7 +319,7 @@ class CatalogueServingTest {
         cache.listing();
         cache.policy();
         cache.renew();
-        cache.changed(CATALOGUE, cache.status().version(), Set.of(GREETER_1_1));
+        cache.changed(CATALOGUE, cache.status().changeNumber(), Set.of(GREETER_1_1));
         assertThat(source.asked).containsExactly("policy", "listing", GREETER + " for anyone to serve");
         assertThat(cache.status().answers()).isEqualTo(3);
     }
@@ -336,7 +336,7 @@ class CatalogueServingTest {
         Files.writeString(store, TWO);
         catalogue.check();
         assertThat(source.asked).isEmpty(); // nothing is asked until it is wanted
-        assertThat(cache.status().version()).isEqualTo(catalogue.current().version());
+        assertThat(cache.status().changeNumber()).isEqualTo(catalogue.current().changeNumber());
 
         assertThat(cache.lookup(Lookup.of(GREETER)).chosen()).isEqualTo(GREETER_1_1);
         cache.lookup(Lookup.of(REQUEST));
@@ -362,12 +362,12 @@ class CatalogueServingTest {
         CountingSource source = new CountingSource(catalogue);
         CatalogueCache cache = new CatalogueCache("reader", source, clock);
         cache.lookup(Lookup.of(GREETER));
-        String version = cache.status().version();
+        String version = cache.status().changeNumber();
 
         source.down = true;
         clock.advance(Duration.ofSeconds(5));
         cache.renew();
-        assertThat(cache.status().version()).isEqualTo(version);
+        assertThat(cache.status().changeNumber()).isEqualTo(version);
         assertThat(cache.status().stale()).isTrue();
         assertThat(cache.status().staleSince()).isEqualTo(clock.instant());
         assertThat(cache.status().error()).contains("down");
@@ -435,7 +435,7 @@ class CatalogueServingTest {
             String url = "http://localhost:" + server.getAddress().getPort();
             RemoteCatalogue remote = new RemoteCatalogue(CATALOGUE, url);
             CatalogueCache cache = new CatalogueCache("http://reader/events", remote, clock);
-            assertThat(cache.status().version()).isEqualTo(catalogue.current().version());
+            assertThat(cache.status().changeNumber()).isEqualTo(catalogue.current().changeNumber());
             assertThat(cache.status().where()).isEqualTo("remote at " + url);
             assertThat(catalogue.subscribers()).containsExactly("http://reader/events");
             assertThat(cache.lookup(Lookup.of(GREETER, "a reader", dev.amorphic.addressing.Visibility.Use.CANARY))

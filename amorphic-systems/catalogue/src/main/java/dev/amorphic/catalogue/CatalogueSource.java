@@ -4,7 +4,7 @@ import dev.amorphic.addressing.Address;
 
 /**
  * A catalogue a reader asks (spec 05): in-process ({@link FileCatalogue}) or its own service
- * ({@link RemoteCatalogue}). A reader doesn't care which: both answer the same lookups at the same version, and both
+ * ({@link RemoteCatalogue}). A reader doesn't care which: both answer the same lookups at the same change, and both
  * send change events to subscribers.
  */
 public interface CatalogueSource extends Lookups {
@@ -15,7 +15,7 @@ public interface CatalogueSource extends Lookups {
     String describe();
 
     /**
-     * Subscribes {@code subscriber}, or renews its lease, and says the current version. A lease not renewed in time
+     * Subscribes {@code subscriber}, or renews its lease, and says the current change number. A lease not renewed in time
      * is dropped.
      */
     Renewal subscribe(Subscriber subscriber);

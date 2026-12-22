@@ -55,7 +55,7 @@ public final class DecisionLog {
             changes.add("table generation " + d.generation());
         }
         if (d.catalogue() != null) {
-            changes.add(d.catalogue() + " change " + d.catalogueVersion());
+            changes.add(d.catalogue() + " change " + d.catalogueChangeNumber());
         }
         if (d.deploy() != null) {
             changes.add("deploy " + d.deploy());

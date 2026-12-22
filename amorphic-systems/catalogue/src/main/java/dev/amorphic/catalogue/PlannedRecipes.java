@@ -29,8 +29,8 @@ public final class PlannedRecipes {
     /** What {@link #add} did. */
     public sealed interface Result permits Added, AlreadyHeld, Refused {}
 
-    /** Added as {@code recipe}, the catalogue now at {@code version}. */
-    public record Added(Recipe recipe, String version) implements Result {}
+    /** Added as {@code recipe}, the catalogue now at {@code changeNumber}. */
+    public record Added(Recipe recipe, String changeNumber) implements Result {}
 
     /** The plan is already held, by {@code recipe}; nothing was added. */
     public record AlreadyHeld(Recipe recipe) implements Result {}
@@ -55,10 +55,10 @@ public final class PlannedRecipes {
         } catch (IllegalArgumentException e) {
             return new Refused(e.getMessage());
         }
-        String note = "Made by the planner from " + plan.address() + ", planned against catalogue version "
-                + plan.catalogueVersion() + ".";
-        return switch (to.append(PlanRecipe.PLANNER, recipe.address(), aspects(recipe, plan.catalogueVersion()), note)) {
-            case FileCatalogue.Added a -> new Added(recipe, a.version());
+        String note = "Made by the planner from " + plan.address() + ", planned against catalogue change "
+                + plan.catalogueChangeNumber() + ".";
+        return switch (to.append(PlanRecipe.PLANNER, recipe.address(), aspects(recipe, plan.catalogueChangeNumber()), note)) {
+            case FileCatalogue.Added a -> new Added(recipe, a.changeNumber());
             case FileCatalogue.Refused r -> new Refused(r.reason());
         };
     }
@@ -79,7 +79,7 @@ public final class PlannedRecipes {
     }
 
     /** The recipe as a catalogue entry's aspects: {@code about}, {@code recipe}, {@code visibility} and {@code plan}. */
-    public static Map<String, JsonNode> aspects(Recipe recipe, String catalogueVersion) {
+    public static Map<String, JsonNode> aspects(Recipe recipe, String catalogueChangeNumber) {
         Map<String, JsonNode> aspects = new LinkedHashMap<>();
         if (recipe.description() != null) {
             aspects.put(Aspects.ABOUT, F.objectNode().put("description", recipe.description()));
@@ -123,8 +123,8 @@ public final class PlannedRecipes {
             aspects.put(Aspects.VISIBILITY, vis);
         }
         ObjectNode planAspect = F.objectNode().put("address", recipe.plan().toString());
-        if (catalogueVersion != null) {
-            planAspect.put("catalogue", catalogueVersion);
+        if (catalogueChangeNumber != null) {
+            planAspect.put("catalogue", catalogueChangeNumber);
         }
         aspects.put(Aspects.PLAN, planAspect);
         return aspects;

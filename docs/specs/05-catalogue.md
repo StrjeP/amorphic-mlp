@@ -23,9 +23,9 @@ The notes go much further: catalogues that work together instead of being merged
 | **Catalogue** | The record of what exists and may run: capabilities and their versions, tooling, outcomes and their recipes, schemas, and the rule on undeclared instances. Addressed like anything else. |
 | **Store** | Where the catalogue's content is kept. In pass 1 that is a file edited by hand. The store isn't the catalogue: the catalogue is the part that serves it. |
 | **Append only** | Nothing is removed from the catalogue. Entries are added; a version that should no longer be used is **withdrawn**, with the reason, which is a logical delete. So the catalogue at any moment is a view of everything added up to then. |
-| **Catalogue version** | A hash of the content the catalogue serves, so it names the catalogue as of one point in time. The same content always has the same version. It says which copy a reader has, and whether it is current; an older version is history. |
+| **Change number** | The number of the catalogue's last change (section 17), so it names the catalogue as of one point in time. It says which copy a reader has, and whether it is current. In pass 1 it was a hash of the content, called the catalogue's version; the name changed in the docs on 11 December 2026 and in the code and on the wire on 22 December 2026. |
 | **Copy** | What a reader keeps: the content plus its version. |
-| **Change event** | A short notice from the catalogue: "my content is now at version V". It carries no content. |
+| **Change event** | A short notice from the catalogue: "I am now at change N". It carries no content. |
 | **Subscription** | A reader's request to be sent change events. It is a lease that the reader renews. |
 
 ## 3. What it holds
@@ -49,14 +49,14 @@ The catalogue is tooling, under its own address, for example `pkg:amorphic/catal
 - **`remote`**: it runs as its own service, and readers reach it over HTTP.
 - **No entry** means local.
 
-Only a human moves it. Readers don't change when it moves: they get the same content at the same version either way.
+Only a human moves it. Readers don't change when it moves: they get the same content at the same change either way.
 
 ## 5. Reading
 
 In pass 1, a reader reads the **whole catalogue in one go**, with its version:
 
 ```json
-{ "address": "pkg:amorphic/catalogue@0.1?lang=java", "version": "sha256:3f9a…", "catalogue": { … } }
+{ "address": "pkg:amorphic/catalogue@0.1?lang=java", "changeNumber": "38", "catalogue": { … } }
 ```
 
 The schemas' content is included, so a reader needs nothing else. Remotely this is `GET /catalogue`.
@@ -69,7 +69,7 @@ A reader may pass on the copy it has. The version says which copy that is, so tw
 2. **It subscribes** to change events. Remotely that is `POST /subscriptions` with the URL the events should go to; in-process it is a listener.
 3. **When the store changes**, the catalogue first checks that the change only adds: every address it served before must still be there (withdrawn is fine). If one is missing, the edit is **refused**: the catalogue keeps serving the version it had, sends no event, and reports the refused edit with the missing addresses until the store is put right. Pass 1 keeps no history, so it compares with what it has served since it started. Otherwise it works out the new version and sends a change event to every subscriber.
 4. **On an event** whose version differs from its copy, the reader reads the catalogue again.
-5. **The subscription is a lease.** The reader renews it every few seconds, and each renewal answers with the current version. So an event that was lost, or a catalogue that restarted and forgot its subscribers, is put right at the next renewal. If the version differs, the reader reads again.
+5. **The subscription is a lease.** The reader renews it every few seconds, and each renewal answers with the current change number. So an event that was lost, or a catalogue that restarted and forgot its subscribers, is put right at the next renewal. If it differs, the reader reads again.
 6. **If the catalogue can't be reached**, the reader carries on with its copy and says so: its copy is now **stale**, with the time it was last confirmed. The inventory reports this.
 
 So a reader asks again only on start, on a change, and to put right something it missed. A reader never works on a half-read catalogue: a read either replaces the whole copy or leaves it as it was.
@@ -126,7 +126,7 @@ A lookup is an address at any rung plus the **context** it is asked in:
 The answer:
 
 ```json
-{ "address": "pkg:amorphic/catalogue@0.1?lang=java", "version": "sha256:3f9a…",
+{ "address": "pkg:amorphic/catalogue@0.1?lang=java", "changeNumber": "38",
   "asked": { "address": "pkg:outcome/quote", "caller": "shop", "use": "serve" },
   "entries": { "capabilities": {}, "outcomes": [ … ], "schemas": [] },
   "chosen": "pkg:outcome/quote@1.0", "warnings": [] }
@@ -134,7 +134,7 @@ The answer:
 
 - **`entries`** is a piece of the catalogue in the catalogue's own shape: every entry whose address the request matches and that the caller may have for that use. Withdrawn and planned entries are included (readers decide what to do with them, section 3); entries the caller may not see are not. Capabilities come with their kind and description, schemas with their content.
 - **`chosen`** is the entry the catalogue resolves the request to for that caller and use, with any **`warnings`** (a pinned request for a withdrawn version). When nothing can be chosen, **`noMatch`** says why, naming what was asked and what there is. A tooling lookup has no `chosen`: it reads entries.
-- **`version`** is the catalogue's version when it answered (section 2). Every answer carries it, so a reader can say which catalogue its answers came from.
+- **`changeNumber`** is the number of the catalogue's last change when it answered (section 2). Every answer carries it, so a reader can say which catalogue its answers came from.
 
 Remotely a lookup is `GET /lookup?address=…&caller=…&use=…` (or `&tooling=true`).
 
@@ -145,7 +145,7 @@ Two reads stay broad, and both are for the system's own tooling:
 - **The listing:** every capability and piece of tooling with all its versions, at their kind (no outcomes, no schemas). The inventory compares it with what runs, the governor proposes from it, and the planner plans over the contracts in it. `GET /listing`.
 - **The policy:** the rules the catalogue holds about itself, today `accept-undeclared` (spec 03), which the handshake asks. `GET /policy`.
 
-Each carries the catalogue's version, like a lookup.
+Each carries the catalogue's change number, like a lookup.
 
 ## 12. The reader's cache
 
@@ -153,15 +153,15 @@ A reader keeps a **cache** of the answers it has been given, keyed by what it as
 
 1. **On a lookup**, the cache answers from what it holds if that answer is current; otherwise it asks the catalogue and keeps the answer.
 2. **On a change event**, it marks as not current every answer whose request matches an address the event names. A new version added to the catalogue matches the ranges that would now include it, so those are re-asked too. The listing and the policy are marked on any change. Answers marked are asked again the next time they are wanted, not straight away.
-3. **The lease** works as in pass 1, and a renewal still says the catalogue's change number. If it differs from the last version the reader heard of, the reader doesn't know what changed, so it marks every answer.
+3. **The lease** works as in pass 1, and a renewal still says the catalogue's change number. If it differs from the last one the reader heard of, the reader doesn't know what changed, so it marks every answer.
 4. **If the catalogue can't be reached**, an answer it holds is served as it was and the cache is **stale**, with the time it was last confirmed, as in pass 1. A lookup it has never been given fails, saying the catalogue can't be reached.
 5. **When the catalogue moves** (the routing table's entry, section 4), the new place is asked for its policy and listing first, so a place that doesn't answer refuses the table. Then the cache forgets every answer from the old place and asks the new place again each lookup it held, so what was working keeps working if the new place later can't be reached.
 
-Pass 1 promised that a reader never works on a half-read catalogue. With a cache of answers that becomes: **each answer is whole and stamped with the version it came from**. Answers from different versions can sit side by side, which is safe because an answer is only kept while nothing it asked about has changed.
+Pass 1 promised that a reader never works on a half-read catalogue. With a cache of answers that becomes: **each answer is whole and stamped with the change number it came from**. Answers from different changes can sit side by side, which is safe because an answer is only kept while nothing it asked about has changed.
 
 ## 13. Change events name what changed
 
-A change event becomes `{ "address": …, "version": …, "changed": [ … ] }`. `changed` lists every address whose entry was added or altered: a new version, an outcome, a schema, a changed visibility or access. A change to a capability's kind or description names each of its versions. A change to the policy names the catalogue's own address. An event without `changed` means "something changed": the reader marks everything.
+A change event becomes `{ "address": …, "changeNumber": …, "changed": [ … ] }`. `changed` lists every address whose entry was added or altered: a new version, an outcome, a schema, a changed visibility or access. A change to a capability's kind or description names each of its versions. A change to the policy names the catalogue's own address. An event without `changed` means "something changed": the reader marks everything.
 
 ## 14. Who asks what, in pass 2
 
@@ -203,9 +203,9 @@ An **entry** is an address and a set of named **aspects**. An aspect has a **sch
     "access":    { "schema": "pkg:schema/catalogue-access@1.0", "body": { "via": "envelope" } } } }
 ```
 
-What sort of entry an address is follows from the address:
+What kind of entry an address is follows from the address:
 
-| Sort | Address | Aspects it may have |
+| Kind | Address | Aspects it may have |
 |---|---|---|
 | capability | a name, no version: `pkg:amorphic/pricing-calc` | `about` (kind: capability or tooling, description) |
 | version | a version, and qualifiers: `pkg:amorphic/pricing-calc@2.1?lang=java` | `placement` (locations, service), `access`, `contract`, `visibility`, `lifecycle` (withdrawn, planned) |
@@ -246,7 +246,7 @@ Which entries match, which the caller may see and which one is chosen are worked
 
 ## 19. What changed
 
-A change event still names addresses (section 13), now read straight from the log: the addresses of the changes after the last version the reader heard of. A change to a capability's entry names the capability and each of its versions; a change to the policy names the catalogue's own address. Naming aspects in events, so that a reader who asked only for `access` isn't told about a change to `visibility`, is left for later.
+A change event still names addresses (section 13), now read straight from the log: the addresses of the changes after the last one the reader heard of. A change to a capability's entry names the capability and each of its versions; a change to the policy names the catalogue's own address. Naming aspects in events, so that a reader who asked only for `access` isn't told about a change to `visibility`, is left for later.
 
 ## 20. Who asks what, in pass 3
 
@@ -261,17 +261,17 @@ As in pass 2 (section 14), except that routing asks for a version's `access` onl
 
 ## 22. Pass 4: the definition in the catalogue
 
-*Renamed 11 December 2026:* this pass first called these entries **models** (`pkg:model/<sort>@<version>`). They are now **definitions** (`pkg:definition/…`, `Definition`, `Sort.DEFINITION`), because a language model is a catalogue entry of its own and keeps the word (`docs/terminology.md` §1).
+*Renamed 11 December 2026:* this pass first called these entries **models** (`pkg:model/<kind>@<version>`). They are now **definitions** (`pkg:definition/…`, `Definition`, `Kind.DEFINITION`), because a language model is a catalogue entry of its own and keeps the word (`docs/terminology.md` §1).
 
 After pass 3 the catalogue's entries are made of aspects, but which aspects there are, and what each one may hold, is still code. The notes ask for the definition to be "stored in the catalogue", as a database holds its own definition language, so the catalogue can grow "without rebuilding the engine". Pass 4 does that:
 
-- **Each sort of entry has a definition entry** saying which aspects that sort may have, and the schema of each.
+- **Each kind of entry has a definition entry** saying which aspects that kind may have, and the schema of each.
 - **Each aspect's schema is a schema entry**, a JSON Schema, and every aspect body is checked against it.
 - **Adding an aspect is a change to the catalogue, not to code:** a schema entry for it, and a new version of the definition that names it.
 
 ## 23. Definitions
 
-A **definition** is an entry addressed `pkg:definition/<sort>@<version>`: `pkg:definition/version@1.0`, `pkg:definition/outcome@1.1`. It has one aspect, `aspects`, naming each aspect the sort may have, its schema, and whether it is fixed once given:
+A **definition** is an entry addressed `pkg:definition/<kind>@<version>`: `pkg:definition/version@1.0`, `pkg:definition/outcome@1.1`. It has one aspect, `aspects`, naming each aspect the kind may have, its schema, and whether it is fixed once given:
 
 ```yaml
 - entry: pkg:definition/version@1.1
@@ -284,9 +284,9 @@ A **definition** is an entry addressed `pkg:definition/<sort>@<version>`: `pkg:d
     owner:      { schema: pkg:schema/catalogue-owner@1.0 }
 ```
 
-The same aspect name may have a different schema in different sorts: a capability's `about` has a kind and a description, an outcome's only a description.
+The same aspect name may have a different schema in different kinds: a capability's `about` has a kind and a description, an outcome's only a description.
 
-**Which definition applies.** For each sort, a change is checked against the highest version of that sort's definition in the catalogue at that point in the log. A definition is fixed once given, like a contract: to change one, publish a new version.
+**Which definition applies.** For each kind, a change is checked against the highest version of that kind's definition in the catalogue at that point in the log. A definition is fixed once given, like a contract: to change one, publish a new version.
 
 **Versions of a definition.** Within a major, a later definition must keep every aspect of the earlier ones, with the same schema and the same fixedness; it may add aspects. So everything written under an earlier definition stays valid under a later one. A new major (a definition that drops or changes an aspect) needs **lenses**, which let an entry written under one version be read under another (the notes). Lenses are not built yet, so a new major of a definition is refused for now.
 
@@ -299,13 +299,13 @@ The catalogue can't read its first change without a definition, so a **root** is
 
 The root's entries are part of the catalogue like any other: they come back from lookups (`pkg:definition/version`, as tooling) and resolve like any schema, but they have no change number, because they come before the log. They are the pass 3 definition, written down.
 
-What stays built in: how an address says which sort it is (`pkg:definition/…` is a definition, `pkg:outcome/…` an outcome, `pkg:schema/…` a schema, a name with a version a version, a name alone a capability). A new sort needs code for now.
+What stays built in: how an address says which kind it is (`pkg:definition/…` is a definition, `pkg:outcome/…` an outcome, `pkg:schema/…` a schema, a name with a version a version, a name alone a capability). A new kind needs code for now.
 
 ## 25. Checking aspects
 
 When a change is read, each aspect it sets is checked:
 
-1. the aspect must be named by the sort's definition in force at that change;
+1. the aspect must be named by the kind's definition in force at that change;
 2. its body must satisfy the aspect's schema (JSON Schema, the draft each schema names);
 3. an aspect the definition marks fixed can't be set again differently.
 
@@ -318,7 +318,7 @@ Readers work with the aspects they know. The system's own readers (routing, the 
 ## 27. Still open after pass 4
 
 - **Lenses** between major versions of a definition (and of any schema).
-- **New sorts** of entry without code.
+- **New kinds** of entry without code.
 - **More than one catalogue**, aspects in change events, routing and stage, how long an answer may be kept and the listing as a copy, as in section 21.
 
 ## 28. Pass 5: more than one catalogue
@@ -339,7 +339,7 @@ The software that serves a catalogue keeps its own address (`pkg:amorphic/catalo
 
 ## 30. Links
 
-A catalogue names another by an entry of a new sort, **catalogue**, addressed by the other's name, with a `link` aspect (definition `pkg:definition/catalogue@1.0`, part of the root from this pass):
+A catalogue names another by an entry of a new kind, **catalogue**, addressed by the other's name, with a `link` aspect (definition `pkg:definition/catalogue@1.0`, part of the root from this pass):
 
 ```yaml
 - entry: pkg:catalogue/workshop
@@ -376,7 +376,7 @@ As in pass 3, with referrals: tooling follows every link, so the inventory, the 
 
 - **Publishing**: moving an entry from the workshop to the published catalogue when the evidence and a human say so, and the planner adding its recipes to the workshop.
 - **Routing a catalogue by name** in the address table, so the workshop can move like the published one.
-- **Lenses**, new sorts, aspects in change events, routing and stage, how long an answer may be kept and the listing as a copy, as before.
+- **Lenses**, new kinds, aspects in change events, routing and stage, how long an answer may be kept and the listing as a copy, as before.
 
 ## 35. Pass 6: the planner writes to the workshop
 
@@ -480,12 +480,12 @@ Each outcome names only those it rests on itself. Nothing holds the network that
 - **Workshop recipes run in shadow before they are published.** A link refers by use as well as by caller, so anyone may be sent to the workshop to compare and only the planner to serve; publishing comes after the shadow evidence and a human's word (section 36). The other way, publishing first at stage shadow, was set aside: it puts a recipe in the published catalogue before any evidence for it.
 - **A second catalogue, the workshop, joined by links and referrals.** A catalogue answers from its own entries and refers the asker on; the reader follows and joins the answers. Catalogues have names (`pkg:catalogue/<name>`) apart from the software serving them.
 - **The definition in the catalogue next, then a second catalogue.** Definitions are entries, aspect schemas are schema entries, and a root is built in; a new major of a definition waits for lenses.
-- **Entries made of aspects, and the catalogue as a log of changes.** The foundation for the rest: the catalogue's version is the number of the last change, not a hash of the whole content, so history is kept and every answer can be read back against it. The definition stored in the catalogue, and a second catalogue, build on it.
+- **Entries made of aspects, and the catalogue as a log of changes.** The foundation for the rest: the catalogue's change number is that of the last change, not a hash of the whole content, so history is kept and every answer can be read back against it. The definition stored in the catalogue, and a second catalogue, build on it.
 
 4 December 2026, with the user:
 
 - **Pass 2 is lookups by address.** Readers ask and keep answers in a cache, rather than keep a copy of the whole catalogue; the copy kept in pass 1 is renamed the catalogue cache.
-- **One catalogue version, not one per entry.** Every answer carries the catalogue's version; events name the addresses that changed. Plans already record the catalogue version, and one clock is simpler than two.
+- **One change number, not one per entry.** Every answer carries the catalogue's change number; events name the addresses that changed. Plans already record the change number, and one clock is simpler than two.
 
 1 December 2026, with the user:
 

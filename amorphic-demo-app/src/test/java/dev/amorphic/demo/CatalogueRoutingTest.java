@@ -133,7 +133,7 @@ class CatalogueRoutingTest {
         mvc.perform(get("/catalogue"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.address").value(PUBLISHED.toString()))
-                .andExpect(jsonPath("$.version", matchesPattern("\\d+")))
+                .andExpect(jsonPath("$.changeNumber", matchesPattern("\\d+")))
                 .andExpect(jsonPath("$.entries[?(@.address == 'pkg:amorphic/catalogue')].aspects.about.body.kind",
                         contains("tooling")))
                 // Outcomes too, for the governor (spec 05, section 43); schemas stay out.
@@ -171,13 +171,13 @@ class CatalogueRoutingTest {
 
     @Test
     void aRemoteCatalogueIsAskedAndSubscribedToAtTheSameVersion() throws Exception {
-        String before = kept.status().version();
+        String before = kept.status().changeNumber();
         apply(table("{ type: remote, url: " + stubUrl + " }"));
         assertThat(subscribers).contains("http://localhost:8080/admin/catalogue-changed");
-        assertThat(kept.status().version()).isEqualTo(before);
+        assertThat(kept.status().changeNumber()).isEqualTo(before);
         mvc.perform(get("/catalogue"))
                 .andExpect(jsonPath("$.status.where").value("remote at " + stubUrl))
-                .andExpect(jsonPath("$.version").value(before));
+                .andExpect(jsonPath("$.changeNumber").value(before));
         mvc.perform(get("/inventory"))
                 .andExpect(jsonPath("$.ready").value(true))
                 .andExpect(jsonPath("$.placements[?(@.capability == 'catalogue')].health.status", hasItem("UP")))
@@ -217,10 +217,10 @@ class CatalogueRoutingTest {
 
     @Test
     void aChangeEventForTheVersionTheAppHasChangesNothing() throws Exception {
-        String version = kept.status().version();
+        String version = kept.status().changeNumber();
         mvc.perform(post("/admin/catalogue-changed").contentType(MediaType.APPLICATION_JSON)
                         .content(CatalogueJson.event(PUBLISHED, version, null).toString()))
                 .andExpect(status().isNoContent());
-        assertThat(kept.status().version()).isEqualTo(version);
+        assertThat(kept.status().changeNumber()).isEqualTo(version);
     }
 }

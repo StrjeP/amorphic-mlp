@@ -36,7 +36,7 @@ public final class Entries {
         ArrayNode outcomes = F.arrayNode();
         ArrayNode schemas = F.arrayNode();
         for (Entry e : entries) {
-            switch (e.sort()) {
+            switch (e.kind()) {
                 case CAPABILITY -> {
                     ObjectNode cap = capability(caps, e.address());
                     JsonNode about = body(e, Aspects.ABOUT);

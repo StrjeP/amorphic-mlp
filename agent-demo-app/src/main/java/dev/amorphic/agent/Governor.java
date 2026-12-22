@@ -485,7 +485,7 @@ public final class Governor {
             several.versions().forEach(v -> replace(aspects, serving, v));
         } else if (!wants.standsIn(p.candidate())) {
             Wants.Planned planned = wants.recipeWith(p.candidate()).orElseThrow();
-            aspects.putAll(PlannedRecipes.aspects(planned.recipe(), planned.catalogueVersion()));
+            aspects.putAll(PlannedRecipes.aspects(planned.recipe(), planned.catalogueChangeNumber()));
         } else {
             replace(aspects, serving, p.candidate());
         }

@@ -143,7 +143,7 @@ class CatalogueWorkshopTest {
                 """);
         assertThat(workshop.check()).isTrue();
         assertThat(cache.lookup(planner).chosen()).isEqualTo(GREETER_1_2);
-        assertThat(cache.status().others()).singleElement().extracting(CatalogueCache.Other::version).isEqualTo("3");
+        assertThat(cache.status().others()).singleElement().extracting(CatalogueCache.Other::changeNumber).isEqualTo("3");
     }
 
     @Test

@@ -64,7 +64,7 @@ class PlannerController {
         }
         Planning.Planned planned = (Planning.Planned) answer;
         var problem = planned.problem();
-        body.put("catalogue", problem.catalogueVersion());
+        body.put("catalogue", problem.catalogueChangeNumber());
         var have = body.putObject("have");
         p.have().forEach((field, clause) -> have.put(field, clause.toString()));
         var want = body.putArray("want");
@@ -91,7 +91,7 @@ class PlannerController {
                 // held, and the next version.
                 var seen = catalogue.lookup(Lookup.of(p.outcome(), PlanRecipe.PLANNER, Visibility.Use.SERVE)).entries();
                 switch (PlannedRecipes.add(workshop, seen, p.outcome(), p.input(), p.description(), problem, f.plan())) {
-                    case PlannedRecipes.Added a -> recipe(body, a.recipe(), true).put("workshop", a.version());
+                    case PlannedRecipes.Added a -> recipe(body, a.recipe(), true).put("workshop", a.changeNumber());
                     case PlannedRecipes.AlreadyHeld h -> recipe(body, h.recipe(), false);
                     case PlannedRecipes.Refused r -> body.put("refused", r.reason());
                 }

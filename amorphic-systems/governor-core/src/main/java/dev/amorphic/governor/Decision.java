@@ -1,5 +1,6 @@
 package dev.amorphic.governor;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
@@ -14,12 +15,13 @@ import java.util.List;
  * @param change     "table" (routing) or "catalogue"
  * @param generation the address table's generation once applied (tables only)
  * @param table      the table now applied, or to be applied after a redeploy
+ * @param catalogueChangeNumber the catalogue's change number afterwards (written as catalogueVersion until 22 December 2026)
  * @param deploy     for a redeploy, the deploy's id, so a restart of the same deploy isn't recorded twice
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Decision(Instant at, String by, String how, String change, String proposal, String rule, String why,
         String evidence, List<String> seen, Long generation, String table, String catalogue,
-        String catalogueVersion, String deploy) {
+        @JsonAlias("catalogueVersion") String catalogueChangeNumber, String deploy) {
 
     static Decision approved(Instant at, String by, Proposal p, Governor.ApproveResult result) {
         return switch (result) {
@@ -28,7 +30,7 @@ public record Decision(Instant at, String by, String how, String change, String 
             case Governor.NeedsRebuild r -> new Decision(at, by, "approved, needs the app redeployed", "table", p.id(),
                     p.rule(), p.why(), p.gate(), p.seen(), null, p.toTable(), null, null, null);
             case Governor.Changed c -> new Decision(at, by, "approved", "catalogue", p.id(), p.rule(), p.why(),
-                    p.gate(), p.seen(), null, null, c.catalogue(), c.version(), null);
+                    p.gate(), p.seen(), null, null, c.catalogue(), c.changeNumber(), null);
             case Governor.Rejected r -> throw new IllegalArgumentException("a rejected approval decides nothing");
         };
     }

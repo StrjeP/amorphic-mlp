@@ -209,7 +209,7 @@ public final class Wants {
         Set<Address> available = actions.stream().map(Action::address).filter(running::contains).collect(Collectors.toSet());
         boolean person = aspect(outcome, "expectation").map(Expectation::read)
                 .filter(e -> e.unhappy().contains(dev.amorphic.expectation.Action.HAND_TO_PERSON)).isPresent();
-        return new Problem(Support.OUTCOME.name(), asks.have(), want, actions, available, catalogue.version(), List.of(Models.CALLS), List.of(),
+        return new Problem(Support.OUTCOME.name(), asks.have(), want, actions, available, catalogue.changeNumber(), List.of(Models.CALLS), List.of(),
                 Set.of(), person);
     }
 
@@ -228,7 +228,7 @@ public final class Wants {
     }
 
     /** A recipe that the planner made with a version still in the workshop, and what it was planned against. */
-    record Planned(Recipe recipe, String catalogueVersion) {}
+    record Planned(Recipe recipe, String catalogueChangeNumber) {}
 
     /**
      * Asks the planner for a recipe that gives everything the outcome asks for, with {@code version} to choose from besides what
@@ -249,7 +249,7 @@ public final class Wants {
             if (Planner.plan(problem) instanceof PlanResult.Found found
                     && found.plan().steps().stream().anyMatch(a -> a.address().equals(version))) {
                 return Optional.of(new Planned(PlanRecipe.of(next(serves.address()), serves.input(), serves.description(), problem,
-                        found.plan()), catalogue.version()));
+                        found.plan()), catalogue.changeNumber()));
             }
         }
         return Optional.empty();

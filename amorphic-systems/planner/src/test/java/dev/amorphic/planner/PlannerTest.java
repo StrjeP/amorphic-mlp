@@ -39,7 +39,7 @@ class PlannerTest {
         }
         Plan plan = ((PlanResult.Found) result).plan();
         assertThat(plan.faults(c.problem())).as("a found plan always checks out").isEmpty();
-        assertThat(plan.catalogueVersion()).isEqualTo("test:" + c.name());
+        assertThat(plan.catalogueChangeNumber()).isEqualTo("test:" + c.name());
         if (c.expect().has("plan")) {
             assertThat(plan.addresses()).isEqualTo(ProblemYaml.texts(c.expect().path("plan")));
         }
@@ -68,7 +68,7 @@ class PlannerTest {
         Problem p = ProblemYaml.load("bread.yaml").problem();
         Problem later = new Problem(p.name(), p.have(), p.want(), p.catalogued(), p.available(), "sha256:later-edit");
 
-        assertThat(planFor(later).catalogueVersion()).isEqualTo("sha256:later-edit");
+        assertThat(planFor(later).catalogueChangeNumber()).isEqualTo("sha256:later-edit");
         assertThat(planFor(later).address()).isEqualTo(planFor(p).address());
     }
 
@@ -76,11 +76,11 @@ class PlannerTest {
     void aDifferentWantOrDifferentStepsIsADifferentPlan() {
         Problem p = ProblemYaml.load("bread.yaml").problem();
         Problem doughOnly = new Problem(p.name(), p.have(), Set.of(Clause.parse("pkg:schema/dough@1.0 is proved")),
-                p.catalogued(), p.available(), p.catalogueVersion());
+                p.catalogued(), p.available(), p.catalogueChangeNumber());
         assertThat(planFor(doughOnly).address()).isNotEqualTo(planFor(p).address());
 
         Plan bread = planFor(p);
-        Plan other = new Plan(bread.name(), bread.have(), bread.want(), bread.steps().subList(0, 2), bread.catalogueVersion());
+        Plan other = new Plan(bread.name(), bread.have(), bread.want(), bread.steps().subList(0, 2), bread.catalogueChangeNumber());
         assertThat(other.address()).isNotEqualTo(bread.address());
     }
 
@@ -89,7 +89,7 @@ class PlannerTest {
         Problem p = ProblemYaml.load("bread.yaml").problem();
         Plan bread = planFor(p);
         Problem doughOnly = new Problem(p.name(), p.have(), Set.of(Clause.parse("pkg:schema/dough@1.0")),
-                p.catalogued(), p.available(), p.catalogueVersion());
+                p.catalogued(), p.available(), p.catalogueChangeNumber());
         assertThat(bread.faults(doughOnly)).contains("the plan is for a different have or want than the problem");
     }
 
