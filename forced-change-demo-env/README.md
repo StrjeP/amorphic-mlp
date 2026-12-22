@@ -1,55 +1,81 @@
-# Patched by Friday
+# Patched by Friday: the forced change demo
 
-A library in a shop's six small services has a hole, and everything that contains it must be patched by Friday. An AI
-writes the change once, as a short set of rules (a **rewrite**), and no AI is needed after that. The same rewrite on the
-same code always gives the same result, so the change can be read, corrected once for every service, and checked long
-afterwards. Each patched build still has to earn its place beside the old one.
+You are in charge of a shop's six small services. They all work, and nobody wants to touch them. On Monday morning a notice arrives: a piece of software that others are built from, a **library**, has a security hole. Everything that contains it must be patched by Friday.
 
-To see it all in about seven minutes, in plain words, run this from the top of the repository. Enter approves the
-rewrite and each patched service, and it asks you two questions (`--no-pause` runs straight through):
+The fixed library works a little differently, so each service's own code has to change too. An AI could change them one at a time. You would then have several separate changes to read, and if you asked again you might get different ones. You want to be able to show, long afterwards, exactly what was changed and why.
+
+## Run it
+
+You need Java 21, curl and jq. From the top of the repository:
 
 ```bash
 ./forced-change-demo tour
 ```
 
-To do each step by hand, follow [the guide](../docs/forced-change-guide.md). For what it means, read
-[the article](../docs/articles/patched-by-friday.md). The plan, with its story and decisions, is
-[docs/history/forced-change-demo-plan.md](../docs/history/forced-change-demo-plan.md).
+It takes about seven minutes, and a minute or two more the first time, while it builds. You approve each change with Enter, and it asks you two questions.
 
-It needs Java 21, curl and jq, and port 8500 (`APP_PORT` moves it). There is no Docker and no account with an AI
-provider: the AI's work was recorded beforehand, and the demo never calls a model. The shop and the library are invented.
+**No AI is called, and nothing is spent.** The shop, the library and the notice are invented. The AI's work is real, and was recorded beforehand.
 
-## Commands
+To stop it and clear up:
 
-`./forced-change-demo help` lists them all.
+```bash
+./forced-change-demo down
+```
+
+## What you will see
+
+1. **Where is it?** Every service says what it is built from. Five of the six contain the library, one of them hidden inside a supplier's.
+2. **A plan for the week,** worked out from what each step would cost.
+3. **Written once.** The AI writes the change as a short set of rules that a person can read in a minute. Ordinary software applies them.
+4. **Used again.** The same rules patch a service that somebody else wrote in another way.
+5. **The quiet one.** A service with few requests is tested on its earlier ones, so it needn't wait weeks.
+6. **Caught.** One patched service disagrees with the old one, before any customer has had its answer.
+7. **One correction, every service.** The rules are put right and run again everywhere. That finds the same fault in a service already in use.
+8. **The one you can't patch.** The supplier has no fix, and it is Friday. You choose between three ways out.
+9. **Can you show what was done?** Every change is made again from the records, and each gives exactly the same result.
+
+## The moment that matters
+
+This is step 6, from a real run. The service decides whether something may be returned, within 28 days:
+
+```text
+    The receipt says     02/03/2027
+    Today is             4 March 2027
+    The old build says   allowed
+    The patched build    refused
+```
+
+The old library reads that date as 2 March. The fixed one reads it as 3 February, and its release notes don't say so. The patched service had passed every test it was given. Comparing the two on real requests found the fault, while customers were still getting the old one's answers.
+
+Because the change was written once, it is also corrected once:
+
+![The corrected rules, run over four services: two are unchanged, and two are different, one of them already in use](../docs/articles/images/forced/one-catch.svg)
+
+In the picture, a **rewrite** is the set of rules the AI wrote, and a **build** is a service made ready to run.
+
+## Who decides
+
+You do. You read the rules and approve them by name before they are used anywhere, and a corrected version needs approving again. Each patched service then has to match the old one on at least 100 requests before you are asked to let it take over. If you choose to live with a risk, you say until when, and once that day has passed the system asks you again.
+
+## What it does and doesn't save
+
+This way used more of the AI's work than changing each service separately would have. What you get for it is one change that can be read, corrected once for every service, and checked by anyone.
+
+## Worth knowing
 
 | Command | What it does |
 |---|---|
-| `tour` | The whole story, from a fresh run. `--labels older`, `off` or `accept` answers its second question beforehand |
-| `notice`, `plan`, `today` | Which builds contain the library, the steps to be rid of it, and where each service stands |
-| `run [day]` | Sends a day's requests (2027-03-01 to 2027-03-05, then 2027-03-08 and 2027-03-15) |
-| `rewrite write`, `prove`, `apply <service>` | Takes the AI's recorded rewrite, proves it, and patches a service with it |
-| `rewrite approve` | You have read the rewrite and say it may be used. Your name is recorded (`DEMO_APPROVER`), and each version needs this |
-| `rewrite show [service]` | The rewrite itself, or the lines it changed in a service |
-| `replay <service>` | Sends the service's earlier requests to both builds, for faster evidence |
-| `take-over <service>` | Has a patched build serve, if it has earned it |
-| `rewrite withdraw <service>`, `rewrite again` | Withdraws a rewrite for what was caught, and runs the next version over every service |
-| `case <service> ...` | Adds a recorded case that every later build must get right |
-| `ways <service>`, `choose <service> ...` | The ways out for a service that can't be patched, and your choice |
-| `hole [service]` | Tries the hole itself on copies of the builds: the old ones get stuck and are stopped, the patched ones refuse |
-| `audit` | Makes every change again from the log, and checks that each build is the same |
-| `took` | When each service was patched and by whom, and what the AI's work cost |
-| `down` | Stops the app, and removes what it wrote |
+| `./forced-change-demo tour` | The whole story |
+| `./forced-change-demo rewrite show` | The rules the AI wrote. Add a service's name to see the lines they changed |
+| `./forced-change-demo audit` | Makes every change again, and checks each gives the same result |
+| `./forced-change-demo took` | When each service was patched, who approved it, and what the AI's work cost |
+| `./forced-change-demo help` | Every command |
 
-## What is here
+Try `audit` before you run `down`, which clears the records.
 
-| Path | What it is |
-|---|---|
-| `services/` | The six services. `labels/older` is the version from before the supplier's library |
-| `libraries/` | The library with the hole, the fixed one, and the supplier's |
-| [notices/long-dates.yaml](notices/long-dates.yaml) | The notice, with its date |
-| [gate.yaml](gate.yaml) | How many comparisons a build needs, and how long a risk may be accepted for |
-| `requests/` | Each day's requests with their right answers, made by `scripts/make-requests.py` |
-| `recordings/` | What the AI wrote, and what it cost. `scripts/record.py` records a new version, with your own key |
-| `scripts/tour.sh` | The tour |
-| `slice0/` | The test that was run before anything else was built |
+## Where next
+
+- **Why it works this way:** [the article](../docs/articles/patched-by-friday.md)
+- **Do each step yourself:** [the guide](../docs/forced-change-guide.md), about 25 minutes
+- **Every command and file:** [the demo in detail](DETAILS.md)
+- **Every document, and who it is for:** [the map](../docs/README.md)
