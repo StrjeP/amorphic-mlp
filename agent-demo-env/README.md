@@ -5,7 +5,7 @@ A third demo, beside the pricing tour and the data pipeline demo, built on the s
 [`docs/agent-pipeline-demo-plan.md`](../docs/agent-pipeline-demo-plan.md), and
 [an article](../docs/articles/judging-the-answer.md) explains how the judging works. The whole story below
 can be run. The refiner, which writes a step's next prompt itself, has proposed `policy@1.4`, which the governor
-holds, and then `policy@1.5`, which it would put on trial. The story below still tells the prompts written by hand.
+holds, and then `policy@1.5`, which passed the tests and was stopped on a live ticket. The story below still tells the prompts written by hand.
 
 Hearth & Hollow is an online homeware shop. When a customer writes in, four steps run, each a prompt on a large
 language model: say what the ticket is about, take out the facts, find the clause of the returns policy that applies,
