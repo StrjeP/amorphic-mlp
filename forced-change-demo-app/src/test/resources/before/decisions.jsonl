@@ -1,0 +1,14 @@
+{"action":"patched","service":"checkout","build":"e6377185479065e425d43de284ff295aa870c77e0287efd68f63f6b94b019ad7","by":"","rewrite":"1.0","on":"2027-03-01"}
+{"action":"took-over","service":"checkout","build":"e6377185479065e425d43de284ff295aa870c77e0287efd68f63f6b94b019ad7","by":"you","rewrite":"1.0","on":"2027-03-02"}
+{"action":"patched","service":"delivery","build":"8f590fa671db5d720d94acfc510b4fd4d9751c1e0d6f92046c83bdbf89ff8eb0","by":"","rewrite":"1.0","on":"2027-03-02"}
+{"action":"patched","service":"gift-cards","build":"2dcab5dc9b1e146add1b8b817c949630984b381477e0309e21daacc621d5f4fe","by":"","rewrite":"1.0","on":"2027-03-02"}
+{"action":"took-over","service":"delivery","build":"8f590fa671db5d720d94acfc510b4fd4d9751c1e0d6f92046c83bdbf89ff8eb0","by":"you","rewrite":"1.0","on":"2027-03-03"}
+{"action":"took-over","service":"gift-cards","build":"2dcab5dc9b1e146add1b8b817c949630984b381477e0309e21daacc621d5f4fe","by":"you","rewrite":"1.0","on":"2027-03-03"}
+{"action":"patched","service":"returns","build":"c70ad3e5b6a60e351175f6d8e95e596b8351d2ec8783c07ae130bb1d2668b781","by":"","rewrite":"1.0","on":"2027-03-03"}
+{"action":"caught","service":"returns","build":"c70ad3e5b6a60e351175f6d8e95e596b8351d2ec8783c07ae130bb1d2668b781","by":"you","rewrite":"1.0","on":"2027-03-04"}
+{"action":"unchanged","service":"checkout","build":"e6377185479065e425d43de284ff295aa870c77e0287efd68f63f6b94b019ad7","by":"","rewrite":"1.1","on":"2027-03-04"}
+{"action":"unchanged","service":"delivery","build":"8f590fa671db5d720d94acfc510b4fd4d9751c1e0d6f92046c83bdbf89ff8eb0","by":"","rewrite":"1.1","on":"2027-03-04"}
+{"action":"patched","service":"gift-cards","build":"c6c2596df092b009a3f90e0355758696d9e93a7af36aa699bae36dfed807db9a","by":"","rewrite":"1.1","on":"2027-03-04"}
+{"action":"patched","service":"returns","build":"07fb3aa54c83c68bed90a01b436c5943f79cf326da28e76acf4b88ae15da5ace","by":"","rewrite":"1.1","on":"2027-03-04"}
+{"action":"took-over","service":"gift-cards","build":"c6c2596df092b009a3f90e0355758696d9e93a7af36aa699bae36dfed807db9a","by":"you","rewrite":"1.1","on":"2027-03-04"}
+{"action":"took-over","service":"returns","build":"07fb3aa54c83c68bed90a01b436c5943f79cf326da28e76acf4b88ae15da5ace","by":"you","rewrite":"1.1","on":"2027-03-04"}

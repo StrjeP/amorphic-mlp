@@ -7,7 +7,9 @@ import dev.amorphic.builds.Acceptance;
 import dev.amorphic.builds.Acceptances;
 import dev.amorphic.builds.Gate;
 import dev.amorphic.builds.Run;
-import dev.amorphic.records.JsonLines;
+import dev.amorphic.approval.Approvals;
+import dev.amorphic.approval.Decisions;
+import java.time.Clock;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -47,7 +49,8 @@ final class WaysOut {
     private final Gate gate;
     private final Acceptances accepted;
     private final int atMostDays;
-    private final JsonLines<Choice> ways;
+    private final Decisions log;
+    private final Approvals approvals;
     private final List<Choice> choices = new ArrayList<>();
 
     WaysOut(Path env, Path records, String notice, Notices notices, Services services, Trials trials)
@@ -61,8 +64,11 @@ final class WaysOut {
         this.gate = new Gate(rules.get("comparisons").asInt());
         this.atMostDays = rules.get("accept-at-most-days").asInt();
         this.accepted = new Acceptances(records.resolve("accepted.jsonl"), atMostDays);
-        this.ways = new JsonLines<>(records.resolve("ways.jsonl"), Choice.class);
-        for (Choice choice : ways.all()) {
+        this.log = DecisionLog.open(records);
+        this.approvals = new Approvals(log, Clock.systemUTC(), null);
+        List<Choice> made = new ArrayList<>(DecisionLog.before(records, DecisionLog.WAYS_BEFORE, Choice.class));
+        made.addAll(DecisionLog.own(log, DecisionLog.WAYS, Choice.class));
+        for (Choice choice : made) {
             choices.add(choice);
             carryOut(choice);
         }
@@ -117,7 +123,8 @@ final class WaysOut {
         }
         var choice = new Choice(service, way, by, today.toString(),
                 way.equals("accept") ? until.toString() : null);
-        ways.add(choice);
+        approvals.on(choice.on()).byHand(by, way, null, service + ": " + way + (choice.until() == null ? ""
+                : ", until " + choice.until()) + ".", List.of(), List.of(), DecisionLog.details(choice), false);
         choices.add(choice);
         carryOut(choice);
         return choice;

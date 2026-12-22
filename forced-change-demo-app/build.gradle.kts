@@ -10,6 +10,8 @@ version = "0.1.0"
 dependencies {
     // Records kept as JSON lines (the shared governor plan, slice 0).
     implementation(project(":records"))
+    // One decision log (the shared governor plan, slice 5).
+    implementation(project(":approval"))
     // What is inside each build, and which builds a notice is about (slice 2).
     implementation(project(":builds"))
     // Planning what to do about a notice, weighed in tokens (slice 5).
