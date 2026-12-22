@@ -56,7 +56,7 @@ class AgentConfig {
 
     @Bean(destroyMethod = "close")
     FileCatalogue workshop(@Value("${agent.env}") Path env, @Value("${agent.records}") Path records) throws IOException {
-        return open(env, records, "workshop.yaml", "support-workshop", Set.of(Governor.NAME, Built.CODING_AGENT));
+        return open(env, records, "workshop.yaml", "support-workshop", Set.of(Governor.NAME, Built.CODING_AGENT, Refiner.NAME));
     }
 
     /** The run's own copy of a catalogue, made on first start. */
@@ -168,6 +168,11 @@ class AgentConfig {
     @Bean
     Built built(@Value("${agent.env}") Path env, FileCatalogue workshop, SupportSteps steps, Tickets tickets, EvalRunLog evalRuns) {
         return new Built(env.resolve("deliveries.yaml"), workshop, steps, tickets, evalRuns, Clock.systemUTC());
+    }
+
+    @Bean
+    Refiner refiner(@Value("${agent.env}") Path env, FileCatalogue published, FileCatalogue workshop) {
+        return new Refiner(env.resolve("refinements.yaml"), published, workshop);
     }
 
     @Bean

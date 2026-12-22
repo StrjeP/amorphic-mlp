@@ -4,7 +4,8 @@ A third demo, beside the pricing tour and the data pipeline demo, built on the s
 (`amorphic-systems/`). The plan, its story and its decisions are in
 [`docs/agent-pipeline-demo-plan.md`](../docs/agent-pipeline-demo-plan.md), and
 [an article](../docs/articles/judging-the-answer.md) explains how the judging works. The whole story below
-can be run; what is left to build is the refiner, which would write the next prompt itself.
+can be run. The refiner, which writes a step's next prompt itself, is built and hasn't been asked for real yet, so the
+new prompts in the story were written by hand.
 
 Hearth & Hollow is an online homeware shop. When a customer writes in, four steps run, each a prompt on a large
 language model: say what the ticket is about, take out the facts, find the clause of the returns policy that applies,
@@ -193,6 +194,7 @@ the same ones, and each costs 23% less:
 | `workshop.yaml` | New versions of the steps, not yet published |
 | `governor-rules.yaml` | Which kinds of mistake call for something more from every reply, and whose rules they break |
 | `deliveries.yaml` | What the coding agent delivered, in order |
+| `refinements.yaml` | What the refiner proposed, in order, and which tickets it was shown; nothing yet |
 | `problems.yaml` | What the planner starts from when a ticket comes in |
 | `instances.yaml` | The prompts that answer, each known by a hash |
 | `recordings/` | What the model answered, one file for each prompt on each model |
@@ -200,6 +202,7 @@ the same ones, and each costs 23% less:
 | `judge/` | Recorded replies, and a person's marks on them |
 | `scripts/mark.py` | Asks a person which of those replies they would send |
 | `scripts/record.py` | Asks the model, and records what it says |
+| `scripts/refine.py` | Asks a model for a step's next prompt, from the tickets the step got wrong |
 
 ## Making more recordings
 
@@ -258,6 +261,36 @@ uv run agent-demo-env/scripts/record.py --live --candidate policy@1.1
 ```bash
 uv run agent-demo-env/scripts/record.py --live --candidate policy@1.1 --wording
 ```
+
+## Having the next prompt written
+
+The refiner is a model that reads what a step got wrong and writes the step's next prompt. It needs a key, as above. See first
+what it would be sent, which calls nothing:
+
+```bash
+uv run agent-demo-env/scripts/refine.py policy --dry-run
+```
+
+Then ask it. It is asked once, and shown at most half of the mistakes:
+
+```bash
+uv run agent-demo-env/scripts/refine.py policy --provider cerebras
+```
+
+It writes the new prompt to `prompts/`, and says how to record its answers. With those recorded, see how the prompt does on
+the tickets the refiner was shown, and on those it wasn't:
+
+```bash
+uv run agent-demo-env/scripts/refine.py policy --score policy@1.4
+```
+
+If the governor holds the new version, name it, and the refiner is shown every ticket it lost:
+
+```bash
+uv run agent-demo-env/scripts/refine.py policy --after policy@1.4 --provider cerebras
+```
+
+In the demo, `./agent-demo refine` puts its next proposal in the workshop, and `./agent-demo candidates` judges it.
 
 ## Can the judge be trusted?
 

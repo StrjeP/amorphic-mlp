@@ -198,6 +198,21 @@ cmd_deliver() {
   echo "Next, whether it does what was asked: $DEMO_NAME candidates"
 }
 
+# Has the refiner put its next prompt in the workshop. A model wrote it beforehand (scripts/refine.py); none is asked now.
+cmd_refine() {
+  need jq
+  local out
+  app_up || cmd_up
+  out="$(ask -X POST "$APP_URL/refinements")"
+  say "The refiner proposes $(jq -r '.refinement.version' <<<"$out")"
+  jq -r '.refinement | "What it found: \(.finding)\nWhat it changed: \(.note)\n"
+    + "It was shown \(.shown | length) tickets that \(.after | capture("/(?<n>[^/?]+)(\\?|$)").n) got wrong: \(.shown | join(", "))."
+    + (if .heldBack == [] then "" else "\nIt wasn'\''t shown \(.heldBack | length) others of the same kind, which test whether its rule is general." end)' <<<"$out"
+  echo "A model wrote the prompt before this demo was made. None is asked while it runs."
+  echo
+  echo "Next, whether customers would be better off: $DEMO_NAME candidates $(jq -r '.refinement.version | capture("/(?<n>[^/?]+)(\\?|$)").n' <<<"$out")"
+}
+
 # How each new version in the workshop compares with the published one, customer by customer, and what the governor says.
 cmd_candidates() {
   need jq
@@ -479,6 +494,7 @@ its customers are invented. The model's answers are real, and were recorded: no 
   live <ticket>         the two answers to one live ticket, with what is needed to choose between them
   live <ticket> <word>  say which is right: new, old, both or neither
   wants                 what the mistakes show the pipeline should do and doesn't, and what would have to be built
+  refine                have the refiner put the next prompt it wrote in the workshop
   deliver               have the coding agent deliver the step that was asked for, or its next version if the last one failed
   approve <proposal> [--as <owner>]
                         approve what the governor proposes (DEMO_APPROVER says who; default you); some are for an owner
@@ -502,6 +518,7 @@ case "$cmd" in
   live)  cmd_live "$@" ;;
   wants) cmd_wants ;;
   deliver) cmd_deliver ;;
+  refine) cmd_refine ;;
   approve) cmd_approve "$@" ;;
   permit) cmd_permit "$@" ;;
   decisions) cmd_decisions ;;
