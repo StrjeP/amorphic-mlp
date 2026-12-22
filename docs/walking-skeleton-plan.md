@@ -1,6 +1,6 @@
 # Walking Skeleton — Plan
 
-**Status: slices 0 to 5 and part 1 of slice 6 built** (see "Progress"). Started 16 November 2026. Decisions so far are under "Decided". Everything else is open until its "For discussion" item is settled.
+**Status: finished, and kept as history.** Every slice, 0 to 6, is built. Started 16 November 2026, closed 22 December 2026. The framework in `amorphic-systems/` grew from it, and five demos now run on that framework. What is still open is in [what is left](whats-left.md), and "What became of the open items" below says where each one went. The rule that the framework never depends on a demo still holds, and the build checks it.
 
 **Where its governor lives (22 December 2026).** The pricing governor (`:governor-core`) writes its decisions through the framework's shared governor, `:approval` ([the shared governor plan](shared-governor-plan.md), slice 1). Its proposals keep their own shape for now.
 
@@ -103,7 +103,7 @@ Slice 3 depends on this. A topology record must name exactly what ran, which is 
 | 3 Topology | Done, 24 November 2026. `:topology` built to spec 03; every call records the topology it ran on, addressed by a hash of its content; instances are declared in `instances.yaml`; services report themselves on `/meta`, and a table that routes to the wrong instance is refused |
 | 4 Composer | Done, 24 November 2026. `:composer` built to spec 04; `/quote` and the new account report (`/accounts/{account}/value`) ask for outcomes, and the composer runs each recipe from the catalogue with one route per step and one topology per plan; at stage 1 the shadow shows Java 2.0 valuing the sample account at 2216.23 instead of 2216.22 |
 | 5 Catalogue as a service | Done, 1 December 2026. `:catalogue` and `:catalogue-service` built to spec 05; the catalogue has its own address and a `local` or `remote` table entry like the inventory and governor, and `./demo tooling remote` moves all three; the app keeps one copy, refreshed by change events and a renewed lease, carries on with a stale copy when the catalogue can't be reached, and an edit that removes an address is refused |
-| 6 Settle and tidy | Part 1 done, built 2 December 2026 and merged the day after: the inventory shows who answers each placement and the evidence's instances, topologies and outcomes; the governor's holds and proposals say what it saw. Part 2 (the words) was never recorded here as done; the guide and the tour have been brought in step with later work since |
+| 6 Settle and tidy | Part 1 done, built 2 December 2026 and merged the day after: the inventory shows who answers each placement and the evidence's instances, topologies and outcomes; the governor's holds and proposals say what it saw. Part 2 (the words) is done too, checked 22 December 2026: `guide.md` walks the whole story with outputs captured from real runs, much of it from a fresh clone, and the tour, the demo's README and the MLP plan have been kept in step with later work |
 
 ## Slice 0 brief
 
@@ -579,6 +579,26 @@ Found while checking the move: none of the four projects depends on a demo proje
 - **Python and Java share the behaviour's numbers.** Python is `pricing-calc@1.0?lang=python`. The first Java build, the one with the rounding bug, is `@1.0?lang=java`, so stage 1 shows two implementations of 1.0 disagreeing. The fix is Java `@1.1`, and the workshop's planned version is `@1.2`. Instances, stage tables, the catalogue and workshop, image tags and tests all moved. The decisions above keep the numbers they were written with: their 2.0 is today's Java 1.0, and 2.1 is 1.1.
 - **New tags, old ones kept.** `pricing-calc-java/v1.0` is the core as first built (HALF_UP, with no regression test or half-penny golden case), numbered 1.0. It is on no branch. `pricing-calc-java/v1.1` is the fix. `v2.0` and `v2.1` stay for the Governor article (`mlp/102`).
 - **Still open:** how Python shows it implements 1.1 too. Answered in principle by future story 7: a build earns each specification version it realises, from evidence.
+
+## What became of the open items
+
+Checked against the code on 22 December 2026. The items themselves are below, as they were written, because other documents refer to them by number.
+
+| Item | Now |
+|---|---|
+| Discussion 1 to 6 | Settled at the time (see "Decided") |
+| Discussion 7 and 8: how an address is written, and its realm | Open. Instance addresses were built within the `pkg:` form |
+| Discussion 9: a service's URL is written twice | Open. The address table and the catalogue still both hold it |
+| Discussion 10: the catalogue knows the end of act 1 | Open. Java 1.0 is still marked withdrawn before the story starts |
+| Story 1: the adapter costs, so go native | Not started. The timings it needs are recorded |
+| Story 2: versions name the behaviour | Done, 9 December 2026 |
+| Story 3: declared before it appears | Partly. Instances are declared ahead and answer `/meta`; they don't register themselves |
+| Story 4: a gate that checks coverage | Not started |
+| Story 5: the redeploy as a goal | Not started |
+| Story 6: a decision record that would stand up to an audit | Partly. Every demo records decisions in one shape; nobody proves who they are, and the records aren't chained |
+| Story 7: a build earns the versions it realises | Partly. The forced change demo keeps evidence for each build (`:builds`); the pricing demo still declares what an instance realises |
+| Story 8: see the topology as a graph | Done: `./pricing-demo picture`, and the pipeline demo's `touches` and `without` |
+| Story 9: work planned back from objectives | Parked, with a draft plan |
 
 ## For discussion
 
