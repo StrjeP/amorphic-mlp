@@ -1,34 +1,40 @@
-# The data pipeline demo, act 3: a step-by-step guide
+# One late file: a step-by-step guide
 
-This guide takes you through act 3, "One late file", on your own machine, one step at a time. In
-[act 2](partners-guide.md) the shops began to sell books, and several pipelines came to rest on the nightly report: the
-sales by book, the month's popular books for a site that ranks them, and the VAT. Each is a pipeline of its own, with its
-own expectation. Here one shop's file for the last night of February is late, and you see what that means to each.
+This guide takes you through the data pipeline demo's third story on your own machine, one step at a time. If you
+haven't seen the demo yet, start with [its short page](../pipeline-demo-env/README.md), which takes under five minutes
+to read.
 
-You will:
+You look after a job that runs every night for six shops, and several other jobs now depend on it. The night's sales
+report needs a file from every shop. The sales of each book need the report. A site that ranks books wants the month's
+most popular ones by the 3rd, and the accountant needs the month's totals in time to work out the VAT, the tax on what
+was sold, by the 31st. For each job it is written down what must be done, and by when, which is called its
+**expectation**.
 
-1. see what rests on what;
-2. hold a shop's file back, and see which pipelines are in danger and which have time;
-3. take the shop's word for when it will come;
-4. see everything go on when it comes;
+Here one shop's file for the last night of February is late, and you see what that means for each of them. You will:
+
+1. see which job waits on which;
+2. hold a shop's file back, and see which jobs are in danger and which have time;
+3. hear from the shop when it will come;
+4. see the work go on when it does;
 5. draw the whole thing, morning by morning;
-6. try a shop whose word comes too late.
+6. try a shop whose answer is too late.
 
 Allow about 20 minutes, or four for the [narrated tour](#the-short-version-a-narrated-tour). You don't need to have done
-acts 1 or 2. Every output below is real, captured from a fresh clone on 2026-12-22, and `...` marks lines left out. The
+the first two stories. Every output below is real, captured from a fresh clone on 2026-12-22, and `...` marks lines left out. The
 sample data is the same on every machine, so your figures will match.
 
-**Days are simulated.** Each night runs at 02:00, and the post is opened at 06:00. The shops and everyone else outside
+**Days are simulated.** Each night's work runs at 02:00, and the post is opened at 06:00. The shops and everyone else outside
 are made up, and played by a program of their own, which sees only what is posted to it.
 
-For the why behind it, read [the article](articles/one-late-file.md) or [the plan](history/pipeline-network-plan.md). For the full
-reference, see [the demo in detail](../pipeline-demo-env/DETAILS.md).
+For why it works this way, read [the article](articles/one-late-file.md), and for how it was built,
+[the plan](history/pipeline-network-plan.md). To look something up, see
+[the demo in detail](../pipeline-demo-env/DETAILS.md).
 
 ## Before you start
 
 You need:
 
-- **Java 21** on the PATH. There is no Docker in this demo.
+- **Java 21** on the PATH. The demo doesn't need Docker.
 - **git**, **curl**, **jq** and **python3**.
 - Free port **8200**. Set `APP_PORT` to use another.
 
@@ -42,7 +48,7 @@ cd amorphic-mlp/pipeline-demo-env
 
 Every command here runs from that directory. The first one builds the app, which takes a minute or two.
 
-**This starts from a fresh run.** If you have a run from an earlier act, `./demo down` stops it and removes what it wrote.
+**This starts from a fresh run.** If you have a run from another story, `./demo down` stops it and removes what it wrote.
 
 ## The short version: a narrated tour
 
@@ -50,25 +56,25 @@ Every command here runs from that directory. The first one builds the app, which
 ./demo tour network
 ```
 
-The tour tells the same story in plain words, pausing between panels (`--no-pause` runs straight through). Nothing is
-proposed in this act: you only watch. It ends:
+The tour tells the same story in plain words, and stops between its parts (`--no-pause` runs straight through). There is
+nothing to approve: you only watch. It ends:
 
 ```text
 What just happened
-      What happened                                What each made of it
-  1   a network of five expectations               each says only what it rests on
+      What happened                                What it meant
+  1   five jobs, each waiting on another           each says only what it waits for
   2   Leeds' file for Sunday, late                 popular books in danger; the VAT has time
-  3   Leeds says Wednesday                         out of danger, on their word
-  4   the file, and everything that waited         met, whole, in time
-  5   the network, morning by morning              drawn from what was recorded
+  3   Leeds says Wednesday                         out of danger, on Leeds' word
+  4   the file comes, and the work goes on         popular books sent in time, no night missing
+  5   the whole story, morning by morning          drawn from what was recorded
 ```
 
 Run `./demo down` before following the rest, so you start fresh.
 
-## 1. What rests on what
+## 1. What waits on what
 
-Build and start the app, run the first night of February, and start the books and the popularity report from act 2. Each
-prints what it published:
+Build and start the app and run the first night of February. Then start the sales of each book, and agree that the month's
+popular books may go to the site. These come from the second story, and each command prints what it added:
 
 ```bash
 ./demo up
@@ -86,8 +92,8 @@ prints what it published:
 ./demo popularity agree
 ```
 
-Now ask each shop for its file every night. Until now nothing knew which files to expect, so a night short of a shop passed
-every check:
+Now say that every shop owes a file every night. Until now nothing knew which files to expect, so a night with a shop
+missing passed every check:
 
 ```bash
 ./demo shops
@@ -110,20 +116,18 @@ Published:
 
 Asked, each night: Bristol, Cardiff, Glasgow, Leeds, Norwich, York.
 To see one go missing: ./demo night 2027-02-28 --without leeds
-    from the wholesaler puts enough of it in the shops by Friday 5 March. See ./demo propose.
-Night 2027-02-27: live 2027-02-27.1 by daily-sales-report@1.1.
-  The governor proposes order-BK-017-1: The Long Letter (BK-017) is running low in 6 shops. Buying 240 copies
-    from the wholesaler puts enough of it in the shops by Friday 5 March. See ./demo propose.
 ```
 
-Run the rest of February up to the Saturday. Each night prints a line, and the governor proposes an order now and then.
-Leave it: this act approves nothing.
+The `change` lines are additions to the catalogue, the system's list of everything it can do and what is expected of it.
+
+Run the rest of February up to the Saturday. Each night prints a line. Now and then the governor, the part of the system
+that proposes what to do next, proposes ordering more books. That belongs to the second story, so leave it:
 
 ```bash
 ./demo nights 2027-02-02 2027-02-27
 ```
 
-Now ask what rests on what:
+Now ask what waits on what:
 
 ```bash
 ./demo network 2027-02-27
@@ -144,9 +148,18 @@ The month's popular books can go on without “The book list is current”, with
 Each is under what it rests on, and says only that: the network is worked out from those.
 ```
 
-Each pipeline says only what it rests on, for which nights, and how long it needs once that is there. Nobody holds the
-network: it is worked out from those each time it is asked. "Needs it by" is worked back from each expectation, less the
-time it needs. The VAT and the popular books rest on the same nights, and the VAT can wait three weeks longer for them.
+How to read it:
+
+- Each line waits on the one it is set in under, which the demo calls **resting on** it. The last two both rest on the
+  sales by book.
+- **No later than** is when it must be done.
+- **Needs it by** is the latest that what it waits for can arrive and still leave time to do the work.
+- **What it rests on** says whether that is here yet.
+
+Look at the last two. They wait for the same nights, but the VAT can wait three weeks longer.
+
+Each job says only what it rests on and how long it needs. Nobody drew the whole network: the system works it out from
+those whenever you ask.
 
 ## 2. Monday: one file is late
 
@@ -169,8 +182,8 @@ Night 2027-02-28: stopped, nothing delivered. step 'intake': the night is held, 
     from the wholesaler puts enough of it in the shops by Friday 12 March. See ./demo propose.
 ```
 
-The night is held, so the report is late, and nothing short of a shop leaves the building. Ask what each pipeline makes of
-it:
+That night's report isn't made yet. It will be late, but it won't go out with a shop missing. Leeds has been asked for the
+file again. Now ask what it means for each job:
 
 ```bash
 ./demo network 2027-03-01
@@ -191,9 +204,12 @@ It starts here: Leeds' file for Sunday 28 February is late. There is no word of 
   The month's popular books: can't wait for it past Wed 3 Mar 12:00.
 ```
 
-The popular books and the VAT miss the same night, and only one is in danger: the popular books must have it by noon on
-Wednesday, and it may not be here until Thursday. The VAT can wait for it until 24 March. Neither is due yet, so there is
-time to do something. `./demo progress` shows the same morning by how far each has got:
+With no word from Leeds, the system allows for the worst: the file might not come before Thursday, the day we would give
+up on it. The popular books need it by noon on Wednesday, so they are in danger. The VAT can wait until 24 March, so it is
+still on track. Neither is due yet, so there is time to do something.
+
+`./demo progress` shows the same morning in another way. Each dot is a stage the work has reached, and the expectation is
+on the right:
 
 ```bash
 ./demo progress
@@ -226,7 +242,7 @@ Complete is their word, or the thing itself arriving. Success is our own check.
 One of them, day by day: ./demo progress <name>
 ```
 
-## 3. Tuesday: a word lifts it
+## 3. Tuesday: Leeds answers
 
 Let the next morning come:
 
@@ -240,8 +256,8 @@ The mornings up to Tuesday 2 March, with no night's files before them:
     February's popular books: out of danger, since Leeds says that its file will come by Wednesday 3 March 06:00.
 ```
 
-Leeds says Wednesday morning, which is soon enough, so the danger is over a day before the file is here. Their word is all
-we have. If Wednesday morning goes by with nothing, the danger is back. `./demo network 2027-03-02` shows each line with
+Leeds says Wednesday morning, which is soon enough, so the popular books are out of danger a day before the file is here.
+This is only Leeds' word. If Wednesday morning goes by with no file, the danger is back. `./demo network 2027-03-02` shows each line with
 the new date.
 
 ## 4. Wednesday: it comes
@@ -258,8 +274,8 @@ The mornings up to Thursday 4 March, with no night's files before them:
     to be done on Tuesday 9 March.
 ```
 
-The file is checked, the night run and the sales by book added. The month's popular books and the totals for the
-accountant go the same morning, whole. Here is the popular books' expectation, morning by morning:
+The file is checked, Sunday's report is made, and the sales of each book are added up. The month's popular books and the
+totals for the accountant go the same morning, with no night missing. Here is how the popular books went, day by day:
 
 ```bash
 ./demo progress popular books
@@ -278,7 +294,7 @@ February's popular books, for Wednesday 3 March: expected of us
               sent to Wellthumbed
 ```
 
-And the network, now that it is over:
+And here is everything, now that it is over:
 
 ```bash
 ./demo network 2027-03-04
@@ -294,8 +310,8 @@ Every shop's file is in          met              Thu 4 Mar 06:00
       The month's popular books  met              Wed 3 Mar 18:00   Wed 3 Mar 12:00   28 of 28 nights here
 ```
 
-The night's report and the sales by book stay not met, since they were late. Everything that rested on them and had time
-for it was met.
+Sunday's report and the sales by book were late, and the record goes on saying so. The popular books waited for them and
+still went out in time, and the VAT has weeks to spare.
 
 ## 5. The picture, morning by morning
 
@@ -304,13 +320,13 @@ for it was met.
 ```
 
 It writes one page, `.run/network.html`, and opens it. There is a picture for each morning that something changed, with
-what changed in words. A solid red arrow is lateness that reaches the next pipeline. A dashed one, ended by a bar, is
-lateness that one has time for, so it goes no further: on the Monday it reaches the popular books and stops short of the
-VAT. With no dates, `./demo picture` draws the latest trouble.
+what changed in words. A solid red arrow means one job's lateness makes the next one late, or puts it in danger. A dashed
+arrow that ends in a bar means the next one has time to wait, so the trouble stops there. On the Monday it reaches the
+popular books and stops short of the VAT. With no dates, `./demo picture` draws the latest trouble.
 
-## 6. A word that comes too late
+## 6. An answer that is too late
 
-Start again, and hold York's file back instead. York's word is Thursday:
+Start again, and hold York's file back instead. York will say Thursday:
 
 ```bash
 ./demo down
@@ -341,8 +357,8 @@ It starts here: York's file for Sunday 28 February is late. York says that its f
   The month's popular books: can't wait for it past Wed 3 Mar 12:00.
 ```
 
-Thursday is too late for the popular books, so the danger stays. When the file comes, everything goes on as before, and
-the popular books go a day late:
+Thursday is too late for the popular books, so they are still in danger. When the file comes, the work goes on as before,
+and the popular books go a day late:
 
 ```bash
 ./demo mornings 2027-03-04
@@ -370,8 +386,9 @@ February's popular books, for Wednesday 3 March: expected of us
               sent to Wellthumbed
 ```
 
-Nothing was done about it, since this act only shows the risk. What to do belongs to each expectation's specification: the
-daily report's says to hold the night, and another could say to send it marked as short, or to hand it to a person.
+The system asked York for the file again and showed what was in danger, and did no more about it. That is on purpose. What
+to do is for each job's expectation to say. The nightly report's says to wait for a missing file. Another could say to send the result marked as
+incomplete, or to hand it to a person.
 
 ## Things to try
 
@@ -389,3 +406,8 @@ daily report's says to hold the night, and another could say to send it marked a
 ```text
 Stopped, and the run's records removed.
 ```
+
+## Where next
+
+- **The next demo:** [Judging the answer](agent-guide.md), where the steps are done by an AI.
+- **Why it works this way:** [the article](articles/one-late-file.md).
