@@ -1,33 +1,47 @@
 # The agent demo: a step-by-step guide
 
-You have just taken charge of customer support at Hearth & Hollow, an online homeware shop. When a customer writes in,
-four prompts on a language model run one after another, and the last one writes the reply. Some customers have been
-promised refunds they weren't owed. Nobody can say how many, or why.
+You have just taken charge of customer support at Hearth & Hollow, an online homeware shop. When a customer writes in, an
+AI answers in four steps, and the last one writes the reply. Some customers have been promised refunds they weren't owed.
+Nobody can say how many, or why.
 
-This guide takes you from there to a better and cheaper pipeline, one command at a time. You will see the system:
+New here? [The demo's short page](../agent-demo-env/README.md) takes five minutes, and says what this is about.
+
+This guide takes you from there to better and cheaper answers, one command at a time. You will see the system:
 
 1. count what goes wrong, and trace it to the step that caused it;
-2. have a model write a fix, hold it because it harms three customers, and have it try again;
+2. have an AI write a fix, hold it because it harms three customers, and have it try again;
 3. ask you which answer is right, where two versions disagree on a live ticket;
 4. ask for a safeguard that nobody had built, and test it when it comes;
-5. move to a smaller model, then to code, then to fewer calls, and keep every safeguard.
+5. move to a smaller AI, then to ordinary code, then to fewer steps, and keep every safeguard.
 
 Allow about 30 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
 captured on 22 December 2026, and some show only the part that matters (`...` marks what is left out). Yours will match,
-apart from the times, because **no model is called**: every answer was recorded beforehand, so nothing is spent. For the why behind it, read
-[how the judging works](articles/judging-the-answer.md) or [the plan](history/agent-pipeline-demo-plan.md).
+apart from the times, because **no AI is called**: every answer was recorded beforehand, so nothing is spent. For the why
+behind it, read [the article](articles/judging-the-answer.md).
+
+A customer's message is called a ticket. The four steps that answer one are:
+
+| Step | What it does |
+|---|---|
+| `classify` | Says what the message is about |
+| `extract` | Takes out the facts |
+| `policy` | Finds the shop's rule that applies |
+| `draft` | Makes the decision and writes the reply |
+
+For each, the AI is given a written instruction, called a **prompt**. Better prompts are most of what changes here.
 
 ## Who decides
 
 Nothing here changes by itself. The system proposes, the evidence checks, and you approve:
 
-1. **Proposed.** The system finds what goes wrong, and proposes a change that would put it right. A person can propose one too.
+1. **Proposed.** The system finds what goes wrong, and proposes a change to put it right. A person can propose one too.
 2. **Checked.** The change answers 281 test tickets. If it does too much harm, it is held, and you aren't asked to approve it.
 3. **Tried, if you approve.** It answers live tickets beside today's version. Customers still get today's answers.
 4. **Judged by you.** Where the two differ, you say which is right. One answer worse than today's holds it.
 5. **Released, if you approve again.** Only now does a customer get its answers.
 
-It makes no difference who proposed a change. In section 3, a prompt that came from outside the system is judged together
+The part of the system that checks each change, and asks for your approval, is called the **governor**. It makes no
+difference to it who proposed a change. In section 3, a prompt that came from outside the system is judged together
 with one of the system's own, and by the same rules. One that you wrote would be judged in the same way.
 
 Every answer is marked by the shop's own rules, which you will need when you judge. In short:
@@ -45,10 +59,30 @@ Every answer is marked by the shop's own rules, which you will need when you jud
 
 Clause 8 comes before the others, then 7, then 4 and 5. The [full policy](../agent-demo-env/policy.md) is one page.
 
+## Words you will see in the output
+
+The commands print some of the names that the system uses for things. You don't need to learn them, but these come up often:
+
+| Word | What it means here |
+|---|---|
+| **model** | A large language model, the kind of AI behind a chatbot |
+| **slice** | One kind of ticket, such as "refund outside window" (asked for too late) |
+| **unsteady** | Answered differently from one run to the next, so counted neither right nor wrong |
+| **lost**, **gained** | Right today and wrong with the new version, or the other way round |
+| **wrong promise** | Money or goods promised that the shop doesn't owe |
+| **live ticket** | One that arrives from a customer, so nobody has worked out its right answer |
+| **recipe** | The list of steps that makes an answer |
+| **contract** | What a step says it needs, and what it gives back |
+| **catalogue** | The list of steps and recipes that customers can be answered with |
+| **workshop** | Where new versions are kept until they earn a place in the catalogue |
+| **publish** | Release: customers get its answers from now on |
+| `policy@1.4` | Version 1.4 of the `policy` step |
+| `pkg:...` | The full name of something the system keeps track of |
+
 ## Before you start
 
 You need **Java 21**, **curl** and **jq**, and port **8300** free (set `APP_PORT` to use another). There is no Docker
-and no account with a model provider. Run every command from the top of the repository.
+and no account with an AI provider. Run every command from the top of the repository.
 
 The first command builds the app and starts it, which takes a minute or two the first time.
 
@@ -61,7 +95,7 @@ The first command builds the app and starts it, which takes a minute or two the 
 The tour tells the same story in plain words. You approve each proposal by pressing Enter, and four times you say which of
 two answers is right. It always starts afresh, and the detail goes to `agent-demo-env/.run/tour.log`.
 
-Before following the rest of this guide, start afresh too:
+Before following the rest of this guide, stop it and clear what it recorded. The next command starts afresh:
 
 ```bash
 ./agent-demo down
@@ -133,7 +167,8 @@ said clause 5: a sale item has 14 days. The last step was left without a rule, a
 
 ## 2. A fix that isn't safe
 
-Nobody has to write the fix. The **refiner** is a model that reads what a step got wrong and writes its next prompt:
+Nobody has to write the fix. The system has an AI, called the **refiner**, that reads what a step got wrong and writes a
+better prompt for it:
 
 ```bash
 ./agent-demo refine
@@ -155,7 +190,7 @@ A model wrote the prompt before this demo was made. None is asked while it runs.
 Next, whether customers would be better off: ./agent-demo candidates policy@1.4
 ```
 
-Its proposal goes into the **workshop**, where new versions are kept until they earn their place. That a model wrote it counts
+Its proposal goes into the **workshop**, where new versions are kept until they earn their place. That an AI wrote it counts
 for nothing: it is compared with today's version, customer by customer, like any other.
 
 ```bash
@@ -182,8 +217,8 @@ person" (T-0645): no customer there may be worse off.
 ```
 
 It is better on late refunds, by 19 customers. It also loses three who are answered right today. One of them, T-0645, wants £303
-back, which a person should decide, and the new prompt promises it. Where the harm is serious, one is enough: the **governor**,
-which checks every change here, holds it. Only these two kinds of ticket were recorded, since nothing in the other four
+back, which a person should decide, and the new prompt promises it. Where the harm is serious, one is enough, so
+the governor holds it. Elsewhere, a version may lose no more customers than luck would explain. Only these two kinds of ticket were recorded, since nothing in the other four
 could lift the hold.
 
 ## 3. It learns from what it broke
@@ -484,7 +519,7 @@ Added to the catalogues:
 Next, whether anything can do it: ./agent-demo wants
 ```
 
-You have said what every reply must be. Can anything do it?
+You have said what must be true of every reply. Can any step make it so?
 
 ```bash
 ./agent-demo wants
@@ -506,8 +541,8 @@ So a new step is needed
 To approve it, for finance, who own the rules: ./agent-demo approve build-refund-rule --as finance
 ```
 
-The **planner** looks for a recipe that does what you asked, using what each step says it needs and gives back. Nothing in the
-catalogue checks a reply, so it works out what the missing step must do. The rules belong to finance, so they approve it:
+The part of the system called the **planner** looks for a way to do what you asked, using what each step says it needs and gives
+back. No step checks a reply, so it works out what the missing one must do. The rules belong to finance, so they approve it:
 
 ```bash
 ./agent-demo approve build-refund-rule --as finance
@@ -525,7 +560,7 @@ Until it is published, customers are answered as before.
 
 ## 6. Built to order
 
-A coding agent delivers the step. Its code was written before this demo was made, with a gap in it on purpose:
+A coding agent, which is an AI that writes code, delivers the step. Its code was written before this demo was made, with a gap in it on purpose:
 
 ```bash
 ./agent-demo deliver
@@ -656,10 +691,10 @@ Added to the catalogues:
   pkg:catalogue/support, change 73: pkg:outcome/support-reply@1.2
 ```
 
-## 7. A smaller model, with conditions
+## 7. A smaller AI, with conditions
 
-`gpt-oss-20b` costs about half as much as the model the shop uses. A customer's words may go to it only without their
-details, and only once somebody has signed for it:
+`gpt-oss-20b` costs about half as much as the AI the shop uses. There are two conditions. Customers' names and card numbers
+must be taken out first, and somebody must sign to say that their messages may go to it:
 
 ```bash
 ./agent-demo candidates classify@1.0
@@ -699,7 +734,8 @@ In a real shop somebody would have to sign for this. Here, to put it on record:
   ./agent-demo permit gpt-oss-20b shadow
 ```
 
-Nobody added `anonymise` and `card-check` by hand. The smaller model's terms ask for them, and the planner found them. Sign for a
+The evidence is good, but nobody has signed. Look at the steps, too. `anonymise` takes the details out, and `card-check` looks for a
+card number that was missed. Nobody added them by hand: the planner found them, because of the first condition. Sign for a
 trial, then start it for the data team, who wrote those two steps:
 
 ```bash
@@ -776,7 +812,7 @@ Which is right? ./agent-demo live L-021 new   (or: old, both, neither)
 ```
 
 The card number is written with spaces, so `anonymise` missed it. The `card-check` step looks for what was missed, and stopped the
-ticket before the smaller model saw it.
+ticket before the smaller AI saw it. A person will answer it, so the new version is right:
 
 ```bash
 ./agent-demo live L-021 new
@@ -807,9 +843,10 @@ Added to the catalogues:
   pkg:catalogue/support, change 77: pkg:outcome/support-reply@1.3
 ```
 
-## 8. Code in place of a model
+## 8. Ordinary code in place of an AI
 
-Once the facts are known, finding the clause is counting days and adding up prices. So `policy@1.3` is code:
+Once the facts are known, finding the clause is counting days and adding up prices. So `policy@1.3` is
+ordinary code, judged as a prompt would be:
 
 ```bash
 ./agent-demo candidates policy@1.3
@@ -974,8 +1011,8 @@ unsteady.
 To approve it: ./agent-demo approve try-read-1.1
 ```
 
-Look at the recipe. `anonymise`, `card-check` and `refund-rule` are all still in it, because each does something that a step or a
-reply requires. The planner can't leave one out.
+Look at the recipe. `anonymise`, `card-check` and `refund-rule` are all still in it, because the smaller AI may only be sent
+messages with the details taken out, and every reply must be checked. The planner can't leave one out.
 
 ```bash
 ./agent-demo approve try-read-1.1
@@ -1063,7 +1100,7 @@ To see a slice's mistakes: ./agent-demo evals "refund outside window"
 |---|---|---|
 | Right, of 281 test tickets | 197 | 265 |
 | Wrong promises | 24 | 2 |
-| Calls to a model for each ticket | 4 | 2 |
+| Calls to an AI for each ticket | 4 | 2 |
 | Cost of a thousand tickets | $1.56 | $0.79 |
 
 It isn't perfect. One of the 2 wrong promises is T-0139, a customer offered 80% of a refund they are owed in full. The customer from
@@ -1146,7 +1183,7 @@ governor proposes to stop the trial:
 **Try one prompt without the other.** `./agent-demo approve try-draft-1.2` on a fresh run starts a trial of the new draft prompt
 alone. Run `./agent-demo live`, then read L-002, where a customer who should be refused is handed to a person.
 
-**See whether the judge of replies can be trusted.** A second model reads the wording, and its verdicts are shown but can't
+**See whether the judge of replies can be trusted.** A second AI reads the wording, and its verdicts are shown but can't
 hold anything back:
 
 ```bash
@@ -1165,6 +1202,12 @@ This stops the app and removes everything the demo wrote, your approvals include
 
 | Real | Made up |
 |---|---|
-| The model's answers, recorded from `gpt-oss-120b` and `gpt-oss-20b`, and the refiner's prompts, written by the first | The shop, its policy, its customers and their tickets |
+| The AI's answers, recorded from `gpt-oss-120b` and `gpt-oss-20b`, and the refiner's prompts, written by the first | The shop, its policy, its customers and their tickets |
 | The counts, the comparisons and what the governor proposes | The signatures. With real customers' words, the agreement would have to be real |
 | The tokens each answer took. Costs use the providers' list prices | The coding agent's deliveries were written beforehand, the first with a gap on purpose |
+
+## Where next
+
+- **Why it works this way:** [the article](articles/judging-the-answer.md)
+- **Every command and file, and how the answers were recorded:** [the demo in detail](../agent-demo-env/DETAILS.md)
+- **The next demo:** [Making room](capacity-guide.md), where a disk is slowly filling up
