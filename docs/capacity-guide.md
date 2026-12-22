@@ -15,7 +15,7 @@ A [second story](#a-second-story-running-short-of-memory) then does the same for
 
 Allow about 20 minutes for the first story, or five for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
 captured on 13 December 2026. The orders are made up the same way every time, so your figures will match. For the why
-behind it, read [the plan](capacity-demo-plan.md).
+behind it, read [the plan](history/capacity-demo-plan.md).
 
 ## Before you start
 

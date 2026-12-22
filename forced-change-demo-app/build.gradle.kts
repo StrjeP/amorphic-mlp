@@ -3,7 +3,7 @@ plugins {
     id("io.spring.dependency-management")
 }
 
-// The forced change demo's app, "Patched by Friday" (docs/forced-change-demo-plan.md): a shop's six small services.
+// The forced change demo's app, "Patched by Friday" (docs/history/forced-change-demo-plan.md): a shop's six small services.
 // It depends on the framework only, never on another demo.
 version = "0.1.0"
 

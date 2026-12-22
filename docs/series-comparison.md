@@ -39,7 +39,7 @@ The articles compared are the text as published on 22 November 2026. The article
 
 **Shown.** An outcome is asked for by name and the system works out how to meet it, then changes that as evidence arrives.
 
-- The composer runs an outcome's recipe ([spec 04](specs/04-composition.md)), and the planner devises one from each step's contract ([planner plan](planner-plan.md)).
+- The composer runs an outcome's recipe ([spec 04](specs/04-composition.md)), and the planner devises one from each step's contract ([planner plan](history/planner-plan.md)).
 - The demos move work between services, fold it into the app, and split or join steps ([walkthrough](guide.md), [data pipeline](pipeline-guide.md)).
 
 ### 2. Managing the Assets
@@ -89,7 +89,7 @@ The articles compared are the text as published on 22 November 2026. The article
 
 ### 9. Outcome to Expectation
 
-**Partly.** An outcome can carry what counts as good, a time to chase and a time to give up, and what to do either way ([expectation](../amorphic-systems/expectation), [data pipeline](data-pipeline-demo-plan.md)). Something not arriving is a state of its own.
+**Partly.** An outcome can carry what counts as good, a time to chase and a time to give up, and what to do either way ([expectation](../amorphic-systems/expectation), [data pipeline](history/data-pipeline-demo-plan.md)). Something not arriving is a state of its own.
 
 - **Missing: deadlines that flow backward to the sources, expectations that are revised, and choreography.**
 
@@ -101,7 +101,7 @@ The articles compared are the text as published on 22 November 2026. The article
 
 ### 11. Providence
 
-**Partly.** Steps check what they claim and the facts travel with the data. Retention rules know which data can be made again from what is kept, so the rest can be deleted, which is the article's storage saving ([capacity demo](capacity-demo-plan.md)).
+**Partly.** Steps check what they claim and the facts travel with the data. Retention rules know which data can be made again from what is kept, so the rest can be deleted, which is the article's storage saving ([capacity demo](history/capacity-demo-plan.md)).
 
 - **Missing: signatures on evidence, and a record of why one value won over another.**
 
@@ -119,7 +119,7 @@ The articles compared are the text as published on 22 November 2026. The article
 
 ### 14. Governance
 
-**Partly.** What a model may be sent needs a signature on record ([agent demo](agent-pipeline-demo-plan.md)), and how long data is kept is a rule on the data. Every use of an AI-written change can be run again and compared with the build it gave ([forced change demo](forced-change-guide.md), step 8), though those records are not signed.
+**Partly.** What a model may be sent needs a signature on record ([agent demo](history/agent-pipeline-demo-plan.md)), and how long data is kept is a rule on the data. Every use of an AI-written change can be run again and compared with the build it gave ([forced change demo](forced-change-guide.md), step 8), though those records are not signed.
 
 - **Missing: a resource that decides for itself whether to take part, with deny as the default.**
 

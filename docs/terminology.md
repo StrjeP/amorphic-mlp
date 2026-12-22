@@ -40,7 +40,7 @@ The suggestion as it stood: **stage** stays the visibility word (it is in the ca
 | Meaning today | Where |
 |---|---|
 | A recipe applied to one input in one context, every step resolved and routed: "a plan is what runs" | Spec 04 §5 (`Router`, "one `Routing` snapshot per plan") |
-| What the planner devises: the intended shape, addressed `pkg:plan/<name>?hash=`, turned into a recipe by `PlanRecipe` | `:planner`, `docs/planner-plan.md` |
+| What the planner devises: the intended shape, addressed `pkg:plan/<name>?hash=`, turned into a recipe by `PlanRecipe` | `:planner`, `docs/history/planner-plan.md` |
 | "A plan is the intended shape, a topology the shape that ran" | `CLAUDE.md` |
 
 **The clash.** Spec 04's plan is resolved and about to run; the planner's plan comes before any recipe exists. The two meet in the composer, which runs the planner's plan "as a plan of its own".

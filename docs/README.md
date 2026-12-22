@@ -28,20 +28,7 @@ Each demo can be met in three ways. The **tour** tells the story in your termina
 - [Terminology](terminology.md): what each word means here, and why it was chosen
 - The specs: [addressing](specs/01-consistent-addressing.md), [the envelope and access](specs/02-envelope-and-uniform-access.md), [topology](specs/03-topology.md), [composition](specs/04-composition.md), [the catalogue](specs/05-catalogue.md) and [judging AI answers](specs/06-eval-runs-and-the-gate.md)
 
-## History: the plans
+## Kept, but not needed
 
-These record what was decided and why, day by day. They were written for whoever was building, and they assume you know the ideas. **You can skip all of them.**
-
-| Plan | State |
-|---|---|
-| [The first demo](amorphic-mlp-plan.md) | Finished |
-| [The walking skeleton](walking-skeleton-plan.md), which the framework grew from | Finished |
-| [The planner](planner-plan.md) | Finished as far as the demos need it |
-| [The data pipeline](data-pipeline-demo-plan.md), [act 2](pipeline-partners-plan.md) and [act 3](pipeline-network-plan.md) | Finished |
-| [The agent demo](agent-pipeline-demo-plan.md) | Finished |
-| [Making room](capacity-demo-plan.md) | Finished |
-| [Patched by Friday](forced-change-demo-plan.md) | Finished |
-| [The shared governor](shared-governor-plan.md) | Finished |
-| [Pictures of the system's shape](topology-picture-plan.md) | Finished |
-| [Addresses for running instances](instance-addresses-plan.md) | Finished, but for one entry that waits for lenses |
-| [Work planned back from objectives](objectives-demo-plan.md) | Parked: a draft, nothing built |
+- [History](history/README.md): the finished plans. They record what was decided and why, and you can skip all of them.
+- [Work planned back from objectives](objectives-demo-plan.md): a draft plan for another demo. It is parked, and nothing is built.

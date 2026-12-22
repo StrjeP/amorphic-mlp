@@ -145,7 +145,7 @@ A nightly pipeline that is entirely yours is the easy case, and it is where most
 
 It also gives a different first question for the morning. A dashboard can say that everything is running. This says what is expected, of whom, and what has been checked.
 
-The plan is [docs/pipeline-partners-plan.md](../pipeline-partners-plan.md). Act 3, [One late file](one-late-file.md), follows what happens when one of our own pipelines is late for the others that rest on it.
+The plan is [docs/history/pipeline-partners-plan.md](../history/pipeline-partners-plan.md). Act 3, [One late file](one-late-file.md), follows what happens when one of our own pipelines is late for the others that rest on it.
 
 ## A note on LLM assistance
 

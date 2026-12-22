@@ -128,7 +128,7 @@ The planner plays its usual part, with a different kind of goal. It is given a f
 
 Much of the worry about AI writing code is that nobody can say afterwards what it did. Keeping the AI's work as something that can be read, versioned, withdrawn and run again answers part of that, and it suits any change that has to be made the same way in many places. Signing the records would be a natural next step.
 
-The plan is [docs/forced-change-demo-plan.md](../forced-change-demo-plan.md).
+The plan is [docs/history/forced-change-demo-plan.md](../history/forced-change-demo-plan.md).
 
 ## A note on LLM assistance
 

@@ -14,7 +14,7 @@ rewrite and each patched service, and it asks you two questions (`--no-pause` ru
 
 To do each step by hand, follow [the guide](../docs/forced-change-guide.md). For what it means, read
 [the article](../docs/articles/patched-by-friday.md). The plan, with its story and decisions, is
-[docs/forced-change-demo-plan.md](../docs/forced-change-demo-plan.md).
+[docs/history/forced-change-demo-plan.md](../docs/history/forced-change-demo-plan.md).
 
 It needs Java 21, curl and jq, and port 8500 (`APP_PORT` moves it). There is no Docker and no account with an AI
 provider: the AI's work was recorded beforehand, and the demo never calls a model. The shop and the library are invented.

@@ -28,7 +28,7 @@ Made while connecting (4 December 2026), to align with the other items; open to 
 
 ## Story 2: the first plan worth publishing (9 December 2026)
 
-The planner's first plan to replace a hand-written recipe. It was devised from contracts, not designed by a person. Story 2 is act 3 of `./demo tour` and Part 5 of the guide; `docs/walking-skeleton-plan.md` ("9 December 2026, story 2") has the decisions.
+The planner's first plan to replace a hand-written recipe. It was devised from contracts, not designed by a person. Story 2 is act 3 of `./demo tour` and Part 5 of the guide; `docs/history/walking-skeleton-plan.md` ("9 December 2026, story 2") has the decisions.
 
 - **The problem.** The account report's hand-written recipe converts each holding not in the report's currency with a call of its own, so its cost grows with the account: 19 calls for the 20-holding pension fund (`A-2002`). The `account-value` problem (`problems.yaml`) has an account and a target currency, and wants `pkg:schema/amount@1.0 is total`.
 - **A step to plan with.** `pkg:amorphic/batch-convert@1.0?lang=java` converts a list in one call, each amount rounded as a single conversion would be. It is catalogued with a contract: it requires `amounts` and `currency is target`, and ensures `amounts is converted`. The positions and sum steps got contracts too. It runs only with pricing-calc-core inside the app, so before stage 4a the planner answers "no plan; batch-convert would make one" (`wouldHelp`).
@@ -225,7 +225,7 @@ Built (5 December 2026, spec 05 pass 6), with the workshop: the planner adds its
 
 ## Facts per dataset, checks and transforms (10 December 2026)
 
-Built for the data pipeline demo's slice 1 (`docs/data-pipeline-demo-plan.md`, decisions 9, 17 and 18), in the framework and tested with the kitchen.
+Built for the data pipeline demo's slice 1 (`docs/history/data-pipeline-demo-plan.md`, decisions 9, 17 and 18), in the framework and tested with the kitchen.
 
 - **A clause names a set of conditions,** all of which must hold: `pkg:schema/orders@1.0 is complete, deduplicated`. Still evaluated only through `Clause.evaluate`, so conditions can become expressions later.
 - **A contract is a `check` or a `transform`** (`Contract.Kind`; transform when it doesn't say). A check passes its data through: each field it ensures is the dataset it was sent in that field, now holding more. A transform makes new data, holding only what it ensures and what it **`keeps`**: `keeps: { salad: { from: [first, second], conditions: [washed] } }` says the output keeps each condition named when every input named held it (Meyer's frame rule). A later version in a major must be the same kind and keep no less.

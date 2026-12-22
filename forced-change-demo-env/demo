@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# demo: drive the forced change demo, "Patched by Friday" (docs/forced-change-demo-plan.md).
+# demo: drive the forced change demo, "Patched by Friday" (docs/history/forced-change-demo-plan.md).
 # Run ./demo help for usage.
 set -euo pipefail
 

@@ -3,7 +3,7 @@ plugins {
     id("io.spring.dependency-management")
 }
 
-// The capacity demo's app, "Making room" (docs/capacity-demo-plan.md): a nightly report, and the disk it fills.
+// The capacity demo's app, "Making room" (docs/history/capacity-demo-plan.md): a nightly report, and the disk it fills.
 // It depends on the framework only, never on another demo.
 version = "0.1.0"
 

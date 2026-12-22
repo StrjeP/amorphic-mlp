@@ -15,7 +15,7 @@ This guide takes you from there to a better and cheaper pipeline, one command at
 Allow about 30 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
 captured on 22 December 2026, and some show only the part that matters (`...` marks what is left out). Yours will match,
 apart from the times, because **no model is called**: every answer was recorded beforehand, so nothing is spent. For the why behind it, read
-[how the judging works](articles/judging-the-answer.md) or [the plan](agent-pipeline-demo-plan.md).
+[how the judging works](articles/judging-the-answer.md) or [the plan](history/agent-pipeline-demo-plan.md).
 
 ## Who decides
 

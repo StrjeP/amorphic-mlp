@@ -31,7 +31,7 @@ The demo tells this as three goals, one after another. Each is reached in small 
 
 The third goal is where this is heading. The first two move code to where it runs best. The third changes how the work is done, from a goal and the contracts available, with no one drawing the new design. The planner is the part of this work with the most room to grow, and [Reshaping the pipeline](reshaping-the-pipeline.md) takes it further.
 
-For the build itself, see the [plan](../amorphic-mlp-plan.md), the [story of the steps](../story.md), the [step-by-step guide](../guide.md) and the [demo walkthrough](../../amorphic-demo-env/README.md).
+For the build itself, see the [plan](../history/amorphic-mlp-plan.md), the [story of the steps](../story.md), the [step-by-step guide](../guide.md) and the [demo walkthrough](../../amorphic-demo-env/README.md).
 
 ## Beyond the demo
 

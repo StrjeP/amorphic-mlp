@@ -80,7 +80,7 @@ Everything else is worked out from those events each time, so any earlier mornin
 
 Most monitoring watches steps. A step that has not run yet has nothing to report, and a pipeline that rests on it has no way to know. Following expectations, each with what it rests on and how long it needs, lets trouble reach the pipelines it touches on the morning it is first known, and lets each of them say whether it matters.
 
-The plan is [docs/pipeline-network-plan.md](../pipeline-network-plan.md).
+The plan is [docs/history/pipeline-network-plan.md](../history/pipeline-network-plan.md).
 
 ## A note on LLM assistance
 

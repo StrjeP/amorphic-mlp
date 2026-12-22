@@ -2,7 +2,7 @@
 
 A third demo, beside the pricing tour and the data pipeline demo, built on the same framework
 (`amorphic-systems/`). The plan, its story and its decisions are in
-[`docs/agent-pipeline-demo-plan.md`](../docs/agent-pipeline-demo-plan.md), and
+[`docs/history/agent-pipeline-demo-plan.md`](../docs/history/agent-pipeline-demo-plan.md), and
 [an article](../docs/articles/judging-the-answer.md) explains how the judging works. The whole story below
 can be run. The refiner, which writes a step's next prompt itself, has proposed `policy@1.4`, which the governor
 holds, and then `policy@1.5`, which passed the tests and was stopped on a live ticket. Judged together

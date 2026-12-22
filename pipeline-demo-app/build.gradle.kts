@@ -3,7 +3,7 @@ plugins {
     id("io.spring.dependency-management")
 }
 
-// The data pipeline demo's app (docs/data-pipeline-demo-plan.md). Every team's step runs in here as a local
+// The data pipeline demo's app (docs/history/data-pipeline-demo-plan.md). Every team's step runs in here as a local
 // capability (decision 12); the composer runs the daily sales report's recipe from the demo's own catalogue.
 // It depends on the framework only, never on the pricing demo.
 version = "0.1.0"

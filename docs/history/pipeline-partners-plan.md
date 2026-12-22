@@ -2,7 +2,7 @@
 
 **Status: slices 0 to 8 built, 21 December 2026, so finished.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
 
-The second act of *Reshaping the pipeline*. Act 1 (`docs/data-pipeline-demo-plan.md`) stays as it is, with its own tour. This act carries on with the same shops, the same app and the same report, and brings in people outside.
+The second act of *Reshaping the pipeline*. Act 1 (`docs/history/data-pipeline-demo-plan.md`) stays as it is, with its own tour. This act carries on with the same shops, the same app and the same report, and brings in people outside.
 
 It weaves in two articles of The Knowledge: *Outcome to Expectation*, and the forthcoming one on hybrid observation and coordination (*decided by the user*). Between them they say: **an outcome is what you want to be true. An expectation is what "done properly" means, by when, and what to do if it isn't. Both hold whoever does the work. What changes is how closely you can follow it.**
 

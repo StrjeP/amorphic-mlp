@@ -1,6 +1,6 @@
 # The story: one call, many homes
 
-This is the high-level account of how the demo's steps connect. For the build detail and what is done so far, see [amorphic-mlp-plan.md](amorphic-mlp-plan.md). To run it yourself, follow the [step-by-step guide](guide.md).
+This is the high-level account of how the demo's steps connect. For the build detail and what is done so far, see [amorphic-mlp-plan.md](history/amorphic-mlp-plan.md). To run it yourself, follow the [step-by-step guide](guide.md).
 
 You have just taken charge of a system. An app quotes prices and values customers' accounts. Its pricing runs in a separate Python web service, built that way so other systems could reuse it. The goal is one Java app: less to run and maintain, fewer network calls, less time and CPU spent per quote. One rule is not negotiable: no customer may get a wrong price on the way, and that has to be shown by evidence, not promised. And there is no big-bang release: every move is small, checked, and can be undone.
 

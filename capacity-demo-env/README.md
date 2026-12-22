@@ -19,7 +19,7 @@ beside it before it takes over:
 ```
 
 To do each step by hand, follow [the guide](../docs/capacity-guide.md). The plan, with its story and decisions, is
-[docs/capacity-demo-plan.md](../docs/capacity-demo-plan.md).
+[docs/history/capacity-demo-plan.md](../docs/history/capacity-demo-plan.md).
 
 It needs Java 21, curl and jq, and port 8400 (`APP_PORT` moves it). There is no Docker and no cloud account. The shops,
 their orders and the prices are invented. The files are real, on a disk of 40 MB, small on purpose.

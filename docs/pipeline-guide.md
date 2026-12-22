@@ -26,7 +26,7 @@ real, captured from a fresh clone on 2026-12-11. The sample data is committed an
 the figures, hashes and dataset ids you see will match; only the clock times of decisions (when you ran them)
 differ. Nights are simulated: each one runs as if at 02:00 the morning after, with the report due by 06:00.
 
-For the why behind it, read [the plan](data-pipeline-demo-plan.md) ("Intention" and "Storyboard sketch"). For the
+For the why behind it, read [the plan](history/data-pipeline-demo-plan.md) ("Intention" and "Storyboard sketch"). For the
 full reference, see the [demo's README](../pipeline-demo-env/README.md).
 
 ## Before you start

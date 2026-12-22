@@ -2,7 +2,7 @@
 
 **Status:** pass 1, settled 24 November 2026. Drafted by Claude from the notes below and the slice 4 decisions, then settled with the user; the decisions are listed at the end.
 
-**Pass 1** is the general spec: no language, no framework. Pass 2 is the JVM build, which is slice 4 of the walking skeleton in `amorphic-mlp` (`docs/walking-skeleton-plan.md`).
+**Pass 1** is the general spec: no language, no framework. Pass 2 is the JVM build, which is slice 4 of the walking skeleton in `amorphic-mlp` (`docs/history/walking-skeleton-plan.md`).
 
 **Sources:** *Tasks, resources and outcomes* (unpublished note), *3am thought shower, trying to catch the falling ideas* (unpublished note) and the Directory, Composer and Concierge notes. Builds on [spec 01](01-consistent-addressing.md) (addresses, resolution), [spec 02](02-envelope-and-uniform-access.md) (`invoke`, causation) and [spec 03](03-topology.md) (a topology covers a whole plan).
 
