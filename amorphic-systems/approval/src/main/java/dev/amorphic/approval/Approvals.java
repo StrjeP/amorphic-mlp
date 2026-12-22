@@ -80,6 +80,9 @@ public final class Approvals {
     /** An approval: who gave it, for whom, and when. */
     public record Given(String by, String as, Instant at, String on) {}
 
+    /** What carrying a proposal out did: the changes in words, and the demo's own record of it, or null. */
+    public record Done(List<String> changes, JsonNode details) {}
+
     /**
      * Records {@code by}'s approval, as {@code as}, of the proposal called {@code id} among those proposed {@code now}.
      *
@@ -116,6 +119,11 @@ public final class Approvals {
      */
     public synchronized Answer carryOut(String id, List<Proposal> now, String by, String as,
             Function<Proposal, List<String>> doing) {
+        return carryingOut(id, now, by, as, p -> new Done(doing.apply(p), null));
+    }
+
+    /** As {@link #carryOut}, keeping the demo's own record of what was done in the decision's details. */
+    public synchronized Answer carryingOut(String id, List<Proposal> now, String by, String as, Function<Proposal, Done> doing) {
         Optional<Proposal> found = find(id, now);
         if (found.isEmpty()) {
             return new Answer.Refused("nothing is proposed as " + id + " now");
@@ -129,7 +137,8 @@ public final class Approvals {
             return new Answer.Refused(id + " needs the approval of " + and(every.names())
                     + ", so one approval can't carry it out");
         }
-        return new Answer.Complete(p, record(p, by, as, Decision.MADE, p.why(), null, doing.apply(p), null));
+        Done done = doing.apply(p);
+        return new Answer.Complete(p, record(p, by, as, Decision.MADE, p.why(), null, done.changes(), done.details()));
     }
 
     /**
@@ -151,11 +160,16 @@ public final class Approvals {
 
     /** Turns down {@code id}, for {@code why}. */
     public synchronized Answer decline(String id, List<Proposal> now, String by, String as, String why) {
+        return decline(id, now, by, as, why, null);
+    }
+
+    /** Turns down {@code id}, for {@code why}, keeping the demo's own record in the decision's details. */
+    public synchronized Answer decline(String id, List<Proposal> now, String by, String as, String why, JsonNode details) {
         Optional<Proposal> found = find(id, now);
         if (found.isEmpty()) {
             return new Answer.Refused("nothing is proposed as " + id + " now");
         }
-        return new Answer.Declined(found.get(), record(found.get(), by, as, Decision.DECLINED, why, null, List.of(), null));
+        return new Answer.Declined(found.get(), record(found.get(), by, as, Decision.DECLINED, why, null, List.of(), details));
     }
 
     /**
@@ -174,7 +188,12 @@ public final class Approvals {
      * @param evidence what it stopped on; null to repeat the proposal's
      */
     public synchronized Decision stopped(Proposal p, String why, List<String> evidence) {
-        return record(p, GOVERNOR, null, Decision.STOPPED, why, evidence, List.of(), null);
+        return stopped(p, why, evidence, null);
+    }
+
+    /** As {@link #stopped(Proposal, String, List)}, keeping the demo's own record in the decision's details. */
+    public synchronized Decision stopped(Proposal p, String why, List<String> evidence, JsonNode details) {
+        return record(p, GOVERNOR, null, Decision.STOPPED, why, evidence, List.of(), details);
     }
 
     /**

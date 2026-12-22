@@ -1,9 +1,12 @@
 package dev.amorphic.capacity;
 
 import dev.amorphic.addressing.Address;
+import dev.amorphic.approval.Decision;
+import dev.amorphic.approval.Decisions;
+import dev.amorphic.approval.InAdvance;
 import dev.amorphic.delivery.Retention.Allows;
-import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
@@ -13,11 +16,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * What has been approved in advance: one kind of change to one kind of data, from then on. It is given by whoever would
  * have to approve each change, while approving one, so they have seen what they are agreeing to. It changes who is
  * asked and nothing else: everything that is checked before a change is still checked.
+ *
+ * <p>Each is kept in the demo's one decision log through the shared governor ({@link InAdvance}); those given before
+ * that are still read from their own file.
  *
  * <p>It is an approval of what the data's specification said at the time. If that changes, or the data has another
  * owner, it no longer holds and the governor asks again.
@@ -27,13 +34,19 @@ final class Standing {
     private final Holdings holdings;
     private final Governor governor;
     private final Ahead ahead;
-    private final JsonLines<Given> lines;
+    private final Decisions log;
+    private final InAdvance inAdvance;
+    /** Those kept before the one log, as the shared governor reads them. */
+    private final List<Decision> before;
 
     Standing(Holdings holdings, Governor governor, Ahead ahead, Path records) {
         this.holdings = holdings;
         this.governor = governor;
         this.ahead = ahead;
-        this.lines = new JsonLines<>(records.resolve("standing.jsonl"), Given.class);
+        this.log = DecisionLog.open(records);
+        this.inAdvance = new InAdvance(log, Clock.systemUTC(), null);
+        this.before = DecisionLog.before(records, DecisionLog.STANDING_BEFORE, Given.class).stream()
+                .map(g -> InAdvance.decision(shared(g), null)).toList();
     }
 
     /**
@@ -69,7 +82,8 @@ final class Standing {
 
     synchronized void give(Proposals.Proposal p, String by, LocalDate since) {
         Address dataset = Address.parse(p.dataset());
-        lines.add(new Given(id(p.action(), dataset), p.action(), p.dataset(), by, p.approver(), needs(dataset), since, true));
+        inAdvance.on(since.toString()).give(p.action(), dataset, by, p.approver(), needs(dataset),
+                "The same kind of change to the same data is approved from now on.");
     }
 
     /** Takes back {@code id}, so the governor asks again each time. Anyone may: it only means more is asked. */
@@ -79,7 +93,9 @@ final class Standing {
             throw new IllegalArgumentException("nothing called " + id + " is approved in advance");
         }
         Given back = new Given(id, g.action(), g.dataset(), by, g.as(), g.needs(), after, false);
-        lines.add(back);
+        InAdvance.Given taken = shared(back);
+        log.add(InAdvance.decision(new InAdvance.Given(taken.kind(), taken.subject(), by, g.as(), g.needs(),
+                Clock.systemUTC().instant(), taken.on(), false), "Taken back, so each change is asked for again."));
         return back;
     }
 
@@ -94,20 +110,30 @@ final class Standing {
 
     private Map<String, Given> all() {
         Map<String, Given> held = new LinkedHashMap<>();
-        for (Given g : lines.all()) {
-            if (g.held()) {
-                held.put(g.id(), g);
-            } else {
-                held.remove(g.id());
-            }
+        for (InAdvance.Given g : InAdvance.held(Stream.concat(before.stream(), log.all().stream()).toList())) {
+            Given own = own(g);
+            held.put(own.id(), own);
         }
         return held;
     }
 
+    /** One as the shared governor keeps it. */
+    static InAdvance.Given shared(Given g) {
+        return new InAdvance.Given(g.action(), Address.parse(g.dataset()), g.by(), g.as(), g.needs(), null,
+                g.since().toString(), g.held());
+    }
+
+    static Given own(InAdvance.Given g) {
+        return new Given(id(g.kind(), g.subject()), g.kind(), g.subject().toString(), g.by(), g.as(), g.needs(),
+                LocalDate.parse(g.on()), g.held());
+    }
+
+    /** It holds while the data needs what it did, and whoever approved it still would: in-charge, or the owner. */
     private boolean holds(Given g) {
         Address dataset = Address.parse(g.dataset());
-        return g.needs().equals(needs(dataset)) && (g.as().equals(Proposals.IN_CHARGE)
-                || g.as().equals(holdings.owner(dataset).orElse(null)));
+        java.util.List<String> approvers = new java.util.ArrayList<>(List.of(Proposals.IN_CHARGE));
+        holdings.owner(dataset).ifPresent(approvers::add);
+        return shared(g).holds(needs(dataset), approvers);
     }
 
     private String needs(Address dataset) {

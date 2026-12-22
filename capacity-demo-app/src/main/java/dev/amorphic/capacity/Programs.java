@@ -4,11 +4,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
+import dev.amorphic.approval.Approvals;
+import dev.amorphic.approval.Approvers;
+import dev.amorphic.approval.Decisions;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.expectation.Expectation;
 import dev.amorphic.records.JsonLines;
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -46,13 +50,18 @@ final class Programs {
     private final FileCatalogue catalogue;
     private final Memory memory;
     private final JsonLines<Compared> compared;
-    private final JsonLines<Decision> decisions;
+    private final Decisions log;
+    private final Approvals approvals;
+    /** Those kept before the one log, in their own file. */
+    private final List<Decision> before;
 
     Programs(FileCatalogue catalogue, Memory memory, Path records) {
         this.catalogue = catalogue;
         this.memory = memory;
         this.compared = new JsonLines<>(records.resolve("program-trials.jsonl"), Compared.class);
-        this.decisions = new JsonLines<>(records.resolve("program-decisions.jsonl"), Decision.class);
+        this.log = DecisionLog.open(records);
+        this.approvals = new Approvals(log, Clock.systemUTC(), null);
+        this.before = DecisionLog.before(records, DecisionLog.PROGRAMS_BEFORE, Decision.class);
     }
 
     /**
@@ -117,21 +126,41 @@ final class Programs {
         if (wrong != null) {
             Trial trial = trial(option);
             stage(option.recipe(), "private", "Its trial was stopped after the night of " + night + ": " + wrong + ".");
-            decisions.add(new Decision(night, Action.STOP, option, Proposals.GOVERNOR, wrong, limit, trial));
+            Decision d = new Decision(night, Action.STOP, option, Proposals.GOVERNOR, wrong, limit, trial);
+            approvals.on(night.toString()).stopped(shared("try-" + option.word() + "-program", Action.STOP, option, wrong),
+                    wrong, List.of(), DecisionLog.details(d));
         }
     }
 
     synchronized View view() {
         Option trial = onTrial().orElse(null);
         List<Proposal> all = possible();
-        Decision last = decisions.all().isEmpty() ? null : decisions.all().get(decisions.all().size() - 1);
+        List<Decision> decided = decisions();
+        Decision last = decided.isEmpty() ? null : decided.get(decided.size() - 1);
         return new View(serving(), trial == null ? null : trial(trial), all.stream().filter(p -> !last(p.option(), Action.DECLINE))
                 .limit(1).toList(), all.stream().filter(p -> last(p.option(), Action.DECLINE)).toList(),
                 last != null && last.action() == Action.STOP ? last : null);
     }
 
+    /** Every decision about the program, oldest first: those kept before the one log, then those in it. */
     List<Decision> decisions() {
-        return decisions.all();
+        return Stream.concat(before.stream(), log.all().stream().filter(d -> PROGRAM.contains(d.kind()) && !dev.amorphic.approval.Decision.IN_ADVANCE.equals(d.how()))
+                .map(d -> DecisionLog.own(d, Decision.class))).toList();
+    }
+
+    /** The kinds of decision about the program, in the one log. */
+    private static final java.util.Set<String> PROGRAM = java.util.Set.of("try", "switch", "decline", "stop");
+
+    /** A proposal as the shared governor knows it: anyone may approve it. */
+    private static dev.amorphic.approval.Proposal shared(String id, Action action, Option option, String why) {
+        return new dev.amorphic.approval.Proposal(id, action.name().toLowerCase(java.util.Locale.ROOT), option.recipe(), why,
+                List.of(), Approvers.anyone(), null, null, false);
+    }
+
+    private static dev.amorphic.approval.Proposal shared(Proposal p) {
+        return shared(p.id(), p.action(), p.option(), p.action() == Action.TRY
+                ? "Memory is running short, and the " + p.option().word() + " program may make the same report."
+                : "Its trial has gone as it must, or the program in use no longer makes the report.");
     }
 
     /** Approves a proposal: starts a trial, or lets the one on trial take over. */
@@ -152,7 +181,11 @@ final class Programs {
             stage(before, "private", "Replaced by " + recipe + ", after the night of " + night + ".");
         }
         Decision d = new Decision(night, p.action(), p.option(), by, null, p.limit(), p.trial());
-        decisions.add(d);
+        Approvals.Answer answer = approvals.on(night.toString()).carryingOut(id, List.of(shared(p)), by, null,
+                x -> new Approvals.Done(List.of(), DecisionLog.details(d)));
+        if (answer instanceof Approvals.Answer.Refused refused) {
+            throw new IllegalArgumentException(refused.why());
+        }
         return d;
     }
 
@@ -168,7 +201,8 @@ final class Programs {
         }
         Decision d = new Decision(night, Action.DECLINE, p.option(), by, why == null || why.isBlank() ? null : why,
                 p.limit(), p.trial());
-        decisions.add(d);
+        approvals.on(night.toString()).decline(id, List.of(shared(p.id(), Action.DECLINE, p.option(), d.why())), by, null,
+                d.why(), DecisionLog.details(d));
         return d;
     }
 
@@ -241,7 +275,7 @@ final class Programs {
     }
 
     private Trial trial(Option option) {
-        LocalDate since = decisions.all().stream().filter(d -> d.option() == option && d.action() == Action.TRY)
+        LocalDate since = decisions().stream().filter(d -> d.option() == option && d.action() == Action.TRY)
                 .reduce((a, b) -> b).orElseThrow().after();
         List<Compared> nights = compared.all().stream().filter(c -> c.option() == option && c.night().isAfter(since)).toList();
         return new Trial(option, since, (int) nights.stream().filter(c -> Boolean.TRUE.equals(c.same())).count(),
@@ -259,7 +293,7 @@ final class Programs {
 
     /** Whether the last thing decided about {@code option} was {@code action}. */
     private boolean last(Option option, Action action) {
-        return decisions.all().stream().filter(d -> d.option() == option).reduce((a, b) -> b)
+        return decisions().stream().filter(d -> d.option() == option).reduce((a, b) -> b)
                 .filter(d -> d.action() == action).isPresent();
     }
 

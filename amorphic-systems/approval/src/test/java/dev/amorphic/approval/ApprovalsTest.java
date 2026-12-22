@@ -56,6 +56,18 @@ class ApprovalsTest {
     }
 
     @Test
+    void theKitchensOwnRecordIsKeptWithEachDecision() {
+        var note = JsonNodeFactory.instance.objectNode().put("bags", 3);
+        var made = approvals.carryingOut("order-flour", List.of(flour()), "Lee", null,
+                p -> new Approvals.Done(List.of("three bags ordered"), note));
+        assertThat(((Approvals.Answer.Complete) made).recorded().details()).isEqualTo(note);
+        approvals.decline("notes-2.0", List.of(notes()), "Sam", "chef", "Not salty enough.", note);
+        approvals.stopped(newMenu(), "The pastry cook is away.", List.of(), note);
+        assertThat(log.all()).extracting(Decision::how).containsExactly(Decision.MADE, Decision.DECLINED, Decision.STOPPED);
+        assertThat(log.all()).allSatisfy(d -> assertThat(d.details()).isEqualTo(note));
+    }
+
+    @Test
     void aNewMenuWaitsForEveryOwner() {
         var first = approvals.approve("menu-2.0", List.of(newMenu()), "Sam", "chef", null);
         assertThat(first).isInstanceOf(Approvals.Answer.Waiting.class);

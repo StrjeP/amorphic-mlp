@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
+import dev.amorphic.approval.Approvals;
+import dev.amorphic.approval.Approvers;
+import dev.amorphic.approval.Decisions;
 import dev.amorphic.catalogue.Entry;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.delivery.Retention;
@@ -11,6 +14,7 @@ import dev.amorphic.delivery.Storage;
 import dev.amorphic.records.JsonLines;
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +51,8 @@ final class Proposals {
     private final Ahead ahead;
     private final FileCatalogue catalogue;
     private final JsonLines<Shown> shown;
-    private final JsonLines<Decision> decisions;
+    private final Decisions log;
+    private final Approvals approvals;
 
     Proposals(Holdings holdings, Governor governor, Store store, Deletions deletions, Moves moves, Standing standing,
             Ahead ahead, FileCatalogue catalogue, Path records) {
@@ -60,7 +65,8 @@ final class Proposals {
         this.ahead = ahead;
         this.catalogue = catalogue;
         this.shown = new JsonLines<>(records.resolve("proposed.jsonl"), Shown.class);
-        this.decisions = new JsonLines<>(records.resolve("decisions.jsonl"), Decision.class);
+        this.log = DecisionLog.open(records);
+        this.approvals = new Approvals(log, Clock.systemUTC(), null);
     }
 
     /** What a proposal covered when it was first made. It may shrink after that, and never grows: see {@link Proposal}. */
@@ -209,8 +215,10 @@ final class Proposals {
         Decision d = new Decision(before.night(), ANSWER, ANSWER + "-" + dataset.name(), by, owner, dataset.toString(),
                 kind.all().items(), 0, 0, List.of(), null, heading, standing.fullOnIf(0), false, false,
                 before.state() == Governor.State.FULL, retention);
-        decisions.add(d);
-        return d;
+        dev.amorphic.approval.Proposal asked = new dev.amorphic.approval.Proposal(d.proposal(), ANSWER, dataset,
+                "Nobody had said what the " + dataset.name() + " are, whose they are, or what they need.", List.of(),
+                Approvers.named(owner), null, null, false);
+        return made(before.night(), asked, by, owner, () -> d);
     }
 
     /** Starts the customers' report, which the catalogue describes and nobody has asked for yet, from {@code night} on. */
@@ -266,7 +274,9 @@ final class Proposals {
             if (given == null) {
                 return; // somebody has to be asked
             }
-            Decision d = carryOut(p.get(), given.by(), true);
+            Proposal q = p.get();
+            Decision d = made(governor.now().orElseThrow().night(), shared(q), given.by(), q.approver(),
+                    () -> carryOut(q, given.by(), true));
             if (d.stopped() != null || d.made() <= 0) {
                 return; // it is proposed again after the next night
             }
@@ -305,7 +315,7 @@ final class Proposals {
             throw new IllegalArgumentException("a purchase is approved one at a time, so without --always");
         }
         LocalDate night = governor.now().orElseThrow().night();
-        Decision d = carryOut(p, by, false);
+        Decision d = made(night, shared(p), by, as, () -> carryOut(p, by, false));
         if (always && d.stopped() == null) {
             standing.give(p, by, night);
         }
@@ -356,8 +366,11 @@ final class Proposals {
         if (standing.given(kind)) {
             standing.takeBack(kind, by, before.night());
         }
-        return record(before, UNDO, id, by, IN_CHARGE, dataset.toString(), done, -bytes, usage.free(), List.of(), stopped,
+        Decision d = record(before, UNDO, id, by, IN_CHARGE, dataset.toString(), done, -bytes, usage.free(), List.of(), stopped,
                 heading, false, items.stream().anyMatch(i -> !i.matches("\\d{4}-\\d\\d-\\d\\d")));
+        approvals.on(before.night().toString()).byHand(by, UNDO, dataset, "Brings back to the disk what " + id
+                + " moved to slower storage.", List.of(), List.of(), DecisionLog.details(d), false);
+        return d;
     }
 
     private LocalDate heading(Governor.Outlook before) {
@@ -367,15 +380,40 @@ final class Proposals {
     private Decision record(Governor.Outlook before, String action, String id, String by, String as, String dataset,
             int items, long promised, long freeBefore, List<Uses.Use> spared, String stopped,
             LocalDate heading, boolean inAdvance, boolean undated) {
-        Decision d = new Decision(before.night(), action, id, by, as, dataset, items, promised,
+        return new Decision(before.night(), action, id, by, as, dataset, items, promised,
                 store.disk().usage().free() - freeBefore, spared, stopped, heading, standing.fullOnIf(0), inAdvance, undated,
                 before.state() == Governor.State.FULL, null);
-        decisions.add(d);
-        return d;
     }
 
-    /** Every decision so far, oldest first. */
+    /** Carries out {@code p} through the shared governor, which records it with this demo's record of what was done. */
+    private Decision made(LocalDate night, dev.amorphic.approval.Proposal p, String by, String as,
+            java.util.function.Supplier<Decision> doing) {
+        Decision[] done = new Decision[1];
+        Approvals.Answer answer = approvals.on(night.toString()).carryingOut(p.id(), List.of(p), by, as, x -> {
+            done[0] = doing.get();
+            return new Approvals.Done(List.of(), DecisionLog.details(done[0]));
+        });
+        if (answer instanceof Approvals.Answer.Refused refused) {
+            throw new IllegalArgumentException(refused.why());
+        }
+        return done[0];
+    }
+
+    /** A proposal as the shared governor knows it: who must approve it, and what it is about. */
+    private static dev.amorphic.approval.Proposal shared(Proposal p) {
+        String name = Address.parse(p.dataset()).name();
+        String why = switch (p.action()) {
+            case DELETE -> "The " + name + " for " + p.items().size() + " nights needn't be kept, and the disk is running out.";
+            case MOVE -> "The " + name + " for " + p.items().size() + " nights needn't be quick to read, and the disk is running out.";
+            default -> "Even all that may be deleted or moved leaves too little free.";
+        };
+        return new dev.amorphic.approval.Proposal(p.id(), p.action(), Address.parse(p.dataset()), why, List.of(),
+                Approvers.named(p.approver()), null, null, false);
+    }
+
+    /** Every decision about room on the disk so far, oldest first. */
     List<Decision> decisions() {
-        return decisions.all();
+        return log.all().stream().filter(DecisionLog::room)
+                .map(d -> DecisionLog.own(d, Decision.class)).toList();
     }
 }
