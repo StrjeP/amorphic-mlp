@@ -83,8 +83,8 @@ note "1. The report never misses its morning."
 note "2. Nothing is lost that somebody needed."
 note "3. You pay for no more than you need."
 echo
-dim "The shops and the prices are invented, and a year of nights takes about a minute. The files are real, on a"
-dim "disk of 40 MB, small on purpose. The full output is in .run/tour.log."
+dim "The shops and the prices are made up, and a year of nights goes by in about a minute. The files are real. The disk is a"
+dim "folder that refuses to hold more than 40 MB, small on purpose. The full output is in .run/tour.log."
 pause
 
 # --- Panel 1 -------------------------------------------------------------------------------
@@ -98,12 +98,13 @@ note "The first night, $(jq -r "$WORDS"'.[0].night | day' <<<"$n"). The report a
 column -t -s, "$RUN_DIR/records/disk/$(jq -r '.[0].report' <<<"$n")" | sed 's/^/    /'
 until_night 2026-12-02
 tally
-para "Every morning is fine. But each night leaves about 0.4 MB behind: the orders, and the copies made on the way to the report. The system has been measuring that."
+para "Every morning is fine. But each night leaves about 0.4 MB behind: the orders themselves, and the copies made on the way to the report, which are called working copies. The system has been measuring that."
 row 1 "63 nights run, and nothing looks wrong" "each night leaves 0.4 MB behind"
 pause
 
 # --- Panel 2 -------------------------------------------------------------------------------
 bold "2 · Seen three weeks ahead"
+para "Nobody has to notice. One part of the system, called the governor, watches what each night adds, and proposes what to do about it. After tonight it has something to say."
 until_night 2026-12-03
 f="$(get /forecast)"
 echo "$f" >> "$LOG"
@@ -120,13 +121,13 @@ pause
 
 # --- Panel 3 -------------------------------------------------------------------------------
 bold "3 · What may go, goes"
-para "It doesn't reach for a bigger disk. Each kind of data has an owner, who has said in the catalogue what it needs:"
+para "The governor doesn't reach for a bigger disk. Each kind of data has an owner, the team that looks after it, and the owner has written down how long it must be kept and how quick it must be to read. That is kept in the system's catalogue:"
 get /data | jq -r "$WORDS"'.kinds[] | select(.all.bytes > 1000000) | (.dataset | sub("^pkg:dataset/"; "")) as $n
   | "  \($n): \(.all.bytes | mb). " + (if $n == "orders" then "Keep for 7 years, and quick to read for the first 90 days."
       elif $n == "working-copies" then "Keep for 7 days. They can be made again from the orders."
       else "Nobody has said, so it is left alone." end)'
 echo
-para "Say you're still checking one night by hand, 10 November. So you reserve it."
+para "The working copies are only needed for a week, and most are older than that. But say you're still checking one night by hand, 10 November. So you reserve it, which means it can't be deleted until you let it go."
 run reserve working-copies 2026-11-10 "still checking it"
 p="$(proposed delete)"
 bold "  The governor proposes: delete the old working copies"
@@ -134,7 +135,7 @@ note "$(jq -r "$WORDS"'"What: \(.items | length) nights, \(.items[0] | day) to \
 note "$(jq -r "$WORDS"'"Left alone: " + (.spared | map(.item | day) | unique | join(", ")) + ", which you reserved. Nothing else uses any of them."' <<<"$p")"
 note "Can it be undone: no. But they can be made again from the orders."
 para "There will be more of these every week. So approve this kind of change from now on, whenever room is needed. The same checks run every time, and you can take it back."
-approve "$(jq -r .id <<<"$p")" " as reporting, who owns them" --always
+approve "$(jq -r .id <<<"$p")" " for the reporting team, who own them" --always
 tally
 row 3 "$(jq -r "$WORDS"'.bytes | mb' <<<"$p") of old copies deleted" "the night you reserved is still there"
 pause
@@ -154,10 +155,10 @@ pause
 
 # --- Panel 5 -------------------------------------------------------------------------------
 bold "5 · The business grows"
-para "On 25 January twelve more shops open. Three times as many orders arrive each night, and orders must be kept for seven years."
+para "From now on, old copies are deleted whenever room is needed, without asking you. On 25 January twelve more shops open. Three times as many orders arrive each night, and orders must be kept for seven years."
 until_night 2027-02-13
 s="$(get /standing)"
-note "$(jq -r "$WORDS"'"The governor: even with old copies deleted as they come of age, less than a tenth of the disk will be free on \(.shortOn | day), and it will be full on \(.fullOn | day)."' <<<"$s")"
+note "$(jq -r "$WORDS"'"The governor: even with the old copies deleted once they are a week old, less than a tenth of the disk will be free on \(.shortOn | day), and it will be full on \(.fullOn | day)."' <<<"$s")"
 p="$(proposed move)"
 bold "  The governor proposes: move the oldest orders to slower, cheaper storage"
 note "Why these: their owner says orders needn't be quick to read after 90 days."
@@ -183,8 +184,8 @@ echo
 para "You find out: they are old exports that belong to finance, and must be kept for a year. One thing is left for you to decide."
 if [[ -z "$QUICK" && "$PAUSE" == true ]]; then
   echo
-  note "yes: the accountants open them every month, so they must be quick to read."
-  note "no:  hardly anyone opens them, so they can be slow."
+  note "yes: the accountants open them every month, so they must be quick to read. They stay on the disk."
+  note "no:  hardly anyone opens them, so they can be slow. They can move to the cheaper storage."
   while [[ -z "$QUICK" ]]; do
     printf '\n'
     read -r -p "Must they be quick to read? (yes or no) " said
@@ -207,7 +208,7 @@ pause
 # --- Panel 7 -------------------------------------------------------------------------------
 if [[ "$QUICK" == yes ]]; then
   bold "7 · Buying, last and least"
-  para "So they stay where they are. Nothing more can be deleted or moved, and only now is there something to buy."
+  para "So they stay where they are. Nothing more can be deleted or moved, so only now does the governor propose to buy anything."
   p="$(proposed buy)"
   bold "  The governor proposes: buy a little more storage"
   note "$(jq -r "$WORDS"'"How much: \(.bytes | mb). The disk must hold \(.purchase.needed | mb) to keep a tenth free for the next year, and storage is sold \(.purchase.step | mb) at a time."' <<<"$p")"
@@ -238,7 +239,7 @@ slower="$(get /slower-storage)"
 bold "What you wanted"
 get /nights | jq -r '(map(select(.verdict == "met")) | length) as $met
   | "  1. The report never misses its morning: it arrived \($met) times out of \(length)."'
-note "2. Nothing is lost that somebody needed: every deletion was one its owner allowed, checked for anyone still using it, and left a line saying what went."
+note "2. Nothing is lost that somebody needed: every deletion was one its owner allowed, checked for anyone still using it, and recorded."
 jq -r --argjson disk "$disk" --argjson slower "$slower" "$WORDS"'
   (map(select(.action == "delete") | .made) | add // 0) as $gone
   | "  3. You pay for no more than you need: the disk holds \($disk.size | mb). Keeping everything on it would take \($disk.used + $slower.usage.used + $gone | mb)."' <<<"$d"
@@ -248,8 +249,7 @@ jq -r '"You were asked \(map(select(.standing | not)) | length) times in a year.
 echo
 para "What saved the money was the data's owners saying what they need."
 echo
-dim "To do each step by hand, follow docs/capacity-guide.md. To look around now: $DEMO_NAME decisions."
-dim "To stop it: $DEMO_NAME down."
+para "To see every decision: $DEMO_NAME decisions. To do each step by hand, follow docs/capacity-guide.md. When you're done: $DEMO_NAME down"
 
 if [[ "$PAUSE" == true ]]; then
   echo
@@ -257,4 +257,5 @@ if [[ "$PAUSE" == true ]]; then
   read -r -p "Go on to it? It starts afresh. (yes or no) " said || said=no
   case "$said" in [Yy]|[Yy][Ee][Ss]) exec "$(dirname "${BASH_SOURCE[0]}")/tour-memory.sh" ;; esac
 fi
-dim "To see it later: $DEMO_NAME tour memory."
+echo
+para "The second story, where a program runs short of memory, is $DEMO_NAME tour memory. The next demo is ./forced-change-demo tour, from the top of the repository, where a change has to be made by a date."

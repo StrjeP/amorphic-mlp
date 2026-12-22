@@ -3,6 +3,8 @@
 You have just taken charge of a system that works. Every night the shops' orders arrive, and by 07:00 there is a sales
 report. The disk it runs on is slowly filling, and nobody is looking.
 
+New here? [The demo's short page](../capacity-demo-env/README.md) takes five minutes, and says what this is about.
+
 This guide takes you through a simulated year, one command at a time. You will see the system:
 
 1. measure the disk, and name the night it will be full, three weeks ahead;
@@ -15,7 +17,24 @@ A [second story](#a-second-story-running-short-of-memory) then does the same for
 
 Allow about 20 minutes for the first story, or five for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
 captured on 13 December 2026. The orders are made up the same way every time, so your figures will match. For the why
-behind it, read [the plan](history/capacity-demo-plan.md).
+behind it, read [the article](articles/making-room.md).
+
+## Words you will see in the output
+
+You don't need to learn these now: come back when you meet one.
+
+| Word | What it means here |
+|---|---|
+| **governor** | The part of the system that watches for a shortage and proposes what to do. A person approves it |
+| **working copies** | Files made on the way to the report, such as the orders with the duplicates taken out |
+| **owner** | The team that looks after a kind of data and says what it needs, such as `reporting` or `finance` |
+| **specification** | What the owner has said: how long the data is kept, how long it must be quick to read, whether it can be made again |
+| **catalogue** | Where all of that is written down, with everything the system runs |
+| **slower storage** | Cheaper than the disk, and each file takes 0.2 seconds longer to come |
+| **reserve**, **release** | Keep a night from being deleted; let it go again |
+| **in goes** | How many times something was done: "17 goes" is on 17 nights |
+| **hash** | A short fingerprint of a file. Two files with the same hash are the same |
+| `pkg:dataset/...` | The full name of a kind of data. It stays the same wherever the files are |
 
 ## Before you start
 
@@ -30,10 +49,10 @@ The first command builds the app and starts it, which takes a minute or two the 
 ./capacity-demo tour
 ```
 
-The tour tells the same story in plain words. You approve each proposal by pressing Enter, and answer one question
+The tour tells the same story with less to read. You approve each proposal by pressing Enter, and answer one question
 yourself. It always starts afresh, and the detail goes to `capacity-demo-env/.run/tour.log`.
 
-Before following the rest of this guide, start afresh too:
+Before following the rest of this guide, stop it and clear what it recorded. The next command starts afresh:
 
 ```bash
 ./capacity-demo down
@@ -174,7 +193,7 @@ To approve it: ./capacity-demo approve delete-working-copies-to-2026-11-26
 To approve this kind of change from now on: add --always
 ```
 
-You are the data's owner here, so you can say yes. There will be more of these every week, so add `--always` to say yes
+The reporting team own this data, and here you answer for them, so you can say yes. There will be more of these every week, so add `--always` to say yes
 to this kind of change from now on. The same checks run every time, and whatever is in use is left alone:
 
 ```bash
@@ -319,8 +338,8 @@ orders/2026-10-01/bristol.csv, 301 lines:
 ```
 
 Each night is copied, its copy is checked, its name is pointed at the copy, and only then does the original go. That
-order isn't written down anywhere: each step says in the catalogue what must be true before it runs, and the planner
-works it out.
+order isn't written down anywhere. Each step says in the catalogue what must be true before it runs, and the planner,
+the part of the system that works out how to get something done, finds the order from that.
 
 ## 6. Nobody has said
 
@@ -512,7 +531,8 @@ From the next night there isn't room even to keep the shops' orders.
 
 A disk can be made bigger. Memory can't be added to a program that is already running, so the program has to be
 replaced, and the new one should prove itself first. Every output here was captured on 14 December 2026, and some show
-only the part that matters. Your memory figures may differ a little in the last digit, since they are measured.
+only the part that matters. Your memory figures may differ by up to 1 MB or so,
+since they are measured.
 
 For the short version, about five minutes long:
 
@@ -618,8 +638,9 @@ To approve it: ./capacity-demo approve try-leaner-program
 To say no: ./capacity-demo decline try-leaner-program
 ```
 
-Each night a small old day drops out of the 90, and a day three times the size comes in. The governor names the night
-there is too little to spare, and not the night the program fails, because Java can't use the last of its memory.
+Each night the oldest of the 90 days drops out and a new one comes in, with three times as many orders. The governor names
+the night when too little is left to be safe. The program fails some nights after that, and nobody can say which to the
+day, because Java can't use the very last of its memory.
 
 ### 10. Try the cheapest way out beside it
 
@@ -791,3 +812,9 @@ This stops the app and removes everything the demo wrote:
 | The limits: a write that doesn't fit fails, and a program that needs too much memory is stopped | The size of the disk, 40 MB, small on purpose |
 | Buying: the disk then takes 50 MB | The prices. Nothing is paid |
 | The measurements, the forecast, and whether the report arrived | The dates: a year of nights runs in about a minute |
+
+## Where next
+
+- **Why it works this way:** [the article](articles/making-room.md)
+- **Every command and file:** [the demo in detail](../capacity-demo-env/DETAILS.md)
+- **The next demo:** [Patched by Friday](forced-change-guide.md), where a change has to be made by a date

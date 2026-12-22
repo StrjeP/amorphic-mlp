@@ -70,7 +70,7 @@ start_fresh
 clear 2>/dev/null || true
 bold "Running short of memory: a narrated tour"
 echo
-para "You're in charge of a nightly sales report. The first story was about the disk it runs on. This one is about memory, which a program uses while it runs. A program that needs more than it may have is stopped, and its work is lost."
+para "You're in charge of a nightly sales report. The first story was about the disk, where files are kept. This one is about memory, which a program uses only while it runs. A program that needs more than it is allowed is stopped, and its work is lost."
 echo
 para "A disk can simply be made bigger. Memory can't be added to a program that is already running, so the program has to be replaced. You want three things from that:"
 echo
@@ -78,7 +78,7 @@ note "1. The report never misses its morning."
 note "2. Nobody ever gets a different report because of it."
 note "3. You pay for no more than you need."
 echo
-dim "The shops and the prices are invented. The programs are real, and so is the limit: Java stops a program that needs"
+dim "The shops and the prices are made up. The programs are real, and so is the limit: Java stops a program that needs"
 dim "more. The first story's nights run quietly first, which takes about a minute. The full output is in .run/tour.log."
 pause
 
@@ -109,20 +109,20 @@ bold "2 · Seen three weeks ahead"
 until_night 2027-03-08
 f="$(get /memory)"
 echo "$f" >> "$LOG"
-para "Each night a small old day drops out of the 90, and a day three times the size comes in. So the program needs a little more every night. The governor has been measuring that."
+para "Each night the oldest of the 90 days drops out and a new one comes in, with three times as many orders. So the program needs a little more memory every night. The governor, the part of the system that watches for shortages and proposes what to do, has been measuring that."
 note "$(jq -r "$WORDS"'"The governor: less than a tenth of its memory will be free on \(.now.tightOn | day), \(.now.nights) nights from now. Soon after that the program runs out, and there is no report."' <<<"$f")"
 jq -r "$WORDS"'.now.limit as $size
   | def bar($mark): ([., $size] | min) * 40 / $size | floor | $mark * .;
   (.measured | [.[0], .[7], .[14], .[-1]][] | "    \(.night)  |\(.used | bar("#"))  \(.used | mb)"),
   (.ahead | [.[6], .[13], .[-1]][] | "    \(.night)  |\(.used | bar("-"))  \(.used | mb), forecast")' <<<"$f"
-note "It names the night there is too little to spare, not the night the program fails. Java can't use the last of its memory, so nobody can say that to the day."
+note "It names the night when too little is left to be safe. The program fails some nights after that, and nobody can say which to the day, because Java can't use the very last of its memory."
 row 2 "too little memory to spare on $(jq -r "$WORDS"'.now.tightOn | day' <<<"$f")" "named $(jq -r '.now.nights' <<<"$f") nights ahead"
 pause
 
 # --- Panel 3 -------------------------------------------------------------------------------
 bold "3 · Beside it, not instead of it"
 p="$(proposed try-leaner-program)"
-para "The cheapest way out comes first. There is another version of the program, which reads one order at a time and keeps only each customer's total. It should make the same report in far less memory."
+para "The governor starts with the cheapest way out. There is another version of the program, which reads one order at a time and keeps only each customer's total. It should make the same report in far less memory."
 echo
 para "That is only a claim. So the governor proposes to run it beside the one in use for seven nights. People still get the report from the program they know, and each night the two reports are compared."
 if [[ -z "$LEANER" && "$PAUSE" == true ]]; then
@@ -169,7 +169,7 @@ bold "4 · Now it may take over"
 p="$(proposed "switch-to-$which-program")"
 echo "$p" >> "$LOG"
 bold "  The governor proposes: let the $which program take over"
-note "What it rests on: $(jq -r '.trial.matched' <<<"$p") nights, and the same report every time."
+note "The evidence: $(jq -r '.trial.matched' <<<"$p") nights, and the same report every time."
 note "What changes for the people who read it: nothing."
 approve "switch-to-$which-program" "Approved. It makes the report from tonight, and the other one stops."
 until_night 2027-03-18
@@ -210,11 +210,11 @@ else
 fi
 echo
 if [[ "$which" == leaner ]]; then
-  para "Sometimes the answer to \"we need more\" is a different shape."
+  para "It looked as if the program needed more memory. What it needed was a different way of doing the work."
 else
   para "It works, and you pay for it each month. Say yes to the leaner program, and the same report needs a fraction of the memory."
 fi
 echo
-dim "To see the other way out: $DEMO_NAME tour memory --leaner $([[ "$which" == leaner ]] && echo no || echo yes)."
-dim "To do each step by hand, follow docs/capacity-guide.md. To look around now: $DEMO_NAME memory, $DEMO_NAME decisions."
-dim "To stop it: $DEMO_NAME down."
+para "To see the other way out: $DEMO_NAME tour memory --leaner $([[ "$which" == leaner ]] && echo no || echo yes). To see every decision: $DEMO_NAME decisions. To do each step by hand, follow docs/capacity-guide.md. When you're done: $DEMO_NAME down"
+echo
+para "The next demo is ./forced-change-demo tour, from the top of the repository, where a change has to be made by a date."
