@@ -1,0 +1,2 @@
+{"after":"2027-03-08","action":"TRY","option":"LEANER","by":"you","why":null,"limit":160000000,"trial":null}
+{"after":"2027-03-15","action":"SWITCH","option":"LEANER","by":"you","why":null,"limit":160000000,"trial":{"option":"LEANER","since":"2027-03-08","matched":7,"needs":7,"held":4114256,"current":125012704}}

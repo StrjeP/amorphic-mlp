@@ -1,0 +1,2 @@
+{"id":"delete-working-copies","action":"delete","dataset":"pkg:dataset/working-copies","by":"you","as":"reporting","needs":"{\"keep\":\"P7D\",\"quick\":\"P7D\",\"rebuild\":{\"from\":[\"pkg:dataset/orders\"]}}","since":"2026-12-03","held":true}
+{"id":"move-orders","action":"move","dataset":"pkg:dataset/orders","by":"you","as":"in-charge","needs":"{\"keep\":\"P7Y\",\"quick\":\"P90D\"}","since":"2027-02-13","held":true}

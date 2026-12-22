@@ -10,6 +10,8 @@ version = "0.1.0"
 dependencies {
     // Records kept as JSON lines (the shared governor plan, slice 0).
     implementation(project(":records"))
+    // One decision log, approvals and approvals in advance (the shared governor plan, slice 4).
+    implementation(project(":approval"))
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation(project(":addressing"))
