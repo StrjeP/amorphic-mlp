@@ -2,7 +2,7 @@
 #
 # A month's VAT return is due a month and seven days after the month ends, and the figures are expected a week before
 # that: for February, by Wednesday 31 March. We send the month's sales and purchases on the first morning after it. The
-# accountant should tell us they have them by 18:00 on the 3rd.
+# accountant should tell us they have them by 18:00 on the 3rd, or if we were late sending them, two and a half days after.
 #
 # We can't check the VAT: that is the accountant's to know. We check what it was worked from.
 changes:
@@ -24,7 +24,7 @@ changes:
     expectation:
       quality: [complete, as-sent, adds-up]
       milestones:
-        - { name: taken, before: P27DT6H }
+        - { name: taken, before: P27DT6H, at-least: P2DT12H }
       deadline: { chase: PT12H, give-up: PT18H }
       happy: [deliver]
       unhappy: [tell-owners, hand-to-person]

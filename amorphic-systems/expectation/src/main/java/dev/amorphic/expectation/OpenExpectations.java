@@ -503,9 +503,10 @@ public final class OpenExpectations {
     /** Its milestones, each with what we had been told of it by {@code now}: the first word of each stands. */
     private List<Step> steps(Opening o, Instant now) {
         List<Event> told = events(o.expectation(), TOLD).stream().filter(e -> !e.at().isAfter(now)).toList();
+        Instant asked = events(o.expectation(), OPENED).get(0).at();
         return o.expects().milestones().stream().map(m -> {
             Optional<Event> word = told.stream().filter(e -> m.name().equals(e.step())).findFirst();
-            return new Step(m.name(), m.by(o.start(), ZoneId.of(o.zone())), word.map(Event::at).orElse(null),
+            return new Step(m.name(), m.by(o.start(), ZoneId.of(o.zone()), asked), word.map(Event::at).orElse(null),
                     word.map(Event::why).orElse(null));
         }).toList();
     }

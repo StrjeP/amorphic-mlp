@@ -1503,3 +1503,19 @@ February's popular books, for Wednesday 3 March: expected of us
 ```
 
 With `--without york` instead, the word is Thursday. The danger stays, and on the Wednesday the expectation isn't met.
+
+## Act 3, slice 3: the picture, morning by morning
+
+The same, drawn. After the run above, let the mornings go on until the file has come:
+
+```bash
+./demo mornings 2027-03-04
+./demo picture
+```
+
+It writes one page, `.run/network.html`, and opens it. There is a picture for each morning that something changed, from the
+one before the trouble until it was over, with what changed in words. A solid red arrow is lateness that reaches the next
+pipeline. A dashed one, ended by a bar, is lateness that one has time for, so it goes no further: on the Monday it reaches
+the popular books and stops short of the VAT.
+
+`./demo picture 2027-02-08 2027-02-11` draws the mornings you name. Mornings that look the same are drawn once.
