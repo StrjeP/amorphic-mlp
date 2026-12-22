@@ -19,10 +19,10 @@ usage() {
   cat <<EOF
 Usage: ./demo tour [--no-pause]
 
-Runs stories 1 and 2 in about twelve minutes (longer the first time, while Docker builds the images).
-You are in charge: act 1 proves a Java version of the pricing and moves the work to it, act 2
-brings it inside the app, and in act 3 the planner finds a cheaper way to value an account. The
-governor proposes each move from the evidence, and you approve it by pressing Enter. --no-pause
+Tells the whole story in about ten minutes (longer the first time, while Docker builds).
+You are in charge: act 1 moves the pricing from Python to Java, act 2 brings it inside the app, and
+in act 3 the system finds a cheaper way to value an account. The system proposes each move from the
+evidence, and you approve it by pressing Enter. --no-pause
 runs straight through, approving every proposal.
 The full output of each step goes to .run/tour.log.
 EOF
@@ -89,8 +89,8 @@ served() {
 checks() {
   curl -fsS "$APP_URL/evidence" | jq -r "$SHORT"'
     .comparisons[]
-    | ((.instances.served // "") | startswith("demo-app")) as $si
-    | ((.instances.shadow // "") | startswith("demo-app")) as $hi
+    | ((.instances.served // "") | contains("host=demo-app")) as $si
+    | ((.instances.shadow // "") | contains("host=demo-app")) as $hi
     | "  Checks: \(.total) answers from \(.served | who($si)) were compared with \(.shadow | who($hi))."
       + (if .mismatches == 0 then " All of them matched." else " \(.mismatches) disagreed." end)'
 }
@@ -193,7 +193,7 @@ recipe_checks() {
   curl -fsS "$APP_URL/evidence" | jq -r '.outcomes[] | select(.against != null)
     | "  Checks: \(.total) reports were also valued by the planner'"'"'s recipe."
       + (if .mismatches == 0 then " Every total matched." else " \(.mismatches) totals differed." end),
-      (.cost // empty | "  Calls per report, on average: the published recipe \(.served.calls), the planner'"'"'s \(.against.calls).")'
+      (.cost // empty | "  Calls per report, on average: the recipe in use \(.served.calls), the planner'"'"'s \(.against.calls).")'
 }
 
 
@@ -212,7 +212,9 @@ propose_and_approve() {
   bold "  The governor proposes: $plain"
   note "Why: $(jq -r .proposal.why <<< "$raw")"
   # The gate in words, without the instances and addresses compared (they are in the log).
-  jq -r '.proposal.gate // empty' <<< "$raw" | sed -e 's/, comparing .*//' -e 's#pkg:outcome/##g' | while read -r g; do note "Evidence: $g"; done
+  jq -r '.proposal.gate // empty' <<< "$raw" | sed -e 's/, comparing .*//' -e 's#pkg:outcome/##g' \
+    -e 's/^\([0-9]*\) consecutive matches, 0 mismatches (rule needs \([0-9]*\))/\1 answers in a row matched, and none differed (\2 are needed)/' \
+    -e 's/(rule needs \([0-9]*\))/(\1 are needed)/' | while read -r g; do note "Evidence: $g"; done
   if [[ "$PAUSE" == true ]]; then
     pause "Press Enter to approve"
   else
@@ -220,7 +222,7 @@ propose_and_approve() {
   fi
   if [[ "${2:-}" == redeploy ]]; then
     stop_flow
-    note "The customer stream pauses while the app is redeployed with the module inside."
+    note "The customer stream pauses while the app is rebuilt and restarted with the module inside."
     run approve "$id"
     start_flow
   else
@@ -234,15 +236,15 @@ mkdir -p "$RUN_DIR"
 export DEMO_APPROVER="${DEMO_APPROVER:-you}"
 
 clear 2>/dev/null || true
-bold "The amorphic demo: a narrated tour"
+bold "Moving the work: a narrated tour"
 echo
-para "You've just taken charge of an app. It quotes prices and says what a customer's account is worth, and the pricing runs in a separate Python web service, built that way so a common capability could be shared. Today it costs a network call on every price, and a second system to run and maintain. The vision is one Java app: simpler, cheaper to run, quicker."
+para "You've just taken charge of an app. It quotes prices, and says what a customer's account is worth. The app is written in Java, but its prices come from a service: a separate program, written in Python, that the app asks over the network. It was built that way so other apps could use it too. Today it costs a network call for every price, and a second program to run and look after. You would like one Java app: simpler, quicker, and cheaper to run."
 echo
-para "One rule is not negotiable: no customer gets a wrong price. And it has to be shown, step by step, not hoped for. No big-bang release."
+para "One rule is not negotiable: no customer gets a wrong price. That has to be shown at every step, not hoped for, so nothing is switched over all at once."
 echo
-para "A steady stream of customer quotes runs through the whole story, and every answer is checked against the right price. The app's code doesn't change at any point: what moves is where the pricing runs."
+para "A steady stream of customer quotes runs through the whole story, and every answer is checked against the right price. The app's code doesn't change at any point: what moves is where the prices come from."
 echo
-dim "The first run builds the Docker images and takes a few minutes longer. The full output is in .run/tour.log."
+dim "The first run takes a few minutes longer, while Docker builds. The full output is in .run/tour.log."
 pause
 
 run step 0
@@ -250,12 +252,12 @@ run step 0
 start_flow
 printf '\n  The starting point:  app -> Python pricing service\n'
 tally
-row "start" "Python serves everyone" "the baseline"
+row "start" "Python serves everyone" "the starting point"
 pause
 
 # === Act 1: prove the Java ================================================================
 echo; bold "Act 1: build the Java version and prove it"
-para "The team has written the pricing as a Java module and wrapped it as a web service, version 1.0. You don't let it near a customer yet. You put it in the shadow slot: every request also goes to Java, the two answers are compared, and only Python's is sent back."
+para "The team has written the pricing again in Java, and runs it as a service of its own, version 1.0. You don't let it near a customer yet. Every request also goes to Java, the two answers are compared, and only Python's is sent back. This is called running in shadow."
 run step 1
 traffic 1200
 served
@@ -265,7 +267,7 @@ echo
 note "Java 1.0 got $bad prices wrong. No customer saw them, because only Python's answers were sent back."
 note "Here's one, asked directly: 732.98 GBP is exactly 916.225 USD, half a penny."
 printf '    Python 1.0 says %s   Java 1.0 says %s\n' "$(direct http://localhost:8000 732.98)" "$(direct http://localhost:8090 732.98)"
-note "Python rounds a half to the even digit; Java 1.0 always rounds it up. Java passed its own tests, because none of them hit this case. Comparing it on live traffic found it in seconds."
+note "Python rounds a half to the even digit; Java 1.0 always rounds it up. Java passed its own tests, because none of them hit this case. Comparing the two on customers' own requests found it in seconds."
 echo
 note "The same bug reaches an account's value. The sample account holds 732.98 GBP, 1000.00 EUR and 250.00 USD. Valuing it takes three steps: load what it holds, convert each holding to USD (the cash needs no conversion), and add them up."
 printf '\n$ ./demo report\n' >> "$LOG"
@@ -275,8 +277,10 @@ printf '    On Java 1.0'"'"'s conversions it would have been %s USD. That total 
 tally
 row "by hand" "Python serves; Java 1.0 checked" "$bad wrong answers caught"
 echo
-para "The caught case goes into the specification: the shared test cases gain it, and a regression test expects Python's answer. Java is fixed and rebuilt as 1.1, and Java 1.0 is marked withdrawn in the catalogue, the list of every version and whether it may be used. From here the governor reads the evidence and proposes each move. Nothing changes until you approve it, and each approval is recorded with its evidence."
-propose_and_approve "take Java 1.0 out of the shadow slot and check Java 1.1 instead"
+para "The case it caught joins the tests that every version must pass. Java is fixed, as version 1.1. Java 1.0 is marked withdrawn in the catalogue, the list of every version and whether it may be used."
+echo
+para "From here the system proposes each move. The part that does this is called the governor: it reads what the comparisons found, which is the evidence, and proposes the next move once there is enough of it. Nothing changes until you approve it, and each approval is recorded with its evidence."
+propose_and_approve "stop comparing Java 1.0, and compare Java 1.1 instead"
 traffic 1200
 served
 checks
@@ -284,7 +288,7 @@ printf '    Java 1.1 says %s for 732.98 GBP, the same as Python.\n' "$(direct ht
 tally
 row "approved" "Python serves; Java 1.1 checked" "every answer matched"
 
-propose_and_approve "accept Java 1.1: let it answer 1 customer in 10, still checked against Python"
+propose_and_approve "let Java 1.1 answer 1 customer in 10, with every answer still checked against Python"
 traffic 1500
 served
 checks
@@ -298,25 +302,25 @@ checks
 tally
 row "approved" "Java service 50%, Python 50%" "every Java answer matched"
 
-propose_and_approve "make Java 1.1 the serving version, for everyone, with Python checking it"
+propose_and_approve "let Java 1.1 answer everyone, with Python still asked, to check it"
 traffic 1200
 served
 checks
 tally
 row "approved" "Java service serves everyone" "Python still agrees"
 
-propose_and_approve "retire Python"
+propose_and_approve "switch Python off"
 traffic 200
 served
 echo "  Running now: the app and the Java service. Python is gone."
 tally
-row "approved" "Java service alone" "Python retired"
+row "approved" "Java service alone" "Python switched off"
 pause "Press Enter for act 2"
 
 # === Act 2: bring it inside ===============================================================
 echo; bold "Act 2: bring the module inside the app"
-para "Java serves every customer, but still over the network, from a second system. The module was built as a plain library, so it can run inside the app itself. The same rule applies: it earns its way in, one step at a time. First the app is redeployed with the module inside, unused: it only checks the service's answers."
-propose_and_approve "redeploy the app with the module inside, and compare it with the service" redeploy
+para "Java answers every customer, but still over the network, from a second program. The team wrote the pricing as a module, a piece of code that can also run inside the app itself. The same rule applies: it earns its way in, one step at a time. First the app is rebuilt and restarted with the module inside. The module answers no customer yet: its answers are only compared with the service's."
+propose_and_approve "restart the app with the module inside, and compare it with the service" redeploy
 traffic 1200
 served
 checks
@@ -337,14 +341,14 @@ checks
 tally
 row "approved" "module 50%, service 50%" "every module answer matched"
 
-propose_and_approve "make the module the serving version, with the service checking it"
+propose_and_approve "let the module answer everyone, with the service still asked, to check it"
 traffic 1200
 served
 checks
 tally
 row "approved" "module serves everyone" "the service still agrees"
 
-propose_and_approve "retire the Java service"
+propose_and_approve "switch the Java service off"
 traffic 200
 served
 q="$(curl -fsS "$APP_URL/quote?amount=732.98&from=GBP&to=USD")"
@@ -360,30 +364,32 @@ pause "Press Enter for act 3"
 
 # === Act 3: a better way (story 2) =========================================================
 echo; bold "Act 3: the system finds a cheaper way to value an account"
-para "One Java app now. Look at the account report. Its recipe loads what the account holds, converts each holding that isn't in dollars with its own call, and adds them up. The pension fund holds 20 things, 17 of them not in dollars, so valuing it takes 19 calls. A steady stream of account reports joins the quotes, and every total is checked too."
+para "One Java app now. Look at the account report. It follows a recipe, which is a list of steps: load what the account holds, convert each holding that isn't in dollars with a call of its own, and add them up. The pension fund holds 20 things, 17 of them not in dollars, so valuing it takes 19 calls. A steady stream of account reports joins the quotes, and every total is checked too."
 start_reports
 printf '\n$ ./demo report A-2002\n' >> "$LOG"
 r="$(curl -fsS "$APP_URL/accounts/A-2002/value?currency=USD" -H "X-Request-Id: tour-act-3")"; echo "$r" >> "$LOG"
 printf '    The pension fund is worth %s USD: %s holdings, %s conversion calls.\n' "$(jq -r .total <<< "$r")" \
   "$(jq '.positions | length' <<< "$r")" "$(jq '[.positions[] | select(.convertedBy != null)] | length' <<< "$r")"
 echo
-para "When the module came inside, the team also added a batch converter to the app: one call converts a whole list, each amount rounded on its own, just as before. It is in the catalogue with its contract (what it needs and what it gives), but no recipe uses it. Nobody rewrites the report. You ask the planner, which works from the contracts in the catalogue and what is running now."
+para "When the module came inside, the team also added a batch converter to the app: one call converts a whole list, each amount rounded on its own, just as before. Every step in the catalogue says what it needs and what it gives, which is called its contract. The batch converter has one too, but no recipe uses it."
+echo
+para "Nobody rewrites the report. You ask the planner, the part of the system that works out a recipe from those contracts and from what is running now."
 printf '\n$ ./demo plan account-value\n' >> "$LOG"
 p="$(curl -fsS -X POST "$APP_URL/planner/plans/account-value")"; echo "$p" >> "$LOG"
 [[ "$(jq -r '.plan.steps | length' <<< "$p")" == 3 ]] || { red "  The planner found no 3-step plan. See $LOG"; exit 1; }
 note "The planner's plan: load the holdings, convert them all in one batch, add them up. Three calls, however many holdings an account has."
-note "It is added to the workshop, a private catalogue, as $(jq -r '.recipe.address | sub("pkg:outcome/"; "")' <<< "$p"), visible only to the planner. No customer can be served by it yet."
-note "It couldn't have been found before act 2: the batch converter needs the module inside the app."
+note "It goes into the workshop, a private catalogue where new work is tried, as $(jq -r '.recipe.address | sub("pkg:outcome/"; "")' <<< "$p"). Only the planner can see it, so no customer can be given its answer yet."
+note "It couldn't have been found before act 2: the batch converter only works with the module inside the app."
 tally
 row "planned" "account report: 19 calls" "the planner found a 3-call plan"
 
-propose_and_approve "run the planner's recipe beside the published one on every report, never serving"
+propose_and_approve "run the planner's recipe beside the one in use, on every report, and only compare it"
 reports 75
 recipe_checks
 tally
-row "approved" "published recipe; planner's beside" "same totals, fewer calls"
+row "approved" "recipe in use; planner's beside" "same totals, fewer calls"
 
-propose_and_approve "publish the planner's recipe, so it values every account"
+propose_and_approve "put the planner's recipe into use, for every account"
 reports 10
 printf '\n$ ./demo report A-2002\n' >> "$LOG"
 r="$(curl -fsS "$APP_URL/accounts/A-2002/value?currency=USD" -H "X-Request-Id: tour-act-3-done")"; echo "$r" >> "$LOG"
@@ -401,9 +407,9 @@ printf '%s\n' "${SUMMARY[@]}"
 echo
 awk '{ n[$1]++ } END { printf "  Customers: %d quotes and %d account reports answered along the way, %d wrong.\n", n["right"] + n["wrong"], n["report-right"] + n["report-wrong"], n["wrong"] + n["report-wrong"] }' "$COUNTS"
 echo
-para "You started with an app and a separate Python service, and finished with one Java app: the pricing is a module inside it, with no network call and no second system to run. Then the system found a cheaper way to value an account, from the contracts it already had, and proved it gave the same totals before it served anyone. Every move was proposed from evidence and waited for you, the bug was caught before any customer saw it, and the app's code never changed."
+para "You started with an app and a separate Python service, and finished with one Java app: the pricing is a module inside it, with no network call and no second program to run. Then the system found a cheaper way to value an account, from the contracts it already had, and showed that it gave the same totals before anyone was given one. Every move was proposed from evidence and waited for you, the bug was caught before any customer saw it, and the app's code never changed."
 echo
-para "Every decision is on record, with who made it, why, and the evidence it rested on. Here is the one that redeployed the app, and what came of it:"
+para "Every decision is on record, with who made it, why, and the evidence it rested on. Here is the one that restarted the app, and what came of it:"
 printf '\n$ ./demo decisions\n' >> "$LOG"
 "$DEMO" decisions > "$RUN_DIR/decisions.txt" 2>&1; cat "$RUN_DIR/decisions.txt" >> "$LOG"
 # The redeploy: the approval that needed it, and its outcome. Then how many in all.
