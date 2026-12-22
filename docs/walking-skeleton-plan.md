@@ -2,6 +2,8 @@
 
 **Status: draft for discussion.** Decisions so far are under "Decided". Everything else is open until its "For discussion" item is settled. 16 November 2026.
 
+**Where its governor lives (22 December 2026).** The pricing governor (`:governor-core`) writes its decisions through the framework's shared governor, `:approval` ([the shared governor plan](shared-governor-plan.md), slice 1). Its proposals keep their own shape for now.
+
 *A note on words, 11 December 2026:* this plan is a dated record and keeps the words of its time. The pricing story's **stages** are now **steps** (`./demo step <id>`), and the **champion** is now the **serving** version (`serve` in address tables); stage now means only visibility. See `docs/terminology.md`.
 
 ## Intention

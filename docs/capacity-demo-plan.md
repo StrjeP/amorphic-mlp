@@ -2,6 +2,8 @@
 
 **Status: built.** Planned, and every slice built (0 to 9), with approvals in advance, 14 December 2026. Act 1, storage, is finished. So is act 2, memory. The decisions the user has made are marked; the rest are suggestions.
 
+**Where its governor lives (22 December 2026).** What it looks for, what its changes do and its wording are this demo's own (`Proposals`, `Programs`, `Standing`). Approving, approvals in advance (`InAdvance`) and the one decision log, `decisions.jsonl`, are the framework's shared governor, `:approval` ([the shared governor plan](shared-governor-plan.md), slice 4).
+
 A fourth demo in this repo, after the pricing tour, the data pipeline demo and the agent demo. Its working name is **Making room**. In the series: *Moving the work* changes shapes safely, *Reshaping the pipeline* proposes the shape, *Judging the answer* adds what the shape lacks, and this one notices that the system is running out of something and makes room before anyone is hurt.
 
 It has its own app, environment and tour, and it takes its ideas, not its code, from the data pipeline demo. Read with `docs/data-pipeline-demo-plan.md` (datasets, locations, deadlines, simulated nights) and "Plans and topologies" in `docs/planner-plan.md`.

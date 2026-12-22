@@ -2,6 +2,8 @@
 
 **Status: slices 0 to 2 built and recorded; 3 to 9 not started (18 December 2026).** 9 December 2026; recorded responses, and permission, anonymising and blocking, decided 11 December 2026, and "What exists" read again after the data pipeline demo; the same day, the story refined so the system proposes new safeguards, and every decision for the user taken (decisions 8 to 15), including a gate built to order. Terminology settled the same day (`docs/terminology.md`). On 12 December 2026 the first recordings were made, and the story changed to fit what they showed (decisions 20 to 22).
 
+**Where its governor lives (22 December 2026).** What it looks for, what its moves do and its wording are this demo's own (`Governor`, `Wants`). Who may approve and the one decision log are the framework's shared governor, `:approval` ([the shared governor plan](shared-governor-plan.md), slice 3).
+
 A third demo in this repo, apart from the pricing tour and the data pipeline demo (`docs/data-pipeline-demo-plan.md`, built). Its name is **Judging the answer**, the third of the series in the root README: *Moving the work* shows shapes changing safely, *Reshaping the pipeline* shows the system proposing the shape, and this one shows the system adding what the shape lacks, and asking for what does not exist yet. It builds on the same framework (`amorphic-systems/`) and has its own app, its own environment and its own storyboard. Read with `docs/planner-plan.md` and future story 7 in `docs/walking-skeleton-plan.md` (a build earns the specification versions it realises).
 
 ## Intention

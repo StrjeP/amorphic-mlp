@@ -2,6 +2,8 @@
 
 **Status: building.** Every question is decided (see "Decided"); slices 0 to 10 are built: `pipeline-demo-env/demo tour` tells the eight panels, and `docs/pipeline-guide.md` walks through them by hand. 9 December 2026; outcomes, locations, virtual environments and expectations added 10 December 2026.
 
+**Where its governor lives (22 December 2026).** What it looks for, what its moves do and its wording are this demo's own (`Governance`). Approving, who may approve, rounds and the one decision log are the framework's shared governor, `:approval` ([the shared governor plan](shared-governor-plan.md), slice 2).
+
 A second act, with work done by people outside, is drafted in [pipeline-partners-plan.md](pipeline-partners-plan.md).
 
 A second demo in this repo, apart from the pricing tour. It builds on the same framework (`amorphic-systems/`) and has its own app, its own environment and its own storyboard. Read with `docs/planner-plan.md`, since most of the framework work here is the planner's next iterations.
