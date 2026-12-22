@@ -265,6 +265,38 @@ class OpenExpectationsTest {
                 .hasMessageContaining("is over");
     }
 
+    /** The baker has a day to agree, however late we ask. */
+    static final JsonNode TIME_TO_AGREE = json("""
+            { "deadline": { "chase": "PT9H", "give-up": "PT12H" },
+              "milestones": [{ "name": "agreed", "before": "P2D", "at-least": "P1D" }] }""");
+
+    void orderWithTimeToAgree(String asked) {
+        open.open(new Opening(BIG_CAKE, CAKE.toString(), "the baker", "the big cake", at("06T00:00"), "UTC", TIME_TO_AGREE, null),
+                at(asked));
+    }
+
+    @Test
+    void askedLateTheyStillHaveTimeToAnswer() {
+        orderWithTimeToAgree("04T15:00");
+        assertThat(bigCake("04T16:00").state()).as("the day to agree by was over before we asked").isEqualTo(State.WAITING);
+        assertThat(open.look(at("05T14:00"))).extracting(Event::expectation).doesNotContain(BIG_CAKE);
+
+        assertThat(open.look(at("05T15:00"))).filteredOn(e -> e.expectation().equals(BIG_CAKE)).singleElement()
+                .satisfies(e -> assertThat(e.step()).isEqualTo("agreed"));
+        assertThat(bigCake("05T15:00").reasons()).singleElement().asString().startsWith("not agreed by");
+    }
+
+    @Test
+    void askedInGoodTimeTheDayDecides() {
+        orderWithTimeToAgree("02T09:00");
+        assertThat(bigCake("02T10:00").steps()).extracting(OpenExpectations.Step::by).containsExactly(at("04T00:00"));
+        assertThat(Expectation.read(TIME_TO_AGREE).json().path("milestones")).isEqualTo(TIME_TO_AGREE.path("milestones"));
+        assertThatThrownBy(() -> Expectation.read(json("""
+                { "deadline": { "chase": "PT9H", "give-up": "PT12H" },
+                  "milestones": [{ "name": "agreed", "before": "P2D", "at-least": "PT0S" }] }""")))
+                .hasMessageContaining("some time");
+    }
+
     @Test
     void milestonesReadBackAsWrittenAndComeInOrder() {
         assertThat(Expectation.read(WITH_WORD).json().path("milestones")).isEqualTo(WITH_WORD.path("milestones"));

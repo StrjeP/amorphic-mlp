@@ -107,7 +107,12 @@ Slice 0 is worth having whatever becomes of the rest. Slices 0 to 2 are already 
   - **A word is good until it is past.** If the time they gave goes by with nothing here, it counts for nothing, and the danger is back. It moves no deadline of ours.
   - **Noticed once, with where it started,** in the open expectations' log: `in-danger` with its `cause`, and `cleared` when it is over. Where each stands is still worked out each time, so any earlier morning can be asked for.
   - **A night that stopped for another reason, or was never run,** has no date to come by, so nobody can say when it will be here, and what rests on it is in danger whatever time it has.
-  - Not done: act 2 chases the accountant if it hasn't said by 4 March that it has the totals, so where York's file holds them until that morning, the accountant is chased as they are sent. The delay is absorbed by the VAT's own date, and that milestone doesn't know of it.
+  - Put right with slice 3: the accountant was chased on the morning York's late totals were sent, for not saying it had them.
+- **Slice 3, 21 December 2026.** `./pipeline-demo picture [from] [to]` draws the network, morning by morning, on one page.
+  - **One picture for each morning that something changed,** from the one before the trouble until it was over: four each for Leeds and York. Mornings that look the same are drawn once, and named.
+  - **It shows where the danger stops.** On the Monday the same lateness reaches the popular books and stops short of the VAT, which has time for it.
+  - **Only a drawing.** `scripts/network_picture.py` asks the app about each morning (`GET /network?day=`) and works out nothing about where anything stands, so no new record is kept.
+  - **Nobody is chased for what we asked for late.** York's pictures showed the VAT late for one morning, 4 March, because the accountant should have said by the 3rd that it had totals we sent only on the 4th. A milestone may now say `at-least`, how long they are given to answer from being asked: two and a half days for the accountant, which is what it had already when we were on time.
 
 ## Not in it
 

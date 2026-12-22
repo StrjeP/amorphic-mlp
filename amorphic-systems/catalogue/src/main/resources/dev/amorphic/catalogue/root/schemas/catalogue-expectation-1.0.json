@@ -64,7 +64,12 @@
         "properties": {
           "name": { "type": "string", "minLength": 1 },
           "before": { "type": "string", "pattern": "^P(?=[0-9T])([0-9]+D)?(T(?=[0-9])([0-9]+H)?([0-9]+M)?)?$" },
-          "done": { "type": "boolean", "description": "their word that the work is done, which leaves us to check it; only the last can say so" }
+          "done": { "type": "boolean", "description": "their word that the work is done, which leaves us to check it; only the last can say so" },
+          "at-least": {
+            "type": "string",
+            "pattern": "^P(?=[0-9T])([0-9]+D)?(T(?=[0-9])([0-9]+H)?([0-9]+M)?)?$",
+            "description": "how long they are given to say it, from being asked, however late that was"
+          }
         }
       }
     },

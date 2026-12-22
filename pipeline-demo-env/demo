@@ -636,6 +636,27 @@ cmd_network() {
   jq -e 'any(.nodes[]; .name == "shops-files")' <<<"$out" >/dev/null \
     || echo "What the shops owe isn't in it until they are asked: ${DEMO_NAME:-./demo} shops"
 }
+# The same, drawn: a page with a picture for each morning that something changed. With no days, the latest trouble.
+cmd_picture() {
+  need jq
+  need python3
+  app_up || cmd_up
+  local from="${1:-}" to="${2:-${1:-}}" days d out page="$RUN_DIR/network.html" mornings=()
+  days="$(curl -sS "$APP_URL/expectations" | jq -r --arg from "$from" --arg to "$to" \
+    '[.mornings[].day | select($from == "" or (. >= $from and . <= $to))] | (if $from == "" then .[-31:] else . end)[]')" \
+    || die "the app didn't answer"
+  [[ -n "$days" ]] || die "there is no such morning yet: start the books (${DEMO_NAME:-./demo} books), and run a night"
+  for d in $days; do
+    out="$(curl -sS "$APP_URL/network?day=$d")" || die "the app didn't answer"
+    if jq -e '.error' <<<"$out" >/dev/null 2>&1; then die "$(jq -r '.error' <<<"$out")"; fi
+    mornings+=("$out")
+  done
+  printf '%s\n' "${mornings[@]}" | jq -s . \
+    | PYTHONDONTWRITEBYTECODE=1 python3 "$ENV_DIR/scripts/network_picture.py" ${from:+--all} >"$page.new" || die "couldn't draw it"
+  mv "$page.new" "$page"
+  echo "Drawn: $page"
+  if [[ -t 1 ]] && command -v open >/dev/null; then open "$page"; fi
+}
 # The books there are, as the suppliers' lists leave them.
 cmd_book_list() {
   need jq
@@ -1045,6 +1066,8 @@ Usage: ${DEMO_NAME:-./demo} <command>
   progress [day]  how far each piece of work has got (new, started, running, complete, then success or failed),
                   beside whether the expectation will be met
   network [day]  how the pipelines rest on one another: where each stands, and by when it needs what it rests on
+  picture [from] [to]  the same as pictures, a page with one for each morning that something changed (no days: the
+                  latest trouble, from the morning before it until it was over)
   progress <name>  one expectation, day by day (progress BK-017-1)
   mornings <day>  lets the mornings go on to that day, once the shops' files have ended (after 2027-02-28)
   vat           the month's VAT figures: our totals, and what the accountant made of them
@@ -1092,6 +1115,7 @@ case "$cmd" in
   progress) cmd_progress "$@" ;;
   mornings) cmd_mornings "$@" ;;
   network) cmd_network "$@" ;;
+  picture) cmd_picture "$@" ;;
   touches|without) cmd_present "$cmd" "$@" ;;
   vat) cmd_vat ;;
   popularity) cmd_popularity "$@" ;;

@@ -39,6 +39,7 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
 
     /** The condition a check of what is about to leave finds. */
     public static final String MAY_LEAVE = "may-leave";
+    private static final String AT_LEAST = "at-least";
 
     public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
             Match match, Fallback fallback, EvalGate evals, Live live, List<Milestone> milestones) {
@@ -189,11 +190,13 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
      * @param before how long before the start
      * @param done   whether it is their word that the work is done, so that what is left is for us to check it: only the
      *               last can be
+     * @param atLeast how long they are given to say so, from being asked, however late that was; null where the day alone
+     *                decides
      */
-    public record Milestone(String name, java.time.Duration before, boolean done) {
+    public record Milestone(String name, java.time.Duration before, boolean done, java.time.Duration atLeast) {
 
         public Milestone(String name, java.time.Duration before) {
-            this(name, before, false);
+            this(name, before, false, null);
         }
 
         public Milestone {
@@ -203,11 +206,17 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
             if (before.isNegative() || before.isZero()) {
                 throw new IllegalArgumentException("a milestone falls before the day it is for, not " + before + " before it");
             }
+            if (atLeast != null && (atLeast.isNegative() || atLeast.isZero())) {
+                throw new IllegalArgumentException("they are given some time to say it, not " + atLeast);
+            }
         }
 
-        /** When we should have been told by, for a cycle that starts at {@code start}. */
-        public Instant by(Instant start, ZoneId zone) {
-            return start.atZone(zone).minusDays(before.toDays()).minus(before.minusDays(before.toDays())).toInstant();
+        /** When we should have been told by, for a cycle that starts at {@code start}, of what was asked at {@code asked}. */
+        public Instant by(Instant start, ZoneId zone, Instant asked) {
+            Instant by = start.atZone(zone).minusDays(before.toDays()).minus(before.minusDays(before.toDays())).toInstant();
+            Instant fair = atLeast == null ? by
+                    : asked.atZone(zone).plusDays(atLeast.toDays()).plus(atLeast.minusDays(atLeast.toDays())).toInstant();
+            return fair.isAfter(by) ? fair : by;
         }
     }
 
@@ -382,6 +391,9 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
             if (m.done()) {
                 each.put("done", true);
             }
+            if (m.atLeast() != null) {
+                each.put(AT_LEAST, new After(m.atLeast()).toString());
+            }
         });
         mayLeave.forEach(c -> o.withArray(MAY_LEAVE).add(c));
         return o;
@@ -409,7 +421,8 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         Live live = n.has("live") ? new Live(n.path("live").path("compared").asInt()) : null;
         List<Milestone> milestones = new ArrayList<>();
         n.path("milestones").forEach(m -> milestones.add(new Milestone(m.path("name").asText(),
-                java.time.Duration.parse(m.path("before").asText()), m.path("done").asBoolean())));
+                java.time.Duration.parse(m.path("before").asText()), m.path("done").asBoolean(),
+                m.has(AT_LEAST) ? java.time.Duration.parse(m.path(AT_LEAST).asText()) : null)));
         List<String> mayLeave = new ArrayList<>();
         n.path(MAY_LEAVE).forEach(c -> mayLeave.add(c.asText()));
         return new Expectation(quality, deadline, happy, unhappy, match, fallback, evals, live, milestones, mayLeave);

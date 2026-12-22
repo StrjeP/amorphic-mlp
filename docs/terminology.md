@@ -118,7 +118,7 @@ The suggestion as it stood: **use** everywhere: serve, canary, shadow. "Champion
 | **Condition** | A named fact about a dataset (`deduplicated`, `anonymised`) | `:planner`, `Quality` |
 | **Want** | What a problem asks for, as clauses | `:planner` (`Problem`) |
 | **Expectation** | What an outcome is judged against: quality, deadlines, happy and unhappy actions, match runs | `:expectation` |
-| **Milestone** | What we should be told on the way to something, by a time worked back from the day it is for. Being told never meets an expectation | `:expectation` |
+| **Milestone** | What we should be told on the way to something, by a time worked back from the day it is for, or a fair time after we asked if that is later. Being told never meets an expectation | `:expectation` |
 | **In danger** | Said of an open expectation when, by the last word we were given, it can't be met. It is still waiting: nothing has happened yet | `:expectation` |
 | **Revised** | An open expectation given new terms. What it was, why, and who agreed stay on record | `:expectation` |
 | **Open expectation** | One case of an expectation, on record from when it is opened until it is met or given up | `:expectation` |

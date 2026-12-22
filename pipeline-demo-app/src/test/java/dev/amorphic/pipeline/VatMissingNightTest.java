@@ -53,10 +53,14 @@ class VatMissingNightTest {
         assertThat(expectations.vat().state()).as("whatever time there is").isEqualTo("in_danger");
         assertThat(records.resolve("post/the-accountant")).doesNotExist();
 
+        expectations.mornings("2027-03-03");
         nights(27, 27);
-        expectations.mornings("2027-03-08");
+        expectations.mornings("2027-03-12");
         assertThat(expectations.failure()).isNull();
-        assertThat(expectations.vat().sent()).isEqualTo("2027-03-02");
+        assertThat(expectations.vat().sent()).isEqualTo("2027-03-04");
+        assertThat(expectations.view(null).mornings()).flatExtracting(Expectations.Morning::noticed)
+                .as("we were late sending them, so the accountant still has time to say they are taken")
+                .noneMatch(n -> n.contains("the accountant has been chased"));
         assertThat(expectations.vat().sentBack()).isEmpty();
         assertThat(expectations.vat().state()).isEqualTo("met");
         assertThat(expectations.vat().lines()).hasSize(6).allSatisfy(l -> assertThat(l.purchases()).isEqualTo("0.00"));

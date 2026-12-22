@@ -464,7 +464,7 @@ The root holds the schema only (`pkg:schema/catalogue-permission@1.0`); a catalo
 
 21 December 2026, for slice 1 of the pipeline demo's second act. An outcome may be somebody else's to meet: the `asked` aspect (`pkg:definition/outcome@1.7`) says who it is asked of, the day of the week it is expected if it is a weekly thing, and which outcome of ours rests on it. Such an outcome has no recipe, since how it is met is theirs, and so it is left out of the typed view's recipes. Its `expectation` holds as anybody's would.
 
-In an expectation, a deadline's chase and give-up may each be a length of time after the start (`P1DT6H`) as well as a time of day. Every aspect already written means what it did. It may also have `milestones` (slice 2): what we should be told on the way, first to last, and how long before the day it is for. Being told moves an expectation along and never meets it.
+In an expectation, a deadline's chase and give-up may each be a length of time after the start (`P1DT6H`) as well as a time of day. Every aspect already written means what it did. It may also have `milestones` (slice 2): what we should be told on the way, first to last, and how long before the day it is for; one may say `at-least`, how long they are given to answer from being asked, so that nobody is chased for something we asked for late. Being told moves an expectation along and never meets it.
 
 ## 48. What an outcome rests on
 
