@@ -4,8 +4,8 @@ A third demo, beside the pricing tour and the data pipeline demo, built on the s
 (`amorphic-systems/`). The plan, its story and its decisions are in
 [`docs/agent-pipeline-demo-plan.md`](../docs/agent-pipeline-demo-plan.md), and
 [an article](../docs/articles/judging-the-answer.md) explains how the judging works. The whole story below
-can be run. The refiner, which writes a step's next prompt itself, is built and hasn't been asked for real yet, so the
-new prompts in the story were written by hand.
+can be run. The refiner, which writes a step's next prompt itself, is built, but its first real answer was set
+aside, so the new prompts in the story were written by hand.
 
 Hearth & Hollow is an online homeware shop. When a customer writes in, four steps run, each a prompt on a large
 language model: say what the ticket is about, take out the facts, find the clause of the returns policy that applies,

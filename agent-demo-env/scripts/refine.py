@@ -60,6 +60,12 @@ class Rejected(Exception):
     """The proposal can't be used, and nothing was written but the recording."""
 
 
+def wrong_facts(right: dict, sent: dict) -> bool:
+    """Whether the step was sent a fact that isn't so. The facts written by hand say only what is so: one that doesn't say
+    `damaged` means that nothing was, and it is as wrong to be told that something was as to be told that nothing was."""
+    return right["asks"] != sent.get("asks") or any(bool(right.get(fact)) != bool(sent.get(fact)) for fact in ("opened", "damaged"))
+
+
 def answers(step: str, steps: dict, tickets: list) -> dict:
     """What `step` was sent and said on each ticket recorded to the end, and whether it, and the reply, were right."""
     out = {}
@@ -75,7 +81,7 @@ def answers(step: str, steps: dict, tickets: list) -> dict:
         right = ticket["answer"]
         clause, decision = got["clause"] == right.get("clause"), got["decision"] == right["decision"]
         said, should = (got["clause"], right.get("clause")) if step == "policy" else (got["decision"], right["decision"])
-        misled = any(sent["facts"].get(fact) != ticket["facts"][fact] for fact in ("asks", "opened", "damaged") if fact in ticket["facts"])
+        misled = wrong_facts(ticket["facts"], sent["facts"])
         # The draft is only to blame for what it decided once it was given the right clause.
         own = not misled and (not clause if step == "policy" else clause and not decision)
         out[ticket["id"]] = {"ticket": ticket, "sent": sent, "said": said, "should": should, "own": own, "right": clause and decision}

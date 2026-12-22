@@ -81,6 +81,12 @@ class RefineTest(unittest.TestCase):
         self.assertIn(refine.KEEP, sent["prompt"])
         self.assertGreater(Said.asked[0]["max_completion_tokens"], record.MAX_TOKENS["groq"])
 
+    def test_a_step_is_not_blamed_for_a_fact_it_was_sent_wrong(self):
+        # In both, extract said that something was damaged, and nobody had said so: clause 7 was the right answer to that.
+        self.refine(says=[GOOD])
+        made = self.written()[0]
+        self.assertFalse({"T-0303", "T-0319"} & {*made["shown"], *made["held-back"]})
+
     def test_what_a_held_version_lost_is_shown_first(self):
         _, out = self.refine("--after", "policy@1.1", "--dry-run")
         self.assertIn("Shown to the refiner: T-0643", out)
