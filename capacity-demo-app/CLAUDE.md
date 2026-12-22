@@ -1,0 +1,55 @@
+# The capacity demo
+
+"Making room". `./capacity-demo` at the top runs `capacity-demo-env/demo`. Paths are from the top of the repository unless they plainly are not.
+
+## Its documents, and the app
+
+- Capacity demo, "Making room" (`docs/history/capacity-demo-plan.md`, slices 0 to 9 built, so finished; `./capacity-demo tour memory`, `scripts/tour-memory.sh`, tells act 2 in five panels, `--leaner yes|no`, sharing `scripts/tour-lib.sh` with the first; `./capacity-demo tour`, `capacity-demo-env/scripts/tour.sh`, tells act 1 in seven panels from a fresh run and follows the reader's answer about `exports-old`, `--quick yes|no`; `docs/capacity-guide.md` walks both by hand with captured output; keep them in step with the commands and their wording; `capacity-demo-env/README.md` is the newcomer's short page, `DETAILS.md` beside it the reference): `:capacity-demo-app` (`capacity-demo-app/`, package `dev.amorphic.capacity`, port 8400, no Docker) and `capacity-demo-env/`.
+- A nightly sales report on a disk that slowly fills; the governor forecasts the shortage and will make room by what each kind of data's `retention` says (keep and add storage, move, delete, ask; the plan's decision 3).
+- `Disk` (a folder of 40 MB, the size `pkg:location/disk`'s `storage` aspect says, that refuses a write that doesn't fit; room is counted from the files), `Shops` (orders made up as each night runs, the same every time; twelve more shops from 2027-01-25), `OldExports` (`exports-old`, 4.8 MB that nobody has described, on purpose: don't explain it in the demo's output), `Steps` (land, gather, remove-duplicates, add-regions, sum: three working copies a night; also the composer's router) and `Nights` (one after another from 2026-10-01 to 2027-09-30, each judged by the outcome's expectation; `nights.jsonl`, `deliveries.jsonl`).
+- `Disk` keeps its count in memory and recounts from the files each night.
+- `Parts` is the router both `Steps` and `MoveSteps` extend.
+- `POST /nights[?until=]`, `GET /nights`, `GET /disk`, `GET /data`, `GET /forecast`; `./capacity-demo run`, `until <night>`, `disk`, `data`, `forecast`, `up`, `down`.
+- `./capacity-demo approve <id> [--as <owner>]`, `reserve`/`release <data> <night>`, `read <data> <night>`, `decisions`.
+- Left alone it first warns after 2026-12-03 and fails on the night of 2026-12-24.
+- The sizes in the plan rest on `Shops` and `Steps`: changing what they write changes the story's dates.
+
+## Seeing it coming
+
+- After each night `Governor.after` measures the disk (`pkg:location/disk`, `bytes-used`) into `measurements.jsonl` and keeps what it says in `outlooks.jsonl` (too soon, fine, filling, full; the first night that won't fit and the outcomes that stops), by `capacity-demo-env/governor-rules.yaml`; the line is `:measure`'s `Forecast` (`amorphic-systems/measure`: `Measurement`, `MeasurementLog`; tests are a water butt).
+- `Governor.roomMade` takes the room off earlier measurements so the line still shows what nights add.
+
+## What each kind of data allows
+
+- A folder on the disk is a kind of data, `pkg:dataset/<folder>`, and what is directly in it are its items, named by night; `Holdings` sorts each kind's items into stay, move, delete or ask by its entry's `retention` (`Retention` in `:delivery`: `keep`, `quick`, periods such as `P7Y` or `always`, and `rebuild.from`; the root's `DATASET` sort and `pkg:definition/dataset@1.0`).
+- It only says what is allowed.
+- `Uses` finds what still uses an item (an outcome's `reads` aspect, `Reads` in `:delivery`, root `pkg:definition/outcome@1.5`; a location showing it; kept data that would be made again from it; a person's reservation), and a kind no outcome says it reads is never proposed.
+- Anything new that reads stored data must be declared in `reads` (a test checks the report's runs).
+- Items whose names aren't nights count from `first-seen.jsonl` (`Holdings.since`).
+- A location's `storage` aspect (`Storage` in `:delivery`, root `pkg:definition/location@1.2`) holds size, delay, price and `step` (how much more can be had at a time).
+
+## Deleting, moving, asking and buying
+
+- `Deletions` proposes `delete-<dataset>-to-<night>` only when the governor speaks up, what it covers fixed when first made (`proposed.jsonl`: it may shrink, never grow); the owner approves (`POST /proposals/{id}/approve?by=&as=`); each item leaves a line in `deleted.jsonl` before it goes; `decisions.jsonl` holds room promised against made, and every other decision too.
+- Slice 4 moves data: `Store` finds an item by name on the disk or on `pkg:location/slower-storage` (`records/slower-storage`, 0.2 s a file; `places.jsonl`), so read data through it, never through `Disk`
+  - `MoveSteps` are four catalogued steps ordered by the planner from their contracts (`Moves.recipe`, run once an item by the composer; each can be run again)
+  - `Proposals` gives one proposal at a time (delete first, then `move-<dataset>-to-<night>`, approved `as` `in-charge`) and records decisions
+  - `POST /proposals/{id}/undo`, `./capacity-demo undo <move>`.
+- Approvals in advance: `Standing` (kept through `InAdvance` in the one decision log, `GET /standing`, `DELETE /standing/{id}`, `POST /proposals/{id}/approve?always=true`; `./capacity-demo approve <id> --always`, `ask-again delete-working-copies`), one action on one kind of data, void if its `retention` or owner changes
+  - `Nights` runs `Proposals.afterNight` after each measurement
+  - its `fullOnIf` (counting them in) is the date shown to people, while `Governor`'s plain line decides when to act.
+- Slice 5 asks, then buys: `Ahead` walks a year ahead with all the specifications allow (`tight()`: less than `keep-free` percent within 21 nights; `needed()`), and `Proposals` then asks about a kind nobody described (`GET /questions`, `POST /questions/{dataset}/answer`, `./capacity-demo answer exports-old`) and proposes `buy-disk-of-<n>-mb` (never `--always`).
+- Both are written to the run's own copy of the catalogue (`records/catalogue.yaml`, writer `governor`), so change `capacity-demo-env/catalogue.yaml` only before a run starts.
+- The capacity demo is on it (slice 4): one log, `decisions.jsonl`, through `DecisionLog` (room, program and in-advance decisions, each with the demo's own record whole in `details`; `program-decisions.jsonl` and `standing.jsonl` from before are read, never written)
+  - `InAdvance` in `:approval` keeps approvals in advance (`in-advance` decisions; `holds` while the specification and whoever would approve are the same), and `Approvals.carryingOut`, `decline` and `stopped` can keep a demo's record in `details`.
+
+## Act 2: memory
+
+- Slice 7 starts act 2, memory: `./capacity-demo start customer-spend` makes the outcome `customer-spend@1.0` visible to everyone (private until then, `Nights.started`, so act 1's output must not change), and each night's `Night.customers` holds how it went.
+- Its step runs `Job`, which starts `:capacity-demo-job` (plain Java, a program of its own, never a dependency; its jar is `capacity.job`) with `-Xmx` from `pkg:location/customer-spend-program`'s `memory` aspect (added by the demo's catalogue, `pkg:definition/location@1.3`).
+- `Memory` measures (`bytes-held`), forecasts by the same `Rules` as the disk, and names the night less than a tenth is free, never the night it fails (`GET /memory`, `./capacity-demo memory`).
+- It also works out `most`, what the program would hold once all 90 nights are as busy as the last week, and doesn't warn where that leaves a tenth free.
+- Slice 8, `Programs`: each way out is a version of the outcome (1.1 leaner, `CustomerSpendByRow`; 1.2 bigger, `customer-spend-program-large`, its limit written on approval), private, then stage shadow on trial (the composer runs it beside, `Night.customers.trial`), then everyone's.
+- Proposals `try-`/`switch-to-` `leaner-program`/`bigger-program`, one at a time, approved or declined (`/programs`, `program-trials.jsonl`; decisions in the one log); a trial that goes wrong is stopped by the governor.
+- Both programs write `customer-spend/<night>/<hash12>.csv`, so the same report is the same file.
+- Memory is measured per version of the outcome.

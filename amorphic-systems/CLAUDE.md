@@ -1,0 +1,23 @@
+# The framework
+
+It **never depends on demo code**, and its tests use neutral examples (a greeter, a kitchen, a bakery), never a demo's. It grew from the walking skeleton (`docs/history/walking-skeleton-plan.md`), whose "Decided" section still says why it is as it is.
+
+Each part has its own `CLAUDE.md`, except the small ones described here.
+
+| Part | What it does |
+|---|---|
+| `addressing` | Names things, and finds the version a name asks for |
+| `envelope`, `access` | The shape of a request and a reply, and one way to send them |
+| `topology` | Which instances actually answered |
+| `composer` | Runs a recipe |
+| `catalogue`, `catalogue-service` | What is known about: versions, recipes, schemas, locations, datasets |
+| `inventory-core`, `inventory-service` | What is actually available |
+| `planner` | Works out a recipe from what each step needs and gives back |
+| `governor-core`, `governor-service` | The pricing demo's governor |
+| `approval`, `records` | The shared governor: who approved what, kept as JSON lines |
+| `expectation`, `delivery` | What must be true and by when; which dataset is where |
+| `measure` | Measurements over time and the straight-line `Forecast` (tests are a water butt). See `capacity-demo-app/CLAUDE.md` |
+| `builds` | What is inside a build, and rewrites. See `forced-change-demo-app/CLAUDE.md` |
+| `present` | Python (uv, NetworkX): questions asked of a graph of the present. No Java depends on it. See `pipeline-demo-app/CLAUDE.md` |
+
+- `checkFrameworkDependencies` also keeps the demos apart (a project whose directory starts `pipeline-demo-` is the pipeline demo's, `agent-demo-` the agent demo's, `capacity-demo-` the capacity demo's).
