@@ -2,6 +2,8 @@
 
 **You don't need this page to follow the demo.** It is the reference: every command, endpoint and setting, with output from real runs. New here? Read the [short page](README.md) and run the tour, then follow the [step-by-step guide](../docs/guide.md) if you want to do it by hand.
 
+Each captured run is kept as it was on its date. The governor's reasons (the `why:` lines) were put into plainer words on 22 December 2026, so runs from before then show the old ones.
+
 Everything runs from this directory with one command, `./demo`. A step is a different address table plus a different set of running containers. The app's code is the same in every step. For the narrative, see [../docs/story.md](../docs/story.md).
 
 The outputs below were captured from a real run on 2026-11-06. Request IDs, timestamps and the exact counts change on every run, because the traffic is random.

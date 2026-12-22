@@ -46,24 +46,24 @@ rules:
   - id: replace-withdrawn-shadow
     when: shadow-withdrawn
     propose: shadow-newest
-    why: A human withdrew the shadowed version. Shadow the newest version instead.
+    why: A person withdrew the version being compared, so it may not be used. Compare the newest version instead.
 
   - id: hold-on-mismatch
     when: mismatch
     propose: hold
-    why: The versions disagree. Nothing moves until the disagreement is understood and fixed.
+    why: The versions disagree. Nothing moves until somebody understands why, and it is fixed.
 
   - id: start-shadow
     when: serving-alone-newer
     propose: shadow-newest
-    why: A newer version is catalogued. Shadow it to gather evidence without serving it.
+    why: There is a newer version. Compare its answers with today's before it answers anyone.
 
   - id: shadow-to-canary
     when: shadow-newer
     gate: 1000
     propose: canary
     weight: 10
-    why: The shadow has matched the serving version on enough consecutive calls. Let it serve a small share.
+    why: The new version has given the same answer enough times in a row. Let it answer a few customers.
 
   - id: raise-canary
     when: canary-below
@@ -71,57 +71,57 @@ rules:
     gate: 100
     propose: canary
     # Only canary calls are compared, so at 10% the bar is lower: about 1 call in 10 counts.
-    why: Every answer the canary served matched. Raise its share.
+    why: Every answer it gave was checked, and matched. Let it answer more customers.
 
   - id: promote
     when: canary-at-least
     weight: 50
     gate: 1000
     propose: promote
-    why: The canary has served half the traffic with every answer matching. Make it the serving version, and keep the old one as its shadow.
+    why: It has answered half the customers, and every answer matched. Let it answer them all, and keep the old one to check it.
 
   - id: deprecate
     when: shadow-older
     gate: 1000
     propose: drop-shadow
-    why: The new serving version still matches the old version on every call. Stop shadowing the old version.
+    why: The new version answers everyone, and the old one still agrees every time. Stop asking the old one.
 
   # Bringing the module into the app, by the same steps: shadow, canary, serving, then the service retires.
   - id: shadow-in-process
     when: serving-alone-remote
     propose: shadow-in-process
-    why: The serving version stands alone, nothing newer is catalogued, and it may run in-process. Redeploy the app with the module inside, and compare it with the service before it serves anyone.
+    why: One version answers everyone, there is nothing newer, and it may run inside the app. Restart the app with it inside, and compare it with the service before it answers anyone.
 
   - id: in-process-to-canary
     when: in-process-shadow
     gate: 1000
     propose: canary
     weight: 10
-    why: The module inside the app has matched the service on enough consecutive calls. Let it serve a small share.
+    why: The module inside the app has given the same answer as the service enough times in a row. Let it answer a few customers.
 
   - id: retire-service
     when: service-shadow
     gate: 1000
     propose: drop-shadow
-    why: The module inside the app serves everyone and still matches the service on every call. Retire the service.
+    why: The module inside the app answers everyone, and the service still agrees every time. Switch the service off.
 
   - id: hold-recipe-on-mismatch
     when: recipe-mismatch
     propose: hold
-    why: The planner's recipe gave a different result from the published one. It stays in shadow until that is understood.
+    why: The planner's recipe gave a different result from the one in use. It is only compared until somebody understands why.
 
   - id: hold-costlier-recipe
     when: recipe-costlier
     propose: hold
-    why: The planner's recipe gives the same results but makes more calls than the published one, so it is no better. It stays in shadow.
+    why: The planner's recipe gives the same results but makes more calls than the one in use, so it is no better. It is only compared.
 
   - id: shadow-new-recipe
     when: recipe-private
     propose: widen-to-shadow
-    why: The planner made a newer recipe in the workshop. Run it beside the published one to gather evidence, without serving it.
+    why: The planner has made a new recipe. Run it beside the one in use and compare the results. Nobody is given its answer yet.
 
   - id: publish-recipe
     when: recipe-shadow
     gate: 100
     propose: publish
-    why: The planner's recipe has matched the published one on enough requests, making no more calls. Publish it, so it serves.
+    why: The planner's recipe has given the same result enough times, and makes no more calls. Put it into use.
