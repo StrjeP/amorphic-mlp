@@ -64,7 +64,7 @@ All six live in this monorepo as top-level directories. The Java projects (prici
   - The shadow is called asynchronously. Its result is compared and never returned to the caller.
 - **Evidence:**
   - One JSON log line per call: `timestamp, requestId, address_served, address_shadow, served_value, shadow_value, match`.
-  - An in-memory counter. `GET /evidence` returns per-address-pair totals, matches, mismatches, consecutive matches, and the last mismatch example, plus served-call counts per address and binding (which is how step 4 shows `local`). The exact shape is in `amorphic-demo-env/README.md`.
+  - An in-memory counter. `GET /evidence` returns per-address-pair totals, matches, mismatches, consecutive matches, and the last mismatch example, plus served-call counts per address and binding (which is how step 4 shows `local`). The exact shape is in `amorphic-demo-env/DETAILS.md`.
 - **Fold-in packaging:** `pricing-calc-core` is an **optional** dependency, included only when built with `-PfoldIn=true` (otherwise it is `compileOnly`, so the app compiles against it but does not ship it). Without the flag, a `local` binding fails fast at startup with a clear error. This way step 4 is a real rebuild that changes the deployment shape. *(Open decision: the alternative is to always include the jar and make fold-in a pure binding flip. The default here is the rebuild.)*
 
 ### 4. `amorphic-demo-env`: orchestration, steps and demo script

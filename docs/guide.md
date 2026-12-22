@@ -6,7 +6,7 @@ You'll do it twice. In **Part 1** you move the call yourself, one step at a time
 
 Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real, captured from a fresh clone on 2026-11-10; the account report's output on 2026-11-24, and the tour and steps 4a to 4 on 2026-12-08. Request IDs, timings and exact counts change on every run, because the traffic is random.
 
-For the why behind it, read [the story](story.md) first. For the full reference, see the [demo README](../amorphic-demo-env/README.md).
+For the why behind it, read [the story](story.md) first. For the full reference, see [the demo in detail](../amorphic-demo-env/DETAILS.md).
 
 ## Before you start
 
@@ -191,7 +191,7 @@ Each step is a different table. `./demo diff` shows what changes between two ste
 +      binding: { type: remote, url: http://java-pricing:8080 }
 ```
 
-**The planted bug.** Java 1.0 rounds half up; the Python incumbent rounds half to even. They agree on almost everything, but not on amounts that land exactly on half a penny, when the digit before the 5 is even. For example, 10.02 GBP × 1.25 is 12.525 USD: Python says 12.52, Java 1.0 says 12.53. The fix in 2.1 is one line:
+**The planted bug.** Java 1.0 rounds half up; the Python incumbent rounds half to even. They agree on almost everything, but not on amounts that land exactly on half a penny, when the digit before the 5 is even. For example, 10.02 GBP × 1.25 is 12.525 USD: Python says 12.52, Java 1.0 says 12.53. The fix in 1.1 is one line:
 
 ```bash
 git diff pricing-calc-java/v1.0 pricing-calc-java/v1.1 -- pricing-calc-java/pricing-calc-core/src/main
@@ -272,7 +272,7 @@ GATE FAIL
 
 **This failure is the demo working.** Java 1.0 passed its build, but live comparison caught it disagreeing on 377 of 1,200 calls, and no customer saw a wrong answer. Every comparison is also an evidence log line (`./demo logs app`).
 
-In the original run the caught case was 732.98 GBP, which is exactly 916.225 USD. That input became `RoundingRegressionTest` in version 2.1, and a new golden vector, so the lesson is now part of the build.
+In the original run the caught case was 732.98 GBP, which is exactly 916.225 USD. That input became `RoundingRegressionTest` in version 1.1, and a new golden vector, so the lesson is now part of the build.
 
 The same bug reaches an account report. Value the sample account, which holds 732.98 GBP, 1000.00 EUR and 250.00 USD:
 
@@ -1106,6 +1106,6 @@ This stops every container and forgets the active step. The built images stay, s
 
 - [The story](story.md): how the steps connect, in plain words.
 - [The plan](history/amorphic-mlp-plan.md): what was built, the design decisions, and progress.
-- [The demo README](../amorphic-demo-env/README.md): every command, endpoint and evidence shape, with more captured runs.
+- [The demo in detail](../amorphic-demo-env/DETAILS.md): every command, endpoint and evidence shape, with more captured runs.
 - [What this demo shows](articles/what-this-demo-shows.md) and [The Governor](articles/the-governor.md): the wider argument.
 - Run the tests yourself, from the repository root: `./gradlew build` (Java 21) and `cd pricing-calc-py && uv run pytest`.
