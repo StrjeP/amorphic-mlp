@@ -36,21 +36,21 @@ class InventoryControllerTest {
                     .andExpect(jsonPath("$.ready").value(false))
                     .andExpect(jsonPath("$.placements[0].address").value("pkg:amorphic/pricing-calc@1.0?lang=python"))
                     .andExpect(jsonPath("$.placements[0].health.status").value("DOWN"))
-                    .andExpect(jsonPath("$.notReadyBecause", hasItem(containsString("not answering /health"))))
-                    .andExpect(jsonPath("$.notReadyBecause", hasItem(containsString("only 0 evidence records"))));
+                    .andExpect(jsonPath("$.notReadyBecause", hasItem(containsString("isn't answering its health check"))))
+                    .andExpect(jsonPath("$.notReadyBecause", hasItem(containsString("only 0 of the 100 calls"))));
         }
 
         @Test
         void showsTheToolingInTheCatalogue() throws Exception {
             mvc.perform(get("/inventory"))
                     .andExpect(jsonPath("$.catalogue[?(@.capability == 'inventory')].runningAs",
-                            hasItem(containsString("in-process in the demo app (no address-table entry"))))
+                            hasItem(containsString("inside the app (the default"))))
                     .andExpect(jsonPath("$.catalogue[?(@.capability == 'catalogue')].runningAs",
-                            hasItem(containsString("in-process in the demo app (no address-table entry"))))
+                            hasItem(containsString("inside the app (the default"))))
                     .andExpect(jsonPath("$.catalogueCache.where").value("in-process, from catalogue.yaml"))
                     .andExpect(jsonPath("$.catalogueCache.stale").value(false))
                     .andExpect(jsonPath("$.catalogue[?(@.capability == 'governor')].runningAs",
-                            hasItem(containsString("in-process in the demo app (no address-table entry"))));
+                            hasItem(containsString("inside the app (the default"))));
         }
 
         @Test

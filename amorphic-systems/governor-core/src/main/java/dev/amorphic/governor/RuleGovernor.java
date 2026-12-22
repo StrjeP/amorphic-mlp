@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -120,7 +121,7 @@ public final class RuleGovernor implements Governor {
             looked.add(capability + ": " + s.describe());
         }
         Optional<ProposeResult> recipe = recipes(snapshot, current, view, table, looked);
-        return recipe.orElseGet(() -> new NoChange("no rule applies (" + String.join("; ", looked) + ")"));
+        return recipe.orElseGet(() -> new NoChange("there is no move to make. " + String.join("; ", looked)));
     }
 
     /**
@@ -169,7 +170,7 @@ public final class RuleGovernor implements Governor {
                 pending.put(p.id(), p);
                 return Optional.of(new Proposed(p));
             }
-            looked.add(r.address() + " in " + workshop + ": " + rs.stage());
+            looked.add(r.address() + " is in " + workshop + ", at stage " + rs.stage().name().toLowerCase(Locale.ROOT));
         }
         return Optional.empty();
     }
@@ -208,9 +209,9 @@ public final class RuleGovernor implements Governor {
             }
             long matched = compared().map(EvidenceView.Outcome::matches).orElse(0L);
             return matched >= rule.gate() ? Optional.empty()
-                    : Optional.of("rule " + rule.id() + " needs " + rule.gate() + " results from " + recipe.address()
-                            + " in shadow matching " + serving.address() + "'s, with none differing; " + matched
-                            + " so far");
+                    : Optional.of(rule.gate() + " results from " + recipe.address() + " have to match "
+                            + serving.address() + "'s, with none differing, before the next move. So far " + matched
+                            + " have (rule " + rule.id() + ")");
         }
 
         String gateText(RuleTable.Rule rule) {
@@ -219,7 +220,7 @@ public final class RuleGovernor implements Governor {
             }
             long matched = compared().map(EvidenceView.Outcome::matches).orElse(0L);
             return matched + " results from " + recipe.address() + " matched " + serving.address()
-                    + "'s, 0 differed (rule needs " + rule.gate() + ")" + cost().map(c -> "; " + c).orElse("");
+                    + "'s, and none differed (" + rule.gate() + " are needed)" + cost().map(c -> "; " + c).orElse("");
         }
 
         /** What a run of this recipe cost against the served one, once both have answered. */
@@ -234,7 +235,7 @@ public final class RuleGovernor implements Governor {
             cost().ifPresent(out::add);
             compared().filter(o -> o.mismatches() > 0).ifPresent(o -> out.add(o.describe()
                     + ": the shadow's result differed in " + o.mismatches() + " of " + o.total()
-                    + (o.lastMismatch() == null ? "" : "; last served " + o.lastMismatch().served() + ", shadow "
+                    + (o.lastMismatch() == null ? "" : "; the last time, " + o.lastMismatch().served() + " was served and the shadow gave "
                             + o.lastMismatch().shadow())));
             return out;
         }
@@ -245,8 +246,8 @@ public final class RuleGovernor implements Governor {
                 case "widen-to-shadow" -> Optional.of(new CatalogueChange(workshop, recipe.address().toString(),
                         Map.of("visibility", json.createObjectNode().put("stage", "shadow")),
                         "Widened to shadow: governor proposal " + proposalId + " (rule " + rule.id() + "), approved.",
-                        "private", "widen " + recipe.address() + " to shadow in " + workshop
-                                + ": it runs beside " + serving.address() + " on every request, never serving"));
+                        "private", "run " + recipe.address() + " beside " + serving.address()
+                                + " on every request, and only compare it (it moves to stage shadow in " + workshop + ")"));
                 case "publish" -> {
                     if (published == null) {
                         yield Optional.empty();
@@ -257,9 +258,9 @@ public final class RuleGovernor implements Governor {
                     yield Optional.of(new CatalogueChange(published, recipe.address().toString(), aspects,
                             "Published from " + workshop + ": governor proposal " + proposalId + " (rule " + rule.id()
                                     + "), approved.",
-                            "shadow", "publish " + recipe.address() + " in " + published + " for everyone: callers"
+                            "shadow", "put " + recipe.address() + " into use for everyone, in " + published + ": callers"
                                     + " asking for " + recipe.address().name() + "@" + recipe.address().version()
-                                    .orElseThrow().part(0) + ".* are served it instead of " + serving.address()));
+                                    .orElseThrow().part(0) + ".* get it instead of " + serving.address()));
                 }
                 default -> Optional.empty();
             };
@@ -296,8 +297,8 @@ public final class RuleGovernor implements Governor {
         }
         if (snapshot.generation() != p.basedOnGeneration()) {
             pending.remove(proposalId);
-            return new Rejected("the address table has changed since this proposal (generation " + p.basedOnGeneration()
-                    + " -> " + snapshot.generation() + "). Ask for a new one.");
+            return new Rejected("the address table has changed since this proposal was made (it was number " + p.basedOnGeneration()
+                    + ", and is now number " + snapshot.generation() + "). Ask for a new one.");
         }
         if (p.change() != null) {
             return approveChange(p);
@@ -308,8 +309,8 @@ public final class RuleGovernor implements Governor {
             return new Rejected(e.getMessage());
         }
         if (p.needsRebuild()) {
-            return new NeedsRebuild(p, "This runs " + p.capability() + " in-process, and the running app wasn't built "
-                    + "with it. Redeploy the app with the module inside, then apply this table (./demo approve does both).");
+            return new NeedsRebuild(p, "This runs " + p.capability() + " inside the app, and the running app wasn't built "
+                    + "with it. Rebuild and restart the app with it inside, then apply this table (./demo approve does both).");
         }
         return switch (sink.apply(p.toTable(), "governor proposal " + p.id() + " (rule " + p.rule() + ")")) {
             case TableSink.Accepted a -> {
@@ -456,14 +457,14 @@ public final class RuleGovernor implements Governor {
                 return Optional.empty();
             }
             if (evidence.comparisons().isEmpty()) {
-                return Optional.of("rule " + rule.id() + " needs " + rule.gate()
-                        + " consecutive matches, but nothing has been compared yet");
+                return Optional.of(rule.gate() + " answers in a row have to match before the next move, and nothing"
+                        + " has been compared yet (rule " + rule.id() + ")");
             }
             long worst = evidence.comparisons().stream().mapToLong(EvidenceView.Comparison::consecutiveMatches).min()
                     .orElse(0);
             if (worst < rule.gate()) {
-                return Optional.of("rule " + rule.id() + " needs " + rule.gate() + " consecutive matches; " + worst
-                        + " so far");
+                return Optional.of(rule.gate() + " answers in a row have to match before the next move. So far " + worst
+                        + " have (rule " + rule.id() + ")");
             }
             return Optional.empty();
         }
@@ -474,7 +475,7 @@ public final class RuleGovernor implements Governor {
             }
             long worst = evidence.comparisons().stream().mapToLong(EvidenceView.Comparison::consecutiveMatches).min()
                     .orElse(0);
-            return worst + " consecutive matches, 0 mismatches (rule needs " + rule.gate() + "), comparing "
+            return worst + " answers in a row matched, and none differed (" + rule.gate() + " are needed), comparing "
                     + String.join("; ", evidence.comparisons().stream().map(EvidenceView.Comparison::describe).toList());
         }
 
@@ -485,7 +486,7 @@ public final class RuleGovernor implements Governor {
         List<String> mismatchDetails() {
             List<String> details = new ArrayList<>();
             evidence.comparisons().stream().filter(c -> c.mismatches() > 0)
-                    .map(c -> c.describe() + ": " + c.mismatches() + " mismatches in " + c.total() + " calls"
+                    .map(c -> c.describe() + ": " + c.mismatches() + " of " + c.total() + " answers differed"
                             + (c.topology() == null ? "" : ", last seen on " + c.topology()))
                     .forEach(details::add);
             evidence.outcomes().stream().filter(o -> o.mismatches() > 0)
@@ -500,8 +501,8 @@ public final class RuleGovernor implements Governor {
             if (m == null) {
                 return "";
             }
-            String shadow = m.shadowError() != null ? "the shadow failed: " + m.shadowError() : "shadow " + m.shadow();
-            return "; last served " + m.served() + ", " + shadow
+            String shadow = m.shadowError() != null ? "the shadow failed: " + m.shadowError() : "the shadow gave " + m.shadow();
+            return "; the last time, " + m.served() + " was served and " + shadow
                     + (m.topology() == null ? "" : ", on " + m.topology());
         }
 
@@ -557,11 +558,11 @@ public final class RuleGovernor implements Governor {
         }
 
         String describe() {
-            StringBuilder sb = new StringBuilder("serving ").append(serving.address()).append(' ')
-                    .append(serving.bindingType());
-            if (shadow != null) sb.append(", shadow ").append(shadow.address());
-            if (canary != null) sb.append(", canary ").append(canary.address()).append(' ').append(canary.weight()).append('%');
-            if (alone() && "local".equals(serving.bindingType())) sb.append(": folded in, nothing further to propose");
+            StringBuilder sb = new StringBuilder(serving.address()).append(" answers everyone, ")
+                    .append(local(serving) ? "inside the app" : "as a service");
+            if (shadow != null) sb.append(", compared with ").append(shadow.address());
+            if (canary != null) sb.append(" but the ").append(canary.weight()).append("% given to ").append(canary.address());
+            if (alone() && "local".equals(serving.bindingType())) sb.append(", so it has nowhere further to go");
             return sb.toString();
         }
     }

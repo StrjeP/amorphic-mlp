@@ -94,7 +94,7 @@ A part's host is in its address. The same object is the body of the `instance` a
 Routing says where a call should go; the handshake checks that what is there is what was meant. Without it, a leftover 2.0 behind the URL the table now gives to 2.1 would quietly answer as 2.1.
 
 - **A service says who it is.** It answers `GET /meta` with its instance (section 5): its identity, and what it realises, taken from its own code, so it can't claim a version it isn't.
-- **When routing changes, and at startup,** the caller asks each remote role who it is, and checks that it realises the routed address and is declared for that handle. A mismatch refuses the routing, naming both sides, for example: "routed to `pricing-calc@2.1`, but `http://java-pricing:8080` is `java-pricing-2.0`, which realises `pricing-calc@2.0`". Nothing falls back silently (spec 01, section 7).
+- **When routing changes, and at startup,** the caller asks each remote role who it is, and checks that it realises the routed address and is declared for that handle. A mismatch refuses the routing, naming both sides, for example: "routed to `pricing-calc@2.1`, but `http://java-pricing:8080` is `java-pricing-2.0`, which runs `pricing-calc@2.0`". Nothing falls back silently (spec 01, section 7).
 - **On every call, where the service speaks the envelope,** its reply carries an `instance` aspect (spec 02 allows extra aspects). The topology records who actually answered, not who was expected. If something is swapped between calls, the next call runs on a different topology, so evidence keeps the two apart.
 - **Through an adapter,** the service can't add an aspect, so it gets the handshake only.
 

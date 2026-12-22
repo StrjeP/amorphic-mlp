@@ -123,7 +123,7 @@ public final class ObservedInventory implements Inventory {
             placements.add(new InventorySnapshot.Placement(r.capability(), r.role(), r.address(), r.bindingType(),
                     r.url(), r.weight(), h, who));
             if (!h.healthy()) {
-                notReady.add(r.address() + " (" + r.role() + ", " + r.url() + ") is not answering /health: " + h.detail());
+                notReady.add(r.address() + " (" + r.role() + ", " + r.url() + ") isn't answering its health check: " + h.detail());
             }
             Address address;
             try {
@@ -134,14 +134,14 @@ public final class ObservedInventory implements Inventory {
             }
             if (who != null && who.answered() && !realises(who, address)) {
                 problems.add("the " + named(r.role()) + " of " + r.capability() + " is routed to " + address + ", but "
-                        + r.url() + " is " + who.identity() + ", which realises " + who.realises());
+                        + r.url() + " is " + who.identity() + ", which runs " + who.realises());
             }
             cat.find(r.capability(), address).ifPresentOrElse(v -> {
                 if (v.isWithdrawn()) {
                     problems.add(r.address() + " is routed as " + r.role() + " but is withdrawn: " + v.withdrawn());
                 }
                 if (!v.allows(r.bindingType())) {
-                    problems.add(r.address() + " is bound " + r.bindingType() + " but the catalogue allows only "
+                    problems.add(r.address() + " is routed as " + r.bindingType() + " but the catalogue allows only "
                             + v.locations());
                 }
             }, () -> problems.add(r.address() + " is routed as " + r.role() + " but is not in the catalogue"));
@@ -149,19 +149,19 @@ public final class ObservedInventory implements Inventory {
 
         CatalogueView.State copy = view.state();
         if (copy != null && copy.stale()) {
-            notReady.add("the catalogue (" + copy.where() + ") can't be reached since " + copy.staleSince() + ": "
-                    + copy.error() + ". Carrying on with the answers held, at " + copy.shortChangeNumber());
+            notReady.add("the catalogue (" + copy.where() + ") hasn't answered since " + copy.staleSince() + ": "
+                    + copy.error() + ". Carrying on with the copy held, at change " + copy.shortChangeNumber());
         }
         if (copy != null && copy.problem() != null) {
             problems.add("the catalogue " + copy.problem());
         }
 
         if (ev.generation() != table.generation()) {
-            notReady.add("the address table changed while observing (table generation " + table.generation()
-                    + ", evidence generation " + ev.generation() + ")");
+            notReady.add("the address table changed while the inventory was looking (the table is number " + table.generation()
+                    + ", the evidence is for number " + ev.generation() + ")");
         } else if (ev.servedTotal() < minEvidence) {
-            notReady.add("only " + ev.servedTotal() + " evidence records for generation " + ev.generation()
-                    + " (need " + minEvidence + ")");
+            notReady.add("only " + ev.servedTotal() + " of the " + minEvidence + " calls needed have been answered since"
+                    + " address table " + ev.generation() + " went live");
         }
 
         return new Observed(new InventorySnapshot(clock.instant(), table.generation(), table.source(),

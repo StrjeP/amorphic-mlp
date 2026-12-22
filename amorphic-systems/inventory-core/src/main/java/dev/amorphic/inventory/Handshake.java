@@ -38,7 +38,7 @@ public final class Handshake {
             boolean acceptUndeclared) {
         String h = Instances.trim(handle);
         if (!reported.realises().equals(routed)) {
-            throw new Refused("routed to " + routed + ", but " + h + " is " + reported.address() + ", which realises "
+            throw new Refused("routed to " + routed + ", but " + h + " is " + reported.address() + ", which runs "
                     + reported.realises());
         }
         var declared = instances.identity(reported.identity());
@@ -52,8 +52,8 @@ public final class Handshake {
         }
         Instances.Declared d = declared.get();
         if (!d.realises().equals(reported.realises())) {
-            throw new Refused(h + " is " + reported.address() + ", which reports it realises " + reported.realises()
-                    + ", but it is declared as realising " + d.realises());
+            throw new Refused(h + " is " + reported.address() + ", which says it runs " + reported.realises()
+                    + ", but it is declared as running " + d.realises());
         }
         if (d.handle() != null && !d.handle().equals(h)) {
             throw new Refused(reported.address() + " answered at " + h + ", but it is declared at " + d.handle());

@@ -106,19 +106,19 @@ final class Bindings {
 
     private static Invoker local(Address address) {
         if (!address.qualifier("lang").filter("java"::equals).isPresent()) {
-            throw new AddressTableException("local binding for " + address + " needs lang=java: only Java can run in-process");
+            throw new AddressTableException("local binding for " + address + " needs lang=java: only Java can run inside the app");
         }
         try {
             Class.forName(CORE_CLASS, false, Bindings.class.getClassLoader());
         } catch (ClassNotFoundException e) {
-            throw new AddressTableException("address " + address + " has a local binding, but pricing-calc-core "
-                    + "is not in this build. Rebuild the app with -PfoldIn=true (./demo stage 4 does this).");
+            throw new AddressTableException(address + " can't run inside the app: this build of the app "
+                    + "doesn't have the pricing module in it. ./demo step 4 rebuilds the app with it (-PfoldIn=true).");
         }
         String coreVersion = LocalPricingHandler.coreVersion();
         if (!address.version().equals(Optional.of(Version.parse(coreVersion)))) {
             throw new AddressTableException("address " + address + " asks for version "
                     + address.version().map(Version::toString).orElse("none")
-                    + ", but the in-process pricing-calc-core is version " + coreVersion);
+                    + ", but the pricing module inside the app is version " + coreVersion);
         }
         return new LocalBinding(new LocalPricingHandler());
     }

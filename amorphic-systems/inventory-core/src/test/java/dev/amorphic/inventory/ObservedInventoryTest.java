@@ -73,7 +73,7 @@ class ObservedInventoryTest {
 
         assertThat(s.ready()).isTrue();
         assertThat(s.problems()).containsExactly("the serving version of pricing-calc is routed to " + J11 + ", but "
-                + JAVA_URL + " is java-pricing-v1.0, which realises " + J10);
+                + JAVA_URL + " is java-pricing-v1.0, which runs " + J10);
     }
 
     @Test
@@ -111,7 +111,7 @@ class ObservedInventoryTest {
 
         assertThat(s.ready()).isFalse();
         assertThat(s.notReadyBecause()).singleElement().asString()
-                .contains(J11).contains("not answering /health").contains("refused");
+                .contains(J11).contains("isn't answering its health check").contains("refused");
     }
 
     @Test
@@ -119,7 +119,7 @@ class ObservedInventoryTest {
         var table = new RoutingView(2, "stage-0.yaml", List.of(role("serve", PY, "remote", PY_URL)));
         var s = observe(table, evidence(2, 12), up(PY_URL));
         assertThat(s.ready()).isFalse();
-        assertThat(s.notReadyBecause()).containsExactly("only 12 evidence records for generation 2 (need 100)");
+        assertThat(s.notReadyBecause()).containsExactly("only 12 of the 100 calls needed have been answered since address table 2 went live");
     }
 
     @Test
@@ -127,7 +127,7 @@ class ObservedInventoryTest {
         var table = new RoutingView(5, "stage-2.yaml", List.of(role("serve", PY, "remote", PY_URL)));
         var s = observe(table, evidence(6, 5000), up(PY_URL));
         assertThat(s.ready()).isFalse();
-        assertThat(s.notReadyBecause()).singleElement().asString().contains("changed while observing");
+        assertThat(s.notReadyBecause()).singleElement().asString().contains("changed while the inventory was looking");
     }
 
     @Test
@@ -178,7 +178,7 @@ class ObservedInventoryTest {
         // A remote inventory that doesn't answer /health holds readiness back like any address.
         assertThat(s.ready()).isFalse();
         assertThat(s.notReadyBecause()).singleElement().asString().contains(Tooling.INVENTORY_ADDRESS.toString())
-                .contains("not answering /health");
+                .contains("isn't answering its health check");
         assertThat(s.placements()).filteredOn(p -> p.capability().equals("governor")).singleElement()
                 .satisfies(p -> assertThat(p.health().status()).isEqualTo(HealthCheck.Status.IN_PROCESS));
         // Routed, so the table says where it runs; the default placement isn't shown.
@@ -270,8 +270,8 @@ class ObservedInventoryTest {
 
         assertThat(s.ready()).isFalse();
         assertThat(s.notReadyBecause()).singleElement().asString()
-                .contains("the catalogue (remote at http://catalogue:8080) can't be reached since 2026-12-01T10:00:05Z")
-                .contains("Carrying on with the answers held, at 28");
+                .contains("the catalogue (remote at http://catalogue:8080) hasn't answered since 2026-12-01T10:00:05Z")
+                .contains("Carrying on with the copy held, at change 28");
         assertThat(s.problems()).singleElement().asString().startsWith("the catalogue refused an edit");
         assertThat(s.catalogueCache()).isEqualTo(state);
     }

@@ -31,7 +31,7 @@ class GovernorControllerTest {
             mvc.perform(post("/governor/proposals"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("waiting"))
-                    .andExpect(jsonPath("$.reasons", hasItem(containsString("not answering /health"))));
+                    .andExpect(jsonPath("$.reasons", hasItem(containsString("isn't answering its health check"))));
         }
 
         @Test
@@ -59,7 +59,7 @@ class GovernorControllerTest {
             mvc.perform(post("/governor/proposals"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("no-change"))
-                    .andExpect(jsonPath("$.reason", containsString("folded in")));
+                    .andExpect(jsonPath("$.reason", containsString("nowhere further to go")));
         }
     }
 }

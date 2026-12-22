@@ -211,10 +211,9 @@ propose_and_approve() {
   echo
   bold "  The governor proposes: $plain"
   note "Why: $(jq -r .proposal.why <<< "$raw")"
-  # The gate in words, without the instances and addresses compared (they are in the log).
+  # The evidence, without the instances and addresses compared (they are in the log).
   jq -r '.proposal.gate // empty' <<< "$raw" | sed -e 's/, comparing .*//' -e 's#pkg:outcome/##g' \
-    -e 's/^\([0-9]*\) consecutive matches, 0 mismatches (rule needs \([0-9]*\))/\1 answers in a row matched, and none differed (\2 are needed)/' \
-    -e 's/(rule needs \([0-9]*\))/(\1 are needed)/' | while read -r g; do note "Evidence: $g"; done
+    | while read -r g; do note "Evidence: $g"; done
   if [[ "$PAUSE" == true ]]; then
     pause "Press Enter to approve"
   else

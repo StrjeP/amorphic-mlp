@@ -112,7 +112,7 @@ class ToolingRoutingTest {
                 .andExpect(jsonPath("$.problems.length()").value(0));
         mvc.perform(post("/governor/proposals"))
                 .andExpect(jsonPath("$.status").value("no-change"))
-                .andExpect(jsonPath("$.reason", containsString("folded in")));
+                .andExpect(jsonPath("$.reason", containsString("nowhere further to go")));
     }
 
     @Test

@@ -98,7 +98,7 @@ class BindingsTest {
                 StageAddressTablesTest.SELF, lingering))
                 .isInstanceOf(AddressTableException.class)
                 .hasMessage("routed to pkg:amorphic/pricing-calc@1.1?lang=java, but http://java-pricing:8080 is "
-                        + "pkg:instance/java-pricing-v1.0, which realises pkg:amorphic/pricing-calc@1.0?lang=java");
+                        + "pkg:instance/java-pricing-v1.0, which runs pkg:amorphic/pricing-calc@1.0?lang=java");
     }
 
     @Test
