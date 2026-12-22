@@ -1,13 +1,16 @@
-# The data pipeline demo, act 2: a step-by-step guide
+# Work you don't run: a step-by-step guide
 
-This guide takes you through act 2, "Work you don't run", on your own machine, one step at a time. In
-[act 1](pipeline-guide.md) every step of a nightly pipeline was yours: it ran in your app, that night, and told you what
-it did. Now the six shops sell books, and what they expect of you rests on other people. Publishers send you lists when it
-suits them. A wholesaler takes a week to deliver. An accountant takes your figures away and brings back numbers you
-couldn't have made.
+This guide takes you through the data pipeline demo's second story on your own machine, one step at a time. If you
+haven't seen the demo yet, start with [its short page](../pipeline-demo-env/README.md), which takes under five minutes
+to read.
 
-You can't see inside any of them, and you can't run them again. You are still expected to deliver. Over five simulated weeks
-you will:
+In [the first story](pipeline-guide.md) every step of a nightly job was yours: it ran in your app, that night, and told
+you what it did. Now the six shops sell books, and what they expect of you depends on other people. Two publishers,
+Quillmark and Tern and Thistle, send lists of their books. A wholesaler takes a week to deliver. An accountant takes
+your figures away and brings back numbers you couldn't have worked out.
+
+You can't see inside their work, and you can't do it again for them. You are still expected to deliver. Over five
+simulated weeks you will:
 
 1. see what is expected, and of whom;
 2. order books, and follow the order for longer than any night's run;
@@ -15,24 +18,26 @@ you will:
 4. notice a list that didn't come, and a box that came one short;
 5. ask what a withdrawn book touches;
 6. send figures out to an accountant, and check what comes back;
-7. meet a new request from data you already keep;
-8. see every expectation at once, and ask which couldn't be met without the wholesaler.
+7. answer a new request from data you already keep;
+8. see every expectation at once, and ask what couldn't be done without the wholesaler.
 
-Allow about 30 minutes, or eight for the [narrated tour](#the-short-version-a-narrated-tour). You don't need to have done
-act 1. Every output below is real, captured from a fresh clone on 2026-12-21, and `...` marks lines left out. The
-sample data is the same on every machine, so your figures will match; only the clock times of decisions differ.
+Allow about 30 minutes, or eight for the [narrated tour](#the-short-version-a-narrated-tour). You don't need to have
+done the first story. Every output below is real, captured from a fresh clone on 2026-12-22, and `...` marks lines left
+out. The sample data is the same on every machine, so your figures will match. Only the times that say when you ran
+something will differ.
 
-**Days are simulated.** Each night runs at 02:00, and the post is opened at 06:00. The people outside are made up, and
-played by a program of their own, which sees only what is posted to it.
+**Days are simulated.** Each night's work runs at 02:00, and the post is opened at 06:00. The people outside are made up,
+and played by a program of their own, which sees only what is posted to it. Everything that goes wrong was planted.
 
-For the why behind it, read [the article](articles/work-you-dont-run.md) or [the plan](history/pipeline-partners-plan.md). For the full reference, see
+For why it works this way, read [the article](articles/work-you-dont-run.md), and for how it was built,
+[the plan](history/pipeline-partners-plan.md). To look something up, see
 [the demo in detail](../pipeline-demo-env/DETAILS.md).
 
 ## Before you start
 
 You need:
 
-- **Java 21** on the PATH. There is no Docker in this demo.
+- **Java 21** on the PATH. The demo doesn't need Docker.
 - **git**, **curl**, **jq** and **python3**.
 - **[uv](https://docs.astral.sh/uv/)**, for the questions in steps 5 and 8. It fetches the one Python library they use.
 - Free port **8200**. Set `APP_PORT` to use another.
@@ -47,7 +52,7 @@ cd amorphic-mlp/pipeline-demo-env
 
 Every command here runs from that directory. The first one builds the app, which takes a minute or two.
 
-**This starts from a fresh run.** If you have a run from act 1, `./demo down` stops it and removes what it wrote.
+**This starts from a fresh run.** If you have a run from another story, `./demo down` stops it and removes what it wrote.
 
 ## The short version: a narrated tour
 
@@ -55,20 +60,20 @@ Every command here runs from that directory. The first one builds the app, which
 ./demo tour partners
 ```
 
-The tour tells the same story in plain words, pausing for you to approve what is proposed, and following your answer
-when an order can't all come in time (`--no-pause` approves everything). It ends:
+The tour tells the same story in plain words. It stops for you to approve what is proposed, and follows your answer when
+an order can't all come in time (`--no-pause` approves everything). It ends:
 
 ```text
 What just happened
       What was expected                            What we knew, and how
-  1   both suppliers' first lists                  in, and every row read
+  1   both publishers' first lists                 in, and every row read
   2   240 copies ordered, expected by Friday       nobody has said anything yet
   3   Friday met, by buying 80 elsewhere           in danger on Monday, settled on Monday
   4   a missing list, and a box one short          noticed by us; nobody told us
   5   an order for a withdrawn book, cancelled     found by asking what it touches
   6   February's VAT, for six shops                sent back once; two names behind it
   7   the month's popular books, sent out          one step, over data kept already
-  8   every expectation, on one page                and who each one rests on
+  8   every expectation, on one page               and who each one rests on
 ```
 
 Run `./demo down` before following the rest, so you start fresh.
@@ -81,7 +86,8 @@ Build and start the app:
 ./demo up
 ```
 
-Run one night. The report is the one from act 1. From February the shops' files also say which book was sold:
+Run one night. It makes the shops' sales report, as in the first story. From February the shops' files also say which
+book was sold:
 
 ```bash
 ./demo night 2027-02-01
@@ -91,8 +97,8 @@ Run one night. The report is the one from act 1. From February the shops' files 
 Night 2027-02-01: live 2027-02-01.1 by daily-sales-report@1.1.
 ```
 
-Now start the books. A new team, Stock, adds up each night's sales by book, and the people outside are asked for what we
-need from them:
+Now start the books. A new team, Stock, adds up each night's sales of each book, and the people outside are asked for
+what we need from them:
 
 ```bash
 ./demo books
@@ -116,6 +122,11 @@ checked twice. It runs once the report is out, and can't hold it up.
 ...
 ```
 
+The `change` lines are additions to the catalogue, the system's list of every step there is. The planner is the part of the
+system that works out how to get something made.
+
+Now see what is expected:
+
 ```bash
 ./demo expectations
 ```
@@ -138,13 +149,14 @@ Until a new list comes, the last one is used:
   Quillmark's books are as of Monday 1 February
 ```
 
-**What you want to be true is an outcome**, such as "the book list is current". **What done properly means, and by when,
-is its expectation.** Two suppliers owe us a list every Monday. Nothing of ours can make those lists. All we can do is
-say what we expect, and notice.
+Something you want to be true is called an **outcome**, such as "the book list is current". What that takes, and by when,
+is called its **expectation**. Both publishers owe us a list every Monday. We can't make those lists ourselves. All we
+can do is say what we expect, and notice if it doesn't come.
 
 ## 2. An order that outlives the night
 
-Run on to Friday. A popular book is running low:
+Run on to Friday. A popular book is running low, and the governor, the part of the system that proposes what to do next,
+proposes buying more:
 
 ```bash
 ./demo nights 2027-02-02 2027-02-05
@@ -183,7 +195,7 @@ Buying spends money, so it waits for a person:
 ```text
 Approving order-BK-017-1
 
-2026-12-21 14:57:20 you: order shelves-stocked@1.0. The Long Letter (BK-017) is running low in 4 shops.
+2026-12-22 18:48:57 you: order shelves-stocked@1.0. The Long Letter (BK-017) is running low in 4 shops.
 Buying 240 copies from the wholesaler puts enough of it in the shops by Friday 12 February.
   Evidence: after the night of 2027-02-05, left: york 12, bristol 14, glasgow 15, norwich 15; each wants at
 least 16; 240 copies, 40 for each of 6 shops, at £4.79: £1149.60.
@@ -206,10 +218,10 @@ Resting on other people:
 ...
 ```
 
-The shops expect only the Friday. The other two dates are worked back from it, so silence is noticed on Monday and
-not on Friday.
+The shops expect only the Friday. The system works the other two dates back from it, so that if nobody answers, you
+notice on Monday and not on Friday.
 
-Each night is over in seconds, and this will take a week. Try stopping the app halfway:
+This will take a week, and anything can happen in a week. Try stopping the app halfway:
 
 ```bash
 kill "$(cat .run/app.pid)"
@@ -242,7 +254,8 @@ wholesaler is not asked twice.
     wholesaler for more. See ./demo propose.
 ```
 
-It is Monday. Nothing is late, and nothing has failed, but Friday can't be met and you know it today:
+It is Monday. Nothing is late, and nothing has failed, but as things are Friday can't be met, and you know it today.
+This chart shows how far everything has got:
 
 ```bash
 ./demo progress
@@ -268,14 +281,19 @@ Complete is their word, or the thing itself arriving. Success is our own check.
 One of them, day by day: ./demo progress <name>
 ```
 
-Two things are followed here, each with states of its own. On the left is **the work**: new, started, running, complete,
-and then success or failed. On the right is **the expectation**: on track, in danger, late, and then met, not met or
-called off. They move apart, as they have here: the wholesaler is getting on with the order, and the expectation it serves
-is in danger. How many states of the work we see depends on who does it. Our own steps show every one. A supplier's list shows
-nothing between being asked for and arriving.
+The chart answers two questions:
 
-`./demo propose`
-shows both ways out with their evidence. Approving either closes the other. This guide buys the rest elsewhere:
+- **How far has the work got?** Each dot is a stage we know it has reached: new, started, running, complete, and then
+  success or failed. Our own steps show every stage. A publisher's list shows nothing between being asked for and
+  arriving, because nobody told us.
+- **Will the expectation be met?** That is on the right: on track, in danger or late, and in the end met, not met or
+  called off.
+
+The two can have different answers, as they do here. The wholesaler is getting on with the order, and what the shops
+expect is in danger.
+
+There are two ways out, and `./demo propose` shows them both with their evidence. Approving one closes the other. This
+guide buys the rest elsewhere:
 
 ```bash
 ./demo approve buy-elsewhere-BK-017-1
@@ -284,7 +302,7 @@ shows both ways out with their evidence. Approving either closes the other. This
 ```text
 Approving buy-elsewhere-BK-017-1
 
-2026-12-21 14:57:23 you: buy-elsewhere shelves-stocked@1.0. The wholesaler can send 160 of the 240 by Friday
+2026-12-22 18:49:05 you: buy-elsewhere shelves-stocked@1.0. The wholesaler can send 160 of the 240 by Friday
 12 February, and the other 80 on Monday 22 February. This keeps Friday 12 February, by buying the other 80
 from the other wholesaler for more.
   Evidence: without the rest, york has 9, norwich has 9 after the night of 2027-02-07; 80 copies at £5.99:
@@ -308,7 +326,8 @@ from the other wholesaler for more.
 ...
 ```
 
-One expectation is now two orders, and the record shows what it was, who changed it, and when.
+There are two orders now, and still one thing the shops expect. The record shows what the order was, who changed it, and
+when.
 
 If you choose `new-date-BK-017-1` instead, the shops expect the rest on Monday 22 February, the figures in step 6 differ
 for York and Norwich, and the order in step 8 is `order-BK-017-2`.
@@ -326,8 +345,8 @@ for York and Norwich, and the order in step 8 is `order-BK-017-2`.
     been chased.
 ```
 
-Quillmark sent no list on Monday. No step failed, because no step of ours makes it. What noticed was the expectation. It
-knows who, and since when, and it has chased them:
+Quillmark sent no list on Monday. There is no error to find, because no step of ours makes that list. It was noticed
+because it was expected. The system knows who owes it and since when, and has asked again:
 
 ```bash
 ./demo expectations
@@ -348,19 +367,23 @@ Until the list comes, last week's is used. The last lines of the same page say s
 ```
 
 ```text
+Night 2027-02-09: live 2027-02-09.1 by daily-sales-report@1.1.
   Wednesday 10 February, 06:00: in the post, the wholesaler's word that order BK-017-1 is sent: 160 copies,
     and an invoice for £766.40, the other wholesaler's word that order BK-017-2 is sent: 80 copies, and an
     invoice for £479.20.
+Night 2027-02-10: live 2027-02-10.1 by daily-sales-report@1.1.
   Thursday 11 February, 06:00: in the post, Quillmark's list for Monday 8 February, order BK-017-2 itself: 80
     counted, as the other wholesaler said.
+Night 2027-02-11: live 2027-02-11.1 by daily-sales-report@1.1.
   Friday 12 February, 06:00: in the post, order BK-017-1 itself: 159 counted, where the wholesaler said 160.
 ```
 
-**Being told is not the same as knowing.** The wholesaler said 160, and invoiced 160. We counted 159. Both are recorded,
-and only the count can meet the expectation. One short is near enough, by a rule in `wholesaler.yaml`.
+**Being told is not the same as knowing.** The wholesaler said 160, and sent an invoice for 160. We counted 159. Both
+numbers are kept, and only our count can meet the expectation. One short is near enough, by a rule set beforehand in
+`wholesaler.yaml`.
 
-The same command, given a name, tells the story of one order. Complete is the wholesaler's word, and success is our own
-check:
+`progress` with a name tells the story of one order. Complete means the wholesaler says it is done, and success means we
+have checked:
 
 ```bash
 ./demo progress BK-017-1
@@ -408,8 +431,8 @@ Another book runs low, and is ordered on Friday 19 February:
     expect of it. See ./demo propose.
 ```
 
-Its supplier has just withdrawn it. It is on shelves, on order, and in the month's figures, and nobody has the whole
-picture. So ask:
+Quillmark, who publish it, have just withdrawn it. It is on the shelves, on order, and in the month's figures, and no
+one person knows all of that. So ask the system what the book touches:
 
 ```bash
 ./demo touches BK-040
@@ -459,11 +482,12 @@ Only the order needs anything doing. It can be cancelled until the wholesaler sa
 ...
 ```
 
-An expectation called off is neither met nor missed, and nobody is chased for it.
+Called off is neither met nor missed, and nobody is chased for it.
 
 ## 6. Out to the accountant, and back
 
-Finish February. The totals go out on the first morning of March:
+Each shop must work out its VAT, the tax on what it sold. We have the sales and the purchases. The accountant knows what is
+taxed, and what each shop paid elsewhere. Finish February, and our totals go out on the first morning of March:
 
 ```bash
 ./demo nights 2027-02-22 2027-02-28
@@ -483,9 +507,9 @@ The mornings up to Friday 5 March, with no night's files before them:
     are £191.60 where we sent £186.81.
 ```
 
-The accountant had worked from the wholesaler's invoice. One copy on it, for Leeds, was never in the box. We can't check
-the accountant's judgement, but we can check what it was worked from, so it went straight back with that one line. By
-Tuesday it is right:
+Remember the box that was one short? The missing copy was for Leeds. We had sent the accountant the cost of the 159 we
+counted, but they had used the wholesaler's invoice, for 160. We can't check an accountant's judgement. We can check that
+they used the numbers we sent, so the figures went straight back, with that one line. By Tuesday they are right:
 
 ```bash
 ./demo mornings 2027-03-09
@@ -498,7 +522,8 @@ The mornings up to Tuesday 9 March, with no night's files before them:
   Tuesday 9 March, 06:00: in the post, February's VAT, worked out from the totals we sent.
 ```
 
-The work failed on Friday, and the expectation stayed on track, because there was time to do it again:
+The work failed on Friday, and the expectation stayed on track, because there was time to do it again. In this chart `✗`
+means it failed our check, and a line with no dot is a stage nobody told us about:
 
 ```bash
 ./demo progress VAT, worked out
@@ -560,7 +585,7 @@ A site that ranks books asks: how many copies of each book the agreed shops sold
 Nothing has been sent. To let it go, each month: ./demo popularity agree
 ```
 
-It is data leaving the building, so it waits for a person. Agree, and see how it was made:
+This sends our figures to somebody outside, so it waits for a person. Agree, and see how it was made:
 
 ```bash
 ./demo popularity agree
@@ -592,8 +617,9 @@ February went on Tuesday 9 March, expected by Wednesday 10 March.
   BK-006  The Last Clockmaker    210
 ```
 
-The usual answer is another pipeline over the same files. Here the planner is told what is kept already, and one step is
-enough. What may leave is part of what is expected, and is checked at the door. York hasn't agreed, so it isn't counted.
+The usual answer is another nightly job over the same files. Here the planner is told what we already keep, and one step
+is enough. What may be sent is part of what is expected, and is checked before anything goes. York hasn't agreed, so it
+isn't counted.
 
 ## 8. Every expectation at once
 
@@ -638,7 +664,9 @@ Until a new list comes, the last one is used:
   Quillmark's books are as of Monday 8 March
 ```
 
-Then the last question:
+The top of the page is what is still open, and what we are waiting to hear. Below that is what was met, and how we know.
+
+One question is left. What couldn't be done without the wholesaler?
 
 ```bash
 ./demo without the wholesaler
@@ -664,15 +692,15 @@ One other open expectation doesn't rest on it.
 
 ```text
 Decisions
-  2026-12-21 14:57  you  order shelves-stocked@1.0, on 2027-02-05
-  2026-12-21 14:57  you  buy-elsewhere shelves-stocked@1.0, on 2027-02-07
-  2026-12-21 14:57  you  order shelves-stocked@1.0, on 2027-02-18
-  2026-12-21 14:57  you  cancel shelves-stocked@1.0, on 2027-02-21
-  2026-12-21 14:57  you  share to-the-popularity-site, on 2027-03-09
-  2026-12-21 14:57  you  order shelves-stocked@1.0, on 2027-02-28
+  2026-12-22 18:48  you  order shelves-stocked@1.0, on 2027-02-05
+  2026-12-22 18:49  you  buy-elsewhere shelves-stocked@1.0, on 2027-02-07
+  2026-12-22 18:49  you  order shelves-stocked@1.0, on 2027-02-18
+  2026-12-22 18:49  you  cancel shelves-stocked@1.0, on 2027-02-21
+  2026-12-22 18:49  you  share to-the-popularity-site, on 2027-03-09
+  2026-12-22 18:49  you  order shelves-stocked@1.0, on 2027-02-28
 ```
 
-`./demo decisions` shows each in full, with the evidence it rested on.
+`./demo decisions` shows each one in full, with the evidence it rested on.
 
 ## Things to try
 
@@ -690,3 +718,8 @@ Decisions
 ```text
 Stopped, and the run's records removed.
 ```
+
+## Where next
+
+- **The same shops, once more:** [One late file](network-guide.md), about what waits when one shop's file is late.
+- **Why it works this way:** [the article](articles/work-you-dont-run.md).
