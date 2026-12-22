@@ -1,6 +1,6 @@
 # Data Pipeline Demo — Plan
 
-**Status: building.** Every question is decided (see "Decided"); slices 0 to 10 are built: `pipeline-demo-env/demo tour` tells the eight panels, and `docs/pipeline-guide.md` walks through them by hand. 9 December 2026; outcomes, locations, virtual environments and expectations added 10 December 2026.
+**Status: built.** Every question is decided (see "Decided"), and every slice, 0 to 10, is built: `pipeline-demo-env/demo tour` tells the eight panels, and `docs/pipeline-guide.md` walks through them by hand. 9 December 2026; outcomes, locations, virtual environments and expectations added 10 December 2026.
 
 **Where its governor lives (22 December 2026).** What it looks for, what its moves do and its wording are this demo's own (`Governance`). Approving, who may approve, rounds and the one decision log are the framework's shared governor, `:approval` ([the shared governor plan](shared-governor-plan.md), slice 2).
 

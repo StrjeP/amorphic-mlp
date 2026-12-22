@@ -5,8 +5,10 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
@@ -66,8 +68,7 @@ public final class DatasetStore {
         Path file = resolve(root, ref);
         byte[] bytes = table.text().getBytes(StandardCharsets.UTF_8);
         try {
-            Files.createDirectories(file.getParent());
-            Files.write(file, bytes);
+            replace(file, bytes);
         } catch (IOException e) {
             throw new UncheckedIOException("can't write the dataset " + ref, e);
         }
@@ -124,10 +125,24 @@ public final class DatasetStore {
     private void put(String ref, String text) {
         Path file = resolve(root, ref);
         try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, text, StandardCharsets.UTF_8);
+            replace(file, text.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException("can't write " + ref, e);
+        }
+    }
+
+    /**
+     * Puts {@code bytes} at {@code file} in one move, so a reader finds what was there before or all of what is there now,
+     * never part of it: the recipe on trial may write the same report while live's is being hashed.
+     */
+    private static void replace(Path file, byte[] bytes) throws IOException {
+        Files.createDirectories(file.getParent());
+        Path part = file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".part");
+        try {
+            Files.write(part, bytes);
+            Files.move(part, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(part);
         }
     }
 

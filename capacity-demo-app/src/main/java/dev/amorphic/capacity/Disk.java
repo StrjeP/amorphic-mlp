@@ -91,10 +91,13 @@ public final class Disk {
         }
     }
 
+    /** Reads {@code ref}, whole: never while it is being written again, as a version on trial may do with the same report. */
     public String read(String ref) {
         onRead.accept(ref);
         try {
-            return Files.readString(resolve(ref), StandardCharsets.UTF_8);
+            synchronized (this) {
+                return Files.readString(resolve(ref), StandardCharsets.UTF_8);
+            }
         } catch (IOException e) {
             throw new UncheckedIOException("can't read " + ref, e);
         }
