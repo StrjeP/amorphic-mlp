@@ -4,8 +4,8 @@ A third demo, beside the pricing tour and the data pipeline demo, built on the s
 (`amorphic-systems/`). The plan, its story and its decisions are in
 [`docs/agent-pipeline-demo-plan.md`](../docs/agent-pipeline-demo-plan.md), and
 [an article](../docs/articles/judging-the-answer.md) explains how the judging works. The whole story below
-can be run. The refiner, which writes a step's next prompt itself, is built, but its first real answer was set
-aside, so the new prompts in the story were written by hand.
+can be run. The refiner, which writes a step's next prompt itself, has proposed `policy@1.4`, which the governor
+holds, and then `policy@1.5`, which it would put on trial. The story below still tells the prompts written by hand.
 
 Hearth & Hollow is an online homeware shop. When a customer writes in, four steps run, each a prompt on a large
 language model: say what the ticket is about, take out the facts, find the clause of the returns policy that applies,
@@ -194,7 +194,7 @@ the same ones, and each costs 23% less:
 | `workshop.yaml` | New versions of the steps, not yet published |
 | `governor-rules.yaml` | Which kinds of mistake call for something more from every reply, and whose rules they break |
 | `deliveries.yaml` | What the coding agent delivered, in order |
-| `refinements.yaml` | What the refiner proposed, in order, and which tickets it was shown; nothing yet |
+| `refinements.yaml` | What the refiner proposed, in order, and which tickets it was shown |
 | `problems.yaml` | What the planner starts from when a ticket comes in |
 | `instances.yaml` | The prompts that answer, each known by a hash |
 | `recordings/` | What the model answered, one file for each prompt on each model |

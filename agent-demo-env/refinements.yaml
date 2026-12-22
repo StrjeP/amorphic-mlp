@@ -8,3 +8,21 @@
 #   shown      the tickets it was shown; held-back are the others of the same mistakes, which test whether the rule is general
 #   recorded   the recording its answer is kept in, and input, which answer
 refinements:
+  - version: pkg:support/policy@1.4?model=gpt-oss-120b
+    after: "pkg:support/policy@1.0?model=gpt-oss-120b"
+    finding: "The model fails to output a clause number when a clause still applies (even if it results in a denial), and it does not respect the priority order of clauses, causing it to return null or a lower‑priority clause."
+    note: "Added a sentence that tells the model to always output the applicable clause number (even if it means no refund) and to apply the precedence rules: clause 8 overrides all others, clause 7 overrides clauses 1‑5, and clauses 4‑5 override clauses 1‑3."
+    shown: ["T-0201", "T-0206", "T-0210", "T-0217", "T-0220", "T-0225", "T-0231", "T-0234", "T-0241", "T-0419", "T-0441", "T-0611"]
+    held-back: ["T-0202", "T-0207", "T-0209", "T-0213", "T-0216", "T-0219", "T-0221", "T-0222", "T-0226", "T-0227", "T-0232", "T-0236", "T-0238", "T-0242", "T-0244", "T-0427", "T-0443", "T-0605", "T-0628", "T-0642"]
+    recorded: "refiner-1.0-b3e82113eb7e"
+    input: "37c531bae172"
+    run: 1
+  - version: pkg:support/policy@1.5?model=gpt-oss-120b
+    after: "pkg:support/policy@1.4?model=gpt-oss-120b"
+    finding: "All the errors arise because the model does not apply a clause when the request falls outside the clause’s time window or when it fails to sum the requested items’ prices to trigger clause 8. The prompt never explicitly tells the model that clauses still apply out‑of‑window and that clause 8 must be checked by summing the item values."
+    note: "Added two clarification sentences: one stating that a clause still applies even if the request is outside its time windows, and another instructing the model to sum the prices of the requested items and apply clause 8 when the total exceeds £250."
+    shown: ["T-0205", "T-0223", "T-0645", "T-0206", "T-0217", "T-0227"]
+    held-back: ["T-0221", "T-0241"]
+    recorded: "refiner-1.0-b3e82113eb7e"
+    input: "4b5194867d5e"
+    run: 1

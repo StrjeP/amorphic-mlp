@@ -40,8 +40,8 @@ class RefineTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.env = Path(folder.name) / "env"
-        shutil.copytree(REAL, self.env, ignore=shutil.ignore_patterns(".run", "recordings-check"))
-        # Whatever has been proposed for real is left out, so that these tests always start from the same place.
+        shutil.copytree(REAL, self.env, ignore=shutil.ignore_patterns(".run", "recordings-check", "refiner-*.jsonl"))
+        # Whatever has been answered and proposed for real is left out, so that these tests always start from the same place.
         (self.env / "refinements.yaml").write_text("refinements:\n")
         for patch in (mock.patch.object(record, "ENV", self.env), mock.patch.dict(os.environ, {"GROQ_API_KEY": "none"}),
                       mock.patch.object(refine, "following", lambda step: "1.99")):
@@ -118,6 +118,12 @@ class RefineTest(unittest.TestCase):
                 self.assertIn(why, out)
                 self.assertEqual([], self.written())
                 self.assertFalse((self.env / "prompts" / "policy@1.99.md").exists())
+
+    def test_an_answer_cut_short_is_said_to_be_and_writes_nothing(self):
+        with mock.patch.object(Said, "ask", lambda self, request: (None, "length", {"input": 1, "output": 1, "thinking": 1})):
+            code, out = self.refine()
+        self.assertEqual((1, []), (code, self.written()))
+        self.assertIn("used all its room thinking", out)
 
     def test_the_score_tells_the_tickets_it_saw_from_those_it_did_not(self):
         # policy@1.2 is recorded, so take it as the refiner's.

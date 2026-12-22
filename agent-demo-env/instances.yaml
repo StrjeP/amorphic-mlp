@@ -57,3 +57,11 @@ instances:
     realises: pkg:support/judge@1.1?model=qwen3.8-27b
     prompt: prompts/judge@1.1.md
     tested-on: 2
+  # Written by the refiner, from what policy@1.0 got wrong (refinements.yaml).
+  - address: pkg:instance/policy-1.4-0779a1fc6449
+    realises: pkg:support/policy@1.4?model=gpt-oss-120b
+    prompt: prompts/policy@1.4.md
+  # Written by the refiner, from what policy@1.4 got wrong (refinements.yaml).
+  - address: pkg:instance/policy-1.5-eca5c71522f2
+    realises: pkg:support/policy@1.5?model=gpt-oss-120b
+    prompt: prompts/policy@1.5.md
