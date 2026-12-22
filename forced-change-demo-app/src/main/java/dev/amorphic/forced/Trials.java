@@ -6,7 +6,10 @@ import dev.amorphic.builds.BuildLog;
 import dev.amorphic.builds.EvidenceLog;
 import dev.amorphic.builds.Gate;
 import dev.amorphic.builds.Run;
-import dev.amorphic.records.JsonLines;
+import dev.amorphic.approval.Approvals;
+import dev.amorphic.approval.Approvers;
+import dev.amorphic.approval.Decisions;
+import java.time.Clock;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -84,7 +87,8 @@ final class Trials {
     private final EvidenceLog evidence;
     private final Gate gate;
     private final Cases cases;
-    private final JsonLines<Decision> decisions;
+    private final Decisions log;
+    private final Approvals approvals;
     private final Map<String, Held> held = new LinkedHashMap<>();
     /** The latest day whose requests have been sent, or null before the first. */
     private LocalDate sentTo;
@@ -96,7 +100,8 @@ final class Trials {
         this.builds = new BuildLog(records.resolve("builds.jsonl"));
         this.evidence = new EvidenceLog(records.resolve("evidence.jsonl"));
         this.cases = new Cases(env, records);
-        this.decisions = new JsonLines<>(records.resolve("decisions.jsonl"), Decision.class);
+        this.log = DecisionLog.open(records);
+        this.approvals = new Approvals(log, Clock.systemUTC(), null);
         this.gate = new Gate(new ObjectMapper(new YAMLFactory()).readTree(env.resolve("gate.yaml").toFile())
                 .get("comparisons").asInt());
         services.all().forEach(service -> builds.record(service.build()));
@@ -309,7 +314,12 @@ final class Trials {
 
     /** Everything decided so far, oldest first, as it was written down. */
     synchronized List<Decision> decisions() {
-        return decisions.all();
+        return DecisionLog.own(log, DecisionLog.BUILDS, Decision.class);
+    }
+
+    /** What the governor proposes once a patched build has earned it: that it takes over. */
+    static String takeOver(String service) {
+        return "take-over-" + service;
     }
 
     synchronized List<Services.Sent> cases() throws IOException {
@@ -394,13 +404,38 @@ final class Trials {
         return env.resolve("requests").resolve("history").resolve(name + ".tsv");
     }
 
+    /**
+     * Records a decision in the one log, with this demo's record of it: a patch is made by hand; taking over is the
+     * governor's proposal, made by the person who approves it; a catch turns it down.
+     */
     private void decide(Decision decision) throws IOException {
-        decisions.add(decision);
+        Approvals on = approvals.on(decision.on());
+        String by = decision.by() == null || decision.by().isEmpty() ? null : decision.by();
+        var details = DecisionLog.details(decision);
+        switch (decision.action()) {
+            case "took-over" -> {
+                var answer = on.carryingOut(takeOver(decision.service()), List.of(proposal(decision,
+                        "Its patched build has earned it.")), by, null, p -> new Approvals.Done(List.of(), details));
+                if (answer instanceof Approvals.Answer.Refused refused) {
+                    throw new IllegalStateException(refused.why());
+                }
+            }
+            case "caught" -> on.decline(takeOver(decision.service()), List.of(proposal(decision,
+                    "Its patched build answered differently from the original.")), by, null,
+                    "The original was right about what the patched build answered differently.", details);
+            default -> on.byHand(by, decision.action(), null, decision.service() + " was " + decision.action()
+                    + " by rewrite " + decision.rewrite() + ".", List.of(), List.of(), details, false);
+        }
+    }
+
+    private static dev.amorphic.approval.Proposal proposal(Decision decision, String why) {
+        return new dev.amorphic.approval.Proposal(takeOver(decision.service()), decision.action(), null, why, List.of(),
+                Approvers.anyone(), null, null, false);
     }
 
     /** After a restart, what had been patched is built again and what had taken over takes over. */
     private void restore() throws IOException {
-        for (Decision decision : decisions.all()) {
+        for (Decision decision : decisions()) {
             String name = decision.service();
             if (decision.rewrite() == null) {
                 throw new IllegalStateException("These records were made by an earlier version of the demo; "
