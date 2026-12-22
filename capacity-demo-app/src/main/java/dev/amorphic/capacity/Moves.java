@@ -65,7 +65,7 @@ final class Moves {
                 Map.of("item", Clause.parse("pkg:schema/item@1.0"), "to", Clause.parse("pkg:schema/place@1.0"),
                         "approval", Clause.parse("pkg:schema/approval@1.0")),
                 Set.of(Clause.parse("pkg:schema/item-moved@1.0")), actions,
-                actions.stream().map(Action::address).collect(Collectors.toSet()), now.version());
+                actions.stream().map(Action::address).collect(Collectors.toSet()), now.changeNumber());
         if (!(Planner.plan(problem) instanceof PlanResult.Found found)) {
             throw new IllegalStateException("the planner finds no safe way to move an item");
         }

@@ -120,9 +120,9 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
         return current.policy();
     }
 
-    /** The current version and any problem being reported. */
+    /** The current change number and any problem being reported. */
     public Renewal health() {
-        return new Renewal(current.version(), problem);
+        return new Renewal(current.changeNumber(), problem);
     }
 
     @Override
@@ -145,11 +145,11 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
 
     /**
      * Reads the store and, if changes were appended and the log's rules hold, serves the result and sends a change
-     * event. Returns true if the version changed.
+     * event. Returns true if the catalogue changed.
      */
     public synchronized boolean check() {
         String file = store.getFileName().toString();
-        String still = " Still serving version " + current.shortVersion() + ".";
+        String still = " Still serving change " + current.shortChangeNumber() + ".";
         CatalogueLog nextLog;
         CatalogueCopy next;
         try {
@@ -194,11 +194,11 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
         if (now.size() == was.size()) {
             return false;
         }
-        String before = current.shortVersion();
+        String before = current.shortChangeNumber();
         Set<Address> what = nextLog.changedAfter(was.size(), next);
         log = nextLog;
         current = next;
-        LOG.log(System.Logger.Level.INFO, "catalogue changed: version " + before + " -> " + next.shortVersion() + " ("
+        LOG.log(System.Logger.Level.INFO, "catalogue changed: change " + before + " -> " + next.shortChangeNumber() + " ("
                 + what.stream().map(Address::toString).collect(Collectors.joining(", ")) + "); telling "
                 + subscribers().size() + " subscriber(s)");
         for (String id : subscribers()) {
@@ -206,7 +206,7 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
             if (l != null) {
                 events.execute(() -> {
                     try {
-                        l.subscriber().changed(address, next.version(), what);
+                        l.subscriber().changed(address, next.changeNumber(), what);
                     } catch (RuntimeException e) {
                         LOG.log(System.Logger.Level.WARNING, "couldn't tell " + id + " the catalogue changed: " + e.getMessage());
                     }
@@ -226,10 +226,10 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
         return writers;
     }
 
-    /** What an {@link #append} did: added as change {@code position}, giving {@code version}, or refused, saying why. */
+    /** What an {@link #append} did: added as change {@code position}, giving {@code changeNumber}, or refused, saying why. */
     public sealed interface Appended permits Added, Refused {}
 
-    public record Added(int position, String version) implements Appended {}
+    public record Added(int position, String changeNumber) implements Appended {}
 
     public record Refused(String reason) implements Appended {}
 
@@ -286,7 +286,7 @@ public final class FileCatalogue implements CatalogueSource, AutoCloseable {
             return new Refused("cannot write " + store.getFileName() + ": " + e.getMessage());
         }
         check();
-        return new Added(log.changes().size(), current.version());
+        return new Added(log.changes().size(), current.changeNumber());
     }
 
     /** The log as of now. */

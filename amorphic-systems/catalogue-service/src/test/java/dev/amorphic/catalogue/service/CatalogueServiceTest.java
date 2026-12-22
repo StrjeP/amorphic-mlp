@@ -40,11 +40,11 @@ class CatalogueServiceTest {
         var answer = CatalogueJson.readAnswer(http.getForObject("/lookup?address={a}", String.class,
                 "pkg:outcome/quote"));
         assertThat(answer.chosen()).hasToString("pkg:outcome/quote@1.0");
-        assertThat(answer.version()).isEqualTo(listing.version());
+        assertThat(answer.changeNumber()).isEqualTo(listing.changeNumber());
         assertThat(CatalogueJson.readPolicy(http.getForObject("/policy", String.class)).acceptUndeclared()).isFalse();
         assertThat(http.getForEntity("/lookup?address=pkg:outcome/quote&use=often", String.class)
                 .getStatusCode().value()).isEqualTo(400);
-        assertThat(http.getForObject("/health", String.class)).contains("\"status\":\"ok\"").contains(listing.version());
+        assertThat(http.getForObject("/health", String.class)).contains("\"status\":\"ok\"").contains(listing.changeNumber());
         assertThat(http.getForObject("/meta", String.class)).contains("catalogue-test").contains(ADDRESS.toString());
     }
 

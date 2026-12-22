@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 
 /**
  * The names of the root's aspects, and the one part of the catalogue's definition that stays in code: how an address says
- * what sort of entry it is (spec 05, section 24). Which aspects each sort may have, and their schemas, are in the
+ * what kind of entry it is (spec 05, section 24). Which aspects each kind may have, and their schemas, are in the
  * catalogue itself ({@link Definition}).
  */
 public final class Aspects {
@@ -19,7 +19,7 @@ public final class Aspects {
     public static final String LIFECYCLE = "lifecycle";
     public static final String RECIPE = "recipe";
     public static final String CONTENT = "content";
-    /** A definition's one aspect: the aspects of its sort. */
+    /** A definition's one aspect: the aspects of its kind. */
     public static final String ASPECTS = "aspects";
     /** A catalogue entry's link: which addresses that catalogue also holds, and who may be referred there. */
     public static final String LINK = "link";
@@ -39,8 +39,8 @@ public final class Aspects {
 
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]*");
 
-    /** What sort of entry an address is. */
-    public enum Sort {
+    /** What kind of entry an address is. */
+    public enum Kind {
         /** A name with no version: {@code pkg:amorphic/pricing-calc}. */
         CAPABILITY,
         /** A capability's version, with qualifiers: {@code pkg:amorphic/pricing-calc@1.1?lang=java}. */
@@ -49,7 +49,7 @@ public final class Aspects {
         OUTCOME,
         /** {@code pkg:schema/<name>@<version>}. */
         SCHEMA,
-        /** {@code pkg:definition/<sort>@<version>}: which aspects a sort of entry may have. */
+        /** {@code pkg:definition/<kind>@<version>}: which aspects a kind of entry may have. */
         DEFINITION,
         /** {@code pkg:catalogue/<name>}: another catalogue, and what it holds (pass 5). */
         CATALOGUE,
@@ -62,9 +62,9 @@ public final class Aspects {
             return name().toLowerCase(java.util.Locale.ROOT);
         }
 
-        /** The sort whose label is {@code label}, or null. */
-        public static Sort labelled(String label) {
-            for (Sort s : values()) {
+        /** The kind whose label is {@code label}, or null. */
+        public static Kind labelled(String label) {
+            for (Kind s : values()) {
                 if (s.label().equals(label)) {
                     return s;
                 }
@@ -72,8 +72,8 @@ public final class Aspects {
             return null;
         }
 
-        /** The sort of entry {@code address} names; an address that can't be an entry (a range) fails. */
-        public static Sort of(Address address) {
+        /** The kind of entry {@code address} names; an address that can't be an entry (a range) fails. */
+        public static Kind of(Address address) {
             String kind = address.kind();
             if (dev.amorphic.addressing.Instance.KIND.equals(kind)) {
                 throw new IllegalArgumentException(address + " names a running instance, which the inventory finds;"

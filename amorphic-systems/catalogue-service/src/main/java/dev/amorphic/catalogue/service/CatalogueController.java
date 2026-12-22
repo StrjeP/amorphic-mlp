@@ -105,13 +105,13 @@ class CatalogueController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Up, with the version served and the problem being reported (a refused edit), if any. */
+    /** Up, with the change number served and the problem being reported (a refused edit), if any. */
     @GetMapping(path = "/health", produces = MediaType.APPLICATION_JSON_VALUE)
     Map<String, Object> health() {
         Renewal h = catalogue.health();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("status", "ok");
-        m.put("version", h.version());
+        m.put("changeNumber", h.changeNumber());
         m.put("subscribers", catalogue.subscribers().size());
         if (h.problem() != null) {
             m.put("problem", h.problem());

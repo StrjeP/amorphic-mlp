@@ -19,7 +19,7 @@ final class Links {
     static List<Address> referrals(Address self, Collection<Entry> entries, Lookup lookup) {
         List<Address> out = new ArrayList<>();
         for (Entry e : entries) {
-            Aspect link = e.sort() == Aspects.Sort.CATALOGUE ? e.aspects().get(Aspects.LINK) : null;
+            Aspect link = e.kind() == Aspects.Kind.CATALOGUE ? e.aspects().get(Aspects.LINK) : null;
             if (link == null || e.address().equals(self)) {
                 continue;
             }
@@ -37,7 +37,7 @@ final class Links {
     /** Every catalogue {@code entries} link to: tooling's view, for the listing. */
     static List<Address> all(Address self, Collection<Entry> entries) {
         return entries.stream()
-                .filter(e -> e.sort() == Aspects.Sort.CATALOGUE && e.aspects().containsKey(Aspects.LINK)
+                .filter(e -> e.kind() == Aspects.Kind.CATALOGUE && e.aspects().containsKey(Aspects.LINK)
                         && !e.address().equals(self))
                 .map(Entry::address).toList();
     }

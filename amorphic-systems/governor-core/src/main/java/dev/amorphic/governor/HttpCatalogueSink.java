@@ -34,7 +34,7 @@ public final class HttpCatalogueSink implements CatalogueSink {
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(),
                     HttpResponse.BodyHandlers.ofString());
             JsonNode n = Json.MAPPER.readTree(r.body());
-            return n.path("added").asBoolean(false) ? new Accepted(n.path("version").asText())
+            return n.path("added").asBoolean(false) ? new Accepted(n.path("changeNumber").asText())
                     : new Refused(n.path("reason").asText("the app answered " + r.statusCode()));
         } catch (Exception e) {
             return new Refused("cannot reach the app at " + appUrl + ": " + e.getMessage());

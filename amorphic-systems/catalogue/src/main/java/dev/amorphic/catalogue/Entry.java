@@ -8,8 +8,8 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * An entry in the catalogue (spec 05, section 16): an address and its named aspects. What sort of entry it is follows
- * from the address ({@link Aspects.Sort#of}).
+ * An entry in the catalogue (spec 05, section 16): an address and its named aspects. What kind of entry it is follows
+ * from the address ({@link Aspects.Kind#of}).
  */
 public record Entry(Address address, Map<String, Aspect> aspects) {
 
@@ -18,8 +18,8 @@ public record Entry(Address address, Map<String, Aspect> aspects) {
         aspects = Collections.unmodifiableMap(new LinkedHashMap<>(aspects));
     }
 
-    public Aspects.Sort sort() {
-        return Aspects.Sort.of(address);
+    public Aspects.Kind kind() {
+        return Aspects.Kind.of(address);
     }
 
     /** This entry with only the aspects named; all of them when {@code names} is empty. */

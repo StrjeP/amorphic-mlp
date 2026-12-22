@@ -89,7 +89,7 @@ class PlanningTest {
 
         var found = (PlanResult.Found) answer.result();
         assertThat(found.plan().addresses()).containsExactly(MIX, PROVE, BAKE);
-        assertThat(found.plan().catalogueVersion()).isEqualTo("7");
+        assertThat(found.plan().catalogueChangeNumber()).isEqualTo("7");
         assertThat(found.plan().address().toString()).startsWith("pkg:plan/bread?hash=");
         assertThat(found.plan().faults(answer.problem())).isEmpty();
     }

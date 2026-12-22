@@ -17,7 +17,7 @@ import java.util.Set;
  * A planning request. {@code name} says what the plan is for (its plans are addressed {@code pkg:plan/<name>?hash=...});
  * for a plan that becomes a recipe, the outcome's name. {@code have} names each field of the input and the clause it satisfies; {@code want} is the
  * clauses the result must satisfy, read like a postcondition the whole plan must ensure. {@code catalogued} is every action version the catalogue lists, {@code available} the
- * versions the inventory sees ready, and {@code catalogueVersion} names the catalogue they came from.
+ * versions the inventory sees ready, and {@code catalogueChangeNumber} names the catalogue they came from.
  *
  * <p>{@code weigh} names the cost measures that matter, in order ({@link Cost#weighed}): a plan is cheaper when the
  * first is smaller, the next breaks a tie, and fewest steps breaks the last. Empty means fewest steps alone.
@@ -32,27 +32,27 @@ import java.util.Set;
  * without evidence that it always passes.
  */
 public record Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued, Set<Address> available,
-        String catalogueVersion, List<String> weigh, List<Passed> passed, Set<Address> inProcess,
+        String catalogueChangeNumber, List<String> weigh, List<Passed> passed, Set<Address> inProcess,
         boolean stopsHandled) {
 
     public Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued,
-            Set<Address> available, String catalogueVersion, List<String> weigh, List<Passed> passed, Set<Address> inProcess) {
-        this(name, have, want, catalogued, available, catalogueVersion, weigh, passed, inProcess, false);
+            Set<Address> available, String catalogueChangeNumber, List<String> weigh, List<Passed> passed, Set<Address> inProcess) {
+        this(name, have, want, catalogued, available, catalogueChangeNumber, weigh, passed, inProcess, false);
     }
 
     public Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued,
-            Set<Address> available, String catalogueVersion, List<String> weigh, List<Passed> passed) {
-        this(name, have, want, catalogued, available, catalogueVersion, weigh, passed, Set.of());
+            Set<Address> available, String catalogueChangeNumber, List<String> weigh, List<Passed> passed) {
+        this(name, have, want, catalogued, available, catalogueChangeNumber, weigh, passed, Set.of());
     }
 
     public Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued,
-            Set<Address> available, String catalogueVersion) {
-        this(name, have, want, catalogued, available, catalogueVersion, List.of());
+            Set<Address> available, String catalogueChangeNumber) {
+        this(name, have, want, catalogued, available, catalogueChangeNumber, List.of());
     }
 
     public Problem(String name, Map<String, Clause> have, Set<Clause> want, List<Action> catalogued,
-            Set<Address> available, String catalogueVersion, List<String> weigh) {
-        this(name, have, want, catalogued, available, catalogueVersion, weigh, List.of());
+            Set<Address> available, String catalogueChangeNumber, List<String> weigh) {
+        this(name, have, want, catalogued, available, catalogueChangeNumber, weigh, List.of());
     }
 
     public Problem {
@@ -67,7 +67,7 @@ public record Problem(String name, Map<String, Clause> have, Set<Clause> want, L
         }
         catalogued = List.copyOf(catalogued);
         available = Set.copyOf(available);
-        Objects.requireNonNull(catalogueVersion, "catalogueVersion");
+        Objects.requireNonNull(catalogueChangeNumber, "catalogueChangeNumber");
         Set<Address> seen = new HashSet<>();
         for (Action a : catalogued) {
             if (!seen.add(a.address())) {

@@ -45,8 +45,8 @@ public interface Governor {
 
     sealed interface ApproveResult permits Applied, Changed, NeedsRebuild, Rejected {}
 
-    /** A catalogue change appended: {@code catalogue} (its name) is now at {@code version}. */
-    record Changed(String catalogue, String version, Proposal proposal) implements ApproveResult {}
+    /** A catalogue change appended: {@code catalogue} (its name) is now at {@code changeNumber}. */
+    record Changed(String catalogue, String changeNumber, Proposal proposal) implements ApproveResult {}
 
     /** Applied without a restart: the address table is now at {@code generation}. */
     record Applied(long generation, Proposal proposal) implements ApproveResult {}

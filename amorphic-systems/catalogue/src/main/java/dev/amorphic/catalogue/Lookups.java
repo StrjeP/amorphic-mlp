@@ -41,22 +41,22 @@ public interface Lookups {
         return lookup(Lookup.of(schema)).schema();
     }
 
-    /** Lookups over a whole catalogue held in memory, at {@code version} (for tests and in-process use). */
-    static Lookups over(Address catalogue, String version, Catalogue whole) {
+    /** Lookups over a whole catalogue held in memory, at {@code changeNumber} (for tests and in-process use). */
+    static Lookups over(Address catalogue, String changeNumber, Catalogue whole) {
         return new Lookups() {
             @Override
             public Answer lookup(Lookup lookup) {
-                return Answer.of(catalogue, version, whole, null, lookup);
+                return Answer.of(catalogue, changeNumber, whole, null, lookup);
             }
 
             @Override
             public CatalogueCopy listing() {
-                return new CatalogueCopy(catalogue, version, null, whole.acceptUndeclared(), Catalogue.listingOf(whole));
+                return new CatalogueCopy(catalogue, changeNumber, null, whole.acceptUndeclared(), Catalogue.listingOf(whole));
             }
 
             @Override
             public Policy policy() {
-                return new Policy(catalogue, version, whole.acceptsUndeclared());
+                return new Policy(catalogue, changeNumber, whole.acceptsUndeclared());
             }
         };
     }

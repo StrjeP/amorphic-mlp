@@ -132,7 +132,7 @@ public final class Built {
 
     static String added(FileCatalogue to, String writer, Address entry, Map<String, JsonNode> aspects, String note) {
         return switch (to.append(writer, entry, aspects, note)) {
-            case FileCatalogue.Added a -> to.address() + ", change " + a.version() + ": " + entry;
+            case FileCatalogue.Added a -> to.address() + ", change " + a.changeNumber() + ": " + entry;
             case FileCatalogue.Refused r -> throw new IllegalStateException(r.reason());
         };
     }

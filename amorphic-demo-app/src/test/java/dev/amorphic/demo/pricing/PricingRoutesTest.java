@@ -263,7 +263,7 @@ class PricingRoutesTest {
     void theShadowShowsWhatTheAccountWouldHaveBeenWorth() {
         var o = outcomes(SHADOWED, CHECKED, 0.5);
         var run = o.accountValue("a1", "A-1001", "USD");
-        assertThat(run.result().path("amount").asText()).as("the champion's answer").isEqualTo("2416.22");
+        assertThat(run.result().path("amount").asText()).as("the serving version's answer").isEqualTo("2416.22");
 
         Map<String, Object> outcome = outcomesSeen().get(0);
         assertThat(outcome).containsEntry("outcome", "pkg:outcome/account-value@1.0").containsEntry("mismatches", 1L);

@@ -29,25 +29,25 @@ import java.util.TreeSet;
  *
  * <p>A plan is addressed like a topology: {@code pkg:plan/<name>?hash=<sha-256 of its content>}, so the same plan
  * always has the same address. The content is the name, have, want and steps, plus the datasets given wherever they
- * aren't the usual choice. The catalogue version is recorded but is not part of it: a pinned version's contract never
+ * aren't the usual choice. The catalogue's change number is recorded but is not part of it: a pinned version's contract never
  * changes (the catalogue refuses that), so the steps already fix every contract, and an unrelated catalogue edit
  * doesn't make a new plan.
  */
 public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List<Action> steps,
-        String catalogueVersion, List<Map<String, String>> with, List<Bundle> bundles) {
+        String catalogueChangeNumber, List<Map<String, String>> with, List<Bundle> bundles) {
 
     public static final String KIND = "plan";
 
     private static final ObjectMapper CANONICAL = new ObjectMapper()
             .configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
 
-    public Plan(String name, Map<String, Clause> have, Set<Clause> want, List<Action> steps, String catalogueVersion) {
-        this(name, have, want, steps, catalogueVersion, List.of());
+    public Plan(String name, Map<String, Clause> have, Set<Clause> want, List<Action> steps, String catalogueChangeNumber) {
+        this(name, have, want, steps, catalogueChangeNumber, List.of());
     }
 
-    public Plan(String name, Map<String, Clause> have, Set<Clause> want, List<Action> steps, String catalogueVersion,
+    public Plan(String name, Map<String, Clause> have, Set<Clause> want, List<Action> steps, String catalogueChangeNumber,
             List<Map<String, String>> with) {
-        this(name, have, want, steps, catalogueVersion, with, List.of());
+        this(name, have, want, steps, catalogueChangeNumber, with, List.of());
     }
 
     public Plan {
@@ -76,12 +76,12 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
     /** The plan for {@code problem} with these steps, as the planner found them. */
     static Plan found(Problem problem, List<Planner.Found> found) {
         return new Plan(problem.name(), problem.have(), problem.want(), found.stream().map(Planner.Found::action).toList(),
-                problem.catalogueVersion(), found.stream().map(Planner.Found::with).toList()).fused(problem);
+                problem.catalogueChangeNumber(), found.stream().map(Planner.Found::with).toList()).fused(problem);
     }
 
     /** The plan for {@code problem} with these steps, each given the usual choice of datasets. */
     public static Plan of(Problem problem, List<Action> steps) {
-        return new Plan(problem.name(), problem.have(), problem.want(), steps, problem.catalogueVersion());
+        return new Plan(problem.name(), problem.have(), problem.want(), steps, problem.catalogueChangeNumber());
     }
 
     /**
@@ -89,8 +89,8 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
      * passes. The planner gives back plans fused.
      */
     public Plan fused(Problem problem) {
-        Plan plain = new Plan(name, have, want, steps, catalogueVersion, with);
-        return new Plan(name, have, want, steps, catalogueVersion, with, Bundle.find(plain, problem));
+        Plan plain = new Plan(name, have, want, steps, catalogueChangeNumber, with);
+        return new Plan(name, have, want, steps, catalogueChangeNumber, with, Bundle.find(plain, problem));
     }
 
     /** The bundle step {@code name} is a part of, if any. */
@@ -195,7 +195,7 @@ public record Plan(String name, Map<String, Clause> have, Set<Clause> want, List
             }
         }
         if (!bundles.isEmpty()) {
-            List<Bundle> possible = Bundle.find(new Plan(name, have, want, steps, catalogueVersion, with), problem);
+            List<Bundle> possible = Bundle.find(new Plan(name, have, want, steps, catalogueChangeNumber, with), problem);
             for (Bundle b : bundles) {
                 if (!possible.contains(b)) {
                     faults.add("the steps " + String.join(", ", b.parts()) + " can't share a pass: each must say it"

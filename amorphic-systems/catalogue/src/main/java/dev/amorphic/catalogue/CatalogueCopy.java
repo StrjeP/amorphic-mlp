@@ -6,17 +6,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The catalogue, or a part of it, as of one version (spec 05): its entries, its policy, and the same read as a typed
- * {@link Catalogue}. The version is the number of the log's last change (section 17). The catalogue holds its whole
+ * The catalogue, or a part of it, as of one change (spec 05): its entries, its policy, and the same read as a typed
+ * {@link Catalogue}. The change number is that of the log's last change (section 17). The catalogue holds its whole
  * content as a copy and answers lookups from it; the listing (section 11) is the capability and version entries, at
- * the whole catalogue's version.
+ * the whole catalogue's change number.
  *
  * @param entries          the entries, or null for a copy made in memory from a typed catalogue alone
  * @param acceptUndeclared the policy, or null if the log never set it
  * @param referrals        the catalogues this one links to (pass 5)
  * @param referred         copies of those catalogues, joined into this one by a reader ({@link #joined})
  */
-public record CatalogueCopy(Address address, String version, List<Entry> entries, Boolean acceptUndeclared,
+public record CatalogueCopy(Address address, String changeNumber, List<Entry> entries, Boolean acceptUndeclared,
         Catalogue catalogue, List<Address> referrals, List<CatalogueCopy> referred) implements Lookups {
 
     public CatalogueCopy {
@@ -25,30 +25,30 @@ public record CatalogueCopy(Address address, String version, List<Entry> entries
         referred = referred == null ? List.of() : List.copyOf(referred);
     }
 
-    public CatalogueCopy(Address address, String version, List<Entry> entries, Boolean acceptUndeclared,
+    public CatalogueCopy(Address address, String changeNumber, List<Entry> entries, Boolean acceptUndeclared,
             Catalogue catalogue) {
-        this(address, version, entries, acceptUndeclared, catalogue,
+        this(address, changeNumber, entries, acceptUndeclared, catalogue,
                 entries == null ? List.of() : Links.all(address, entries), null);
     }
 
     /** A copy of {@code entries}, read as a typed catalogue. */
-    public static CatalogueCopy of(Address address, String version, List<Entry> entries, Boolean acceptUndeclared) {
-        return new CatalogueCopy(address, version, entries, acceptUndeclared,
+    public static CatalogueCopy of(Address address, String changeNumber, List<Entry> entries, Boolean acceptUndeclared) {
+        return new CatalogueCopy(address, changeNumber, entries, acceptUndeclared,
                 Entries.catalogue(entries, acceptUndeclared, address.toString()));
     }
 
     @Override
     public Answer lookup(Lookup lookup) {
-        return Answer.of(address, version, catalogue, byAddress(), lookup);
+        return Answer.of(address, changeNumber, catalogue, byAddress(), lookup);
     }
 
-    /** The capability and version entries, at this copy's version. */
+    /** The capability and version entries, at this copy's change number. */
     @Override
     public CatalogueCopy listing() {
         List<Entry> kept = entries == null ? null : entries.stream()
-                .filter(e -> e.sort() == Aspects.Sort.CAPABILITY || e.sort() == Aspects.Sort.VERSION
-                        || e.sort() == Aspects.Sort.OUTCOME).toList();
-        return new CatalogueCopy(address, version, kept, acceptUndeclared, Catalogue.listingOf(catalogue), referrals,
+                .filter(e -> e.kind() == Aspects.Kind.CAPABILITY || e.kind() == Aspects.Kind.VERSION
+                        || e.kind() == Aspects.Kind.OUTCOME).toList();
+        return new CatalogueCopy(address, changeNumber, kept, acceptUndeclared, Catalogue.listingOf(catalogue), referrals,
                 referred);
     }
 
@@ -60,20 +60,20 @@ public record CatalogueCopy(Address address, String version, List<Entry> entries
         }
         List<CatalogueCopy> r = new java.util.ArrayList<>(referred);
         r.addAll(others);
-        return new CatalogueCopy(address, version, entries, acceptUndeclared, all, referrals, r);
+        return new CatalogueCopy(address, changeNumber, entries, acceptUndeclared, all, referrals, r);
     }
 
-    /** Each catalogue this copy came from, with its version: this one, then those joined in. */
+    /** Each catalogue this copy came from, with its change number: this one, then those joined in. */
     public Map<Address, String> sources() {
         Map<Address, String> out = new LinkedHashMap<>();
-        out.put(address, version);
+        out.put(address, changeNumber);
         referred.forEach(r -> out.putAll(r.sources()));
         return out;
     }
 
     @Override
     public Policy policy() {
-        return new Policy(address, version, catalogue.acceptsUndeclared());
+        return new Policy(address, changeNumber, catalogue.acceptsUndeclared());
     }
 
     private Map<Address, Entry> byAddress() {
@@ -85,12 +85,12 @@ public record CatalogueCopy(Address address, String version, List<Entry> entries
         return out;
     }
 
-    /** The version, shortened for people. A log position is already short. */
-    public String shortVersion() {
-        return shorten(version);
+    /** The change number, shortened for people. A log position is already short. */
+    public String shortChangeNumber() {
+        return shorten(changeNumber);
     }
 
-    public static String shorten(String version) {
-        return version == null || version.length() <= 15 ? version : version.substring(0, 15);
+    public static String shorten(String changeNumber) {
+        return changeNumber == null || changeNumber.length() <= 15 ? changeNumber : changeNumber.substring(0, 15);
     }
 }

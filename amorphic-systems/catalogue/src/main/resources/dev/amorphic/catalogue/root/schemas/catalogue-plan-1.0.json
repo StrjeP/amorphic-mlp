@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pkg:schema/catalogue-plan@1.0",
-  "title": "The plan a recipe was made from: its address, and the catalogue version it was planned against",
+  "title": "The plan a recipe was made from: its address, and the catalogue change it was planned against",
   "type": "object",
   "additionalProperties": false,
   "required": [

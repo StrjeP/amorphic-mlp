@@ -12,8 +12,8 @@ public interface Subscriber {
     String id();
 
     /**
-     * The catalogue at {@code catalogue} now has content at {@code version}; {@code changed} names the addresses whose
+     * The catalogue at {@code catalogue} is now at {@code changeNumber}; {@code changed} names the addresses whose
      * entries were added or altered, or is null when that isn't known (anything may have changed).
      */
-    void changed(Address catalogue, String version, Set<Address> changed);
+    void changed(Address catalogue, String changeNumber, Set<Address> changed);
 }

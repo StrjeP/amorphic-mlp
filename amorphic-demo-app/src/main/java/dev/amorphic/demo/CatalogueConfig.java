@@ -20,7 +20,7 @@ import org.springframework.context.annotation.Configuration;
  * The catalogue (spec 05). The app keeps one copy, which every reader in the app uses: the bindings, the composer's
  * recipes, the in-process inventory and governor. It starts in-process, over the app's own catalogue.yaml; the
  * address table's {@code catalogue} entry can move it to the catalogue service. Either way the copy is read on start
- * and again only on a change event, or when renewing the lease shows a new version.
+ * and again only on a change event, or when renewing the lease shows a new change number.
  *
  * <p>Two catalogues (spec 05, sections 28 to 34): the published one, {@code pkg:catalogue/published}, and a private
  * workshop, {@code pkg:catalogue/workshop}, where new versions are tried before they are published. The published

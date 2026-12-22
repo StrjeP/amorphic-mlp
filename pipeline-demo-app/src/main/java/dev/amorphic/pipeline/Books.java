@@ -184,7 +184,7 @@ public final class Books {
         }
         Recipe recipe = PlanRecipe.of(PlannedRecipes.next(Address.of("outcome", spec.name()), published.current().catalogue()),
                 input, description, problem, found.plan());
-        Map<String, JsonNode> aspects = PlannedRecipes.aspects(recipe, published.current().version());
+        Map<String, JsonNode> aspects = PlannedRecipes.aspects(recipe, published.current().changeNumber());
         aspects.remove("visibility"); // there is no recipe it would replace, so nothing to try it beside
         outcome.properties().forEach(p -> aspects.put(p.getKey(), p.getValue()));
         return add(published, recipe.address(), aspects, "Made by the planner from " + recipe.plan() + ".");

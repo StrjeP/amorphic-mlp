@@ -150,7 +150,7 @@ public final class ObservedInventory implements Inventory {
         CatalogueView.State copy = view.state();
         if (copy != null && copy.stale()) {
             notReady.add("the catalogue (" + copy.where() + ") can't be reached since " + copy.staleSince() + ": "
-                    + copy.error() + ". Carrying on with the answers held, at " + copy.shortVersion());
+                    + copy.error() + ". Carrying on with the answers held, at " + copy.shortChangeNumber());
         }
         if (copy != null && copy.problem() != null) {
             problems.add("the catalogue " + copy.problem());

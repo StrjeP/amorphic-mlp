@@ -10,7 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
-/** A subscriber that is a URL: a change event is posted there as {@code {address, version}}. */
+/** A subscriber that is a URL: a change event is posted there as {@code {address, changeNumber}}. */
 record HttpSubscriber(String id) implements Subscriber {
 
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2))
@@ -24,10 +24,10 @@ record HttpSubscriber(String id) implements Subscriber {
     }
 
     @Override
-    public void changed(Address catalogue, String version, java.util.Set<Address> changed) {
+    public void changed(Address catalogue, String changeNumber, java.util.Set<Address> changed) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(id)).timeout(Duration.ofSeconds(2))
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(CatalogueJson.event(catalogue, version, changed).toString())).build();
+                .POST(HttpRequest.BodyPublishers.ofString(CatalogueJson.event(catalogue, changeNumber, changed).toString())).build();
         try {
             HttpResponse<Void> r = HTTP.send(request, HttpResponse.BodyHandlers.discarding());
             if (r.statusCode() / 100 != 2) {

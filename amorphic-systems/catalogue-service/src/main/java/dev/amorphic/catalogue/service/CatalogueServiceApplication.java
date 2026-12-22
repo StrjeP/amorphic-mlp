@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Bean;
 
 /**
  * The catalogue as its own service (spec 05), for a {@code remote} binding of the address table's {@code catalogue}
- * entry. It serves its store whole, with its version, checks the store every second, and posts a change event to
+ * entry. It serves its store whole, with its change number, checks the store every second, and posts a change event to
  * every subscriber whose lease is current.
  */
 @SpringBootApplication

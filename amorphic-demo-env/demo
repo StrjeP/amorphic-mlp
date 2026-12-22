@@ -449,7 +449,7 @@ cmd_approve() {
       echo "Not changed: $(jq -r '.reason // .' "$RUN_DIR/approve.json")" >&2
       exit 1
     fi
-    jq -r '"Changed \(.catalogue), now at change \(.version): \(.proposal.change.describe)"' "$RUN_DIR/approve.json"
+    jq -r '"Changed \(.catalogue), now at change \(.changeNumber): \(.proposal.change.describe)"' "$RUN_DIR/approve.json"
     return
   fi
   jq -j .toTable <<< "$raw" > "$RUN_DIR/proposal.yaml"
@@ -538,7 +538,7 @@ cmd_decisions() {
              + "\n      why:       \(.why)"
              + (if .evidence then "\n      evidence:  \(.evidence | sub(", comparing .*"; ""))" else "" end)
         end
-      + (if .change == "catalogue" then "\n      result:    \(.catalogue) at change \(.catalogueVersion)"
+      + (if .change == "catalogue" then "\n      result:    \(.catalogue) at change \(.catalogueChangeNumber // .catalogueVersion)"
          elif .generation then "\n      result:    generation \(.generation)" + (if $stage != "" then ", step \($stage)" else "" end)
          elif $stage != "" then "\n      result:    step \($stage), once the app is redeployed"
          else "" end)' <<< "$d"
@@ -704,7 +704,7 @@ cmd_inventory() {
       ": \(.total) served, the shadow'"'"'s result differed in \(.mismatches)" +
       (if .cost and .cost.served and .cost.against then "; calls per run \(.cost.served.calls), the recipe against it \(.cost.against.calls)" else "" end)),
     ((.evidence.departures // [])[] | "  departed from plan \(.plan[0:30])…: step \(.step) served by \(.resolved), not the planned \(.planned), in \(.total) runs"),
-    (if .catalogueCache then "Catalogue cache: change \(.catalogueCache.version[0:15]), \(.catalogueCache.where)" +
+    (if .catalogueCache then "Catalogue cache: change \(.catalogueCache.changeNumber[0:15]), \(.catalogueCache.where)" +
       (if .catalogueCache.stale then ", STALE since \(.catalogueCache.staleSince)" else ", up to date" end) +
       ((.catalogueCache.also // {}) | to_entries | map("\n  also read \(.key) at change \(.value) (by referral)") | join("")) else empty end),
     (if (.notReadyBecause | length) > 0 then "", "Not ready because:", (.notReadyBecause[] | "  - \(.)") else empty end),

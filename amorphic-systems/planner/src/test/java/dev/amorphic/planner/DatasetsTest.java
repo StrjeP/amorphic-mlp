@@ -115,10 +115,10 @@ class DatasetsTest {
         ProblemYaml salad = ProblemYaml.load("salad.yaml");
         Plan usual = ((PlanResult.Found) Planner.plan(salad.problem())).plan();
         List<Map<String, String>> swapped = List.of(Map.of("food", "input.lettuce"), Map.of("food", "input.tomato"));
-        Plan unusual = new Plan(usual.name(), usual.have(), usual.want(), usual.steps(), usual.catalogueVersion(),
+        Plan unusual = new Plan(usual.name(), usual.have(), usual.want(), usual.steps(), usual.catalogueChangeNumber(),
                 swapped);
         if (usual.with().get(0).equals(swapped.get(0))) {
-            unusual = new Plan(usual.name(), usual.have(), usual.want(), usual.steps(), usual.catalogueVersion(),
+            unusual = new Plan(usual.name(), usual.have(), usual.want(), usual.steps(), usual.catalogueChangeNumber(),
                     List.of(Map.of("food", "input.tomato"), Map.of("food", "input.lettuce")));
         }
         assertThat(unusual.faults(salad.problem())).isEmpty();
@@ -130,7 +130,7 @@ class DatasetsTest {
     void aStepGivenDataThatDoesntHoldWhatItRequiresIsAFault() {
         ProblemYaml salad = ProblemYaml.load("salad.yaml");
         Plan usual = ((PlanResult.Found) Planner.plan(salad.problem())).plan();
-        Plan bad = new Plan(usual.name(), usual.have(), usual.want(), usual.steps(), usual.catalogueVersion(),
+        Plan bad = new Plan(usual.name(), usual.have(), usual.want(), usual.steps(), usual.catalogueChangeNumber(),
                 List.of(Map.of("food", "input.lettuce"), Map.of("food", "input.lettuce")));
 
         assertThat(bad.faults(salad.problem())).anyMatch(f -> f.contains("step 3") && f.contains("toss"));

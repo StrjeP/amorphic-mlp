@@ -1,5 +1,5 @@
 # The catalogue's root (spec 05, section 24): the definition every catalogue starts from, before its own log.
-# The schemas each aspect follows, then a definition for each sort of entry. A catalogue's log may add later
+# The schemas each aspect follows, then a definition for each kind of entry. A catalogue's log may add later
 # versions of these definitions (within major 1), and schemas for new aspects; it can't change these.
 changes:
   - entry: pkg:schema/catalogue-aspects@1.0

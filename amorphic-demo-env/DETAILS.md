@@ -515,7 +515,7 @@ The catalogue, inventory and governor have addresses in the address table, like 
 As services:
 
 - **The catalogue service** serves `catalogue.yaml` and tells the app when it changes (see [The catalogue](#the-catalogue)).
-- **The inventory service** observes exactly what the in-process one does. It reads the app's `/admin/address-table`, `/evidence` and `/catalogue` over HTTP and probes `/health`, so it sees the same catalogue version as the app. It stores nothing.
+- **The inventory service** observes exactly what the in-process one does. It reads the app's `/admin/address-table`, `/evidence` and `/catalogue` over HTTP and probes `/health`, so it sees the catalogue at the same change as the app. It stores nothing.
 - **The governor service** asks the app's `/inventory` (which the app routes to wherever the inventory is) and `/catalogue`, and sends approved tables to the app's `/admin/address-table`. Its pending proposals live in the service, so moving the governor drops them; they would be stale anyway, because moving it is a new table.
 - All three answer `/health`, so the inventory checks them like any remote address. A tooling service that is down holds readiness back, and the error says which hop failed.
 - Every call hands on its deadline, so a chain of remote calls finishes within the caller's time.
@@ -586,7 +586,7 @@ Routing and health:
 Everything asks the catalogue what exists: routing (which versions there are, where each may run, how it is reached), the composer (each outcome's recipe), the inventory and the governor. The catalogue is a part like the inventory and governor (spec 05): it has an address, `pkg:amorphic/catalogue@0.1?lang=java`, and an address-table entry, `local` (in-process in the app, the default) or `remote` (the catalogue service). `catalogue.yaml` is its store.
 
 - **A log of changes.** `catalogue.yaml` is a list of changes, in order. A change names an entry by its address and sets some of its **aspects**: where a version may run (`placement`), how it is reached (`access`), its `contract`, who may have it (`visibility`), whether it is withdrawn (`lifecycle`); a capability's `about`, an outcome's `recipe`, a schema's `content`. Changes are numbered from 1, and the catalogue's **version is the number of the last change**, so "version 28" means "as of change 28", and the file reads as the catalogue's history: `pricing-calc@1.0` is added near the top and withdrawn further down, with the reason.
-- **The definition is in the catalogue too.** Which aspects each sort of entry may have is itself an entry, a definition (`pkg:definition/version@1.0`), and each aspect's schema is a schema entry; every change is checked against them. They come built in, and a change can add a schema and a later definition naming a new aspect, so the catalogue can say something new about its entries without new code.
+- **The definition is in the catalogue too.** Which aspects each kind of entry may have is itself an entry, a definition (`pkg:definition/version@1.0`), and each aspect's schema is a schema entry; every change is checked against them. They come built in, and a change can add a schema and a later definition naming a new aspect, so the catalogue can say something new about its entries without new code.
 - **Readers ask, and keep the answers.** A reader asks the catalogue a lookup: an address at any rung, who is asking and what for ("the recipe for `pkg:outcome/quote`, to serve"). The catalogue answers with the entries that match and that the caller may see, and its choice. The app keeps each answer in its cache (`CatalogueCache`), so a quote doesn't wait on the catalogue once its recipe has been asked for. Every answer carries the catalogue's change number. A lookup can ask for only some aspects: routing asks only for a version's `access`. The inventory, the governor and the planner need everything, so they read the listing (every capability and its versions); the handshake reads the policy (`accept-undeclared`). The inventory and governor services read the listing from the app's `GET /catalogue`, so all three agree on the version.
 - **Changes are announced, naming what changed.** The catalogue checks its file every second. When changes are added, it sends a change event to its subscribers naming the addresses that changed, and the app marks only the answers those touch (a new version counts against the ranges that would now include it). They are asked again when next wanted. Every 5 seconds the app also renews its subscription, and the reply carries the current version, so a lost event or a restarted catalogue is put right within one renewal.
 - **Append only.** Add a change at the end; never edit or remove an earlier one. To stop using a version, add a change that withdraws it. An edit that alters or removes an earlier change, that changes a published contract or a schema's file in place, or that can't be read is refused: the catalogue keeps serving what it had, sends no event, and reports the problem until the file is put right. When the catalogue became a part, its old address (`catalogue@1.0?lang=yaml`) was withdrawn, not removed.
@@ -727,7 +727,7 @@ Evidence: 22 calls served in generation 1 (ready needs 100)
 
 ### Captured run: the workshop (2026-12-05)
 
-Captured before the planner's changes (30 to 32). At step 4 with `./demo tooling remote` (the published catalogue on its service, the workshop in-process in the app):
+Captured before the planner's changes (30 to 32). The catalogue's log said "version" then; today it says "change". At step 4 with `./demo tooling remote` (the published catalogue on its service, the workshop in-process in the app):
 
 ```text
 $ ./demo inventory
@@ -762,7 +762,7 @@ pkg:catalogue/workshop changed: 2 -> 3; 2 answer(s) to ask again
 
 ### Captured run (2026-12-05)
 
-Captured after the catalogue became a log of changes (spec 05, pass 3), before the workshop's link was added (so at change 28, not 29).
+Captured after the catalogue became a log of changes (spec 05, pass 3), before the workshop's link was added (so at change 28, not 29). The catalogue's log said "version" then; today it says "change".
 
 At step 4, with `./demo tooling remote` (all three tooling parts moved to their services):
 

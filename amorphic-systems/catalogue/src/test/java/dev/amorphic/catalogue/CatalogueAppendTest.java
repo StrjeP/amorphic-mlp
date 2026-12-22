@@ -89,7 +89,7 @@ class CatalogueAppendTest {
                     placement: { locations: [local] }
                 """);
         assertThat(workshop.check()).isTrue();
-        assertThat(workshop.current().version()).isEqualTo("4");
+        assertThat(workshop.current().changeNumber()).isEqualTo("4");
     }
 
     @Test
@@ -100,7 +100,7 @@ class CatalogueAppendTest {
         assertThat(refused).isInstanceOf(FileCatalogue.Refused.class);
         assertThat(((FileCatalogue.Refused) refused).reason()).contains("about doesn't follow");
         assertThat(Files.readString(store)).isEqualTo(before);
-        assertThat(workshop.current().version()).isEqualTo("2");
+        assertThat(workshop.current().changeNumber()).isEqualTo("2");
         assertThat(heard).isEmpty();
     }
 
@@ -108,7 +108,7 @@ class CatalogueAppendTest {
         Catalogue c = workshop.current().catalogue();
         return new Problem("loaf", Map.of("dough", Clause.parse("pkg:schema/dough@1.0")),
                 Set.of(Clause.parse("pkg:schema/dough@1.0 is proved")), c.actions(), Set.of(PROVE_1_0),
-                workshop.current().version());
+                workshop.current().changeNumber());
     }
 
     @Test
@@ -133,7 +133,7 @@ class CatalogueAppendTest {
         var again = PlannedRecipes.add(workshop, workshop.current().catalogue(), LOAF,
                 Address.parse("pkg:schema/loaf-request@1.0"), "A proved loaf.", problem, plan);
         assertThat(again).isEqualTo(new PlannedRecipes.AlreadyHeld(recipe));
-        assertThat(workshop.current().version()).isEqualTo("3");
+        assertThat(workshop.current().changeNumber()).isEqualTo("3");
     }
 
     @Test

@@ -55,14 +55,14 @@ class CatalogueChangesTest {
     @Test
     void theGovernorMayAppendAndNoOneElse() throws Exception {
         RemoteCatalogue remote = new RemoteCatalogue(NAME, "http://localhost:" + port);
-        String before = CatalogueJson.readListing(http.getForObject("/listing", String.class)).version();
+        String before = CatalogueJson.readListing(http.getForObject("/listing", String.class)).changeNumber();
         JsonNode about = new ObjectMapper().readTree("{\"description\": \"Published by a test.\"}");
 
         var added = remote.append("governor", Address.parse("pkg:amorphic/greeter"),
                 Map.of("about", new ObjectMapper().readTree("{\"kind\": \"capability\", \"description\": \"Greets.\"}")),
                 "Added by the governor.");
         assertThat(added).as(added.toString()).isInstanceOf(FileCatalogue.Added.class);
-        assertThat(((FileCatalogue.Added) added).version()).isEqualTo(String.valueOf(Integer.parseInt(before) + 1));
+        assertThat(((FileCatalogue.Added) added).changeNumber()).isEqualTo(String.valueOf(Integer.parseInt(before) + 1));
         assertThat(Files.readString(store)).contains("entry: pkg:amorphic/greeter").contains("Added by the governor.");
 
         var refused = remote.append("planner", Address.parse("pkg:outcome/quote@1.0"), Map.of("about", about), null);

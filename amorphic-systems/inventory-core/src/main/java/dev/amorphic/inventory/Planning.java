@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * Plans from the system as it is: the catalogue says which actions exist and what each promises (their contracts),
- * the inventory says which versions are running. The problem names the catalogue version it was made from.
+ * the inventory says which versions are running. The problem names the catalogue change number it was made from.
  */
 public final class Planning {
 
@@ -30,7 +30,7 @@ public final class Planning {
      */
     public static Problem problem(String name, CatalogueView catalogue, InventorySnapshot observed,
             Map<String, Clause> have, Set<Clause> want) {
-        return new Problem(name, have, want, catalogue.catalogue().actions(), observed.available(), version(catalogue));
+        return new Problem(name, have, want, catalogue.catalogue().actions(), observed.available(), changeNumber(catalogue));
     }
 
     /** Observes the system now, then plans over what is running. */
@@ -51,8 +51,8 @@ public final class Planning {
         };
     }
 
-    /** The copy's version, as the reader has it; "unknown" for a reader that only has the content. */
-    static String version(CatalogueView view) {
-        return view.state() != null && view.state().version() != null ? view.state().version() : "unknown";
+    /** The copy's change number, as the reader has it; "unknown" for a reader that only has the content. */
+    static String changeNumber(CatalogueView view) {
+        return view.state() != null && view.state().changeNumber() != null ? view.state().changeNumber() : "unknown";
     }
 }

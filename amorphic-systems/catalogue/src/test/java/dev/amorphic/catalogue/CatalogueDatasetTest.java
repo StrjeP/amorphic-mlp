@@ -33,7 +33,7 @@ class CatalogueDatasetTest {
                 """).entries().stream().filter(e -> e.address().equals(Address.parse("pkg:dataset/leftovers")))
                 .findFirst().orElseThrow();
 
-        assertThat(leftovers.sort()).isEqualTo(Aspects.Sort.DATASET);
+        assertThat(leftovers.kind()).isEqualTo(Aspects.Kind.DATASET);
         assertThat(leftovers.aspects().get("about").body().path("owner").asText()).isEqualTo("kitchen");
         assertThat(leftovers.aspects().get("retention").body().path("keep").asText()).isEqualTo("P2D");
     }

@@ -46,7 +46,7 @@ class CatalogueWriter implements CatalogueSink {
                     + workshop.address());
         }
         return switch (to.append(GOVERNOR, at, aspects, note)) {
-            case FileCatalogue.Added a -> new Accepted(a.version());
+            case FileCatalogue.Added a -> new Accepted(a.changeNumber());
             case FileCatalogue.Refused r -> new Refused(r.reason());
         };
     }

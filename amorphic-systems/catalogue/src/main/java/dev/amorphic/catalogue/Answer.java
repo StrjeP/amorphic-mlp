@@ -19,7 +19,7 @@ import java.util.stream.Stream;
  * The catalogue's answer to a {@link Lookup} (spec 05, sections 10 and 18).
  *
  * @param catalogue the catalogue that answered
- * @param version   its version when it answered
+ * @param changeNumber the number of its last change when it answered
  * @param entries   every entry the request matches that the asker may have for the use asked (withdrawn and planned
  *                  included), each with only the aspects asked for, read as a typed catalogue
  * @param wire      the same entries, with each version's capability entry; null for an answer worked out in memory
@@ -28,7 +28,7 @@ import java.util.stream.Stream;
  * @param referrals the catalogues this one links to that also hold what was asked, for this asker (pass 5)
  * @param referred  the answers of the catalogues followed, joined into this one by a reader ({@link #joined})
  */
-public record Answer(Address catalogue, String version, Lookup asked, Catalogue entries, List<Entry> wire,
+public record Answer(Address catalogue, String changeNumber, Lookup asked, Catalogue entries, List<Entry> wire,
         Address chosen, List<String> warnings, String noMatch, List<Address> referrals, List<Answer> referred) {
 
     public Answer {
@@ -38,9 +38,9 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
         referred = referred == null ? List.of() : List.copyOf(referred);
     }
 
-    public Answer(Address catalogue, String version, Lookup asked, Catalogue entries, List<Entry> wire,
+    public Answer(Address catalogue, String changeNumber, Lookup asked, Catalogue entries, List<Entry> wire,
             Address chosen, List<String> warnings, String noMatch) {
-        this(catalogue, version, asked, entries, wire, chosen, warnings, noMatch, null, null);
+        this(catalogue, changeNumber, asked, entries, wire, chosen, warnings, noMatch, null, null);
     }
 
     /**
@@ -48,7 +48,7 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
      * null, for a catalogue held only typed). What matches, what the asker may see and what is chosen are worked out on
      * whole entries; only what comes back is cut to the aspects asked for.
      */
-    public static Answer of(Address catalogue, String version, Catalogue whole, Map<Address, Entry> all,
+    public static Answer of(Address catalogue, String changeNumber, Catalogue whole, Map<Address, Entry> all,
             Lookup lookup) {
         Address request = lookup.address();
         List<Candidate> matched = new ArrayList<>();
@@ -65,7 +65,7 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
                 });
         if (all != null) {
             // Definitions are entries like any other (spec 05, section 24), though the typed view doesn't hold them.
-            all.values().stream().filter(e -> e.sort() == Aspects.Sort.DEFINITION)
+            all.values().stream().filter(e -> e.kind() == Aspects.Kind.DEFINITION)
                     .map(e -> (Candidate) e::address)
                     .filter(c -> request.matches(c.address()))
                     .forEach(c -> {
@@ -79,7 +79,7 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
         if (all != null) {
             Set<Address> parents = new HashSet<>();
             seen.forEach(a -> {
-                if (Aspects.Sort.of(a) == Aspects.Sort.VERSION) {
+                if (Aspects.Kind.of(a) == Aspects.Kind.VERSION) {
                     parents.add(Address.of(a.kind(), a.name()));
                 }
             });
@@ -108,7 +108,7 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
             }
         }
         List<Address> referrals = all == null ? List.of() : Links.referrals(catalogue, all.values(), lookup);
-        return new Answer(catalogue, version, lookup, entries, wire, chosen, warnings, noMatch, referrals, null);
+        return new Answer(catalogue, changeNumber, lookup, entries, wire, chosen, warnings, noMatch, referrals, null);
     }
 
     /**
@@ -147,13 +147,13 @@ public record Answer(Address catalogue, String version, Lookup asked, Catalogue 
         warnings.addAll(missing);
         List<Answer> referred = new ArrayList<>(this.referred);
         referred.addAll(others);
-        return new Answer(catalogue, version, asked, all, wire, chosen, warnings, noMatch, referrals, referred);
+        return new Answer(catalogue, changeNumber, asked, all, wire, chosen, warnings, noMatch, referrals, referred);
     }
 
-    /** Each catalogue this answer came from, with its version: this one, then those followed. */
+    /** Each catalogue this answer came from, with its change number: this one, then those followed. */
     public Map<Address, String> sources() {
         Map<Address, String> out = new LinkedHashMap<>();
-        out.put(catalogue, version);
+        out.put(catalogue, changeNumber);
         referred.forEach(r -> out.putAll(r.sources()));
         return out;
     }

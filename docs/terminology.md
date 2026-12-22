@@ -1,6 +1,6 @@
 # Terminology
 
-**Status: decided, 11 December 2026.** Written as a draft before slice 0 of the agent demo, because drift was suspected, and gone through item by item the same day; each section says what was decided. This is the glossary the specs (`docs/specs/`) share. Still to do: the pricing demo's words (stage to step, champion to serving) in their own pull request, and the code renames left for a quiet moment (`version` on the catalogue's wire, `champion`, `Aspects.Sort`).
+**Status: decided, 11 December 2026.** Written as a draft before slice 0 of the agent demo, because drift was suspected, and gone through item by item the same day; each section says what was decided. This is the glossary the specs (`docs/specs/`) share. The last renames in the code were made on 22 December 2026: `Aspects.Sort` is `Aspects.Kind`, and `version` on the catalogue's wire is `changeNumber`. `champion` had already gone.
 
 Sources read: specs 01 to 05, `CLAUDE.md`, the three demo plans and the two articles.
 
@@ -92,7 +92,7 @@ A new model is then a new implementation and a new instance; a new prompt text f
 
 **The clash.** Mild. "The catalogue at version 38" beside "version 1.1" reads oddly but rarely confuses.
 
-**Decided, 11 December 2026.** **Version** is for addressed things only (capabilities, outcomes, apps, the eval set as `pkg:evals/<name>@3`). The catalogue's number is its **change number** ("the catalogue at change 38"), in the specs and docs now. The wire field (`version` on answers, copies and events) is renamed later, with the catalogue service, the app and the inventory together.
+**Decided, 11 December 2026.** **Version** is for addressed things only (capabilities, outcomes, apps, the eval set as `pkg:evals/<name>@3`). The catalogue's number is its **change number** ("the catalogue at change 38"), in the specs and docs now. The wire field (`version` on answers, copies and events) became `changeNumber` on 22 December 2026, in the catalogue service, the app and the inventory together.
 
 The suggestion as it stood: keep **version** for addressed things. The catalogue's number is its **change number** ("the catalogue at change 38"), which is what it is. The eval set is an addressed thing (`pkg:evals/<name>@3`), so it keeps version.
 
@@ -105,7 +105,7 @@ The suggestion as it stood: keep **version** for addressed things. The catalogue
 
 **The clash.** Two words for one idea, and **champion** and **serve** for the same role.
 
-**Decided, 11 December 2026.** **Use** (serve, canary, shadow) and **serving** in words; champion goes. Spec 03 notes it now. The pricing demo's prose and output change in the same pull request as stage to step, after this one; code identifiers (`champion` in `PricingRoutes`, the topology's fields, governor rules) wait for a quiet moment.
+**Decided, 11 December 2026.** **Use** (serve, canary, shadow) and **serving** in words; champion goes. Spec 03 notes it now. The pricing demo's prose and output change in the same pull request as stage to step, after this one; code identifiers (`champion` in `PricingRoutes`, the topology's fields, governor rules) followed soon after.
 
 The suggestion as it stood: **use** everywhere: serve, canary, shadow. "Champion" is in the code 481 times, so the rename is mechanical and can wait for a quiet slice; prose can switch now.
 
@@ -160,7 +160,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 11. Smaller ones
 
-**Decided, 11 December 2026, as suggested:** **kind** in words (`Aspects.Sort` renamed at a quiet moment); **withdraw** for the catalogue state and **retire** for taking an instance out of service, the pipeline demo's `retire-<v>` keeping its name since it does both; **pipeline** in prose only; **problem** as it is.
+**Decided, 11 December 2026, as suggested:** **kind** in words (and in the code since 22 December 2026, `Aspects.Kind`); **withdraw** for the catalogue state and **retire** for taking an instance out of service, the pipeline demo's `retire-<v>` keeping its name since it does both; **pipeline** in prose only; **problem** as it is.
 
 - **Sort and kind.** `pkg:<kind>/…` is spec 01's kind; the catalogue's sort is derived from it (`Aspects.Sort`). Two words for one thing. Suggest **kind**.
 - **Withdraw and retire.** Withdrawn is a lifecycle state; retired is what the pipeline demo calls the decision that sets it, and what the pricing demo calls removing a service. Suggest: **withdraw** for the catalogue state, **retire** for taking an instance out of service.

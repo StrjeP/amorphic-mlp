@@ -349,7 +349,7 @@ public final class RuleGovernor implements Governor {
         return switch (catalogueSink.append(c.catalogue(), c.entry(), c.aspects(), c.note())) {
             case CatalogueSink.Accepted a -> {
                 pending.remove(p.id());
-                yield new Changed(c.catalogue(), a.version(), p);
+                yield new Changed(c.catalogue(), a.changeNumber(), p);
             }
             case CatalogueSink.Refused r -> new Rejected(c.catalogue() + " refused the change: " + r.reason());
         };
@@ -410,7 +410,7 @@ public final class RuleGovernor implements Governor {
 
         /**
          * The newest catalogued version that isn't withdrawn or planned and can run as a service: the catalogue
-         * resolves the champion's capability at any version. Where it may run is the governor's own condition.
+         * resolves the serving version's capability at any version. Where it may run is the governor's own condition.
          */
         Optional<Catalogue.Version> newest() {
             if (serving == null) {

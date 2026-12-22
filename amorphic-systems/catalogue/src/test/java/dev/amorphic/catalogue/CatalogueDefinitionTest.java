@@ -90,7 +90,7 @@ class CatalogueDefinitionTest {
         assertThat(catalogue.schema(Address.parse("pkg:schema/catalogue-placement@1.*")).chosen().orElseThrow().text())
                 .contains("Where a version may run");
         // The root comes before the log: it has no change number, and the version counts only the log.
-        assertThat(catalogue.current().version()).isEqualTo("2");
+        assertThat(catalogue.current().changeNumber()).isEqualTo("2");
     }
 
     @Test
@@ -117,7 +117,7 @@ class CatalogueDefinitionTest {
 
         // Adding the aspect is a change to the catalogue, not to code: a schema, and a new version of the definition.
         assertThat(edit(BASE + OWNER + SET_OWNER)).isTrue();
-        assertThat(catalogue.current().version()).isEqualTo("5");
+        assertThat(catalogue.current().changeNumber()).isEqualTo("5");
         Answer a = catalogue.lookup(Lookup.tooling(GREETER_1_0, "owner"));
         assertThat(a.aspect(GREETER_1_0, "owner").orElseThrow().get("team").asText()).isEqualTo("front-door");
         assertThat(a.wire().get(1).aspects().get("owner").schema()).hasToString("pkg:schema/catalogue-owner@1.0");
@@ -162,6 +162,6 @@ class CatalogueDefinitionTest {
                     aspects:
                       about: { schema: pkg:schema/catalogue-capability-about@1.0 }
                 """)).isFalse();
-        assertThat(catalogue.health().problem()).contains("'gadget', which is not a sort of entry");
+        assertThat(catalogue.health().problem()).contains("'gadget', which is not a kind of entry");
     }
 }

@@ -471,7 +471,7 @@ public final class Deliveries {
         List<dev.amorphic.composer.Recipe> running = running();
         List<Staging> out = new ArrayList<>();
         for (Entry e : copy.entries()) {
-            if (e.sort() != Aspects.Sort.LOCATION || !e.address().name().startsWith("staging-")) {
+            if (e.kind() != Aspects.Kind.LOCATION || !e.address().name().startsWith("staging-")) {
                 continue;
             }
             String owner = e.aspects().get("about").body().path("owner").asText(null);

@@ -48,7 +48,7 @@ class CatalogueDeliversTest {
                 """);
 
         Entry table = copy.entries().stream().filter(e -> e.address().equals(TABLE)).findFirst().orElseThrow();
-        assertThat(table.sort()).isEqualTo(Aspects.Sort.LOCATION);
+        assertThat(table.kind()).isEqualTo(Aspects.Kind.LOCATION);
         Entry dinner = copy.entries().stream().filter(e -> e.address().equals(DINNER)).findFirst().orElseThrow();
         assertThat(dinner.aspects().get("delivers").body().path("location").asText()).isEqualTo(TABLE.toString());
         assertThat(dinner.aspects().get("expectation").body().path("deadline").path("give-up").asText())
