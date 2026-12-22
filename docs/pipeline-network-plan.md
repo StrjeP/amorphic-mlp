@@ -1,6 +1,6 @@
 # Data Pipeline Demo, Act 3: One Late File
 
-**Status: slices 0 to 2 built, 21 December 2026.** What the user has decided is marked. The rest are suggestions, including every name, date and number.
+**Status: slices 0 to 4 built, so finished, 22 December 2026.** What the user has decided is marked. The rest are suggestions, including every name, date and number.
 
 Act 1 reshaped one pipeline. Act 2 followed expectations that rest on people outside. This act is about **pipelines that rest on each other**: how trouble in one reaches the others early, and what each makes of it. *Decided by the user: show how the individual pipelines connect into a network, with "in danger" passed up to a dependent pipeline, told through one shop's late file.*
 
@@ -113,6 +113,10 @@ Slice 0 is worth having whatever becomes of the rest. Slices 0 to 2 are already 
   - **It shows where the danger stops.** On the Monday the same lateness reaches the popular books and stops short of the VAT, which has time for it.
   - **Only a drawing.** `scripts/network_picture.py` asks the app about each morning (`GET /network?day=`) and works out nothing about where anything stands, so no new record is kept.
   - **Nobody is chased for what we asked for late.** York's pictures showed the VAT late for one morning, 4 March, because the accountant should have said by the 3rd that it had totals we sent only on the 4th. A milestone may now say `at-least`, how long they are given to answer from being asked: two and a half days for the accountant, which is what it had already when we were on time.
+- **Slice 4, 22 December 2026.** The tour, the guide and the article.
+  - **`./pipeline-demo tour network`** tells it in five panels from a fresh run, in about four minutes: February runs quietly, without act 1, and Leeds' file is late. Nothing is proposed, so the reader only watches. Act 2's tour, guide and dates are unchanged.
+  - **`docs/network-guide.md`** walks it by hand, with every output captured by a script from a fresh clone, and ends with York, whose word comes too late.
+  - **`docs/articles/one-late-file.md`**, a first draft for the user to edit, with two pictures drawn by the demo itself (`docs/articles/images/network/make.py`).
 
 ## Not in it
 
