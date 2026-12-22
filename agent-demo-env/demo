@@ -207,7 +207,7 @@ cmd_refine() {
   say "The refiner proposes $(jq -r '.refinement.version' <<<"$out")"
   jq -r '.refinement | "What it found: \(.finding)\nWhat it changed: \(.note)\n"
     + "It was shown \(.shown | length) tickets that \(.after | capture("/(?<n>[^/?]+)(\\?|$)").n) got wrong: \(.shown | join(", "))."
-    + (if .heldBack == [] then "" else "\nIt wasn'\''t shown \(.heldBack | length) others of the same kind, which test whether its rule is general." end)' <<<"$out"
+    + (if .heldBack == [] then "" else "\nIt wasn'\''t shown \(.heldBack | length) others of the same kind, which test whether its rule is general." end)' <<<"$out" | fold -s -w 110
   echo "A model wrote the prompt before this demo was made. None is asked while it runs."
   echo
   echo "Next, whether customers would be better off: $DEMO_NAME candidates $(jq -r '.refinement.version | capture("/(?<n>[^/?]+)(\\?|$)").n' <<<"$out")"
@@ -220,7 +220,7 @@ cmd_candidates() {
   app_up || cmd_up
   out="$(ask "$APP_URL/candidates")"
   if [[ -n "${1:-}" ]]; then
-    out="$(jq --arg v "$1" '[.[] | select(if .together then $v == "together" else (.candidate | startswith("pkg:support/" + $v)) end)]' <<<"$out")"
+    out="$(jq --arg v "$1" '[.[] | select(if .together then $v == "together" or $v == (.together.versions | map(capture("/(?<n>[^/?@]+)@(?<v>[^?]+)") | "\(.n)-\(.v)") | join("-and-")) else (.candidate | startswith("pkg:support/" + $v)) end)]' <<<"$out")"
     [[ "$(jq 'length' <<<"$out")" -gt 0 ]] || die "the workshop has no version called $1; $DEMO_NAME candidates shows them all"
   fi
   n="$(jq 'length' <<<"$out")"
@@ -489,7 +489,8 @@ its customers are invented. The model's answers are real, and were recorded: no 
                         name, list its mistakes
   candidates [version]  compare each new version in the workshop with the published one: the customers lost and gained,
                         whether the governor holds it, and what it proposes next; with a version, such as
-                        policy@1.1 or together, only that one
+                        policy@1.1, only that one; together, those judged as one change, or
+                        policy-1.6-and-draft-1.2, only those two
   live                  answer the live tickets, with any version on trial answering beside the one that serves
   live <ticket>         the two answers to one live ticket, with what is needed to choose between them
   live <ticket> <word>  say which is right: new, old, both or neither

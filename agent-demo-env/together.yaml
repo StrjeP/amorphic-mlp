@@ -5,6 +5,6 @@ together:
   - versions: ["pkg:support/policy@1.2?model=gpt-oss-120b", "pkg:support/draft@1.2?model=gpt-oss-120b"]
     note: "Draft 1.2 was stopped alone on a ticket where the policy step had named no clause. Policy 1.2 names it, and draft 1.2 does what a clause says."
   - versions: ["pkg:support/policy@1.5?model=gpt-oss-120b", "pkg:support/draft@1.2?model=gpt-oss-120b"]
-    note: "The refiner wrote policy 1.5. Like policy 1.2 it names the clause that draft 1.2 needs, and like 1.2 it was stopped alone on the wording of a reply."
+    note: "The refiner wrote policy 1.5, which names the clause. Draft 1.2 does what a clause says."
   - versions: ["pkg:support/policy@1.6?model=gpt-oss-120b", "pkg:support/draft@1.2?model=gpt-oss-120b"]
     note: "The refiner went on from policy 1.5, which was held beside draft 1.2 for one sale item sent back in time."
