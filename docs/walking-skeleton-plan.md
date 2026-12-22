@@ -1,6 +1,6 @@
 # Walking Skeleton — Plan
 
-**Status: draft for discussion.** Decisions so far are under "Decided". Everything else is open until its "For discussion" item is settled. 16 November 2026.
+**Status: slices 0 to 5 and part 1 of slice 6 built** (see "Progress"). Started 16 November 2026. Decisions so far are under "Decided". Everything else is open until its "For discussion" item is settled.
 
 **Where its governor lives (22 December 2026).** The pricing governor (`:governor-core`) writes its decisions through the framework's shared governor, `:approval` ([the shared governor plan](shared-governor-plan.md), slice 1). Its proposals keep their own shape for now.
 
@@ -103,7 +103,7 @@ Slice 3 depends on this. A topology record must name exactly what ran, which is 
 | 3 Topology | Done, 24 November 2026. `:topology` built to spec 03; every call records the topology it ran on, addressed by a hash of its content; instances are declared in `instances.yaml`; services report themselves on `/meta`, and a table that routes to the wrong instance is refused |
 | 4 Composer | Done, 24 November 2026. `:composer` built to spec 04; `/quote` and the new account report (`/accounts/{account}/value`) ask for outcomes, and the composer runs each recipe from the catalogue with one route per step and one topology per plan; at stage 1 the shadow shows Java 2.0 valuing the sample account at 2216.23 instead of 2216.22 |
 | 5 Catalogue as a service | Done, 1 December 2026. `:catalogue` and `:catalogue-service` built to spec 05; the catalogue has its own address and a `local` or `remote` table entry like the inventory and governor, and `./demo tooling remote` moves all three; the app keeps one copy, refreshed by change events and a renewed lease, carries on with a stale copy when the catalogue can't be reached, and an edit that removes an address is refused |
-| 6 Settle and tidy | Part 1 built, 2 December 2026, on branch `slice-6-shapes`, to merge after Thursday's demo: the inventory shows who answers each placement and the evidence's instances, topologies and outcomes; the governor's holds and proposals say what it saw. Part 2 (the words) on Friday |
+| 6 Settle and tidy | Part 1 done, built 2 December 2026 and merged the day after: the inventory shows who answers each placement and the evidence's instances, topologies and outcomes; the governor's holds and proposals say what it saw. Part 2 (the words) was never recorded here as done; the guide and the tour have been brought in step with later work since |
 
 ## Slice 0 brief
 

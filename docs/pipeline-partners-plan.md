@@ -1,6 +1,6 @@
 # Data Pipeline Demo, Act 2: Work You Don't Run
 
-**Status: slices 0 to 7 built, 21 December 2026, so finished.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
+**Status: slices 0 to 8 built, 21 December 2026, so finished.** What the user has decided is marked; the rest are suggestions, including every name, date and number.
 
 The second act of *Reshaping the pipeline*. Act 1 (`docs/data-pipeline-demo-plan.md`) stays as it is, with its own tour. This act carries on with the same shops, the same app and the same report, and brings in people outside.
 
