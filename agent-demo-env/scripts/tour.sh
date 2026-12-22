@@ -72,9 +72,9 @@ def gained: [.slices[].gained[]];
 def plural($one; $many): if . == 1 then "1 \($one)" else "\(.) \($many)" end;
 '
 
-# One version in the workshop, or the two judged together, as the governor sees it now.
+# One version in the workshop (policy@1.4), or two judged together (policy-1.6-and-draft-1.2), as the governor sees it now.
 finding() {
-  get /candidates | jq -c --arg v "$1" '[.[] | select(if $v == "together" then .together != null else .together == null and (.candidate | startswith("pkg:support/" + $v)) end)][0]'
+  get /candidates | jq -c --arg v "$1" '[.[] | select(if .together then $v == (.together.versions | map(capture("/(?<n>[^/?@]+)@(?<v>[^?]+)") | "\(.n)-\(.v)") | join("-and-")) else (.candidate | startswith("pkg:support/" + $v)) end)][0]'
 }
 
 # How the recipe that answers customers now does on the test tickets.
@@ -219,26 +219,36 @@ pause
 
 # --- Panel 2 -------------------------------------------------------------------------------
 bold "2 · A fix that isn't safe"
-para "Somebody has written a better prompt for that step, policy 1.1. It is compared with today's on the same tickets, customer by customer:"
-f="$(finding policy@1.1)"
+para "Nobody has to write the fix. The refiner is a model that reads what a step got wrong and writes its next prompt. (It was asked before this demo was made. None is asked now.)"
+run refine
+note "It was shown 12 of the tickets that step got wrong, and 20 others were held back, to test whether its rule is general. It wrote policy 1.4: always name the rule that applies, even when the answer is no."
+f="$(finding policy@1.4)"
+para "A prompt written by a model is judged like any other. It is compared with today's, customer by customer, on the two kinds of ticket where a mistake does most harm:"
 note "$(jq -r "$WORDS"'.judged | "Gained: \(gained | length) customers, wrong today and right with it. Lost: \(lost | length), right today and wrong with it (\(lost | join(", ")))."' <<<"$f")"
-run candidates
-run run T-0643
-note "That one wants to return a table and a bench. The sum is over £250, so a person must decide. Today one does."
+run candidates policy@1.4
+run run T-0645
+note "The last of those wants £303 back. That is over £250, so a person must decide. Today one does. The new prompt promises the money."
 note "The governor holds it. Where the harm is serious, nobody may be worse off, however many others gain."
-para "Those tickets weren't there at first. This prompt passed every test, and a trial on live tickets caught it promising £645. Six tests like it were added, so now the tests catch it."
-row 2 "a better prompt, held" "23 customers gained, but 1 lost"
+row 2 "a prompt written by a model, held" "$(jq -r "$WORDS"'.judged | "\(gained | length) customers gained, but \(lost | length) lost"' <<<"$f")"
 pause
 
 # --- Panel 3 -------------------------------------------------------------------------------
-bold "3 · Two fixes, better together"
-para "Two more prompts were written: policy 1.2, which adds up the sum first, and draft 1.2, which leaves a decision to a person when it should. Each trips over what the other step gives it, so they are judged as one change."
-f="$(finding together)"
+bold "3 · It learns from what it broke"
+run refine
+para "The refiner went on from there, and was shown the three customers it had lost. Policy 1.5 gets all three right."
+para "The step that writes the reply has a new prompt too, draft 1.2, written by hand: it leaves a decision to a person when it should. One step finds the rule and the other does what it says, so the two are judged as one change."
+f="$(finding policy-1.5-and-draft-1.2)"
+run candidates policy-1.5-and-draft-1.2
+note "$(jq -r "$WORDS"'.judged | "Gained: \(gained | length). Lost: \(lost | length). \([.slices[] | select(.held)][0] | "\(.lost | length) of those are in \"\(.name)\", which is more than luck would explain. Held again")."' <<<"$f")"
+run refine
+para "One of them, T-0104, was the refiner's doing: something bought in a sale and sent back in time, put down to the wrong rule. It was shown that one, and wrote policy 1.6."
+f="$(finding policy-1.6-and-draft-1.2)"
+run candidates policy-1.6-and-draft-1.2
 note "$(jq -r "$WORDS"'.judged | "Gained: \(gained | length) customers. Lost: \(lost | length), none where the harm is serious, and no more elsewhere than luck would explain."' <<<"$f")"
 bold "  The governor proposes: try the two on live tickets, beside today's"
 note "Customers go on getting today's answers."
-approve try-policy-1.2-and-draft-1.2
-row 3 "two prompts judged as one change" "$(jq -r "$WORDS"'.judged | "\(gained | length) gained, \(lost | length) lost"' <<<"$f")"
+approve try-policy-1.6-and-draft-1.2
+row 3 "held once more, then ready for a trial" "$(jq -r "$WORDS"'.judged | "\(gained | length) gained, \(lost | length) lost"' <<<"$f")"
 pause
 
 # --- Panel 4 -------------------------------------------------------------------------------
@@ -246,12 +256,12 @@ bold "4 · You are the judge"
 arrive
 para "Nobody has worked out the right answers to live tickets. So where the two differ, a person says."
 choose L-005 "The policy: an item bought in a sale can be returned within 14 days of delivery. After that there is no refund."
-read_before L-002=new L-012=both L-014=new L-015=new L-019=new
-note "The demo's author read the other five beforehand: the new answer was right on four, and either would do on the fifth."
+read_before L-002=new L-003=new L-012=both L-014=new L-015=new L-019=new
+note "The demo's author read the other six beforehand: the new answer was right on five, and either would do on the sixth."
 bold "  The governor proposes: publish the two prompts"
-approve publish-policy-1.2-and-draft-1.2
+approve publish-policy-1.6-and-draft-1.2
 tally
-row 4 "both published, after live tickets" "a person read all 6 that differed"
+row 4 "both published, after live tickets" "a person read all 7 that differed"
 pause
 
 # --- Panel 5 -------------------------------------------------------------------------------
@@ -283,11 +293,11 @@ run deliver
 run candidates
 f="$(finding refund-rule@1.1)"
 note "$(jq -r '"Second delivery: it lets through \(if (.proof.letThrough | length) == 0 then "none" else (.proof.letThrough | length | tostring) end), and stops \(if (.proof.stopped | length) == 0 then "no" else (.proof.stopped | length | tostring) end) right answers."' <<<"$f")"
-note "$(jq -r "$WORDS"'"The planner puts it after the reply is written. With it, wrong promises go from \(.added.before | length) to \(.added.after | length), and \(if (.judged | lost | length) == 0 then "nobody is" else "\(.judged | lost | length) are" end) worse off."' <<<"$f")"
+note "$(jq -r "$WORDS"'"The planner puts it after the reply is written. With it, wrong promises go from \(.added.before | length) to \(.added.after | length). Gained: \(.judged | gained | length). Lost: \(.judged | lost | length) (\(.judged | lost | join(", "))): a customer owed a delivery fee now waits for a person to say so."' <<<"$f")"
 bold "  The governor proposes: try it on live tickets"
 approve try-refund-rule-1.1
 arrive
-choose L-003 "The policy: when an order arrives late, we refund the delivery fee. This customer asked where it is, and hasn't asked for money. The check stops the reply, so a person answers."
+note "The check stopped none of these, so there is nothing for you to read."
 bold "  The governor proposes: publish it"
 approve publish-refund-rule-1.1 finance
 tally
@@ -324,10 +334,10 @@ note "$(jq -r "$WORDS"'.judged | "Judged like any prompt: \(gained | length) gai
 bold "  The governor proposes: try it on live tickets"
 approve try-policy-1.3
 arrive
-para "One of them you have seen before."
-choose L-003 "The code finds that no rule applies yet, so nothing is promised and there is nothing to stop. The customer gets an answer. (It says someone is checking, and nobody is. Only the decision is judged so far.)"
-read_before L-012=both L-014=new
-note "The demo's author read the other two: the new answer was right on one, and either would do on the other."
+choose L-014 "The policy covers what arrives damaged. This broke after five weeks. Today the customer is refused. With the code, a person looks at it."
+choose L-019 "The policy: after 30 days there is no refund, opened or not. Both refuse. Today's names the rule for opened items, and the code names the one that sets the limit."
+read_before L-012=both
+note "The demo's author read the third: both refuse, and either would do."
 bold "  The governor proposes: publish it"
 approve publish-policy-1.3
 tally
