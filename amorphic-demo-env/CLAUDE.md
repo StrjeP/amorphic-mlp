@@ -1,0 +1,43 @@
+# The pricing demo
+
+"Moving the work". `./demo` here is `amorphic-demo-env/demo`, the same as `./pricing-demo` at the top. The app's code is described in `amorphic-demo-app/CLAUDE.md`. Paths are from the top of the repository unless they plainly are not.
+
+## Its documents
+
+- The demo's scope and its step table are in `docs/history/amorphic-mlp-plan.md`. Each of that plan's "repositories" is a top-level directory here.
+- The pricing demo's scope and its step table are in `docs/history/amorphic-mlp-plan.md`.
+- `amorphic-demo-env/README.md` is the pricing demo's short page, for a newcomer (under five minutes to read: keep it so), and `amorphic-demo-env/DETAILS.md` is the reference, with the walkthrough and real captured output: new detail goes there.
+- `docs/guide.md` is the step-by-step guide for newcomers, with output captured from a fresh clone; keep it in step with `./demo` when commands or output change.
+
+## The tour
+
+- `./demo tour` (`scripts/tour.sh`) tells the story in plain words from the reader's side: they have just taken charge of an app whose pricing runs in a separate Python service, and want one Java app (less to run, fewer calls, less time and CPU) with no customer getting a wrong price, shown by evidence, and no big-bang release (story 1, `docs/story.md`).
+- A steady stream of checked quotes runs throughout.
+- Act 1: step 1 by hand (Java 1.0's bug caught), then the governor proposes each move to step 3b (Python retired).
+- Act 2: the module comes inside the app the same way, 4a (redeploy, local shadow) to 4 (service retired).
+- Act 3 is story 2: the account report makes one call per holding; the planner plans `account-value` as positions, batch-convert, sum (3 calls), the governor shadows the recipe beside the published one (checked account reports join the quotes) and then publishes it.
+- Each proposal is approved with Enter (`--no-pause` approves all; `DEMO_APPROVER` defaults to `you`), and it ends with the recorded decisions.
+- Keep its wording in step with the story.
+
+## Steps
+
+- Steps are 0, 1, 1b, 2, 3, 3b, 4a, 4b, 4c and 4, with one `amorphic-demo-env/addresses/stage-<id>.yaml` each.
+- The step table in the plan is canonical. (The pricing story's stages became steps on 11 December 2026, `docs/terminology.md` §2, and champion became `serve`, §7: `./demo step <id>`, with `stage` kept as an alias; the files keep their `stage-*.yaml` names. Stage now means only visibility.)
+- Run them with `amorphic-demo-env/demo` (`APP_PORT` moves the app's host port off 8080).
+- `./demo` builds Java images from the core at the tag plus the service shell from HEAD (labelled, so they rebuild when either changes).
+
+## Where the tooling runs
+
+- Tooling bindings: the address table's `catalogue`/`inventory`/`governor` entries (`serve` only, `local` or `remote`; no entry means local) route the catalogue (`TableCatalogue`), the app's `/inventory` and `/governor/...` per call (`RoutedInventory`, `RoutedGovernor`; `AddressTable.checkTooling`).
+- Remote means `:catalogue-service`, `:inventory-service` (reads the app over `HttpSources`) or `:governor-service` (reads the app's `/inventory` and `/catalogue`, applies via `HttpTableSink`); each answers `/meta` as declared in `instances.yaml`.
+- Step files hold only pricing-calc; `./demo` keeps tooling entries in `.run/tooling.yaml` and appends them to every table.
+- Only a human moves tooling (`./demo tooling local|remote [catalogue|inventory|governor]`; no name moves all three).
+
+## Pictures of the shape
+
+- Topology pictures (`docs/history/topology-picture-plan.md`, slices 0 to 3 built; under each box, what would stop if it went away, quotes and reports alike, in plain Python: NetworkX is kept for a larger demo that queries the current state): `./demo picture` (`amorphic-demo-env/scripts/picture.py`, plain Python, tests in `scripts/test_picture.py`, run in CI) reads the pricing demo's `.run/records/topology.jsonl` and `decisions.jsonl` and writes `.run/picture.html`: the run cut into periods at each routing decision, each drawn with who answered (the instance's own `realises`, flagged when it isn't what was routed), the share each answered, what changed and who decided
+  - a request goes to the latest period of its own table generation.
+- Below that, the account report is cut at the catalogue decisions for `account-value`, each recipe drawn as its steps (the one answering, and one run beside, which is a request of its own caused by the report) with the calls a report took
+  - the only thing read from the recipes (`catalogue.yaml`, `workshop.yaml`, a line scan) is which step has `each`, matched by plan address.
+- `--keep`/`--from` hold a small copy (`amorphic-demo-env/pictures/tour-2026-12-20.json`, drawn before any run).
+- Names are read in one place (`boxes`), since instances are to become addresses everywhere (parked, the week of 21 December 2026).
