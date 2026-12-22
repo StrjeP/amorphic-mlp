@@ -26,13 +26,15 @@ These words come up often:
 | **Capability** | A job the system can do, such as converting a price, whoever does it |
 | **Outcome** | What somebody wants in the end, such as a quote or last night's report |
 | **Recipe** | The steps that give an outcome |
-| **Catalogue** | The list of everything that could be used: each capability, its versions and its recipes |
-| **Inventory** | What is running now |
+| **Catalogue** | What is known about: each capability, its versions and its recipes, including those that may no longer be used |
+| **Inventory** | What actually exists: each real, particular thing that is available, and those that once were |
 | **Shadow** | Running beside the version in use, to be compared. Nobody is given its answers |
 | **Canary** | Answering a small share of real requests, to see how it does |
 | **Evidence** | The record of those comparisons |
 | **Governor** | The part that reads the evidence and proposes the next change. A person approves it |
 | **Planner** | The part that works out a recipe from what each step needs and gives back |
+
+**Nothing is forgotten.** A version that turned out to be wrong, or a service that has been retired, stays on record. It is marked as not to be used, so that nobody picks it by mistake, and what happened in the past can still be explained.
 
 [Which document do I need?](docs/README.md) is the map of everything else.
 
