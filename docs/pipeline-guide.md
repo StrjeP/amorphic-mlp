@@ -1,39 +1,67 @@
 # The data pipeline demo: a step-by-step guide
 
-This guide takes you through the data pipeline demo on your own machine, one step at a time. You have just taken
-charge of a nightly data pipeline. Every night four teams turn the day's orders from six shops into the board's
-daily sales report, one after another: Intake lands the shops' files, Cleaning removes duplicate orders,
-Enrichment adds each customer's region, and Reporting sums sales by region. Each team checks the data it is handed
-before trusting it, and keeps its own staging copy so it can rerun its part alone. The report is right, and it
-costs eight passes over the night's orders and three staged copies.
+This guide takes you through the data pipeline demo on your own machine, one step at a time. If you haven't seen the
+demo yet, start with [its short page](../pipeline-demo-env/README.md), which takes under five minutes to read.
 
-You want it cheaper to run, with the board's report never wrong, shown by evidence night by night, and every change
-agreed by the teams whose work it touches. Over six simulated weeks you will see the system:
+You have just taken charge of a job that runs every night. Four teams, one after another, turn the day's orders from
+six shops into a sales report for the board. Intake collects the shops' files, Cleaning takes out orders that were
+sent twice, Enrichment adds each customer's region, and Reporting adds up the sales in each region. Each team checks
+what it is handed before trusting it, and three of them keep a copy, so they can do their part again. The report is
+right, but on the way the night's orders are read eight times and copied three times.
+
+You want it cheaper to run. The board's report must never be wrong, which has to be shown night by night, and every
+change must be agreed by the teams whose work it touches. Over six simulated weeks you will:
 
 1. run the pipeline as it is;
-2. read every team's contract and name the checks that add nothing;
-3. plan a shorter pipeline from those contracts, one that crosses team lines;
-4. prove it in shadow, night by night, beside the one the board relies on;
-5. publish it once every team has agreed, by moving the report's name to data already compared;
-6. keep the old pipeline as a fallback, per cycle;
-7. retire the fallback and the staging nothing uses any more;
+2. see which checks add nothing;
+3. see a shorter way, which the system works out for itself;
+4. run it beside the old one, night by night, and compare the two reports;
+5. let it make the board's report, once every team has agreed;
+6. keep the old pipeline for a while, just in case;
+7. switch the old one off, with the copies nothing uses any more;
 8. take in a fix that is meant to change the figures, and correct the past with it.
 
-Act 2, where what is expected of you rests on people outside, has [a guide of its own](partners-guide.md), and so has act 3, [one late file](network-guide.md).
+Two more stories about the same shops have guides of their own: [Work you don't run](partners-guide.md), about
+depending on people outside, and [One late file](network-guide.md).
 
 Allow about 30 minutes, or five for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is
-real, captured from a fresh clone on 2026-12-11. The sample data is committed and the same on every machine, so
-the figures, hashes and dataset ids you see will match; only the clock times of decisions (when you ran them)
-differ. Nights are simulated: each one runs as if at 02:00 the morning after, with the report due by 06:00.
+real, captured from a fresh clone on 2026-12-22. The sample data is the same on every machine, so the figures you see
+will match. Only the times that say when you ran something will differ. Nights are simulated: each one runs as if at
+02:00 the morning after, and the report is due by 06:00.
 
-For the why behind it, read [the plan](history/data-pipeline-demo-plan.md) ("Intention" and "Storyboard sketch"). For the
-full reference, see [the demo in detail](../pipeline-demo-env/DETAILS.md).
+For why it works this way, read [the article](articles/reshaping-the-pipeline.md). To look something up, see
+[the demo in detail](../pipeline-demo-env/DETAILS.md).
+
+## Words you will see in the output
+
+The commands print more than the tour does, and use some words of their own. You don't need to learn these now: come
+back when you meet one.
+
+| Word | What it means here |
+|---|---|
+| **pass** | One reading of the whole night's orders |
+| **staged** | Kept as a copy. A team's **staging** is the place it keeps its copies |
+| **dedupe**, **deduplicated** | Taking out orders that were sent twice; having none left |
+| **join** | Adding each customer's region to their orders |
+| **contract** | What a step says it needs and what it guarantees |
+| **catalogue** | The list of every step and version there is, with their contracts |
+| **recipe** | The list of steps that makes the report. `daily-sales-report@1.1` is the teams' recipe, and `@1.2` is the shorter one |
+| **bundle** | Several steps done together, in one pass |
+| **live**, **shadow** | The report the board reads; the one that is only compared |
+| **expectation** | What a report must be, and by when. **Met** or not; **breached** means it was not met in time |
+| **facts** | What the checks found out about the data, which travel with it to the report |
+| **hash** | A short fingerprint of a file. Two files with the same hash are the same |
+| **happy path**, **unhappy path** | What happens when an expectation is met, and when it isn't |
+| **fallback** | The old recipe, kept ready in case it is needed |
+| **cycle** | A kind of night: ordinary (`daily`), Sunday (`weekly`), month end or quarter end |
+| **governor** | The part of the system that reads the evidence and proposes each change. A person approves it |
+| `pkg:...` | An address: the full name of one thing, such as one version of a recipe or one night's report |
 
 ## Before you start
 
 You need:
 
-- **Java 21** on the PATH. The demo builds and runs one Spring Boot app; there is no Docker in this demo.
+- **Java 21** on the PATH. The demo builds and runs one app. It doesn't need Docker.
 - **git**, **curl**, **jq** and **python3** (the demo uses Python only to count days).
 - Free port **8200**. Set `APP_PORT` to use another.
 
@@ -59,37 +87,36 @@ time.
 ./demo tour
 ```
 
-The tour tells the eight panels in plain words, running everything in this guide and pausing at each proposal for
-you to approve it with Enter, on behalf of the teams it concerns (`--no-pause` approves them all). It starts from a
-fresh run, and the detail goes to `.run/tour.log`. Its first panel, and how it ends:
+The tour runs everything in this guide and tells it in plain words. It stops at each proposal, for you to approve it
+with Enter as the teams it concerns (`--no-pause` approves them all). It starts from a fresh run, and the full output
+goes to `.run/tour.log`. Its first panel, and how it ends:
 
 ```text
 1 · The pipeline as it is
   Starting the app (the first time, Gradle builds it) ... up
-  The night of 2026-12-04: the report covers 5 regions, delivered by the teams' pipeline in 9
-    steps.
-  It read the whole night's orders 8 times over and staged 3 copies of them along the way.
+  The night of 2026-12-04: the report is made, for 5 regions, in 9 steps.
+  On the way, the whole night's orders were read 8 times and copied 3 times.
   The board's report so far: 1 night delivered, 1 on time and passing its checks.
 
 ...
 
 What just happened
-      What served the board                        What the evidence said
-  1   the teams' pipeline, 8 passes, 3 copies      the report is right, and costly
+      What made the board's report                 What the evidence said
+  1   the teams' pipeline: 8 readings, 3 copies    the report is right, and costly
   2   4 of the 9 steps add nothing                 found from the contracts, not by a person
-  3   planned: 2 passes, 1 copy                    the same report, by the contracts
-  4   teams' pipeline live; the bundle in shadow   7 nights, the same report
-  5   the bundle serves, 2 passes, 1 copy          approved by 4 teams, then one more night
-  6   the bundle serves; the old one held          per cycle: nights, Sundays, month and quarter ends
-  7   the bundle alone; 2 stagings retired         every cycle proved
-  8   the fix serves; history corrected            differs only as declared, one row signed off
+  3   planned: 2 readings, 1 copy                  the same report, by the contracts
+  4   the old one; the new one compared            7 nights, the same report
+  5   the new one: 2 readings, 1 copy              approved by 4 teams, then one more night
+  6   the new one; the old one kept                nights and Sundays have gone well without it
+  7   the new one alone; 2 copies fewer            month and quarter ends went well too
+  8   the fixed one; the past corrected            only refunds differ; a person checked one row
 ```
 
 Run `./demo down` before following the rest of this guide, so you start fresh.
 
 ## 1. The pipeline as it is
 
-Run one night, 2026-12-04, by the pipeline the teams run today:
+Run one night, 2026-12-04, with the pipeline the teams use today:
 
 ```bash
 ./demo run 2026-12-04
@@ -141,16 +168,17 @@ Side by side: intake and enrichment-customers, since neither takes from the othe
 Delivered to live as pkg:dataset/daily-sales-report?id=2026-12-04.1.
 ```
 
-Read it from the teams' side. Every step is listed with the team that owns it, how many times it read the whole
-night's orders (passes) and whether it staged a copy. Intake and Enrichment's customer list don't depend on each
-other, so they ran side by side. The report has five regions, and it carries every quality fact measured on the way
-to it: three teams checked the orders were complete, and three checked for duplicates. That is eight passes and
-three copies for one report.
+The first table has a line for each step: the team that owns it, how many times it read the whole night's orders
+(`passes`), and whether it kept a copy (`copies`). The report itself is next, with five regions.
+
+The last table shows what each check found out, and all of it travels with the report. Look at how often the same thing
+is checked: three teams made sure that nothing was missing (`complete`), and three that no order was there twice
+(`deduplicated`). That is eight readings and three copies for one report.
 
 ## 2. Which checks add nothing
 
-Every step has a contract in the catalogue: what it needs and what it guarantees. Ask the system to read the
-pipeline against them:
+Every step has a contract, which says what it needs and what it guarantees. The system can go through the pipeline and
+see which steps guarantee something new:
 
 ```bash
 ./demo explain
@@ -184,13 +212,15 @@ passes the orders through and guarantees something about them; a transform makes
 4 of 9 steps add nothing: each checks what an earlier team already made true.
 ```
 
-Nobody had to know this. Each check that adds nothing is named with the team and step that first made its fact
-true. Every team was being careful with what it could see; the contracts let the system see the whole.
+Take the first of the four. Cleaning checks that nothing is missing from the orders (`complete`), but Intake has
+already made sure of that. The other three are the same, and each names the team and the step that got there first.
+Nobody had to ask the four teams. Each was being careful with what it could see, and the contracts let the system see
+the whole.
 
-## 3. A plan nobody wrote
+## 3. A shorter way
 
-Ask the planner for the cheapest way to the same report, from the same contracts and the costs in the catalogue
-(passes first, then copies):
+The planner is the part of the system that works out a way to reach a goal. Ask it for the cheapest way to the same
+report: as few passes as it can, and then as few copies:
 
 ```bash
 ./demo plan
@@ -238,14 +268,14 @@ A check only finds what's true of the data; the plan leaves them out, since each
 step already makes so, and none can stand in for a step that makes it so without evidence that it passes.
 ```
 
-Two passes and one copy instead of eight and three. The plan leaves the redundant checks out, and it fuses
-Cleaning's duplicate removal, Enrichment's join and Reporting's sum into one bundled step: each works a row at a
-time, so the orders are read once and nothing is staged between them. The bundle crosses three teams' lines; no team
-could have drawn it alone.
+Two passes and one copy, instead of eight and three. The plan leaves out the checks that add nothing. It also joins
+three steps into one, the bundle: taking out repeats, adding regions and adding up each deal with one order at a time,
+so each order can be read once and go straight through all three. The bundle crosses the lines between three teams, so
+no team could have drawn it alone.
 
-## 4. Proved in shadow
+## 4. Side by side
 
-A plan is only a plan until it has run. Put it on trial in shadow:
+A plan is only a plan until it has run. Put it on trial, where it runs every night but is only compared:
 
 ```bash
 ./demo shadow
@@ -262,9 +292,8 @@ report matching live's 7 nights in a row. Met, it counts towards promotion; brea
 it stops counting (hold).
 ```
 
-Now run the nights up to 2026-12-12. Each night both pipelines run on the same orders; the board's report comes
-from the teams' pipeline (live), and the planner's goes to the same name in a shadow environment, which nothing
-reads:
+Now run the nights up to 2026-12-12. Each night both pipelines run on the same orders. The board gets the report from
+the teams' pipeline, `live`. The planner's report is kept in `shadow`, and nobody relies on it:
 
 ```bash
 ./demo nights 2026-12-05 2026-12-12
@@ -289,16 +318,16 @@ Night 2026-12-12: live 2026-12-12.1 by daily-sales-report@1.1, shadow 2026-12-12
   the same report.
 ```
 
-On 2026-12-11 a till left the amount off a few orders. Intake's field check stopped the run, so nothing was
-delivered that night: a missing report, not a wrong one. Every other night the two reports were the same. See how
-each side fared against its expectation:
+On 2026-12-11 a till left the amount off a few orders. (This was planted.) Intake's check stopped both pipelines, so
+there was no report that night, which is better than a wrong one. Every other night the two reports were the same. Now
+see whether each report met its expectation:
 
 ```bash
 ./demo deliveries
 ```
 
 ```text
-Deliveries to pkg:location/sales-report, as they stand at 2026-12-13 02:00
+Deliveries to pkg:location/sales-report, as they stand at 2026-12-22 18:38
 
   night       live          landed  verdict  shadow        landed  verdict  report    facts match
   2026-12-04  2026-12-04.1  02:00   met      -             -       -        -         -
@@ -316,11 +345,12 @@ The live name shows pkg:dataset/daily-sales-report?id=2026-12-12.1 (night 2026-1
 The shadow name shows pkg:dataset/daily-sales-report?id=2026-12-12.2 (night 2026-12-12).
 ```
 
-Same hash, same report, and the same quality facts, seven nights in a row.
+The two columns to look at are `verdict`, which says whether the report was right and on time, and `report`, which says
+whether the two were the same. Seven nights in a row, they were.
 
-## 5. Every team agrees, and the name moves
+## 5. Every team agrees
 
-The trial has met its expectation, so its happy path is to propose publishing it:
+That is enough for the governor to propose that the new pipeline takes over, which is called publishing it:
 
 ```bash
 ./demo propose
@@ -358,8 +388,9 @@ and moves the names, rebuilding nothing:
 Approve with: ./demo approve publish-1.2 (as each owner in turn), or --as <owner>
 ```
 
-The bundle replaces steps owned by all four teams, so the proposal waits for each of them. In the demo you stand in
-for each team; `./demo approve` asks each in turn (or name one with `--as`):
+A proposal says what it would do, the evidence for it, who must approve it, and exactly what it would change. This one
+replaces steps owned by all four teams, so it waits for all four. In the demo you play each of them. `./demo approve`
+approves as each in turn, or as one team with `--as`:
 
 ```bash
 ./demo approve publish-1.2
@@ -368,7 +399,7 @@ for each team; `./demo approve` asks each in turn (or name one with `--as`):
 ```text
 Approving publish-1.2
 
-2026-12-11 09:06:26 intake: approval publish-1.2. Approved as intake, the owner of intake. Still to approve:
+2026-12-22 18:38:31 intake: approval publish-1.2. Approved as intake, the owner of intake. Still to approve:
 cleaning, enrichment and reporting.
   Evidence: met its expectation 7 nights in a row, 2026-12-05 to 2026-12-12, of 7 needed; each night the same
 report as live's, by hash, and the quality facts matching; on 2026-12-12 it delivered
@@ -377,7 +408,7 @@ deduplicated held (1 fact).
 
 ...
 
-2026-12-11 09:06:26 reporting: approval publish-1.2. Approved as reporting, the owner of
+2026-12-22 18:38:31 reporting: approval publish-1.2. Approved as reporting, the owner of
 reporting-check-fields, reporting-check-duplicates and reporting-sum. Every owner has approved: it publishes
 after the next night's run, if that run meets its expectation (decision 26).
   Evidence: met its expectation 7 nights in a row, 2026-12-05 to 2026-12-12, of 7 needed; each night the same
@@ -386,9 +417,8 @@ pkg:dataset/daily-sales-report?id=2026-12-12.2, hash 6a5e3a726963, carrying comp
 deduplicated held (1 fact).
 ```
 
-Each approval is recorded with the evidence that team saw. With all four in, publishing still waits for one more
-night that meets the expectation. Make that night go wrong: the planner's run starts late, at 07:15, after the
-07:00 give-up time:
+Each approval is recorded with the evidence that team was shown. All four have approved, but one more night still has
+to go well. Make that night go wrong. The new pipeline starts at 07:15, and its report is given up on at 07:00:
 
 ```bash
 ./demo night 2026-12-13 --shadow-late
@@ -397,15 +427,14 @@ night that meets the expectation. Make that night go wrong: the planner's run st
 ```text
 Night 2026-12-13: live 2026-12-13.1 by daily-sales-report@1.1, shadow 2026-12-13.2 by daily-sales-report@1.2,
   its run started late, at 07:15: the same report.
-  2026-12-11 09:06:26 governor: wait-stopped publish-1.2. 2026-12-13's run didn't meet its expectation, so the
+  2026-12-22 18:38:31 governor: wait-stopped publish-1.2. 2026-12-13's run didn't meet its expectation, so the
   wait stops. The approvals stay, marked as given on earlier evidence: each owner approves again.
     Evidence: 2026-12-13: arrived at 07:15, after 07:00.
 ```
 
-At 07:00 there was still no report from it: a breach found by the absence of a report, not by an error. The
-wait stops, and the board's report, delivered on
-time by the teams' pipeline, is untouched. The teams approve again, on the evidence they now have, and the next
-night ends the wait:
+Nothing had failed. The report just wasn't there at 07:00, and it is noticed because it was expected. The board had its
+report on time all the same, from the teams' pipeline. The approvals were given before this happened, so the teams are
+asked again. Approve, and run the next night:
 
 ```bash
 ./demo approve publish-1.2
@@ -418,7 +447,7 @@ night ends the wait:
 ```text
 Night 2026-12-14: live 2026-12-14.1 by daily-sales-report@1.1, shadow 2026-12-14.2 by daily-sales-report@1.2:
   the same report.
-  2026-12-11 09:06:27 governor: publish daily-sales-report@1.2. Approved by all four owners, and 2026-12-14's
+  2026-12-22 18:38:32 governor: publish daily-sales-report@1.2. Approved by all four owners, and 2026-12-14's
   run met its expectation, ending the wait.
     Evidence: approved by intake, cleaning, enrichment and reporting on the evidence up to 2026-12-13; on
   2026-12-14, the night after the last approval, it delivered pkg:dataset/daily-sales-report?id=2026-12-14.2:
@@ -431,14 +460,18 @@ Night 2026-12-14: live 2026-12-14.1 by daily-sales-report@1.1, shadow 2026-12-14
     Rebuilt: nothing: the names show reports already made.
 ```
 
-Publishing moved the report's live name to the data the planner's pipeline had already built and the governor had
-already compared. Nothing was recomputed: what went live is exactly what was proved.
+The new pipeline now makes the board's report. Look at the last three lines. `live` is a name that points to a report,
+and now it points to the one the new pipeline had already made and the governor had already compared. Nothing was made
+again, so the board got exactly what was shown to be right.
 
-## 6. The old pipeline as a fallback
+## 6. The old pipeline, just in case
 
-The teams' pipeline doesn't stop: it now delivers to shadow, still compared night by night, and falling back would
-be the same move in reverse. It is held per cycle: until enough ordinary nights, Sundays, a month end and a quarter
-end have run clean without it (the counts are shortened for the demo). Run to the end of the year's last full week:
+The teams' pipeline doesn't stop yet. The two have changed places: now the old one runs in shadow and is compared, and
+going back to it would be the same small move the other way. That makes it the fallback.
+
+One good week isn't enough to let it go, because a Sunday, a month end or a quarter end can each be different. So it is
+kept until enough of each have gone well without it. (The numbers are small, to keep the demo short.) Run to the end of
+the year's last full week:
 
 ```bash
 ./demo nights 2026-12-15 2026-12-27
@@ -462,7 +495,7 @@ Night 2026-12-27: live 2026-12-27.1 by daily-sales-report@1.2, shadow 2026-12-27
   the same report.
 ```
 
-On nights no cycle still needs it, the fallback doesn't run at all. What the report's location holds now:
+On a night when the fallback isn't needed, it doesn't run at all. See where things stand:
 
 ```bash
 ./demo inventory
@@ -496,10 +529,12 @@ The teams' staging:
   staging-enrichment  enrichment  staged by 1.1's enrichment-join
 ```
 
+The middle table is the one to read. Ordinary nights and Sundays have gone well often enough, so the fallback has been
+let go for those. A month end and a quarter end haven't come yet, so it is still held for them.
 
-## 7. The fallback and the staging retired
+## 7. Switched off
 
-Run to the end of the month, which is also the end of the quarter:
+Run to the end of the month, which is also the end of the quarter, and see what the governor proposes:
 
 ```bash
 ./demo nights 2026-12-28 2026-12-31
@@ -547,7 +582,8 @@ When it is made, it changes the catalogue:
 Approve with: ./demo approve retire-1.1 (as each owner in turn), or --as <owner>
 ```
 
-Every cycle has been proved without the fallback, so retiring it goes to the teams that own it:
+Every kind of night has now gone well without the old pipeline, so it can be switched off, which is called retiring it.
+The four teams own it, so they decide:
 
 ```bash
 ./demo approve retire-1.1
@@ -558,7 +594,7 @@ Approving retire-1.1
 
 ...
 
-2026-12-11 09:06:30 governor: retire daily-sales-report@1.1. Its fallback period has ended: every cycle the
+2026-12-22 18:38:36 governor: retire daily-sales-report@1.1. Its fallback period has ended: every cycle the
 report has was proved without it, so it stops running beside 1.2. Its reports stay in the delivery log.
   Evidence: 1.2 has served since 2026-12-14; daily: let go on 2026-12-21, after 7 clean nights in a row;
 weekly: let go on 2026-12-27, after 2 clean week ends in a row; month-end: let go on 2026-12-31, after a
@@ -567,7 +603,7 @@ clean month end; quarter-end: let go on 2026-12-31, after a clean quarter end.
   Rebuilt: nothing.
 ```
 
-Two teams' staging locations are now written by nothing still running, so retiring each goes to its owner:
+Two teams' copies aren't used by anything that still runs. Each team is asked whether its own can go:
 
 ```bash
 ./demo approve retire-staging-cleaning
@@ -576,12 +612,12 @@ Two teams' staging locations are now written by nothing still running, so retiri
 ```text
 Approving retire-staging-cleaning
 
-2026-12-11 09:06:30 cleaning: approval retire-staging-cleaning. Approved as cleaning, the owner of
+2026-12-22 18:38:36 cleaning: approval retire-staging-cleaning. Approved as cleaning, the owner of
 staging-cleaning.
   Evidence: no recipe still running (1.2) stages there: what cleaning did there runs inside a pass now,
 staging nothing.
 
-2026-12-11 09:06:30 governor: retire staging-cleaning. Nothing still running writes or reads the staging
+2026-12-22 18:38:36 governor: retire staging-cleaning. Nothing still running writes or reads the staging
 copies cleaning made, so the location is retired.
   Evidence: no recipe still running (1.2) stages there: what cleaning did there runs inside a pass now,
 staging nothing.
@@ -593,10 +629,10 @@ staging nothing.
 ./demo approve retire-staging-enrichment
 ```
 
-Intake's staging stays: the planner's pipeline reads from it. The teams still own their logic; it runs inside the
-bundle, under their contracts.
+Intake's copy stays, because the new pipeline reads from it. The teams still own their work. It is done inside the
+bundle now, and must still keep to their contracts.
 
-## 8. A fix that is meant to differ
+## 8. A change that is meant to differ
 
 In January the tills start sending refunds in the same files as sales. Run a week:
 
@@ -611,9 +647,9 @@ Night 2027-01-05: live 2027-01-05.1 by daily-sales-report@1.2.
 Night 2027-01-10: live 2027-01-10.1 by daily-sales-report@1.2.
 ```
 
-Every check passes, since a refund looks like any other order. Then Reporting finds its sum counts a refund as a
-sale: every region's sales are too high. Its fix is meant to change the report, so "the same report" is the wrong
-test. Instead, the fix says where it differs:
+Every check passes, because a refund looks like any other order. Then Reporting finds that a refund is being counted as
+a sale, so every region's sales are too high. Its fix is meant to change the report, so "is it the same?" is the wrong
+question. Instead, the fix says what will differ, and why:
 
 ```bash
 ./demo fix
@@ -673,8 +709,9 @@ The live name shows pkg:dataset/daily-sales-report?id=2027-01-13.1 (night 2027-0
 The shadow name shows pkg:dataset/daily-sales-report?id=2027-01-13.2 (night 2027-01-13).
 ```
 
-On 2027-01-12 one shop's old till wrote `yes` for a refund. The fix counts it, as it should, but the rule
-`refund = true` doesn't account for it, so that night is held for a person:
+Two nights differ `as declared`, which means only where the fix said they would. The third is held. On 2027-01-12 one
+shop's old till wrote `yes` for a refund, where the others write `true`. (This was planted too.) The fix takes the
+refund off, as it should, but the rule `refund = true` doesn't cover it, so a person has to look:
 
 ```bash
 ./demo propose
@@ -701,8 +738,9 @@ When it is made, it changes the catalogue:
 Approve with: ./demo approve sign-off-1.3-2027-01-12 (as reporting)
 ```
 
-The 312.60 left over is twice the refunds the old till wrote as `yes`, all to customers in Scotland. Reporting, the
-owner of the report's location, signs it off:
+The rule explains 1433.92 of the difference in Scotland, and leaves 312.60. That is twice what the old till wrote as
+`yes`: once because it should never have been added, and once because it should be taken off. So the figure is right.
+Reporting owns the report, so Reporting says so, which is called signing it off:
 
 ```bash
 ./demo approve sign-off-1.3-2027-01-12
@@ -711,12 +749,12 @@ owner of the report's location, signs it off:
 ```text
 Approving sign-off-1.3-2027-01-12
 
-2026-12-11 09:06:32 reporting: approval sign-off-1.3-2027-01-12. Approved as reporting, the owner of
+2026-12-22 18:38:39 reporting: approval sign-off-1.3-2027-01-12. Approved as reporting, the owner of
 2027-01-12's rows.
   Evidence: 2027-01-12, Scotland: sales was 24951.82, 1.3 makes it 23205.30; refund = true accounts for
 -1433.92, leaving -312.60.
 
-2026-12-11 09:06:32 governor: sign-off daily-sales-report@1.3. Rows 1.3 says may differ, where its rule
+2026-12-22 18:38:39 governor: sign-off daily-sales-report@1.3. Rows 1.3 says may differ, where its rule
 doesn't account for the difference. The location's owner checks the figures; signed off, the rows are kept
 with the version, which is then validated by hand, and they join the regression cases.
   Evidence: 2027-01-12, Scotland: sales was 24951.82, 1.3 makes it 23205.30; refund = true accounts for
@@ -725,8 +763,7 @@ with the version, which is then validated by hand, and they join the regression 
   Rebuilt: nothing.
 ```
 
-The fix is now validated by hand, and publishing it goes to every team as before. Approve it, and run the night
-after:
+Now the fix can take over, and every team is asked, as before. Approve it, and run the night after:
 
 ```bash
 ./demo approve publish-1.3
@@ -739,7 +776,7 @@ after:
 ```text
 Night 2027-01-14: live 2027-01-14.1 by daily-sales-report@1.2, shadow 2027-01-14.2 by daily-sales-report@1.3;
   the report differs as declared: 5 rows expected (refund = true accounts for them).
-  2026-12-11 09:06:33 governor: publish daily-sales-report@1.3. Approved by all four owners, and 2027-01-14's
+  2026-12-22 18:38:39 governor: publish daily-sales-report@1.3. Approved by all four owners, and 2027-01-14's
   run met its expectation, ending the wait.
     Evidence: approved by intake, cleaning, enrichment and reporting on the evidence up to 2027-01-13; on
   2027-01-14, the night after the last approval, it delivered pkg:dataset/daily-sales-report?id=2027-01-14.2: a
@@ -753,8 +790,8 @@ Night 2027-01-14: live 2027-01-14.1 by daily-sales-report@1.2, shadow 2027-01-14
     Rebuilt: nothing: the names show reports already made.
 ```
 
-The first week of January went to the board with refunds counted as sales. Rebuild those nights once, with the
-fix, into shadow, each compared with what the board was given:
+The first week of January went to the board with refunds counted as sales. Make those nights' reports again with the
+fix. They go to shadow, and each is compared with the one the board was given:
 
 ```bash
 ./demo replay 2027-01-04 2027-01-10
@@ -778,8 +815,9 @@ Rebuilding 2027-01-04 to 2027-01-10 with the recipe serving, into shadow
     expected (refund = true accounts for them).
 ```
 
-Every night from the 4th to the 13th now has a report from the fix that differs from the board's only as the fix
-declares. The governor proposes correcting the history by moving each night's live name; Reporting approves:
+Every night from the 4th to the 13th now has a report made with the fix, which differs from the board's only where the
+fix said it would. The governor proposes correcting the past by pointing each night's `live` name to that report.
+Approve it, as Reporting:
 
 ```bash
 ./demo approve correct-2027-01-04-to-2027-01-13
@@ -800,8 +838,8 @@ declares. The governor proposes correcting the history by moving each night's li
   Rebuilt: nothing: the names show reports already made.
 ```
 
-Nothing was built a second time. Every row that differed on those nights is now a regression case: a later
-version must make the same figures from the same nights' orders.
+Every row that changed on those nights is now kept as a test, called a regression case. Any later version must get the
+same figures from the same nights' orders:
 
 ```bash
 ./demo regressions
@@ -856,8 +894,9 @@ The teams' staging:
   staging-enrichment  enrichment  retired
 ```
 
-The fix serves, the planner's pipeline is held as its fallback, and a name still shows the newest night: correcting
-an earlier night changes what that night holds, not what the board sees today.
+The fixed pipeline makes the board's report, and the one before it is now the fallback, kept until each kind of night
+has gone well without it. `live` still shows the newest night: correcting an earlier night changes that night's report,
+and not the one the board sees today.
 
 ## Every decision, on record
 
@@ -867,49 +906,48 @@ an earlier night changes what that night holds, not what the board sees today.
 
 ```text
 Decisions
-  2026-12-11 09:06  intake  approval publish-1.2, on 2026-12-12
-  2026-12-11 09:06  cleaning  approval publish-1.2, on 2026-12-12
-  2026-12-11 09:06  enrichment  approval publish-1.2, on 2026-12-12
-  2026-12-11 09:06  reporting  approval publish-1.2, on 2026-12-12
-  2026-12-11 09:06  governor  wait-stopped publish-1.2, on 2026-12-13
-  2026-12-11 09:06  intake  approval publish-1.2, on 2026-12-13
-  2026-12-11 09:06  cleaning  approval publish-1.2, on 2026-12-13
-  2026-12-11 09:06  enrichment  approval publish-1.2, on 2026-12-13
-  2026-12-11 09:06  reporting  approval publish-1.2, on 2026-12-13
-  2026-12-11 09:06  governor  publish daily-sales-report@1.2, on 2026-12-14: catalogue 58, 59; names moved, nothing rebuilt
-  2026-12-11 09:06  intake  approval retire-1.1, on 2026-12-31
-  2026-12-11 09:06  cleaning  approval retire-1.1, on 2026-12-31
-  2026-12-11 09:06  enrichment  approval retire-1.1, on 2026-12-31
-  2026-12-11 09:06  reporting  approval retire-1.1, on 2026-12-31
-  2026-12-11 09:06  governor  retire daily-sales-report@1.1, on 2026-12-31: catalogue 60
-  2026-12-11 09:06  cleaning  approval retire-staging-cleaning, on 2026-12-31
-  2026-12-11 09:06  governor  retire staging-cleaning, on 2026-12-31: catalogue 61
-  2026-12-11 09:06  enrichment  approval retire-staging-enrichment, on 2026-12-31
-  2026-12-11 09:06  governor  retire staging-enrichment, on 2026-12-31: catalogue 62
-  2026-12-11 09:06  reporting  approval sign-off-1.3-2027-01-12, on 2027-01-13
-  2026-12-11 09:06  governor  sign-off daily-sales-report@1.3, on 2027-01-13: catalogue 5
-  2026-12-11 09:06  intake  approval publish-1.3, on 2027-01-13
-  2026-12-11 09:06  cleaning  approval publish-1.3, on 2027-01-13
-  2026-12-11 09:06  enrichment  approval publish-1.3, on 2027-01-13
-  2026-12-11 09:06  reporting  approval publish-1.3, on 2027-01-13
-  2026-12-11 09:06  governor  publish daily-sales-report@1.3, on 2027-01-14: catalogue 64, 65; names moved, nothing rebuilt
-  2026-12-11 09:06  reporting  approval correct-2027-01-04-to-2027-01-13, on 2027-01-14
-  2026-12-11 09:06  governor  correct daily-sales-report@1.3, on 2027-01-14; names moved, nothing rebuilt
+  2026-12-22 18:38  intake  approval publish-1.2, on 2026-12-12
+  2026-12-22 18:38  cleaning  approval publish-1.2, on 2026-12-12
+  2026-12-22 18:38  enrichment  approval publish-1.2, on 2026-12-12
+  2026-12-22 18:38  reporting  approval publish-1.2, on 2026-12-12
+  2026-12-22 18:38  governor  wait-stopped publish-1.2, on 2026-12-13
+  2026-12-22 18:38  intake  approval publish-1.2, on 2026-12-13
+  2026-12-22 18:38  cleaning  approval publish-1.2, on 2026-12-13
+  2026-12-22 18:38  enrichment  approval publish-1.2, on 2026-12-13
+  2026-12-22 18:38  reporting  approval publish-1.2, on 2026-12-13
+  2026-12-22 18:38  governor  publish daily-sales-report@1.2, on 2026-12-14: catalogue 58, 59; names moved, nothing rebuilt
+  2026-12-22 18:38  intake  approval retire-1.1, on 2026-12-31
+  2026-12-22 18:38  cleaning  approval retire-1.1, on 2026-12-31
+  2026-12-22 18:38  enrichment  approval retire-1.1, on 2026-12-31
+  2026-12-22 18:38  reporting  approval retire-1.1, on 2026-12-31
+  2026-12-22 18:38  governor  retire daily-sales-report@1.1, on 2026-12-31: catalogue 60
+  2026-12-22 18:38  cleaning  approval retire-staging-cleaning, on 2026-12-31
+  2026-12-22 18:38  governor  retire staging-cleaning, on 2026-12-31: catalogue 61
+  2026-12-22 18:38  enrichment  approval retire-staging-enrichment, on 2026-12-31
+  2026-12-22 18:38  governor  retire staging-enrichment, on 2026-12-31: catalogue 62
+  2026-12-22 18:38  reporting  approval sign-off-1.3-2027-01-12, on 2027-01-13
+  2026-12-22 18:38  governor  sign-off daily-sales-report@1.3, on 2027-01-13: catalogue 5
+  2026-12-22 18:38  intake  approval publish-1.3, on 2027-01-13
+  2026-12-22 18:38  cleaning  approval publish-1.3, on 2027-01-13
+  2026-12-22 18:38  enrichment  approval publish-1.3, on 2027-01-13
+  2026-12-22 18:38  reporting  approval publish-1.3, on 2027-01-13
+  2026-12-22 18:38  governor  publish daily-sales-report@1.3, on 2027-01-14: catalogue 64, 65; names moved, nothing rebuilt
+  2026-12-22 18:38  reporting  approval correct-2027-01-04-to-2027-01-13, on 2027-01-14
+  2026-12-22 18:38  governor  correct daily-sales-report@1.3, on 2027-01-14; names moved, nothing rebuilt
 ```
 
-`./demo decisions` shows each one in full, with the evidence it rested on, the catalogue changes it made and the
-names it moved.
+`./demo decisions` shows each one in full, with the evidence it rested on and what it changed.
 
 ## Things to try
 
-- `./demo fallback "why"` falls back at once, with no proposal: the live name moves to the fallback's report and
-  the recipe that was serving goes back on trial.
-- `./demo withdraw-approval publish-1.2 --as cleaning "why"`, during a wait, withdraws one team's approval with its
-  cause and stops the wait.
-- `./demo night <night> --fault-in-pass` makes the fused pass lose its last order: the quality facts catch it, and
-  the governor proposes withdrawing the trial.
-- `./demo run-plan 2026-12-10` runs the planner's plan on its own; `./demo evidence` compares what runs did with
-  what the catalogue says they cost.
+- `./demo fallback "why"` goes back to the fallback at once, with no proposal to approve. The recipe that was making
+  the board's report goes back on trial.
+- `./demo withdraw-approval publish-1.2 --as cleaning "why"` lets one team change its mind, while everybody is waiting
+  for the one more night. Nothing is published until it approves again.
+- `./demo night <night> --fault-in-pass` makes the bundle lose its last order. The checks notice, and the governor
+  proposes ending the trial.
+- `./demo run-plan 2026-12-10` runs the planner's pipeline on its own, and `./demo evidence` compares what runs
+  really cost with what the catalogue says.
 
 ## When you're done
 
@@ -921,3 +959,8 @@ names it moved.
 Stopped, and the run's records removed.
 ```
 
+## Where next
+
+- **The same shops, later on:** [Work you don't run](partners-guide.md) and [One late file](network-guide.md).
+- **Why it works this way:** [the article](articles/reshaping-the-pipeline.md), and how it was built, in
+  [the plan](history/data-pipeline-demo-plan.md).
