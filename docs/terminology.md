@@ -169,7 +169,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 12. Finding a version to use
 
-**Decided, 23 December 2026,** with [spec 07](specs/07-the-concierge.md). Nothing here is built yet.
+**Decided, 23 December 2026,** with [spec 07](specs/07-the-concierge.md). Bindings and templates are built. The rest isn't yet.
 
 | Word | Meaning |
 |---|---|
@@ -178,7 +178,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 | **Constraint** | Something the answer must meet: a version, a range of versions, or a quality such as the language |
 | **Preference** | How to choose when several versions meet the constraints |
 | **Directions** | The Concierge's answer: which version, where it is, how to call it, and why |
-| **On trial** | Said of a version the address table has only as a shadow or a canary |
+| **On trial** | Said of a version the address table has only as a shadow or a canary, and that has never been the serving one |
 | **Binding** | The link between one version and the address where it is reached. It is **expected**, **confirmed**, **lost**, **failed** or **ended** |
 | **Template** | An expectation written once for a technology, and used each time something of that technology is deployed or lost |
 
