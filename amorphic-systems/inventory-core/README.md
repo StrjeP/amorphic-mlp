@@ -27,7 +27,7 @@ Somebody has put the old oven back
 
 ## Ready to judge?
 
-An inventory also says whether there is enough to go on. If something isn't answering, or too few calls have been made since the last change, it isn't **ready**, and it says why. The first demo's [governor](../governor-core) waits until it is ready before it proposes a move.
+An inventory also says whether there is enough to go on. If something isn't answering, or too few calls have been made since the last change, it isn't **ready**, and it says why. The first demo's [governor](../governor-core/README.md) waits until it is ready before it proposes a move.
 
 ## Where to look
 
