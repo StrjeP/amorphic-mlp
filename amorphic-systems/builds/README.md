@@ -27,10 +27,10 @@ If six programs need the same change, it is better to write the change once than
 written:     pkg:rewrite/calendar-upgrade@1.0 is written, and must be approved first
 proved:      pkg:rewrite/calendar-upgrade@1.0 is proved, and must be approved first
 approved:    used
-withdrawn:   pkg:rewrite/calendar-upgrade@1.0 is withdrawn (it missed the last day of the month), and must be approved first
+withdrawn:   pkg:rewrite/calendar-upgrade@1.0 is withdrawn (it missed the last day of the month), and can't be used again: write a new version
 ```
 
-It must be **proved** on examples, and then **approved** by a named person. If it turns out to be wrong it is **withdrawn**, with the reason, and every build it was used on is on record. A withdrawn rewrite never comes back: a new version has to be written, and earn its use from the start.
+It must be **proved** on examples, and then **approved** by a named person. If it turns out to be wrong it is **withdrawn**, with the reason, and every build it was used on is on record. The new version then has to earn its use from the start.
 
 This part keeps the rules and the record. Applying a rewrite to the code is the demo's job.
 

@@ -36,7 +36,8 @@ class RewritesTest {
 
         assertThat(rewrites.withdraw(address, "it reads dates the wrong way round").approval().by()).isEqualTo("Ann");
         assertThatThrownBy(() -> rewrites.use(address, "greeter", "def")).hasMessageContaining("withdrawn")
-                .hasMessageContaining("the wrong way round");
+                .hasMessageContaining("the wrong way round").hasMessageContaining("can't be used again")
+                .hasMessageNotContaining("first");
         assertThatThrownBy(() -> rewrites.write(rewrite)).hasMessageContaining("already been written");
     }
 
