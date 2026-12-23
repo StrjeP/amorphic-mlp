@@ -35,6 +35,7 @@ public final class Entries {
         Map<String, ObjectNode> caps = new LinkedHashMap<>();
         ArrayNode outcomes = F.arrayNode();
         ArrayNode schemas = F.arrayNode();
+        ArrayNode templates = F.arrayNode();
         for (Entry e : entries) {
             switch (e.kind()) {
                 case CAPABILITY -> {
@@ -53,6 +54,10 @@ public final class Entries {
                     nest(e, Aspects.FUSION, v);
                     nest(e, Aspects.VISIBILITY, v);
                     flatten(e, Aspects.LIFECYCLE, v);
+                    JsonNode template = body(e, Aspects.TEMPLATE);
+                    if (template != null) {
+                        v.set("template", template.path("name"));
+                    }
                     ((ArrayNode) capability(caps, Address.of(e.address().kind(), e.address().name())).get("versions"))
                             .add(v);
                 }
@@ -80,6 +85,20 @@ public final class Entries {
                 case DEFINITION, CATALOGUE, LOCATION, DATASET -> {
                     // Definitions and links are the catalogue's own; readers of the typed view don't need them.
                 }
+                case TEMPLATE -> {
+                    JsonNode starting = body(e, Aspects.STARTING);
+                    JsonNode comingBack = body(e, Aspects.COMING_BACK);
+                    if (starting != null && comingBack != null) {
+                        ObjectNode t = F.objectNode().put("address", e.address().toString());
+                        JsonNode about = body(e, Aspects.ABOUT);
+                        if (about != null) {
+                            copy(about, t, "description", "runs");
+                        }
+                        t.set("starting", starting.deepCopy());
+                        t.set("coming-back", comingBack.deepCopy());
+                        templates.add(t);
+                    }
+                }
                 case SCHEMA -> {
                     JsonNode content = body(e, Aspects.CONTENT);
                     if (content != null && content.hasNonNull("content")) {
@@ -99,6 +118,7 @@ public final class Entries {
         });
         tree.set("outcomes", outcomes);
         tree.set("schemas", schemas);
+        tree.set("templates", templates);
         return tree;
     }
 

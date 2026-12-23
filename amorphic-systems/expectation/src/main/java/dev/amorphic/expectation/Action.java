@@ -4,13 +4,18 @@ import java.util.Locale;
 
 /**
  * What an expectation's policies may do. The happy path delivers, or for a recipe on trial proposes promotion; the
- * unhappy path takes one or more of a fixed set of five, which the governor knows how to carry out.
+ * unhappy path takes one or more of a fixed set of six, which the governor knows how to carry out.
  */
 public enum Action {
     /** Count the cycle as delivered. */
     DELIVER(true),
     /** For a recipe on trial: the cycle counts towards proposing it be published. */
     PROMOTE(true),
+    /**
+     * Do the same thing again, where that may be all it needs, a limited number of times ({@link Expectation.Again}). It
+     * chooses nothing new, so nobody has to approve it.
+     */
+    TRY_AGAIN(false),
     /** Record the breach and tell the owners. */
     TELL_OWNERS(false),
     /** Stop: a recipe on trial stops counting towards promotion, or what is live stays as it is. */
@@ -46,6 +51,6 @@ public enum Action {
             }
         }
         throw new IllegalArgumentException("'" + word + "' isn't an action an expectation can take; the actions are"
-                + " deliver, promote, tell-owners, hold, withdraw, fall-back and hand-to-person");
+                + " deliver, promote, try-again, tell-owners, hold, withdraw, fall-back and hand-to-person");
     }
 }

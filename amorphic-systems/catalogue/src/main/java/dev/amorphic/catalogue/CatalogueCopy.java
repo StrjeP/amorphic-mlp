@@ -8,7 +8,7 @@ import java.util.Map;
 /**
  * The catalogue, or a part of it, as of one change (spec 05): its entries, its policy, and the same read as a typed
  * {@link Catalogue}. The change number is that of the log's last change (section 17). The catalogue holds its whole
- * content as a copy and answers lookups from it; the listing (section 11) is the capability and version entries, at
+ * content as a copy and answers lookups from it; the listing (section 11) is the capability, version, outcome and template entries, at
  * the whole catalogue's change number.
  *
  * @param entries          the entries, or null for a copy made in memory from a typed catalogue alone
@@ -42,12 +42,12 @@ public record CatalogueCopy(Address address, String changeNumber, List<Entry> en
         return Answer.of(address, changeNumber, catalogue, byAddress(), lookup);
     }
 
-    /** The capability and version entries, at this copy's change number. */
+    /** The capability, version, outcome and template entries, at this copy's change number. */
     @Override
     public CatalogueCopy listing() {
         List<Entry> kept = entries == null ? null : entries.stream()
                 .filter(e -> e.kind() == Aspects.Kind.CAPABILITY || e.kind() == Aspects.Kind.VERSION
-                        || e.kind() == Aspects.Kind.OUTCOME).toList();
+                        || e.kind() == Aspects.Kind.OUTCOME || e.kind() == Aspects.Kind.TEMPLATE).toList();
         return new CatalogueCopy(address, changeNumber, kept, acceptUndeclared, Catalogue.listingOf(catalogue), referrals,
                 referred);
     }

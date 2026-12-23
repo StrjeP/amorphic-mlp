@@ -104,25 +104,30 @@ A service in a container may need two minutes to start. A function started on de
 So each technology has a template in the catalogue. A version gets the one for where it runs, unless its entry names another. A template has two parts, because starting and coming back are different:
 
 ```yaml
-container-service:
+- entry: pkg:template/container-service
+  about: { description: A service in a container of its own, runs: remote }
   starting:
     quality: [healthy, right-version]
     deadline: { chase: PT1M, give-up: PT3M }
-    unhappy: [tell-owners, fall-back]
+    unhappy: [try-again, tell-owners, fall-back]
+    again: { times: 2 }
   coming-back:
     quality: [healthy, right-version]
     deadline: { chase: PT15S, give-up: PT1M }
     unhappy: [try-again, tell-owners]
+    again: { times: 2 }
 ```
 
-(The times are examples.)
+Two are built into every catalogue: this one, and `pkg:template/app-module` for a module loaded into the app, which has 15 seconds and is never tried again. A catalogue may change either, or add its own. At most one is for each way of running (`runs`).
 
 - **A deployment opens an expectation** from the `starting` part, and losing a confirmed version opens one from `coming-back`. The binding is confirmed when the expectation is met, and failed when it is not met.
 - **The terms are fixed when it opens.** Changing a template affects the next deployment, not one already under way.
+- **Trying again comes first, and has a limit.** While tries are left, that is all the template calls for, besides telling the owners. Once they have run out, the rest of the list is done, and a person has the problem.
+- **A try is the same version deployed again** where it failed or was lost, with nothing else deployed there since. The count starts again once it answers as itself. So a version that keeps starting and then stopping never reaches the limit, which is still to settle.
 - **The inventory watches, and doesn't repair.** It says what the template calls for. Whatever deploys things carries it out.
 - **Recovery can't choose who serves.** `try-again` puts back the version that should be there, so it needs no approval, but it has a limit. `fall-back` changes which version serves, so it is a proposal, and a person approves it.
 
-Most of this exists. Expectations already stay open, have two times, are kept as a record that only grows, and take their terms from the catalogue. Two things are new: the template, and the action `try-again` with its limit.
+Most of this exists. Expectations already stay open, have two times, are kept as a record that only grows, and take their terms from the catalogue. Two things were added: the template, and the action `try-again` with its limit.
 
 ## 6. The directions
 
@@ -166,8 +171,8 @@ Each answer is recorded: who asked, for what, and where they were sent. Before a
 | Constraints in an address | Built: `Address`, `Resolver` |
 | Who may have a version | Built: `Visibility`. In the pricing demo every version is open to everyone, so the address table is what shows that one is on trial |
 | Who really answers at an address | The inventory asks, and reports a wrong answer as a problem, but still counts the expected version as available. **To change:** only a confirmed binding counts |
-| A binding that follows a deployment | **Missing:** it is checked when a table is applied, and not again |
-| How long to wait, and what to do then | Mostly built: `OpenExpectations`. **Missing:** templates, and `try-again` |
+| A binding that follows a deployment | Its states and their record are built (`Bindings`). **Missing:** nothing uses them yet, so a binding is still checked only when a table is applied |
+| How long to wait, and what to do then | Built: the catalogue's templates, and `try-again` with its limit. **Missing:** something that carries them out |
 | Old versions that still run | The inventory looks only where the address table points, so a capability's version that has left the table isn't seen, even if it is running. **To change:** look wherever the catalogue says a version can be reached |
 | Choosing by more than the highest version | **Missing:** `Preference` has one value |
 | An app that honours the constraints | **Missing:** the pricing app routes by name alone |
@@ -201,4 +206,7 @@ The tour stays as it is.
 - **It starts as part of the app.** The other parts became services later, once they worked.
 - **A recovery may happen without a person only to put back the version that should be there,** a limited number of times. Anything that changes which version serves is proposed, and a person approves it.
 
-**Still to settle:** calls made from directions don't pass through the app, so they add nothing to the evidence the governor reads. That is acceptable while only a few callers use it, and has to be settled before most do.
+**Still to settle:**
+
+- **Evidence.** Calls made from directions don't pass through the app, so they add nothing to the evidence the governor reads. That is acceptable while only a few callers use it, and has to be settled before most do.
+- **A version that keeps starting and then stopping.** Its tries are counted afresh each time it answers, so it would never reach the limit. That matters once running services are started again without a person.

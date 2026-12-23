@@ -45,11 +45,17 @@ import java.util.stream.Stream;
  * aspects (spec 05, section 16), and every reader works with what they say through this.
  */
 public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outcomes, List<Schema> schemas,
-        @JsonProperty("accept-undeclared") Boolean acceptUndeclared) {
+        @JsonProperty("accept-undeclared") Boolean acceptUndeclared, List<Template> templates) {
 
     public Catalogue {
         outcomes = outcomes == null ? List.of() : List.copyOf(outcomes);
         schemas = schemas == null ? List.of() : List.copyOf(schemas);
+        templates = templates == null ? List.of() : List.copyOf(templates);
+    }
+
+    public Catalogue(Map<String, Capability> capabilities, List<Recipe> outcomes, List<Schema> schemas,
+            Boolean acceptUndeclared) {
+        this(capabilities, outcomes, schemas, acceptUndeclared, List.of());
     }
 
     public Catalogue(Map<String, Capability> capabilities, List<Schema> schemas, Boolean acceptUndeclared) {
@@ -72,6 +78,14 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         return Boolean.TRUE.equals(acceptUndeclared);
     }
 
+    /**
+     * How long things of one technology may take to start, and to come back once lost, and what to do if they don't
+     * (spec 07, section 5). {@code starting} and {@code comingBack} are expectations, as the entry has them. {@code runs}
+     * is the location (remote, local) whose versions get it unless they name another; null if they must name it.
+     */
+    public record Template(Address address, String description, String runs, JsonNode starting,
+            @JsonProperty("coming-back") JsonNode comingBack) {}
+
     /** {@code kind} is "capability" (routed business work) or "tooling" (catalogue, inventory, governor). */
     public record Capability(String kind, String description, List<Version> versions) {
         public boolean isTooling() {
@@ -86,9 +100,16 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
      * {@code visibility} says who may have it and for what ({@code stage}: private, shadow, canary or everyone, and
      * {@code callers}); a version that doesn't say is for everyone. {@code cost} and {@code fusion}, where a catalogue
      * adds those aspects, say what one step costs and how it can share a pass with others ({@link Fusion}).
+     * {@code template} names the template it uses, whichever way it runs; null for the one of where it runs.
      */
     public record Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
-            Access access, Contract contract, Visibility visibility, Cost cost, Fusion fusion) implements Candidate {
+            Access access, Contract contract, Visibility visibility, Cost cost, Fusion fusion,
+            Address template) implements Candidate {
+
+        public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
+                Access access, Contract contract, Visibility visibility, Cost cost, Fusion fusion) {
+            this(address, locations, service, withdrawn, planned, access, contract, visibility, cost, fusion, null);
+        }
 
         public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
                 Access access, Contract contract, Visibility visibility, Cost cost) {
@@ -287,6 +308,14 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                 throw new IllegalArgumentException("catalogue " + where + ": schema " + s.address() + " has no content");
             }
         }
+        Map<String, Address> forWhere = new LinkedHashMap<>();
+        for (Template t : c.templates()) {
+            Address other = t.runs() == null ? null : forWhere.put(t.runs(), t.address());
+            if (other != null) {
+                throw new IllegalArgumentException("catalogue " + where + ": " + other + " and " + t.address()
+                        + " are both for what runs " + t.runs() + "; only one can be, and a version may name the other");
+            }
+        }
         List<String> broken = Problem.contractFaults(c.actions());
         if (!broken.isEmpty()) {
             throw new IllegalArgumentException("catalogue " + where + ": versions break the contracts of earlier ones"
@@ -319,7 +348,8 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                     ca.description() != null ? ca.description() : cb.description(), versions));
         });
         return new Catalogue(caps, joinBy(a.outcomes(), b.outcomes(), Recipe::address),
-                joinBy(a.schemas(), b.schemas(), Schema::address), a.acceptUndeclared());
+                joinBy(a.schemas(), b.schemas(), Schema::address), a.acceptUndeclared(),
+                joinBy(a.templates(), b.templates(), Template::address));
     }
 
     private static <T> List<T> joinBy(List<T> a, List<T> b, java.util.function.Function<T, Address> key) {
@@ -330,10 +360,10 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         return out;
     }
 
-    /** The capabilities, tooling and outcomes of {@code whole}, without its schemas (spec 05, sections 11 and 43). */
+    /** The capabilities, tooling, outcomes and templates of {@code whole}, without its schemas (spec 05, sections 11 and 43). */
     public static Catalogue listingOf(Catalogue whole) {
         // Outcomes too, since pass 7: the governor proposes moving recipes as well as versions (section 43).
-        return new Catalogue(whole.capabilities(), whole.outcomes(), List.of(), whole.acceptUndeclared());
+        return new Catalogue(whole.capabilities(), whole.outcomes(), List.of(), whole.acceptUndeclared(), whole.templates());
     }
 
     /** Every catalogued version with a contract, as the planner sees it: the actions a plan can be made of. */
@@ -376,6 +406,22 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
 
     public Optional<Version> find(String capability, Address address) {
         return versions(capability).stream().filter(v -> v.address().equals(address)).findFirst();
+    }
+
+    /**
+     * The template for {@code version} where it runs as {@code runs} (remote, local): the one its entry names, or else
+     * the one for that. Fails, saying why, if there is none.
+     */
+    public Template template(Address version, String runs) {
+        Address named = capabilities.values().stream()
+                .flatMap(c -> c.versions() == null ? Stream.<Version>empty() : c.versions().stream())
+                .filter(v -> v.address().equals(version)).map(Version::template).filter(java.util.Objects::nonNull)
+                .findFirst().orElse(null);
+        return templates.stream().filter(t -> named != null ? t.address().equals(named) : runs.equals(t.runs()))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException(named != null
+                        ? version + " names " + named + ", which isn't a template in the catalogue"
+                        : "the catalogue has no template for what runs " + runs + ", so nothing says how long " + version
+                                + " may take"));
     }
 
     /**

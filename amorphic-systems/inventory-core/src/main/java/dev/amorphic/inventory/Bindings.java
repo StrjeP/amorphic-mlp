@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 /**
  * Follows each version at each place it is reached, through deployments and losses (spec 07, section 5).
@@ -30,6 +30,9 @@ import java.util.function.Function;
  *
  * <p>How long to wait is an {@link Expectation}, fixed on the line that opens it: a later change to the terms is for the
  * next deployment.
+ *
+ * <p>A version that is deployed again where it failed or was lost, with nothing else deployed there since, is being tried
+ * again. The tries are counted until it answers as itself, and once its expectation's limit is reached a person has it.
  */
 public final class Bindings {
 
@@ -85,10 +88,13 @@ public final class Bindings {
             String how, String by, String why, JsonNode terms) {}
 
     private final JsonLines<Event> log;
-    private final Function<Address, Terms> terms;
+    private final BiFunction<String, Address, Terms> terms;
 
-    /** @param terms the terms for a version, read when a deployment starts and when a version is lost */
-    public Bindings(Path file, Function<Address, Terms> terms) {
+    /**
+     * @param terms the terms for a version at a place, read when a deployment starts and when a version is lost; from the
+     *              catalogue, {@link Templates}
+     */
+    public Bindings(Path file, BiFunction<String, Address, Terms> terms) {
         this.log = new JsonLines<>(file, Event.class);
         this.terms = terms;
     }
@@ -97,7 +103,7 @@ public final class Bindings {
     public synchronized void started(String where, Address version, String by, Instant at) {
         pinned(version);
         log.add(new Event(SCHEMA, at, where, STARTED, version.toString(), null, null, by, null,
-                terms.apply(version).starting().json()));
+                terms.apply(where, version).starting().json()));
     }
 
     /**
@@ -132,7 +138,7 @@ public final class Bindings {
         }
         Address lost = place.confirmed();
         Event seen = new Event(SCHEMA, at, where, SILENT, lost == null ? null : lost.toString(), null, how, null, why,
-                lost == null ? null : terms.apply(lost).comingBack().json());
+                lost == null ? null : terms.apply(where, lost).comingBack().json());
         return news(seen) && add(seen);
     }
 
@@ -193,6 +199,8 @@ public final class Bindings {
         Instant from;
         /** Told that it is being stopped, and it hasn't gone yet. */
         boolean leaving;
+        /** How many times it has been tried again since it last answered. */
+        int tried;
 
         Held(Address version) {
             this.version = version;
@@ -232,7 +240,11 @@ public final class Bindings {
                     : versions.computeIfAbsent(Address.parse(e.version()), Held::new);
             switch (e.happened()) {
                 case STARTED -> {
-                    others(about, Binding.State.EXPECTED).forEach(v -> v.move(Binding.State.ENDED, e.at(),
+                    List<Held> given = others(about, Binding.State.EXPECTED);
+                    boolean again = given.isEmpty()
+                            && (about.state == Binding.State.EXPECTED || about.state == Binding.State.LOST);
+                    about.tried = again ? about.tried + 1 : 0;
+                    given.forEach(v -> v.move(Binding.State.ENDED, e.at(),
                             about.version + " was deployed there before it answered"));
                     about.move(Binding.State.EXPECTED, e.at(), "it is being deployed");
                     about.expect(Expectation.read(e.terms()), e.at());
@@ -246,6 +258,7 @@ public final class Bindings {
                             Binding.State.ENDED, e.at(), about.version + " answers there now"));
                     if (about.state != Binding.State.CONFIRMED) {
                         about.move(Binding.State.CONFIRMED, e.at(), "it answers as itself");
+                        about.tried = 0;
                     }
                     about.instance = e.instance();
                 }
@@ -296,10 +309,11 @@ public final class Bindings {
             }
             Instant giveUp = v.expects.deadline().giveUp(from, ZoneOffset.UTC);
             String within = words(Duration.between(from, giveUp));
+            String tried = v.tried == 0 ? "" : ", tried again " + (v.tried == 1 ? "once" : v.tried + " times");
             return new Binding(v.version, where, Binding.State.FAILED, giveUp, v.instance,
                     lost ? "it didn't come back within " + within + ": " + v.why
-                            : "it didn't answer as itself within " + within + " of being deployed",
-                    verdict.actions());
+                            : "it didn't answer as itself within " + within + " of being deployed" + tried,
+                    v.expects.unhappy(v.tried));
         }
     }
 

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-template@1.0",
+  "title": "The template a version uses, whichever way it runs, instead of the one for where it runs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^pkg:template/[a-z0-9][a-z0-9.-]*$"
+    }
+  }
+}

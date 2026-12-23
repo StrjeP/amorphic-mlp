@@ -16,7 +16,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -57,7 +57,7 @@ class BindingsTest {
     @BeforeEach
     void theOldOvenIsWorking() {
         file = dir.resolve("bindings.jsonl");
-        kitchen = new Bindings(file, version -> OVEN);
+        kitchen = new Bindings(file, (where, version) -> OVEN);
         kitchen.answered(WALL, OLD, "oven-1", "look", at(0));
     }
 
@@ -229,7 +229,7 @@ class BindingsTest {
     @Test
     void theRecordIsReadBackAndItsTermsStay() {
         kitchen.started(WALL, NEW, "Sam", at(10));
-        Function<Address, Bindings.Terms> hasty = v -> new Bindings.Terms(expects("PT1S", "PT2S", "hold"),
+        BiFunction<String, Address, Bindings.Terms> hasty = (where, v) -> new Bindings.Terms(expects("PT1S", "PT2S", "hold"),
                 expects("PT1S", "PT2S", "hold"));
         Bindings again = new Bindings(file, hasty);
         assertThat(again.all(at(100))).isEqualTo(kitchen.all(at(100)));

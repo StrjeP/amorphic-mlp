@@ -37,6 +37,16 @@ public final class Aspects {
      */
     public static final String FUSION = "fusion";
 
+    /** On a template: how long starting may take, and what to do then (spec 07, section 5). */
+    public static final String STARTING = "starting";
+    /** On a template: the same, for coming back once lost. */
+    public static final String COMING_BACK = "coming-back";
+    /**
+     * The template a version uses instead of the one for where it runs. Like {@link #COST}, the root's definitions don't
+     * name it: a catalogue that wants it adds a version definition.
+     */
+    public static final String TEMPLATE = "template";
+
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]*");
 
     /** What kind of entry an address is. */
@@ -56,7 +66,9 @@ public final class Aspects {
         /** {@code pkg:location/<name>}: where an outcome's result lands, with its environments. */
         LOCATION,
         /** {@code pkg:dataset/<name>}: a kind of data, with its owner and how long it is kept; its items carry an id. */
-        DATASET;
+        DATASET,
+        /** {@code pkg:template/<name>}: how long things of one technology may take to start and to come back. */
+        TEMPLATE;
 
         public String label() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -79,7 +91,8 @@ public final class Aspects {
                 throw new IllegalArgumentException(address + " names a running instance, which the inventory finds;"
                         + " a catalogue holds what it realises");
             }
-            if ("catalogue".equals(kind) || "location".equals(kind) || "dataset".equals(kind)) {
+            if ("catalogue".equals(kind) || "location".equals(kind) || "dataset".equals(kind)
+                    || "template".equals(kind)) {
                 if (address.version().isPresent() || address.range().isPresent() || !address.qualifiers().isEmpty()) {
                     throw new IllegalArgumentException("a " + kind + " entry is a name: pkg:" + kind + "/<name>; got "
                             + address);
@@ -87,7 +100,8 @@ public final class Aspects {
                 return switch (kind) {
                     case "catalogue" -> CATALOGUE;
                     case "location" -> LOCATION;
-                    default -> DATASET;
+                    case "dataset" -> DATASET;
+                    default -> TEMPLATE;
                 };
             }
             if ("outcome".equals(kind) || "schema".equals(kind) || "definition".equals(kind)) {
