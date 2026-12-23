@@ -1,6 +1,6 @@
 # The Inventory Follows Deployments: Plan
 
-**Status: agreed, 23 December 2026.** All five steps are built. This is the first part of [spec 07](specs/07-the-concierge.md), and it is useful without the rest.
+**Status: finished, 23 December 2026.** All five steps are built. This is the first part of [spec 07](../specs/07-the-concierge.md), and it is useful without the rest.
 
 ## Intention
 

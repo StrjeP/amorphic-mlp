@@ -29,7 +29,7 @@ There are about 196,000 words of documents here, and about 80,000 of them are pl
 | 5 | **The notes for AI assistants.** `CLAUDE.md` was over 11,000 words. Each part is now beside the code it describes, and [the main file](../CLAUDE.md) says where | Done, 22 December 2026 |
 | 6 | **The code.** The words in the code match [the glossary](terminology.md), what the commands print is in plain words, and each part of the framework has a short page, starting from [one that says how they fit together](../amorphic-systems/README.md) | Done, 23 December 2026 |
 
-The best test of step 4 is a real person: somebody new follows the first demo while you watch where they stop.
+The best test of step 4 is a real person: somebody new follows the first demo while you watch where they stop. [One page](newcomer-test.md) says how to do it.
 
 ## Waiting
 
@@ -49,11 +49,15 @@ These are ideas, not promises. Nothing depends on them.
 **The framework**
 
 - **An inventory that remembers.** The rule is that [the inventory never forgets](terminology.md): what was available stays on record, marked as not to be used. The catalogue does this today. In the first demo, so does the inventory, for each version that runs as a service. For the rest, the past has to be read from other records: what answered each request, what was decided and what was delivered.
-- **The Concierge:** a caller says what it needs, such as a Java version or an old one, and is told which running version to use. [Its spec](specs/07-the-concierge.md) is settled. The first part is useful alone, and is [finished](inventory-bindings-plan.md): the inventory follows each deployment, and says when a version isn't where it should be. The Concierge itself is [finished](concierge-plan.md) too: `./pricing-demo ask python 100` shows it. What is left are the two ideas in [its plan](concierge-plan.md#for-later): finding the nearest one, and an answer made of several parts.
 - **Lenses:** reading something written in an old format as if it were in the new one. The app's own entry in the catalogue waits for this.
 - **Routing by stage:** a version on trial is sent only the traffic its stage allows.
 - **The planner:** choosing between plans by how well their steps share one pass over the data, and reusing groups of steps.
 - **From the early plan:** how addresses are written, a gate that checks which cases were seen as well as how many, and decisions that would stand up to an audit. [The list](history/walking-skeleton-plan.md#what-became-of-the-open-items) says where each stands.
+
+**The Concierge.** A caller can already say what it needs, such as a Java version or an old one, and be told which running version to use: `./pricing-demo ask python 100` ([the spec](specs/07-the-concierge.md)). Two ideas come next, both to be talked through before anything is designed.
+
+- **The nearest one.** The catalogue would say where each thing is, in the same way as it says which language it is written in. A caller could then ask for a place, and the inventory could easily find the nearest one that is running. One thing to settle: the same version may run in several places, and today a version's qualifiers are part of its name.
+- **An answer made of several parts.** A real request would ask for more than a language: "a price, from a REST service written in Java". There may be no single thing that is all of that. The system could then propose a combination that is, such as a Java version with something in front of it that speaks REST. The planner already puts steps together to reach a result, so it is the likely place to start. When the Concierge says no, it already names the part of the request that each version failed on, which is what this would need.
 
 **The agent demo** ([questions](history/agent-pipeline-demo-plan.md#questions))
 
