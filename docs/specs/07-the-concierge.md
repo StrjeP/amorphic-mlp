@@ -172,7 +172,7 @@ Each answer is recorded: who asked, for what, and where they were sent. Before a
 | Who may have a version | Built: `Visibility`. In the pricing demo every version is open to everyone, so the address table is what shows that one is on trial |
 | Who really answers at an address | Built: only a version that has answered as itself counts, and the inventory isn't ready while another answers in its place |
 | A binding that follows a deployment | Built, for what runs as a service: the inventory looks every five seconds, keeps the record, and is told what is about to start or stop |
-| How long to wait, and what to do then | Built: the catalogue's templates, and `try-again` with its limit. **Missing:** something that carries them out |
+| How long to wait, and what to do then | Built: the catalogue's templates, and `try-again` with its limit, which the pricing demo's script carries out during a deployment. **Missing:** anything that does so for a running service that is lost |
 | Old versions that still run | Built: the inventory looks wherever the catalogue says a version can be reached |
 | Choosing by more than the highest version | **Missing:** `Preference` has one value |
 | An app that honours the constraints | **Missing:** the pricing app routes by name alone |
@@ -181,7 +181,7 @@ The changes to the inventory also affect the planner, which no longer plans with
 
 ## 10. The first build
 
-The first item has [a plan](../inventory-bindings-plan.md).
+The first item is built, and [its plan](../inventory-bindings-plan.md) says how. The other two aren't.
 
 1. **The inventory:** the binding's states, two templates (a service in a container, and a module in the app), and the two changes in section 9. This is useful without the rest.
 2. **`:concierge`,** a part of the framework: a request in, directions out, with the kitchen as its test and its page.

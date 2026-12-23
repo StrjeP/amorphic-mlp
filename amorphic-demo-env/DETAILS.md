@@ -305,6 +305,33 @@ From that record it says where each version that runs as a service stands:
 
 `./demo` tells the inventory before it starts a service or stops one (`POST /inventory/notices`). Otherwise, switching Python off at step 3b would look like a fault. If you stop a service yourself, nobody has told it, so the version is *lost*, and *failed* if it isn't back within a minute. What runs inside the app isn't listed, as there is nobody separate to ask.
 
+### When a service doesn't start
+
+`./demo` waits until the inventory says that the new version is *confirmed*, and only then changes the table. If it fails instead, `./demo` starts it again. How long to wait and how many times to try are in the catalogue, in the template for a service in a container (`pkg:template/container-service`): three minutes, and two more tries. So a service that never starts takes about nine minutes to give up on. When the tries run out, `./demo` stops, and the table stays as it was.
+
+In this run the template had been changed to 20 seconds, and Java 1.0 was killed each time it started, on the way to step 1:
+
+```text
+java-pricing hasn't answered as itself yet. Still waiting, for as long as its template allows.
+java-pricing: it didn't answer as itself within 20 seconds of being deployed. Starting it again, as its template allows.
+java-pricing hasn't answered as itself yet. Still waiting, for as long as its template allows.
+java-pricing: it didn't answer as itself within 20 seconds of being deployed, tried again once. Starting it again, as its template allows.
+java-pricing hasn't answered as itself yet. Still waiting, for as long as its template allows.
+demo: java-pricing: it didn't answer as itself within 20 seconds of being deployed, tried again 2 times. Its template allows no more tries, so this is for you to look at: ./demo logs java-pricing. Nothing has changed for callers.
+```
+
+Java 1.1 was then killed only the first time, on the way to step 1b. The second try worked, and `./demo inventory` says so:
+
+```text
+Where each version stands (a service counts as running only while it answers and says which version it is):
+  Java 1.0 at http://java-pricing:8080: ended since 2026-12-23 11:11:45, Java 1.1 was deployed there before it answered
+  Java 1.1 at http://java-pricing:8080: confirmed since 2026-12-23 11:12:08, it answers as itself, tried again once
+  Python 1.0 at http://py-pricing:8000: confirmed since 2026-12-23 11:10:43
+```
+
+- **Before the app is up there is no inventory to ask,** so the first services get 60 seconds, a limit of `./demo`'s own, and no second try.
+- **Only a deployment is tried again.** If a running service is lost later, starting it again is up to you.
+
 It compares what it finds with **`catalogue.yaml`**, the hand-edited log of every version and where it may run, and reports **ready** or **not ready**, with the reasons.
 
 The catalogue lists two kinds of entry. **Capabilities** do the business work and are routed by the address table: pricing-calc 1.0 in Python, and 1.0 (withdrawn) and 1.1 in Java. **Tooling** runs the system itself: the catalogue (this file), the inventory, and the governor. The address table can route the inventory and governor too (see [Where the tooling runs](#where-the-tooling-runs)), and then the inventory reports them like any routed address. With no entry they run in-process in the app, and the inventory says so. The catalogue is a file.

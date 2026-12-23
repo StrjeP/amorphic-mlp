@@ -49,7 +49,7 @@ These are ideas, not promises. Nothing depends on them.
 **The framework**
 
 - **An inventory that remembers.** The rule is that [the inventory never forgets](terminology.md): what was available stays on record, marked as not to be used. The catalogue does this today. In the first demo, so does the inventory, for each version that runs as a service. For the rest, the past has to be read from other records: what answered each request, what was decided and what was delivered.
-- **The Concierge:** a caller says what it needs, such as a Java version or an old one, and is told which running version to use. [Its spec](specs/07-the-concierge.md) is settled. The first part is useful alone, and is being built: the inventory follows each deployment, and says when a version isn't where it should be. [Its plan](inventory-bindings-plan.md) says how far that has come.
+- **The Concierge:** a caller says what it needs, such as a Java version or an old one, and is told which running version to use. [Its spec](specs/07-the-concierge.md) is settled. The first part is useful alone, and is [finished](inventory-bindings-plan.md): the inventory follows each deployment, and says when a version isn't where it should be. The Concierge itself isn't built.
 - **Lenses:** reading something written in an old format as if it were in the new one. The app's own entry in the catalogue waits for this.
 - **Routing by stage:** a version on trial is sent only the traffic its stage allows.
 - **The planner:** choosing between plans by how well their steps share one pass over the data, and reusing groups of steps.

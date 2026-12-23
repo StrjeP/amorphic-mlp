@@ -289,7 +289,7 @@ public final class Bindings {
                     about.tried = again ? about.tried + 1 : 0;
                     given.forEach(v -> v.move(Binding.State.ENDED, e.at(),
                             about.version + " was deployed there before it answered"));
-                    about.move(Binding.State.EXPECTED, e.at(), "it is being deployed");
+                    about.move(Binding.State.EXPECTED, e.at(), "it is being deployed" + again(about.tried));
                     about.expect(Expectation.read(e.terms()), e.at());
                 }
                 case ANSWERED -> {
@@ -300,7 +300,7 @@ public final class Bindings {
                     others(about, Binding.State.CONFIRMED, Binding.State.LOST).forEach(v -> v.move(
                             Binding.State.ENDED, e.at(), about.version + " answers there now"));
                     if (about.state != Binding.State.CONFIRMED) {
-                        about.move(Binding.State.CONFIRMED, e.at(), "it answers as itself");
+                        about.move(Binding.State.CONFIRMED, e.at(), "it answers as itself" + again(about.tried));
                         about.tried = 0;
                     }
                     about.instance = e.instance();
@@ -352,12 +352,16 @@ public final class Bindings {
             }
             Instant giveUp = v.expects.deadline().giveUp(from, ZoneOffset.UTC);
             String within = words(Duration.between(from, giveUp));
-            String tried = v.tried == 0 ? "" : ", tried again " + (v.tried == 1 ? "once" : v.tried + " times");
             return new Binding(v.version, where, Binding.State.FAILED, giveUp, v.instance,
                     lost ? "it didn't come back within " + within + ": " + v.why
-                            : "it didn't answer as itself within " + within + " of being deployed" + tried,
+                            : "it didn't answer as itself within " + within + " of being deployed" + again(v.tried),
                     v.expects.unhappy(v.tried));
         }
+    }
+
+    /** How often it was tried again, in words to put after what is said of it. */
+    private static String again(int tried) {
+        return tried == 0 ? "" : ", tried again " + (tried == 1 ? "once" : tried + " times");
     }
 
     /** A length of time in words: "3 minutes", "1 minute 30 seconds". */
