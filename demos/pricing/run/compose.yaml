@@ -1,0 +1,120 @@
+# One compose file for every stage. ./demo decides which services run,
+# which Java version is used and whether the app is built with fold-in.
+# The catalogue, inventory and governor services run only when the address table binds them remote
+# (./demo tooling remote); otherwise all three run in-process in the app.
+name: amorphic
+
+services:
+  app:
+    image: amorphic/demo-app:${APP_VARIANT:-remote}
+    build:
+      context: ../../..
+      dockerfile: demos/pricing/app/Dockerfile
+      args:
+        FOLD_IN: ${APP_FOLD_IN:-false}
+    ports: ["${APP_PORT:-8080}:8080"]
+    environment:
+      AMORPHIC_ADDRESSES: /config/addresses.yaml
+      # The published catalogue's store, for the in-process catalogue (checked every second, edits are
+      # announced). The governor writes to it when a human approves publishing a recipe (spec 05), so it is
+      # ./demo's copy of catalogue.yaml (with its schema files), kept until ./demo down. Edit that copy by hand.
+      AMORPHIC_CATALOGUE: /records/catalogue.yaml
+      # The workshop: a private catalogue the published one links to (spec 05). In-process, and written to
+      # (the planner adds its recipes, the governor widens them), so it is ./demo's copy of workshop.yaml too.
+      AMORPHIC_WORKSHOP: /records/workshop.yaml
+      # The governor's rules (read on every proposal), so hand edits apply straight away.
+      # Where the catalogue service posts change events when the catalogue runs remote (spec 05).
+      AMORPHIC_CATALOGUE_EVENTS: http://app:8080/admin/catalogue-changed
+      AMORPHIC_GOVERNOR_RULES: /env/governor-rules.yaml
+      # The declared instances (read whenever a table is applied) and the app's own identity in them:
+      # a build without pricing-calc-core and one with it folded in are different instances.
+      AMORPHIC_INSTANCES: /env/instances.yaml
+      AMORPHIC_ACCOUNTS: /env/accounts.yaml
+      # What the planner can be asked to plan for (./demo plan <name>), read on every request.
+      AMORPHIC_PROBLEMS: /env/problems.yaml
+      AMORPHIC_INSTANCE: pkg:instance/demo-app-${APP_VARIANT:-remote}
+      # Every call's topology is appended here, and read back when the app restarts.
+      AMORPHIC_TOPOLOGY: /records/topology.jsonl
+      # What the inventory saw: which version answered where, and since when (spec 07).
+      AMORPHIC_INVENTORY_RECORD: /records/bindings.jsonl
+      # What the Concierge was asked, by whom, and where it sent them (spec 07).
+      AMORPHIC_CONCIERGE_RECORD: /records/concierge.jsonl
+      # The record of decisions: every approval and every table applied by hand, with its evidence.
+      AMORPHIC_DECISIONS: /records/decisions.jsonl
+      # Who deployed the app with its table, and why: the app records it as a decision once it is up, once per
+      # deploy id. ./demo sets these when it (re)creates the app; empty records nothing.
+      AMORPHIC_DEPLOY_ID: ${DEPLOY_ID:-}
+      AMORPHIC_DEPLOY_BY: ${DEPLOY_BY:-}
+      AMORPHIC_DEPLOY_SOURCE: ${DEPLOY_SOURCE:-}
+      AMORPHIC_DEPLOY_PROPOSAL: ${DEPLOY_PROPOSAL:-}
+    volumes:
+      # ./demo renders the active stage's address table into .run/
+      - ./.run:/config:ro
+      # The topology log and the workshop: writable, and kept until ./demo down.
+      - ./.run/records:/records
+      # This directory, not single files: an editor that saves by replacing a file would leave a
+      # single-file mount pointing at the old one.
+      - .:/env:ro
+
+  py-pricing:
+    image: amorphic/pricing-calc-py:1.0
+    build: ../services/python
+    ports: ["8000:8000"]
+    environment:
+      # Its address as declared in instances.yaml. It reports it, with what it realises, on GET /meta.
+      AMORPHIC_INSTANCE: pkg:instance/py-pricing-v1.0
+
+  java-pricing:
+    # Built by ./demo: the core from the git tag pricing-calc-java/<version>, the service shell from HEAD.
+    image: amorphic/pricing-calc-java:${JAVA_VERSION:-v1.1}
+    ports: ["8090:8080"]
+    environment:
+      # Its address as declared in instances.yaml: one per version deployed behind this URL.
+      AMORPHIC_INSTANCE: pkg:instance/java-pricing-${JAVA_VERSION:-v1.1}
+
+  inventory:
+    image: amorphic/inventory-service:0.1
+    build:
+      context: ../../..
+      dockerfile: amorphic-systems/inventory-service/Dockerfile
+    ports: ["8100:8080"]
+    environment:
+      AMORPHIC_APP_URL: http://app:8080
+      # Its address as declared in instances.yaml. It reports it on GET /meta.
+      AMORPHIC_INSTANCE: pkg:instance/inventory-v0.1
+      # The same record as the app's inventory, so it goes on from there. Only the one in use writes to it.
+      AMORPHIC_INVENTORY_RECORD: /records/bindings.jsonl
+    volumes:
+      - ./.run/records:/records
+
+  governor:
+    image: amorphic/governor-service:0.1
+    build:
+      context: ../../..
+      dockerfile: amorphic-systems/governor-service/Dockerfile
+    ports: ["8110:8080"]
+    environment:
+      AMORPHIC_APP_URL: http://app:8080
+      AMORPHIC_GOVERNOR_RULES: /env/governor-rules.yaml
+      AMORPHIC_INSTANCE: pkg:instance/governor-v0.1
+      # Approvals made here go in the app's record of decisions.
+      AMORPHIC_DECISIONS: /records/decisions.jsonl
+    volumes:
+      - .:/env:ro
+      - ./.run/records:/records
+
+  catalogue:
+    image: amorphic/catalogue-service:0.1
+    build:
+      context: ../../..
+      dockerfile: amorphic-systems/catalogue-service/Dockerfile
+    ports: ["8120:8080"]
+    environment:
+      # Its store: the same copy the app's in-process catalogue reads (.run/records/catalogue.yaml). Append only
+      # (spec 05), and it takes changes from the governor: an approved publication.
+      AMORPHIC_CATALOGUE_STORE: /records/catalogue.yaml
+      AMORPHIC_CATALOGUE_WRITERS: governor
+      # Its address as declared in instances.yaml. It reports it on GET /meta.
+      AMORPHIC_INSTANCE: pkg:instance/catalogue-v0.1
+    volumes:
+      - ./.run/records:/records

@@ -26,14 +26,14 @@ jobs:
       # Includes the golden-vector contract tests and RoundingRegressionTest.
       - run: ./gradlew build
       # Stage 4 needs the fold-in build to keep working too.
-      - run: ./gradlew :amorphic-demo-app:bootJar -PfoldIn=true
+      - run: ./gradlew :pricing-app:bootJar -PfoldIn=true
 
   python:
     name: Python (incumbent service)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: pricing-calc-py
+        working-directory: demos/pricing/services/python
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: amorphic-demo-env
+        working-directory: demos/pricing/run
     steps:
       - uses: actions/checkout@v7
       - name: Shell syntax
@@ -57,11 +57,11 @@ jobs:
       - name: The picture tool
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: The progress page
-        run: python3 -m unittest discover -s ../pipeline-demo-env/scripts -p 'test_*.py'
+        run: python3 -m unittest discover -s ../../../pipeline-demo-env/scripts -p 'test_*.py'
       - uses: astral-sh/setup-uv@v7
       - name: The agent demo's refiner, with made-up answers
-        run: uv run --no-project --python 3.12 --with pyyaml --with jsonschema python -m unittest discover -s ../agent-demo-env/scripts -p 'test_*.py'
+        run: uv run --no-project --python 3.12 --with pyyaml --with jsonschema python -m unittest discover -s ../../../agent-demo-env/scripts -p 'test_*.py'
       - name: Agent demo shell syntax
-        run: for f in ../agent-demo-env/demo ../agent-demo-env/scripts/*.sh; do bash -n "$f"; done
+        run: for f in ../../../agent-demo-env/demo ../../../agent-demo-env/scripts/*.sh; do bash -n "$f"; done
       - name: Every stage has an address table
         run: for s in 0 1 1b 2 3 3b 4; do test -f "addresses/stage-$s.yaml" || { echo "missing stage-$s.yaml"; exit 1; }; done

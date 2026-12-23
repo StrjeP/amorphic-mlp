@@ -2,7 +2,7 @@
 # together, the daily sales report, with the recipe the teams run today.
 #
 # A log of changes, as the pricing demo's catalogue.yaml is: add a change at the end, never edit or remove an
-# earlier one. See amorphic-demo-env/catalogue.yaml for what each kind of entry and aspect means.
+# earlier one. See demos/pricing/run/catalogue.yaml for what each kind of entry and aspect means.
 #
 # Owners are an aspect the catalogue's root doesn't have. The first changes add one with no new code: a schema
 # for it, then a later capability definition that keeps `about` and names `owner` (spec 05, pass 4).

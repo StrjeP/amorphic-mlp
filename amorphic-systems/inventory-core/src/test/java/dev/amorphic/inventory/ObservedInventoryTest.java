@@ -25,7 +25,7 @@ class ObservedInventoryTest {
     static final String PY_URL = "http://py-pricing:8000";
     static final String JAVA_URL = "http://java-pricing:8080";
 
-    static final Catalogue CATALOGUE = Catalogue.load(Path.of("../../amorphic-demo-env/catalogue.yaml"));
+    static final Catalogue CATALOGUE = Catalogue.load(Path.of("../../demos/pricing/run/catalogue.yaml"));
 
     static RoutingView.Role role(String role, String address, String type, String url) {
         return new RoutingView.Role("pricing-calc", role, address, type, url, null);

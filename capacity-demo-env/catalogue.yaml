@@ -1,7 +1,7 @@
 # The capacity demo's catalogue (spec 05): the nightly sales report, the steps that make it, and where it lands.
 #
 # A log of changes: add a change at the end, never edit or remove an earlier one. See
-# amorphic-demo-env/catalogue.yaml for what each kind of entry and aspect means.
+# demos/pricing/run/catalogue.yaml for what each kind of entry and aspect means.
 changes:
   - policy: { accept-undeclared: false }
 

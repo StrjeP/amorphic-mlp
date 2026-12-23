@@ -4,7 +4,7 @@
 
 Every night, four teams turn the day's orders from six shops into a sales report for the board. The report is right, but it costs more to make than it needs to, because each team checks and copies what the one before it has already checked and copied. This demo finds a shorter way to make the same report, across the work of all four teams, without the board ever getting a wrong one.
 
-Amorphic systems are built to change their shape safely. The first demo, [Moving the work](what-this-demo-shows.md), moves one job, pricing, from place to place, and each move is shown to be right on real requests before anybody depends on it. A person designs those moves. Only at the end does the system find a better way by itself, and it is a small one.
+Amorphic systems are built to change their shape safely. The first demo, [Moving the work](../../demos/pricing/docs/article.md), moves one job, pricing, from place to place, and each move is shown to be right on real requests before anybody depends on it. A person designs those moves. Only at the end does the system find a better way by itself, and it is a small one.
 
 **This demo gives the system a whole pipeline to reshape.** A pipeline is a chain of steps, each handing its data to the next. Working out how the steps fit together becomes the system's job. The new shape then has to be earned twice: by evidence, gathered night by night, and from the people who own the work it changes.
 

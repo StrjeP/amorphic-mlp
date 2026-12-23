@@ -8,7 +8,7 @@ Each demo can be met in three ways. The **tour** tells the story in your termina
 
 | Demo | Tour | Article | Guide |
 |---|---|---|---|
-| **Moving the work** | `./pricing-demo tour` | [Moving the work](articles/what-this-demo-shows.md) | [Guide](guide.md) |
+| **Moving the work** | `./pricing-demo tour` | [Moving the work](../demos/pricing/docs/article.md) | [Guide](../demos/pricing/docs/guide.md) |
 | **Reshaping the pipeline** | `./pipeline-demo tour` | [Reshaping the pipeline](articles/reshaping-the-pipeline.md) | [Guide](pipeline-guide.md) |
 | · act 2, work you don't run | `./pipeline-demo tour partners` | [Work you don't run](articles/work-you-dont-run.md) | [Guide](partners-guide.md) |
 | · act 3, one late file | `./pipeline-demo tour network` | [One late file](articles/one-late-file.md) | [Guide](network-guide.md) |
@@ -16,7 +16,7 @@ Each demo can be met in three ways. The **tour** tells the story in your termina
 | **Making room** | `./capacity-demo tour`, then `./capacity-demo tour memory` | [Making room](articles/making-room.md) | [Guide](capacity-guide.md) |
 | **Patched by Friday** | `./forced-change-demo tour` | [Patched by Friday](articles/patched-by-friday.md) | [Guide](forced-change-guide.md) |
 
-[The story](story.md) tells the first demo with no commands at all. [The Governor](articles/the-governor.md) is an earlier article on the idea that runs through all of them: a system that proposes its own changes, from evidence.
+[The story](../demos/pricing/docs/story.md) tells the first demo with no commands at all. [The Governor](articles/the-governor.md) is an earlier article on the idea that runs through all of them: a system that proposes its own changes, from evidence.
 
 ## To know where things stand
 

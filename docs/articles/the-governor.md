@@ -23,7 +23,7 @@ Yet we still design systems as if they were finished. We pick a shape at design 
 
 At design time we usually pick a single shape, such as an application calling a service, and it stays fixed until someone replaces it: **isomorphic**. Swapping the implementation behind that service leaves the shape intact: **polymorphic**. Letting the shape itself change, a remote service folded into its caller or split back out as demand shifts, is **[amorphic](https://medium.com/techtrends-digest/amorphic-systems-how-outcome-driven-architecture-is-realisable-in-the-age-of-spec-driven-dfa9f3e44f53)**.
 
-Rather than talk about it, here is a small demo. The full story, with a step-by-step guide, is in the [amorphic-mlp repository](what-this-demo-shows.md).
+Rather than talk about it, here is a small demo. The full story, with a step-by-step guide, is in the [amorphic-mlp repository](../../demos/pricing/docs/article.md).
 
 ## The story, from A to Z
 

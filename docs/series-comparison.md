@@ -40,7 +40,7 @@ The articles compared are the text as published on 22 November 2026. The article
 **Shown.** An outcome is asked for by name and the system works out how to meet it, then changes that as evidence arrives.
 
 - The composer runs an outcome's recipe ([spec 04](specs/04-composition.md)), and the planner devises one from each step's contract ([planner plan](history/planner-plan.md)).
-- The demos move work between services, fold it into the app, and split or join steps ([walkthrough](guide.md), [data pipeline](pipeline-guide.md)).
+- The demos move work between services, fold it into the app, and split or join steps ([walkthrough](../demos/pricing/docs/guide.md), [data pipeline](pipeline-guide.md)).
 
 ### 2. Managing the Assets
 

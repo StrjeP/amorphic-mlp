@@ -12,10 +12,10 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
 
-/** The real catalogue in amorphic-demo-env must load and say what the demo relies on. */
+/** The real catalogue in demos/pricing/run must load and say what the demo relies on. */
 class CatalogueTest {
 
-    final Catalogue catalogue = Catalogue.load(Path.of("../../amorphic-demo-env/catalogue.yaml"));
+    final Catalogue catalogue = Catalogue.load(Path.of("../../demos/pricing/run/catalogue.yaml"));
 
     @Test
     void listsEveryPricingCalcVersion() {

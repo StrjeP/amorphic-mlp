@@ -29,7 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class RuleGovernorTest {
 
-    static final Path ENV = Path.of("../../amorphic-demo-env");
+    static final Path ENV = Path.of("../../demos/pricing/run");
     static final String PY = "pkg:amorphic/pricing-calc@1.0?lang=python";
     static final String J10 = "pkg:amorphic/pricing-calc@1.0?lang=java";
     static final String J11 = "pkg:amorphic/pricing-calc@1.1?lang=java";

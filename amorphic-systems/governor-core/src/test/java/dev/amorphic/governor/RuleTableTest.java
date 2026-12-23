@@ -11,7 +11,7 @@ class RuleTableTest {
 
     @Test
     void theRealRuleTableLoadsInOrder() {
-        RuleTable t = RuleTable.load(Path.of("../../amorphic-demo-env/governor-rules.yaml"));
+        RuleTable t = RuleTable.load(Path.of("../../demos/pricing/run/governor-rules.yaml"));
         assertThat(t.rules()).extracting(RuleTable.Rule::id).containsExactly("replace-withdrawn-shadow",
                 "hold-on-mismatch", "start-shadow", "shadow-to-canary", "raise-canary", "promote", "deprecate",
                 "shadow-in-process", "in-process-to-canary", "retire-service", "hold-recipe-on-mismatch",

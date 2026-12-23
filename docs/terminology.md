@@ -25,7 +25,7 @@ The suggestion as it stood: keep **model** for the language model, the everyday 
 
 | Meaning today | Where |
 |---|---|
-| A step of the pricing story, each with its address table (stages 0, 1, 1b … 4; `stage-4a.yaml`) | Pricing demo, `amorphic-demo-env/addresses/` |
+| A step of the pricing story, each with its address table (stages 0, 1, 1b … 4; `stage-4a.yaml`) | Pricing demo, `demos/pricing/run/addresses/` |
 | How widely something may be seen: `private`, `shadow`, `canary`, `everyone` | `Visibility`, the catalogue's `visibility` aspect |
 | A staging location, where a team keeps copies (`pkg:location/staging-*`) | Pipeline demo |
 

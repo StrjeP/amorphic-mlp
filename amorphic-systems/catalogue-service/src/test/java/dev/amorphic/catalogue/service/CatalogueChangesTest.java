@@ -33,7 +33,7 @@ class CatalogueChangesTest {
 
     @DynamicPropertySource
     static void copy(DynamicPropertyRegistry registry) throws IOException {
-        Path env = Path.of("../../amorphic-demo-env");
+        Path env = Path.of("../../demos/pricing/run");
         Path dir = Files.createTempDirectory("catalogue");
         store = dir.resolve("catalogue.yaml");
         Files.copy(env.resolve("catalogue.yaml"), store);

@@ -59,7 +59,7 @@ The best place to begin is the foundation demo. It needs Docker, curl and jq, an
 
 **The system proposes shapes based upon observation**: Then a planner finds a cheaper way to value an account from the contracts in the catalogue, and its recipe is proved in shadow before it is published. 
 
-To read the same story with no commands, see [docs/story.md](docs/story.md). To run it one command at a time, follow [the guide](docs/guide.md).
+To read the same story with no commands, see [demos/pricing/docs/story.md](demos/pricing/docs/story.md). To run it one command at a time, follow [the guide](demos/pricing/docs/guide.md).
 
 ## The demos
 
@@ -81,9 +81,9 @@ The Java modules share one Gradle build at the repo root. The demo app depends o
 |---|---|
 | `amorphic-systems/` | [The framework](amorphic-systems/README.md), which knows nothing about any demo |
 | `*-demo` (files) | One command for each demo |
-| `*-demo-env/` | Each demo's data, settings and scripts |
-| `*-demo-app/` | Each demo's program |
-| `pricing-calc-py/`, `pricing-calc-java/` | The pricing capability, in Python and in Java |
+| `demos/` | [The demos](demos/README.md), one folder each. The first, `demos/pricing/`, is there; the others are being moved |
+| `*-demo-env/` | For a demo not moved yet: its data, settings and scripts |
+| `*-demo-app/` | For a demo not moved yet: its program |
 | `docs/` | [The documents](docs/README.md) |
 
 
@@ -93,9 +93,9 @@ The Java modules share one Gradle build at the repo root. The demo app depends o
 
 ```bash
 ./gradlew build                                    # all Java modules
-./gradlew :amorphic-demo-app:bootJar -PfoldIn=true # step 4: core in-process
-cd pricing-calc-py && uv run pytest                # Python tests
-cd amorphic-systems/present && uv run pytest       # questions about the present, asked with NetworkX
+./gradlew :pricing-app:bootJar -PfoldIn=true       # step 4: core in-process
+(cd demos/pricing/services/python && uv run pytest) # Python tests
+(cd amorphic-systems/present && uv run pytest)     # questions about the present, asked with NetworkX
 ```
 
 ### Versions and tags
