@@ -33,8 +33,6 @@ You don't need to learn these now: come back when you meet one.
 | **slower storage** | Cheaper than the disk, and each file takes 0.2 seconds longer to come |
 | **reserve**, **release** | Keep a night from being deleted; let it go again |
 | **in goes** | How many times something was done: "17 goes" is on 17 nights |
-| **hash** | A short fingerprint of a file. Two files with the same hash are the same |
-| `pkg:dataset/...` | The full name of a kind of data. It stays the same wherever the files are |
 
 ## Before you start
 
@@ -230,7 +228,7 @@ A night that was deleted still says what became of it:
 ```
 
 ```text
-pkg:dataset/working-copies?id=2026-10-01
+The working copies for Thu 01 Oct 2026
 It isn't here any more.
 Deleted after the night of Thu 03 Dec 2026, approved by you as reporting.
 It was 3 files, 313 KB.
@@ -327,9 +325,9 @@ Anyone who asks for an old night still gets it by the same name, only more slowl
 ```
 
 ```text
-pkg:dataset/orders?id=2026-10-01
+The orders for Thu 01 Oct 2026
 It has moved to slower storage, so its 7 files took 1.4 seconds to come.
-It is the same as the day it moved: its hash matches.
+It is exactly the same as the day it moved.
 orders/2026-10-01/bristol.csv, 301 lines:
   order_id,shop,customer_id,ordered_on,amount
   BRI-20261001-0001,bristol,C0051,2026-10-01,114.06

@@ -8,6 +8,12 @@
 - A shop's support pipeline, `pkg:outcome/support-reply@1.0`: classify, extract, policy, draft, each a prompt on `gpt-oss-120b` (`pkg:support/<step>@1.0?model=`; the prompt is the instance, named by a hash, in `instances.yaml`).
 - `./agent-demo run [ticket]`, `evals [slice]`, `candidates`, `live [ticket [word]]`, `approve <id>`, `decisions`, `judge`, `up`, `down`.
 
+## What the commands print
+
+- For somebody who has never seen the demo. `agent-demo-env/scripts/names.sh` turns addresses into names (`plain_names`, and `added_names` for a list of what was added to a catalogue); the code, the JSON and the records keep addresses. `agent-demo-env/DETAILS.md` lists both.
+- What is printed says "kind of ticket" (slice), "test tickets" (the eval set) and "today's version" (what serves).
+- The governor's sentences come from `Governor`, and are recorded in the decisions, so older records keep the older wording.
+
 ## Recorded answers: no model is ever called
 
 - **No model is ever called by the demo**: `steps/Prompt` answers from `recordings/<instance>.jsonl`, found by ticket, run and a fingerprint of exactly what the model was sent (`Recordings.fingerprint`, the same as `fingerprint` in `scripts/record.py`; change both together), and stops the run with "not recorded" otherwise.

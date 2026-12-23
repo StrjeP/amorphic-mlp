@@ -124,7 +124,7 @@ class TrialTest {
         assertThat(ready.stage()).isEqualTo(Stage.PRIVATE);
         assertThat(ready.judged().state()).isEqualTo(Candidates.State.READY);
         assertThat(ready.proposal().id()).isEqualTo(TRY);
-        assertThat(ready.proposal().evidence()).singleElement().asString().contains("281 of the 281", "gains 1 and loses 0");
+        assertThat(ready.proposal().evidence()).singleElement().asString().contains("281 of the 281", "gains 1 customer", "loses 0");
 
         app.governor().approve(TRY, "you", null);
         assertThat(look(app).stage()).isEqualTo(Stage.ON_TRIAL);
@@ -229,7 +229,7 @@ class TrialTest {
         Finding ready = pair(app);
         assertThat(ready.proposal().id()).isEqualTo("try-" + BOTH);
         assertThat(ready.proposal().evidence()).singleElement().asString()
-                .contains("the recipe with policy@1.2 and draft@1.2 gains 1 and loses 0");
+                .contains("the recipe with policy@1.2 and draft@1.2 gains 1 customer");
 
         // Stopping one of them alone says nothing about the two.
         app.governor().approve("try-draft-1.2", "you", null);

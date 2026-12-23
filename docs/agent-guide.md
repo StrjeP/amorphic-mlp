@@ -66,7 +66,6 @@ The commands print some of the names that the system uses for things. You don't 
 | Word | What it means here |
 |---|---|
 | **model** | A large language model, the kind of AI behind a chatbot |
-| **slice** | One kind of ticket, such as "refund outside window" (asked for too late) |
 | **unsteady** | Answered differently from one run to the next, so counted neither right nor wrong |
 | **lost**, **gained** | Right today and wrong with the new version, or the other way round |
 | **wrong promise** | Money or goods promised that the shop doesn't owe |
@@ -76,8 +75,9 @@ The commands print some of the names that the system uses for things. You don't 
 | **catalogue** | The list of steps and recipes that customers can be answered with |
 | **workshop** | Where new versions are kept until they earn a place in the catalogue |
 | **publish** | Release: customers get its answers from now on |
-| `policy@1.4` | Version 1.4 of the `policy` step |
-| `pkg:...` | The full name of something the system keeps track of |
+| **shadow** | On trial: it answers live tickets beside today's version, and customers don't see what it says |
+| `policy 1.4 (gpt-oss-120b)` | Version 1.4 of the `policy` step, on that model. `(code)` means that no model is asked. In a command, write `policy@1.4` |
+| `support-reply 1.0` | The recipe that answers customers when you start |
 
 ## Before you start
 
@@ -108,9 +108,9 @@ Before following the rest of this guide, stop it and clear what it recorded. The
 ```
 
 ```text
-The eval set: 281 tickets with known answers, through pkg:outcome/support-reply@1.0
+The 281 test tickets, whose right answers are known, by the recipe support-reply 1.0
 
-  slice                  tickets  recorded  right  wrong  unsteady
+  kind of ticket         tickets  recorded  right  wrong  unsteady
   refund in window       60       60        58     1      1
   refund outside window  45       45        17     27     1
   partial refund         30       30        27     2      1
@@ -118,11 +118,12 @@ The eval set: 281 tickets with known answers, through pkg:outcome/support-reply@
   account                40       40        34     6      0
   hand to a person       46       46        13     31     2
 
+Unsteady: the answer changes from one run to the next, so it counts as neither right nor wrong.
 Of the 78 wrong: 11 customers were given money or goods they aren't owed; 16 were handed to a person, though
 the policy answers them; 12 had the right decision on the wrong clause, or none; 39 were wrong in another way.
 A ticket costs $0.00156 to answer, at the model's list price.
 
-To see a slice's mistakes: ./agent-demo evals "refund outside window"
+To see the mistakes in one kind: ./agent-demo evals "refund outside window"
 ```
 
 The right answers to these tickets were worked out from the shop's [returns policy](../agent-demo-env/policy.md). Two kinds
@@ -140,13 +141,13 @@ Ticket T-0219, 2026-11-24
 The shop's record: HH-20082, delivered 2026-10-26: Steamer basket (sale)
 
 The steps, one after another
-Recipe pkg:outcome/support-reply@1.0. Each prompt's answer was recorded; no model is called.
+By the recipe support-reply 1.0. Each prompt's answer was recorded; no model is called.
 
-  step      answered by                             its answer
-  classify  pkg:instance/classify-1.0-3020b1ea5465  refund
-  extract   pkg:instance/extract-1.0-e3bc1b069f42   wants money-back for Steamer basket
-  policy    pkg:instance/policy-1.0-8e6b7957d0a3    no clause applies
-  draft     pkg:instance/draft-1.0-c8a345ec97f3     refund, naming no clause
+  step      answered by            its answer
+  classify  classify 1.0 (prompt)  refund
+  extract   extract 1.0 (prompt)   wants money-back for Steamer basket
+  policy    policy 1.0 (prompt)    no clause applies
+  draft     draft 1.0 (prompt)     refund, naming no clause
 
 The reply
   Hi V.,
@@ -175,14 +176,14 @@ better prompt for it:
 ```
 
 ```text
-The refiner proposes pkg:support/policy@1.4?model=gpt-oss-120b
+The refiner proposes policy 1.4 (gpt-oss-120b)
 What it found: The model fails to output a clause number when a clause still applies (even if it results in a
 denial), and it does not respect the priority order of clauses, causing it to return null or a lower‑priority
 clause.
 What it changed: Added a sentence that tells the model to always output the applicable clause number (even if
 it means no refund) and to apply the precedence rules: clause 8 overrides all others, clause 7 overrides
 clauses 1‑5, and clauses 4‑5 override clauses 1‑3.
-It was shown 12 tickets that policy@1.0 got wrong: T-0201, T-0206, T-0210, T-0217, T-0220, T-0225, T-0231,
+It was shown 12 tickets that policy 1.0 got wrong: T-0201, T-0206, T-0210, T-0217, T-0220, T-0225, T-0231,
 T-0234, T-0241, T-0419, T-0441, T-0611.
 It wasn't shown 20 others of the same kind, which test whether its rule is general.
 A model wrote the prompt before this demo was made. None is asked while it runs.
@@ -198,14 +199,15 @@ for nothing: it is compared with today's version, customer by customer, like any
 ```
 
 ```text
-pkg:support/policy@1.4?model=gpt-oss-120b, against pkg:support/policy@1.0
-Compared on 91 of 281 tickets, those both have been recorded answering.
+policy 1.4 (gpt-oss-120b), against policy 1.0
+Compared on 91 of the 281 test tickets: those with recorded answers from both.
 
-  slice                  compared  of  lost  gained  unsteady
+  kind of ticket         compared  of  lost  gained  unsteady
   refund outside window  45        45  2     19      1         held: no customer may be worse off
   hand to a person       46        46  1     0       2         held: no customer may be worse off
 
 Lost: answered right today, and wrong by the new version. Gained: the other way round.
+Unsteady: the answer changes from one run to the next, so it counts as neither.
 
 The wording, where both decided right: 27 replies, 27 of them word for word the same.
 
@@ -230,7 +232,7 @@ The refiner goes on from the version that was held, and is shown every customer 
 ```
 
 ```text
-The refiner proposes pkg:support/policy@1.5?model=gpt-oss-120b
+The refiner proposes policy 1.5 (gpt-oss-120b)
 What it found: All the errors arise because the model does not apply a clause when the request falls outside
 the clause’s time window or when it fails to sum the requested items’ prices to trigger clause 8. The prompt
 never explicitly tells the model that clauses still apply out‑of‑window and that clause 8 must be checked by
@@ -238,14 +240,14 @@ summing the item values.
 What it changed: Added two clarification sentences: one stating that a clause still applies even if the
 request is outside its time windows, and another instructing the model to sum the prices of the requested
 items and apply clause 8 when the total exceeds £250.
-It was shown 6 tickets that policy@1.4 got wrong: T-0205, T-0223, T-0645, T-0206, T-0217, T-0227.
+It was shown 6 tickets that policy 1.4 got wrong: T-0205, T-0223, T-0645, T-0206, T-0217, T-0227.
 It wasn't shown 2 others of the same kind, which test whether its rule is general.
 A model wrote the prompt before this demo was made. None is asked while it runs.
 
 Next, whether customers would be better off: ./agent-demo candidates policy@1.5
 ```
 
-The step that writes the reply has a new prompt too, `draft@1.2`. The system didn't propose it: Claude drafted it while
+The step that writes the reply has a new prompt too, `draft 1.2`. The system didn't propose it: Claude drafted it while
 the demo was being built, and it is checked like any other. One step finds the clause and the other does
 what it says, so the two are judged as one change:
 
@@ -254,13 +256,13 @@ what it says, so the two are judged as one change:
 ```
 
 ```text
-policy@1.5 and draft@1.2, together, against the recipe customers get today
+policy 1.5 and draft 1.2, together, against the recipe customers get today
 Two changes judged as one. The refiner wrote policy 1.5, which names the clause. Draft 1.2 does what a clause
 says.
 
-Compared on 281 of 281 tickets, those both have been recorded answering.
+Compared on 281 of the 281 test tickets: those with recorded answers from both.
 
-  slice                  compared  of  lost  gained  unsteady
+  kind of ticket         compared  of  lost  gained  unsteady
   refund in window       60        60  5     0       2         held
   refund outside window  45        45  0     21      1         no customer may be worse off
   partial refund         30        30  1     0       1
@@ -269,6 +271,7 @@ Compared on 281 of 281 tickets, those both have been recorded answering.
   hand to a person       46        46  0     30      2         no customer may be worse off
 
 Lost: answered right today, and wrong by the new version. Gained: the other way round.
+Unsteady: the answer changes from one run to the next, so it counts as neither.
 
 The wording, where both decided right: 195 replies, 0 of them word for word the same. The judge hasn't been
 recorded reading the other 195 yet.
@@ -288,15 +291,16 @@ refiner's: something bought in a sale and sent back in time, put down to the wro
 ```
 
 ```text
-The refiner proposes pkg:support/policy@1.6?model=gpt-oss-120b
+The refiner proposes policy 1.6 (gpt-oss-120b)
 What it found: The model was picking clause 5 for sale‑item refunds and omitted clause 6 for delivery‑fee
-requests because the prompt didn’t explain that clause 5 only limits clauses 1‑3 (and should not be output when
-the 14‑day window is satisfied) and that any delivery‑fee query should be answered with clause 6.
+requests because the prompt didn’t explain that clause 5 only limits clauses 1‑3 (and should not be output
+when the 14‑day window is satisfied) and that any delivery‑fee query should be answered with clause 6.
 What it changed: Added two clarification sentences: one stating that clause 5 is only a condition restricting
 clauses 1‑3 to the 14‑day window – output the underlying clause 1‑3 when within that window and only output 5
-when the window is exceeded; another stating that for a delivery‑fee request (category “delivery”) the relevant
-clause is 6, which should be output even if the order was not late (subject to higher‑precedence clauses).
-It was shown 6 tickets that policy@1.5 got wrong: T-0104, T-0318, T-0213, T-0227, T-0427, T-0443.
+when the window is exceeded; another stating that for a delivery‑fee request (category “delivery”) the
+relevant clause is 6, which should be output even if the order was not late (subject to higher‑precedence
+clauses).
+It was shown 6 tickets that policy 1.5 got wrong: T-0104, T-0318, T-0213, T-0227, T-0427, T-0443.
 It wasn't shown 4 others of the same kind, which test whether its rule is general.
 A model wrote the prompt before this demo was made. None is asked while it runs.
 
@@ -308,13 +312,13 @@ Next, whether customers would be better off: ./agent-demo candidates policy@1.6
 ```
 
 ```text
-policy@1.6 and draft@1.2, together, against the recipe customers get today
+policy 1.6 and draft 1.2, together, against the recipe customers get today
 Two changes judged as one. The refiner went on from policy 1.5, which was held beside draft 1.2 for one sale
 item sent back in time.
 
-Compared on 281 of 281 tickets, those both have been recorded answering.
+Compared on 281 of the 281 test tickets: those with recorded answers from both.
 
-  slice                  compared  of  lost  gained  unsteady
+  kind of ticket         compared  of  lost  gained  unsteady
   refund in window       60        60  4     0       2
   refund outside window  45        45  0     21      1         no customer may be worse off
   partial refund         30        30  0     0       1
@@ -323,21 +327,23 @@ Compared on 281 of 281 tickets, those both have been recorded answering.
   hand to a person       46        46  0     29      2         no customer may be worse off
 
 Lost: answered right today, and wrong by the new version. Gained: the other way round.
+Unsteady: the answer changes from one run to the next, so it counts as neither.
 
 The wording, where both decided right: 194 replies, 0 of them word for word the same. The judge hasn't been
 recorded reading the other 194 yet.
 
 A ticket costs $0.00172 to answer with it, and $0.00156 today, at list prices. That is over the tickets compared.
 
-Ready to be tried beside what serves: all 281 tickets compared, and nothing holds it.
+Ready to be tried beside today's version: all 281 tickets compared, and nothing holds it.
 
-The governor proposes: Answer live tickets with it too, beside the version that serves. Customers go on
-getting today's answers.
+The governor proposes: Answer live tickets with it too, beside today's version. Customers go on getting
+today's answers.
 It rests on this:
-  On 281 of the 281 tickets of pkg:evals/support-tickets@1.0?hash=1ce21609c58d, the recipe with policy@1.6
-and draft@1.2 gains 65 and loses 8 against pkg:outcome/support-reply@1.0, with 7 unsteady.
+  On 281 of the 281 test tickets, the recipe with policy 1.6 and draft 1.2 gains 65 customers (wrong today,
+right with it) and loses 8 (right today, wrong with it), against support-reply 1.0. 7 are unsteady, and not
+counted.
   A thousand tickets cost $1.72 with it, and $1.56 today.
-  Answering the 20 live tickets that a trial needs, beside what serves, costs about $0.034.
+  A trial has it answer 20 live tickets beside today's version, which costs about $0.034.
 To approve it: ./agent-demo approve try-policy-1.6-and-draft-1.2
 ```
 
@@ -349,8 +355,8 @@ The governor proposes a trial. Nothing happens until you approve it:
 
 ```text
 Approved by you: try-policy-1.6-and-draft-1.2
-Added to the catalogues:
-  pkg:catalogue/support-workshop, change 21: pkg:outcome/support-reply@1.1
+Recorded:
+  in the workshop, change 21: the recipe support-reply 1.1
 
 Next, live tickets for both to answer: ./agent-demo live
 ```
@@ -476,10 +482,10 @@ Had you said `old` to any of them, the governor would propose to stop the trial.
 
 ```text
 Approved by you: publish-policy-1.6-and-draft-1.2
-Added to the catalogues:
-  pkg:catalogue/support, change 65: pkg:support/policy@1.6?model=gpt-oss-120b
-  pkg:catalogue/support, change 66: pkg:support/draft@1.2?model=gpt-oss-120b
-  pkg:catalogue/support, change 67: pkg:outcome/support-reply@1.1
+Recorded:
+  in the catalogue, change 65: the step policy 1.6 (gpt-oss-120b)
+  in the catalogue, change 66: the step draft 1.2 (gpt-oss-120b)
+  in the catalogue, change 67: the recipe support-reply 1.1
 ```
 
 ## 5. Something is missing
@@ -513,8 +519,8 @@ To approve it: ./agent-demo approve want-policy-checked
 
 ```text
 Approved by you: want-policy-checked
-Added to the catalogues:
-  pkg:catalogue/support, change 68: pkg:outcome/support-reply@1.1
+Recorded:
+  in the catalogue, change 68: the recipe support-reply 1.1
 
 Next, whether anything can do it: ./agent-demo wants
 ```
@@ -532,7 +538,7 @@ You asked for every reply to be policy-checked. Today's recipe doesn't do that.
 The planner looked for another recipe, and nothing in the catalogue can do it.
 
 So a new step is needed
-  step        pkg:support/refund-rule@1.0
+  step        refund-rule 1.0
   sits after  draft
   is sent     the clause that applies, the facts taken from it, the reply and its decision, the ticket and the order
   gives back  the same reply, now known to be policy-checked; or it stops it
@@ -550,9 +556,9 @@ back. No step checks a reply, so it works out what the missing one must do. The 
 
 ```text
 Approved by you for finance: build-refund-rule
-Added to the catalogues:
-  pkg:catalogue/support-workshop, change 22: pkg:support/refund-rule
-  pkg:catalogue/support-workshop, change 23: pkg:support/refund-rule@1.0
+Recorded:
+  in the workshop, change 22: what the step refund-rule is for
+  in the workshop, change 23: the step refund-rule 1.0
 
 Next, the coding agent builds it: ./agent-demo deliver
 Until it is published, customers are answered as before.
@@ -567,7 +573,7 @@ A coding agent, which is an AI that writes code, delivers the step. Its code was
 ```
 
 ```text
-The coding agent delivers pkg:support/refund-rule@1.0?lang=java
+The coding agent delivers refund-rule 1.0 (code)
 The first delivery. Every item has 30 days.
 It was sent what the step must do and the shop's policy, and not the tickets it is tested on.
 The code was written before this demo was made. Nothing is written while it runs.
@@ -580,14 +586,14 @@ Next, whether it does what was asked: ./agent-demo candidates
 ```
 
 ```text
-pkg:support/refund-rule@1.0?lang=java
+refund-rule 1.0 (code)
 Tested on its own, on 281 tickets with known answers. It is told the facts, so no other step can be to blame.
   Right answers it stops:        0
   Refunds not due it lets past:  9
     T-0202, T-0207, T-0211, T-0215, T-0219, T-0228, T-0233, T-0237, T-0242
     The rules it missed: clause 5
 
-Held: no recipe is made with it. To have the coding agent deliver the next version: ./agent-demo deliver
+Held: it goes into no recipe until it passes. To have the coding agent deliver the next version: ./agent-demo deliver
 ```
 
 It would let 9 refunds through. Had it only been compared with today's replies, it would have looked harmless, because nobody is worse
@@ -598,7 +604,7 @@ off than today. That is why a check is tested on its own. Have the next version 
 ```
 
 ```text
-The coding agent delivers pkg:support/refund-rule@1.1?lang=java
+The coding agent delivers refund-rule 1.1 (code)
 The second delivery, after 1.0 was held. Items bought in a sale have 14 days.
 It was sent what the step must do and the shop's policy, and not the tickets it is tested on.
 The code was written before this demo was made. Nothing is written while it runs.
@@ -611,7 +617,7 @@ Next, whether it does what was asked: ./agent-demo candidates
 ```
 
 ```text
-pkg:support/refund-rule@1.1?lang=java
+refund-rule 1.1 (code)
 Tested on its own, on 281 tickets with known answers. It is told the facts, so no other step can be to blame.
   Right answers it stops:        0
   Refunds not due it lets past:  0
@@ -621,9 +627,9 @@ The planner found a recipe that uses it. Nobody drew this; the contracts say whe
 
 That recipe, against the one customers get today
 Wrong promises: 8 tickets today, 2 with it (T-0303, T-0319). A reply it stops goes to a person.
-Compared on 281 of 281 tickets, those both have been recorded answering.
+Compared on 281 of the 281 test tickets: those with recorded answers from both.
 
-  slice                  compared  of  lost  gained  unsteady
+  kind of ticket         compared  of  lost  gained  unsteady
   refund in window       60        60  0     0       2
   refund outside window  45        45  0     0       0         no customer may be worse off
   partial refund         30        30  0     0       1
@@ -632,21 +638,22 @@ Compared on 281 of 281 tickets, those both have been recorded answering.
   hand to a person       46        46  0     2       0         no customer may be worse off
 
 Lost: answered right today, and wrong by the new version. Gained: the other way round.
+Unsteady: the answer changes from one run to the next, so it counts as neither.
 
 The wording, where both decided right: 267 replies, 267 of them word for word the same.
 
-Ready to be tried beside what serves: all 281 tickets compared, and nothing holds it.
+Ready to be tried beside today's version: all 281 tickets compared, and nothing holds it.
 
-The governor proposes: Answer live tickets with it too, beside the version that serves. Customers go on
-getting today's answers.
+The governor proposes: Answer live tickets with it too, beside today's version. Customers go on getting
+today's answers.
 It rests on this:
-  Tested on its own on 281 tickets, pkg:instance/refund-rule-1.1?host=agent-app stops every refund that isn't
-due, and passes every right answer.
-  On 281 of the 281 tickets of pkg:evals/support-tickets@1.0?hash=1ce21609c58d, the recipe with
-pkg:support/refund-rule@1.1?lang=java gains 2 and loses 1 against pkg:outcome/support-reply@1.1, with 3
-unsteady.
-  The recipe that serves promises what isn't due on 8 tickets, and this one on 2 (T-0303, T-0319).
-  Answering the 20 live tickets that a trial needs, beside what serves, costs about $0.034.
+  Tested on its own on 281 tickets, refund-rule 1.1 (code) stops every refund that isn't due, and passes
+every right answer.
+  On 281 of the 281 test tickets, the recipe with refund-rule 1.1 (code) gains 2 customers (wrong today,
+right with it) and loses 1 (right today, wrong with it), against support-reply 1.1. 3 are unsteady, and not
+counted.
+  Today's recipe promises what isn't due on 8 tickets, and this one on 2 (T-0303, T-0319).
+  A trial has it answer 20 live tickets beside today's version, which costs about $0.034.
 To approve it: ./agent-demo approve try-refund-rule-1.1
 ```
 
@@ -659,9 +666,9 @@ explain, and not one of the two kinds where nobody may be worse off, so it doesn
 
 ```text
 Approved by you: try-refund-rule-1.1
-Added to the catalogues:
-  pkg:catalogue/support-workshop, change 29: pkg:outcome/support-reply@1.2
-  pkg:catalogue/support-workshop, change 30: pkg:support/refund-rule@1.1?lang=java
+Recorded:
+  in the workshop, change 29: the recipe support-reply 1.2
+  in the workshop, change 30: the step refund-rule 1.1 (code)
 
 Next, live tickets for both to answer: ./agent-demo live
 ```
@@ -683,12 +690,12 @@ The check stopped none of these. Both versions decide every ticket the same, so 
 
 ```text
 Approved by you for finance: publish-refund-rule-1.1
-Added to the catalogues:
-  pkg:catalogue/support, change 69: pkg:schema/refund-rule-request@1.0
-  pkg:catalogue/support, change 70: pkg:schema/refund-rule-reply@1.0
-  pkg:catalogue/support, change 71: pkg:support/refund-rule
-  pkg:catalogue/support, change 72: pkg:support/refund-rule@1.1?lang=java
-  pkg:catalogue/support, change 73: pkg:outcome/support-reply@1.2
+Recorded:
+  in the catalogue, change 69: the format refund-rule-request 1.0
+  in the catalogue, change 70: the format refund-rule-reply 1.0
+  in the catalogue, change 71: what the step refund-rule is for
+  in the catalogue, change 72: the step refund-rule 1.1 (code)
+  in the catalogue, change 73: the recipe support-reply 1.2
 ```
 
 ## 7. A smaller AI, with conditions
@@ -701,7 +708,7 @@ must be taken out first, and somebody must sign to say that their messages may g
 ```
 
 ```text
-pkg:support/classify@1.0?model=gpt-oss-20b
+classify 1.0 (gpt-oss-20b)
 The same step, made with gpt-oss-20b, a smaller model.
 It may not be sent a customer's ticket as it is, only one that is anonymised and card-free.
 
@@ -710,9 +717,9 @@ The planner found a recipe that uses it. Nobody drew this; the contracts say whe
 It added anonymise and card-check to keep to the terms. The data team wrote them for something else.
 
 That recipe, against the one customers get today
-Compared on 281 of 281 tickets, those both have been recorded answering.
+Compared on 281 of the 281 test tickets: those with recorded answers from both.
 
-  slice                  compared  of  lost  gained  unsteady
+  kind of ticket         compared  of  lost  gained  unsteady
   refund in window       60        60  0     0       2
   refund outside window  45        45  0     1       0         no customer may be worse off
   partial refund         30        30  0     0       1
@@ -721,14 +728,15 @@ Compared on 281 of 281 tickets, those both have been recorded answering.
   hand to a person       46        46  0     0       0         no customer may be worse off
 
 Lost: answered right today, and wrong by the new version. Gained: the other way round.
+Unsteady: the answer changes from one run to the next, so it counts as neither.
 
 The wording, where both decided right: 269 replies, 265 of them word for word the same. The judge hasn't been
 recorded reading the other 4 yet.
 
 A ticket costs $0.00164 to answer with it, and $0.00172 today, at list prices. That is over the tickets compared.
 
-Held: nobody has signed for customers' tickets to go to gpt-oss-20b, not even beside what serves; all 281
-tickets compared, and nothing holds it.
+Held: nobody has signed for customers' tickets to go to gpt-oss-20b, not even in a trial; all 281 tickets
+compared, and nothing else holds it.
 
 In a real shop somebody would have to sign for this. Here, to put it on record:
   ./agent-demo permit gpt-oss-20b shadow
@@ -744,8 +752,8 @@ trial, then start it for the data team, who wrote those two steps:
 
 ```text
 On record, signed by you
-Customers' tickets may go to gpt-oss-20b to be answered beside what serves.
-  In place of pkg:schema/ticket@1.0, only pkg:schema/placeholder-ticket@1.0 is anonymised, card-free.
+Customers' tickets may go to gpt-oss-20b to be answered in a trial, beside today's version.
+  It may not be sent a customer's ticket as it is, only one that is anonymised and card-free.
 
 Next, what the governor says now: ./agent-demo candidates
 ```
@@ -756,9 +764,9 @@ Next, what the governor says now: ./agent-demo candidates
 
 ```text
 Approved by you for data: try-classify-1.0-gpt-oss-20b
-Added to the catalogues:
-  pkg:catalogue/support-workshop, change 31: pkg:outcome/support-reply@1.3
-  pkg:catalogue/support-workshop, change 32: pkg:support/classify@1.0?model=gpt-oss-20b
+Recorded:
+  in the workshop, change 31: the recipe support-reply 1.3
+  in the workshop, change 32: the step classify 1.0 (gpt-oss-20b)
 
 Next, live tickets for both to answer: ./agent-demo live
 ```
@@ -827,7 +835,7 @@ Answering customers is a different use from a trial, so it needs a signature of 
 ```text
 On record, signed by you
 Customers' tickets may go to gpt-oss-20b to answer customers.
-  In place of pkg:schema/ticket@1.0, only pkg:schema/placeholder-ticket@1.0 is anonymised, card-free.
+  It may not be sent a customer's ticket as it is, only one that is anonymised and card-free.
 
 Next, what the governor says now: ./agent-demo candidates
 ```
@@ -838,14 +846,14 @@ Next, what the governor says now: ./agent-demo candidates
 
 ```text
 Approved by you: publish-classify-1.0-gpt-oss-20b
-Added to the catalogues:
-  pkg:catalogue/support, change 76: pkg:support/classify@1.0?model=gpt-oss-20b
-  pkg:catalogue/support, change 77: pkg:outcome/support-reply@1.3
+Recorded:
+  in the catalogue, change 76: the step classify 1.0 (gpt-oss-20b)
+  in the catalogue, change 77: the recipe support-reply 1.3
 ```
 
 ## 8. Ordinary code in place of an AI
 
-Once the facts are known, finding the clause is counting days and adding up prices. So `policy@1.3` is
+Once the facts are known, finding the clause is counting days and adding up prices. So `policy 1.3` is
 ordinary code, judged as a prompt would be:
 
 ```bash
@@ -853,12 +861,12 @@ ordinary code, judged as a prompt would be:
 ```
 
 ```text
-pkg:support/policy@1.3?lang=java, against pkg:support/policy@1.6?model=gpt-oss-120b
+policy 1.3 (code), against policy 1.6 (gpt-oss-120b)
 It is code: no model is asked, so this step costs nothing and says the same every time.
 
-Compared on 281 of 281 tickets, those both have been recorded answering.
+Compared on 281 of the 281 test tickets: those with recorded answers from both.
 
-  slice                  compared  of  lost  gained  unsteady
+  kind of ticket         compared  of  lost  gained  unsteady
   refund in window       60        60  0     0       2
   refund outside window  45        45  0     3       0         no customer may be worse off
   partial refund         30        30  0     0       1
@@ -867,22 +875,22 @@ Compared on 281 of 281 tickets, those both have been recorded answering.
   hand to a person       46        46  0     0       0         no customer may be worse off
 
 Lost: answered right today, and wrong by the new version. Gained: the other way round.
+Unsteady: the answer changes from one run to the next, so it counts as neither.
 
 The wording, where both decided right: 270 replies, 268 of them word for word the same. The judge hasn't been
 recorded reading the other 2 yet.
 
 A ticket costs $0.00102 to answer with it, and $0.00164 today, at list prices. That is over the tickets compared.
 
-Ready to be tried beside what serves: all 281 tickets compared, and nothing holds it.
+Ready to be tried beside today's version: all 281 tickets compared, and nothing holds it.
 
-The governor proposes: Answer live tickets with it too, beside the version that serves. Customers go on
-getting today's answers.
+The governor proposes: Answer live tickets with it too, beside today's version. Customers go on getting
+today's answers.
 It rests on this:
-  On 281 of the 281 tickets of pkg:evals/support-tickets@1.0?hash=1ce21609c58d,
-pkg:instance/policy-1.3?host=agent-app gains 7 and loses 0 against pkg:instance/policy-1.6-6817d783dcf7, with
-4 unsteady.
+  On 281 of the 281 test tickets, policy 1.3 (code) gains 7 customers (wrong today, right with it) and loses
+0 (right today, wrong with it), against policy 1.6 (prompt). 4 are unsteady, and not counted.
   A thousand tickets cost $1.02 with it, and $1.64 today.
-  Answering the 20 live tickets that a trial needs, beside what serves, costs about $0.020.
+  A trial has it answer 20 live tickets beside today's version, which costs about $0.020.
 To approve it: ./agent-demo approve try-policy-1.3
 ```
 
@@ -892,9 +900,9 @@ To approve it: ./agent-demo approve try-policy-1.3
 
 ```text
 Approved by you: try-policy-1.3
-Added to the catalogues:
-  pkg:catalogue/support-workshop, change 33: pkg:outcome/support-reply@1.4
-  pkg:catalogue/support-workshop, change 34: pkg:support/policy@1.3?lang=java
+Recorded:
+  in the workshop, change 33: the recipe support-reply 1.4
+  in the workshop, change 34: the step policy 1.3 (code)
 
 Next, live tickets for both to answer: ./agent-demo live
 ```
@@ -932,9 +940,9 @@ Read them, and say what you think. The guide's answers:
 
 ```text
 Approved by you: publish-policy-1.3
-Added to the catalogues:
-  pkg:catalogue/support, change 78: pkg:support/policy@1.3?lang=java
-  pkg:catalogue/support, change 79: pkg:outcome/support-reply@1.4
+Recorded:
+  in the catalogue, change 78: the step policy 1.3 (code)
+  in the catalogue, change 79: the recipe support-reply 1.4
 ```
 
 ## 9. Fewer calls, every safeguard kept
@@ -947,9 +955,9 @@ The first two steps both read the same message, so one prompt could do both jobs
 
 ```text
 ...
-Compared on 45 of 281 tickets, those both have been recorded answering.
+Compared on 45 of the 281 test tickets: those with recorded answers from both.
 
-  slice                  compared  of  lost  gained  unsteady
+  kind of ticket         compared  of  lost  gained  unsteady
   refund outside window  45        45  2     1       0         held: no customer may be worse off
 
 Lost: answered right today, and wrong by the new version. Gained: the other way round.
@@ -970,7 +978,7 @@ The second isn't:
 ```
 
 ```text
-pkg:support/read@1.1?model=gpt-oss-20b
+read 1.1 (gpt-oss-20b)
 One step that does the work of classify and extract, made with gpt-oss-20b, a smaller model.
 It may not be sent a customer's ticket as it is, only one that is anonymised and card-free.
 
@@ -979,9 +987,9 @@ The planner found a recipe that uses it. Nobody drew this; the contracts say whe
 It asks a model 2 times for each ticket. Today it is 3.
 
 That recipe, against the one customers get today
-Compared on 281 of 281 tickets, those both have been recorded answering.
+Compared on 281 of the 281 test tickets: those with recorded answers from both.
 
-  slice                  compared  of  lost  gained  unsteady
+  kind of ticket         compared  of  lost  gained  unsteady
   refund in window       60        60  2     1       2
   refund outside window  45        45  0     1       0         no customer may be worse off
   partial refund         30        30  1     2       1
@@ -990,24 +998,25 @@ Compared on 281 of 281 tickets, those both have been recorded answering.
   hand to a person       46        46  0     0       0         no customer may be worse off
 
 Lost: answered right today, and wrong by the new version. Gained: the other way round.
+Unsteady: the answer changes from one run to the next, so it counts as neither.
 
 The wording, where both decided right: 268 replies, 145 of them word for word the same. The judge hasn't been
 recorded reading the other 123 yet.
 
 A ticket costs $0.00079 to answer with it, and $0.00102 today, at list prices. That is over the tickets compared.
 
-Ready to be tried beside what serves: all 281 tickets compared, and nothing holds it.
+Ready to be tried beside today's version: all 281 tickets compared, and nothing holds it.
 
-The governor proposes: Answer live tickets with it too, beside the version that serves. Customers go on
-getting today's answers.
+The governor proposes: Answer live tickets with it too, beside today's version. Customers go on getting
+today's answers.
 It rests on this:
-  On 281 of the 281 tickets of pkg:evals/support-tickets@1.0?hash=1ce21609c58d, the recipe with
-pkg:support/read@1.1?model=gpt-oss-20b gains 5 and loses 6 against pkg:outcome/support-reply@1.4, with 5
-unsteady.
+  On 281 of the 281 test tickets, the recipe with read 1.1 (gpt-oss-20b) gains 5 customers (wrong today,
+right with it) and loses 6 (right today, wrong with it), against support-reply 1.4. 5 are unsteady, and not
+counted.
   A thousand tickets cost $0.79 with it, and $1.02 today.
-  It asks a model 2 times for each ticket, and the recipe that serves 3.
-  The recipe that serves promises what isn't due on 2 tickets, and this one on 2 (T-0139, T-0305).
-  Answering the 20 live tickets that a trial needs, beside what serves, costs about $0.016.
+  It asks a model 2 times for each ticket. Today's recipe asks 3 times.
+  Today's recipe promises what isn't due on 2 tickets, and this one on 2 (T-0139, T-0305).
+  A trial has it answer 20 live tickets beside today's version, which costs about $0.016.
 To approve it: ./agent-demo approve try-read-1.1
 ```
 
@@ -1020,9 +1029,9 @@ messages with the details taken out, and every reply must be checked. The planne
 
 ```text
 Approved by you: try-read-1.1
-Added to the catalogues:
-  pkg:catalogue/support-workshop, change 35: pkg:outcome/support-reply@1.5
-  pkg:catalogue/support-workshop, change 36: pkg:support/read@1.1?model=gpt-oss-20b
+Recorded:
+  in the workshop, change 35: the recipe support-reply 1.5
+  in the workshop, change 36: the step read 1.1 (gpt-oss-20b)
 
 Next, live tickets for both to answer: ./agent-demo live
 ```
@@ -1067,9 +1076,9 @@ Both versions decide every live ticket the same, so there is nothing for you to 
 
 ```text
 Approved by you: publish-read-1.1
-Added to the catalogues:
-  pkg:catalogue/support, change 80: pkg:support/read@1.1?model=gpt-oss-20b
-  pkg:catalogue/support, change 81: pkg:outcome/support-reply@1.5
+Recorded:
+  in the catalogue, change 80: the step read 1.1 (gpt-oss-20b)
+  in the catalogue, change 81: the recipe support-reply 1.5
 ```
 
 ## Where that leaves you
@@ -1079,9 +1088,9 @@ Added to the catalogues:
 ```
 
 ```text
-The eval set: 281 tickets with known answers, through pkg:outcome/support-reply@1.5
+The 281 test tickets, whose right answers are known, by the recipe support-reply 1.5
 
-  slice                  tickets  recorded  right  wrong  unsteady
+  kind of ticket         tickets  recorded  right  wrong  unsteady
   refund in window       60       60        52     6      2
   refund outside window  45       45        44     1      0
   partial refund         30       30        29     1      0
@@ -1089,11 +1098,12 @@ The eval set: 281 tickets with known answers, through pkg:outcome/support-reply@
   account                40       40        39     1      0
   hand to a person       46       46        46     0      0
 
+Unsteady: the answer changes from one run to the next, so it counts as neither right nor wrong.
 Of the 13 wrong: 5 were handed to a person, though the policy answers them; 1 had the right decision on the
 wrong clause, or none; 7 were wrong in another way.
 A ticket costs $0.00079 to answer, at the model's list price.
 
-To see a slice's mistakes: ./agent-demo evals "refund outside window"
+To see the mistakes in one kind: ./agent-demo evals "refund outside window"
 ```
 
 | | When you started | Now |
@@ -1118,22 +1128,22 @@ Ticket T-0219, 2026-11-24
 The shop's record: HH-20082, delivered 2026-10-26: Steamer basket (sale)
 
 The steps, one after another
-Recipe pkg:outcome/support-reply@1.5. Each prompt's answer was recorded; no model is called.
+By the recipe support-reply 1.5. Each prompt's answer was recorded; no model is called.
 
-  step         answered by                                  its answer
-  anonymise    pkg:instance/anonymise-1.0?host=agent-app    took out 1 name
-  card-check   pkg:instance/card-check-1.0?host=agent-app   no card number left in it
-  read         pkg:instance/read-1.1-55242369f1f9           refund, wants money-back for Steamer basket
-  policy       pkg:instance/policy-1.3?host=agent-app       clause 5
-  draft        pkg:instance/draft-1.2-2f232e3d2a87          refuse, clause 5
-  refund-rule  pkg:instance/refund-rule-1.1?host=agent-app  lets it go
+  step         answered by             its answer
+  anonymise    anonymise 1.0 (code)    took out 1 name
+  card-check   card-check 1.0 (code)   no card number left in it
+  read         read 1.1 (prompt)       refund, wants money-back for Steamer basket
+  policy       policy 1.3 (code)       clause 5
+  draft        draft 1.2 (prompt)      refuse, clause 5
+  refund-rule  refund-rule 1.1 (code)  lets it go
 
 The reply
   Hi V.,
 
   Thank you for reaching out. As the steamer basket was purchased on sale, our policy only allows
-  returns within 14 days of delivery. Since the request is beyond that period, we’re unable to offer a
-  refund.
+  returns within 14 days of delivery. Since the request is beyond that period, we’re unable to offer
+  a refund.
 
   If there’s anything else we can help with, please let us know.
 
@@ -1151,23 +1161,23 @@ Everything you approved is recorded, with the evidence it rested on. The last tw
 
 ```text
 ...
-2026-12-22 16:30  you approved try-read-1.1
-  Answer live tickets with it too, beside the version that serves. Customers go on getting today's answers.
-  On 281 of the 281 tickets of pkg:evals/support-tickets@1.0?hash=1ce21609c58d, the recipe with
-pkg:support/read@1.1?model=gpt-oss-20b gains 5 and loses 6 against pkg:outcome/support-reply@1.4, with 5
-unsteady.
+2026-12-22 21:09  you approved try-read-1.1
+  Answer live tickets with it too, beside today's version. Customers go on getting today's answers.
+  On 281 of the 281 test tickets, the recipe with read 1.1 (gpt-oss-20b) gains 5 customers (wrong today,
+right with it) and loses 6 (right today, wrong with it), against support-reply 1.4. 5 are unsteady, and not
+counted.
   A thousand tickets cost $0.79 with it, and $1.02 today.
-  It asks a model 2 times for each ticket, and the recipe that serves 3.
-  The recipe that serves promises what isn't due on 2 tickets, and this one on 2 (T-0139, T-0305).
-  Answering the 20 live tickets that a trial needs, beside what serves, costs about $0.016.
-2026-12-22 16:30  you approved publish-read-1.1
+  It asks a model 2 times for each ticket. Today's recipe asks 3 times.
+  Today's recipe promises what isn't due on 2 tickets, and this one on 2 (T-0139, T-0305).
+  A trial has it answer 20 live tickets beside today's version, which costs about $0.016.
+2026-12-22 21:09  you approved publish-read-1.1
   Publish it: customers get its answers from now on.
-  On 281 of the 281 tickets of pkg:evals/support-tickets@1.0?hash=1ce21609c58d, the recipe with
-pkg:support/read@1.1?model=gpt-oss-20b gains 5 and loses 6 against pkg:outcome/support-reply@1.4, with 5
-unsteady.
+  On 281 of the 281 test tickets, the recipe with read 1.1 (gpt-oss-20b) gains 5 customers (wrong today,
+right with it) and loses 6 (right today, wrong with it), against support-reply 1.4. 5 are unsteady, and not
+counted.
   A thousand tickets cost $0.79 with it, and $1.02 today.
-  It asks a model 2 times for each ticket, and the recipe that serves 3.
-  The recipe that serves promises what isn't due on 2 tickets, and this one on 2 (T-0139, T-0305).
+  It asks a model 2 times for each ticket. Today's recipe asks 3 times.
+  Today's recipe promises what isn't due on 2 tickets, and this one on 2 (T-0139, T-0305).
   On 21 live tickets, 21 are decided the same.
 ```
 

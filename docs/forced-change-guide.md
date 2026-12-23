@@ -41,7 +41,7 @@ You don't need to learn these now: come back when you meet one.
 | **withdrawn** | Not to be used again, with the reason kept |
 | **tokens** | How an AI's work is measured and charged for |
 | **governor** | The part of the system that weighs the evidence and says what comes next. A person decides |
-| `pkg:...` | The full name of something the system keeps track of |
+| `tidy-dates 1.4` | Version 1.4 of the library called `tidy-dates` |
 
 ## Before you start
 
@@ -138,7 +138,7 @@ What's the plan?
   Goal: nothing running contains tidy-dates 1.4.
   The rewrite: not written.
 
-  The plan (pkg:plan/tidy-dates-upgrade?hash=35c9e08c287a), weighed in the AI's tokens:
+  The plan, weighed in the AI's tokens:
     1. the AI writes a rewrite from tidy-dates 1.4 to tidy-dates 1.5, from the release notes   4,207 tokens
     2. prove the rewrite: its examples, what it must leave alone, and a second run that finds nothing
     3. a person reads the rewrite and approves it by name, before it is used anywhere
@@ -166,8 +166,8 @@ There is no plan for `labels`. That one waits for Friday.
 
 ```text
 The rewrite the AI wrote, taken from its recording. The demo never calls a model.
-  pkg:rewrite/tidy-dates-upgrade@1.0
-    reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
+  tidy-dates-upgrade 1.0
+    reads code using       tidy-dates 1.4, writes code using tidy-dates 1.5
     written by             gemini-3.8-flash, 4207 tokens (once)
     state                  written
     used on                nothing yet
@@ -180,7 +180,7 @@ Read it. This is all of it:
 ```
 
 ```text
-pkg:rewrite/tidy-dates-upgrade@1.0, all of it
+tidy-dates-upgrade 1.0, all of it
   type: specs.openrewrite.org/v1beta/recipe
   name: tidy.UpgradeTidyDates
   displayName: Upgrade tidy-dates to 1.5
@@ -206,8 +206,8 @@ Before it may be used, it is proved:
 
 ```text
 Proved against its examples, and one more it must leave alone
-  pkg:rewrite/tidy-dates-upgrade@1.0
-    reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
+  tidy-dates-upgrade 1.0
+    reads code using       tidy-dates 1.4, writes code using tidy-dates 1.5
     written by             gemini-3.8-flash, 4207 tokens (once)
     state                  proved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
     approved by            nobody yet, so it can't be used
@@ -225,8 +225,8 @@ A proof isn't permission. Somebody has to read the rewrite and say, by name, tha
 
 ```text
 Approved by you, so it may be used. Any later version needs an approval of its own.
-  pkg:rewrite/tidy-dates-upgrade@1.0
-    reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
+  tidy-dates-upgrade 1.0
+    reads code using       tidy-dates 1.4, writes code using tidy-dates 1.5
     written by             gemini-3.8-flash, 4207 tokens (once)
     state                  approved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
     approved by            you, on Monday 1 March 2027
@@ -244,8 +244,8 @@ Now apply it to the first service. No AI is involved from here on:
 
 ```text
 checkout: the rewrite applied, with no AI. The patched build starts with no evidence; the one serving goes on answering.
-  pkg:rewrite/tidy-dates-upgrade@1.0
-    reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
+  tidy-dates-upgrade 1.0
+    reads code using       tidy-dates 1.4, writes code using tidy-dates 1.5
     written by             gemini-3.8-flash, 4207 tokens (once)
     state                  approved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
     approved by            you, on Monday 1 March 2027
@@ -413,8 +413,8 @@ The last of the four is `returns`:
 
 ```text
 returns: the rewrite applied, with no AI. The patched build starts with no evidence; the one serving goes on answering.
-  pkg:rewrite/tidy-dates-upgrade@1.0
-    reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
+  tidy-dates-upgrade 1.0
+    reads code using       tidy-dates 1.4, writes code using tidy-dates 1.5
     written by             gemini-3.8-flash, 4207 tokens (once)
     state                  approved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
     approved by            you, on Monday 1 March 2027
@@ -483,8 +483,8 @@ would. You say that the old answer is the right one:
 
 ```text
 The build from before was right, says you, so the rewrite is withdrawn
-  pkg:rewrite/tidy-dates-upgrade@1.0
-    reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
+  tidy-dates-upgrade 1.0
+    reads code using       tidy-dates 1.4, writes code using tidy-dates 1.5
     written by             gemini-3.8-flash, 4207 tokens (once)
     state                  withdrawn
     approved by            you, on Monday 1 March 2027
@@ -541,7 +541,7 @@ The AI was told what its rewrite had missed, and wrote the next version:
 ```
 
 ```text
-pkg:rewrite/tidy-dates-upgrade@1.1, all of it
+tidy-dates-upgrade 1.1, all of it
   type: specs.openrewrite.org/v1beta/recipe
   name: tidy.UpgradeTidyDates
   displayName: Upgrade tidy-dates to 1.5
@@ -570,8 +570,8 @@ Your first approval doesn't cover this version, so it needs one of its own:
 
 ```text
 Approved by you, so it may be used. Any later version needs an approval of its own.
-  pkg:rewrite/tidy-dates-upgrade@1.1
-    reads code using       pkg:library/tidy-dates@1.4, writes code using pkg:library/tidy-dates@1.5
+  tidy-dates-upgrade 1.1
+    reads code using       tidy-dates 1.4, writes code using tidy-dates 1.5
     written by             gemini-3.8-flash, 14955 tokens (once)
     state                  approved (2 examples changed as said, 2 left alone, and a second run found nothing to do)
     approved by            you, on Thursday 4 March 2027
@@ -821,12 +821,12 @@ might answer differently. A rewrite can be run again:
 
 ```text
 The audit: each rewrite is run again on the original code, and the build compared with the one written down
-  pkg:rewrite/tidy-dates-upgrade@1.0 (withdrawn), approved by you on Monday 1 March 2027
+  tidy-dates-upgrade 1.0 (withdrawn), approved by you on Monday 1 March 2027
     checkout     written down e6377185, again e6377185  the same     switched on by you, serving now
     delivery     written down 8f590fa6, again 8f590fa6  the same     switched on by you, serving now
     gift-cards   written down 2dcab5dc, again 2dcab5dc  the same     switched on by you
     returns      written down c70ad3e5, again c70ad3e5  the same     never took over
-  pkg:rewrite/tidy-dates-upgrade@1.1, approved by you on Thursday 4 March 2027
+  tidy-dates-upgrade 1.1, approved by you on Thursday 4 March 2027
     checkout     written down e6377185, again e6377185  the same     switched on by you, serving now
     delivery     written down 8f590fa6, again 8f590fa6  the same     switched on by you, serving now
     gift-cards   written down c6c2596d, again c6c2596d  the same     switched on by you, serving now

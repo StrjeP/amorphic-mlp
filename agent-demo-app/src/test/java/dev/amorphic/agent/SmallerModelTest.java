@@ -97,7 +97,7 @@ class SmallerModelTest {
         assertThatThrownBy(() -> governor.permit("gpt-oss-20b", "anything", "you")).hasMessageContaining("isn't a use");
         assertThatThrownBy(() -> governor.permit("nobody", "shadow", "you")).hasMessageContaining("says nothing");
         assertThat(look(CLASSIFY).needs()).isNull();
-        assertThat(look(CLASSIFY).proposal().evidence()).anySatisfy(e -> assertThat(e).contains("live tickets that a trial needs", "costs about $"));
+        assertThat(look(CLASSIFY).proposal().evidence()).anySatisfy(e -> assertThat(e).contains("live tickets beside today's version", "costs about $"));
 
         // The data team's code is used here for the first time, so it is theirs to approve.
         assertThatThrownBy(() -> governor.approve(TRY, "you", null)).hasMessageContaining("for data to approve");

@@ -90,7 +90,7 @@ public final class Governor {
 
         String words() {
             return "nobody has signed for customers' tickets to go to " + models.stream().map(Address::name).collect(Collectors.joining(" or "))
-                    + (use == Permission.Use.SERVE ? " to answer customers" : ", not even beside what serves");
+                    + (use == Permission.Use.SERVE ? " to answer customers" : ", not even in a trial");
         }
     }
 
@@ -211,7 +211,7 @@ public final class Governor {
             Optional<Recipe> found = stage == Stage.ON_TRIAL ? Optional.of(tried(v.address()))
                     : wants.recipeWith(v.address()).map(Wants.Planned::recipe);
             if (found.isEmpty()) {
-                return new Finding(v.address(), stage, null, null, List.of("the recipe that serves has no step it could replace, and the planner"
+                return new Finding(v.address(), stage, null, null, List.of("today's recipe has no step it could replace, and the planner"
                         + " finds no better recipe with it"), null, proof, null, null, null);
             }
             Recipe made = found.get();
@@ -232,10 +232,10 @@ public final class Governor {
         }
         evidence.addAll(evidence(judged));
         if (added != null && added.calls().after() != added.calls().before()) {
-            evidence.add("It asks a model " + added.calls().after() + " times for each ticket, and the recipe that serves " + added.calls().before() + ".");
+            evidence.add("It asks a model " + added.calls().after() + " times for each ticket. Today's recipe asks " + added.calls().before() + " times.");
         }
         if (added != null) {
-            evidence.add("The recipe that serves promises what isn't due on " + added.before().size() + " tickets, and this one on "
+            evidence.add("Today's recipe promises what isn't due on " + added.before().size() + " tickets, and this one on "
                     + added.after().size() + (added.after().isEmpty() ? "" : " (" + String.join(", ", added.after()) + ")") + ".");
         }
         return next(new Subject(v.address(), slug(v.address()), stage, owner, owner(v.address()), () -> tried(v.address()), null),
@@ -291,6 +291,7 @@ public final class Governor {
         List<Address> unsigned = models.unsigned(versions, use);
         Needs needs = unsigned.isEmpty() ? null : new Needs(unsigned, use);
         if (needs != null) {
+            reasons.replaceAll(r -> r.replace("nothing holds it", "nothing else holds it"));
             reasons.add(0, needs.words());
         }
         int trialOf = trialOf(serving);
@@ -301,11 +302,11 @@ public final class Governor {
                         + " can be put down to one of them");
             }
             if (judged.cost() != null) {
-                evidence.add(String.format(Locale.ROOT, "Answering the %d live tickets that a trial needs, beside what serves, costs about $%.3f.",
+                evidence.add(String.format(Locale.ROOT, "A trial has it answer %d live tickets beside today's version, which costs about $%.3f.",
                         trialOf, trialOf * judged.cost().after()));
             }
             return new Finding(it.address(), stage, judged, null, reasons, judged.state() != Candidates.State.READY || !free || needs != null ? null
-                    : proposal(Move.TRY, it, "Answer live tickets with it too, beside the version that serves."
+                    : proposal(Move.TRY, it, "Answer live tickets with it too, beside today's version."
                             + " Customers go on getting today's answers.", evidence).ownedBy(it.tries()), proof, added, needs, it.together());
         }
         Live.Trial trial = live.trial(serving, it.tried().get(), trialOf);
@@ -365,8 +366,10 @@ public final class Governor {
         body.withArray("uses").add(asked.word());
         body.put("by", by).put("on", LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC).toString());
         String what = "Customers' tickets may go to " + model + (asked == Permission.Use.EVAL ? " as test cases."
-                : asked == Permission.Use.SHADOW ? " to be answered beside what serves." : " to answer customers.");
-        List<String> terms = now.instead().entrySet().stream().map(e -> "In place of " + e.getKey() + ", only " + e.getValue() + ".").toList();
+                : asked == Permission.Use.SHADOW ? " to be answered in a trial, beside today's version." : " to answer customers.");
+        List<String> terms = now.instead().entrySet().stream().map(e -> "It may not be sent a customer's "
+                + e.getKey().name() + " as it is, only one that is " + e.getValue().toString().replaceFirst("^.* is ", "").replace(", ", " and ")
+                + ".").toList();
         // Nobody proposed it, so what this demo calls it goes in the details.
         return own(approvals.byHand(by, word(Move.PERMIT), address, what, terms,
                 List.of(add(published, address, Map.of("permission", body), what, by)),
@@ -580,8 +583,9 @@ public final class Governor {
         int gained = j.slices().stream().mapToInt(s -> s.gained().size()).sum();
         int unsteady = j.slices().stream().mapToInt(s -> s.unsteady().size()).sum();
         return "On " + j.compared() + " of the " + j.cases() + " tickets of " + candidates.evalSet() + ", " + j.instance()
-                + " gains " + gained + " and loses " + lost + " against " + j.publishedInstance() + ", with " + unsteady
-                + " unsteady.";
+                + " gains " + gained + (gained == 1 ? " customer" : " customers") + " (wrong today, right with it) and loses " + lost
+                + " (right today, wrong with it), against " + j.publishedInstance() + "."
+                + (unsteady == 0 ? "" : " " + unsteady + (unsteady == 1 ? " is" : " are") + " unsteady, and not counted.");
     }
 
     private static String tickets(Live.Trial t) {

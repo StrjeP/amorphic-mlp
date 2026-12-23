@@ -144,8 +144,8 @@ standing() {
 
 # A rewrite, in words: who wrote it, what it cost, whether it is proved, and where it has been used.
 rewrite_words() {
-  jq -r "$DAYS"' .[] | "  \(.address)",
-    "    reads code using       \(.from), writes code using \(.to)",
+  jq -r "$DAYS$NAMES"' .[] | "  \(.address | name)",
+    "    reads code using       \(.from | name), writes code using \(.to | name)",
     "    written by             \(.by), \(.tokens) tokens (once)",
     "    state                  \(.state)" + (if .state == "proved" or .state == "approved" then " (\(.changed) examples changed as said, \(.left) left alone, and a second run found nothing to do)" else "" end),
     (if .approved != null then "    approved by            \(.approved.by), on \(.approved.on | day)"
@@ -164,7 +164,7 @@ rewrite_show() {
   all="$(ask "$APP_URL/rewrites")"
   jq -e '. != []' <<<"$all" >/dev/null || die "no rewrite has been written yet: $DEMO_NAME rewrite write"
   if [[ -z "${1:-}" ]]; then
-    say "$(jq -r '.[-1].address' <<<"$all"), all of it"
+    say "$(jq -r "$NAMES"'.[-1].address | name' <<<"$all"), all of it"
     jq -r '.[-1].text' <<<"$all" | sed -e '/^---$/d' -e '/^$/d' -e 's/^/  /'
     return
   fi
@@ -307,8 +307,8 @@ cmd_audit() {
   out="$(ask -X POST "$APP_URL/audit")"
   say "The audit: each rewrite is run again on the original code, and the build compared with the one written down"
   if jq -e '.uses == []' <<<"$out" >/dev/null; then echo "  No rewrite has been used yet."; else
-    jq -r "$DAYS"' def wide(n): . + " " * ([n - length, 1] | max);
-      .uses | group_by(.rewrite)[] | "  \(.[0].rewrite)" + (if .[0].state == "withdrawn" then " (withdrawn)" else "" end) +
+    jq -r "$DAYS$NAMES"' def wide(n): . + " " * ([n - length, 1] | max);
+      .uses | group_by(.rewrite)[] | "  \(.[0].rewrite | name)" + (if .[0].state == "withdrawn" then " (withdrawn)" else "" end) +
           (if .[0].allowed == null then ", approved by nobody" else ", approved by \(.[0].allowed.by) on \(.[0].allowed.on | day)" end),
         (.[] | "    \(.service | wide(12)) written down \(.logged[:8]), again \(if .again == null then "no build" else .again[:8] end)  "
           + (if .same then "the same" else "NOT THE SAME" end | wide(13))
@@ -378,6 +378,9 @@ cmd_services() {
     | awk -F'\t' '{ printf "  %-12s used by %s\n", $1, $2 }'
 }
 
+# A name in place of an address: pkg:library/tidy-dates@1.4 is printed as tidy-dates 1.4.
+NAMES='def name: sub("^pkg:[^/]+/"; "") | sub("\\?.*$"; "") | sub("@"; " ");'
+
 DAYS='def day: strptime("%Y-%m-%d") | strftime("%A %d %B %Y") | sub(" 0"; " ");'
 
 cmd_builds() {
@@ -418,7 +421,7 @@ cmd_plan() {
     (if (.already | length) > 0 then "  Already patched and on trial: \(.already | join(", "))." else empty end),
     "",
     (if (.steps | length) == 0 then "  Nothing left to plan." else
-      "  The plan (\(.plan | sub("hash=(?<h>.{12}).*"; "hash=\(.h)"))), weighed in the AI\u0027s tokens:",
+      "  The plan, weighed in the AI\u0027s tokens:",
       (.steps[] | "    \(.number). \(.does)" +
         (if .service != null then " (\(.faces))" else "" end)
         + (if .tokens > 0 then "   \(.tokens | commas) tokens" + (if .estimated then ", estimated" else "" end) else "" end)),
