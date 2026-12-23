@@ -17,7 +17,7 @@ This guide takes you from there to better and cheaper answers, one command at a 
 Allow about 30 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
 captured on 22 December 2026, and some show only the part that matters (`...` marks what is left out). Yours will match,
 apart from the times, because **no AI is called**: every answer was recorded beforehand, so nothing is spent. For the why
-behind it, read [the article](article.md).
+behind it, read [the deep dive](deep-dive.md) or [the article](article.md).
 
 A customer's message is called a ticket. The four steps that answer one are:
 
@@ -88,12 +88,20 @@ The first command builds the app and starts it, which takes a minute or two the 
 
 ## The short version: a narrated tour
 
+The first two parts have a short tour of their own, which takes about two minutes:
+
+```bash
+./agent-demo tour fix
+```
+
+This one tells the whole story, in about ten:
+
 ```bash
 ./agent-demo tour
 ```
 
-The tour tells the same story in plain words. You approve each proposal by pressing Enter, and four times you say which of
-two answers is right. It always starts afresh, and the detail goes to `demos/agent/run/.run/tour.log`.
+It tells the same story in plain words. You approve each proposal by pressing Enter, and four times you say which of
+two answers is right. Both tours start afresh, and the detail goes to `demos/agent/run/.run/tour.log`.
 
 Before following the rest of this guide, stop it and clear what it recorded. The next command starts afresh:
 

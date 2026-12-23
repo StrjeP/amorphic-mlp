@@ -8,6 +8,12 @@
 - A shop's support pipeline, `pkg:outcome/support-reply@1.0`: classify, extract, policy, draft, each a prompt on `gpt-oss-120b` (`pkg:support/<step>@1.0?model=`; the prompt is the instance, named by a hash, in `instances.yaml`).
 - `./agent-demo run [ticket]`, `evals [slice]`, `candidates`, `live [ticket [word]]`, `approve <id>`, `decisions`, `judge`, `up`, `down`.
 
+## The short tours
+
+- The demo is being split into four short stories: "A fix that isn't safe" (`./agent-demo tour fix`, built), then "You are the judge", "Something is missing" and "The same answers for less". Each says what happens; the reasons go in `docs/deep-dive.md`. `tour.sh`, the whole story in nine panels, stays until the fourth is built.
+- `run/scripts/tour-lib.sh` is what they share. `expect` stops a tour when the app's numbers aren't what the next line is about to say.
+- In the app's JSON a slice's `held` is a word (`NOT_HELD`, `NONE_MAY_BE_LOST`, `SELDOM_BY_CHANCE`), so a test in jq must compare it: every one of them counts as true.
+
 ## What the commands print
 
 - For somebody who has never seen the demo. `demos/agent/run/scripts/names.sh` turns addresses into names (`plain_names`, and `added_names` for a list of what was added to a catalogue); the code, the JSON and the records keep addresses. `demos/agent/docs/details.md` lists both.
