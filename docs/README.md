@@ -16,7 +16,7 @@ Each demo can be met in three ways. The **tour** tells the story in your termina
 | **Making room** | `./capacity-demo tour`, then `./capacity-demo tour memory` | [Making room](../demos/capacity/docs/article.md) | [Guide](../demos/capacity/docs/guide.md) |
 | **Patched by Friday** | `./forced-change-demo tour` | [Patched by Friday](../demos/forced-change/docs/article.md) | [Guide](../demos/forced-change/docs/guide.md) |
 
-[The story](../demos/pricing/docs/story.md) tells the first demo with no commands at all. [The Governor](articles/the-governor.md) is an earlier article on the idea that runs through all of them: a system that proposes its own changes, from evidence.
+[The deep dive](../demos/pricing/docs/deep-dive.md) explains each step of the first demo, with nothing to run. [The Governor](articles/the-governor.md) is an earlier article on the idea that runs through all of them: a system that proposes its own changes, from evidence.
 
 ## To know where things stand
 

@@ -32,7 +32,7 @@ The demo tells this as three goals, one after another, and the tour runs all thr
 
 The third goal is where this is heading. The first two move code to where it runs best. The third changes how the work is done, from a goal and the contracts available, with no one drawing the new design. The planner is the part of this work with the most room to grow, and [Reshaping the pipeline](../../pipeline/docs/article.md) takes it further.
 
-To go further, read the [story of the steps](story.md), do each one yourself with the [step-by-step guide](guide.md), or look something up in the [demo in detail](details.md). How it was built is in the [plan](../../../docs/history/amorphic-mlp-plan.md).
+To go further, read [why each step works](deep-dive.md), do each one yourself with the [step-by-step guide](guide.md), or look something up in the [demo in detail](details.md). How it was built is in the [plan](../../../docs/history/amorphic-mlp-plan.md).
 
 ## Beyond the demo
 
