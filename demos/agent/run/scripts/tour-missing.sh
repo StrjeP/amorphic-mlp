@@ -39,7 +39,7 @@ para "Customers now get the new answers, and most of the wrong promises are gone
 echo
 para "Better prompts make mistakes rarer. They don't rule them out."
 echo
-dim "New here? See the first two stories: $DEMO_NAME tour fix, then $DEMO_NAME tour judge"
+dim "New here? See the first two stories: $DEMO_NAME tour, then $DEMO_NAME tour judge"
 dim "The shop is made up. The AI's answers are real, and were recorded beforehand: none is asked for now."
 pause
 
@@ -111,4 +111,4 @@ echo
 echo "  $DEMO_NAME decisions    every approval, with its evidence"
 echo "  $DEMO_NAME down         stop, and clear up"
 echo
-para "To see why each step works, read the deep dive: demos/agent/docs/deep-dive.md. For the rest of the story, from the start and in more detail: $DEMO_NAME tour"
+para "To see why each step works, read the deep dive: demos/agent/docs/deep-dive.md. Next, the same answers for half the price: $DEMO_NAME tour less"

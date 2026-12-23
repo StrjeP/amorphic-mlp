@@ -14,7 +14,7 @@ This guide takes you from there to better and cheaper answers, one command at a 
 4. ask for a safeguard that nobody had built, and test it when it comes;
 5. move to a smaller AI, then to ordinary code, then to fewer steps, and keep every safeguard.
 
-Allow about 30 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
+Allow about 30 minutes, or eight for the [four short tours](#the-short-version-four-narrated-tours). Every output below is real,
 captured on 22 December 2026, and some show only the part that matters (`...` marks what is left out). Yours will match,
 apart from the times, because **no AI is called**: every answer was recorded beforehand, so nothing is spent. For the why
 behind it, read [the deep dive](deep-dive.md) or [the article](article.md).
@@ -86,12 +86,12 @@ and no account with an AI provider. Run every command from the top of the reposi
 
 The first command builds the app and starts it, which takes a minute or two the first time.
 
-## The short version: a narrated tour
+## The short version: four narrated tours
 
-Parts 1 to 6 are told in three short tours, of about two minutes each:
+These tell the same story in plain words, in about two minutes each:
 
 ```bash
-./agent-demo tour fix
+./agent-demo tour
 ```
 
 ```bash
@@ -102,16 +102,14 @@ Parts 1 to 6 are told in three short tours, of about two minutes each:
 ./agent-demo tour missing
 ```
 
-This one tells the whole story, in about ten:
-
 ```bash
-./agent-demo tour
+./agent-demo tour less
 ```
 
-It tells the same story in plain words. You approve each proposal by pressing Enter, and four times you say which of
-two answers is right. Every tour starts afresh, and the detail goes to `demos/agent/run/.run/tour.log`.
+You approve each proposal by pressing Enter. The last tour covers parts 7 to 9 by a shorter way. It leaves out part 7, so
+some of its figures differ until the end. Every tour starts afresh, and the detail goes to `demos/agent/run/.run/tour.log`.
 
-Before following the rest of this guide, stop it and clear what it recorded. The next command starts afresh:
+Before following the rest of this guide, stop the last one and clear what it recorded. The next command starts afresh:
 
 ```bash
 ./agent-demo down

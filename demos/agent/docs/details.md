@@ -37,15 +37,17 @@ The commands use plain names. The code, the JSON, the records and `scripts/recor
 
 ## Run it
 
-You need Java 21, `jq` and `curl`. No Docker. From the top of the repository, `./agent-demo tour fix` (a better prompt that
-isn't safe), `./agent-demo tour judge` (you say which answer is right) and `./agent-demo tour missing` (a check that
-nobody had built) tell the first three stories, in about two minutes each. The longer tour tells the whole story in nine panels,
-in about ten minutes. You approve each change, and four times you say which of two answers is right. It starts afresh, so it
-removes what you approved before:
+You need Java 21, `jq` and `curl`. No Docker. Four short tours tell the story, in about two minutes each. Run
+them from the top of the repository:
 
-```bash
-./agent-demo tour
-```
+| Tour | What it tells |
+|---|---|
+| `./agent-demo tour` | A better prompt that isn't safe |
+| `./agent-demo tour judge` | You say which of two answers is right |
+| `./agent-demo tour missing` | A check that nobody had built |
+| `./agent-demo tour less` | The same answers for less |
+
+Each starts afresh, so it removes what you approved before.
 
 To do the same by hand, one command at a time, follow [the guide](guide.md). The rest of this page is the
 reference. To answer one ticket:

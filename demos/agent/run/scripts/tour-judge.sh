@@ -14,7 +14,7 @@ usage() {
 Usage: $DEMO_NAME tour judge [--no-pause]
 
 Tells the second story, "You are the judge", in about two minutes, starting from a fresh run (it stops a running demo and
-removes what it wrote first, approvals included). See "$DEMO_NAME tour fix" before it. You read one customer's message and
+removes what it wrote first, approvals included). See "$DEMO_NAME tour" before it. You read one customer's message and
 say which of two answers is right, and approve one change by pressing Enter.
 --no-pause runs straight through, choosing the new answer and approving the change.
 No AI is called, and nothing is spent. The full output of each step goes to .run/tour.log.
@@ -39,7 +39,7 @@ para "The new version has passed its tests, and you agreed to try it. Now new me
 echo
 para "For the test messages, the right answers were known. For these, they aren't."
 echo
-dim "New here? See the first story: $DEMO_NAME tour fix"
+dim "New here? See the first story: $DEMO_NAME tour"
 dim "The shop is made up. The AI's answers are real, and were recorded beforehand: none is asked for now."
 pause
 

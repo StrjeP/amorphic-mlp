@@ -17,7 +17,7 @@ This demo shows a system that improves its own answers, and has to prove each im
 
 At the start, 197 of 281 test messages are answered right, and by the end 265 are. Customers promised something they are not owed fall from 24 to 2, and each answer costs about half as much.
 
-To watch it happen, run `./agent-demo tour` from the top of the repository, which takes about ten minutes and needs Java 21, curl and jq. (`./agent-demo tour fix`, `./agent-demo tour judge` and `./agent-demo tour missing` tell just the first parts, in about two each.) The shop and its customers are made up. The AI's answers are real, and were recorded beforehand, so running the demo asks no AI and costs nothing.
+To watch it happen, run `./agent-demo tour` from the top of the repository, which tells the first of [four short stories](../README.md) in about two minutes, and needs Java 21, curl and jq. The last of them leaves out one of the changes described here, so some of its figures differ on the way. The shop and its customers are made up. The AI's answers are real, and were recorded beforehand, so running the demo asks no AI and costs nothing.
 
 ## Why this one is harder
 
@@ -210,7 +210,7 @@ The governor plays the same part in all of them: it proposes from the evidence, 
 
 ## Where it leads
 
-`./agent-demo tour` tells the whole story, and [the guide](guide.md) walks through it by hand. [The demo in detail](details.md) has every command, and how the answers were recorded.
+[The demo's page](../README.md) has the four short tours, and [the guide](guide.md) walks through it all by hand. [The demo in detail](details.md) has every command, and how the answers were recorded.
 
 The next demo is [Making room](../../capacity/docs/article.md), where the system sees a shortage coming and does something about it in time. The wider argument is in [The Governor: Letting Evidence Reshape a System](../../../docs/articles/the-governor.md).
 
