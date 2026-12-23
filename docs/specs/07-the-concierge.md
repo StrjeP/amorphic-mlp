@@ -61,7 +61,7 @@ If the version now serving is among those left, it is the best. Otherwise the be
 
 ## 5. When a binding may be used
 
-The same address is often used again: version 1.1 is deployed where 1.0 was. For a while the table says 1.1 and 1.0 still answers. That is normal during a deployment, and a fault if it lasts.
+The same address is often used again: version 1.1 is deployed where 1.0 was. For a while, the version the table names and the version that answers are not the same. That is normal during a deployment, and a fault if it lasts.
 
 Today a binding is checked when a new table is applied, and not again until the next one. A later deployment to the same address changes who answers, and nothing updates the binding. The replies and the inventory do show it, but nothing acts on that.
 
@@ -88,6 +88,7 @@ A deployment of 1.1 over 1.0 goes like this:
 - **Only what is seen moves a binding to confirmed:** a version saying who it is, when asked or in a reply. Starting a deployment is not evidence that it worked.
 - **The state is about what is there. The table is about what should be.** The state never changes the table: that stays with the governor and a person. Where the two differ, the difference is reported.
 - **At most one version is confirmed at an address.**
+- **A loss that was planned is not a fault.** A version may be moving to another address, or be switched off. The inventory is told beforehand, and the binding is then ended, not lost.
 - **No state is final.** Deploying a version again makes it expected again, so going back to 1.0 follows the same path.
 - **Each move is recorded, and none is removed.** The state is read from that record, as an approval's is. So the inventory also begins to remember what was there before.
 
@@ -97,7 +98,7 @@ The inventory keeps these states. How long to wait is an [expectation](../../amo
 
 A service in a container may need two minutes to start. A function started on demand should answer in seconds. A module loaded into the app is there at once or not at all, and trying again won't help. One rule for all of them would be wrong for most.
 
-So each technology has a template in the catalogue, and a version's entry names the one it uses. A template has two parts, because starting and coming back are different:
+So each technology has a template in the catalogue. A version gets the one for where it runs, unless its entry names another. A template has two parts, because starting and coming back are different:
 
 ```yaml
 container-service:
@@ -172,13 +173,15 @@ The two changes to the inventory also affect the planner, which would no longer 
 
 ## 10. The first build
 
+The first item has [a plan](../inventory-bindings-plan.md).
+
 1. **The inventory:** the binding's states, two templates (a service in a container, and a module in the app), and the two changes in section 9. This is useful without the rest.
 2. **`:concierge`,** a part of the framework: a request in, directions out, with the kitchen as its test and its page.
 3. **The pricing demo:** one command that asks for a price from Java or from Python and shows the directions, then the price. When Python has been stopped, asking for it gives a clear no.
 
 The tour stays as it is.
 
-**Left for later:** other preferences (nearest, cheapest, quickest), several choices to pick from, passing a request on to another Concierge, signed directions, and using it for the steps of a recipe.
+**Left for later:** other preferences (nearest, cheapest, quickest), several choices to pick from, passing a request on to another Concierge, signed directions, and using it for the steps of a recipe. For the inventory: being told by events, with an occasional look to catch what they missed; and a strategy from the governor for each loss, such as a move to a new namespace.
 
 ## 11. Decisions
 
@@ -191,6 +194,7 @@ The tour stays as it is.
 - **The inventory looks for versions that have left the table.** Without that, an old version can't be offered.
 - **The inventory keeps the bindings' states.** It already asks who is there. It has to be told when a deployment starts, or it would report every deployment as a fault.
 - **How long to wait is an expectation, from a template,** so that each technology can recover in its own way.
+- **The inventory isn't ready when the wrong version answers,** so the governor waits.
 - **It starts as part of the app.** The other parts became services later, once they worked.
 - **A recovery may happen without a person only to put back the version that should be there,** a limited number of times. Anything that changes which version serves is proposed, and a person approves it.
 
