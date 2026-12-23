@@ -1,5 +1,7 @@
 # Pricing demo: moving the work
 
+This demo lays the foundation for the others: how a system can change its shape safely. Its shape is which program does each job, and where it runs.
+
 ## What it shows
 
 - **Work can move.** Pricing goes from a Python service, to a Java service, to inside the app.
@@ -12,9 +14,9 @@
 
 ### The set-up
 
-You have just taken charge of an app that quotes prices to customers. The app is in Java, but its prices come from a separate Python service. You want one Java app, with less to run.
+You have just taken charge of an app that quotes prices to customers. The app is in Java, but its prices come from a separate service, because the pricing was already written in Python. You want less to run, so you decide it should be one Java app.
 
-Writing the pricing again in Java is the easy part. Switching to it safely is the hard part.
+Writing the pricing again in Java is fairly easy. Switching to it safely is the hard part.
 
 ### What happens
 
