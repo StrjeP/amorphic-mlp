@@ -59,6 +59,6 @@ or it came at 11:00, with no icing
 | `Differs` | A change that is meant to be different |
 | [`ReadmeTest`](src/test/java/dev/amorphic/expectation/ReadmeTest.java) | The example above, checked each time the tests run |
 
-- **See it working:** `./pipeline-demo tour`, where a report that never comes is noticed; or `./agent-demo tour`, for an AI's answers
+- **See it working:** `./pipeline-demo tour partners`, where a list that never comes is noticed; or `./agent-demo tour`, for an AI's answers
 - **The rules in full:** [spec 06](../../docs/specs/06-eval-runs-and-the-gate.md) covers judging an AI's answers
 - **Next:** [delivery](../delivery/README.md), which records what arrived

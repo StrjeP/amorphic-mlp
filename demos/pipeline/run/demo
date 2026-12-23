@@ -1053,8 +1053,9 @@ usage() {
 Usage: ${DEMO_NAME:-./demo} <command>
 
   tour simple [--no-pause]  start here: a small pipeline with one check too many, in about a minute
-  tour [--no-pause]  the whole story in eight panels, narrated in plain words, from a fresh run (about
-                five minutes); you approve each proposal with Enter, --no-pause approves them all
+  tour [--no-pause]  four teams and nine steps: work combined across teams, and the old way kept until it isn't
+                needed (about two minutes); you approve each proposal with Enter, --no-pause approves them all
+  tour refunds [--no-pause]  a fix that is meant to change the figures, and the past corrected (about two minutes)
   tour partners [--no-pause] [--rest elsewhere|new-date]  act 2 in eight panels, about eight minutes: expectations that
                 rest on people outside; you approve, and choose what to do when an order can't all come in time
   tour network [--no-pause]  act 3 in five panels, about four minutes: one shop's file is late, and each
@@ -1143,6 +1144,7 @@ case "$cmd" in
   decisions) cmd_decisions "$@" ;;
   tour)
     if [[ "${1:-}" == "simple" ]]; then shift; exec "$ENV_DIR/scripts/tour-simple.sh" "$@"; fi
+    if [[ "${1:-}" == "refunds" ]]; then shift; exec "$ENV_DIR/scripts/tour-refunds.sh" "$@"; fi
     if [[ "${1:-}" == "partners" ]]; then shift; exec "$ENV_DIR/scripts/tour-partners.sh" "$@"; fi
     if [[ "${1:-}" == "network" ]]; then shift; exec "$ENV_DIR/scripts/tour-network.sh" "$@"; fi
     exec "$ENV_DIR/scripts/tour.sh" "$@" ;;

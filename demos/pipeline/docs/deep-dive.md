@@ -1,0 +1,68 @@
+# Deep dive: why each step works
+
+[The demo's page](../README.md) tells its first two stories in short, and `./pipeline-demo tour simple` and `./pipeline-demo tour` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+
+Later stories have articles of their own, linked from the demo's page.
+
+## Finding a step that adds nothing
+
+Each step says two things: what it needs, and what it guarantees. Together these are its **contract**. In the first story:
+
+| Step | It needs | It guarantees |
+|---|---|---|
+| Intake collects | the date | orders with nothing missing |
+| Reporting checks again | orders | orders with nothing missing |
+| Reporting adds up | orders with nothing missing | the report |
+
+The system goes through the steps in order, keeping track of what is already certain. When it reaches the second step, everything that step guarantees is certain already. So the step can't tell anybody anything new.
+
+It never compares the teams' code. It relies on the contracts being true, which is why a plan is only a plan until it has run. Contracts are kept in the **catalogue**, the list of every step and version there is.
+
+## Planning a shorter way
+
+The part of the system that works out a new way is called the **planner**. It is given the report that is wanted and the contracts of the steps there are. It looks for a way with the fewest readings of the orders, and then the fewest copies. A reading of the whole night's orders is called a **pass**.
+
+![The full pipeline: four teams, nine steps and three copies](images/as-it-is.svg)
+
+In the picture, **dedupe** means taking out orders that were sent twice, and **join** means adding each customer's region. Finding the customer list is the ninth step. It reads no orders, so nine steps make eight passes.
+
+Leaving out the four extra checks brings the passes down from eight to four. Combining steps brings them down to two. Taking out repeats, adding a region and adding up can each be done one order at a time, so each order can go straight through all three. The orders are read once for the three of them, and no copy is needed in between.
+
+That combined step is called a **bundle**. Its contract is worked out from the contracts of its parts, so it is held to the same standard. The teams still own their parts of it.
+
+## Proving it, side by side
+
+The new way runs every night on the same orders, but the board still gets the old report. This is called running in **shadow**. What a report must be, and by when, is its **expectation**: nothing missing, nothing counted twice, and there by 06:00. The new report must also match the old one exactly, seven nights in a row.
+
+On one night that the tour leaves out, a till left the amounts off three orders. Intake's check stopped both ways, and there was no report. That is better than a wrong one, and the night counts neither for the new way nor against it. It also shows why Intake's check stays: it is the one that finds the problem.
+
+## Agreeing to it
+
+The part that reads the evidence and proposes each change is called the **governor**. It can't approve its own proposals. Every team whose steps would be replaced must agree, and each approval is recorded with the evidence that team was shown.
+
+Then one more night has to go well, because an approval rests on evidence from before it was given. On another night the tour leaves out, the new way started late, and its report wasn't there in time. Nothing had failed, and there was no error to find. It was noticed because a report was expected. The approvals no longer matched the evidence, so all four teams were asked again.
+
+Taking over is a small move. The board's report is a name that points to a file, and now it points to the file the new way has already made. Nothing is made again, so the board gets exactly what was compared.
+
+## Keeping the old way
+
+The old way is now the **fallback**. It goes on running in shadow, and going back to it is the same small move in the other direction.
+
+How long to keep it depends on the kind of night. Seven ordinary nights say nothing about a month end, when the orders may look different. So each kind is counted by itself:
+
+| Kind of night | Must go well without the old way |
+|---|---|
+| Ordinary | 7 in a row |
+| Sunday | 2 in a row |
+| Month end | 1 |
+| Quarter end | 1 |
+
+The numbers are small, to keep the demo short. On a night when the old way isn't needed, it doesn't run at all. Once no kind of night needs it, the governor asks the four teams whether it can go.
+
+The copies are handled in the same way. The place where a team keeps its copy is its **staging**. Once nothing that still runs uses it, the governor asks the team that owns it. Intake's copy stays, because the new way reads from it.
+
+## Where next
+
+- [The article](article.md): the same moves with a picture of each, and what they add to the pricing demo
+- [The guide](guide.md): do each step yourself, with both nights the tour leaves out
+- `./pipeline-demo tour refunds`: what happens when the report is meant to change

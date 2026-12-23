@@ -17,7 +17,7 @@ What you will see:
 - **A way back.** The old pipeline is kept until ordinary nights, Sundays, a month end and a quarter end have all gone well without it.
 - **A change that is meant to differ.** A fix says beforehand which figures it will change, and anything else that changes counts against it.
 
-To see it, run `./pipeline-demo tour` from the top of the repository. It takes about five minutes, and needs Java 21, curl, jq and python3. The [step-by-step guide](guide.md) goes through the same story by hand. The nights are simulated and the data is made up, but every figure below is what the demo prints.
+To see it, run `./pipeline-demo tour` from the top of the repository, and then `./pipeline-demo tour refunds` for the last part. Each takes about two minutes, and they need Java 21, curl, jq and python3. The [step-by-step guide](guide.md) goes through the whole story by hand, with two nights that go wrong, which the tour leaves out. The nights are simulated and the data is made up, but every figure below is what the demo prints.
 
 ![The same report: eight passes and three copies, or two and one](images/cover.svg)
 
@@ -136,7 +136,7 @@ The moves are the same ones: run beside, compare, take over, keep a way back, sw
 The demo keeps some things simple, and they are worth saying plainly:
 
 - The nights are simulated and the data is made up, so the timings are only illustrative. What goes wrong (the two till faults, the late night, and refunds counted as sales) was planted.
-- The four teams are played by you. In the tour, one press of Enter approves for all of them.
+- The four teams are played by you. In the tour, one press of Enter approves for every team a change concerns.
 - Reports are numbered and kept track of one by one, but the copies the teams keep along the way are not.
 - Every team that owns a step must approve. There is no majority vote, and nothing is approved automatically.
 - The rule a fix can give is one column and one value, such as `refund = true`. Richer rules, taken from a step's own contract, would follow.

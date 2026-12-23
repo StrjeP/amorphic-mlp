@@ -11,7 +11,7 @@ Each folder has a `CLAUDE.md` with its own notes. **Read the one for the code yo
 | Demo | Run it | Its folder | Its code |
 |---|---|---|---|
 | Moving the work (pricing) | `./pricing-demo` | `demos/pricing/` | `app/`, `services/python/`, `services/java/` |
-| Reshaping the pipeline, and its two later stories | `./pipeline-demo` | `demos/pipeline/` | `app/`, `outsiders/` |
+| Reshaping the pipeline, and its later stories | `./pipeline-demo` | `demos/pipeline/` | `app/`, `outsiders/` |
 | Judging the answer | `./agent-demo` | `demos/agent/` | `app/` |
 | Making room | `./capacity-demo` | `demos/capacity/` | `app/`, `job/` |
 | Patched by Friday | `./forced-change-demo` | `demos/forced-change/` | `app/` |
