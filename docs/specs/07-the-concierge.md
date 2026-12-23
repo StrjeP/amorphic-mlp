@@ -1,6 +1,6 @@
 # Spec 07: The Concierge
 
-**Status:** pass 1, settled 23 December 2026. Drafted by Claude from the user's request and the notes below, then settled with the user; the decisions are listed at the end. **Nothing is built yet.**
+**Status:** pass 1, settled 23 December 2026. Drafted by Claude from the user's request and the notes below, then settled with the user; the decisions are listed at the end. **The inventory's part (section 5) is built. The Concierge itself isn't.**
 
 **Sources:** the Directory, Composer and Concierge notes. Builds on [spec 01](01-consistent-addressing.md) (addresses, best match), [spec 02](02-envelope-and-uniform-access.md) (how a version is called), [spec 03](03-topology.md) (who answered) and [spec 05](05-catalogue.md) (the catalogue). The example is a kitchen, as in the framework's tests.
 
@@ -26,7 +26,7 @@ These are in [the glossary](../terminology.md) too.
 | **Directions** | The Concierge's answer: which version, where it is, how to call it, and why. |
 | **Binding** | The link between one version and the address where it is reached. |
 | **Template** | An expectation written once for a technology, and used each time something of that technology is deployed or lost. |
-| **On trial** | Said of a version the address table has only as a shadow or a canary. |
+| **On trial** | Said of a version the address table has only as a shadow or a canary, and that has never been the serving one. |
 
 ## 3. The request
 
@@ -181,7 +181,7 @@ The changes to the inventory also affect the planner, which no longer plans with
 
 ## 10. The first build
 
-The first item is built, and [its plan](../inventory-bindings-plan.md) says how. The other two aren't.
+The first item is built, and [its plan](../inventory-bindings-plan.md) says how. The other two have [a plan](../concierge-plan.md).
 
 1. **The inventory:** the binding's states, two templates (a service in a container, and a module in the app), and the two changes in section 9. This is useful without the rest.
 2. **`:concierge`,** a part of the framework: a request in, directions out, with the kitchen as its test and its page.
@@ -189,7 +189,7 @@ The first item is built, and [its plan](../inventory-bindings-plan.md) says how.
 
 The tour stays as it is.
 
-**Left for later:** other preferences (nearest, cheapest, quickest), several choices to pick from, passing a request on to another Concierge, signed directions, and using it for the steps of a recipe. For the inventory: being told by events, with an occasional look to catch what they missed; and a strategy from the governor for each loss, such as a move to a new namespace.
+**Left for later:** other preferences (nearest, cheapest, quickest), several choices to pick from, passing a request on to another Concierge, signed directions, and using it for the steps of a recipe. Also where something is, as a qualifier in the catalogue, so that the nearest can be found; and proposing a combination when no single version meets the request ([the plan](../concierge-plan.md#for-later) says more). For the inventory: being told by events, with an occasional look to catch what they missed; and a strategy from the governor for each loss, such as a move to a new namespace.
 
 ## 11. Decisions
 
@@ -199,6 +199,7 @@ The tour stays as it is.
 - **It answers with directions,** and the caller makes the call.
 - **The best version is the one serving now,** if it meets the constraints; otherwise the highest that does.
 - **A version on trial isn't offered,** and the answer says that it is on trial. Trials stay with the address table, where the evidence is collected.
+- **A version that has once served is not on trial,** even if the table now has it only as a shadow, to check its successor. So a caller that still needs it can have it.
 - **The inventory looks for versions that have left the table.** Without that, an old version can't be offered.
 - **The inventory keeps the bindings' states.** It already asks who is there. It has to be told when a deployment starts, or it would report every deployment as a fault.
 - **How long to wait is an expectation, from a template,** so that each technology can recover in its own way.
