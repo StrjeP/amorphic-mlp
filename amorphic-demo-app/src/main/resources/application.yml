@@ -32,6 +32,9 @@ amorphic:
   inventory:
     # Evidence records the live table needs before the inventory reports ready.
     min-evidence: 100
+    # What the inventory saw, one JSON line each time that changed. Docker:
+    # AMORPHIC_INVENTORY_RECORD=/records/bindings.jsonl
+    record: build/bindings.jsonl
   governor:
     # Overridden in Docker by AMORPHIC_GOVERNOR_RULES=/env/governor-rules.yaml
     rules: ../amorphic-demo-env/governor-rules.yaml

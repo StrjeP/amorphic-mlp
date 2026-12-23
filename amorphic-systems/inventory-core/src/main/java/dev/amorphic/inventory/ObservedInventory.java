@@ -3,29 +3,47 @@ package dev.amorphic.inventory;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.AddressException;
 import dev.amorphic.catalogue.Catalogue;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
- * Builds the inventory from observation on every call: the live address table, a /health probe
- * of each remote address and who answers there (/meta), the evidence counters and the catalogue. Nothing is stored, so after
- * any move the next observation reflects the new shape.
+ * Builds the inventory from what it sees: the live address table, the evidence counters, the catalogue, and who answers
+ * at each place a version can be reached (/health, then /meta). It looks wherever the table points, and wherever the
+ * catalogue says a version can be reached, so a version that has left the table is still found while it runs.
+ *
+ * <p>Only what answers, is well and says which version it is counts as available. What was seen is kept in a record
+ * ({@link Bindings}), so a version that is lost is still known. It looks each time it is asked, and in between if told
+ * to ({@link #watch}). What runs inside the app isn't in that record: there is nobody separate to ask, so it is there
+ * whenever the table says so.
  */
-public final class ObservedInventory implements Inventory {
+public final class ObservedInventory implements Inventory, AutoCloseable {
+
+    /** How often it looks by itself, for whoever has no reason to choose otherwise. */
+    public static final Duration EVERY = Duration.ofSeconds(5);
 
     private static final Duration MAX_PROBE = Duration.ofSeconds(2);
+    /** How something came to be seen, as the record has it. */
+    private static final String LOOK = "look";
+    private static final System.Logger LOG = System.getLogger(ObservedInventory.class.getName());
 
     private final Sources.Routing routing;
     private final Sources.Evidence evidence;
@@ -35,42 +53,25 @@ public final class ObservedInventory implements Inventory {
     private final int minEvidence;
     private final Clock clock;
     private final Map<Address, String> knownPlacements;
+    private final Bindings bindings;
     private final ExecutorService probes = Executors.newVirtualThreadPerTaskExecutor();
-
-    public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
-            Supplier<Catalogue> catalogue, int minEvidence, Clock clock) {
-        this(routing, evidence, health, catalogue, minEvidence, clock, Map.of());
-    }
+    /** The catalogue as last read, for the terms of a version that is lost. */
+    private volatile Catalogue known;
+    private ScheduledExecutorService watch;
 
     /**
+     * @param meta            asks each place who it is ({@code /meta}, spec 03). What can't say is as good as not there,
+     *                        and an instance of something other than the routed version is a problem
+     * @param catalogue       the catalogue as the reader has it, with the state of its copy (spec 05): a stale copy makes
+     *                        the inventory not ready, and an edit the catalogue refused is reported as a problem
      * @param knownPlacements where tooling is running when the address table doesn't route it, by address
      *                        (for example the inventory itself, in-process by default). Shown against its
      *                        catalogue entry only while it isn't routed.
-     */
-    public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
-            Supplier<Catalogue> catalogue, int minEvidence, Clock clock, Map<Address, String> knownPlacements) {
-        this(routing, evidence, health, () -> CatalogueView.unknown(catalogue.get()), minEvidence, clock,
-                knownPlacements);
-    }
-
-    /**
-     * @param catalogue the catalogue as the reader has it, with the state of its copy (spec 05): a stale copy makes
-     *                  the inventory not ready, and an edit the catalogue refused is reported as a problem
-     */
-    public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
-            Sources.Catalogues catalogue, int minEvidence, Clock clock, Map<Address, String> knownPlacements) {
-        this(routing, evidence, health, (url, timeout) -> MetaCheck.notAsked(), catalogue, minEvidence, clock,
-                knownPlacements);
-    }
-
-    /**
-     * @param meta asks each remote binding who it is ({@code /meta}, spec 03): the placement shows who answered, and
-     *             an instance that realises something other than the routed address is a problem. Not answering
-     *             {@code /meta} is shown on the placement but doesn't make the inventory not ready.
+     * @param record          the file what was seen is kept in. This must be its only writer
      */
     public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
             Sources.Meta meta, Sources.Catalogues catalogue, int minEvidence, Clock clock,
-            Map<Address, String> knownPlacements) {
+            Map<Address, String> knownPlacements, Path record) {
         this.meta = meta;
         this.knownPlacements = Map.copyOf(knownPlacements);
         this.routing = routing;
@@ -79,6 +80,44 @@ public final class ObservedInventory implements Inventory {
         this.catalogue = catalogue;
         this.minEvidence = minEvidence;
         this.clock = clock;
+        this.bindings = new Bindings(record, new Templates(() -> known));
+    }
+
+    /**
+     * Also looks every so often, so that what happens between two questions is seen. For now: later it should be told by
+     * events, and look only to catch what they missed.
+     *
+     * @param when asked before each look: whether this is the inventory in use
+     */
+    public synchronized void watch(Duration every, BooleanSupplier when) {
+        if (watch != null) {
+            throw new IllegalStateException("this inventory is already watching");
+        }
+        watch = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("inventory-watch").factory());
+        AtomicReference<String> trouble = new AtomicReference<>();
+        watch.scheduleWithFixedDelay(() -> {
+            String now = null;
+            try {
+                if (when.getAsBoolean()) {
+                    see(routing.current(), catalogue.current(), clock.instant().plus(EVERY));
+                }
+            } catch (Exception e) {
+                now = message(e);
+            }
+            // Said once, not every few seconds for as long as it lasts.
+            if (now != null && !now.equals(trouble.get())) {
+                LOG.log(System.Logger.Level.WARNING, "the inventory couldn't look: " + now);
+            }
+            trouble.set(now);
+        }, every.toMillis(), every.toMillis(), TimeUnit.MILLISECONDS);
+    }
+
+    @Override
+    public synchronized void close() {
+        if (watch != null) {
+            watch.shutdownNow();
+        }
+        probes.shutdownNow();
     }
 
     @Override
@@ -98,12 +137,7 @@ public final class ObservedInventory implements Inventory {
         }
 
         Catalogue cat = view.catalogue();
-        Map<String, CompletableFuture<HealthCheck>> healthAsked = askAll(table, deadline, health::check);
-        Map<String, CompletableFuture<MetaCheck>> metaAsked = askAll(table, deadline, meta::ask);
-        Map<String, HealthCheck> checks = collect(healthAsked, deadline, url -> new HealthCheck(
-                HealthCheck.Status.DOWN, url + "/health", null, "no answer before the inventory's deadline"));
-        Map<String, MetaCheck> answers = collect(metaAsked, deadline,
-                url -> MetaCheck.noAnswer(url + "/meta: no answer before the inventory's deadline"));
+        Seen seen = see(table, view, deadline);
 
         EvidenceView ev;
         try {
@@ -115,11 +149,11 @@ public final class ObservedInventory implements Inventory {
 
         List<InventorySnapshot.Placement> placements = new ArrayList<>();
         List<String> notReady = new ArrayList<>();
-        List<String> problems = new ArrayList<>();
+        List<String> problems = new ArrayList<>(seen.problems());
         for (RoutingView.Role r : table.roles()) {
             boolean local = "local".equals(r.bindingType());
-            HealthCheck h = local ? HealthCheck.inProcess() : checks.get(r.url());
-            MetaCheck who = local ? MetaCheck.inProcess() : answers.get(r.url());
+            HealthCheck h = local ? HealthCheck.inProcess() : seen.at(r.url()).health();
+            MetaCheck who = local ? MetaCheck.inProcess() : seen.at(r.url()).who();
             placements.add(new InventorySnapshot.Placement(r.capability(), r.role(), r.address(), r.bindingType(),
                     r.url(), r.weight(), h, who));
             if (!h.healthy()) {
@@ -132,7 +166,11 @@ public final class ObservedInventory implements Inventory {
                 problems.add("the " + named(r.role()) + " of " + r.capability() + " has a bad address: " + e.getMessage());
                 continue;
             }
-            if (who != null && who.answered() && !realises(who, address)) {
+            Address there = local ? address : seen.at(r.url()).version();
+            if (h.healthy() && there == null) {
+                notReady.add(r.address() + " (" + r.role() + ", " + r.url() + ") can't say what it is: " + who.detail());
+            } else if (h.healthy() && !there.equals(address)) {
+                notReady.add(r.address() + " (" + r.role() + ", " + r.url() + ") isn't there: " + there + " answers instead");
                 problems.add("the " + named(r.role()) + " of " + r.capability() + " is routed to " + address + ", but "
                         + r.url() + " is " + who.identity() + ", which runs " + who.realises());
             }
@@ -166,25 +204,97 @@ public final class ObservedInventory implements Inventory {
 
         return new Observed(new InventorySnapshot(clock.instant(), table.generation(), table.source(),
                 notReady.isEmpty(), notReady, minEvidence, placements, ev, catalogueEntries(cat, table, knownPlacements, view.from()),
-                problems, copy));
+                problems, copy, seen.standings()));
     }
 
-    /** Asks each distinct remote URL in parallel, each within the overall deadline. */
-    private <T> Map<String, CompletableFuture<T>> askAll(RoutingView table, Instant deadline,
-            BiFunction<String, Duration, T> ask) {
-        Map<String, CompletableFuture<T>> pending = new LinkedHashMap<>();
-        for (RoutingView.Role r : table.roles()) {
-            if (!"local".equals(r.bindingType()) && r.url() != null && !pending.containsKey(r.url())) {
-                Duration budget = min(MAX_PROBE, Duration.between(clock.instant(), deadline));
-                pending.put(r.url(), CompletableFuture.supplyAsync(() -> ask.apply(r.url(), budget), probes));
+    /**
+     * What answered at one place.
+     *
+     * @param version which version it is, or null if nothing answered that is well and can say
+     */
+    private record Answer(HealthCheck health, MetaCheck who, Address version) {}
+
+    /** One look: what answered at each place, where every version stands after it, and what couldn't be recorded. */
+    private record Seen(Map<String, Answer> places, List<InventorySnapshot.Standing> standings, List<String> problems) {
+
+        Answer at(String url) {
+            return places.get(place(url));
+        }
+    }
+
+    /** Asks at every place a version may be, all at once, and records what is news. */
+    private Seen see(RoutingView table, CatalogueView view, Instant deadline) {
+        known = view.catalogue();
+        Instant asked = clock.instant();
+        Set<String> places = places(table, known, asked);
+        Duration budget = min(MAX_PROBE, Duration.between(asked, deadline));
+        Map<String, CompletableFuture<HealthCheck>> healthAsked = askAll(places, budget, health::check);
+        Map<String, CompletableFuture<MetaCheck>> metaAsked = askAll(places, budget, meta::ask);
+        Set<String> late = new HashSet<>();
+        Map<String, HealthCheck> checks = collect(healthAsked, deadline, late, url -> new HealthCheck(
+                HealthCheck.Status.DOWN, url + "/health", null, "no answer before the inventory's deadline"));
+        Map<String, MetaCheck> answers = collect(metaAsked, deadline, late,
+                url -> MetaCheck.noAnswer(url + "/meta: no answer before the inventory's deadline"));
+
+        Map<String, Answer> found = new LinkedHashMap<>();
+        List<String> problems = new ArrayList<>();
+        for (String place : places) {
+            HealthCheck h = checks.get(place);
+            MetaCheck who = answers.get(place);
+            Address version = h.healthy() ? version(who) : null;
+            found.put(place, new Answer(h, who, version));
+            try {
+                if (version != null) {
+                    bindings.answered(place, version, who.identity(), LOOK, asked);
+                } else if (budget.compareTo(MAX_PROBE) >= 0 && !late.contains(place)) {
+                    // A caller in a hurry shows nothing about the place: only one given its time has gone silent.
+                    bindings.silent(place, h.healthy() ? who.detail() : h.detail(), LOOK, asked);
+                }
+            } catch (IllegalArgumentException | UncheckedIOException e) {
+                problems.add("what was seen at " + place + " can't be recorded: " + message(e));
             }
         }
+        List<InventorySnapshot.Standing> standings = bindings.all(clock.instant()).stream().map(b -> {
+            Answer a = found.get(b.where());
+            return InventorySnapshot.Standing.of(b, a != null && b.version().equals(a.version()));
+        }).toList();
+        return new Seen(found, standings, problems);
+    }
+
+    /**
+     * Where a version may be: wherever the table points, wherever the catalogue says one can be reached, and wherever one
+     * was still being followed when last seen.
+     */
+    private Set<String> places(RoutingView table, Catalogue cat, Instant now) {
+        Set<String> out = new LinkedHashSet<>();
+        for (RoutingView.Role r : table.roles()) {
+            if (!"local".equals(r.bindingType()) && r.url() != null) {
+                out.add(place(r.url()));
+            }
+        }
+        cat.capabilities().keySet().forEach(c -> cat.versions(c).stream()
+                .filter(v -> v.allows("remote") && !v.isPlanned() && v.service() != null && v.service().url() != null)
+                .forEach(v -> out.add(place(v.service().url()))));
+        bindings.all(now).stream()
+                .filter(b -> b.state() != Binding.State.ENDED && b.state() != Binding.State.FAILED)
+                .forEach(b -> out.add(b.where()));
+        return out;
+    }
+
+    private static String place(String url) {
+        return Http.base(url);
+    }
+
+    private <T> Map<String, CompletableFuture<T>> askAll(Set<String> places, Duration budget,
+            BiFunction<String, Duration, T> ask) {
+        Map<String, CompletableFuture<T>> pending = new LinkedHashMap<>();
+        places.forEach(p -> pending.put(p, CompletableFuture.supplyAsync(() -> ask.apply(p, budget), probes)));
         return pending;
     }
 
-    /** Waits for each answer until the deadline; one that hasn't come by then is {@code late}. */
-    private <T> Map<String, T> collect(Map<String, CompletableFuture<T>> pending, Instant deadline,
-            Function<String, T> late) {
+    /** Waits for each answer until the deadline; one that hasn't come by then is noted, and given as {@code instead}. */
+    private <T> Map<String, T> collect(Map<String, CompletableFuture<T>> pending, Instant deadline, Set<String> late,
+            Function<String, T> instead) {
         Map<String, T> results = new LinkedHashMap<>();
         pending.forEach((url, future) -> {
             long left = Math.max(1, Duration.between(clock.instant(), deadline).toMillis());
@@ -192,17 +302,23 @@ public final class ObservedInventory implements Inventory {
                 results.put(url, future.get(left, TimeUnit.MILLISECONDS));
             } catch (Exception e) {
                 future.cancel(true);
-                results.put(url, late.apply(url));
+                late.add(url);
+                results.put(url, instead.apply(url));
             }
         });
         return results;
     }
 
-    private static boolean realises(MetaCheck who, Address routed) {
+    /** The one version {@code who} says it is, or null if it doesn't say. */
+    private static Address version(MetaCheck who) {
+        if (!who.answered()) {
+            return null;
+        }
         try {
-            return Address.parse(who.realises()).equals(routed);
+            Address a = Address.parse(who.realises());
+            return a.isPinned() ? a : null;
         } catch (AddressException e) {
-            return false;
+            return null;
         }
     }
 

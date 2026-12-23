@@ -12,8 +12,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class ObservedInventoryTest {
+
+    @TempDir
+    static Path dir;
 
     static final String PY = "pkg:amorphic/pricing-calc@1.0?lang=python";
     static final String J10 = "pkg:amorphic/pricing-calc@1.0?lang=java";
@@ -39,17 +43,27 @@ class ObservedInventoryTest {
                 : new HealthCheck(HealthCheck.Status.DOWN, url + "/health", null, "unreachable: refused");
     }
 
+    /** Wherever the table points, the version it names answers. */
+    static Sources.Meta asRouted(RoutingView table) {
+        return (url, t) -> table.roles().stream().filter(r -> url.equals(r.url())).findFirst()
+                .map(r -> MetaCheck.answered("there-1", r.address())).orElse(MetaCheck.noAnswer("no answer"));
+    }
+
+    static ObservedInventory inventory(RoutingView table, EvidenceView ev, Sources.Health health, Sources.Meta meta,
+            Sources.Catalogues catalogue, Map<Address, String> known) {
+        return new ObservedInventory(() -> table, () -> ev, health, meta, catalogue, 100, Clock.systemUTC(), known,
+                dir.resolve(java.util.UUID.randomUUID() + ".jsonl"));
+    }
+
     static InventorySnapshot observe(RoutingView table, EvidenceView ev, Sources.Health health) {
-        var inventory = new ObservedInventory(() -> table, () -> ev, health, () -> CATALOGUE, 100, Clock.systemUTC());
-        var result = inventory.observe(Duration.ofSeconds(2));
-        assertThat(result).isInstanceOf(Inventory.Observed.class);
-        return ((Inventory.Observed) result).snapshot();
+        return observe(table, ev, health, asRouted(table));
     }
 
     static InventorySnapshot observe(RoutingView table, EvidenceView ev, Sources.Health health, Sources.Meta meta) {
-        var inventory = new ObservedInventory(() -> table, () -> ev, health, meta,
-                () -> CatalogueView.unknown(CATALOGUE), 100, Clock.systemUTC(), Map.of());
-        return ((Inventory.Observed) inventory.observe(Duration.ofSeconds(2))).snapshot();
+        var result = inventory(table, ev, health, meta, () -> CatalogueView.unknown(CATALOGUE), Map.of())
+                .observe(Duration.ofSeconds(3));
+        assertThat(result).isInstanceOf(Inventory.Observed.class);
+        return ((Inventory.Observed) result).snapshot();
     }
 
     @Test
@@ -71,18 +85,22 @@ class ObservedInventoryTest {
         Sources.Meta meta = (url, t) -> MetaCheck.answered("java-pricing-v1.0", J10);
         var s = observe(table, evidence(4, 1200), up(JAVA_URL), meta);
 
-        assertThat(s.ready()).isTrue();
+        assertThat(s.ready()).isFalse();
+        assertThat(s.notReadyBecause()).containsExactly(J11 + " (serve, " + JAVA_URL + ") isn't there: " + J10
+                + " answers instead");
+        assertThat(s.available()).containsExactly(Address.parse(J10));
         assertThat(s.problems()).containsExactly("the serving version of pricing-calc is routed to " + J11 + ", but "
                 + JAVA_URL + " is java-pricing-v1.0, which runs " + J10);
     }
 
     @Test
-    void noAnswerOnMetaIsShownButDoesNotMakeItNotReady() {
+    void oneThatCantSayWhatItIsIsNotCounted() {
         var table = new RoutingView(4, "stage-0.yaml", List.of(role("serve", PY, "remote", PY_URL)));
         Sources.Meta meta = (url, t) -> MetaCheck.noAnswer(url + "/meta answered HTTP 404, so it can't say who it is");
         var s = observe(table, evidence(4, 1200), up(PY_URL), meta);
 
-        assertThat(s.ready()).isTrue();
+        assertThat(s.notReadyBecause()).singleElement().asString().contains(PY).contains("can't say what it is");
+        assertThat(s.available()).isEmpty();
         assertThat(s.problems()).isEmpty();
         assertThat(s.placements().get(0).answered().answered()).isFalse();
         assertThat(s.placements().get(0).answered().detail()).contains("HTTP 404");
@@ -131,12 +149,12 @@ class ObservedInventoryTest {
     }
 
     @Test
-    void localBindingIsInProcessAndNotProbed() {
+    void whatRunsInsideTheAppIsThereWhateverAnswersElsewhere() {
         var table = new RoutingView(1, "stage-4.yaml", List.of(role("serve", J11, "local", null)));
-        Sources.Health neverCalled = (url, t) -> { throw new AssertionError("probed " + url); };
-        var s = observe(table, evidence(1, 200), neverCalled);
+        var s = observe(table, evidence(1, 200), up());
         assertThat(s.ready()).isTrue();
         assertThat(s.placements().get(0).health().status()).isEqualTo(HealthCheck.Status.IN_PROCESS);
+        assertThat(s.available()).containsExactly(Address.parse(J11));
     }
 
     @Test
@@ -171,8 +189,8 @@ class ObservedInventoryTest {
                 role("serve", PY, "remote", PY_URL),
                 new RoutingView.Role("inventory", "serve", Tooling.INVENTORY_ADDRESS.toString(), "remote", inventoryUrl, null),
                 new RoutingView.Role("governor", "serve", Tooling.GOVERNOR_ADDRESS.toString(), "local", null, null)));
-        var inventory = new ObservedInventory(() -> table, () -> evidence(2, 500), up(PY_URL), () -> CATALOGUE, 100,
-                Clock.systemUTC(), Tooling.defaultPlacements());
+        var inventory = inventory(table, evidence(2, 500), up(PY_URL), asRouted(table),
+                () -> CatalogueView.unknown(CATALOGUE), Tooling.defaultPlacements());
         var s = ((Inventory.Observed) inventory.observe(Duration.ofSeconds(1))).snapshot();
 
         // A remote inventory that doesn't answer /health holds readiness back like any address.
@@ -194,8 +212,8 @@ class ObservedInventoryTest {
     @Test
     void showsWhereUnroutedToolingRunsAndWhatIsPlanned() {
         var table = new RoutingView(1, "stage-0.yaml", List.of(role("serve", PY, "remote", PY_URL)));
-        var inventory = new ObservedInventory(() -> table, () -> evidence(1, 500), up(PY_URL), () -> CATALOGUE, 100,
-                Clock.systemUTC(), Map.of(Address.parse("pkg:amorphic/inventory@0.1?lang=java"), "in-process (this inventory)"));
+        var inventory = inventory(table, evidence(1, 500), up(PY_URL), asRouted(table),
+                () -> CatalogueView.unknown(CATALOGUE), Map.of(Address.parse("pkg:amorphic/inventory@0.1?lang=java"), "in-process (this inventory)"));
         var s = ((Inventory.Observed) inventory.observe(Duration.ofSeconds(1))).snapshot();
 
         assertThat(s.catalogue()).filteredOn(e -> e.capability().equals("inventory")).singleElement()
@@ -218,8 +236,8 @@ class ObservedInventoryTest {
                 List.of(new Catalogue.Version(Address.parse("pkg:amorphic/future@0.1?lang=java"), List.of("local"), null, null,
                         "some later phase")))));
         var table = new RoutingView(1, "t", List.of(role("serve", PY, "remote", PY_URL)));
-        var inventory = new ObservedInventory(() -> table, () -> evidence(1, 500), up(PY_URL), () -> withPlanned, 100,
-                Clock.systemUTC());
+        var inventory = inventory(table, evidence(1, 500), up(PY_URL), asRouted(table),
+                () -> CatalogueView.unknown(withPlanned), Map.of());
         var s = ((Inventory.Observed) inventory.observe(Duration.ofSeconds(1))).snapshot();
         assertThat(s.catalogue()).singleElement().satisfies(e -> assertThat(e.planned()).isEqualTo("some later phase"));
     }
@@ -227,7 +245,8 @@ class ObservedInventoryTest {
     @Test
     void unavailableWhenASourceFails() {
         var inventory = new ObservedInventory(() -> { throw new IllegalStateException("app not reachable"); },
-                () -> evidence(1, 0), up(), () -> CATALOGUE, 100, Clock.systemUTC());
+                () -> evidence(1, 0), up(), (url, t) -> MetaCheck.noAnswer("no answer"),
+                () -> CatalogueView.unknown(CATALOGUE), 100, Clock.systemUTC(), Map.of(), dir.resolve("unreachable.jsonl"));
         assertThat(inventory.observe(Duration.ofSeconds(1))).isInstanceOfSatisfying(Inventory.Unavailable.class,
                 u -> assertThat(u.reason()).contains("app not reachable"));
     }
@@ -239,8 +258,8 @@ class ObservedInventoryTest {
             try { Thread.sleep(5000); } catch (InterruptedException ignored) { }
             return new HealthCheck(HealthCheck.Status.UP, url, 1L, "late");
         };
-        var inventory = new ObservedInventory(() -> table, () -> evidence(1, 500), hangs, () -> CATALOGUE, 100,
-                Clock.systemUTC());
+        var inventory = inventory(table, evidence(1, 500), hangs, asRouted(table),
+                () -> CatalogueView.unknown(CATALOGUE), Map.of());
         long start = System.nanoTime();
         var s = ((Inventory.Observed) inventory.observe(Duration.ofMillis(300))).snapshot();
         assertThat((System.nanoTime() - start) / 1_000_000).isLessThan(2000);
@@ -264,8 +283,8 @@ class ObservedInventoryTest {
                 "remote at http://catalogue:8080", true, java.time.Instant.parse("2026-12-01T10:00:00Z"),
                 java.time.Instant.parse("2026-12-01T10:00:05Z"),
                 "refused an edit to catalogue.yaml: it removes pkg:amorphic/greeter@1.1?lang=java", "connection refused");
-        var inventory = new ObservedInventory(() -> table, () -> evidence(4, 500), up(PY_URL),
-                () -> new CatalogueView(CATALOGUE, state), 100, Clock.systemUTC(), Map.of());
+        var inventory = inventory(table, evidence(4, 500), up(PY_URL), asRouted(table),
+                () -> new CatalogueView(CATALOGUE, state), Map.of());
         var s = ((Inventory.Observed) inventory.observe(Duration.ofSeconds(1))).snapshot();
 
         assertThat(s.ready()).isFalse();

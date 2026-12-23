@@ -7,6 +7,8 @@ amorphic:
   inventory:
     # Evidence records the live table needs before the inventory reports ready (as in the app).
     min-evidence: 100
+    # What it saw, one JSON line each time that changed. In its container, it goes when the container does.
+    record: build/bindings.jsonl
   # The address this instance was declared with (instances.yaml), pkg:instance/<name>. Docker: AMORPHIC_INSTANCE.
   instance: ""
 spring:

@@ -35,6 +35,8 @@ services:
       AMORPHIC_INSTANCE: pkg:instance/demo-app-${APP_VARIANT:-remote}
       # Every call's topology is appended here, and read back when the app restarts.
       AMORPHIC_TOPOLOGY: /records/topology.jsonl
+      # What the inventory saw: which version answered where, and since when (spec 07).
+      AMORPHIC_INVENTORY_RECORD: /records/bindings.jsonl
       # The record of decisions: every approval and every table applied by hand, with its evidence.
       AMORPHIC_DECISIONS: /records/decisions.jsonl
       # Who deployed the app with its table, and why: the app records it as a decision once it is up, once per

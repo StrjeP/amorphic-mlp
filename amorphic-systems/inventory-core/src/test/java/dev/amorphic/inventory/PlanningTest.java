@@ -7,18 +7,23 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.planner.Clause;
 import dev.amorphic.planner.PlanResult;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Planning from the system as it is: contracts from the catalogue, what is running from the inventory.
  * Neutral examples only (a kitchen).
  */
 class PlanningTest {
+
+    @TempDir
+    static Path dir;
 
     static final String MIX = "pkg:amorphic/mix@1.0?lang=java";
     static final String PROVE = "pkg:amorphic/prove@1.0?lang=java";
@@ -79,7 +84,8 @@ class PlanningTest {
         var table = new RoutingView(3, "kitchen.yaml", List.of(role("mix", MIX, "local", null),
                 role("prove", PROVE, "local", null), role("bake", BAKE, "remote", OVEN_URL)));
         var inventory = new ObservedInventory(() -> table, () -> new EvidenceView(3, List.of(), List.of()), health,
-                (url, t) -> MetaCheck.notAsked(), () -> view, 0, Clock.systemUTC(), Map.of());
+                ObservedInventoryTest.asRouted(table), () -> view, 0, Clock.systemUTC(), Map.of(),
+                dir.resolve(java.util.UUID.randomUUID() + ".jsonl"));
         return Planning.plan("bread", inventory, () -> view, HAVE, WANT, Duration.ofSeconds(2));
     }
 

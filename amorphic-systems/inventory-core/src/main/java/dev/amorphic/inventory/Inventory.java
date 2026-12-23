@@ -9,7 +9,7 @@ import java.time.Duration;
  */
 public interface Inventory {
 
-    /** Observes the system now. Nothing is kept between calls. */
+    /** Observes the system now: every answer is from a look made for it, never from an earlier one. */
     Result observe(Duration timeout);
 
     sealed interface Result permits Observed, Unavailable {}

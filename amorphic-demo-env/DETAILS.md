@@ -285,11 +285,13 @@ There is no authentication on these; security is out of scope for the MLP.
 
 ## Inventory
 
-`./demo inventory` asks the app what is actually running right now. It looks at three things every time you ask, and keeps nothing between asks:
+`./demo inventory` asks the app what is actually running right now. It looks at three things every time you ask:
 
 1. **The live address table**: what each role (serve, shadow, canary) is supposed to be routed to.
-2. **A `/health` check of every remote address in that table** (see below).
+2. **Who is there**: it asks each remote address in that table, and each one the catalogue gives for a version, whether it is well (`/health`) and which version it is (`/meta`).
 3. **`/evidence`**: how many calls have been served and compared under the current table.
+
+It also looks by itself every five seconds, and notes what changed in `.run/records/bindings.jsonl`: which version answered where, and when one stopped answering. So a version that has gone is still on record.
 
 It compares what it finds with **`catalogue.yaml`**, the hand-edited log of every version and where it may run, and reports **ready** or **not ready**, with the reasons.
 
@@ -297,11 +299,11 @@ The catalogue lists two kinds of entry. **Capabilities** do the business work an
 
 **Ready** means all three of these are true:
 
-- every remote address in the table answers `/health`;
+- every remote address in the table answers `/health`, and is the version the table says;
 - the evidence belongs to the table that's live now (it didn't change mid-look);
 - there are at least 100 evidence records (`amorphic.inventory.min-evidence`), enough to judge.
 
-**Problems** are mismatches between the table and the catalogue, such as a withdrawn version still being routed. They are reported, not acted on, and they don't affect readiness. The [governor](#governor) reads both: it proposes nothing until the inventory is ready, and it replaces a withdrawn version first.
+**Problems** are mismatches between the table and the catalogue, such as a withdrawn version still being routed. They are reported, not acted on. Only one kind affects readiness: a different version answering at an address, because the evidence may then be about something else. The [governor](#governor) reads both: it proposes nothing until the inventory is ready, and it replaces a withdrawn version first.
 
 ### What `/health` is for
 
@@ -534,7 +536,7 @@ The catalogue, inventory and governor have addresses in the address table, like 
 As services:
 
 - **The catalogue service** serves `catalogue.yaml` and tells the app when it changes (see [The catalogue](#the-catalogue)).
-- **The inventory service** observes exactly what the in-process one does. It reads the app's `/admin/address-table`, `/evidence` and `/catalogue` over HTTP and probes `/health`, so it sees the catalogue at the same change as the app. It stores nothing.
+- **The inventory service** observes exactly what the in-process one does. It reads the app's `/admin/address-table`, `/evidence` and `/catalogue` over HTTP and probes `/health`, so it sees the catalogue at the same change as the app. It keeps its own record of what it saw, which goes when its container does.
 - **The governor service** asks the app's `/inventory` (which the app routes to wherever the inventory is) and `/catalogue`, and sends approved tables to the app's `/admin/address-table`. Its pending proposals live in the service, so moving the governor drops them; they would be stale anyway, because moving it is a new table.
 - All three answer `/health`, so the inventory checks them like any remote address. A tooling service that is down holds readiness back, and the error says which hop failed.
 - Every call hands on its deadline, so a chain of remote calls finishes within the caller's time.
@@ -1039,4 +1041,4 @@ A comparison matches only when the two values are identical strings, so `12.5` a
 | `traffic/edge-inputs.txt` | Half-penny inputs where HALF_UP and HALF_EVEN disagree. |
 | `schemas/` | The schemas the envelopes' primary aspects follow, listed in the catalogue. |
 | `scripts/traffic.sh`, `scripts/gate.sh`, `scripts/tour.sh` | The load generator, the evidence gate and the narrated tour. |
-| `.run/` | The active step, its rendered address table, the tooling entries `./demo` adds to every table (`tooling.yaml`), and the topology log (`records/topology.jsonl`). Gitignored; `./demo down` removes it. |
+| `.run/` | The active step, its rendered address table, the tooling entries `./demo` adds to every table (`tooling.yaml`), the topology log (`records/topology.jsonl`), and what the inventory saw (`records/bindings.jsonl`). Gitignored; `./demo down` removes it. |
