@@ -38,7 +38,8 @@ The commands use plain names. The code, the JSON, the records and `scripts/recor
 ## Run it
 
 You need Java 21, `jq` and `curl`. No Docker. From the top of the repository, `./agent-demo tour fix` (a better prompt that
-isn't safe) and `./agent-demo tour judge` (you say which answer is right) tell the first two stories, in about two minutes each. The longer tour tells the whole story in nine panels,
+isn't safe), `./agent-demo tour judge` (you say which answer is right) and `./agent-demo tour missing` (a check that
+nobody had built) tell the first three stories, in about two minutes each. The longer tour tells the whole story in nine panels,
 in about ten minutes. You approve each change, and four times you say which of two answers is right. It starts afresh, so it
 removes what you approved before:
 

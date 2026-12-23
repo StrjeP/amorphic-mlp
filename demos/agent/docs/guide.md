@@ -88,7 +88,7 @@ The first command builds the app and starts it, which takes a minute or two the 
 
 ## The short version: a narrated tour
 
-Parts 1 to 4 are told in two short tours, of about two minutes each:
+Parts 1 to 6 are told in three short tours, of about two minutes each:
 
 ```bash
 ./agent-demo tour fix
@@ -96,6 +96,10 @@ Parts 1 to 4 are told in two short tours, of about two minutes each:
 
 ```bash
 ./agent-demo tour judge
+```
+
+```bash
+./agent-demo tour missing
 ```
 
 This one tells the whole story, in about ten:

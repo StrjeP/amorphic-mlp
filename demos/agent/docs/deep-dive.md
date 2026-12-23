@@ -1,6 +1,6 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells the first two stories in short, and `./agent-demo tour fix` and `./agent-demo tour judge` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells the first three stories in short, and `./agent-demo tour fix`, `./agent-demo tour judge` and `./agent-demo tour missing` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
 The rest of the story is in [the article](article.md).
 
@@ -79,6 +79,36 @@ Femi's is the one you judge in the tour. The demo's author read the rest beforeh
 One answer that a person calls worse holds the new version, and the governor proposes ending the trial. It isn't averaged against the good ones. The tests already say how it does overall, and the trial is there to find the harm that they missed.
 
 A judgement like this is recorded with the name of whoever made it. If you side with the old answer in the tour, the tour changes it so that the story can go on, and that change is recorded as the tour's.
+
+## Asking for a step that doesn't exist
+
+Every step says what it needs and what it guarantees, as in the pipeline demo. When the new demand is agreed, every reply must be **policy-checked**. The **planner**, the part of the system that works out how to get something made, looks for steps that would guarantee it. It finds none, so it turns the question round, and works out what the missing step would have to say about itself:
+
+| | The missing step |
+|---|---|
+| Where it goes | after **draft**, which writes the reply |
+| What it is sent | the reply and its decision, the rule, the facts, the message and the order |
+| What it gives back | the same reply, now known to be policy-checked, or it stops it |
+| Whose rules it rests on | finance's |
+
+That description is what a **coding agent**, an AI that writes code, was sent, together with the shop's policy. It wasn't sent the tickets that its code would be tested on.
+
+The demo's code was written beforehand, and its first version treats every item as having 30 days to be returned, when sale items have 14. That gap was left in on purpose.
+
+## Testing the check by itself
+
+The new step is tested first with the right facts for each ticket. Otherwise a mistake could belong to an earlier step, and nobody could tell whose it was. It must let no wrong refund past, and stop no right answer. A version that fails goes no further.
+
+Then the planner puts it in its place, and the whole recipe is compared with today's, customer by customer, like any other change. Here the check depends on the facts that the earlier steps found, and that is where the last mistakes come from:
+
+- **Two wrong promises still get past.** A used kettle and a used yoga mat were taken to be damaged. By those facts a full refund is due, so the check lets them go.
+- **One right answer is stopped.** Owen asked for a delivery fee back, because his order came a week late. An earlier step took the day it was due for the day it came. That doesn't match the shop's record, and when the facts don't match, a person must decide.
+
+A check can only be as good as the facts it is given. Stopping a reply is the safer mistake, since the customer waits, but nothing is promised that has to be taken back.
+
+![A step nobody had: asked for, built, held once, then published](images/built.svg)
+
+(The picture is from [the article](article.md), which follows two earlier prompts, so some of its figures differ.)
 
 ## Where next
 
