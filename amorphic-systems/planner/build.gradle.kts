@@ -16,3 +16,8 @@ dependencies {
     testImplementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.19.2")
     testImplementation(project(":access"))
 }
+
+// ReadmeTest checks the page's example, so a change to the page runs the tests.
+tasks.test {
+    inputs.file("README.md")
+}

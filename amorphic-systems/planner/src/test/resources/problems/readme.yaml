@@ -1,0 +1,27 @@
+# The example in README.md: bread can be baked in three steps, or bought in one.
+have: { ingredients: pkg:schema/ingredients@1.0, purse: pkg:schema/purse@1.0 }
+want: [pkg:schema/bread@1.0]
+weigh: [pence]
+actions:
+  - address: pkg:kitchen/mix@1.0
+    request: pkg:schema/mix-request@1.0
+    requires: { ingredients: pkg:schema/ingredients@1.0 }
+    ensures: { dough: pkg:schema/dough@1.0 }
+    cost: { pence: 20, minutes: 5 }
+  - address: pkg:kitchen/prove@1.0
+    request: pkg:schema/prove-request@1.0
+    requires: { dough: pkg:schema/dough@1.0 }
+    ensures: { dough: pkg:schema/dough@1.0 is proved }
+    cost: { pence: 20, minutes: 60 }
+  - address: pkg:kitchen/bake@1.0
+    request: pkg:schema/bake-request@1.0
+    requires: { dough: pkg:schema/dough@1.0 is proved }
+    ensures: { bread: pkg:schema/bread@1.0 }
+    cost: { pence: 20, minutes: 40 }
+  - address: pkg:kitchen/buy@1.0
+    request: pkg:schema/buy-request@1.0
+    requires: { purse: pkg:schema/purse@1.0 }
+    ensures: { bread: pkg:schema/bread@1.0 }
+    cost: { pence: 300, minutes: 10 }
+expect:
+  plan: [pkg:kitchen/mix@1.0, pkg:kitchen/prove@1.0, pkg:kitchen/bake@1.0]

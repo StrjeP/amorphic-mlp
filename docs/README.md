@@ -25,7 +25,7 @@ Each demo can be met in three ways. The **tour** tells the story in your termina
 
 ## To work on the framework
 
-- [The parts of the framework](../amorphic-systems/CLAUDE.md), one line each. The `CLAUDE.md` in each folder has notes for AI assistants: dense, but the most detailed account of the code
+- [The parts of the framework](../amorphic-systems/README.md): what each one is for, and how they fit together. The `CLAUDE.md` in each folder has notes for AI assistants: dense, but the most detailed account of the code
 - [Terminology](terminology.md): what each word means here, and why it was chosen
 - The specs: [addressing](specs/01-consistent-addressing.md), [the envelope and access](specs/02-envelope-and-uniform-access.md), [topology](specs/03-topology.md), [composition](specs/04-composition.md), [the catalogue](specs/05-catalogue.md) and [judging AI answers](specs/06-eval-runs-and-the-gate.md)
 
