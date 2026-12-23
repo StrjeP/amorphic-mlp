@@ -38,7 +38,7 @@ no oven, and no money:    no plan. It would help to have [pkg:kitchen/bake@1.0]
 - **It only uses what is there.** With no oven running, baking isn't offered.
 - **When it can't be done, it says what would help.** Here, that is an oven.
 
-The answer is a **plan**. The [composer](../composer) can run it, once it is turned into a recipe, and nobody is given what it makes until it has been proved beside the way things are done today.
+The answer is a **plan**. The [composer](../composer/README.md) can run it, once it is turned into a recipe, and nobody is given what it makes until it has been proved beside the way things are done today.
 
 ## What else it can do
 
@@ -60,4 +60,4 @@ It believes what a contract says. If a step doesn't do what its contract claims,
 
 - **See it working:** `./pipeline-demo tour`, where it finds a way to make a nightly report by reading the orders twice and not eight times
 - **How it was decided:** [the planner's plan](../../docs/history/planner-plan.md), which you can skip
-- **Back to:** [all the parts](../README.md)
+- **Next:** [the composer](../composer/README.md), which runs what the planner works out

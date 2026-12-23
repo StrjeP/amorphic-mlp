@@ -20,7 +20,7 @@ Follow one change from start to finish. Say that a kitchen bakes bread, and ther
 
 ## The parts
 
-Read the three with a page first, in this order: the others rest on them. The rest have no page of their own yet, so their names link to the code.
+Start with `addressing`, `catalogue` and `planner`: the others rest on them. The last few have no page of their own yet, so their names link to the code.
 
 **Knowing what there is**
 
@@ -28,25 +28,25 @@ Read the three with a page first, in this order: the others rest on them. The re
 |---|---|---|
 | [`addressing`](addressing/README.md) | Gives everything a name, and finds the right version for the name you ask for | Every demo |
 | [`catalogue`](catalogue/README.md) | Remembers every step, version and recipe, including those that may no longer be used | All but Patched by Friday |
-| [`inventory-core`](inventory-core) | Finds out what is running now, and what it says it is | Moving the work |
+| [`inventory-core`](inventory-core/README.md) | Finds out what is running now, and what it says it is | Moving the work |
 
 **Working out what to do, and doing it**
 
 | Part | What it does | See it in |
 |---|---|---|
 | [`planner`](planner/README.md) | Works out the steps from what you have to what you want | Every demo |
-| [`composer`](composer) | Runs a recipe, passing what each step makes to the next | All but Patched by Friday |
-| [`envelope`](envelope) | The one shape that every request and reply has | All but Patched by Friday |
-| [`access`](access) | One way to call a step, wherever it is | All but Patched by Friday |
+| [`composer`](composer/README.md) | Runs a recipe, passing what each step makes to the next | All but Patched by Friday |
+| [`envelope`](access/README.md) | The one shape that every request and reply has | All but Patched by Friday |
+| [`access`](access/README.md) | One way to call a step, wherever it is | All but Patched by Friday |
 
 **Judging it**
 
 | Part | What it does | See it in |
 |---|---|---|
-| [`topology`](topology) | Records which programs actually answered | All but Patched by Friday |
-| [`expectation`](expectation) | Says what must be true and by when, and whether it was | The pipeline, Judging the answer, Making room |
-| [`delivery`](delivery) | Records which data went where, and when | The pipeline, Making room |
-| [`measure`](measure) | Keeps measurements, and draws a straight line through them to say when something will run out | Making room |
+| [`topology`](topology/README.md) | Records which programs actually answered | All but Patched by Friday |
+| [`expectation`](expectation/README.md) | Says what must be true and by when, and whether it was | The pipeline, Judging the answer, Making room |
+| [`delivery`](delivery/README.md) | Records which data went where, and when | The pipeline, Making room |
+| [`measure`](measure/README.md) | Keeps measurements, and draws a straight line through them to say when something will run out | Making room |
 
 **Deciding**
 
