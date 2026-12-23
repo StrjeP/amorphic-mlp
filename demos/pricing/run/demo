@@ -70,7 +70,7 @@ build_java_image() {
     || die "git tag '$tag' not found. Create it once Java $version is built (see docs/history/amorphic-mlp-plan.md, build order)."
   local key
   key="$(git -C "$REPO_ROOT" rev-parse "refs/tags/$tag^{tree}" HEAD:$JAVA_DIR/pricing-calc-service \
-    HEAD:amorphic-systems/envelope HEAD:amorphic-systems/addressing HEAD:settings.gradle.kts HEAD:build.gradle.kts \
+    HEAD:framework/envelope HEAD:framework/addressing HEAD:settings.gradle.kts HEAD:build.gradle.kts \
     | git hash-object --stdin)"
   if [[ "${REBUILD:-0}" != 1 ]] \
     && [[ "$(docker image inspect -f '{{index .Config.Labels "dev.amorphic.built-from"}}' "$image" 2>/dev/null)" == "$key" ]]; then

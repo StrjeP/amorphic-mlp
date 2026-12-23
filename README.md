@@ -79,7 +79,7 @@ The Java modules share one Gradle build at the repo root. The demo app depends o
 
 | Directory | What is in it |
 |---|---|
-| `amorphic-systems/` | [The framework](amorphic-systems/README.md), which knows nothing about any demo |
+| `framework/` | [The framework](framework/README.md), which knows nothing about any demo |
 | `*-demo` (files) | One command for each demo |
 | `demos/` | [The demos](demos/README.md), one folder each, all with the same shape |
 | `docs/` | [The documents](docs/README.md) |
@@ -93,7 +93,7 @@ The Java modules share one Gradle build at the repo root. The demo app depends o
 ./gradlew build                                    # all Java modules
 ./gradlew :pricing-app:bootJar -PfoldIn=true       # step 4: core in-process
 (cd demos/pricing/services/python && uv run pytest) # Python tests
-(cd amorphic-systems/present && uv run pytest)     # questions about the present, asked with NetworkX
+(cd framework/present && uv run pytest)            # questions about the present, asked with NetworkX
 ```
 
 ### Versions and tags
@@ -102,7 +102,7 @@ There are a few tags on the repo used to help in the pricing demo.
 
 There is only one tag namespace in a monorepo, so the Java bug/fix tags carry a prefix: `pricing-calc-java/v1.0` and `pricing-calc-java/v1.1`. A version names the behaviour, so Python and Java share them: Python 1.0, Java 1.0 (the planted bug, withdrawn) and Java 1.1 (the fix). The older tags `v2.0` and `v2.1` are kept for the Governor article (`mlp/102`).
 
-### Framework (`amorphic-systems/`)
+### Framework (`framework/`)
 
 At the moment the core is within this project intentionally not committed to a separate Framework project. The intention is to bounce the lightly specified code as the ideas start to take shape, as opposed to each concept being built in entirety before a demo is created. I've lost months on the build all the parts before writing a demo, so this is a reboot. Allowing the AI to do its thing, and using the light specifications to shape the skeleton to see if any new ideas appear.
 

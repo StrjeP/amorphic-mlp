@@ -1,0 +1,60 @@
+# catalogue: what is known about
+
+Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes name. How the pricing demo uses it is in `demos/pricing/app/CLAUDE.md`.
+
+## The store: a log of changes
+
+- Catalogue (spec 05; pass 2: lookups; pass 3: entries made of aspects, and a log of changes; pass 4: the definition in the catalogue): `:catalogue` (`framework/catalogue`).
+- The store, `catalogue.yaml`, is a log (`CatalogueLog`): `changes:`, each either `entry: <address>` setting some aspects (whole; others kept; the first change adds the entry; optional `note`) or `policy: { accept-undeclared }`.
+- Changes are numbered from 1 and the catalogue's **change number** is the number of the last one (text, e.g. "28"; called its version until 11 December 2026, and still the `version` field on the wire).
+- An `Entry` is an address plus named `Aspect`s (schema address plus body, like envelope aspects).
+- A version needs its capability's entry first.
+- The catalogue's YAML refuses duplicate keys.
+
+## The definition is in the catalogue too
+
+- The definition is in the catalogue (pass 4): a `Definition` entry `pkg:definition/<kind>@<version>` (one aspect, `aspects`: name to `{schema, fixed}`) says which aspects a kind may have, and each aspect's schema is a schema entry (JSON Schema, checked with networknt's validator on every change).
+- The root (`CatalogueLog.ROOT`, from `src/main/resources/dev/amorphic/catalogue/root/root.yaml`, a log itself; `checkRoot` checks it describes itself) holds the aspect schemas `pkg:schema/catalogue-<aspect>@1.0` (`catalogue-capability-about`, `catalogue-outcome-about` for the two `about`s) and the definitions at 1.0: capability `about`; version `placement`, `access`, `contract` (fixed), `visibility`, `lifecycle`; outcome `about`, `recipe`, `visibility`; schema `content` (fixed; its file read in); definition `aspects` (fixed).
+- Root entries come back from lookups but have no change number.
+- Each change is checked against the highest definition of its kind at that point; a log may add a later definition in major 1 (it must keep every earlier aspect with the same schema and fixedness) and schemas for new aspects, so a new aspect needs no code; a new major waits for lenses.
+- Only the kind-from-address rule stays in code (`Aspects.Kind`, now with `DEFINITION`). (Definitions were called models until 11 December 2026; `pkg:model/` is now free for language models, which are catalogue entries of their own: `docs/terminology.md`.)
+- The root has `pkg:definition/outcome@1.2` (adds `expectation`, `delivers`) and `@1.3` (adds `lifecycle`: an outcome version can be withdrawn, `Recipe.withdrawn`, skipped by the resolver) and `@1.4` (adds `differs`, schema `catalogue-differs@1.0`) and `@1.7` (adds `asked`: who an outcome is asked of, how often, and what it is for) and `@1.8` (adds `rests`: which outcomes it rests on, for which cycles, and how long it needs) and `@1.6` (adds `wants`, clauses its result must satisfy whichever recipe gives it; the root also has the schema `catalogue-demand@1.0`, whose aspect a catalogue adds to its own version definition, as for `cost`) and a `LOCATION` kind (`pkg:location/<name>`, definition `pkg:definition/location@1.0`: `about` with owner and environments; `@1.1` adds `lifecycle`, so a location can be retired).
+
+## Templates
+
+- A `TEMPLATE` kind (`pkg:template/<name>`, spec 07 section 5): how long things of one technology may take to start and to come back, and what to do then. The root holds two entries of its own, `container-service` (runs remote) and `app-module` (runs local). Root entries don't count as changes.
+- `Catalogue.template(version, runs)` gives the one the version's `template` aspect names, or the one for where it runs. The root has only that aspect's schema (`catalogue-template@1.0`), as for `cost`, since catalogues have version definitions of their own at 1.1.
+- The listing carries templates, for the inventory. A lookup by a template's address finds nothing, as for a location.
+
+## Reading it: lookups, not copies
+
+- `Entries` reads entries as the typed `Catalogue` (capabilities, outcomes as `Recipe`s, schemas with content; definitions and aspects it doesn't know are left out, and travel in `Answer.wire()`, read with `Answer.aspect`), which every reader still works with; `Catalogue.fromTree` parses that typed shape (tests write it directly) and `Catalogue.load(path)` reads a log.
+- `CatalogueCopy` is entries plus policy plus the typed view at a version; `changedAfter` names the addresses later changes set (a capability's change names its versions too).
+- Readers ask, they don't copy: `Lookups` is `lookup(Lookup)` -> `Answer`, `listing()` and `policy()`.
+- A `Lookup` is an address at any rung plus a caller and a use (serve, canary, shadow), or `Lookup.tooling` (sees every entry, chooses nothing), and optionally the aspects wanted (`only(...)`, `&aspects=`); matching, visibility and the choice use whole entries.
+- An `Answer` carries the change number (`version`), `entries` (typed, cut to the aspects asked), `wire` (the entries, each version with its capability entry), `chosen` with `warnings`, or `noMatch`.
+- The listing (capability, version, outcome and template entries) is for the inventory, governor and planner; the policy is `accept-undeclared`.
+- Wire forms (`CatalogueJson`): an entry is `{address, aspects: {name: {schema, body}}}`; answers and the listing carry entries lists.
+- `CatalogueSource` (`Lookups` plus subscribe) has `FileCatalogue` (in-process over `catalogue.yaml`: checks it every second; refuses an edit that alters or removes an earlier change, sets an aspect its definition doesn't name or a body its schema refuses, sets a fixed aspect differently, edits a schema file in place, or can't be read, keeping the old version; events name what changed, 15s lease) and `RemoteCatalogue` (`GET /lookup?address=&caller=&use=` or `&tooling=true`, plus `&aspects=`, `/listing`, `/policy`, `POST /subscriptions`).
+- `CatalogueCache` is a reader's cache of answers: an event marks the answers whose request matches a changed address (asked again when next wanted), a renewal at an unknown version marks all, an unreachable catalogue leaves held answers served and the cache stale (a lookup never given fails), and moving re-asks the held lookups at the new place.
+- `Lookups.over(address, version, catalogue)` answers from memory (tests; ignores aspects).
+- `:catalogue-service` serves a `FileCatalogue` (`/lookup`, `/listing`, `/policy`, `/subscriptions`, `/health`, `/meta`).
+- Address `pkg:amorphic/catalogue@0.1?lang=java` (the old `@1.0?lang=yaml` is withdrawn, not removed).
+
+## Several catalogues: names, links and referrals
+
+- Pass 5: catalogues have names, `pkg:catalogue/<name>` (kind `CATALOGUE`, definition `pkg:definition/catalogue@1.0`: `about`, `link`), apart from the software serving them (`/meta` still realises `pkg:amorphic/catalogue@0.1?lang=java`; the service's `amorphic.catalogue.name`, the app's `amorphic.catalogue-name`).
+- An entry for another catalogue links to it: `link: { covers: [pkg:<kind>/<name> or pkg:<kind>/*], callers }` (`Links`).
+- An `Answer` (and `CatalogueCopy`) carries `referrals` (catalogue names; tooling always gets them, others when a link covers the lookup and allows the caller) and `referred` (the other catalogues' answers, joined: `Answer.joined`, `Catalogue.join`, the choice made again over everything; `sources()` names each catalogue and its version); the wire forms carry both.
+- `CatalogueCache` follows referrals through `Catalogues` (finds a source by name; `Catalogues.of(map)`), never asking one twice, subscribes to each catalogue it reads from (an event from any marks the answers it touches), and answers without one it can't find or reach, with a warning; `Status.others` lists them.
+- Pass 6: a link may also say `uses` (anyone is referred for those uses; `callers` for any use): the demo's link is `callers: [planner], uses: [shadow]`, so anyone may compare against the workshop and only the planner be served from it.
+
+## Writing to it, and planned recipes
+
+- `FileCatalogue.writers(...)` names who may `append` (a change checked by the log's rules, then written at the end and announced; `Added`/`Refused`); the published catalogue takes `governor`, the workshop `planner` and `governor`; `CatalogueSource.append` (default refuses), `RemoteCatalogue` appends through the service's `POST /changes` (`amorphic.catalogue.writers`).
+- `PlannedRecipes.add(workshop, seen, outcome, input, description, problem, plan)` adds a plan's recipe as the next minor of the outcome over every version the planner sees, private to the planner, with a `plan` aspect (`pkg:schema/catalogue-plan@1.0`, root definition `pkg:definition/outcome@1.1`; `Entries` reads it into `Recipe.plan`); a plan already held is `AlreadyHeld`.
+
+## Next, and the spec
+
+- Next: lenses, aspects in events, routing honouring stage.
+- Spec 05 is `docs/specs/05-catalogue.md`.

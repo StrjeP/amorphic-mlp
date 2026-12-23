@@ -108,7 +108,7 @@ Three stories: "Reshaping the pipeline", "Work you don't run" (act 2) and "One l
 ## Act 2: the present, and progress
 
 - Slice 6: `Present` (`GET /now`) makes a graph of the present from the records each time (NetworkX's node-link form; an edge is "rests on", with `gone`: `breaks`, `goes-on` with a `note`, or `done`), from the catalogue's `asked`, each outcome's `rests` aspect and `uses.yaml` (what each is called), the open expectations, the shelves and the month's sales.
-- `./demo touches <name>` and `./demo without <name>` ask it through `amorphic-systems/present` (Python, uv, NetworkX; knows nothing of books, tests are the birthday party, run in CI; `uv run pytest` there; no Java depends on it).
+- `./demo touches <name>` and `./demo without <name>` ask it through `framework/present` (Python, uv, NetworkX; knows nothing of books, tests are the birthday party, run in CI; `uv run pytest` there; no Java depends on it).
 - `BK-040` runs low by 2027-02-18 (`ENOUGH` in `make-sample-data.py`) and Quillmark withdraws it on the 22nd: `Orders` proposes `cancel-<order>` until it is told `sent`; the `made` decision holds it in `details.cancel`, and `send` tells the wholesaler and calls the expectation off (`OpenExpectations.callOff`, state `CALLED_OFF`: neither met nor broken, no longer counted in what it serves).
 - Slice 8: two sets of states, both worked out from the events and never stored: the work's (`Work` in `:expectation`: new, started, running, complete, success or failed; only states seen are in `reached`; complete is their word or an arrival, success our check) and the expectation's (`Expectation.State`, with `IN_DANGER`: waiting but doubted by the last word).
 - A milestone's `done: true` means that being told of it is complete.

@@ -444,7 +444,7 @@ Evidence since address table 1 went live (100 calls are needed): 1257 answered
 
 ## Asking for a version
 
-`/quote` goes where the address table says. `./demo ask` is for a caller that needs something in particular. It turns the words into an address, such as `pkg:amorphic/pricing-calc?lang=python`, and the app asks the [Concierge](../../../amorphic-systems/concierge/README.md) which running version meets it. The app plays the caller: it goes where it is sent, and makes the call itself.
+`/quote` goes where the address table says. `./demo ask` is for a caller that needs something in particular. It turns the words into an address, such as `pkg:amorphic/pricing-calc?lang=python`, and the app asks the [Concierge](../../../framework/concierge/README.md) which running version meets it. The app plays the caller: it goes where it is sent, and makes the call itself.
 
 What you get when all the steps are brought up in order:
 

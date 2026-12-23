@@ -715,7 +715,7 @@ cmd_present() {
     die "$(jq -r '.error' <<<"$graph")"
   fi
   echo
-  uv run --quiet --frozen --no-dev --project "$REPO_ROOT/amorphic-systems/present" present "$question" -- "$@" <<<"$graph"
+  uv run --quiet --frozen --no-dev --project "$REPO_ROOT/framework/present" present "$question" -- "$@" <<<"$graph"
 }
 
 # What a site that ranks books asks for: until a person agrees, nothing goes.

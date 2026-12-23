@@ -30,9 +30,9 @@ subprojects {
 }
 
 // Dependencies go one way: a demo may depend on the framework, never the reverse, and the demos never depend
-// on each other. A framework project is any project whose directory is under amorphic-systems/, and a project
+// on each other. A framework project is any project whose directory is under framework/, and a project
 // whose directory is under demos/<name>/ belongs to that demo.
-val frameworkDir = rootProject.file("amorphic-systems").toPath()
+val frameworkDir = rootProject.file("framework").toPath()
 fun isFramework(p: Project) = p.projectDir.toPath().startsWith(frameworkDir)
 fun demoOf(p: Project): String? {
     if (isFramework(p)) {
@@ -66,16 +66,16 @@ val frameworkDependencyViolations = provider {
 
 val checkFrameworkDependencies by tasks.registering {
     group = "verification"
-    description = "Fails if a project under amorphic-systems/ depends on a demo, or one demo depends on another."
+    description = "Fails if a project under framework/ depends on a demo, or one demo depends on another."
     val violations = frameworkDependencyViolations
     doLast {
         val found = violations.get()
         if (found.isNotEmpty()) {
             throw GradleException(
-                "Dependencies go one way: the framework (under amorphic-systems/) depends on no demo, and the demos" +
+                "Dependencies go one way: the framework (under framework/) depends on no demo, and the demos" +
                     " don't depend on each other:\n" + found.joinToString("\n") { "  - $it" })
         }
-        logger.lifecycle("Dependencies OK: nothing under amorphic-systems/ depends on a demo, and the demos are apart.")
+        logger.lifecycle("Dependencies OK: nothing under framework/ depends on a demo, and the demos are apart.")
     }
 }
 

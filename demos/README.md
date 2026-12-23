@@ -21,4 +21,4 @@ Each demo has one folder here, all with the same shape:
 
 Some have one more thing: the pricing demo's two services (`services/`), the program that plays the outside companies in the pipeline demo (`outsiders/`), and the capacity demo's second report (`job/`).
 
-What they are all built on is [the framework](../amorphic-systems/README.md).
+What they are all built on is [the framework](../framework/README.md).

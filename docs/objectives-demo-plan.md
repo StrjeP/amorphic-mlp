@@ -178,11 +178,11 @@ Panel 5 is the one to design everything else around.
 | How often a source is bad | Quality facts on each run; `:measure` keeps measurements and draws a line | A rate, its usual limits, and noticing when it leaves them |
 | Seeing progress | Commands that print where things stand | A page |
 
-Most of the new framework work is one project, perhaps `:schedule` (`amorphic-systems/schedule`): the joined graph, the two walks, the choice of order and the forecast for each objective. Its tests would be a kitchen on a busy evening, with several dishes sharing a sauce and one cooker.
+Most of the new framework work is one project, perhaps `:schedule` (`framework/schedule`): the joined graph, the two walks, the choice of order and the forecast for each objective. Its tests would be a kitchen on a busy evening, with several dishes sharing a sauce and one cooker.
 
 ## Slices
 
-Each slice ends with the other demos' tours still passing unchanged. Framework work is general, tested with neutral examples and lands in `amorphic-systems/`; the demo's part lands in `objectives-demo-*`.
+Each slice ends with the other demos' tours still passing unchanged. Framework work is general, tested with neutral examples and lands in `framework/`; the demo's part lands in `objectives-demo-*`.
 
 | # | Slice | Done when |
 |---|---|---|

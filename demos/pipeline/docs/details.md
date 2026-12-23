@@ -3,7 +3,7 @@
 **You don't need this page to follow the demo.** It is the reference: what each part added, in the order it was built, with
 output from real runs. New here? Read the [short page](../README.md) and run the tour.
 
-A second demo beside the pricing tour, built on the same framework (`amorphic-systems/`). The plan, its story
+A second demo beside the pricing tour, built on the same framework (`framework/`). The plan, its story
 and its decisions are in [`docs/history/data-pipeline-demo-plan.md`](../../../docs/history/data-pipeline-demo-plan.md).
 
 Four teams run a nightly pipeline, one after another, that turns a day's orders from the shops into a daily sales
@@ -1470,7 +1470,7 @@ cancel the order. That can be done until the wholesaler says it is sent:
 The expectation is called off, with why and by whom: neither met nor missed, and nobody is chased for it.
 
 The app makes a graph of what rests on what from its records, each time it is asked (`GET /now`), and keeps no copy. The
-questions are asked of it by a small Python tool using NetworkX, in `amorphic-systems/present`, which knows nothing of
+questions are asked of it by a small Python tool using NetworkX, in `framework/present`, which knows nothing of
 books. What each outcome is worked out from is in its `rests` aspect, and what each is called in
 `uses.yaml`.
 

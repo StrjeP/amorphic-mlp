@@ -99,7 +99,7 @@ A deployment of 1.1 over 1.0 goes like this:
 
 ### How long to wait, and what to do then
 
-The inventory keeps these states. How long to wait is an [expectation](../../amorphic-systems/expectation/README.md), made from a template, so that different technologies can recover in different ways.
+The inventory keeps these states. How long to wait is an [expectation](../../framework/expectation/README.md), made from a template, so that different technologies can recover in different ways.
 
 A service in a container may need two minutes to start. A function started on demand should answer in seconds. A module loaded into the app is there at once or not at all, and trying again won't help. One rule for all of them would be wrong for most.
 
