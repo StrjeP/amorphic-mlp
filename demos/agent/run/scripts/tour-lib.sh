@@ -133,6 +133,11 @@ read_before() {
   for pair in "$@"; do DEMO_APPROVER="the demo's author" run live "${pair%%=*}" "${pair##*=}"; done
 }
 
+# How customers are answered now: how many right, how many wrong promises, and the cost of a thousand.
+stand() {
+  jq -r --argjson wants "$(get /wants)" "$WORDS"'"\([.slices[].right] | add) \($wants[0].mistakes // [] | length) \(.dollars * 1000 | thousand)"' <<<"$(get /evals)"
+}
+
 # Stops the tour when the demo didn't do what the next line is about to say it did.
 expect() {
   [[ "$1" == "$2" ]] || { red "  That isn't what should have happened: $3 (got $1, not $2). See $LOG"; exit 1; }
@@ -152,4 +157,20 @@ start_fresh() {
   mkdir -p "$RUN_DIR"
   : > "$LOG"
   clear 2>/dev/null || true
+}
+
+# The first story, without a word: three prompts from the refiner, and the last of them on trial.
+story_one() {
+  run up
+  run refine
+  run refine
+  run refine
+  run approve try-policy-1.6-and-draft-1.2
+}
+
+# The second story, without a word: seven live tickets judged as the tour judges them, and the new version released.
+story_two() {
+  run live
+  read_before L-005=new L-002=new L-003=new L-012=both L-014=new L-015=new L-019=new
+  run approve publish-policy-1.6-and-draft-1.2
 }

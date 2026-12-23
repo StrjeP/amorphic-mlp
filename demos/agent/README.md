@@ -66,16 +66,41 @@ For the test messages, the right answers were known. For these, they aren't.
 
 It takes about two minutes.
 
+## 3. Something is missing
+
+*The system can ask for a safeguard that nobody has built.*
+
+### What it shows
+
+- **Better prompts make mistakes rarer. They don't rule them out.** Some things have to be checked every time.
+- **The system notices what it can't do.** Then it works out exactly what the missing step must do.
+- **What gets built is tested like everything else.** Code isn't trusted because it looks right.
+
+### The set-up
+
+Customers now get the new answers, and most of the wrong promises are gone. But 8 of the 281 test messages still promise something the shop's own rules don't allow. Nothing checks a reply before it is sent.
+
+### What happens
+
+1. **The system proposes a new demand:** every reply must be checked against the shop's rules. You agree.
+2. **No step can do it.** So the system describes the one that's missing: where it goes, what it is sent, and what it must give back. The rules belong to finance, so finance has to approve it.
+3. **An AI writes the step, and it has a gap.** It lets 9 refunds through that aren't due, all for things bought in a sale. So it is held. (The gap was put there on purpose, so that you can see it caught.)
+4. **The second version lets none through,** and stops no right answers. It's ordinary code, so it costs nothing to run and says the same every time.
+5. **The new check is tried, then released.** Wrong promises fall from 8 to 2. A reply that it stops goes to a person, and so one customer who is owed a delivery fee now has to wait.
+
+```bash
+./agent-demo tour missing
+```
+
+It takes about two minutes. You give four approvals, two of them for finance.
+
 ## The rest of the story
 
 ```bash
 ./agent-demo tour
 ```
 
-This longer tour takes about ten minutes. It starts from the beginning, and then goes on:
-
-- **Something is missing.** Nothing checks a reply before it is sent. The system works out what such a check would have to do, and an AI builds it. The first version is held, because it lets 9 wrong refunds through.
-- **The same answers for less.** A smaller AI does one step, ordinary code does another, and one step does the work of two. Every safeguard is still there.
+This longer tour takes about ten minutes. It starts from the beginning, and goes on to get **the same answers for less**. A smaller AI does one step, ordinary code does another, and one step does the work of two. Every safeguard is still there.
 
 ![Right answers rise from 197 to 265 of 281, wrong promises fall from 24 to 2, and a ticket costs about half as much](docs/images/ends.svg)
 
@@ -85,7 +110,7 @@ It isn't perfect. 16 messages are still answered wrongly, or differently from on
 
 | Command | What it does |
 |---|---|
-| `./agent-demo tour fix`, `tour judge` | The first two stories |
+| `./agent-demo tour fix`, `tour judge`, `tour missing` | The first three stories |
 | `./agent-demo tour` | The whole story |
 | `./agent-demo run T-0219` | Answers one message (a "ticket"), step by step, beside the right answer |
 | `./agent-demo evals` | Marks all the test tickets, by kind |
@@ -96,7 +121,7 @@ Look at the decisions before you run `down`, which clears the records.
 
 ## Where next
 
-- **Why each step of these two stories works:** [the deep dive](docs/deep-dive.md)
+- **Why each step of these three stories works:** [the deep dive](docs/deep-dive.md)
 - **The larger ideas:** [the article](docs/article.md)
 - **Do each step yourself:** [the guide](docs/guide.md), about 30 minutes
 - **Every command and file, and how the answers were recorded:** [the demo in detail](docs/details.md)

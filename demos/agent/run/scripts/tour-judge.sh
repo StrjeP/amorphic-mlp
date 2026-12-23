@@ -31,11 +31,6 @@ done
 [[ -t 0 && -t 1 ]] || PAUSE=false
 command -v jq >/dev/null || { echo "tour: needs jq on the PATH" >&2; exit 1; }
 
-# How customers are answered now: how many right, how many wrong promises, and the cost of a thousand.
-stand() {
-  jq -r --argjson wants "$(get /wants)" "$WORDS"'"\([.slices[].right] | add) \($wants[0].mistakes // [] | length) \(.dollars * 1000 | thousand)"' <<<"$(get /evals)"
-}
-
 start_fresh
 
 bold "Agent demo: you are the judge"
@@ -50,11 +45,7 @@ pause
 
 bold "1. Most are decided the same"
 printf '  Catching up with the first story '
-run up
-run refine
-run refine
-run refine
-run approve try-policy-1.6-and-draft-1.2
+story_one
 read -r right_before promised_before cost_before <<<"$(stand)"
 run live
 echo "... done"
@@ -101,4 +92,4 @@ echo
 echo "  $DEMO_NAME live L-015    a customer returning two armchairs, for £620"
 echo "  $DEMO_NAME down          stop, and clear up"
 echo
-para "To see why each step works, read the deep dive: demos/agent/docs/deep-dive.md. For the rest of the story, from the start and in more detail: $DEMO_NAME tour"
+para "To see why each step works, read the deep dive: demos/agent/docs/deep-dive.md. Next, the system asks for a step that nobody has built: $DEMO_NAME tour missing"
