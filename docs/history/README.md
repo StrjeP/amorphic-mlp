@@ -4,7 +4,15 @@
 
 They record what was decided and why, day by day. They were written for whoever was building, so they assume you know the ideas, and some use words that have since changed ([the glossary](../terminology.md) has the current ones). Other documents and the code refer to their decisions by number.
 
-They also use the folder names of their day. The pricing demo is now in `demos/pricing/`: `amorphic-demo-env/` became `run/`, `amorphic-demo-app/` became `app/`, and `pricing-calc-py/` and `pricing-calc-java/` became `services/python/` and `services/java/`.
+They also use the folder names of their day. Each demo now has one folder in [`demos/`](../../demos/README.md):
+
+| Then | Now |
+|---|---|
+| `amorphic-demo-env/`, `amorphic-demo-app/` | `demos/pricing/run/`, `demos/pricing/app/` |
+| `pricing-calc-py/`, `pricing-calc-java/` | `demos/pricing/services/python/`, `demos/pricing/services/java/` |
+| `pipeline-demo-env/`, `pipeline-demo-app/`, and the same for the other demos | `demos/pipeline/run/`, `demos/pipeline/app/`, and so on |
+| `pipeline-demo-outsiders/`, `capacity-demo-job/` | `demos/pipeline/outsiders/`, `demos/capacity/job/` |
+| a demo's article and guide, in `docs/` | that demo's own `docs/` |
 
 What is still to do is in [what is finished, and what is left](../whats-left.md), not here.
 

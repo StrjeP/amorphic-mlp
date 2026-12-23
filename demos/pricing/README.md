@@ -77,4 +77,4 @@ Look at the decisions and the picture before you run `down`, which clears the re
 - **The story with no commands:** [one call, many homes](docs/story.md)
 - **Do each step yourself:** [the guide](docs/guide.md), about 45 minutes
 - **Every command, setting and record:** [the demo in detail](docs/details.md)
-- **The next demo:** [Reshaping the pipeline](../../docs/articles/reshaping-the-pipeline.md), where the system redraws a whole nightly report
+- **The next demo:** [Reshaping the pipeline](../pipeline/docs/article.md), where the system redraws a whole nightly report

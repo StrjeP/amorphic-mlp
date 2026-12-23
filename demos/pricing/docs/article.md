@@ -1,6 +1,6 @@
 # Moving the Work: What the Pricing Demo Shows
 
-![Five demos, each building on the others](../../../docs/articles/images/pipeline/series-foundation.svg)
+![Five demos, each building on the others](../../../docs/articles/images/series/series-foundation.svg)
 
 An app quotes prices to customers. The app is written in Java, but its prices come from a service: a separate program, written in Python, that the app asks over the network. This demo moves that work from Python to Java, and then inside the app itself, without a customer ever getting a wrong price and without the app's own code changing.
 
@@ -14,7 +14,7 @@ What you will see:
 - **You decide.** The part of the system called the **governor** reads the evidence and proposes each move. A person approves it, and every decision is recorded with what it relied on.
 - **A cheaper way, found by the system.** Each step says what it needs and what it gives, which is called its **contract**. A **planner** reads those and finds a cheaper way to value an account. That is compared with the old way before anybody is given its answer.
 
-To see it, run `./pricing-demo tour` from the top of the repository. It takes about ten minutes, and needs Docker, curl and jq. The second demo, [Reshaping the pipeline](../../../docs/articles/reshaping-the-pipeline.md), builds on this one: there the planner redraws a whole nightly report.
+To see it, run `./pricing-demo tour` from the top of the repository. It takes about ten minutes, and needs Docker, curl and jq. The second demo, [Reshaping the pipeline](../../pipeline/docs/article.md), builds on this one: there the planner redraws a whole nightly report.
 
 ## Isomorphic, polymorphic, amorphic
 
@@ -30,7 +30,7 @@ The demo tells this as three goals, one after another, and the tour runs all thr
 2. **Bring the Java pricing into the app, for speed.** The pricing was written as a module, a piece of code that can run as a service or inside the app. The same steps again: the module inside the app is checked against the service, serves a share, then everyone, and the service is switched off. There is no call over the network any more, and one app to run. This is the one move that restarts the app.
 3. **Reach the same result for less, with a plan that was devised, not designed.** The account report makes one pricing call for each holding. Nobody redesigns it. A planner reads the contracts in the catalogue, the list of every step and version there is, and works out a shorter path to the same answer: three calls, however many holdings. Its list of steps, called a **recipe**, is checked beside the one in use, and takes over only once every total has matched.
 
-The third goal is where this is heading. The first two move code to where it runs best. The third changes how the work is done, from a goal and the contracts available, with no one drawing the new design. The planner is the part of this work with the most room to grow, and [Reshaping the pipeline](../../../docs/articles/reshaping-the-pipeline.md) takes it further.
+The third goal is where this is heading. The first two move code to where it runs best. The third changes how the work is done, from a goal and the contracts available, with no one drawing the new design. The planner is the part of this work with the most room to grow, and [Reshaping the pipeline](../../pipeline/docs/article.md) takes it further.
 
 To go further, read the [story of the steps](story.md), do each one yourself with the [step-by-step guide](guide.md), or look something up in the [demo in detail](details.md). How it was built is in the [plan](../../../docs/history/amorphic-mlp-plan.md).
 
@@ -146,7 +146,7 @@ The same address leads inside the original app, and to a separate service for ev
 
 The demo is the first turn of a larger loop, with a person approving every move: new versions let in step by step as the evidence allows, contracts that hold wherever the code runs, and a governor that reshapes the system to meet demand. That argument is written up in [The Governor: Letting Evidence Reshape a System](../../../docs/articles/the-governor.md).
 
-Four more demos follow this one: [Reshaping the pipeline](../../../docs/articles/reshaping-the-pipeline.md), [Judging the answer](../../../docs/articles/judging-the-answer.md), [Making room](../../../docs/articles/making-room.md) and [Patched by Friday](../../../docs/articles/patched-by-friday.md).
+Four more demos follow this one: [Reshaping the pipeline](../../pipeline/docs/article.md), [Judging the answer](../../agent/docs/article.md), [Making room](../../capacity/docs/article.md) and [Patched by Friday](../../forced-change/docs/article.md).
 
 ## A note on LLM assistance
 

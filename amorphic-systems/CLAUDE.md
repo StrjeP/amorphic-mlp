@@ -19,8 +19,8 @@ Each part has its own `CLAUDE.md`, except the small ones described here.
 | `governor-core`, `governor-service` | The pricing demo's governor |
 | `approval`, `records` | The shared governor: who approved what, kept as JSON lines |
 | `expectation`, `delivery` | What must be true and by when; which dataset is where |
-| `measure` | Measurements over time and the straight-line `Forecast` (tests are a water butt). See `capacity-demo-app/CLAUDE.md` |
-| `builds` | What is inside a build, and rewrites. See `forced-change-demo-app/CLAUDE.md` |
-| `present` | Python (uv, NetworkX): questions asked of a graph of the present. No Java depends on it. See `pipeline-demo-app/CLAUDE.md` |
+| `measure` | Measurements over time and the straight-line `Forecast` (tests are a water butt). See `demos/capacity/app/CLAUDE.md` |
+| `builds` | What is inside a build, and rewrites. See `demos/forced-change/app/CLAUDE.md` |
+| `present` | Python (uv, NetworkX): questions asked of a graph of the present. No Java depends on it. See `demos/pipeline/app/CLAUDE.md` |
 
 - `checkFrameworkDependencies` also keeps the demos apart (a project whose directory starts `pipeline-demo-` is the pipeline demo's, `agent-demo-` the agent demo's, `capacity-demo-` the capacity demo's).

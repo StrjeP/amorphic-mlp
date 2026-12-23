@@ -6,15 +6,17 @@ rootProject.name = "amorphic-mlp"
 
 include("pricing-calc-core", "pricing-calc-service", "pricing-app", "addressing", "envelope", "access",
     "inventory-core", "inventory-service", "concierge", "governor-core", "governor-service", "topology", "composer",
-    "catalogue", "catalogue-service", "planner", "expectation", "delivery", "pipeline-demo-app", "pipeline-demo-outsiders", "agent-demo-app",
-    "capacity-demo-app", "capacity-demo-job", "measure", "forced-change-demo-app", "builds", "records", "approval")
+    "catalogue", "catalogue-service", "planner", "expectation", "delivery", "pipeline-app", "pipeline-outsiders", "agent-app",
+    "capacity-app", "capacity-job", "measure", "forced-change-app", "builds", "records", "approval")
 project(":pricing-calc-core").projectDir = file("demos/pricing/services/java/pricing-calc-core")
 project(":pricing-calc-service").projectDir = file("demos/pricing/services/java/pricing-calc-service")
 project(":pricing-app").projectDir = file("demos/pricing/app")
-project(":pipeline-demo-app").projectDir = file("pipeline-demo-app")
-project(":agent-demo-app").projectDir = file("agent-demo-app")
-project(":capacity-demo-app").projectDir = file("capacity-demo-app")
-project(":forced-change-demo-app").projectDir = file("forced-change-demo-app")
+project(":pipeline-app").projectDir = file("demos/pipeline/app")
+project(":pipeline-outsiders").projectDir = file("demos/pipeline/outsiders")
+project(":agent-app").projectDir = file("demos/agent/app")
+project(":capacity-app").projectDir = file("demos/capacity/app")
+project(":capacity-job").projectDir = file("demos/capacity/job")
+project(":forced-change-app").projectDir = file("demos/forced-change/app")
 project(":addressing").projectDir = file("amorphic-systems/addressing")
 project(":envelope").projectDir = file("amorphic-systems/envelope")
 project(":access").projectDir = file("amorphic-systems/access")

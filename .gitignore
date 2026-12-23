@@ -18,9 +18,9 @@ __pycache__/
 *.egg-info/
 dist/
 demos/pricing/run/.run/
-pipeline-demo-env/.run/
-agent-demo-env/.run/
-capacity-demo-env/.run/
-forced-change-demo-env/.run/
-agent-demo-env/judge/marks-set-aside-*.jsonl
-agent-demo-env/recordings-check/
+demos/pipeline/run/.run/
+demos/agent/run/.run/
+demos/capacity/run/.run/
+demos/forced-change/run/.run/
+demos/agent/run/judge/marks-set-aside-*.jsonl
+demos/agent/run/recordings-check/
