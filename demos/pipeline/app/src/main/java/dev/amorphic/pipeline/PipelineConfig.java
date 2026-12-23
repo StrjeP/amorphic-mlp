@@ -50,7 +50,8 @@ class PipelineConfig {
      * committed file. Checked every second, and before each night's run.
      */
     @Bean(destroyMethod = "close")
-    FileCatalogue published(@Value("${pipeline.env}") Path env, @Value("${pipeline.records}") Path records)
+    FileCatalogue published(@Value("${pipeline.env}") Path env, @Value("${pipeline.catalogue}") Path catalogue,
+            @Value("${pipeline.records}") Path records)
             throws java.io.IOException {
         Path file = records.resolve("catalogue.yaml");
         if (!Files.exists(file)) {
@@ -61,7 +62,7 @@ class PipelineConfig {
                             java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }
             }
-            Files.copy(env.resolve("catalogue.yaml"), file);
+            Files.copy(catalogue, file);
         }
         // The governor; Reporting, who publishes its fix's step (slice 9); and Stock, who starts the books (act 2).
         return new FileCatalogue(file, CATALOGUE).writers(java.util.Set.of(Governance.GOVERNOR, Fixes.REPORTING,
@@ -103,8 +104,8 @@ class PipelineConfig {
     }
 
     @Bean
-    DatasetStore store(@Value("${pipeline.env}") Path env, @Value("${pipeline.records}") Path records) {
-        return new DatasetStore(env.resolve("data"), records.resolve("store"));
+    DatasetStore store(@Value("${pipeline.data}") Path data, @Value("${pipeline.records}") Path records) {
+        return new DatasetStore(data, records.resolve("store"));
     }
 
     @Bean

@@ -26,6 +26,11 @@ what was counted on each shop's shelves before it began (shelves.csv):
 
     python3 -I demos/pipeline/run/scripts/make-sample-data.py --february
 
+--simple makes the simple pipeline's nights, in simple/data/: fewer orders, and none of them sent twice, since it has no
+team to take repeats out:
+
+    python3 -I demos/pipeline/run/scripts/make-sample-data.py --simple
+
 Every item and supplier is made up. The shelves hold enough of everything for the month but for one popular book
 (POPULAR): low in most shops by Friday 5 February, and gone by about RUNS_OUT unless more are bought.
 """
@@ -54,6 +59,9 @@ POPULAR = "BK-017"
 WITHDRAWN = "BK-040"
 ENOUGH = 20
 RUNS_OUT = date(2027, 2, 12)
+SIMPLE_FROM = date(2026, 11, 2)
+SIMPLE_TO = date(2026, 11, 10)
+SIMPLE_ORDERS_PER_SHOP = (30, 50)
 
 
 def customers() -> list[tuple[str, str]]:
@@ -160,9 +168,28 @@ def write_night(night: date, till_fault: bool = False, till_yes: bool = False) -
             (folder / f"{shop}-resent.csv").write_text("\n".join([header] + rows[start:start + RESENT]) + "\n")
 
 
+def write_simple() -> None:
+    night = SIMPLE_FROM
+    while night <= SIMPLE_TO:
+        rng = random.Random(night.toordinal())
+        folder = DATA.parent / "simple" / "data" / "shops" / night.isoformat()
+        folder.mkdir(parents=True, exist_ok=True)
+        for shop in SHOPS:
+            lines = ["order_id,shop,customer_id,ordered_on,amount"]
+            for n in range(1, rng.randint(*SIMPLE_ORDERS_PER_SHOP) + 1):
+                pence = rng.randint(250, 12000)
+                lines.append(f"{shop[:3].upper()}-{night:%Y%m%d}-{n:04d},{shop},C{rng.randint(1, CUSTOMERS):04d},"
+                             f"{night.isoformat()},{pence // 100}.{pence % 100:02d}")
+            (folder / f"{shop}.csv").write_text("\n".join(lines) + "\n")
+        night += timedelta(days=1)
+
+
 def main() -> None:
     if len(sys.argv) < 2:
-        sys.exit("usage: make-sample-data.py [--till-fault] [--till-yes] <night as YYYY-MM-DD>... | --february")
+        sys.exit("usage: make-sample-data.py [--till-fault] [--till-yes] <night as YYYY-MM-DD>... | --february | --simple")
+    if sys.argv[1:] == ["--simple"]:
+        write_simple()
+        return
     DATA.mkdir(exist_ok=True)
     write_customers()
     if sys.argv[1:] == ["--february"]:

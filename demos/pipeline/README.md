@@ -1,5 +1,19 @@
 # Reshaping the pipeline: the data pipeline demo
 
+## Start here: one check too many
+
+Two teams turn the day's orders from six shops into a sales report. **Intake** collects the orders, and checks that nothing is missing. **Reporting** checks that again, then adds up each shop's sales.
+
+The system spots that the second check adds nothing, and plans the same report without it. Both ways run side by side for a week. The reports match, both teams agree, and the new way takes over.
+
+```bash
+./pipeline-demo tour simple
+```
+
+It takes about a minute, and a minute or two more the first time, while it builds. You need Java 21, curl, jq and python3.
+
+## The full pipeline: four teams
+
 You have just taken charge of a job that runs every night. Four teams take the day's orders from six shops, one team after another, and turn them into a sales report for the board.
 
 The report is right, but it is costly to make. Each team checks what it is handed, and keeps its own copy in case it has to start again. So the night's orders are read eight times and copied three times. Every team is being careful with the part it can see, and nobody can see the whole.
@@ -67,7 +81,8 @@ The same shops, later on. Each starts afresh, so you can run them in any order.
 
 | Command | What it does |
 |---|---|
-| `./pipeline-demo tour` | The first story. Add `partners` or `network` for the others |
+| `./pipeline-demo tour simple` | One check too many, the place to start |
+| `./pipeline-demo tour` | The full pipeline. Add `partners` or `network` for the later stories |
 | `./pipeline-demo explain` | Which steps add nothing, and why. After the tour there are none left: run `down` first to see the four |
 | `./pipeline-demo plan` | The shorter way, step by step, beside the one in use |
 | `./pipeline-demo decisions --short` | Every decision so far |
