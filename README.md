@@ -79,7 +79,7 @@ The Java modules share one Gradle build at the repo root. The demo app depends o
 
 | Directory | What is in it |
 |---|---|
-| `amorphic-systems/` | The framework, which knows nothing about any demo |
+| `amorphic-systems/` | [The framework](amorphic-systems/README.md), which knows nothing about any demo |
 | `*-demo` (files) | One command for each demo |
 | `*-demo-env/` | Each demo's data, settings and scripts |
 | `*-demo-app/` | Each demo's program |
