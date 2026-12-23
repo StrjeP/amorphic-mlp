@@ -1,0 +1,321 @@
+package dev.amorphic.inventory;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.amorphic.addressing.Address;
+import dev.amorphic.expectation.Expectation;
+import dev.amorphic.records.JsonLines;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+
+/**
+ * Follows each version at each place it is reached, through deployments and losses (spec 07, section 5).
+ *
+ * <p>What is kept is what happened, one line at a time and never changed: a deployment started, a version answered as
+ * itself, nothing answered, or a version is being stopped on purpose. Where each {@link Binding} stands is read from
+ * those lines at any moment asked about, and never stored, so the two can't disagree. Time running out needs no line.
+ *
+ * <p>Only what is seen confirms a binding. How it came to be seen (a look, a reply to a call, later an event) is kept
+ * on the line and changes nothing, so one way can take over from another. Seeing the same thing again adds no line.
+ *
+ * <p>How long to wait is an {@link Expectation}, fixed on the line that opens it: a later change to the terms is for the
+ * next deployment.
+ */
+public final class Bindings {
+
+    public static final String SCHEMA = "pkg:schema/binding-event@1.0";
+
+    /** What can happen. */
+    public static final String STARTED = "started";
+    public static final String ANSWERED = "answered";
+    public static final String SILENT = "silent";
+    public static final String STOPPING = "stopping";
+
+    /** What answering as itself shows: all that an expectation of a binding can ask. */
+    private static final Set<String> SHOWN = Set.of("healthy", "right-version");
+
+    /** How long a version may take, and what to do then: to start, and to come back once lost. */
+    public record Terms(Expectation starting, Expectation comingBack) {
+
+        public Terms {
+            check("starting", starting);
+            check("coming back", comingBack);
+        }
+
+        private static void check(String part, Expectation e) {
+            Objects.requireNonNull(e, "there is no expectation for " + part);
+            if (e.deadline() == null || !(e.deadline().chase() instanceof Expectation.After)
+                    || !(e.deadline().giveUp() instanceof Expectation.After)) {
+                throw new IllegalArgumentException("the time allowed for " + part
+                        + " is a length of time, such as PT3M, not a time of day");
+            }
+            for (String condition : e.quality()) {
+                if (!SHOWN.contains(condition)) {
+                    throw new IllegalArgumentException("nothing shows whether a binding is '" + condition
+                            + "'; what can be asked for " + part + " is healthy and right-version");
+                }
+            }
+        }
+    }
+
+    /**
+     * One thing that happened.
+     *
+     * @param where    the place it happened at
+     * @param happened {@link #STARTED}, {@link #ANSWERED}, {@link #SILENT} or {@link #STOPPING}
+     * @param version  the version it is about; on {@link #SILENT}, the one that was lost, or null if none was
+     * @param instance who answered
+     * @param how      how it came to be seen: {@code look}, {@code reply}
+     * @param by       who started it, or is stopping it
+     * @param why      in words: why nothing counts as answering, or why it is being stopped
+     * @param terms    the expectation this opens: of starting, or of coming back
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Event(String schema, Instant at, String where, String happened, String version, String instance,
+            String how, String by, String why, JsonNode terms) {}
+
+    private final JsonLines<Event> log;
+    private final Function<Address, Terms> terms;
+
+    /** @param terms the terms for a version, read when a deployment starts and when a version is lost */
+    public Bindings(Path file, Function<Address, Terms> terms) {
+        this.log = new JsonLines<>(file, Event.class);
+        this.terms = terms;
+    }
+
+    /** {@code version} is being deployed at {@code where}. It is expected until it answers as itself. */
+    public synchronized void started(String where, Address version, String by, Instant at) {
+        pinned(version);
+        log.add(new Event(SCHEMA, at, where, STARTED, version.toString(), null, null, by, null,
+                terms.apply(version).starting().json()));
+    }
+
+    /**
+     * {@code version} is about to be stopped at {@code where}, on purpose, so its silence will be no loss. From now on
+     * nobody is sent there, though it may answer for a while yet.
+     */
+    public synchronized void stopping(String where, Address version, String why, String by, Instant at) {
+        pinned(version);
+        log.add(new Event(SCHEMA, at, where, STOPPING, version.toString(), null, null, by, why, null));
+    }
+
+    /**
+     * Something well answered at {@code where}, and said it is {@code version}.
+     *
+     * @return whether that was news, and so was recorded
+     */
+    public synchronized boolean answered(String where, Address version, String instance, String how, Instant at) {
+        pinned(version);
+        Event seen = new Event(SCHEMA, at, where, ANSWERED, version.toString(), instance, how, null, null, null);
+        return news(seen) && add(seen);
+    }
+
+    /**
+     * Nothing that counts answered at {@code where}: there was no answer, it wasn't well, or it couldn't say what it is.
+     *
+     * @return whether that was news, and so was recorded. At a place where nothing was ever known, it isn't
+     */
+    public synchronized boolean silent(String where, String why, String how, Instant at) {
+        Place place = places(at).get(where);
+        if (place == null) {
+            return false;
+        }
+        Address lost = place.confirmed();
+        Event seen = new Event(SCHEMA, at, where, SILENT, lost == null ? null : lost.toString(), null, how, null, why,
+                lost == null ? null : terms.apply(lost).comingBack().json());
+        return news(seen) && add(seen);
+    }
+
+    /** Every binding there has been, as it stood at {@code now}. */
+    public synchronized List<Binding> all(Instant now) {
+        List<Binding> out = new ArrayList<>();
+        places(now).values().forEach(p -> p.versions.values().forEach(v -> out.add(p.standing(v, now))));
+        return out;
+    }
+
+    /** {@code version} at {@code where}, as it stood at {@code now}; empty if it was never known there. */
+    public Optional<Binding> binding(Address version, String where, Instant now) {
+        return all(now).stream().filter(b -> b.version().equals(version) && b.where().equals(where)).findFirst();
+    }
+
+    private boolean add(Event e) {
+        log.add(e);
+        return true;
+    }
+
+    /** Whether it says more than the last thing that happened at its place, and isn't older than that. */
+    private boolean news(Event seen) {
+        List<Event> there = log.all().stream().filter(e -> e.where().equals(seen.where())).toList();
+        if (there.isEmpty()) {
+            return true;
+        }
+        Event last = there.getLast();
+        return !seen.at().isBefore(last.at()) && !(last.happened().equals(seen.happened())
+                && (seen.happened().equals(SILENT) || Objects.equals(last.version(), seen.version())
+                        && Objects.equals(last.instance(), seen.instance())));
+    }
+
+    private Map<String, Place> places(Instant now) {
+        Map<String, Place> places = new LinkedHashMap<>();
+        for (Event e : log.all()) {
+            if (!e.at().isAfter(now)) {
+                places.computeIfAbsent(e.where(), Place::new).happened(e);
+            }
+        }
+        return places;
+    }
+
+    private static void pinned(Address version) {
+        if (!version.isPinned()) {
+            throw new IllegalArgumentException("a binding is of exactly one version, and " + version + " isn't");
+        }
+    }
+
+    /** One version at a place, by the last line that moved it. FAILED is never held: it is time running out. */
+    private static final class Held {
+        final Address version;
+        Binding.State state;
+        Instant since;
+        String instance;
+        String why;
+        /** What is expected while it is expected or lost, and since when its time has run. */
+        Expectation expects;
+        Instant from;
+        /** Told that it is being stopped, and it hasn't gone yet. */
+        boolean leaving;
+
+        Held(Address version) {
+            this.version = version;
+        }
+
+        void move(Binding.State to, Instant at, String because) {
+            state = to;
+            since = at;
+            why = because;
+            expects = null;
+            from = null;
+            leaving = false;
+        }
+
+        void expect(Expectation e, Instant at) {
+            expects = e;
+            from = at;
+        }
+    }
+
+    /** One place, and every version there has been at it. */
+    private static final class Place {
+        final String where;
+        final Map<Address, Held> versions = new LinkedHashMap<>();
+
+        Place(String where) {
+            this.where = where;
+        }
+
+        Address confirmed() {
+            return versions.values().stream().filter(v -> v.state == Binding.State.CONFIRMED).map(v -> v.version)
+                    .findFirst().orElse(null);
+        }
+
+        void happened(Event e) {
+            Held about = e.version() == null ? null
+                    : versions.computeIfAbsent(Address.parse(e.version()), Held::new);
+            switch (e.happened()) {
+                case STARTED -> {
+                    others(about, Binding.State.EXPECTED).forEach(v -> v.move(Binding.State.ENDED, e.at(),
+                            about.version + " was deployed there before it answered"));
+                    about.move(Binding.State.EXPECTED, e.at(), "it is being deployed");
+                    about.expect(Expectation.read(e.terms()), e.at());
+                }
+                case ANSWERED -> {
+                    if (about.leaving) {
+                        return;
+                    }
+                    // One that is still expected goes on being expected: what was there before may answer meanwhile.
+                    others(about, Binding.State.CONFIRMED, Binding.State.LOST).forEach(v -> v.move(
+                            Binding.State.ENDED, e.at(), about.version + " answers there now"));
+                    if (about.state != Binding.State.CONFIRMED) {
+                        about.move(Binding.State.CONFIRMED, e.at(), "it answers as itself");
+                    }
+                    about.instance = e.instance();
+                }
+                case SILENT -> {
+                    versions.values().forEach(v -> v.leaving = false);
+                    if (about != null) {
+                        about.move(Binding.State.LOST, e.at(), e.why());
+                        about.expect(Expectation.read(e.terms()), e.at());
+                    }
+                }
+                case STOPPING -> {
+                    if (about.state == Binding.State.EXPECTED) {
+                        // Nothing is taking the lost one's place any more, so it is missed from now on.
+                        others(about, Binding.State.LOST).forEach(v -> v.from = e.at());
+                    }
+                    about.move(Binding.State.ENDED, e.at(), "stopped on purpose" + (e.why() == null ? "" : ": " + e.why()));
+                    about.leaving = true;
+                }
+                default -> throw new IllegalStateException("a binding's record says '" + e.happened() + "' at "
+                        + e.at() + ", which isn't something that can happen to one");
+            }
+        }
+
+        private List<Held> others(Held about, Binding.State... in) {
+            Set<Binding.State> states = Set.of(in);
+            return versions.values().stream().filter(v -> v != about && states.contains(v.state)).toList();
+        }
+
+        Binding standing(Held v, Instant now) {
+            if (v.expects == null) {
+                return new Binding(v.version, where, v.state, v.since, v.instance, v.why, List.of());
+            }
+            boolean lost = v.state == Binding.State.LOST;
+            Instant from = v.from;
+            if (lost) {
+                // While another is being deployed there, this one is being replaced: its time runs only if that fails.
+                for (Held other : others(v, Binding.State.EXPECTED)) {
+                    Instant over = other.expects.deadline().giveUp(other.from, ZoneOffset.UTC);
+                    from = over.isAfter(from) ? over : from;
+                }
+            }
+            if (now.isBefore(from)) {
+                return new Binding(v.version, where, v.state, v.since, v.instance, v.why, List.of());
+            }
+            Expectation.Verdict verdict = v.expects.judge(from, ZoneOffset.UTC, null, now);
+            if (!verdict.breached()) {
+                return new Binding(v.version, where, v.state, v.since, v.instance, v.why, verdict.actions());
+            }
+            Instant giveUp = v.expects.deadline().giveUp(from, ZoneOffset.UTC);
+            String within = words(Duration.between(from, giveUp));
+            return new Binding(v.version, where, Binding.State.FAILED, giveUp, v.instance,
+                    lost ? "it didn't come back within " + within + ": " + v.why
+                            : "it didn't answer as itself within " + within + " of being deployed",
+                    verdict.actions());
+        }
+    }
+
+    /** A length of time in words: "3 minutes", "1 minute 30 seconds". */
+    private static String words(Duration d) {
+        List<String> parts = new ArrayList<>();
+        part(parts, d.toDays(), "day");
+        part(parts, d.toHoursPart(), "hour");
+        part(parts, d.toMinutesPart(), "minute");
+        part(parts, d.toSecondsPart(), "second");
+        return parts.isEmpty() ? "no time" : String.join(" ", parts);
+    }
+
+    private static void part(List<String> parts, long n, String unit) {
+        if (n > 0) {
+            parts.add(n + " " + unit + (n == 1 ? "" : "s"));
+        }
+    }
+}

@@ -89,7 +89,10 @@ A deployment of 1.1 over 1.0 goes like this:
 - **The state is about what is there. The table is about what should be.** The state never changes the table: that stays with the governor and a person. Where the two differ, the difference is reported.
 - **At most one version is confirmed at an address.**
 - **A loss that was planned is not a fault.** A version may be moving to another address, or be switched off. The inventory is told beforehand, and the binding is then ended, not lost.
-- **No state is final.** Deploying a version again makes it expected again, so going back to 1.0 follows the same path.
+- **No state is final.** Deploying a version again makes it expected again, so going back to 1.0 follows the same path. One that answers as itself after its time ran out is confirmed all the same: it is there.
+- **One being replaced is not asked to come back.** While 1.1 is being deployed, 1.0 may be lost, but its time doesn't run. If the deployment fails or is called off, it runs from then.
+- **Once we are told that a version is being stopped, nobody is sent to it,** though it may answer for a little longer. If it goes, and later answers again, it is confirmed again.
+- **Answering isn't enough.** A version that isn't well, or can't say what it is, counts as not answering.
 - **Each move is recorded, and none is removed.** The state is read from that record, as an approval's is. So the inventory also begins to remember what was there before.
 
 ### How long to wait, and what to do then

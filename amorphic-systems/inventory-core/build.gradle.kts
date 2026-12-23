@@ -12,6 +12,9 @@ dependencies {
     api(project(":envelope"))
     // What the inventory compares the running system against (spec 05).
     api(project(":catalogue"))
+    // How long a deployment may take, and the record of what was seen (spec 07, section 5).
+    api(project(":expectation"))
+    implementation(project(":records"))
     api("com.fasterxml.jackson.core:jackson-databind:2.19.2")
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.19.2")
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.19.2")
