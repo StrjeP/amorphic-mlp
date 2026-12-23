@@ -5,7 +5,7 @@
 ## Moving a capability
 
 - `:governor-core` (`amorphic-systems/governor-core`), plain Java.
-- `RuleGovernor` applies `amorphic-demo-env/governor-rules.yaml` (first match wins) to the inventory, only when it is ready, and proposes a table rendered in the exact stage-file layout (`Tables.render`; tests assert each proposal equals the next step file).
+- `RuleGovernor` applies `demos/pricing/run/governor-rules.yaml` (first match wins) to the inventory, only when it is ready, and proposes a table rendered in the exact stage-file layout (`Tables.render`; tests assert each proposal equals the next step file).
 - Holds and proposals (`Proposal.seen`) name the mismatching instances, the topology and any outcome whose shadow result differed.
 - A human approves (`/governor/proposals/{id}/approve`, `./demo approve`); approval is refused if the table generation changed, and bringing the module in-process returns `NeedsRebuild`.
 - `Tables.guardHumanOnly` stops it changing the governor/inventory entries.

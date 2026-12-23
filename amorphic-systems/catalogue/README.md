@@ -64,7 +64,7 @@ A system can have more than one catalogue. Some of the demos keep a second, call
 | `CatalogueCache`, `RemoteCatalogue` | Asking a catalogue that runs as a [service of its own](../catalogue-service) |
 | [`ReadmeTest`](src/test/java/dev/amorphic/catalogue/ReadmeTest.java) | The example above, checked each time the tests run |
 
-- **A real one:** [the first demo's catalogue](../../amorphic-demo-env/catalogue.yaml), with a comment on each kind of entry
+- **A real one:** [the first demo's catalogue](../../demos/pricing/run/catalogue.yaml), with a comment on each kind of entry
 - **See it working:** `./pipeline-demo tour`, where the system reads four teams' contracts and finds the checks that add nothing
 - **The rules in full:** [spec 05](../../docs/specs/05-catalogue.md)
 - **Next:** [the planner](../planner/README.md), which reads the contracts and works out a recipe

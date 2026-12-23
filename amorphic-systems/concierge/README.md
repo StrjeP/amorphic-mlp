@@ -48,5 +48,5 @@ Directions are true when they are given. An oven may be switched off a minute la
 | `Asked` | One line of the record |
 | [`ReadmeTest`](src/test/java/dev/amorphic/concierge/ReadmeTest.java) | The example above, checked each time the tests run |
 
-- **See it working:** `./pricing-demo ask python 100`, in [the pricing demo](../../amorphic-demo-env/DETAILS.md#asking-for-a-version)
+- **See it working:** `./pricing-demo ask python 100`, in [the pricing demo](../../demos/pricing/docs/details.md#asking-for-a-version)
 - **The rules in full:** [spec 07](../../docs/specs/07-the-concierge.md)

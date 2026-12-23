@@ -101,7 +101,7 @@ We stop after slice 0 if the pictures don't help.
 
 ## Open question
 
-**Where should the pictures be seen first?** The suggestion is the page alone. They could later replace the hand-drawn ones in the article [*Moving the work*](../articles/what-this-demo-shows.md).
+**Where should the pictures be seen first?** The suggestion is the page alone. They could later replace the hand-drawn ones in the article [*Moving the work*](../../demos/pricing/docs/article.md).
 
 ## Progress
 

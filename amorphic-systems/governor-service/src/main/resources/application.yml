@@ -9,7 +9,7 @@ amorphic:
     url: http://localhost:8080
   governor:
     # Overridden in Docker by AMORPHIC_GOVERNOR_RULES=/env/governor-rules.yaml
-    rules: ../../amorphic-demo-env/governor-rules.yaml
+    rules: ../../demos/pricing/run/governor-rules.yaml
   # The address this instance was declared with (instances.yaml), pkg:instance/<name>. Docker: AMORPHIC_INSTANCE.
   instance: ""
 spring:

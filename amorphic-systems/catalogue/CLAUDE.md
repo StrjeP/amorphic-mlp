@@ -1,6 +1,6 @@
 # catalogue: what is known about
 
-Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes name. How the pricing demo uses it is in `amorphic-demo-app/CLAUDE.md`.
+Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes name. How the pricing demo uses it is in `demos/pricing/app/CLAUDE.md`.
 
 ## The store: a log of changes
 

@@ -4,6 +4,8 @@
 
 They record what was decided and why, day by day. They were written for whoever was building, so they assume you know the ideas, and some use words that have since changed ([the glossary](../terminology.md) has the current ones). Other documents and the code refer to their decisions by number.
 
+They also use the folder names of their day. The pricing demo is now in `demos/pricing/`: `amorphic-demo-env/` became `run/`, `amorphic-demo-app/` became `app/`, and `pricing-calc-py/` and `pricing-calc-java/` became `services/python/` and `services/java/`.
+
 What is still to do is in [what is finished, and what is left](../whats-left.md), not here.
 
 | Plan | State |

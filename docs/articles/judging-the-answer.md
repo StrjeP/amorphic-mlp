@@ -21,7 +21,7 @@ To watch it happen, run `./agent-demo tour` from the top of the repository, whic
 
 ## Why this one is harder
 
-The first two demos ask a simple question of a new version: is its answer the same? [Moving the work](what-this-demo-shows.md) compares prices to the penny, and [Reshaping the pipeline](reshaping-the-pipeline.md) compares whole reports. This demo makes the same moves (try the new version, compare it, then release it or withdraw it) where that question no longer works.
+The first two demos ask a simple question of a new version: is its answer the same? [Moving the work](../../demos/pricing/docs/article.md) compares prices to the penny, and [Reshaping the pipeline](reshaping-the-pipeline.md) compares whole reports. This demo makes the same moves (try the new version, compare it, then release it or withdraw it) where that question no longer works.
 
 ## You have just taken charge
 

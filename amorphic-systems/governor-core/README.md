@@ -66,6 +66,6 @@ If the system has changed since a proposal was made, approving it is refused: th
 | `RemoteGovernor` | Asking a governor that runs as a [service of its own](../governor-service) |
 | [`ReadmeTest`](src/test/java/dev/amorphic/governor/ReadmeTest.java) | The example above, checked each time the tests run |
 
-- **The real rules:** [the first demo's](../../amorphic-demo-env/governor-rules.yaml), with a comment on each situation
+- **The real rules:** [the first demo's](../../demos/pricing/run/governor-rules.yaml), with a comment on each situation
 - **See it working:** `./pricing-demo propose`, while the first demo is running
 - **Back to:** [all the parts](../README.md)

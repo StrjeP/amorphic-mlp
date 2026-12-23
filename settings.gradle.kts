@@ -4,13 +4,13 @@ plugins {
 
 rootProject.name = "amorphic-mlp"
 
-include("pricing-calc-core", "pricing-calc-service", "amorphic-demo-app", "addressing", "envelope", "access",
+include("pricing-calc-core", "pricing-calc-service", "pricing-app", "addressing", "envelope", "access",
     "inventory-core", "inventory-service", "concierge", "governor-core", "governor-service", "topology", "composer",
     "catalogue", "catalogue-service", "planner", "expectation", "delivery", "pipeline-demo-app", "pipeline-demo-outsiders", "agent-demo-app",
     "capacity-demo-app", "capacity-demo-job", "measure", "forced-change-demo-app", "builds", "records", "approval")
-project(":pricing-calc-core").projectDir = file("pricing-calc-java/pricing-calc-core")
-project(":pricing-calc-service").projectDir = file("pricing-calc-java/pricing-calc-service")
-project(":amorphic-demo-app").projectDir = file("amorphic-demo-app")
+project(":pricing-calc-core").projectDir = file("demos/pricing/services/java/pricing-calc-core")
+project(":pricing-calc-service").projectDir = file("demos/pricing/services/java/pricing-calc-service")
+project(":pricing-app").projectDir = file("demos/pricing/app")
 project(":pipeline-demo-app").projectDir = file("pipeline-demo-app")
 project(":agent-demo-app").projectDir = file("agent-demo-app")
 project(":capacity-demo-app").projectDir = file("capacity-demo-app")
