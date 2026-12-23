@@ -17,7 +17,7 @@ This demo shows a system that improves its own answers, and has to prove each im
 
 At the start, 197 of 281 test messages are answered right, and by the end 265 are. Customers promised something they are not owed fall from 24 to 2, and each answer costs about half as much.
 
-To watch it happen, run `./agent-demo tour` from the top of the repository, which takes about ten minutes and needs Java 21, curl and jq. The shop and its customers are made up. The AI's answers are real, and were recorded beforehand, so running the demo asks no AI and costs nothing.
+To watch it happen, run `./agent-demo tour` from the top of the repository, which takes about ten minutes and needs Java 21, curl and jq. (`./agent-demo tour fix` tells just the first part, in about two.) The shop and its customers are made up. The AI's answers are real, and were recorded beforehand, so running the demo asks no AI and costs nothing.
 
 ## Why this one is harder
 

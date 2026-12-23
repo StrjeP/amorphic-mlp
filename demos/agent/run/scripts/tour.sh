@@ -5,13 +5,8 @@
 # had built, a smaller model, code in place of a model, and one call in place of two. Every model answer was recorded;
 # none is asked for while this runs. The detail goes to .run/tour.log.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/tour-lib.sh"
 
-ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUN_DIR="${RUN_DIR:-$ENV_DIR/.run}"
-APP_URL="${APP_URL:-http://localhost:${APP_PORT:-8300}}"
-DEMO="$ENV_DIR/demo"
-DEMO_NAME="${DEMO_NAME:-./demo}"
-LOG="$RUN_DIR/tour.log"
 PAUSE=true
 
 usage() {
@@ -36,88 +31,8 @@ done
 [[ -t 0 && -t 1 ]] || PAUSE=false
 command -v jq >/dev/null || { echo "tour: needs jq on the PATH" >&2; exit 1; }
 
-bold()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
-dim()   { printf '\033[2m%s\033[0m\n' "$*"; }
-green() { printf '\033[32m%s\033[0m\n' "$*"; }
-red()   { printf '\033[31m%s\033[0m\n' "$*"; }
-para()  { printf '%s\n' "$*" | fold -s -w 100 | sed 's/ *$//'; }
-note()  { printf '%s\n' "$*" | fold -s -w 96 | sed -e 's/ *$//' -e '1s/^/  /' -e '2,$s/^/    /'; }
-quoted() { fold -s -w 92 | sed -e 's/ *$//' -e 's/^/    | /'; }
-
-pause() {
-  if [[ "$PAUSE" == true ]]; then
-    printf '\n'
-    read -r -p "${1:-Press Enter to go on} (Ctrl-C to stop) " _
-  fi
-}
-
-# Runs a demo command with its output in the log. On failure, shows the end of the log and stops.
-run() {
-  printf '\n$ %s %s\n' "$DEMO_NAME" "$*" >> "$LOG"
-  if ! "$DEMO" "$@" >> "$LOG" 2>&1; then
-    red "  $DEMO_NAME $* failed. The end of $LOG:"
-    tail -15 "$LOG" | sed 's/^/    /'
-    exit 1
-  fi
-}
-
-get() { curl -fsS "$APP_URL$1"; }
-
-WORDS='
-def said: .decision + (if .clause then ", clause \(.clause)" else ", naming no clause" end);
-def thousand: . * 100 | round | "$\(. / 100 | floor).\(. % 100 | tostring | if length == 1 then "0" + . else . end)";
-def pounds: . * 100 | round | "£\(. / 100 | floor)" + (if . % 100 == 0 then "" else "." + (. % 100 | tostring | if length == 1 then "0" + . else . end) end);
-def lost: [.slices[].lost[]];
-def gained: [.slices[].gained[]];
-def plural($one; $many): if . == 1 then "1 \($one)" else "\(.) \($many)" end;
-'
-
-# One version in the workshop (policy@1.4), or two judged together (policy-1.6-and-draft-1.2), as the governor sees it now.
-finding() {
-  get /candidates | jq -c --arg v "$1" '[.[] | select(if .together then $v == (.together.versions | map(capture("/(?<n>[^/?@]+)@(?<v>[^?]+)") | "\(.n)-\(.v)") | join("-and-")) else (.candidate | startswith("pkg:support/" + $v)) end)][0]'
-}
-
-# How the recipe that answers customers now does on the test tickets.
-tally() {
-  local e w
-  e="$(get /evals)"
-  w="$(get /wants)"
-  jq -r --argjson wants "$w" --arg label "${1:-Customers now}" "$WORDS"'
-    ([.slices[].right] | add) as $right | ([.slices[].cases] | add) as $all
-    | ([.results[].runs[0].steps | map(select(.tokens != null)) | length] | max) as $calls
-    | ($wants[0].mistakes // [] | length) as $promised
-    | "  \($label): \($right) of \($all) test tickets right, \($promised) wrong promises,",
-      "    \($calls) calls to an AI for each ticket, \(.dollars * 1000 | thousand) for a thousand tickets."' <<<"$e"
-}
-
 SUMMARY=()
 row() { SUMMARY+=("$(printf '  %-3s %-46s %s' "$1" "$2" "$3")"); }
-
-# Approves a proposal when the reader says so. Stops if the governor didn't make it.
-approve() {
-  local id="$1" as="${2:-}" who="" got
-  got="$( (get /candidates; get /wants) | jq -rs --arg id "$id" '[.[][] | .proposal // empty | select(.id == $id)] | length')"
-  if [[ "$got" == 0 ]]; then
-    red "  The governor didn't propose $id. See $LOG"
-    "$DEMO" candidates >> "$LOG" 2>&1 || true
-    exit 1
-  fi
-  case "$as" in
-    finance) who=" for finance, whose rules they are" ;;
-    data) who=" for the data team, whose two steps it uses" ;;
-  esac
-  if [[ "$PAUSE" == true ]]; then
-    pause "Press Enter to approve$who"
-  else
-    dim "  (approved$who: --no-pause approves every proposal)"
-  fi
-  if [[ -n "$as" ]]; then run approve "$id" --as "$as"; else run approve "$id"; fi
-  case "$id" in
-    try-*) green "  Approved: it is on trial. Customers still get today's answers." ;;
-    publish-*) green "  Approved: it is released. Customers get its answers from now on." ;;
-    *) green "  Approved. Customers see no change yet." ;;
-  esac
-}
 
 # The shop's returns policy in short; demos/agent/run/policy.md has it in full.
 rules() {
@@ -187,18 +102,7 @@ read_before() {
 }
 
 # --- The start -----------------------------------------------------------------------------
-if [[ "$PAUSE" == true && -s "$RUN_DIR/records/decisions.jsonl" ]]; then
-  echo "You approved things in this demo before ($(grep -c . "$RUN_DIR/records/decisions.jsonl") so far). The tour starts afresh, and removes them."
-  pause "Press Enter to remove them and start"
-fi
-"$DEMO" down >/dev/null 2>&1 || true
-if curl -fsS -m 2 "$APP_URL/actuator/health" >/dev/null 2>&1; then
-  red "Something else is answering at $APP_URL, so the tour can't start fresh. Stop it, or set APP_PORT to another port." >&2
-  exit 1
-fi
-mkdir -p "$RUN_DIR"
-: > "$LOG"
-clear 2>/dev/null || true
+start_fresh
 
 bold "Judging the answer: a narrated tour"
 echo
@@ -279,7 +183,7 @@ para "The refiner went on from there, and was shown the three customers it had l
 para "The last step, which writes the reply, has a new prompt too. It is called draft 1.2, and it leaves a decision to a person when it should. The system didn't propose this one: Claude drafted it while the demo was being built. It is checked like any other, as your own would be. One step finds the rule and the other does what it says, so the two are judged as one change."
 f="$(finding policy-1.5-and-draft-1.2)"
 run candidates policy-1.5-and-draft-1.2
-note "$(jq -r "$WORDS"'.judged | "Gained: \(gained | length). Lost: \(lost | length). \([.slices[] | select(.held)][0] | "\(.lost | length) of those are in \"\(.name)\", which is more than luck would explain. Held again")."' <<<"$f")"
+note "$(jq -r "$WORDS"'.judged | "Gained: \(gained | length). Lost: \(lost | length). \([.slices[] | select(.held != "NOT_HELD")][0] | "\(.lost | length) of those are in \"\(.name)\", which is more than luck would explain. Held again")."' <<<"$f")"
 run refine
 para "One of the five was the refiner's doing. T-0104 bought something in a sale and sent it back in time, and the new prompt chose the wrong rule. The refiner was shown that ticket, and wrote policy 1.6."
 f="$(finding policy-1.6-and-draft-1.2)"

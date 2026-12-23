@@ -97,4 +97,4 @@ echo
 echo "  $DEMO_NAME picture 2027-02-28 2027-03-04   see it drawn, morning by morning"
 echo "  $DEMO_NAME down                            stop, and clear up"
 echo
-para "To see why each step works, read the deep dive: demos/pipeline/docs/deep-dive.md. That is the last story about these shops. In the next demo the steps are done by an AI. From the top of the repository: ./agent-demo tour"
+para "To see why each step works, read the deep dive: demos/pipeline/docs/deep-dive.md. That is the last story about these shops. In the next demo the steps are done by an AI. From the top of the repository: ./agent-demo tour fix"
