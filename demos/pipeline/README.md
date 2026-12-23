@@ -51,15 +51,45 @@ Each team is being careful. Together, they read the night's orders eight times a
 
 It takes about two minutes. Press Enter to approve each change.
 
+## 3. A change on purpose
+
+### What it shows
+
+- **"The same as before" isn't always right.** Sometimes the old answer is the wrong one.
+- **A fix says beforehand what it will change.** Then it is held to that.
+- **A person checks what the fix can't explain.** Nothing unexpected slips through.
+- **The past can be corrected too.** Each old report is made again, and compared before it is replaced.
+
+### The set-up
+
+In January the shops start sending refunds in the same files as sales. Every check passes, because a refund looks like any other order. So each refund is added to the sales, when it should be taken off.
+
+After a week, Reporting notices. The board has been told that sales were about £6,000 a night higher than they were, roughly 5% too much.
+
+Until now, a new way had to give the same report as the old one. This time it mustn't.
+
+### What happens
+
+1. **Reporting writes a fix, and says what it will change:** the sales figures, wherever an order is marked as a refund.
+2. **Both ways run side by side for three nights.** Fifteen figures differ, and the fix explains fourteen of them.
+3. **One figure needs a person.** An old till wrote "yes" where the others write "true". The fix handled it correctly, but its rule didn't mention it. Reporting checks the figure and approves it.
+4. **The fix takes over.** All four teams agree, and one more night goes well.
+5. **The past is corrected.** Ten nights had gone out wrong, with sales £61,606 too high in all. Each is made again with the fix.
+
+```bash
+./pipeline-demo tour refunds
+```
+
+It takes about two minutes, with three things to approve.
+
 ## Later stories
 
-- **3. A change on purpose** (`./pipeline-demo tour refunds`, about two minutes). Refunds are being counted as sales, so the report has to change. The fix says beforehand what will differ, and anything else waits for a person to check.
 - **4. Work you don't run** (`./pipeline-demo tour partners`, about eight minutes; it also needs [uv](https://docs.astral.sh/uv/)). The shops now sell books, and you depend on suppliers, a wholesaler and an accountant. You can't see inside their work, so the system tracks what is expected of each, and warns you while there is time to act.
 - **5. One late file** (`./pipeline-demo tour network`, about four minutes). One shop's file doesn't arrive, and several jobs wait on it. Each works out what that means for itself.
 
 ## Go further
 
-- [The deep dive](docs/deep-dive.md): why each step of the first two stories works, and what each part is called
+- [The deep dive](docs/deep-dive.md): why each step of these three stories works, and what each part is called
 - **The larger ideas:** the articles on [reshaping the pipeline](docs/article.md) (stories 2 and 3), [work you don't run](docs/article-work-you-dont-run.md) and [one late file](docs/article-one-late-file.md)
 - **Do each step yourself:** the guides to [reshaping the pipeline](docs/guide.md), [work you don't run](docs/guide-work-you-dont-run.md) and [one late file](docs/guide-one-late-file.md)
 - [The details](docs/details.md): every command, setting and record

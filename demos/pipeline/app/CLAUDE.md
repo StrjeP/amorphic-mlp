@@ -6,7 +6,6 @@ Five stories, each adding an idea or two to the one before: "One check too many"
 
 - Data pipeline demo (`docs/history/data-pipeline-demo-plan.md`, slices 0 to 10 built): `./demo tour` (`demos/pipeline/run/scripts/tour.sh`) and `./demo tour refunds` (`tour-refunds.sh`) tell it from the reader's side, each from a fresh run, and `demos/pipeline/docs/guide.md` walks all of it by hand with output captured from a fresh clone
   - `tour.sh` is short on purpose. It says what happens; the reasons and terms go in `docs/deep-dive.md`. It leaves out the till fault (2026-12-11) and the late night (2026-12-13), which the guide has.
-  - `tour-refunds.sh` still has the old, longer wording.
   - keep both in step with the demo's commands and output.
 - `demos/pipeline/README.md` is the short page for a newcomer, for all three acts (under five minutes to read: keep it so), and `demos/pipeline/docs/details.md` is the reference, where new detail goes.
 - `:pipeline-app` (`demos/pipeline/app/`, package `dev.amorphic.pipeline`) and `demos/pipeline/run/` (`catalogue.yaml`, `schemas/`, `data/` from `scripts/make-sample-data.py`, `demo`).
@@ -26,7 +25,7 @@ Five stories, each adding an idea or two to the one before: "One check too many"
 - For somebody who has never seen the demo. The code, the JSON and the records keep their own words (`breached`, `staged`, `wait-stopped`, `differs`, a cycle let go) and addresses; what is printed says it plainly ("NOT MET", "copy kept in", "didn't go ahead with"). `demos/pipeline/docs/details.md` has the list of both.
 - Addresses become names in `demos/pipeline/run/scripts/names.sh` (`plain_names`, and `published_names` for a list of what was published). What each kind of proposal and decision is called is in `WORDS`, near the top of `demo`: add a new kind there.
 - The governor's sentences come from `Governance`, how two reports compare from `Deliveries.match`, and why a check adds nothing from `Explanation`. They are recorded, so older records keep the older wording.
-- `scripts/tour-refunds.sh` turns the governor's evidence into the tour's words with patterns (`plainly`): change both together. A line that no longer matches is shown as it is, without an error.
+- `scripts/tour-refunds.sh` reads one line of the governor's evidence with a pattern (the figure a person checks): change both together. The tours otherwise use the numbers in the app's JSON, and stop (`expect`) if they aren't what the next line is about to say.
 
 ## Contracts, costs and the plan (slices 1 to 4)
 

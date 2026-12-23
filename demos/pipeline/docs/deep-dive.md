@@ -1,6 +1,6 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells its first two stories in short, and `./pipeline-demo tour simple` and `./pipeline-demo tour` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells its first three stories in short, and `./pipeline-demo tour simple`, `./pipeline-demo tour` and `./pipeline-demo tour refunds` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
 Later stories have articles of their own, linked from the demo's page.
 
@@ -61,8 +61,29 @@ The numbers are small, to keep the demo short. On a night when the old way isn't
 
 The copies are handled in the same way. The place where a team keeps its copy is its **staging**. Once nothing that still runs uses it, the governor asks the team that owns it. Intake's copy stays, because the new way reads from it.
 
+## Changing the answer on purpose
+
+Refunds arrive as ordinary orders with one more column, `refund`. The old step adds up every amount and ignores that column. Nothing is missing and nothing is there twice, so every check passes: the checks were never asked about refunds.
+
+Each refund puts the figure out by twice its amount. A £50 refund is added when it should be taken off, so sales are £100 too high.
+
+The fix is a new version of Reporting's adding up. It can't be judged by whether the report is the same, so it says beforehand what will differ: the sales column, wherever `refund = true`. For each night, the system works out from the orders how far that rule should move each region's sales. Then each figure that differs goes one of three ways:
+
+| The difference is | What happens |
+|---|---|
+| exactly what the rule accounts for | It is expected |
+| in a figure the fix said would change, but by another amount | It waits for a person |
+| somewhere the fix never mentioned | It counts against the fix. The demo doesn't show this happening |
+
+Scotland's figure for 12 January was the second kind. It fell by £1,746.52, and the rule accounted for £1,433.92. The other £312.60 came from refunds that one old till had marked `yes`. The fix reads `yes` as well as `true`, so its figure was right, but its rule spoke only of `true`. The team that owns the report checked it, and that is on record.
+
+![Each changed figure: explained by the rule, checked by a person, or neither](images/differs.svg)
+
+The past is corrected in the same way as the present. The fix makes each old night's report again, beside the one the board was given, and the two are compared. Once Reporting agrees, the name for each night points to the corrected report. The old one is kept.
+
+The 50 figures that changed are kept as tests. Any later version must get the same figures for the same nights.
+
 ## Where next
 
 - [The article](article.md): the same moves with a picture of each, and what they add to the pricing demo
 - [The guide](guide.md): do each step yourself, with both nights the tour leaves out
-- `./pipeline-demo tour refunds`: what happens when the report is meant to change

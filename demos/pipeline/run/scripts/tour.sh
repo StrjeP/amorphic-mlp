@@ -30,17 +30,6 @@ done
 [[ -t 0 && -t 1 ]] || PAUSE=false
 command -v jq >/dev/null || { echo "tour: needs jq on the PATH" >&2; exit 1; }
 
-# Says who has to agree to a proposal, waits for you, then approves it for them.
-approve() {
-  local id="$1" owners
-  owners="$(get /proposals | jq -r --arg id "$id" '.[] | select(.id == $id) | [.owners[].owner] | join(" ")')"
-  expect "$owners" "$2" "the teams who must approve $id"
-  run approve "$id"
-}
-approved() { [[ "$PAUSE" == true ]] && green "  Approved." || green "  Approved (by --no-pause)."; }
-
-ALL="intake cleaning enrichment reporting"
-
 start_fresh
 
 clear 2>/dev/null || true
@@ -95,7 +84,7 @@ expect "$same" "$compared" "nights with the same report"
 bold "  The system proposes: use the new way"
 note "Evidence: on $same nights out of $compared, the two reports were exactly the same ($(jq -r .trial.needed <<<"$d") in a row are needed)"
 pause "Press Enter to approve for all four teams"
-approve publish-1.2 "$ALL"
+approve_for publish-1.2 "$ALL"
 approved
 printf '  One more night, to be sure '
 run night 2026-12-19
@@ -124,13 +113,13 @@ echo "... done"
 bold "  The system proposes: switch the old way off"
 note "Evidence: every kind of night has now gone well without it"
 pause "Press Enter to approve for all four teams"
-approve retire-1.1 "$ALL"
+approve_for retire-1.1 "$ALL"
 approved
 bold "  The system proposes: stop keeping two of the copies"
 note "Evidence: nothing uses Cleaning's or Enrichment's copy any more"
 pause "Press Enter to approve for Cleaning and Enrichment"
-approve retire-staging-cleaning cleaning
-approve retire-staging-enrichment enrichment
+approve_for retire-staging-cleaning cleaning
+approve_for retire-staging-enrichment enrichment
 approved
 expect "$(get /proposals | jq length)" 0 "nothing left to propose"
 expect "$(get /deliveries | jq '[.nights[] | select(.live.state != "met")] | length')" 0 "every report on time and complete"
