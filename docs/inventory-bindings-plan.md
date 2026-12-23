@@ -1,6 +1,6 @@
 # The Inventory Follows Deployments: Plan
 
-**Status: agreed, 23 December 2026.** Step 1 is built. This is the first part of [spec 07](specs/07-the-concierge.md), and it is useful without the rest.
+**Status: agreed, 23 December 2026.** Steps 1 and 2 are built. This is the first part of [spec 07](specs/07-the-concierge.md), and it is useful without the rest.
 
 ## Intention
 
@@ -28,7 +28,7 @@ Each is a pull request of its own. The first three change only the framework.
 | | Step | Done when |
 |---|---|---|
 | 1 | **The states and their record.** A binding is expected, confirmed, lost, failed or ended, read from a record that only grows. How long it may take is an expectation | A kitchen's oven is replaced in a test, and each line of the table in spec 07, section 5, comes out as written. **Done, 23 December 2026:** `Bindings`, in the inventory. Nothing uses it yet |
-| 2 | **The templates.** Two, built into the catalogue: a service in a container, and a module in the app. The new action `try-again`, with a limit | The same loss is handled in two ways, by two templates |
+| 2 | **The templates.** Two, built into the catalogue: a service in a container, and a module in the app. The new action `try-again`, with a limit | The same loss is handled in two ways, by two templates. **Done, 23 December 2026:** the inventory's `Templates` reads them. Nothing uses them yet |
 | 3 | **The inventory uses them.** Only a confirmed version counts as available, and it looks wherever the catalogue says a version can be reached | Both mistakes above have a test that fails today |
 | 4 | **The pricing demo.** Its script tells the inventory when a deployment starts and when a service is stopped on purpose, and `./pricing-demo inventory` shows the states | Putting Java 1.0 back by hand shows 1.1 as not there, and `plan` doesn't use it. Python, switched off at step 3b, shows as ended |
 | 5 | **Trying again.** When a deployment fails, the script does what the template says | A service that fails to start once is started again, and the record shows both attempts |
@@ -38,7 +38,7 @@ Each is a pull request of its own. The first three change only the framework.
 - **The tour stays the same.** It never shows the inventory's output.
 - **The guide and `DETAILS.md` quote that output,** so those blocks are captured again in step 4. `DETAILS.md` also says that the inventory "keeps nothing between asks", which will no longer be true.
 - **The plans shown should stay the same.** The one in the tour is made at step 4, when both pricing services have been stopped, so there is no old version to find. Step 3 checks this.
-- **The catalogue's change numbers should stay the same.** The guide quotes them ("change 38"). Templates built into the catalogue come before its own log, so they shouldn't add to the count. Step 2 checks this.
+- **The catalogue's change numbers should stay the same.** The guide quotes them ("change 38"). Templates built into the catalogue come before its own log, so they don't add to the count. Step 2 checked this.
 
 ## Things to watch
 

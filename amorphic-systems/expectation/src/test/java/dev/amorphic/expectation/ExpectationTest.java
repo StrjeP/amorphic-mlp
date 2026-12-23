@@ -149,4 +149,30 @@ class ExpectationTest {
         assertThat(DINNER.leaving("order", List.of("dish")).held()).as("it says nothing may").isFalse();
         assertThat(DINNER.json().has("may-leave")).isFalse();
     }
+
+    static final String PILOT_LIGHT = """
+            { "deadline": { "chase": "PT1M", "give-up": "PT3M" }, "unhappy": ["try-again", "tell-owners", "fall-back"],
+              "again": { "times": 2 } }""";
+
+    @Test
+    void tryingAgainComesFirstAndAfterItsLimitTheRestIsDoneAndAPersonHasIt() {
+        Expectation light = Expectation.read(json(PILOT_LIGHT));
+
+        assertThat(light.judge(DAY, ZoneOffset.UTC, null, at("00:03")).actions())
+                .containsExactly(Action.TRY_AGAIN, Action.TELL_OWNERS);
+        assertThat(light.unhappy(1)).containsExactly(Action.TRY_AGAIN, Action.TELL_OWNERS);
+        assertThat(light.unhappy(2)).containsExactly(Action.TELL_OWNERS, Action.FALL_BACK, Action.HAND_TO_PERSON);
+        assertThat(DINNER.unhappy(5)).isEqualTo(DINNER.unhappy());
+        assertThat(Expectation.read(light.json())).isEqualTo(light);
+    }
+
+    @Test
+    void tryingAgainAlwaysHasALimit() {
+        assertThatThrownBy(() -> Expectation.read(json(PILOT_LIGHT.replace("\"again\": { \"times\": 2 }", "\"happy\": []"))))
+                .hasMessageContaining("needs a limit");
+        assertThatThrownBy(() -> Expectation.read(json(PILOT_LIGHT.replace("\"try-again\", ", ""))))
+                .hasMessageContaining("which the unhappy path doesn't have");
+        assertThatThrownBy(() -> Expectation.read(json(PILOT_LIGHT.replace("\"times\": 2", "\"times\": 0"))))
+                .hasMessageContaining("once or more");
+    }
 }

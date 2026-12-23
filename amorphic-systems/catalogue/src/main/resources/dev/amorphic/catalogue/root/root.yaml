@@ -215,3 +215,42 @@ changes:
       wants: { schema: pkg:schema/catalogue-wants@1.0 }
       asked: { schema: pkg:schema/catalogue-asked@1.0 }
       rests: { schema: pkg:schema/catalogue-rests@1.0 }
+
+  # How long something may take to start, or to come back once lost, and what to do then (spec 07, section 5): a
+  # template for each technology. A version gets the one for where it runs, unless its entry names another. Only that
+  # aspect's schema is here, as for a demand: a catalogue that needs it names it in a version definition of its own.
+  - entry: pkg:schema/catalogue-template-about@1.0
+    content: { file: schemas/catalogue-template-about-1.0.json }
+  - entry: pkg:schema/catalogue-template-terms@1.0
+    content: { file: schemas/catalogue-template-terms-1.0.json }
+  - entry: pkg:schema/catalogue-template@1.0
+    content: { file: schemas/catalogue-template-1.0.json }
+  - entry: pkg:definition/template@1.0
+    aspects:
+      about: { schema: pkg:schema/catalogue-template-about@1.0 }
+      starting: { schema: pkg:schema/catalogue-template-terms@1.0 }
+      coming-back: { schema: pkg:schema/catalogue-template-terms@1.0 }
+  # A container has to be started, and the program in it too. Starting it again is often all it needs.
+  - entry: pkg:template/container-service
+    about: { description: A service in a container of its own, runs: remote }
+    starting:
+      quality: [healthy, right-version]
+      deadline: { chase: PT1M, give-up: PT3M }
+      unhappy: [try-again, tell-owners, fall-back]
+      again: { times: 2 }
+    coming-back:
+      quality: [healthy, right-version]
+      deadline: { chase: PT15S, give-up: PT1M }
+      unhappy: [try-again, tell-owners]
+      again: { times: 2 }
+  # A module is there as soon as it is loaded, or not at all, so trying again won't help.
+  - entry: pkg:template/app-module
+    about: { description: A module loaded into the app, runs: local }
+    starting:
+      quality: [healthy, right-version]
+      deadline: { chase: PT5S, give-up: PT15S }
+      unhappy: [tell-owners, fall-back]
+    coming-back:
+      quality: [healthy, right-version]
+      deadline: { chase: PT5S, give-up: PT15S }
+      unhappy: [tell-owners, hand-to-person]

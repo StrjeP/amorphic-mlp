@@ -28,18 +28,26 @@ import java.util.List;
  * ({@link Live}); null if it doesn't say. {@code milestones} are what we should be told on the way, and by when
  * ({@link Milestone}), first to last; empty when there is nothing to hear before it arrives. {@code may-leave} is for what
  * goes to somebody outside: the only columns it may hold. Nothing meets the expectation until a check ({@link #leaving})
- * has found no others, whatever else is right with it; empty when it says nothing about leaving.
+ * has found no others, whatever else is right with it; empty when it says nothing about leaving. {@code again} is how many
+ * times {@code try-again} may be done ({@link Again}); null unless the unhappy path has it.
  *
  * <p>Every real expectation has a time boundary, and the absence of an arrival is a state to act on: {@link #judge}
  * says where a cycle stands at a moment, whether or not anything has arrived. Only an outcome that isn't made in cycles,
  * and so has nothing to be late for, may leave the deadline out, and then only where {@code evals} says what is expected.
  */
 public record Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
-        Match match, Fallback fallback, EvalGate evals, Live live, List<Milestone> milestones, List<String> mayLeave) {
+        Match match, Fallback fallback, EvalGate evals, Live live, List<Milestone> milestones, List<String> mayLeave,
+        Again again) {
 
     /** The condition a check of what is about to leave finds. */
     public static final String MAY_LEAVE = "may-leave";
     private static final String AT_LEAST = "at-least";
+
+    public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
+            Match match, Fallback fallback, EvalGate evals, Live live, List<Milestone> milestones,
+            List<String> mayLeave) {
+        this(quality, deadline, happy, unhappy, match, fallback, evals, live, milestones, mayLeave, null);
+    }
 
     public Expectation(List<String> quality, Deadline deadline, List<Action> happy, List<Action> unhappy,
             Match match, Fallback fallback, EvalGate evals, Live live, List<Milestone> milestones) {
@@ -92,6 +100,30 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         unhappy.stream().filter(Action::happy).findFirst().ifPresent(a -> {
             throw new IllegalArgumentException("'" + a.word() + "' belongs on the happy path");
         });
+        if (unhappy.contains(Action.TRY_AGAIN) != (again != null)) {
+            throw new IllegalArgumentException(again == null ? "'try-again' needs a limit: again, with how many times"
+                    : "again is the limit of 'try-again', which the unhappy path doesn't have");
+        }
+    }
+
+    /**
+     * What the unhappy path asks for once this has been tried again {@code tried} times. While tries are left, that is to
+     * try again, and to tell the owners if it says so: the rest waits, since it may not be needed. Once none are left it is
+     * the rest, and a person has it. Without {@code try-again}, it is always the whole path.
+     */
+    public List<Action> unhappy(int tried) {
+        if (again == null) {
+            return unhappy;
+        }
+        if (tried < again.times()) {
+            return unhappy.stream().filter(a -> a == Action.TRY_AGAIN || a == Action.TELL_OWNERS).toList();
+        }
+        List<Action> rest = new ArrayList<>(unhappy);
+        rest.remove(Action.TRY_AGAIN);
+        if (!rest.contains(Action.HAND_TO_PERSON)) {
+            rest.add(Action.HAND_TO_PERSON);
+        }
+        return List.copyOf(rest);
     }
 
     /**
@@ -243,6 +275,16 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         }
     }
 
+    /** The limit of {@code try-again}: how many times, after the first. */
+    public record Again(int times) {
+
+        public Again {
+            if (times < 1) {
+                throw new IllegalArgumentException("trying again is done once or more, not " + times + " times");
+            }
+        }
+    }
+
     /** What arrived for a cycle: when, and the quality facts it carries. */
     public record Arrival(Instant at, Quality quality) {
 
@@ -290,7 +332,8 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
     /**
      * Where the cycle that started at {@code start} stands at {@code now}: {@code arrival} is what arrived for it, or
      * null if nothing has (an arrival after {@code now} hasn't arrived yet). The deadline's times are read in
-     * {@code zone}, each the first at or after the cycle's start.
+     * {@code zone}, each the first at or after the cycle's start. Its actions are for something not tried again yet; for
+     * one that has been, ask {@link #unhappy(int)}.
      */
     public Verdict judge(Instant start, ZoneId zone, Arrival arrival, Instant now) {
         if (deadline == null) {
@@ -306,7 +349,7 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
                 return new Verdict(State.CHASING, List.of(Action.TELL_OWNERS),
                         List.of("nothing by the chase at " + deadline.chase().words(chase, zone) + "; the owners are told"));
             }
-            return new Verdict(State.BREACHED, unhappy, List.of("nothing by " + deadline.giveUp().words(giveUp, zone) + ": given up"));
+            return new Verdict(State.BREACHED, unhappy(0), List.of("nothing by " + deadline.giveUp().words(giveUp, zone) + ": given up"));
         }
         List<String> reasons = new ArrayList<>();
         if (!arrival.at().isBefore(giveUp)) {
@@ -320,7 +363,7 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
         }
         reasons.addAll(failures(arrival.quality()));
         if (!reasons.isEmpty()) {
-            return new Verdict(State.BREACHED, unhappy, reasons);
+            return new Verdict(State.BREACHED, unhappy(0), reasons);
         }
         List<String> met = new ArrayList<>();
         met.add(quality.isEmpty() ? "arrived in time" : "arrived in time, " + String.join(", ", quality) + " held");
@@ -396,6 +439,9 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
             }
         });
         mayLeave.forEach(c -> o.withArray(MAY_LEAVE).add(c));
+        if (again != null) {
+            o.putObject("again").put("times", again.times());
+        }
         return o;
     }
 
@@ -425,6 +471,7 @@ public record Expectation(List<String> quality, Deadline deadline, List<Action> 
                 m.has(AT_LEAST) ? java.time.Duration.parse(m.path(AT_LEAST).asText()) : null)));
         List<String> mayLeave = new ArrayList<>();
         n.path(MAY_LEAVE).forEach(c -> mayLeave.add(c.asText()));
-        return new Expectation(quality, deadline, happy, unhappy, match, fallback, evals, live, milestones, mayLeave);
+        return new Expectation(quality, deadline, happy, unhappy, match, fallback, evals, live, milestones, mayLeave,
+                n.has("again") ? new Again(n.path("again").path("times").asInt()) : null);
     }
 }

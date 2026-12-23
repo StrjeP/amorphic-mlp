@@ -118,13 +118,14 @@ class CatalogueServingTest {
     }
 
     @Test
-    void theListingIsTheCapabilitiesAndThePolicyIsTheCatalogueAboutItself() {
+    void theListingIsTheCapabilitiesWithTheTemplatesAndThePolicyIsTheCatalogueAboutItself() {
         CatalogueCopy listing = catalogue.listing();
         assertThat(listing.changeNumber()).isEqualTo(catalogue.current().changeNumber());
         assertThat(listing.catalogue().versions("greeter")).hasSize(1);
         assertThat(listing.catalogue().schemas()).isEmpty();
         assertThat(listing.entries()).extracting(Entry::address)
-                .containsExactly(Address.parse("pkg:amorphic/greeter"), GREETER_1_0);
+                .containsExactly(Address.parse("pkg:template/container-service"), Address.parse("pkg:template/app-module"),
+                        Address.parse("pkg:amorphic/greeter"), GREETER_1_0);
         assertThat(catalogue.policy().acceptUndeclared()).isFalse();
     }
 

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-template-about@1.0",
+  "title": "What a template is for: a technology, in words, and where things of it run, if it is the one they get unless they name another",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "description"
+  ],
+  "properties": {
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runs": {
+      "enum": [
+        "remote",
+        "local"
+      ],
+      "description": "as a version's placement says it: remote (a service of its own) or local (inside the app)"
+    }
+  }
+}

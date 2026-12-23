@@ -20,6 +20,12 @@ Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes nam
 - Only the kind-from-address rule stays in code (`Aspects.Kind`, now with `DEFINITION`). (Definitions were called models until 11 December 2026; `pkg:model/` is now free for language models, which are catalogue entries of their own: `docs/terminology.md`.)
 - The root has `pkg:definition/outcome@1.2` (adds `expectation`, `delivers`) and `@1.3` (adds `lifecycle`: an outcome version can be withdrawn, `Recipe.withdrawn`, skipped by the resolver) and `@1.4` (adds `differs`, schema `catalogue-differs@1.0`) and `@1.7` (adds `asked`: who an outcome is asked of, how often, and what it is for) and `@1.8` (adds `rests`: which outcomes it rests on, for which cycles, and how long it needs) and `@1.6` (adds `wants`, clauses its result must satisfy whichever recipe gives it; the root also has the schema `catalogue-demand@1.0`, whose aspect a catalogue adds to its own version definition, as for `cost`) and a `LOCATION` kind (`pkg:location/<name>`, definition `pkg:definition/location@1.0`: `about` with owner and environments; `@1.1` adds `lifecycle`, so a location can be retired).
 
+## Templates
+
+- A `TEMPLATE` kind (`pkg:template/<name>`, spec 07 section 5): how long things of one technology may take to start and to come back, and what to do then. The root holds two entries of its own, `container-service` (runs remote) and `app-module` (runs local). Root entries don't count as changes.
+- `Catalogue.template(version, runs)` gives the one the version's `template` aspect names, or the one for where it runs. The root has only that aspect's schema (`catalogue-template@1.0`), as for `cost`, since catalogues have version definitions of their own at 1.1.
+- The listing carries templates, for the inventory. A lookup by a template's address finds nothing, as for a location.
+
 ## Reading it: lookups, not copies
 
 - `Entries` reads entries as the typed `Catalogue` (capabilities, outcomes as `Recipe`s, schemas with content; definitions and aspects it doesn't know are left out, and travel in `Answer.wire()`, read with `Answer.aspect`), which every reader still works with; `Catalogue.fromTree` parses that typed shape (tests write it directly) and `Catalogue.load(path)` reads a log.
@@ -27,7 +33,7 @@ Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes nam
 - Readers ask, they don't copy: `Lookups` is `lookup(Lookup)` -> `Answer`, `listing()` and `policy()`.
 - A `Lookup` is an address at any rung plus a caller and a use (serve, canary, shadow), or `Lookup.tooling` (sees every entry, chooses nothing), and optionally the aspects wanted (`only(...)`, `&aspects=`); matching, visibility and the choice use whole entries.
 - An `Answer` carries the change number (`version`), `entries` (typed, cut to the aspects asked), `wire` (the entries, each version with its capability entry), `chosen` with `warnings`, or `noMatch`.
-- The listing (capability and version entries) is for the inventory, governor and planner; the policy is `accept-undeclared`.
+- The listing (capability, version, outcome and template entries) is for the inventory, governor and planner; the policy is `accept-undeclared`.
 - Wire forms (`CatalogueJson`): an entry is `{address, aspects: {name: {schema, body}}}`; answers and the listing carry entries lists.
 - `CatalogueSource` (`Lookups` plus subscribe) has `FileCatalogue` (in-process over `catalogue.yaml`: checks it every second; refuses an edit that alters or removes an earlier change, sets an aspect its definition doesn't name or a body its schema refuses, sets a fixed aspect differently, edits a schema file in place, or can't be read, keeping the old version; events name what changed, 15s lease) and `RemoteCatalogue` (`GET /lookup?address=&caller=&use=` or `&tooling=true`, plus `&aspects=`, `/listing`, `/policy`, `POST /subscriptions`).
 - `CatalogueCache` is a reader's cache of answers: an event marks the answers whose request matches a changed address (asked again when next wanted), a renewal at an unknown version marks all, an unreachable catalogue leaves held answers served and the cache stale (a lookup never given fails), and moving re-asks the held lookups at the new place.
