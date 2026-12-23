@@ -152,9 +152,12 @@ public final class Rewrites {
 
     private void usable(Address address, State needed) {
         Standing standing = standing(address);
+        if (standing.state() == State.WITHDRAWN) {
+            throw new IllegalArgumentException(address + " is withdrawn (" + standing.reason()
+                    + "), and can't be used again: write a new version");
+        }
         if (standing.state() != needed) {
-            throw new IllegalArgumentException(address + " is " + standing.state().name().toLowerCase()
-                    + (standing.reason() == null ? "" : " (" + standing.reason() + ")") + ", and must be "
+            throw new IllegalArgumentException(address + " is " + standing.state().name().toLowerCase() + ", and must be "
                     + needed.name().toLowerCase() + " first");
         }
     }

@@ -1,0 +1,197 @@
+# Spec 07: The Concierge
+
+**Status:** pass 1, settled 23 December 2026. Drafted by Claude from the user's request and the notes below, then settled with the user; the decisions are listed at the end. **Nothing is built yet.**
+
+**Sources:** the Directory, Composer and Concierge notes. Builds on [spec 01](01-consistent-addressing.md) (addresses, best match), [spec 02](02-envelope-and-uniform-access.md) (how a version is called), [spec 03](03-topology.md) (who answered) and [spec 05](05-catalogue.md) (the catalogue). The example is a kitchen, as in the framework's tests.
+
+---
+
+## 1. Purpose
+
+Ask a hotel's concierge for a play tonight, and they don't perform it. They know what is on and what still has seats, and they tell you which door to go to.
+
+A program that needs something done should be able to ask in the same way: "I need bread baked, in a gas oven". Today it has to know which version to call and where that version runs, or leave the choice to a table that treats every caller alike. When either changes, somebody has to change the program or the table.
+
+The Concierge stands between the two. A caller says what it needs. The Concierge answers with the best version that is running now, where it is, and why it was chosen. The caller then calls that version itself.
+
+## 2. Terms
+
+These are in [the glossary](../terminology.md) too.
+
+| Term | Meaning |
+|---|---|
+| **Request** | What a caller needs, with its constraints, and who is asking. |
+| **Constraint** | Something the answer must meet: a version, a range of versions, or a quality such as the language. |
+| **Preference** | How to choose when several versions meet the constraints. |
+| **Directions** | The Concierge's answer: which version, where it is, how to call it, and why. |
+| **Binding** | The link between one version and the address where it is reached. |
+| **Template** | An expectation written once for a technology, and used each time something of that technology is deployed or lost. |
+| **On trial** | Said of a version the address table has only as a shadow or a canary. |
+
+## 3. The request
+
+Constraints are written in the address, which can already say them:
+
+| The caller wants | It asks for |
+|---|---|
+| Whatever is best | `pkg:kitchen/bake` |
+| A gas oven | `pkg:kitchen/bake?oven=gas` |
+| Any 1.x version | `pkg:kitchen/bake@1.*` |
+| Exactly the old one | `pkg:kitchen/bake@1.0?oven=gas` |
+
+The request also says who is asking, because two callers may be allowed different things.
+
+**There is no word for "legacy".** Which version is the old one changes with every release, so a caller that depends on an old version names it, or a range that contains it.
+
+## 4. Choosing
+
+The Concierge leaves out every version that:
+
+1. doesn't meet the constraints;
+2. the caller may not have (its visibility, spec 01);
+3. has no **confirmed** binding (section 5);
+4. is on trial;
+5. is withdrawn, unless the caller asked for exactly that version. It then comes with a warning.
+
+If the version now serving is among those left, it is the best. Otherwise the best is the highest version left.
+
+**The best is not the newest.** The newest version may still be earning its place. If the Concierge handed it out, callers would reach it before anybody had approved it, and the governor would be bypassed.
+
+**An old version is a good answer to the right question.** It stays available for as long as it runs. Only a caller whose constraints lead there is sent to it.
+
+## 5. When a binding may be used
+
+The same address is often used again: version 1.1 is deployed where 1.0 was. For a while the table says 1.1 and 1.0 still answers. That is normal during a deployment, and a fault if it lasts.
+
+Today a binding is checked when a new table is applied, and not again until the next one. A later deployment to the same address changes who answers, and nothing updates the binding. The replies and the inventory do show it, but nothing acts on that.
+
+So each binding has a state, for one version at one address:
+
+| State | Meaning | May callers be sent there? |
+|---|---|---|
+| **Expected** | It is being deployed, and hasn't answered as itself yet | No |
+| **Confirmed** | It answers, is healthy, and says it is this version | Yes |
+| **Lost** | It was confirmed, and has stopped answering | No, until it answers again as itself |
+| **Failed** | The time its expectation allowed, to start or to come back, has passed | No. What happens next is in its template |
+| **Ended** | Another version was confirmed at this address, or it was stopped on purpose | No. It stays on record |
+
+A deployment of 1.1 over 1.0 goes like this:
+
+| What happens | 1.0 at this address | 1.1 at this address |
+|---|---|---|
+| Before | confirmed | |
+| The deployment starts | confirmed | expected |
+| Nothing answers while it restarts | lost | expected |
+| 1.1 answers as itself | ended | confirmed |
+| *Or 1.0 is still answering when time runs out* | confirmed | failed |
+
+- **Only what is seen moves a binding to confirmed:** a version saying who it is, when asked or in a reply. Starting a deployment is not evidence that it worked.
+- **The state is about what is there. The table is about what should be.** The state never changes the table: that stays with the governor and a person. Where the two differ, the difference is reported.
+- **At most one version is confirmed at an address.**
+- **No state is final.** Deploying a version again makes it expected again, so going back to 1.0 follows the same path.
+- **Each move is recorded, and none is removed.** The state is read from that record, as an approval's is. So the inventory also begins to remember what was there before.
+
+### How long to wait, and what to do then
+
+The inventory keeps these states. How long to wait is an [expectation](../../amorphic-systems/expectation/README.md), made from a template, so that different technologies can recover in different ways.
+
+A service in a container may need two minutes to start. A function started on demand should answer in seconds. A module loaded into the app is there at once or not at all, and trying again won't help. One rule for all of them would be wrong for most.
+
+So each technology has a template in the catalogue, and a version's entry names the one it uses. A template has two parts, because starting and coming back are different:
+
+```yaml
+container-service:
+  starting:
+    quality: [healthy, right-version]
+    deadline: { chase: PT1M, give-up: PT3M }
+    unhappy: [tell-owners, fall-back]
+  coming-back:
+    quality: [healthy, right-version]
+    deadline: { chase: PT15S, give-up: PT1M }
+    unhappy: [try-again, tell-owners]
+```
+
+(The times are examples.)
+
+- **A deployment opens an expectation** from the `starting` part, and losing a confirmed version opens one from `coming-back`. The binding is confirmed when the expectation is met, and failed when it is not met.
+- **The terms are fixed when it opens.** Changing a template affects the next deployment, not one already under way.
+- **The inventory watches, and doesn't repair.** It says what the template calls for. Whatever deploys things carries it out.
+- **Recovery can't choose who serves.** `try-again` puts back the version that should be there, so it needs no approval, but it has a limit. `fall-back` changes which version serves, so it is a proposal, and a person approves it.
+
+Most of this exists. Expectations already stay open, have two times, are kept as a record that only grows, and take their terms from the catalogue. Two things are new: the template, and the action `try-again` with its limit.
+
+## 6. The directions
+
+They hold:
+
+- the version chosen, and the instance that is running it;
+- where it is, and how to call it: with an envelope, or through an adapter (spec 02);
+- why it was chosen, and why each other version was not;
+- when the system was last looked at.
+
+For a caller asking for `pkg:kitchen/bake?oven=gas`, in words (this shows what is intended, and is not output):
+
+> Use `bake@1.0`, at the old gas oven. It is the only gas oven running. `bake@1.1` is the one serving now, and is electric.
+
+**No match is an answer too.** It says what was asked for, what there is, and which constraint ruled each one out. Nothing is quietly put in its place.
+
+**Directions go out of date.** A caller checks that who answers is who it was sent to. If not, or if nobody answers, it asks again.
+
+## 7. What it doesn't do
+
+| | Does |
+|---|---|
+| **Catalogue** | Knows every version there is |
+| **Inventory** | Knows what is running now |
+| **Concierge** | Puts the two together for one caller, and chooses |
+| **Composer** | Carries out a recipe of several steps |
+| **Governor** | Proposes which version should serve |
+
+- **It doesn't carry the call.** Every call going through it would make it slower, and one more thing to break.
+- **It doesn't change anything.** It never edits the address table or the catalogue.
+- **It doesn't know what is asked for.** It compares addresses, and knows nothing about ovens.
+
+## 8. The record
+
+Each answer is recorded: who asked, for what, and where they were sent. Before an old version is stopped, this shows who has been relying on it.
+
+## 9. What exists, and what is missing
+
+| Needed | Today |
+|---|---|
+| Constraints in an address | Built: `Address`, `Resolver` |
+| Who may have a version | Built: `Visibility`. In the pricing demo every version is open to everyone, so the address table is what shows that one is on trial |
+| Who really answers at an address | The inventory asks, and reports a wrong answer as a problem, but still counts the expected version as available. **To change:** only a confirmed binding counts |
+| A binding that follows a deployment | **Missing:** it is checked when a table is applied, and not again |
+| How long to wait, and what to do then | Mostly built: `OpenExpectations`. **Missing:** templates, and `try-again` |
+| Old versions that still run | The inventory looks only where the address table points, so a capability's version that has left the table isn't seen, even if it is running. **To change:** look wherever the catalogue says a version can be reached |
+| Choosing by more than the highest version | **Missing:** `Preference` has one value |
+| An app that honours the constraints | **Missing:** the pricing app routes by name alone |
+
+The two changes to the inventory also affect the planner, which would no longer plan with a version that isn't there, and could plan with an old one that is.
+
+## 10. The first build
+
+1. **The inventory:** the binding's states, two templates (a service in a container, and a module in the app), and the two changes in section 9. This is useful without the rest.
+2. **`:concierge`,** a part of the framework: a request in, directions out, with the kitchen as its test and its page.
+3. **The pricing demo:** one command that asks for a price from Java or from Python and shows the directions, then the price. When Python has been stopped, asking for it gives a clear no.
+
+The tour stays as it is.
+
+**Left for later:** other preferences (nearest, cheapest, quickest), several choices to pick from, passing a request on to another Concierge, signed directions, and using it for the steps of a recipe.
+
+## 11. Decisions
+
+23 December 2026, with the user:
+
+- **It is called the Concierge.** The notes use the name for this job. "Director" was the first idea, but it is close to "Directory", and sounds like something that gives orders.
+- **It answers with directions,** and the caller makes the call.
+- **The best version is the one serving now,** if it meets the constraints; otherwise the highest that does.
+- **A version on trial isn't offered,** and the answer says that it is on trial. Trials stay with the address table, where the evidence is collected.
+- **The inventory looks for versions that have left the table.** Without that, an old version can't be offered.
+- **The inventory keeps the bindings' states.** It already asks who is there. It has to be told when a deployment starts, or it would report every deployment as a fault.
+- **How long to wait is an expectation, from a template,** so that each technology can recover in its own way.
+- **It starts as part of the app.** The other parts became services later, once they worked.
+- **A recovery may happen without a person only to put back the version that should be there,** a limited number of times. Anything that changes which version serves is proposed, and a person approves it.
+
+**Still to settle:** calls made from directions don't pass through the app, so they add nothing to the evidence the governor reads. That is acceptable while only a few callers use it, and has to be settled before most do.
