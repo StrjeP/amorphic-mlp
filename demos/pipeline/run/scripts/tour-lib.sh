@@ -33,20 +33,6 @@ run() {
 
 get() { curl -fsS "$APP_URL$1"; }
 
-# Runs every night from one to another, quietly, and says so in a line.
-nights() {
-  if [[ "$1" == "$2" ]]; then
-    printf '  Night %s runs at 02:00 the morning after (simulated) ' "$1"
-  else
-    printf '  Nights %s to %s run, each at 02:00 the morning after (simulated) ' "$1" "$2"
-  fi
-  run nights "$1" "$2"
-  echo "... done"
-}
-
-SUMMARY=()
-row() { SUMMARY+=("$(printf '  %-3s %-44s %s' "$1" "$2" "$3")"); }
-
 # Stops a running demo, removes what it wrote, and begins a new log.
 start_fresh() {
   "$DEMO" down >/dev/null 2>&1 || true
