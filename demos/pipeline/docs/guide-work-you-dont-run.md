@@ -21,8 +21,8 @@ simulated weeks you will:
 7. answer a new request from data you already keep;
 8. see every expectation at once, and ask what couldn't be done without the wholesaler.
 
-Allow about 30 minutes, or eight for the [narrated tour](#the-short-version-a-narrated-tour). You don't need to have
-done the first story. Every output below is real, captured from a fresh clone on 2026-12-22, and `...` marks lines left
+Allow about 30 minutes, or four for the two [narrated tours](#the-short-version-two-narrated-tours). You don't need to have
+done the first story. Every output below is real, captured from a fresh clone on 2026-12-22 (the tours', on 2026-12-23), and `...` marks lines left
 out. The sample data is the same on every machine, so your figures will match. Only the times that say when you ran
 something will differ.
 
@@ -54,27 +54,42 @@ Every command here runs from that directory. The first one builds the app, which
 
 **This starts from a fresh run.** If you have a run from another story, `./demo down` stops it and removes what it wrote.
 
-## The short version: a narrated tour
+## The short version: two narrated tours
+
+Two short tours tell the middle of this story in plain words. Each starts afresh, clearing away any earlier run, and
+stops between its parts (`--no-pause` runs straight through).
 
 ```bash
-./demo tour partners
+./demo tour order
 ```
 
-The tour tells the same story in plain words. It stops for you to approve what is proposed, and follows your answer when
-an order can't all come in time (`--no-pause` approves everything). It ends:
+This is parts 2 to 4: the order that can't all come in time. It follows your answer when you choose what to do. It ends:
 
 ```text
 What just happened
-      What was expected                            What we knew, and how
-  1   both publishers' first lists                 in, and every row read
-  2   240 copies ordered, expected by Friday       nobody has said anything yet
-  3   Friday met, by buying 80 elsewhere           in danger on Monday, settled on Monday
-  4   a missing list, and a box one short          noticed by us; nobody told us
-  5   an order for a withdrawn book, cancelled     found by asking what it touches
-  6   February's VAT, for six shops                sent back once; two names behind it
-  7   the month's popular books, sent out          one step, over data kept already
-  8   every expectation, on one page               and who each one rests on
+  The shops expected:      enough of one book, by Friday 12 February
+  Trouble was heard:       on Monday, four days before
+  You chose to:            buy 80 elsewhere, for £96.00 more
+  Counted in:              239 of 240, by Friday 12 February
+  Believed:                what was counted, not what was said
 ```
+
+```bash
+./demo tour accountant
+```
+
+This is part 6: the figures that go out and come back. It ends:
+
+```text
+What just happened
+  Sent out:                sales and purchases, for 6 shops
+  Came back wrong:         once, over one missing book
+  Found by:                comparing what they used with what you sent
+  Came back right:         on Tuesday 9 March, 22 days early
+  Not checked:             the accountant's judgement, so their name is on it
+```
+
+Only this guide has the rest: the missing list, the withdrawn book, the popularity site, and every expectation at once.
 
 Run `./demo down` before following the rest, so you start fresh.
 

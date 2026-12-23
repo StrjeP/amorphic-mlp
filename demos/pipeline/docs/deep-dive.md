@@ -1,8 +1,8 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells its first four stories in short, and `./pipeline-demo tour simple`, `./pipeline-demo tour`, `./pipeline-demo tour refunds` and `./pipeline-demo tour order` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells six stories in short, and each has a tour that shows it happening. This page is about the first five. It explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
-Later stories have articles of their own, linked from the demo's page.
+The sixth, "One late file", has [an article of its own](article-one-late-file.md).
 
 ## Finding a step that adds nothing
 
@@ -105,10 +105,18 @@ What the wholesaler says moves an expectation along, but can never meet it. Only
 
 ![Told, and known: only the count meets the expectation](images/work-you-dont-run/told-and-known.svg)
 
-The missing copy isn't forgotten. In [the longer story](article-work-you-dont-run.md) it is what shows that the accountant has worked from the wrong number.
+## Checking an expert
+
+The accountant's figures could be wrong in two ways: worked from the wrong numbers, or worked out badly from the right ones. The system can check only the first, and it does so exactly. Every total the accountant used must be one that was sent, and the figures must add up.
+
+For Leeds the purchases were £4.79 too high, which is the price of one copy. The wholesaler's bill was for 160, and 159 had been counted in. Both numbers were on record from the order, so the difference could be explained as soon as it was found.
+
+Here the two questions from the last section point the other way. The work had **failed**, since it didn't pass the check, and the expectation was still **on track**, since the figures weren't due for more than three weeks. So they went back at once for a second try, and nobody had to approve that.
+
+The second way of being wrong stays open, and the record says so. Two names stand behind the figures: yours for the sales and purchases, and the accountant's for the tax. The demo never works out the tax itself, and a person sends each shop's return.
 
 ## Where next
 
 - [The article](article.md): the same moves with a picture of each, and what they add to the pricing demo
 - [The guide](guide.md): do each step yourself, with both nights the tour leaves out
-- [The guide to work you don't run](guide-work-you-dont-run.md): the order, step by step, with everybody else the shops depend on
+- [The guide to work you don't run](guide-work-you-dont-run.md): the order and the accountant, step by step, with everybody else the shops depend on

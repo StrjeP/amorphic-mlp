@@ -1058,8 +1058,8 @@ Usage: ${DEMO_NAME:-./demo} <command>
   tour refunds [--no-pause]  a fix that is meant to change the figures, and the past corrected (about two minutes)
   tour order [--no-pause] [--rest elsewhere|new-date]  an order that a wholesaler can't send in full (about two
                 minutes; needs uv): you hear of it in time, and choose what to do
-  tour partners [--no-pause] [--rest elsewhere|new-date]  act 2 in eight panels, about eight minutes: expectations that
-                rest on people outside; you approve, and choose what to do when an order can't all come in time
+  tour accountant [--no-pause]  figures sent out to an accountant, and checked when they come back (about two
+                minutes; needs uv)
   tour network [--no-pause]  act 3 in five panels, about four minutes: one shop's file is late, and each
                 pipeline that rests on it works out what that means for itself
   up [simple]   build the app and start it ($APP_URL; APP_PORT moves it); simple starts it on the simple
@@ -1148,7 +1148,7 @@ case "$cmd" in
     if [[ "${1:-}" == "simple" ]]; then shift; exec "$ENV_DIR/scripts/tour-simple.sh" "$@"; fi
     if [[ "${1:-}" == "refunds" ]]; then shift; exec "$ENV_DIR/scripts/tour-refunds.sh" "$@"; fi
     if [[ "${1:-}" == "order" ]]; then shift; exec "$ENV_DIR/scripts/tour-order.sh" "$@"; fi
-    if [[ "${1:-}" == "partners" ]]; then shift; exec "$ENV_DIR/scripts/tour-partners.sh" "$@"; fi
+    if [[ "${1:-}" == "accountant" ]]; then shift; exec "$ENV_DIR/scripts/tour-accountant.sh" "$@"; fi
     if [[ "${1:-}" == "network" ]]; then shift; exec "$ENV_DIR/scripts/tour-network.sh" "$@"; fi
     exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
   month) cmd_month ;;

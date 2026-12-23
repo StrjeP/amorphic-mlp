@@ -1,6 +1,6 @@
 # The data pipeline demo
 
-Six stories, each adding an idea or two to the one before: "One check too many" (`./demo tour simple`), "Four teams" (`./demo tour`), "A change on purpose" (`./demo tour refunds`), "An order in danger" (`./demo tour order`), "Work you don't run" (act 2) and "One late file" (act 3). The article "Reshaping the pipeline" and `guide.md` cover the second and third. `./demo` here is `demos/pipeline/run/demo`, the same as `./pipeline-demo` at the top. Paths are from the top of the repository unless they plainly are not.
+Six stories, each adding an idea or two to the one before: "One check too many" (`./demo tour simple`), "Four teams" (`./demo tour`), "A change on purpose" (`./demo tour refunds`), "An order in danger" (`./demo tour order`), "Sent out, and checked on return" (`./demo tour accountant`) and "One late file" (act 3, `./demo tour network`). The article "Reshaping the pipeline" and `guide.md` cover the second and third; the article and guide "Work you don't run" (act 2) cover the fourth and fifth. The page tells each story in about 100 words, `docs/stories.md` tells them in full, and `docs/deep-dive.md` has the reasons: keep the three in step. `./demo` here is `demos/pipeline/run/demo`, the same as `./pipeline-demo` at the top. Paths are from the top of the repository unless they plainly are not.
 
 ## Its documents, and the app
 
@@ -20,10 +20,11 @@ Six stories, each adding an idea or two to the one before: "One check too many" 
 - Its orders (`make-sample-data.py --simple`, nights 2026-11-02 to 10) have none sent twice, because no team there takes repeats out. Don't point it at the full pipeline's `data/`: the repeats would be counted twice.
 - `SimplePipelineTest` covers it.
 
-## The short order tour
+## The short tours of act 2
 
-- `run/scripts/tour-order.sh` tells the wholesaler's part of act 2 on its own. It follows the reader's choice, so run it with `--rest elsewhere` and `--rest new-date` after changing it. The other outsiders are still at work in the same run (Quillmark's late list, for one), and the tour doesn't mention them.
-- Act 2 is being split up: the accountant's part is to be the next short story. The late list, the withdrawn book and the popularity site stay in `guide-work-you-dont-run.md`. `tour-partners.sh` stays as it is until then.
+- `run/scripts/tour-order.sh` tells the wholesaler's part. It follows the reader's choice, so run it with `--rest elsewhere` and `--rest new-date` after changing it. The other outsiders are still at work in the same run (Quillmark's late list, for one), and the tour doesn't mention them.
+- `run/scripts/tour-accountant.sh` tells the accountant's part. It runs the order quietly first, because the one missing book is what makes the figures wrong.
+- They replaced one long tour of eight panels (`tour partners`, removed 2026-12-23). The late list, the withdrawn book, the popularity site and "without the wholesaler" are only in `guide-work-you-dont-run.md`, so run those steps by hand after changing them.
 
 ## What the commands print
 
@@ -81,7 +82,7 @@ Six stories, each adding an idea or two to the one before: "One check too many" 
 
 ## Act 2: work you don't run
 
-- Pipeline demo, act 2, "Work you don't run" (`docs/history/pipeline-partners-plan.md`, slices 0 to 8 built, so finished; `./demo tour partners [--rest elsewhere|new-date]`, `scripts/tour-partners.sh`, tells its eight panels after running act 1 quietly, sharing `scripts/tour-lib.sh` with the other tours; `demos/pipeline/docs/guide-work-you-dont-run.md` walks it by hand from a fresh run with captured output: keep both in step with the commands and output): the shops sell books, and outcomes come to rest on outsiders (suppliers, a wholesaler, an accountant, a popularity site), each followed as an open expectation (slice 1 on).
+- Pipeline demo, act 2, "Work you don't run" (`docs/history/pipeline-partners-plan.md`, slices 0 to 8 built, so finished; `./demo tour order` and `./demo tour accountant` tell the middle of it after running act 1 quietly; `demos/pipeline/docs/guide-work-you-dont-run.md` walks it by hand from a fresh run with captured output: keep both in step with the commands and output): the shops sell books, and outcomes come to rest on outsiders (suppliers, a wholesaler, an accountant, a popularity site), each followed as an open expectation (slice 1 on).
 - Say **expectation** (met or not met), never "promise" (`docs/terminology.md` §8).
 - Act 1's tour, guide and printed catalogue change numbers must not change, so act 2's entries live in `demos/pipeline/run/books.yaml` and are appended to the run's catalogue by `./demo books` (`Books.start`, `POST /books`, writer `stock`).
 - From 2027-02-01 the order files carry `item` and `quantity` (`make-sample-data.py --february`, which also writes `data/books.csv` and `data/shelves.csv`).

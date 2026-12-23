@@ -12,7 +12,7 @@ usage() {
   cat <<EOF
 Usage: $DEMO_NAME tour network [--no-pause]
 
-Tells the third story, "One late file", in about four minutes, starting from a fresh run (it stops a running demo
+Tells the sixth story, "One late file", in about four minutes, starting from a fresh run (it stops a running demo
 and removes what it wrote first). One shop's file is late, and you see what that means to everything that waits on
 it. Nothing is proposed: you only watch. --no-pause runs straight through.
 The full output of each step goes to .run/tour.log.
