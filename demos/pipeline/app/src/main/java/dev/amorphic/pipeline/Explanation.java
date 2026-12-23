@@ -53,6 +53,8 @@ public final class Explanation {
         int redundant = replay.redundant().size();
         String summary = !replay.complete() ? "A step couldn't be read, so this stops before the end."
                 : redundant == 0 ? "Every step adds something."
+                : redundant == 1 ? "1 of " + steps.size() + " steps adds nothing: it checks what an earlier team already"
+                        + " made true."
                 : redundant + " of " + steps.size() + " steps add nothing: each checks what an earlier team already"
                         + " made true.";
         return new View(recipe.address().toString(), recipe.plan() == null ? null : recipe.plan().toString(), steps,

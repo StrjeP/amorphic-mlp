@@ -1,6 +1,6 @@
 # The data pipeline demo
 
-Three stories: "Reshaping the pipeline", "Work you don't run" (act 2) and "One late file" (act 3). `./demo` here is `demos/pipeline/run/demo`, the same as `./pipeline-demo` at the top. Paths are from the top of the repository unless they plainly are not.
+Four stories: "One check too many" (the simple pipeline), "Reshaping the pipeline", "Work you don't run" (act 2) and "One late file" (act 3). `./demo` here is `demos/pipeline/run/demo`, the same as `./pipeline-demo` at the top. Paths are from the top of the repository unless they plainly are not.
 
 ## Its documents, and the app
 
@@ -11,6 +11,13 @@ Three stories: "Reshaping the pipeline", "Work you don't run" (act 2) and "One l
 - Four teams' steps run in one app as local capabilities (`steps/TeamSteps`, also the router); each is sent a dataset by reference (`data/DatasetStore`) and replies with one plus its `work` (passes, copies).
 - `NightlyRuns` runs `pkg:outcome/daily-sales-report@1.*` from the demo's catalogue and appends each run to `.run/records/runs.jsonl`; owners come from an `owner` aspect the demo's catalogue adds itself.
 - `./demo run [night]` (port 8200, no Docker) says "8 passes, 3 copies".
+
+## The simple pipeline
+
+- "One check too many" (`./demo tour simple`, `run/scripts/tour-simple.sh`) introduces the demo: two teams, three steps, one of which adds nothing. Keep it small. A new idea belongs in a later story, which can build on this one.
+- It is the same app on other files: `./demo up simple` sets `pipeline.catalogue` and `pipeline.data` to `run/simple/`. It makes the same outcome, `daily-sales-report`, so planning, shadow and approvals need nothing special. Only `steps/SumByShop` is its own.
+- Its orders (`make-sample-data.py --simple`, nights 2026-11-02 to 10) have none sent twice, because no team there takes repeats out. Don't point it at the full pipeline's `data/`: the repeats would be counted twice.
+- `SimplePipelineTest` covers it.
 
 ## What the commands print
 

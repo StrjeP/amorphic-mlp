@@ -3,6 +3,9 @@ server:
 pipeline:
   # The demo's environment: its catalogue (catalogue.yaml) and the shops' files (data/). ./demo passes its own.
   env: ../run
+  # The catalogue to start from, and where the shops' files are. The simple pipeline has its own of each (run/simple/).
+  catalogue: ${pipeline.env}/catalogue.yaml
+  data: ${pipeline.env}/data
   # Where the app writes: the store (staging copies and reports), runs.jsonl and topology.jsonl.
   records: build/records
   # The program that plays the people outside (pipeline-outsiders), run once a morning in act 2.

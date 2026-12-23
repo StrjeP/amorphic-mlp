@@ -78,6 +78,8 @@ public final class TeamSteps implements Router {
         handlers.put("reporting-sum-by-region@1.0", new SumByRegion(store, faultInPass, false));
         // The refund fix (slice 9) is listed after the version it fixes: only a recipe that asks for it exactly gets it.
         handlers.put("reporting-sum-by-region@1.1", new SumByRegion(store, faultInPass, true));
+        // The simple pipeline's sum: only its own catalogue (run/simple/) names it.
+        handlers.put("reporting-sum-by-shop@1.0", new SumByShop(store));
         // Act 2: the Stock team's steps. Nothing asks for them until the books are started.
         handlers.put("stock-sum-by-book@1.0", new SumByBook(store));
         handlers.put("stock-popular-titles@1.0", new PopularTitles(store));

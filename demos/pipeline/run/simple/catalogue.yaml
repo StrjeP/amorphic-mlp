@@ -1,0 +1,97 @@
+# The simple pipeline's catalogue, for the first story, "One check too many": two teams, three steps, and one check
+# that adds nothing. The full pipeline's is ../catalogue.yaml, which explains each kind of entry as it adds it.
+#
+# It makes the same outcome as the full one, the daily sales report, so the app needs nothing special to run it. Here the
+# report is by shop, which every order names already; by region, it needs a third team.
+changes:
+  - policy: { accept-undeclared: false }
+
+  - entry: pkg:schema/owner@1.0
+    content: { file: schemas/owner-1.0.json }
+  - entry: pkg:schema/cost@1.0
+    content: { file: schemas/cost-1.0.json }
+  - entry: pkg:definition/capability@1.1
+    note: "Steps say which team owns them."
+    aspects:
+      about: { schema: pkg:schema/catalogue-capability-about@1.0 }
+      owner: { schema: pkg:schema/owner@1.0 }
+  - entry: pkg:definition/version@1.1
+    note: "Versions say what one step costs."
+    aspects:
+      placement: { schema: pkg:schema/catalogue-placement@1.0 }
+      access: { schema: pkg:schema/catalogue-access@1.0 }
+      contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+      cost: { schema: pkg:schema/cost@1.0 }
+
+  - entry: pkg:schema/night@1.0
+    content: { file: schemas/night-1.0.json }
+  - entry: pkg:schema/orders@1.0
+    content: { file: schemas/orders-1.0.json }
+  - entry: pkg:schema/daily-sales-report@1.0
+    content: { file: schemas/daily-sales-report-1.0.json }
+
+  # Each step: whose it is, what it needs, what it guarantees, and what it costs.
+  - entry: pkg:pipeline/intake-land-orders
+    about: { kind: capability, description: "Collects the night's orders from the shops, and checks that nothing is missing." }
+    owner: { name: intake }
+  - entry: pkg:pipeline/intake-land-orders@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/night@1.0
+      requires: { night: pkg:schema/date@1.0 }
+      ensures: { orders: pkg:schema/order-rows@1.0 is complete }
+    cost: { passes: 1, copies: 1 }
+
+  - entry: pkg:pipeline/reporting-check-fields
+    about: { kind: capability, description: "Checks that nothing is missing from the orders." }
+    owner: { name: reporting }
+  - entry: pkg:pipeline/reporting-check-fields@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/orders@1.0
+      kind: check
+      requires: { orders: pkg:schema/order-rows@1.0 }
+      ensures: { orders: pkg:schema/order-rows@1.0 is complete }
+    cost: { passes: 1, copies: 0 }
+
+  - entry: pkg:pipeline/reporting-sum-by-shop
+    about: { kind: capability, description: "Adds up each shop's sales for the night." }
+    owner: { name: reporting }
+  - entry: pkg:pipeline/reporting-sum-by-shop@1.0?lang=java
+    placement: { locations: [local] }
+    contract:
+      request: pkg:schema/orders@1.0
+      requires: { orders: pkg:schema/order-rows@1.0 is complete, night: pkg:schema/date@1.0 }
+      ensures: { report: pkg:schema/daily-sales-report@1.0 }
+    cost: { passes: 1, copies: 0 }
+
+  # Where the report goes, and what it must be: nothing missing, and there by 06:00.
+  - entry: pkg:location/sales-report
+    about: { description: "The daily sales report the board reads.", owner: reporting, environments: [live, shadow] }
+
+  # The pipeline as the two teams run it.
+  - entry: pkg:outcome/daily-sales-report@1.0
+    about: { description: "The night's sales by shop, for the board." }
+    recipe:
+      input: pkg:schema/night@1.0
+      steps:
+        - name: collect
+          capability: pkg:pipeline/intake-land-orders
+          schema: pkg:schema/night@1.0
+          with: { night: input.night }
+        - name: check-again
+          capability: pkg:pipeline/reporting-check-fields
+          schema: pkg:schema/orders@1.0
+          with: { orders: collect.orders }
+        - name: add-up
+          capability: pkg:pipeline/reporting-sum-by-shop
+          schema: pkg:schema/orders@1.0
+          with: { orders: check-again.orders, night: input.night }
+    delivers: { location: pkg:location/sales-report }
+    expectation:
+      quality: [complete]
+      deadline: { chase: "06:00", give-up: "07:00" }
+      happy: [deliver]
+      unhappy: [tell-owners, hand-to-person]
