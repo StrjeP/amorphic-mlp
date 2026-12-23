@@ -1,10 +1,30 @@
-# Moving the work: the pricing demo
+# Pricing demo: moving the work
 
-You have just taken charge of an app that quotes prices to customers. The app is written in Java, but its prices come from a separate Python service. You would like one Java app: less to run, and fewer calls between programs.
+## What it shows
 
-Rewriting the pricing in Java is the easy part. The hard part is switching to it without giving any customer a wrong price. This demo shows how to do that in small steps, each one checked before the next.
+- **Work can move.** Pricing goes from a Python service, to a Java service, to inside the app.
+- **The app's own code never changes.** It asks for a price in the same way throughout.
+- **No customer gets a wrong price.** Every answer is checked, all the way through.
+- **The system proposes, you decide.** It shows its evidence, and waits for your yes.
+- **It finds improvements too.** One job goes from 19 calls to 3, and nobody designed the change.
 
-## Run it
+## The story
+
+### The set-up
+
+You have just taken charge of an app that quotes prices to customers. The app is in Java, but its prices come from a separate Python service. You want one Java app, with less to run.
+
+Writing the pricing again in Java is the easy part. Switching to it safely is the hard part.
+
+### What happens
+
+1. **Java is compared with Python.** Both are asked for every price, but customers only get Python's. Java passed all its own tests, but it gets hundreds wrong: it rounds half a penny the wrong way.
+2. **Java is fixed.** Now every answer matches.
+3. **Java takes over.** It answers one customer in ten, then half, then everyone. Python is switched off.
+4. **Java moves into the app.** This takes the only restart. It earns its place in the same way, and the separate service is switched off. One app is left.
+5. **The system finds a shortcut.** Working out what an account is worth took up to 19 calls. It finds a way to do it in 3, and proves that the totals are the same.
+
+## See it happen
 
 You need Docker, curl and jq. From the top of the repository:
 
@@ -12,69 +32,12 @@ You need Docker, curl and jq. From the top of the repository:
 ./pricing-demo tour
 ```
 
-It takes about ten minutes, and a few more the first time, while Docker builds. The tour explains each step as it goes, and nothing changes until you press Enter to approve it. A steady stream of customer quotes runs throughout, and every answer is checked.
+It takes about ten minutes, and a few more the first time. Press Enter to approve each move. When you have finished, `./pricing-demo down` clears up.
 
-To stop it and clear up:
+## Go further
 
-```bash
-./pricing-demo down
-```
-
-## What you will see
-
-**Act 1: from Python to Java**
-
-1. **Python answers everyone.** This is the starting point.
-2. **Java is compared, and caught.** Every request also goes to the new Java version, but customers still get Python's answer. Java gets some prices wrong.
-3. **Java is fixed, and compared again.** This time every answer matches.
-4. **Java answers a few customers, then half, then all.** Python is still asked, to check each answer.
-5. **Python is switched off.**
-
-**Act 2: into the app**
-
-6. **The same steps again.** The Java pricing now runs inside the app. It is compared with the separate Java service, answers a few customers, then half, then all, and the service is switched off. One app is left.
-
-**Act 3: a cheaper way to do a job**
-
-7. **The system finds a shorter path.** A report on what an account is worth asks for a price for every holding, which can be 19 calls. The system works out a way to do it in 3. That is compared with the old way too, and used only once every total has matched.
-
-## The moment that matters
-
-This is step 2, from a real run:
-
-```text
-  Java 1.0 got 819 prices wrong. No customer saw them, because only Python's answers
-  were sent back.
-  Here's one, asked directly: 732.98 GBP is exactly 916.225 USD, half a penny.
-    Python 1.0 says 916.22   Java 1.0 says 916.23
-```
-
-The Java version had passed all of its own tests, because none of them tried an amount that lands on exactly half a penny. (The mistake was planted for the demo, but it is an easy one to make for real.) Comparing the two on live requests found it, and the case became a new test.
-
-![Java is asked too, and caught disagreeing, while customers get Python's answer](docs/images/stage-1-shadow.svg)
-
-In the picture, **shadow** means asked, compared and thrown away. The **gate** is the check that must pass before Java may answer anyone. The long names, starting `pkg:`, are how the system names each version.
-
-## Who decides
-
-You do. After the first comparison, which you start by hand, the system proposes each move and shows the evidence for it. The part that does this is called the **governor**. It can't approve its own proposals, and every decision is recorded with who made it and why.
-
-## Worth knowing
-
-| Command | What it does |
-|---|---|
-| `./pricing-demo tour` | The whole story |
-| `./pricing-demo decisions` | Every decision so far, with its evidence |
-| `./pricing-demo picture` | Draws how the system changed shape, from its own records |
-| `./pricing-demo quote 10.02` | Asks for one price, and says which version answered |
-| `./pricing-demo help` | Every command |
-
-Look at the decisions and the picture before you run `down`, which clears the records.
-
-## Where next
-
-- **Why it works this way:** [the article](docs/article.md)
-- **The story with no commands:** [one call, many homes](docs/story.md)
-- **Do each step yourself:** [the guide](docs/guide.md), about 45 minutes
-- **Every command, setting and record:** [the demo in detail](docs/details.md)
-- **The next demo:** [Reshaping the pipeline](../pipeline/docs/article.md), where the system redraws a whole nightly report
+- [The deep dive](docs/deep-dive.md): why each step works, and what each part is called
+- [The article](docs/article.md): the larger idea, with a picture of each step
+- [The guide](docs/guide.md): do each step yourself, in about 45 minutes
+- [The details](docs/details.md): every command, setting and record
+- [The next demo](../pipeline/README.md): the system redraws a whole nightly report

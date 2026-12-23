@@ -15,7 +15,7 @@ Most outputs were captured on 22 December 2026. A run with an earlier date in it
 | `Catalogue cache`, `STALE` | `Catalogue`, `OUT OF TOUCH` |
 | `routed as serve`, `not routed` | `in use as serve`, `not in the address table` |
 
-Everything runs from `demos/pricing/run/` with one command, `./demo`. From the top of the repository, `./pricing-demo` does the same. A step is a different address table plus a different set of running containers. The app's code is the same in every step. For the narrative, see [the story](story.md).
+Everything runs from `demos/pricing/run/` with one command, `./demo`. From the top of the repository, `./pricing-demo` does the same. A step is a different address table plus a different set of running containers. The app's code is the same in every step. For why each step works, see [the deep dive](deep-dive.md).
 
 Request IDs, timestamps and the exact counts change on every run, because the traffic is random.
 
@@ -38,7 +38,7 @@ Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 U
 
 | Command | What it does |
 |---|---|
-| `./demo tour [--no-pause]` | Stories 1 and 2 in about ten minutes, narrated in plain words, under a steady stream of checked quotes. You have taken charge of an app whose pricing is a Python service. Act 1: Java 1.0's bug is caught in shadow, then the governor proposes each move until Java serves alone and Python is retired. Act 2: the module comes inside the app the same way (redeploy as a local shadow, canary, serving, retire the service). Act 3 (story 2): the planner plans the account report in 3 calls instead of one per holding, and the governor shadows the recipe beside the published one (checked account reports join the quotes), then publishes it. You approve each proposal with Enter (`--no-pause` approves them all), and it ends with the decisions recorded. The full output goes to `.run/tour.log`. |
+| `./demo tour [--no-pause]` | The whole story in about ten minutes, in three acts: from Python to Java, into the app, and a shortcut the system finds. Checked quotes run throughout. You approve each proposal with Enter (`--no-pause` approves them all). It always starts afresh, clearing away any earlier run. The full output goes to `.run/tour.log`, and [the deep dive](deep-dive.md) explains each step. |
 | `./demo step <id> [--weight N]` | Bring up a step of the story: start the services it routes to and wait for their `/health` and for `/meta` to report the identity they were deployed with, print the address-table change, switch the app's routing **without a restart**, then stop services the new routing no longer uses. Only folding core in (steps 4a to 4) or out rebuilds the app. Every applied table starts a new evidence generation. |
 | `./demo apply <file>` | Push any address table to the running app. Routing only: it doesn't start or stop containers. A table the app can't honour is rejected and the current routing stays live. |
 | `./demo diff <from> <to>` | Show what the governor changes between two steps. |

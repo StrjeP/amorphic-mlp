@@ -1,0 +1,114 @@
+# Deep dive: why each step works
+
+[The demo's page](../README.md) tells the story in short, and `./pricing-demo tour` shows it happening. This page takes the same steps and explains each one: why it is there, what is checked, and what it is called in the code and the other documents. There is nothing to run.
+
+The starting point is an app, written in Java, that quotes prices and values customers' accounts. Its prices come from a service: a separate program, written in Python, that the app asks over the network. It was built that way so other apps could use it too. The goal is one Java app: less to run and look after, and no network call for each price.
+
+One rule holds throughout. No customer may get a wrong price on the way, and that has to be shown by evidence, not hoped for. So nothing is switched over all at once. Every move is small and checked, and can be undone.
+
+## How the app stays the same
+
+The app asks for what it wants, a quote or an account's value, and the system underneath works out the steps. Where its requests for a price are sent is written in a small file called the **address table**. Every step below is a different address table behind the same line of code. So which language does the pricing, and where it runs, can change while the app goes on running.
+
+## Who proposes, and who decides
+
+The part of the system that proposes each move is called the **governor**. It reads the evidence, which is what the comparisons found, and follows [written rules](../run/governor-rules.yaml). It can't approve its own proposals: you do, and each decision is recorded with who made it, why, and the evidence it rested on.
+
+These are the rules' limits. A single answer that differs stops everything until somebody understands why.
+
+| Before the new version may… | It needs |
+|---|---|
+| answer 1 customer in 10 | 1,000 matching answers in a row |
+| answer half | 100 more, given to customers and checked |
+| answer everyone | 1,000 in a row |
+| be left on its own, with the old one switched off | 1,000 in a row |
+| (for a new recipe) be used for every account | 100 matching totals, and no more calls than the old one |
+
+Each count starts again after every move.
+
+## Act 1: from Python to Java
+
+### Step 0: The starting point
+
+Prices come from the Python service. It works, and it is trusted. Everything else is measured against it.
+
+### Step 1: Shadow
+
+The team has a Java rewrite, version 1.0: the same version as Python's, because it is meant to behave the same. Nobody trusts it yet, so it serves no one. The app keeps returning Python's answer, but it also sends every request to Java in the background and compares the two results. This is called running in **shadow**.
+
+Within minutes the comparison finds a problem. On amounts that land exactly on a half penny, Java 1.0 always rounds up, and Python rounds to the even digit. In one recorded run, 340 of 1,200 calls disagreed, and the last one was an ordinary amount: 732.98 GBP is exactly 916.225 USD, so Python said 916.22 and Java said 916.23. Java had passed its own build, because none of the agreed test cases hit this. Before a new version may answer anyone, it has to pass the **gate**: enough matching answers in a row, and none that differ. Java 1.0 doesn't pass. Without the shadow, this bug would have reached customers.
+
+It would have reached the value of their accounts too. The demo's sample account holds 732.98 GBP, 1000.00 EUR and 250.00 USD. The customer is told 2216.22 USD, from Python's conversions. On Java's it would have been 2216.23.
+
+### Step 1b: Fix
+
+The amount that caught the bug becomes a test, with Python's answer as the right one. It joins the set of cases that every version must get right, so that set learns from real requests. Java 1.0 fails the new test, which confirms that it describes the bug. Java's rounding is then corrected, and in Java 1.1 the test passes. Java 1.0 is marked **withdrawn** in the **catalogue**, the list of every version and whether it may be used, so nobody picks it by mistake.
+
+Java 1.1 is then compared in shadow, as 1.0 was. Thousands of answers now match in a row and the gate passes. The new test runs whenever Java is built, so the bug can't quietly return. Java has shown that it gives the same answers, but it hasn't served a real customer yet.
+
+### Step 2: Canary
+
+Java starts answering customers, first one call in ten and then half. A version that answers only a small share is called a **canary**, after the birds that miners took underground to warn them of gas. On those calls Python is still asked for its answer, so every answer Java gives is still checked. Python still answers everybody else. This step tests whether Java holds up with real customers, as well as whether its answers are correct.
+
+### Step 3: Java answers everyone
+
+The roles flip. Java answers every customer, which makes it the **serving** version, and Python becomes the shadow. The comparison keeps running in the other direction, which confirms that nothing broke in the handover. Python is now the one being checked.
+
+### Step 3b: Python is switched off
+
+With enough matching answers behind it, Python is switched off. Only Java is left. The pricing has moved from one language to another without the app's code changing at all.
+
+## Act 2: into the app
+
+### Step 4a: The module comes inside, as a shadow
+
+Java answers every customer, but still over the network, from a second program. The Java pricing was written as a **module**, a piece of code that can run as a service or inside the app. So the app is rebuilt and restarted with the module inside it. This is the one move that needs a restart, because a running app can't take in code it wasn't built with. The Java service still answers every customer. The module inside the app answers every call too, in the background, and the two are compared, exactly as Java was compared with Python in step 1.
+
+It needn't stop the app at all. The rebuilt app could be treated as a new version and earn its place the same way, compared with the old one first and then answering a share, so that the old app goes on until the new one has proved itself. That isn't built yet.
+
+### Step 4b: The module answers a share
+
+The module inside the app starts serving, first 1 customer in 10 and then half, with the service still checking every answer it gives.
+
+### Step 4c: The module answers everyone
+
+The roles flip again. The module inside the app answers everyone, and the Java service checks it.
+
+### Step 4: The service is switched off
+
+With enough matching answers behind the module, the separate Java service is switched off. A question that once crossed the network to Python is now answered inside the app. There is one Java app, reached in small steps, and no customer got a wrong price on the way.
+
+## Act 3: the system finds a shortcut
+
+### The account report makes too many calls
+
+The account report follows a **recipe**, a list of steps, which was written by hand. The recipe loads what the account holds, converts each holding that isn't already in the report's currency with a call of its own, and adds them up. The sample account holds three things, one of them already in dollars, so that is four calls: one to load, two to convert, one to add up. The pension fund (`A-2002`) holds twenty, seventeen of them not in dollars, so valuing it takes nineteen. The cost grows with the account.
+
+When the module came inside the app, the team added a batch converter beside it: one call converts a whole list, each amount converted and rounded on its own exactly as a single conversion would be, so the totals can't change. No recipe uses it. It is in the catalogue too, and each entry there says what it needs and what it gives, which is called its **contract**.
+
+### The planner works out a better way
+
+Nobody rewrites the report. You ask the **planner** for an account's value. It works from the contracts in the catalogue and from what is running now, and finds a plan of three steps: load the holdings, convert them all in one batch, add them up. That is three calls, however many holdings an account has. Asked before act 2 it would have found no plan, because the batch converter only works inside the app.
+
+The plan becomes a new recipe in the workshop, a private catalogue where new work is tried. No customer can be given its answer yet.
+
+### It earns its place
+
+The governor proposes running it beside the recipe in use, and you approve. Every report is now valued twice: the customer gets the total they always got, and the planner's recipe runs in the background on the same request. The evidence counts whether the totals matched, and what each run cost in calls. In the recorded run, every one of the reports matched, and the planner's recipe made 3 calls a report where the old one made 11.5 on average across the two accounts. The governor would hold back a recipe whose totals differed, or one that made more calls, however well it matched. With enough matching totals behind it, the governor proposes putting it into use, you approve, and it values every account from then on. The decision record shows both approvals, with the evidence.
+
+The time each run took is recorded too, but it isn't the measure here. Every call is inside the app, so it takes almost no time, and the planner's recipe runs in the background just after the customer's, so its time isn't a fair comparison. The call count is exact, and it is what would cost time and money if a step ran as a service.
+
+## What ties it together
+
+- **The app's code stays fixed, and where its requests go changes.** Each step is a different address table behind the same line of code.
+- **Trust is earned in order.** Java's answers are only compared at first (shadow). Then it answers a share of customers (canary), then all of them (serving). Bringing it inside the app repeats the same order, and only then is the service switched off. Each step relies on evidence from the one before.
+- **The planted bug is the point.** When step 1 fails, the demo is working. The process catches a small, plausible difference that code review would likely miss, and the fix comes with a test so the lesson stays learned.
+- **The tooling follows the same rule.** The parts that watch over the system can move in the same way, between running inside the app and running as services. Only a person moves them.
+- **A person decides and the evidence informs.** Nothing advances automatically. The governor proposes each move by written rules, and you approve every one. Each approval is recorded with who made it, why, and the evidence, which keeps responsibility visible.
+- **After the move, the system improves itself.** A planner works out a recipe of its own from the contracts in the catalogue. The governor proposes comparing it and then putting it into use, each on your approval. It is worth using only if it gives the same results for less: in act 3, the same totals in 3 calls instead of one per holding.
+
+## Where next
+
+- [The article](article.md): the larger idea, with a picture of each step
+- [The guide](guide.md): do each step yourself
+- [The details](details.md): every command, setting and record

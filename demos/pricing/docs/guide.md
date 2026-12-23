@@ -14,9 +14,9 @@ There are five parts:
 4. **[Try it yourself](#part-4-try-it-yourself).** A few experiments.
 5. **[A cheaper way to value an account](#part-5-story-2-a-cheaper-way-to-value-an-account).** The system finds a shorter path, and it earns its place the same way.
 
-Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real, captured from a fresh clone on 2026-12-22. `...` marks lines left out. Request IDs, timings and exact counts change on every run, because the traffic is random.
+Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real, captured from a fresh clone on 2026-12-22 (the tour's, on 2026-12-23). `...` marks lines left out. Request IDs, timings and exact counts change on every run, because the traffic is random.
 
-For the same story with no commands, read [one call, many homes](story.md) first. For the full reference, see [the demo in detail](details.md).
+For why each step works, with no commands, read [the deep dive](deep-dive.md) first. For the full reference, see [the demo in detail](details.md).
 
 ## Before you start
 
@@ -73,81 +73,61 @@ Each is explained again where it matters. This is the place to look one up.
 
 ## The short version: a narrated tour
 
-If you want to see the whole story before doing it step by step, run the tour. A steady stream of customer quotes runs through all of it, and every answer is checked against the right price. In act 1, Java 1.0 is caught with a rounding bug before it answers anyone, and then the governor proposes each move until Java serves everyone and Python is switched off. In act 2 the Java pricing comes inside the app by the same steps, until the separate Java service is switched off too. In act 3 the system finds a cheaper way to value an account, and it is compared with the old way before it is used. You approve each proposal by pressing Enter.
+If you want to see the whole story before doing it step by step, run the tour. You approve each move by pressing Enter. It always starts afresh, so it clears away any earlier run.
 
 ```bash
 ./demo tour
 ```
 
-Here is part of a real run (with `--no-pause`, which approves every proposal). Act 1 starts with the bug being caught:
+Here is part of a real run, with `--no-pause`, which approves every proposal. It starts with the bug being caught:
 
 ```text
-  Customers were answered by: Python 1.0 served 100% (2402)
-  Checks: 2403 answers from Python 1.0 were compared with Java 1.0 service. 810 disagreed.
-
-  Java 1.0 got 810 prices wrong. No customer saw them, because only Python's answers
-  were sent back.
-  Here's one, asked directly: 732.98 GBP is exactly 916.225 USD, half a penny.
-    Python 1.0 says 916.22   Java 1.0 says 916.23
+Act 1: from Python to Java
+The team has written the pricing again in Java. You don't trust it yet, so it is only
+compared: both are asked for every price, and customers get Python's answer.
+  Sending 1200 quotes ... done
+  Answered by: Python 1.0 (100%)
+  Java got 795 prices wrong, and no customer saw them. Take 732.98 GBP:
+    Python says 916.22   Java says 916.23
+  Java rounds half a penny the wrong way. It had passed all its own tests.
+  Customers so far: 1621 quotes, 0 wrong
 ```
 
-From there the governor proposes each move, and nothing changes until you approve it:
+From there the system proposes each move. The part that does this is called the governor:
 
 ```text
-  The governor proposes: let Java 1.1 answer 1 customer in 10, with every answer still checked against Python
-  Why: The new version has given the same answer enough times in a row. Let it answer a
-  few customers.
-  Evidence: 2536 answers in a row matched, and none differed (1000 are needed)
-  (approved: --no-pause approves every proposal)
-  Approved, applied and recorded.
-  Sending 1500 more customer quotes ... done
-  Customers were answered by: Python 1.0 served 91% (2722), Java 1.1 service served 9% (282)
-  Checks: 282 answers from Java 1.1 service were compared with Python 1.0. All of them matched.
-  Quotes so far: 4984 answered, 0 wrong, 0 failed
+  The system proposes: let Java answer 1 customer in 10, and keep checking it against Python
+  Evidence: 2539 answers in a row matched, and none differed (1000 are needed)
+  Approved (by --no-pause).
+  Sending 1500 quotes ... done
+  Answered by: Python 1.0 (89%), Java 1.1 service (11%)
+  Compared: 320 answers, none differed
+  Customers so far: 4944 quotes, 0 wrong
 ```
 
-In act 2 the Java pricing inside the app, called the module, earns its place against the service the same way:
+In act 3 the system works out a shorter way, and that has to earn its place too:
 
 ```text
-  Customers were answered by: Java 1.1 service served 91% (2728), Java 1.1 inside the app served 9% (283)
-  Checks: 283 answers from Java 1.1 inside the app were compared with Java 1.1 service. All of them matched.
+  Load the holdings, convert them all at once, add them up. That is 3 calls, however
+  many holdings there are.
+  ...
+  The system proposes: compare the new way with the one in use, on every report
+  Approved (by --no-pause).
+  Valuing accounts, 75 times each ... done
+  Compared: 194 reports, none differed
+  Calls per report, on average: 11.5 the old way, 3.0 the new way
+  Customers so far: 17702 quotes and 103 account reports, 0 wrong
 ```
 
-In act 3 the system's own recipe is checked against the one in use on every report, then takes its place:
-
-```text
-  The governor proposes: run the planner's recipe beside the one in use, on every report, and only compare it
-  Why: The planner has made a new recipe. Run it beside the one in use and compare the
-  results. Nobody is given its answer yet.
-  (approved: --no-pause approves every proposal)
-  Approved, applied and recorded.
-  Valuing accounts 75 more times ... done
-  Checks: 202 reports were also valued by the planner's recipe. Every total matched.
-  Calls per report, on average: the recipe in use 11.5, the planner's 3.0.
-```
-
-It ends with a summary and the decisions on record:
+It ends with a summary:
 
 ```text
 What just happened
-  You          Who answered customers               What the evidence said
-  start        Python serves everyone               the starting point
-  by hand      Python serves; Java 1.0 checked      810 wrong answers caught
-  approved     Python serves; Java 1.1 checked      every answer matched
-  approved     Java service 10%, Python 90%         every Java answer matched
-  approved     Java service 50%, Python 50%         every Java answer matched
-  approved     Java service serves everyone         Python still agrees
-  approved     Java service alone                   Python switched off
-  approved     Java service; module checked         every answer matched
-  approved     module 10%, service 90%              every module answer matched
-  approved     module 50%, service 50%              every module answer matched
-  approved     module serves everyone               the service still agrees
-  approved     module inside the app, alone         no pricing service left
-  planned      account report: 19 calls             the planner found a 3-call plan
-  approved     recipe in use; planner's beside      same totals, fewer calls
-  approved     planner's recipe serves              3 calls a report, not 19
-
-  Customers: 17709 quotes and 145 account reports answered along the way, 0 wrong.
+  The pricing moved:   Python service -> Java service -> inside the app
+  Customers got:       17877 quotes and 138 account reports, 0 wrong
+  Caught in time:      795 wrong prices from Java 1.0
+  Found by the system: 3 calls to value the pension fund, not 19
+  Approved by you:     12 moves, each on record with its evidence
 ```
 
 To see how the system changed shape, draw it from what the tour recorded:
@@ -1238,7 +1218,7 @@ This stops every container and forgets the active step. The built images stay, s
 
 ## Where next
 
-- [The story](story.md): how the steps connect, in plain words.
+- [The deep dive](deep-dive.md): why each step works, in plain words.
 - [The plan](../../../docs/history/amorphic-mlp-plan.md): how it was built, and why.
 - [The demo in detail](details.md): every command and setting, with more captured runs.
 - [Moving the work](article.md) and [The Governor](../../../docs/articles/the-governor.md): the wider argument.

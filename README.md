@@ -59,7 +59,7 @@ The best place to begin is the foundation demo. It needs Docker, curl and jq, an
 
 **The system proposes shapes based upon observation**: Then a planner finds a cheaper way to value an account from the contracts in the catalogue, and its recipe is proved in shadow before it is published. 
 
-To read the same story with no commands, see [demos/pricing/docs/story.md](demos/pricing/docs/story.md). To run it one command at a time, follow [the guide](demos/pricing/docs/guide.md).
+To see why each step works, read [the deep dive](demos/pricing/docs/deep-dive.md). To run it one command at a time, follow [the guide](demos/pricing/docs/guide.md).
 
 ## The demos
 
