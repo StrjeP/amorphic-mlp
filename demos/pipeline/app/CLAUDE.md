@@ -130,7 +130,7 @@ Six stories, each adding an idea or two to the one before: "One check too many" 
 
 ## Act 3: one late file
 
-- Pipeline demo, act 3, "One late file" (`docs/history/pipeline-network-plan.md`, slices 0 to 4 built, so finished; `./demo tour network`, `scripts/tour-network.sh`, tells five panels from a fresh run, and `demos/pipeline/docs/guide-one-late-file.md` walks it by hand with captured output: keep both in step with the commands and output): pipelines that rest on each other, with "in danger" passed from one to the next.
+- Pipeline demo, act 3, "One late file" (`docs/history/pipeline-network-plan.md`, slices 0 to 4 built, so finished; `./demo tour network`, `scripts/tour-network.sh`, tells it in four short steps from a fresh run, without the full table or the day-by-day chart, and `demos/pipeline/docs/guide-one-late-file.md` walks it by hand with captured output: keep both in step with the commands and output): pipelines that rest on each other, with "in danger" passed from one to the next.
 - `./demo shops` (`Shops.start`, `POST /shops`, needs the books started) publishes `demos/pipeline/run/shops.yaml` (`shops-files@1.0`, served by a `file-from-<shop>@1.0` asked of each shop) and adds `hold` to the serving report's expectation; until it is run nothing is owed, so acts 1 and 2 print what they did.
 - Then `NightlyRuns.waitingFor` opens each night's files as it is run (`Shops.expect`), and Intake (`LandOrders`) finds `every-shop`, holding the night while one is missing.
 - `./demo night <night> --without <shop>` forces it (`DatasetStore.withhold`; late files are landed beside the rest with `land`).

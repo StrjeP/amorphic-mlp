@@ -1,6 +1,6 @@
 # The stories in full
 
-[The demo's page](../README.md) tells each story in a few lines. Here are the second to the fifth in full: what each one shows, the set-up, and what happens. The first is short enough to be on the page already, and the sixth has [an article](article-one-late-file.md).
+[The demo's page](../README.md) tells each story in a few lines. Here are the second to the sixth in full: what each one shows, the set-up, and what happens. The first is short enough to be on the page already.
 
 For why each step works, read [the deep dive](deep-dive.md).
 
@@ -129,3 +129,37 @@ So your totals go out, and tax figures come back. You couldn't have worked them 
 ```
 
 It takes about two minutes, and needs uv too. Nothing needs your approval, because the check was set beforehand.
+
+## 6. One late file
+
+*Several jobs now wait on each other, and one shop's file doesn't arrive.*
+
+### What it shows
+
+- **The same lateness means different things.** One job is in danger, and another has weeks to spare.
+- **Each job says only what it waits for, and how long it needs.** Nobody has to draw the whole chain.
+- **An answer can be enough.** Hearing when the file will come can end the danger before the file is here.
+
+### The set-up
+
+The nightly report needs a file from every shop. Two monthly jobs need the nights that the report covers:
+
+| Job | Due | Time it needs |
+|---|---|---|
+| The month's popular books, for a site that ranks them | 3 March | six hours |
+| The month's totals, for the accountant to work out the tax | 31 March | a week |
+
+When a file is late, many systems raise the alarm about everything, or say nothing until each job fails in turn. You want each job to hear early, and to work out what it means for itself.
+
+### What happens
+
+1. **On Monday 1 March, one file is missing.** It's from Leeds, for the last night of February. The system asks Leeds for it, and holds that night's report. A late report is better than one with a shop left out.
+2. **Each job works out what that means.** With no word from Leeds, the file might not come before Thursday. That's too late for the popular books, so they are in danger. The tax can wait until 24 March.
+3. **On Tuesday, Leeds answers.** The file will come on Wednesday morning. That's soon enough, so the danger is over, a day before the file is here.
+4. **On Wednesday, the file comes.** The held report is made, and the popular books go out on time, with no night missing.
+
+```bash
+./pipeline-demo tour network
+```
+
+It takes under two minutes, and nothing needs your approval.

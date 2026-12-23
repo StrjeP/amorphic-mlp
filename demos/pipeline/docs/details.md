@@ -29,7 +29,7 @@ time) and `./demo tour accountant` (figures sent out, and checked on return). Ea
 an accountant. Its [step-by-step guide](guide-work-you-dont-run.md) starts from a fresh run, with no need of act 1,
 and [an article](article-work-you-dont-run.md) says what it shows.
 
-**Act 3, "One late file"**, is `./demo tour network` (about four minutes). One shop's file is late, and each pipeline
+**Act 3, "One late file"**, is `./demo tour network` (under two minutes). One shop's file is late, and each pipeline
 that rests on it works out what that means for itself. Its [step-by-step guide](guide-one-late-file.md) starts from a
 fresh run, and [an article](article-one-late-file.md) says what it shows.
 

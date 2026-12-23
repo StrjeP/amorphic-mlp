@@ -14,7 +14,7 @@ What you will see:
 - **An answer can be enough.** When the shop said when the file would come, and that was soon enough, the danger was over a day before the file arrived.
 - **The system shows the risk, and does not decide what to do about it.** The nightly report waits for a missing file because its own expectation says so. The others only say that they are at risk.
 
-To see it, run `./pipeline-demo tour network` from the top of the repository. It takes about four minutes, and needs Java 21, curl, jq and python3. The [step-by-step guide](guide-one-late-file.md) goes through the same story by hand. The shops are made up, the days are simulated, and the late file was planted.
+To see it, run `./pipeline-demo tour network` from the top of the repository. It takes under two minutes, and needs Java 21, curl, jq and python3. The [step-by-step guide](guide-one-late-file.md) goes through the same story by hand. The shops are made up, the days are simulated, and the late file was planted.
 
 ## A file that nobody missed
 

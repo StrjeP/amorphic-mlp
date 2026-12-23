@@ -19,8 +19,8 @@ Here one shop's file for the last night of February is late, and you see what th
 5. draw the whole thing, morning by morning;
 6. try a shop whose answer is too late.
 
-Allow about 20 minutes, or four for the [narrated tour](#the-short-version-a-narrated-tour). You don't need to have done
-the first two stories. Every output below is real, captured from a fresh clone on 2026-12-22, and `...` marks lines left out. The
+Allow about 20 minutes, or two for the [narrated tour](#the-short-version-a-narrated-tour). You don't need to have done
+the first two stories. Every output below is real, captured from a fresh clone on 2026-12-22 (the tour's, on 2026-12-23), and `...` marks lines left out. The
 sample data is the same on every machine, so your figures will match.
 
 **Days are simulated.** Each night's work runs at 02:00, and the post is opened at 06:00. The shops and everyone else outside
@@ -56,17 +56,16 @@ Every command here runs from that directory. The first one builds the app, which
 ./demo tour network
 ```
 
-The tour tells the same story in plain words, and stops between its parts (`--no-pause` runs straight through). There is
+The tour tells steps 2 to 4 in plain words, and stops between its parts (`--no-pause` runs straight through). There is
 nothing to approve: you only watch. It ends:
 
 ```text
 What just happened
-      What happened                                What it meant
-  1   five jobs, each waiting on another           each says only what it waits for
-  2   Leeds' file for Sunday, late                 popular books in danger; the VAT has time
-  3   Leeds says Wednesday                         out of danger, on Leeds' word
-  4   the file comes, and the work goes on         popular books sent in time, no night missing
-  5   the whole story, morning by morning          drawn from what was recorded
+  One file was late:       Leeds', by two days
+  The nightly report:      waited for it, and is recorded as late
+  The popular books:       in danger on Monday, safe on Tuesday, out on time
+  The tax:                 never in danger, with weeks to spare
+  Every job heard:         on the first morning
 ```
 
 Run `./demo down` before following the rest, so you start fresh.

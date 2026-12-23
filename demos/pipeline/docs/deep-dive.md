@@ -1,8 +1,8 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells six stories in short, and each has a tour that shows it happening. This page is about the first five. It explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells six stories in short, and each has a tour that shows it happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
-The sixth, "One late file", has [an article of its own](article-one-late-file.md).
+The larger ideas are in the articles, linked at the end.
 
 ## Finding a step that adds nothing
 
@@ -115,8 +115,28 @@ Here the two questions from the last section point the other way. The work had *
 
 The second way of being wrong stays open, and the record says so. Two names stand behind the figures: yours for the sales and purchases, and the accountant's for the tax. The demo never works out the tax itself, and a person sends each shop's return.
 
+## Waiting on each other
+
+By the last story, your own jobs depend on each other in the same way that you depend on people outside. Each one says two things: what it **rests on**, which means what it waits for, and how long it needs once that is here. From those, the system works back the latest that will do:
+
+| Job | Due | Time it needs | So it needs everything by |
+|---|---|---|---|
+| Popular books | Wednesday 3 March, 18:00 | 6 hours | Wednesday 3 March, 12:00 |
+| The tax | Wednesday 31 March, 18:00 | 7 days | Wednesday 24 March, 18:00 |
+
+The whole chain is never stored. It is worked out whenever somebody asks, so no job needs to know about any but those it rests on.
+
+When a file is late, what passes from job to job is the delay: what is late, and until when. If Leeds has said nothing, "until when" is the day the system would give up on the file, which is Thursday. That is the worst that could happen, so a job that can wait that long is safe whatever comes. Once Leeds answers, its word is used, until the time it gave has passed.
+
+![On Monday the lateness reaches the popular books and stops short of the tax](images/one-late-file/monday.svg)
+
+In the picture, a solid red arrow carries the lateness on. A dashed one, ended by a bar, stops it, because the next job has time to wait.
+
+The nightly report waits because its own expectation says that every shop must be in it. The two monthly jobs only say that they are in danger, or that they aren't. What to do about it is left to you.
+
 ## Where next
 
-- [The article](article.md): the same moves with a picture of each, and what they add to the pricing demo
+- **The larger ideas:** the articles on [reshaping the pipeline](article.md), [work you don't run](article-work-you-dont-run.md) and [one late file](article-one-late-file.md)
 - [The guide](guide.md): do each step yourself, with both nights the tour leaves out
 - [The guide to work you don't run](guide-work-you-dont-run.md): the order and the accountant, step by step, with everybody else the shops depend on
+- [The guide to one late file](guide-one-late-file.md): the full table of what waits on what, and a shop that answers too late

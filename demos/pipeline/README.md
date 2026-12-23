@@ -76,12 +76,12 @@ One shop's file doesn't arrive. The nightly report has to wait. A monthly list m
 ./pipeline-demo tour network
 ```
 
-This one takes about four minutes. Stories 2 to 5 take about two minutes each.
+Stories 2 to 6 take about two minutes each.
 
 ## Go further
 
 - [The stories in full](docs/stories.md): what each one shows, the set-up, and what happens
-- [The deep dive](docs/deep-dive.md): why each step of the first five stories works, and what each part is called
+- [The deep dive](docs/deep-dive.md): why each step works, and what each part is called
 - **The larger ideas:** the articles on [reshaping the pipeline](docs/article.md) (stories 2 and 3), [work you don't run](docs/article-work-you-dont-run.md) (stories 4 and 5) and [one late file](docs/article-one-late-file.md)
 - **Do each step yourself:** the guides to [reshaping the pipeline](docs/guide.md), [work you don't run](docs/guide-work-you-dont-run.md) and [one late file](docs/guide-one-late-file.md)
 - [The details](docs/details.md): every command, setting and record

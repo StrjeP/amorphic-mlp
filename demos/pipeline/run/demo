@@ -1060,8 +1060,8 @@ Usage: ${DEMO_NAME:-./demo} <command>
                 minutes; needs uv): you hear of it in time, and choose what to do
   tour accountant [--no-pause]  figures sent out to an accountant, and checked when they come back (about two
                 minutes; needs uv)
-  tour network [--no-pause]  act 3 in five panels, about four minutes: one shop's file is late, and each
-                pipeline that rests on it works out what that means for itself
+  tour network [--no-pause]  one shop's file is late, and each job that waits on it works out what that means for itself
+                (under two minutes)
   up [simple]   build the app and start it ($APP_URL; APP_PORT moves it); simple starts it on the simple
                 pipeline, whose nights are 2026-11-02 to 10
   run [night]   run the daily sales report for a night (default $DEFAULT_NIGHT), starting the app if
