@@ -12,6 +12,20 @@ public interface Inventory {
     /** Observes the system now: every answer is from a look made for it, never from an earlier one. */
     Result observe(Duration timeout);
 
+    /**
+     * Takes note that a version is about to be started, or stopped on purpose. An inventory that can't be told says so,
+     * and goes on working from what it sees.
+     */
+    default Told tell(Notice notice, Duration timeout) {
+        return new NotNoted("this inventory can't be told anything");
+    }
+
+    sealed interface Told permits Noted, NotNoted {}
+
+    record Noted() implements Told {}
+
+    record NotNoted(String reason) implements Told {}
+
     sealed interface Result permits Observed, Unavailable {}
 
     /** A complete observation. */

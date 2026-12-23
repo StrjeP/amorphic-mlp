@@ -80,6 +80,10 @@ services:
       AMORPHIC_APP_URL: http://app:8080
       # Its address as declared in instances.yaml. It reports it on GET /meta.
       AMORPHIC_INSTANCE: pkg:instance/inventory-v0.1
+      # The same record as the app's inventory, so it goes on from there. Only the one in use writes to it.
+      AMORPHIC_INVENTORY_RECORD: /records/bindings.jsonl
+    volumes:
+      - ./.run/records:/records
 
   governor:
     image: amorphic/governor-service:0.1

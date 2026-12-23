@@ -5,6 +5,7 @@ import dev.amorphic.inventory.HttpMetaProbe;
 import dev.amorphic.inventory.HttpSources;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.ObservedInventory;
+import dev.amorphic.inventory.Sources;
 import dev.amorphic.inventory.Tooling;
 import java.nio.file.Path;
 import java.security.Security;
@@ -18,7 +19,8 @@ import org.springframework.context.annotation.Bean;
  * The inventory as its own service, for a {@code remote} binding of the address table's
  * {@code inventory} entry. It observes exactly what the in-process inventory does, reading the demo
  * app's live table, evidence and catalogue (the copy the app is using) over HTTP, and looks by
- * itself every few seconds. It keeps what it saw in a record of its own.
+ * itself every few seconds. It goes on from the
+ * record the app's inventory kept, and only looks by itself while the table routes the inventory to a service.
  */
 @SpringBootApplication
 public class InventoryServiceApplication {
@@ -34,10 +36,21 @@ public class InventoryServiceApplication {
     Inventory inventory(@Value("${amorphic.app.url}") String appUrl,
             @Value("${amorphic.inventory.min-evidence}") int minEvidence,
             @Value("${amorphic.inventory.record}") String record) {
-        ObservedInventory inventory = new ObservedInventory(HttpSources.routing(appUrl), HttpSources.evidence(appUrl), new HttpHealthProbe(),
+        Sources.Routing routing = HttpSources.routing(appUrl);
+        ObservedInventory inventory = new ObservedInventory(routing, HttpSources.evidence(appUrl), new HttpHealthProbe(),
                 new HttpMetaProbe(), HttpSources.catalogue(appUrl), minEvidence, Clock.systemUTC(),
                 Tooling.defaultPlacements(), Path.of(record));
-        inventory.watch(ObservedInventory.EVERY, () -> true);
+        inventory.watch(ObservedInventory.EVERY, () -> inUse(routing));
         return inventory;
+    }
+
+    /** Whether the table sends the inventory's calls to a service: until it does, the app's own is writing the record. */
+    private static boolean inUse(Sources.Routing routing) {
+        try {
+            return routing.current().roles().stream()
+                    .anyMatch(r -> r.capability().equals(Tooling.INVENTORY) && "remote".equals(r.bindingType()));
+        } catch (Exception e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
     }
 }

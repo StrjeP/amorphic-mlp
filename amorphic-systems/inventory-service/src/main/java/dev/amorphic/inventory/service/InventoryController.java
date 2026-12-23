@@ -2,6 +2,7 @@ package dev.amorphic.inventory.service;
 
 import dev.amorphic.envelope.InstanceRef;
 import dev.amorphic.inventory.Inventory;
+import dev.amorphic.inventory.InventoryHttp;
 import dev.amorphic.inventory.Tooling;
 import java.time.Duration;
 import java.util.Map;
@@ -9,10 +10,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** GET /inventory, GET /health and GET /meta, in the same shapes as the demo app's. */
+/** GET /inventory, POST /inventory/notices, GET /health and GET /meta, in the same shapes as the demo app's. */
 @RestController
 class InventoryController {
 
@@ -34,6 +37,13 @@ class InventoryController {
             case Inventory.Observed o -> ResponseEntity.ok(o.snapshot());
             case Inventory.Unavailable u -> ResponseEntity.status(503).body(Map.of("error", u.reason()));
         };
+    }
+
+    /** What is about to be started or stopped on purpose, so that it isn't taken for a fault. */
+    @PostMapping(InventoryHttp.NOTICES)
+    ResponseEntity<?> tell(@RequestBody String notice) {
+        InventoryHttp.Reply r = InventoryHttp.tell(inventory, notice, TIMEOUT);
+        return ResponseEntity.status(r.status()).body(r.body());
     }
 
     @GetMapping("/health")

@@ -67,7 +67,8 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
      * @param knownPlacements where tooling is running when the address table doesn't route it, by address
      *                        (for example the inventory itself, in-process by default). Shown against its
      *                        catalogue entry only while it isn't routed.
-     * @param record          the file what was seen is kept in. This must be its only writer
+     * @param record          the file what was seen is kept in. Another inventory may take it over, as long as only one
+     *                        is in use at a time
      */
     public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
             Sources.Meta meta, Sources.Catalogues catalogue, int minEvidence, Clock clock,
@@ -118,6 +119,21 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
             watch.shutdownNow();
         }
         probes.shutdownNow();
+    }
+
+    @Override
+    public Told tell(Notice notice, Duration timeout) {
+        try {
+            known = catalogue.current().catalogue();
+            Instant now = clock.instant();
+            switch (notice.planned()) {
+                case STARTING -> bindings.started(place(notice.where()), notice.version(), notice.by(), now);
+                case STOPPING -> bindings.stopping(place(notice.where()), notice.version(), notice.why(), notice.by(), now);
+            }
+            return new Noted();
+        } catch (Exception e) {
+            return new NotNoted(message(e));
+        }
     }
 
     @Override
@@ -250,8 +266,11 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
                     // A caller in a hurry shows nothing about the place: only one given its time has gone silent.
                     bindings.silent(place, h.healthy() ? who.detail() : h.detail(), LOOK, asked);
                 }
-            } catch (IllegalArgumentException | UncheckedIOException e) {
-                problems.add("what was seen at " + place + " can't be recorded: " + message(e));
+            } catch (IllegalArgumentException | IllegalStateException | UncheckedIOException e) {
+                String problem = "what was seen can't be recorded: " + message(e);
+                if (!problems.contains(problem)) {
+                    problems.add(problem);
+                }
             }
         }
         List<InventorySnapshot.Standing> standings = bindings.all(clock.instant()).stream().map(b -> {

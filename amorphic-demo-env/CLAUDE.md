@@ -37,6 +37,7 @@
 - Tooling bindings: the address table's `catalogue`/`inventory`/`governor` entries (`serve` only, `local` or `remote`; no entry means local) route the catalogue (`TableCatalogue`), the app's `/inventory` and `/governor/...` per call (`RoutedInventory`, `RoutedGovernor`; `AddressTable.checkTooling`).
 - Remote means `:catalogue-service`, `:inventory-service` (reads the app over `HttpSources`) or `:governor-service` (reads the app's `/inventory` and `/catalogue`, applies via `HttpTableSink`); each answers `/meta` as declared in `instances.yaml`.
 - Step files hold only pricing-calc; `./demo` keeps tooling entries in `.run/tooling.yaml` and appends them to every table.
+- `./demo` tells the inventory before it starts or stops a service (`tell_inventory`, `stop_service`). Any new command that does either must too, or the version shows as lost.
 - Only a human moves tooling (`./demo tooling local|remote [catalogue|inventory|governor]`; no name moves all three).
 
 ## Pictures of the shape

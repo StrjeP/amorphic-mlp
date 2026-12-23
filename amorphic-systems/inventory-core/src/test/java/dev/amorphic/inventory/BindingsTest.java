@@ -252,4 +252,16 @@ class BindingsTest {
         assertThatThrownBy(() -> kitchen.started(WALL, Address.parse("pkg:kitchen/bake"), "Sam", at(1)))
                 .hasMessageContaining("exactly one version");
     }
+
+    @Test
+    void anotherInventoryGoesOnFromTheSameRecordAndBackAgain() {
+        Bindings moved = new Bindings(file, (where, version) -> OVEN);
+        kitchen.answered(CORNER, NEW, "oven-3", "look", at(10));
+        assertThat(moved.binding(NEW, CORNER, at(11))).isPresent();
+
+        moved.stopping(CORNER, NEW, "we need the corner", "Sam", at(20));
+        assertThat(state(NEW, CORNER, 21)).isEqualTo(ENDED);
+        assertThat(kitchen.answered(CORNER, NEXT, "oven-4", "look", at(30))).isTrue();
+        assertThat(moved.binding(NEXT, CORNER, at(31)).orElseThrow().state()).isEqualTo(CONFIRMED);
+    }
 }

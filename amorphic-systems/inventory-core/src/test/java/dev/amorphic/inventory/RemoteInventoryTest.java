@@ -2,6 +2,7 @@ package dev.amorphic.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.amorphic.addressing.Address;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -49,5 +50,30 @@ class RemoteInventoryTest {
         }
         assertThat(new RemoteInventory(url).observe(T)).isInstanceOfSatisfying(Inventory.Unavailable.class,
                 u -> assertThat(u.reason()).startsWith("inventory at " + url + ": unreachable"));
+    }
+
+    static final Notice STOPPING = new Notice(Notice.Planned.STOPPING, Address.parse("pkg:kitchen/bake@1.0"),
+            "http://oven", "Sam", "it is being cleaned");
+
+    @Test
+    void aNoticeArrivesAsItWasSent() throws Exception {
+        assertThat(InventoryHttp.read(InventoryHttp.write(STOPPING))).isEqualTo(STOPPING);
+        try (Stub s = new Stub("/inventory/notices", p -> new Stub.Reply(200, "{\"noted\":true}"))) {
+            assertThat(new RemoteInventory(s.url).tell(STOPPING, T)).isEqualTo(new Inventory.Noted());
+        }
+        try (Stub s = new Stub("/inventory/notices", p -> new Stub.Reply(503, "{\"error\":\"cannot write\"}"))) {
+            assertThat(new RemoteInventory(s.url).tell(STOPPING, T))
+                    .isEqualTo(new Inventory.NotNoted("inventory at " + s.url + ": cannot write"));
+        }
+    }
+
+    @Test
+    void whatIsNoNoticeIsRefusedAndAnInventoryThatCantBeToldSaysSo() {
+        Inventory deaf = timeout -> new Inventory.Unavailable("closed");
+
+        assertThat(InventoryHttp.tell(deaf, "{\"planned\":\"dancing\"}", T).status()).isEqualTo(400);
+        assertThat(InventoryHttp.tell(deaf, "{\"planned\":\"stopping\",\"version\":\"pkg:kitchen/bake@1.*\",\"where\":\"http://oven\"}", T)
+                .body().toString()).contains("exactly one version");
+        assertThat(InventoryHttp.tell(deaf, InventoryHttp.write(STOPPING), T).status()).isEqualTo(503);
     }
 }

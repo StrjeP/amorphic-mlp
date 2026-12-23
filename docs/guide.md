@@ -850,9 +850,17 @@ Inventory: READY  (address table 5, from tooling: catalogue remote, inventory re
 Where calls go, and whether each part answers its health check:
   serve    Python 1.0 as a service: answers (10 ms), as py-pricing-v1.0
   shadow   Java 1.1 as a service: answers (9 ms), as java-pricing-v1.1
-  serve    catalogue 0.1 as a service: answers (17 ms), as catalogue-v0.1
-  serve    inventory 0.1 as a service: answers (7 ms), as inventory-v0.1
-  serve    governor 0.1 as a service: answers (16 ms), as governor-v0.1
+  serve    catalogue 0.1 as a service: answers (13 ms), as catalogue-v0.1
+  serve    inventory 0.1 as a service: answers (13 ms), as inventory-v0.1
+  serve    governor 0.1 as a service: answers (9 ms), as governor-v0.1
+
+Where each version stands (a service counts as running only while it answers and says which version it is):
+  Python 1.0 at http://py-pricing:8000: confirmed since 2026-12-23 10:43:24
+  Java 1.0 at http://java-pricing:8080: ended since 2026-12-23 10:43:45, Java 1.1 answers there now
+  Java 1.1 at http://java-pricing:8080: confirmed since 2026-12-23 10:43:45
+  catalogue 0.1 at http://catalogue:8080: confirmed since 2026-12-23 10:44:24
+  inventory 0.1 at http://inventory:8080: confirmed since 2026-12-23 10:44:24
+  governor 0.1 at http://governor:8080: confirmed since 2026-12-23 10:44:24
 
 Evidence since address table 5 went live (100 calls are needed): 1200 answered
   Python 1.0 compared with Java 1.1 as a service: 1200 answers, 0 differed
@@ -861,6 +869,8 @@ Evidence since address table 5 went live (100 calls are needed): 1200 answered
 Catalogue: change 38, remote at http://catalogue:8080, up to date
   also read, as it points there: the workshop, at change 2
 ```
+
+The second part follows each version that runs as a service. Java 1.0 was replaced at step 1b, so it has *ended*, and it stays on record. The rest are *confirmed*: each one answers, and says it is that version.
 
 The `Catalogue` line says which state of the catalogue the app is working from (the number of its last change), where the catalogue is, and that the app is up to date with it. If the catalogue service stopped, the app would carry on with the answers it holds, and the line would say OUT OF TOUCH.
 
@@ -927,8 +937,19 @@ docker compose stop java-pricing
 Inventory: NOT READY  (address table 7, from tooling: catalogue local, inventory local, governor local)
 
 Where calls go, and whether each part answers its health check:
-  serve    Python 1.0 as a service: answers (4 ms), as py-pricing-v1.0
+  serve    Python 1.0 as a service: answers (2 ms), as py-pricing-v1.0
   canary   Java 1.1 as a service, for 10% of calls: NO ANSWER: cannot connect (nothing answered the connection)
+  serve    catalogue 0.1 inside the app: nothing to ask, it runs with the app
+  serve    inventory 0.1 inside the app: nothing to ask, it runs with the app
+  serve    governor 0.1 inside the app: nothing to ask, it runs with the app
+
+Where each version stands (a service counts as running only while it answers and says which version it is):
+  Python 1.0 at http://py-pricing:8000: confirmed since 2026-12-23 10:43:24
+  Java 1.0 at http://java-pricing:8080: ended since 2026-12-23 10:43:45, Java 1.1 answers there now
+  Java 1.1 at http://java-pricing:8080: lost since 2026-12-23 10:45:06, unreachable: connection refused or host not found
+  catalogue 0.1 at http://catalogue:8080: ended since 2026-12-23 10:44:42, stopped on purpose: nothing is sent there any more
+  inventory 0.1 at http://inventory:8080: ended since 2026-12-23 10:44:43, stopped on purpose: nothing is sent there any more
+  governor 0.1 at http://governor:8080: ended since 2026-12-23 10:44:44, stopped on purpose: nothing is sent there any more
 ...
 Not ready because:
   - Java 1.1 (canary, http://java-pricing:8080) isn't answering its health check: cannot connect (nothing answered the connection)
@@ -940,10 +961,12 @@ Not ready because:
 
 ```text
 Waiting: the governor won't propose yet
-  - Java 1.1 (canary, http://java-pricing:8080) isn't answering its health check: cannot connect (nothing answered the connection)
+  - Java 1.1 (canary, http://java-pricing:8080) isn't answering its health check: unreachable: connection refused or host not found
 ```
 
-The governor won't move anything while the system isn't ready. `docker compose start java-pricing` brings it back.
+The inventory calls Java 1.1 *lost*, because nobody said it would stop. The catalogue, inventory and governor services have *ended*, because `./demo` told the inventory before it stopped them.
+
+The governor won't move anything while the system isn't ready. `docker compose start java-pricing` brings Java back, and it is confirmed again within a few seconds.
 
 **Approve a proposal after the system has moved on.** Get a proposal, apply a table by hand, and then approve the old proposal:
 

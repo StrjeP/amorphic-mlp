@@ -137,4 +137,24 @@ class ToolingRoutingTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", containsString("governor needs a binding of type local or remote")));
     }
+
+    @Test
+    void whatIsPlannedIsToldToWhicheverInventoryIsInUse() throws Exception {
+        String notice = "{\"planned\":\"starting\",\"version\":\"pkg:amorphic/pricing-calc@1.0?lang=java\","
+                + "\"where\":\"http://java-pricing:8080\",\"by\":\"Sam\"}";
+        apply(table("{ type: local }", "{ type: local }"));
+        mvc.perform(post("/inventory/notices").contentType(MediaType.APPLICATION_JSON).content(notice))
+                .andExpect(status().isOk());
+        mvc.perform(get("/inventory"))
+                .andExpect(jsonPath("$.standings[?(@.where == 'http://java-pricing:8080')].state", hasItem("EXPECTED")));
+
+        // The stub answers under /inventory, and what it says isn't a refusal.
+        apply(table("{ type: remote, url: " + stubUrl + " }", "{ type: local }"));
+        mvc.perform(post("/inventory/notices").contentType(MediaType.APPLICATION_JSON).content(notice))
+                .andExpect(status().isOk());
+        stub.stop(0);
+        mvc.perform(post("/inventory/notices").contentType(MediaType.APPLICATION_JSON).content(notice))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error", containsString("inventory at " + stubUrl)));
+    }
 }
