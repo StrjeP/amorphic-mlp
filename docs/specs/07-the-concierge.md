@@ -1,6 +1,6 @@
 # Spec 07: The Concierge
 
-**Status:** pass 1, settled 23 December 2026. Drafted by Claude from the user's request and the notes below, then settled with the user; the decisions are listed at the end. **The inventory's part (section 5) is built. So is the Concierge (sections 3, 4, 6 and 8), but no demo uses it yet.**
+**Status:** pass 1, settled 23 December 2026. Drafted by Claude from the user's request and the notes below, then settled with the user; the decisions are listed at the end. **The inventory's part (section 5) is built. So is the Concierge (sections 3, 4, 6 and 8), and the pricing demo uses it.**
 
 **Sources:** the Directory, Composer and Concierge notes. Builds on [spec 01](01-consistent-addressing.md) (addresses, best match), [spec 02](02-envelope-and-uniform-access.md) (how a version is called), [spec 03](03-topology.md) (who answered) and [spec 05](05-catalogue.md) (the catalogue). The example is a kitchen, as in the framework's tests.
 
@@ -177,13 +177,13 @@ Each answer is recorded: who asked, for what, and where they were sent. Before a
 | How long to wait, and what to do then | Built: the catalogue's templates, and `try-again` with its limit, which the pricing demo's script carries out during a deployment. **Missing:** anything that does so for a running service that is lost |
 | Old versions that still run | Built: the inventory looks wherever the catalogue says a version can be reached |
 | Choosing by more than the highest version | Built: the Concierge chooses the one serving now, and otherwise the highest |
-| An app that honours the constraints | **Missing:** the pricing app routes by name alone |
+| An app that honours the constraints | Built for a caller that asks (`./pricing-demo ask`). `/quote` and the steps of a recipe still go where the address table says |
 
 The changes to the inventory also affect the planner, which no longer plans with a version that isn't there, and can plan with an old one that is.
 
 ## 10. The first build
 
-The first item is built, and [its plan](../inventory-bindings-plan.md) says how. The second is built too. The third is the next step of [its plan](../concierge-plan.md).
+All three are built. The plans say how: [the inventory's](../inventory-bindings-plan.md) and [the Concierge's](../concierge-plan.md).
 
 1. **The inventory:** the binding's states, two templates (a service in a container, and a module in the app), and the two changes in section 9. This is useful without the rest.
 2. **`:concierge`,** a part of the framework: a request in, directions out, with the kitchen as its test and its page.

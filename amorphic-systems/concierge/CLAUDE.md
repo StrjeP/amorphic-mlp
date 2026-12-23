@@ -1,6 +1,6 @@
 # concierge: directions to a running version
 
-Spec: `docs/specs/07-the-concierge.md`; plan: `docs/concierge-plan.md` (step 1 is this part, step 2 is the pricing demo).
+Spec: `docs/specs/07-the-concierge.md`; plan: `docs/concierge-plan.md` (finished). The pricing demo uses it: `Asking`, `Served` and `ConciergeConfig` in `amorphic-demo-app`.
 
 - `:concierge` (`amorphic-systems/concierge`), plain Java. `Concierge.ask(Request, timeout)` returns `Directions`, `NoMatch` or `CannotTell`. It never makes the call and changes nothing.
 - `Choice` holds the rules. Each version by the name is ruled out for the first reason that applies (`Answer.Reason`, in that order), or is left. Of those left, the serving one is best, then one that isn't withdrawn, then the highest.

@@ -1034,6 +1034,63 @@ Address table 10 is still in use:
 
 It keeps serving with the table it had.
 
+**Ask for the kind you need.** `./demo quote` goes wherever the address table says. A caller can also say what it needs, and be told where to go. A part called the *Concierge* does this: like the one in a hotel, it knows what is available and gives directions, and the caller then goes there itself. Bring Python in first, and then let Java take over:
+
+```bash
+./demo step 2
+```
+
+```bash
+./demo step 3
+```
+
+Java answers everyone now. Suppose one caller still needs Python:
+
+```bash
+./demo ask python 100
+```
+
+```text
+Asked for: pkg:amorphic/pricing-calc?lang=python
+
+Use Python 1.0 as a service, at http://py-pricing:8000
+  why: it is the only one running that meets the request
+
+Why not the others:
+  Java 1.0 isn't Python
+  Java 1.1 is the one serving now, but isn't Python
+  Java 1.2 isn't Python
+
+The app went there itself: 100 GBP is 125.00 USD, from Python 1.0.
+This call isn't counted as evidence.
+```
+
+The first line is the request, written as an address that says only what matters to the caller. Python can still be had because it has served before and is still running. Java 1.1 at step 2 was different: it was on trial, so asking for Java there gets a no.
+
+Now switch Python off, and ask again:
+
+```bash
+./demo step 3b
+```
+
+```bash
+./demo ask python 100
+```
+
+```text
+Asked for: pkg:amorphic/pricing-calc?lang=python
+
+No: nothing that can be used now is what was asked for
+
+Why not each one:
+  Python 1.0 isn't running: stopped on purpose: nothing is sent there any more
+  Java 1.0 isn't Python
+  Java 1.1 is the one serving now, but isn't Python
+  Java 1.2 isn't Python
+```
+
+It says no, and why, instead of quietly giving you Java. Each answer is kept in `.run/records/concierge.jsonl`, so before an old version is switched off you can see who still asks for it.
+
 ## Part 5: Story 2, a cheaper way to value an account
 
 The first story ends with one Java app. This one starts there: the system finds a cheaper way to do one of its jobs, and shows that it is right in the same way before anyone is given its answer. It is act 3 of the tour, done by hand. Start from step 4:

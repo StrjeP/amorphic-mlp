@@ -696,6 +696,43 @@ cmd_picture() {
   if [[ "$out" == *.html && -t 1 ]] && command -v open >/dev/null; then open "$out"; fi
 }
 
+# Asks the Concierge for a version that meets some needs, and has the app go there for a price. The words become an
+# address: that is what a request really is.
+cmd_ask() {
+  local usage="usage: ./demo ask <python|java|any> [version] <amount>, e.g. ./demo ask python 100"
+  [[ $# -eq 2 || $# -eq 3 ]] || die "$usage"
+  local wanted="pkg:amorphic/pricing-calc" raw
+  [[ $# -eq 3 ]] && wanted+="@$2"
+  case "$1" in
+    python|java) wanted+="?lang=$1" ;;
+    any) ;;
+    *) die "$usage" ;;
+  esac
+  raw="$(curl -sS --get "$APP_URL/ask" --data-urlencode "wanted=$wanted" --data-urlencode "amount=${!#}" \
+    --data-urlencode "from=GBP" --data-urlencode "to=USD" --data-urlencode "caller=$APPROVER")" \
+    || die "cannot reach the app at $APP_URL"
+  jq -e .answer <<< "$raw" >/dev/null 2>&1 || die "$(jq -r '.error // .' <<< "$raw" 2>/dev/null || echo "$raw")"
+  echo "Asked for: $wanted"
+  jq -r --arg amount "${!#}" '
+    def place: if .where then "as a service, at \(.where)" else "inside the app" end;
+    (.warnings[] | "  careful: \(.)"),
+    (.gone[] | "  tried, and it had gone: \(.)"),
+    "",
+    (if .answer == "directions" then "Use \(.use) \(place)\n  why: \(.why)"
+     elif .answer == "no" then "No: \(if (.others | length) == 0 then .why else "nothing that can be used now is what was asked for" end)"
+     else "The Concierge can\u0027t tell: \(.why)" end),
+    (if (.others // [] | length) > 0 then "", (if .answer == "no" then "Why not each one:" else "Why not the others:" end),
+       (.others[] | "  \(.version) \(.why)") else empty end),
+    (if .amount then "", "The app went there itself: \($amount) GBP is \(.amount) \(.currency), from \(.use).",
+         "This call isn\u0027t counted as evidence."
+     elif .error then "", "The app went there, and was told: \(.error)"
+     elif .answer == "directions" then "", "The app couldn\u0027t reach it, and asked twice." else empty end)
+  ' <<< "$raw" | plain_names \
+    | sed -e "s/has lang=[a-z]*, not python/isn't Python/" -e "s/has lang=[a-z]*, not java/isn't Java/"
+  # A no is an answer like the others. Only a price that couldn't be had is a failure.
+  [[ "$(jq -r '.answer == "cannot tell" or .error != null or (.answer == "directions" and .amount == null)' <<< "$raw")" == false ]]
+}
+
 cmd_report() {
   local account="${1:-A-1001}" currency="${2:-USD}"
   curl -sS "$APP_URL/accounts/$account/value?currency=$currency" | jq .
@@ -843,6 +880,8 @@ Usage: ${DEMO_NAME:-./demo} <command> [args]
   apply <file>              Give the running app an address table: where calls go. It starts and stops nothing.
   diff <from> <to>          Show what changes between two steps' address tables.
   quote <amount> [from] [to]  Ask the app to convert an amount (default GBP to USD).
+  ask <python|java|any> [version] <amount>
+                            Say which kind of pricing you need. See where you are sent and why, then the price.
   report [account] [currency]  Value an account (default A-1001 in USD) by whichever recipe is in use.
   traffic [options]         Send many quotes, to gather evidence (see ./demo traffic --help).
   evidence                  What was served and compared since the address table last changed, as JSON.
@@ -874,6 +913,7 @@ main() {
     apply)    cmd_apply "$@" ;;
     diff)     cmd_diff "$@" ;;
     quote)    cmd_quote "$@" ;;
+    ask)      cmd_ask "$@" ;;
     report)   cmd_report "$@" ;;
     picture)  cmd_picture "$@" ;;
     plan)     cmd_plan "$@" ;;

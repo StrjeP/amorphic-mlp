@@ -1,6 +1,6 @@
 # The Concierge: Plan
 
-**Status: agreed, 23 December 2026.** Step 1 is built. This is the rest of [spec 07](specs/07-the-concierge.md); the first part, [the inventory](inventory-bindings-plan.md), is finished.
+**Status: agreed, 23 December 2026.** Both steps are built. This is the rest of [spec 07](specs/07-the-concierge.md); the first part, [the inventory](inventory-bindings-plan.md), is finished.
 
 ## Intention
 
@@ -26,8 +26,8 @@ Each is a pull request of its own.
 
 | | Step | Done when |
 |---|---|---|
-| 1 | **Choosing.** `:concierge`, a new part of the framework: a request in, directions out, or a no. Each answer is recorded: who asked, for what, and where they were sent. It has a short page, with the kitchen as its example | Each rule in spec 07, section 4, has a test. Every version that wasn't chosen comes with one reason. **Done, 23 December 2026:** `:concierge`. Nothing uses it yet |
-| 2 | **Asking, in the pricing demo.** `./pricing-demo ask python 100` shows the directions, then the price | The table below comes out as written, in the running demo |
+| 1 | **Choosing.** `:concierge`, a new part of the framework: a request in, directions out, or a no. Each answer is recorded: who asked, for what, and where they were sent. It has a short page, with the kitchen as its example | Each rule in spec 07, section 4, has a test. Every version that wasn't chosen comes with one reason. **Done, 23 December 2026:** `:concierge`. |
+| 2 | **Asking, in the pricing demo.** `./pricing-demo ask python 100` shows the directions, then the price | The table below comes out as written, in the running demo. **Done, 23 December 2026:** it does, at every step |
 
 ## What the demo should answer
 

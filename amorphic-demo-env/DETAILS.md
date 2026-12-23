@@ -43,6 +43,7 @@ Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 U
 | `./demo apply <file>` | Push any address table to the running app. Routing only: it doesn't start or stop containers. A table the app can't honour is rejected and the current routing stays live. |
 | `./demo diff <from> <to>` | Show what the governor changes between two steps. |
 | `./demo quote <amount> [from] [to]` | One `/quote` call. |
+| `./demo ask <python\|java\|any> [version] <amount>` | Say which kind of pricing you need, and see where you are sent, why, and the price from there (see [Asking for a version](#asking-for-a-version)). |
 | `./demo report [account] [currency]` | Value an account (default `A-1001` in USD) by whichever recipe is published: the hand-written one converts each holding, the planner's batch-converts them (see [Outcomes and the account report](#outcomes-and-the-account-report)). |
 | `./demo traffic [--requests N] [--edge-share PCT]` | Steady load (default 1200 requests). |
 | `./demo evidence` | The `/evidence` summary. |
@@ -440,6 +441,46 @@ Evidence since address table 1 went live (100 calls are needed): 1257 answered
 ```
 
 `./demo inventory --json` (or `GET /inventory`) returns the full snapshot. If the inventory can't observe at all, it returns 503 with the reason.
+
+## Asking for a version
+
+`/quote` goes where the address table says. `./demo ask` is for a caller that needs something in particular. It turns the words into an address, such as `pkg:amorphic/pricing-calc?lang=python`, and the app asks the [Concierge](../amorphic-systems/concierge/README.md) which running version meets it. The app plays the caller: it goes where it is sent, and makes the call itself.
+
+What you get when all the steps are brought up in order:
+
+| At step | `ask any` | `ask python` | `ask java` |
+|---|---|---|---|
+| 0 | Python 1.0 | Python 1.0 | No: none is running |
+| 1b | Python 1.0 | Python 1.0 | No: 1.1 is on trial, and 1.0 is withdrawn |
+| 2 | Python 1.0 | Python 1.0 | No: 1.1 is on trial |
+| 3 | Java 1.1 | Python 1.0 | Java 1.1 |
+| 3b, 4a | Java 1.1, as a service | No: it was stopped on purpose | Java 1.1, as a service |
+| 4 | Java 1.1, inside the app | No: it was stopped on purpose | Java 1.1, inside the app |
+
+At step 3, captured on 23 December 2026:
+
+```text
+$ ./demo ask python 100
+Asked for: pkg:amorphic/pricing-calc?lang=python
+
+Use Python 1.0 as a service, at http://py-pricing:8000
+  why: it is the only one running that meets the request
+
+Why not the others:
+  Java 1.0 isn't Python
+  Java 1.1 is the one serving now, but isn't Python
+  Java 1.2 isn't Python
+
+The app went there itself: 100 GBP is 125.00 USD, from Python 1.0.
+This call isn't counted as evidence.
+```
+
+- **On trial or not.** A version may be used once it has served everyone, at the place where it runs. The app reads that from the table in use and the record of decisions. If you go straight to step 3 after `./demo down`, Python has never served as far as the record knows, so it counts as on trial.
+- **If the version has gone by the time of the call,** the app asks once more. If that fails too, it says so. It checks that who answers is who it was sent to.
+- **If a service was stopped without telling anyone,** the answer says that it has stopped answering. If the inventory can't be reached, the answer is that the Concierge can't tell.
+- **None of this is evidence.** The governor doesn't count these calls.
+- **Each answer is on record** in `.run/records/concierge.jsonl`: who asked, for what, and where they were sent.
+- **The endpoint** is `GET /ask?wanted=<address>&amount=…&from=…&to=…&caller=…`. A no is a normal answer (200). It is 503 when the Concierge can't tell, and 502 when the version couldn't be reached.
 
 ## Governor
 
@@ -1118,4 +1159,4 @@ A comparison matches only when the two values are identical strings, so `12.5` a
 | `traffic/edge-inputs.txt` | Half-penny inputs where HALF_UP and HALF_EVEN disagree. |
 | `schemas/` | The schemas the envelopes' primary aspects follow, listed in the catalogue. |
 | `scripts/traffic.sh`, `scripts/gate.sh`, `scripts/tour.sh` | The load generator, the evidence gate and the narrated tour. |
-| `.run/` | The active step, its rendered address table, the tooling entries `./demo` adds to every table (`tooling.yaml`), the topology log (`records/topology.jsonl`), and what the inventory saw (`records/bindings.jsonl`). Gitignored; `./demo down` removes it. |
+| `.run/` | The active step, its rendered address table, the tooling entries `./demo` adds to every table (`tooling.yaml`), the topology log (`records/topology.jsonl`), what the inventory saw (`records/bindings.jsonl`) and what the Concierge answered (`records/concierge.jsonl`). Gitignored; `./demo down` removes it. |
