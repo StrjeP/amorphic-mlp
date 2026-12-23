@@ -60,3 +60,15 @@ expect() {
 }
 
 times() { case "$1" in 1) echo once ;; 2) echo twice ;; *) echo "$1 times" ;; esac; }
+
+# Approves a proposal for the teams named, once it has checked that they are the ones who must agree.
+approve_for() {
+  local id="$1" owners
+  owners="$(get /proposals | jq -r --arg id "$id" '.[] | select(.id == $id) | [.owners[].owner] | join(" ")')"
+  expect "$owners" "$2" "the teams who must approve $id"
+  run approve "$id"
+}
+approved() { [[ "$PAUSE" == true ]] && green "  Approved." || green "  Approved (by --no-pause)."; }
+
+# The full pipeline's four teams.
+ALL="intake cleaning enrichment reporting"
