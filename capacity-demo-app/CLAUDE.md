@@ -13,6 +13,7 @@
 - `./capacity-demo approve <id> [--as <owner>]`, `reserve`/`release <data> <night>`, `read <data> <night>`, `decisions`.
 - Left alone it first warns after 2026-12-03 and fails on the night of 2026-12-24.
 - The sizes in the plan rest on `Shops` and `Steps`: changing what they write changes the story's dates.
+- What the commands print has names, not addresses: `plain` and `day`, in `JQ_WORDS` in `demo`, turn one into the other. The JSON and the records keep addresses.
 
 ## Seeing it coming
 

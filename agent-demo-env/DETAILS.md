@@ -20,6 +20,21 @@ and draft the reply. The shop, its policy and its customers are invented. The mo
 **No model is called when you run it, and nothing is spent.** Every answer was recorded beforehand and is kept in
 `recordings/`. Where an answer isn't recorded, the run stops and says so.
 
+## What the commands call things
+
+The commands use plain names. The code, the JSON, the records and `scripts/record.py` use the first column:
+
+| In the code and the records | What the commands print |
+|---|---|
+| `pkg:support/policy@1.4?model=gpt-oss-120b` | `policy 1.4 (gpt-oss-120b)` |
+| `pkg:support/policy@1.3?lang=java` | `policy 1.3 (code)` |
+| `pkg:instance/policy-1.0-8e6b7957d0a3`, a version with one exact prompt | `policy 1.0 (prompt)` |
+| `pkg:outcome/support-reply@1.1` | `the recipe support-reply 1.1` |
+| `pkg:catalogue/support`, `pkg:catalogue/support-workshop` | `the catalogue`, `the workshop` |
+| the eval set, `pkg:evals/support-tickets@1.0` | `test tickets` |
+| a slice | `kind of ticket` |
+| what serves | `today's version`, `today's recipe` |
+
 ## Run it
 
 You need Java 21, `jq` and `curl`. No Docker. From the top of the repository, the tour tells the whole story in nine panels,
@@ -44,7 +59,7 @@ reply, and what the policy says the answer should be. This one goes wrong:
 ./agent-demo run T-0219
 ```
 
-To score the whole pipeline against the tickets with known answers, then list one slice's mistakes:
+To score the whole pipeline against the tickets with known answers, then list the mistakes in one kind of ticket:
 
 ```bash
 ./agent-demo evals
@@ -65,7 +80,7 @@ With a version, such as `./agent-demo candidates policy@1.1`, it shows only that
 
 It says it is waiting, since not every ticket has been recorded with the new version yet.
 
-A version that passes on every ticket is tried on live ones (`tickets/live.yaml`), beside the version that serves.
+A version that passes on every ticket is tried on live ones (`tickets/live.yaml`), beside today's version.
 Customers still get today's answers. The governor proposes each move, and nothing happens until you approve it:
 
 | Step | Command |
@@ -156,7 +171,7 @@ The shop and its signatures are invented; with real customers' words, the agreem
 ## Put code in place of a model
 
 `policy@1.3` is the policy step as code. It counts days and adds up prices, so it asks no model anything and needs no signature.
-It is judged like any other version: `./agent-demo candidates` compares it with the step that serves, ticket by ticket. Beside
+It is judged like any other version: `./agent-demo candidates` compares it with the step used today, ticket by ticket. Beside
 the versions published above, it loses nobody and takes more than a third off what a ticket costs.
 
 | Step | Command |

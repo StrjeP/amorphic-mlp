@@ -95,7 +95,7 @@ class ShorterPathTest {
         governor.approve("publish-classify-1.0-gpt-oss-20b", "you", null);
 
         assertThat(look(READ).added().extra()).isEmpty();
-        assertThat(look(READ).proposal().evidence()).contains("It asks a model 3 times for each ticket, and the recipe that serves 4.");
+        assertThat(look(READ).proposal().evidence()).contains("It asks a model 3 times for each ticket. Today's recipe asks 4 times.");
         governor.approve("try-read-1.0", "you", null);
         assertThat(support.both(live.ticket("L-021"), 1).beside().steps()).extracting(Support.StepAnswer::step)
                 .containsExactly("anonymise", "card-check");

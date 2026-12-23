@@ -8,6 +8,7 @@
 - `forced-change-demo-env/slice0/` is the test that was run first, apart from everything else (its own Gradle build; `ask.py` calls Gemini with the maintainer's key and records answers and tokens).
 - `:forced-change-demo-app` (package `dev.amorphic.forced`, port 8500, no Docker) builds each service in `forced-change-demo-env/services/` into a folder of jars with the libraries it contains (`libraries/`), loads each apart from the others, and answers recorded cases and a day's requests (`requests/`, from `scripts/make-requests.py`).
 - `./forced-change-demo run [day]`, `cases`, `services`, `notice`, `plan`, `builds`, `rewrite write|prove|approve|apply <service>|list`, `replay <service>`, `evidence`, `take-over <service>`, `today`, `ways <service>`, `choose <service> older|off|accept <date>`, `audit`, `hole [service]`, `case <service> <request>`, `rewrite withdraw <service>`, `rewrite again`, `down`.
+- What the commands print has names, not addresses ("tidy-dates 1.4"): `name`, in `NAMES` in `demo`. The JSON and the records keep addresses.
 
 ## Builds, rewrites and evidence
 

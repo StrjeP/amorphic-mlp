@@ -12,6 +12,8 @@ DEMO_NAME="${DEMO_NAME:-./demo}"
 DEFAULT_TICKET="T-0205"
 APPROVER="${DEMO_APPROVER:-you}"
 
+source "$ENV_DIR/scripts/names.sh"
+
 die() { echo "demo: $*" >&2; exit 1; }
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 need() { command -v "$1" >/dev/null || die "needs $1 on the PATH"; }
@@ -53,7 +55,7 @@ ask() {
   local out
   out="$(curl -sS "$@")" || die "the app didn't answer"
   if jq -e '.error' <<<"$out" >/dev/null 2>&1; then
-    die "$(jq -r '.error' <<<"$out")"
+    die "$(jq -r '.error' <<<"$out" | plain_names)"
   fi
   printf '%s' "$out"
 }
@@ -79,7 +81,7 @@ cmd_run() {
     return
   fi
   say "The steps, one after another"
-  echo "Recipe $(jq -r '.answered.outcome' <<<"$out"). Each prompt's answer was recorded; no model is called."
+  echo "By the recipe $(jq -r '.answered.outcome' <<<"$out" | plain_names). Each prompt's answer was recorded; no model is called."
   echo
   jq -r "$JQ_WORDS"'
     def wants: "wants " + .asks + (if (.items | length) > 0 then " for " + (.items | join(", ")) else "" end);
@@ -92,13 +94,13 @@ cmd_run() {
        elif .step == "card-check" then (if .answer.stopped then "stopped it: \(.answer.stopped)" else "no card number left in it" end)
        elif .step == "refund-rule" then (if .answer.stopped then "stopped it: \(.answer.stopped)" else "lets it go" end)
        elif .step == "policy" then (if .answer.clause == null then "no clause applies" else "clause \(.answer.clause)" end)
-       else said(.answer.decision; .answer.clause) end)] | @tsv)' <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
+       else said(.answer.decision; .answer.clause) end)] | @tsv)' <<<"$out" | plain_names | column -t -s $'\t' | sed 's/^/  /'
   if jq -e '.answered.failure' <<<"$out" >/dev/null; then
     echo
     if jq -e '.answered.notRecorded' <<<"$out" >/dev/null; then
       echo "The run stopped: the model hasn't been recorded answering this ticket yet."
     else
-      echo "The run stopped: $(jq -r '.answered.failure' <<<"$out")"
+      echo "The run stopped: $(jq -r '.answered.failure' <<<"$out" | plain_names)"
     fi
     return
   fi
@@ -134,21 +136,24 @@ cmd_judge() {
       "  The judge:  \(.judge.problem // "send it"). \(.judge.finding)")' <<<"$out" | fold -s -w 110
 }
 
-# Runs the eval set and shows each slice; with a slice's name, lists its mistakes.
+# Runs the test tickets (the eval set) and shows each kind (a slice); with a kind's name, lists its mistakes.
 cmd_evals() {
   need jq
   local slice="${1:-}" out
   app_up || cmd_up
   out="$(ask "$APP_URL/evals")"
   if [[ -n "$slice" ]] && ! jq -e --arg s "$slice" 'any(.slices[]; .slice == $s)' <<<"$out" >/dev/null; then
-    die "no slice '$slice'; there are: $(jq -r '[.slices[].slice] | join(", ")' <<<"$out")"
+    die "no kind of ticket is called '$slice'; there are: $(jq -r '[.slices[].slice] | join(", ")' <<<"$out")"
   fi
-  say "The eval set: $(jq '[.slices[].cases] | add' <<<"$out") tickets with known answers, through $(jq -r '.outcome' <<<"$out")"
+  say "The $(jq '[.slices[].cases] | add' <<<"$out") test tickets, whose right answers are known, by the recipe $(jq -r '.outcome' <<<"$out" | plain_names)"
   echo
-  jq -r '(["slice", "tickets", "recorded", "right", "wrong", "unsteady"] | @tsv),
+  jq -r '(["kind of ticket", "tickets", "recorded", "right", "wrong", "unsteady"] | @tsv),
     (.slices[] | [.slice, .cases, .recorded] + (if .recorded == 0 then ["-", "-", "-"] else [.right, .wrong, .unsteady] end) | @tsv)' \
     <<<"$out" | column -t -s $'\t' | sed 's/^/  /'
   echo
+  if jq -e 'any(.slices[]; .unsteady > 0)' <<<"$out" >/dev/null; then
+    echo "Unsteady: the answer changes from one run to the next, so it counts as neither right nor wrong."
+  fi
   jq -r 'def n(one; many): if . == 1 then "1 \(one)" else "\(.) \(many)" end;
     ([.slices[].cases] | add) as $all | ([.slices[].recorded] | add) as $done
     | (if $done < $all then "Recorded so far: \($done) of \($all). A ticket counts once every answer it needs is recorded." else empty end),
@@ -161,7 +166,7 @@ cmd_evals() {
   jq -r "$JQ_WORDS"'.dollars // empty | "A ticket costs \(money(.)) to answer, at the model'\''s list price."' <<<"$out"
   if [[ -z "$slice" ]]; then
     echo
-    echo "To see a slice's mistakes: $DEMO_NAME evals \"refund outside window\""
+    echo "To see the mistakes in one kind: $DEMO_NAME evals \"refund outside window\""
     return
   fi
   say "What went wrong: $slice"
@@ -190,7 +195,7 @@ cmd_deliver() {
   local out
   app_up || cmd_up
   out="$(ask -X POST "$APP_URL/deliveries")"
-  say "The coding agent delivers $(jq -r '.version' <<<"$out")"
+  say "The coding agent delivers $(jq -r '.version' <<<"$out" | plain_names)"
   jq -r '.note' <<<"$out"
   echo "It was sent what the step must do and the shop's policy, and not the tickets it is tested on."
   echo "The code was written before this demo was made. Nothing is written while it runs."
@@ -204,9 +209,9 @@ cmd_refine() {
   local out
   app_up || cmd_up
   out="$(ask -X POST "$APP_URL/refinements")"
-  say "The refiner proposes $(jq -r '.refinement.version' <<<"$out")"
+  say "The refiner proposes $(jq -r '.refinement.version' <<<"$out" | plain_names)"
   jq -r '.refinement | "What it found: \(.finding)\nWhat it changed: \(.note)\n"
-    + "It was shown \(.shown | length) tickets that \(.after | capture("/(?<n>[^/?]+)(\\?|$)").n) got wrong: \(.shown | join(", "))."
+    + "It was shown \(.shown | length) tickets that \(.after | capture("/(?<n>[^/?]+)(\\?|$)").n | sub("@"; " ")) got wrong: \(.shown | join(", "))."
     + (if .heldBack == [] then "" else "\nIt wasn'\''t shown \(.heldBack | length) others of the same kind, which test whether its rule is general." end)' <<<"$out" | fold -s -w 110
   echo "A model wrote the prompt before this demo was made. None is asked while it runs."
   echo
@@ -227,20 +232,20 @@ cmd_candidates() {
   [[ "$n" -gt 0 ]] || { echo "The workshop has no new version."; return; }
   for ((i = 0; i < n; i++)); do
     one="$(jq ".[$i]" <<<"$out")"
-    name="$(jq -r 'if .together then (.together.versions | map(capture("/(?<n>[^/?]+)(\\?|$)").n) | join(" and ")) + ", together" else .candidate end' <<<"$one")"
+    name="$(jq -r 'if .together then (.together.versions | map(capture("/(?<n>[^/?]+)(\\?|$)").n | sub("@"; " ")) | join(" and ")) + ", together" else .candidate end' <<<"$one" | plain_names)"
     if jq -e '.judged == null' <<<"$one" >/dev/null; then
       say "$name"
       if jq -e '.proof != null' <<<"$one" >/dev/null; then
         show_proof "$one"
         echo
-        echo "Held: no recipe is made with it. To have the coding agent deliver the next version: $DEMO_NAME deliver"
+        echo "Held: it goes into no recipe until it passes. To have the coding agent deliver the next version: $DEMO_NAME deliver"
         continue
       fi
-      jq -r '({PUBLISHED: "Published: ", WITHDRAWN: "Withdrawn: "}[.stage] // "Not used: ") + (.reasons | join("; "))' <<<"$one" | fold -s -w 110
+      jq -r '({PUBLISHED: "Published: ", WITHDRAWN: "Withdrawn: "}[.stage] // "Not used: ") + (.reasons | join("; "))' <<<"$one" | plain_names | fold -s -w 110
       continue
     fi
     if jq -e '.added != null' <<<"$one" >/dev/null; then
-      say "$(jq -r '.candidate' <<<"$one")"
+      say "$(jq -r '.candidate' <<<"$one" | plain_names)"
       if jq -e '.proof != null' <<<"$one" >/dev/null; then show_proof "$one"; echo; fi
       if jq -e '.added.terms | length > 0' <<<"$one" >/dev/null; then
         jq -r '(.candidate | capture("model=(?<m>.+)$").m) as $m | (if (.added.left | length) > 0 then "One step that does the work of \(.added.left | join(" and ")), made with \($m), a smaller model."
@@ -260,14 +265,14 @@ cmd_candidates() {
       echo "Two changes judged as one. $(jq -r '.together.note' <<<"$one")" | fold -s -w 110
       echo
     else
-      say "$(jq -r '.judged | "\(.candidate), against \(.published)"' <<<"$one")"
+      say "$(jq -r '.judged | "\(.candidate), against \(.published)"' <<<"$one" | plain_names)"
       jq -r 'select(.candidate | test("lang=")) | "It is code: no model is asked, so this step costs nothing and says the same every time.", ""' <<<"$one"
     fi
-    echo "Compared on $(jq -r '.judged | "\(.compared) of \(.cases)"' <<<"$one") tickets, those both have been recorded answering."
+    echo "Compared on $(jq -r '.judged | "\(.compared) of the \(.cases)"' <<<"$one") test tickets: those with recorded answers from both."
     if jq -e '.judged.compared > 0' <<<"$one" >/dev/null; then
       echo
       jq -r '.judged.gate.noneLost as $none
-        | (["slice", "compared", "of", "lost", "gained", "unsteady", ""] | @tsv),
+        | (["kind of ticket", "compared", "of", "lost", "gained", "unsteady", ""] | @tsv),
           (.judged.slices[] | [.name, .cases, .of, (.lost | length), (.gained | length), (.unsteady | length),
             (if .held == "SELDOM_BY_CHANCE" then "held"
              elif .held == "NONE_MAY_BE_LOST" then "held: no customer may be worse off"
@@ -276,6 +281,9 @@ cmd_candidates() {
         <<<"$one" | column -t -s $'\t' | sed 's/^/  /'
       echo
       echo "Lost: answered right today, and wrong by the new version. Gained: the other way round."
+      if jq -e 'any(.judged.slices[]; .unsteady | length > 0)' <<<"$one" >/dev/null; then
+        echo "Unsteady: the answer changes from one run to the next, so it counts as neither."
+      fi
     fi
     jq -r '.judged.wording | select(.replies > 0) | (.replies - .same) as $new
       | "\nThe wording, where both decided right: \(.replies) replies, \(.same) of them word for word the same."
@@ -287,7 +295,7 @@ cmd_candidates() {
     jq -r "$JQ_WORDS"'.judged.cost // empty | select(.before != .after)
       | "\nA ticket costs \(money(.after)) to answer with it, and \(money(.before)) today, at list prices. That is over the tickets compared."' <<<"$one"
     jq -r '.trial // empty
-      | "\nOn trial beside what serves: \(.compared) of \(.needed) live tickets answered by both, \(.same) of them decided the same.",
+      | "\nOn trial, beside today'\''s version: \(.compared) of \(.needed) live tickets answered by both, \(.same) of them decided the same.",
         (if (.different | length) > 0 then "\nDecided differently:" else empty end),
         (.different[] | "  \(.ticket)  today: \(.was.decision); new: \(.now.decision); "
           + (if .read == null then "nobody has said which is right"
@@ -295,10 +303,10 @@ cmd_candidates() {
         (.wording | select(.replies > .same) | "The wording: \(.replies - .same) replies differ, and the judge has read \(.judged): \(.lost | length) it would no longer send, \(.gained | length) it would now.")' \
       <<<"$one"
     echo
-    jq -r '(if .judged.state == "HELD" or .needs or any(.trial.different[]?; .read == "OLD") then "Held: " elif .stage == "ON_TRIAL" then "Where it stands: " elif .judged.state == "READY" then "Ready to be tried beside what serves: " else "Waiting: " end)
-      + (.reasons | join("; ")) + "."' <<<"$one" | fold -s -w 110
+    jq -r '(if .judged.state == "HELD" or .needs or any(.trial.different[]?; .read == "OLD") then "Held: " elif .stage == "ON_TRIAL" then "Where it stands: " elif .judged.state == "READY" then "Ready to be tried beside today'\''s version: " else "Waiting: " end)
+      + (.reasons | join("; ")) + "."' <<<"$one" | plain_names | fold -s -w 110
     jq -r --arg demo "$DEMO_NAME" '.proposal // empty | "\nThe governor proposes: \(.what)\nIt rests on this:", (.evidence[] | "  " + .),
-      "To approve it" + (if .owner then ", for \(.owner), whose work it rests on" else "" end) + ": \($demo) approve \(.id)" + (if .owner then " --as \(.owner)" else "" end)' <<<"$one" | fold -s -w 110
+      "To approve it" + (if .owner then ", for \(.owner), whose work it rests on" else "" end) + ": \($demo) approve \(.id)" + (if .owner then " --as \(.owner)" else "" end)' <<<"$one" | plain_names | fold -s -w 110
     jq -r --arg demo "$DEMO_NAME" '.needs // empty | .use as $use | "\nIn a real shop somebody would have to sign for this. Here, to put it on record:",
       (.models[] | "  \($demo) permit \(capture("model/(?<m>.+)$").m) \($use | ascii_downcase)")' <<<"$one"
   done
@@ -385,7 +393,7 @@ cmd_wants() {
         if [[ "$state" == UNMET ]]; then say "So a new step is needed"; else say "Asked for, and not built yet"; fi
         jq -r 'def plain: {"support-reply": "the reply and its decision", ticket: "the ticket and the order", facts: "the facts taken from it",
             clause: "the clause that applies"}[.] // .;
-          "  step        \(.demand.specification)",
+          "  step        \(.demand.specification | capture("/(?<n>[^@]+)@(?<v>.+)$") | "\(.n) \(.v)")",
           "  sits after  \(.demand.after // "the ticket" | capture("^pkg:[^/]+/(?<n>[^@]+)") | .n)",
           "  is sent     " + ([.demand.contract.requires | keys_unsorted[] | plain] | join(", ")),
           "  gives back  the same reply, now known to be \(.name); or it stops it",
@@ -421,7 +429,7 @@ cmd_approve() {
   app_up || cmd_up
   out="$(ask -X POST "$APP_URL/proposals/$id/approve?by=$(jq -rn --arg a "$APPROVER" '$a | @uri')${as:+&as=$(jq -rn --arg a "$as" '$a | @uri')}")"
   say "Approved by $(jq -r '.by + (if .as then " for \(.as)" else "" end)' <<<"$out"): $id"
-  jq -r '"Added to the catalogues:", (.changes[] | "  " + .)' <<<"$out"
+  jq -r '"Recorded:", (.changes[] | "  " + .)' <<<"$out" | added_names
   case "$id" in
     try-*) echo; echo "Next, live tickets for both to answer: $DEMO_NAME live" ;;
     want-*) echo; echo "Next, whether anything can do it: $DEMO_NAME wants" ;;
@@ -437,7 +445,7 @@ cmd_permit() {
   app_up || cmd_up
   out="$(ask -X POST "$APP_URL/models/$1/permission?use=$2&by=$(jq -rn --arg a "$APPROVER" '$a | @uri')")"
   say "On record, signed by $(jq -r '.by' <<<"$out")"
-  jq -r '.what, (.evidence[] | "  " + .)' <<<"$out" | fold -s -w 110
+  jq -r '.what, (.evidence[] | "  " + .)' <<<"$out" | plain_names | fold -s -w 110
   echo
   echo "Next, what the governor says now: $DEMO_NAME candidates"
 }
@@ -449,7 +457,7 @@ cmd_decisions() {
   app_up || cmd_up
   out="$(ask "$APP_URL/decisions")"
   [[ "$(jq 'length' <<<"$out")" -gt 0 ]] || { echo "Nothing has been approved yet."; return; }
-  jq -r '.[] | "\(.at[0:16] | sub("T"; " "))  \(.by)\(if .as then " for \(.as)" else "" end) \(if .move == "PERMIT" then "signed" else "approved" end) \(.proposal)", "  \(.what)", (.evidence[] | "  " + .)' <<<"$out" | fold -s -w 110
+  jq -r '.[] | "\(.at[0:16] | sub("T"; " "))  \(.by)\(if .as then " for \(.as)" else "" end) \(if .move == "PERMIT" then "signed" else "approved" end) \(.proposal)", "  \(.what)", (.evidence[] | "  " + .)' <<<"$out" | plain_names | fold -s -w 110
 }
 
 # Stops the app this run started, and removes what it wrote.
@@ -485,13 +493,13 @@ its customers are invented. The model's answers are real, and were recorded: no 
   up                    build the app and start it (port $APP_PORT; APP_PORT moves it)
   run [ticket] [run]    answer one ticket, showing each step, the reply and the right answer (default $DEFAULT_TICKET);
                         an unsteady ticket has three runs
-  evals [slice]         run the eval set, and count what is right, wrong and unsteady in each slice; with a slice's
-                        name, list its mistakes
+  evals [kind]          answer the 281 test tickets, and count what is right, wrong and unsteady for each kind of ticket;
+                        with a kind, such as "refund outside window", list its mistakes
   candidates [version]  compare each new version in the workshop with the published one: the customers lost and gained,
                         whether the governor holds it, and what it proposes next; with a version, such as
                         policy@1.1, only that one; together, those judged as one change, or
                         policy-1.6-and-draft-1.2, only those two
-  live                  answer the live tickets, with any version on trial answering beside the one that serves
+  live                  answer the live tickets, with any version on trial answering beside today's
   live <ticket>         the two answers to one live ticket, with what is needed to choose between them
   live <ticket> <word>  say which is right: new, old, both or neither
   wants                 what the mistakes show the pipeline should do and doesn't, and what would have to be built
@@ -499,7 +507,8 @@ its customers are invented. The model's answers are real, and were recorded: no 
   deliver               have the coding agent deliver the step that was asked for, or its next version if the last one failed
   approve <proposal> [--as <owner>]
                         approve what the governor proposes (DEMO_APPROVER says who; default you); some are for an owner
-  permit <model> <use>  put on record that customers' tickets may go to a model: for eval, shadow (a trial) or serve
+  permit <model> <use>  put on record that customers' tickets may go to a model: for eval (tests), shadow (a trial) or
+                        serve (answering customers)
   decisions             what has been approved, and the evidence it rested on
   judge                 how far the judge of replies agrees with a person, and where they differ
   mark [--again]        check replies by hand, on a page with one small question at a time; the judge is scored against your marks

@@ -533,7 +533,8 @@ cmd_read() {
   [[ -n "$item" ]] || die "say what and which night, such as $DEMO_NAME read working-copies 2026-10-01"
   app_up || cmd_up
   out="$(ask "$APP_URL/data/$(uri "$dataset")/$(uri "$item")")"
-  say "$(jq -r '.item' <<<"$out")"
+  say "$(jq -r "$JQ_WORDS"'.item | capture("dataset/(?<d>[^?@]+).*id=(?<n>.*)$")
+    | "The \(.d | plain) for " + (if .n | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") then .n | day else .n end)' <<<"$out")"
   jq -r "$JQ_WORDS"'if .gone then (.item | capture("id=(?<n>.*)$").n) as $night | .gone
       | "It isn\u0027t here any more.", "Deleted after the night of \(.after | day), approved by \(.by) as \(.as).",
         "It was \(.files) files, \(.bytes / 1000 | round) KB."
@@ -542,7 +543,7 @@ cmd_read() {
       | if .sourceKept then "It can be made again from the \($from) of the same night, which are still here."
         else "It was made from the \($from) of the same night, which aren\u0027t here either." end),
     (select(.place == "pkg:location/slower-storage") | "It has moved to slower storage, so \(if (.files | length) == 1 then "its file" else "its \(.files | length) files" end) took \(.millis / 100 | round / 10) seconds to come.",
-      (if .asMoved then "It is the same as the day it moved: its hash matches." else "It is NOT the same as the day it moved: its hash differs." end)),
+      (if .asMoved then "It is exactly the same as the day it moved." else "It is NOT the same as the day it moved." end)),
     (.files[] | "\(.file), \(.lines) lines:", (.first[] | "  " + .))' <<<"$out"
 }
 
