@@ -2,7 +2,7 @@
 
 It **never depends on demo code**, and its tests use neutral examples (a greeter, a kitchen, a bakery), never a demo's. It grew from the walking skeleton (`docs/history/walking-skeleton-plan.md`), whose "Decided" section still says why it is as it is.
 
-`README.md` here is the newcomer's page: how the parts fit together. A part's own `README.md` is a short page (about two minutes to read) with one small example from a kitchen, which its `ReadmeTest` checks against the code: `addressing`, `catalogue` and `planner` have one, and the rest are still to come.
+`README.md` here is the newcomer's page: how the parts fit together. A part's own `README.md` is a short page (about two minutes to read) with one small example from a kitchen, which its `ReadmeTest` checks against the code: `approval`, `records`, `governor-core`, `builds` and `present` don't have one yet, and `envelope` shares `access`'s.
 
 Each part has its own `CLAUDE.md`, except the small ones described here.
 

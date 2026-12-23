@@ -2,7 +2,7 @@
 
 Before a system can suggest a better way of doing something, it has to know what there is: each step, each version of it, what it needs and what it gives back. The catalogue is where that is written down.
 
-It holds what is *known*, and not what is *running*. A version can be in the catalogue before anybody has started it, and stays there after the last one is switched off. What is running now is the [inventory](../inventory-core)'s business.
+It holds what is *known*, and not what is *running*. A version can be in the catalogue before anybody has started it, and stays there after the last one is switched off. What is running now is the [inventory](../inventory-core/README.md)'s business.
 
 ## A list of changes
 
