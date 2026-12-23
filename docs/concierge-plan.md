@@ -1,6 +1,6 @@
 # The Concierge: Plan
 
-**Status: agreed, 23 December 2026.** Nothing here is built yet. This is the rest of [spec 07](specs/07-the-concierge.md); the first part, [the inventory](inventory-bindings-plan.md), is finished.
+**Status: agreed, 23 December 2026.** Step 1 is built. This is the rest of [spec 07](specs/07-the-concierge.md); the first part, [the inventory](inventory-bindings-plan.md), is finished.
 
 ## Intention
 
@@ -26,7 +26,7 @@ Each is a pull request of its own.
 
 | | Step | Done when |
 |---|---|---|
-| 1 | **Choosing.** `:concierge`, a new part of the framework: a request in, directions out, or a no. Each answer is recorded: who asked, for what, and where they were sent. It has a short page, with the kitchen as its example | Each rule in spec 07, section 4, has a test. Every version that wasn't chosen comes with one reason |
+| 1 | **Choosing.** `:concierge`, a new part of the framework: a request in, directions out, or a no. Each answer is recorded: who asked, for what, and where they were sent. It has a short page, with the kitchen as its example | Each rule in spec 07, section 4, has a test. Every version that wasn't chosen comes with one reason. **Done, 23 December 2026:** `:concierge`. Nothing uses it yet |
 | 2 | **Asking, in the pricing demo.** `./pricing-demo ask python 100` shows the directions, then the price | The table below comes out as written, in the running demo |
 
 ## What the demo should answer
@@ -51,6 +51,7 @@ Step 3 is the one worth showing. Java serves everybody, and a caller that still 
 ## Things to watch
 
 - **One version can be in two places.** At step 4a, Java 1.1 serves as a service while the same version inside the app is on trial. So what is on trial is a version *at a place*, and the directions lead to the place that serves.
+- **A new version runs for a moment before the table mentions it.** It is then neither serving nor on trial, and nobody has approved it. Step 1 found this, and doesn't offer it: only what serves, or has served before, is offered.
 - **Asking may be slow when something is down.** The inventory looks afresh for each question. That takes milliseconds when everything answers, and up to two seconds when something doesn't.
 - **The inventory not being ready is no reason to refuse.** Being ready is about whether there is enough evidence to move work. A version that answers as itself can be used.
 - **These calls add nothing to the evidence.** The governor doesn't see them, as spec 07 says. The command says so too.

@@ -14,6 +14,7 @@ Each part has its own `CLAUDE.md`, except the small ones described here.
 | `composer` | Runs a recipe |
 | `catalogue`, `catalogue-service` | What is known about: versions, recipes, schemas, locations, datasets |
 | `inventory-core`, `inventory-service` | What is actually available |
+| `concierge` | Which running version a caller should use. No demo uses it yet |
 | `planner` | Works out a recipe from what each step needs and gives back |
 | `governor-core`, `governor-service` | The pricing demo's governor |
 | `approval`, `records` | The shared governor: who approved what, kept as JSON lines |

@@ -169,7 +169,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 12. Finding a version to use
 
-**Decided, 23 December 2026,** with [spec 07](specs/07-the-concierge.md). Bindings and templates are built. The rest isn't yet.
+**Decided, 23 December 2026,** with [spec 07](specs/07-the-concierge.md). All of it is built, but no demo uses the Concierge yet.
 
 | Word | Meaning |
 |---|---|

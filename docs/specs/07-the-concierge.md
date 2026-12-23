@@ -1,6 +1,6 @@
 # Spec 07: The Concierge
 
-**Status:** pass 1, settled 23 December 2026. Drafted by Claude from the user's request and the notes below, then settled with the user; the decisions are listed at the end. **The inventory's part (section 5) is built. The Concierge itself isn't.**
+**Status:** pass 1, settled 23 December 2026. Drafted by Claude from the user's request and the notes below, then settled with the user; the decisions are listed at the end. **The inventory's part (section 5) is built. So is the Concierge (sections 3, 4, 6 and 8), but no demo uses it yet.**
 
 **Sources:** the Directory, Composer and Concierge notes. Builds on [spec 01](01-consistent-addressing.md) (addresses, best match), [spec 02](02-envelope-and-uniform-access.md) (how a version is called), [spec 03](03-topology.md) (who answered) and [spec 05](05-catalogue.md) (the catalogue). The example is a kitchen, as in the framework's tests.
 
@@ -50,12 +50,14 @@ The Concierge leaves out every version that:
 1. doesn't meet the constraints;
 2. the caller may not have (its visibility, spec 01);
 3. has no **confirmed** binding (section 5);
-4. is on trial;
+4. is on trial, or runs but has never been put into use;
 5. is withdrawn, unless the caller asked for exactly that version. It then comes with a warning.
 
 If the version now serving is among those left, it is the best. Otherwise the best is the highest version left.
 
 **The best is not the newest.** The newest version may still be earning its place. If the Concierge handed it out, callers would reach it before anybody had approved it, and the governor would be bypassed.
+
+**A version is judged at the place where it runs.** The same version may serve as a service, and be on trial inside the app. The directions lead to the place where it serves, or has served before.
 
 **An old version is a good answer to the right question.** It stays available for as long as it runs. Only a caller whose constraints lead there is sent to it.
 
@@ -174,14 +176,14 @@ Each answer is recorded: who asked, for what, and where they were sent. Before a
 | A binding that follows a deployment | Built, for what runs as a service: the inventory looks every five seconds, keeps the record, and is told what is about to start or stop |
 | How long to wait, and what to do then | Built: the catalogue's templates, and `try-again` with its limit, which the pricing demo's script carries out during a deployment. **Missing:** anything that does so for a running service that is lost |
 | Old versions that still run | Built: the inventory looks wherever the catalogue says a version can be reached |
-| Choosing by more than the highest version | **Missing:** `Preference` has one value |
+| Choosing by more than the highest version | Built: the Concierge chooses the one serving now, and otherwise the highest |
 | An app that honours the constraints | **Missing:** the pricing app routes by name alone |
 
 The changes to the inventory also affect the planner, which no longer plans with a version that isn't there, and can plan with an old one that is.
 
 ## 10. The first build
 
-The first item is built, and [its plan](../inventory-bindings-plan.md) says how. The other two have [a plan](../concierge-plan.md).
+The first item is built, and [its plan](../inventory-bindings-plan.md) says how. The second is built too. The third is the next step of [its plan](../concierge-plan.md).
 
 1. **The inventory:** the binding's states, two templates (a service in a container, and a module in the app), and the two changes in section 9. This is useful without the rest.
 2. **`:concierge`,** a part of the framework: a request in, directions out, with the kitchen as its test and its page.

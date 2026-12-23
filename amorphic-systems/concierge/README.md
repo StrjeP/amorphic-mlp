@@ -1,0 +1,52 @@
+# concierge: which one should I use?
+
+Ask a hotel's concierge for a play tonight, and they don't perform it. They know what is on and what still has seats, and they tell you which door to go to.
+
+This part does the same for a program. The [catalogue](../catalogue/README.md) knows every version there has ever been. The [inventory](../inventory-core/README.md) knows which are running now. The Concierge puts the two together for whoever is asking, and says which one to use, where it is, and why. The caller then goes there itself.
+
+## Asking for an oven
+
+A kitchen has three ovens. The electric one on the wall does the baking. The old gas one in the cellar did it before, and is still on. A newer electric one in the corner is being tried out beside the one on the wall. Here are three questions, each with the answer below it:
+
+```text
+pkg:kitchen/bake
+    use pkg:kitchen/bake@1.1?oven=electric at http://wall: it is the one serving now
+    pkg:kitchen/bake@1.2?oven=electric is on trial, as the shadow
+    pkg:kitchen/bake@1.0?oven=gas would do too, but pkg:kitchen/bake@1.1?oven=electric is the one serving now
+
+pkg:kitchen/bake?oven=gas
+    use pkg:kitchen/bake@1.0?oven=gas at http://cellar: it is the only one running that meets the request
+    pkg:kitchen/bake@1.1?oven=electric is the one serving now, but has oven=electric, not gas
+    pkg:kitchen/bake@1.2?oven=electric has oven=electric, not gas
+
+pkg:kitchen/bake@1.2
+    no: nothing that can be used now meets pkg:kitchen/bake@1.2
+    pkg:kitchen/bake@1.0?oven=gas isn't version 1.2
+    pkg:kitchen/bake@1.1?oven=electric is the one serving now, but isn't version 1.2
+    pkg:kitchen/bake@1.2?oven=electric is on trial, as the shadow
+```
+
+- **The best isn't the newest.** Whoever just wants something baked is sent to the oven that has the job now.
+- **An old version is a good answer to the right question.** Somebody who needs gas gets the gas oven, for as long as it is on.
+- **A version on trial isn't offered,** even to somebody who asks for it by name. Otherwise callers would reach it before anybody had approved it.
+- **A no is an answer too.** It gives a reason for every version, and never quietly offers something else.
+
+It keeps a record of each answer: who asked, for what, and where they were sent. Before the gas oven is taken away, that shows who still needs it.
+
+## Things change
+
+Directions are true when they are given. An oven may be switched off a minute later, so a caller checks that who answers is who it was sent to, and asks again if not.
+
+## Where to look
+
+| | |
+|---|---|
+| `Concierge`, `Request` | Asking |
+| `Answer` | Directions, a no, or that it can't tell because it couldn't find out what is running |
+| `Choice` | The rules for choosing, in order |
+| `History` | What has served before, and so isn't on trial. Whoever uses the Concierge supplies it |
+| `Asked` | One line of the record |
+| [`ReadmeTest`](src/test/java/dev/amorphic/concierge/ReadmeTest.java) | The example above, checked each time the tests run |
+
+- **See it working:** not in a demo yet. The first demo is [next](../../docs/concierge-plan.md)
+- **The rules in full:** [spec 07](../../docs/specs/07-the-concierge.md)

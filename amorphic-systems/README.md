@@ -29,6 +29,7 @@ Start with `addressing`, `catalogue` and `planner`: the others rest on them.
 | [`addressing`](addressing/README.md) | Gives everything a name, and finds the right version for the name you ask for | Every demo |
 | [`catalogue`](catalogue/README.md) | Remembers every step, version and recipe, including those that may no longer be used | All but Patched by Friday |
 | [`inventory-core`](inventory-core/README.md) | Finds out what is running now, and what it says it is | Moving the work |
+| [`concierge`](concierge/README.md) | Tells a caller which running version meets its needs, and where it is | No demo yet |
 
 **Working out what to do, and doing it**
 
