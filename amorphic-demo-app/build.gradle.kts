@@ -25,6 +25,8 @@ dependencies {
     implementation(project(":composer"))
     implementation(project(":inventory-core"))
     implementation(project(":governor-core"))
+    // A caller can ask which running version meets its needs, and go there itself (spec 07).
+    implementation(project(":concierge"))
     // The planner plans from the catalogue and the inventory, and adds its recipes to the workshop.
     implementation(project(":planner"))
     implementation(project(":catalogue"))

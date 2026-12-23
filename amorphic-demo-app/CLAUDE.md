@@ -28,6 +28,12 @@
 - What the inventory saw goes to `.run/records/bindings.jsonl` (`amorphic.inventory.record`). The app looks every five seconds while the inventory is routed to itself (`RoutedInventory.here`). As a service, it uses the same file, and looks only while the table routes it there. `POST /inventory/notices` goes to whichever is in use.
 - App tests answer `/meta` from the declarations (`TestServices`).
 
+## Asking for a version
+
+- `AskController` (`GET /ask`) lets the app play a caller that says what it needs (spec 07). `pricing/Asking` asks the Concierge, connects through the same `Bindings.bind` and handshake as a table does, and calls. If the version has gone it asks once more. It never touches the router or the evidence.
+- `pricing/Served` is the Concierge's `History`: the live table, and each table in the record of decisions that was put into use (one with a `generation`).
+- Wired in `ConciergeConfig`; answers go to `.run/records/concierge.jsonl` (`amorphic.concierge.record`).
+
 ## Outcomes
 
 - In the app, `Outcomes` asks for `pkg:outcome/quote` (`/quote`) and `pkg:outcome/account-value` (`/accounts/{account}/value`, `./demo report`); `ReloadableRouting` is the router (pricing-calc from the table via `PricingRoutes`, the canary chosen once per run; positions and sum always local, and `batch-convert` once pricing-calc-core is inside (`BatchConvert.ifCoreInside`), all in `LocalCapabilities`; positions read `amorphic-demo-env/accounts.yaml`, which has `A-1001` and the 20-position `A-2002`).

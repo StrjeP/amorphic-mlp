@@ -15,6 +15,11 @@
 - The number of the live table is `generation` in JSON and in the code, and "address table N" in what is printed.
 - The governor's sentences come from `RuleGovernor`, the inventory's from `ObservedInventory`. The tour shows the governor's evidence as it is, up to ", comparing".
 
+## Asking for a version
+
+- `./demo ask` (`cmd_ask`) turns plain words into an address and calls the app's `GET /ask`. Its table of answers for each step is in `DETAILS.md`; check it in the running demo when a rule in `:concierge` changes.
+- A no exits 0, since it is an answer. It exits 1 when there should have been a price and there is none, or the Concierge can't tell.
+
 ## The tour
 
 - `./demo tour` (`scripts/tour.sh`) tells the story in plain words from the reader's side: they have just taken charge of an app whose pricing runs in a separate Python service, and want one Java app (less to run, fewer calls, less time and CPU) with no customer getting a wrong price, shown by evidence, and no big-bang release (story 1, `docs/story.md`).

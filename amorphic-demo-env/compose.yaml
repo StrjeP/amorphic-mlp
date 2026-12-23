@@ -37,6 +37,8 @@ services:
       AMORPHIC_TOPOLOGY: /records/topology.jsonl
       # What the inventory saw: which version answered where, and since when (spec 07).
       AMORPHIC_INVENTORY_RECORD: /records/bindings.jsonl
+      # What the Concierge was asked, by whom, and where it sent them (spec 07).
+      AMORPHIC_CONCIERGE_RECORD: /records/concierge.jsonl
       # The record of decisions: every approval and every table applied by hand, with its evidence.
       AMORPHIC_DECISIONS: /records/decisions.jsonl
       # Who deployed the app with its table, and why: the app records it as a decision once it is up, once per

@@ -35,6 +35,10 @@ amorphic:
     # What the inventory saw, one JSON line each time that changed. Docker:
     # AMORPHIC_INVENTORY_RECORD=/records/bindings.jsonl
     record: build/bindings.jsonl
+  concierge:
+    # Every answer the Concierge gave: who asked, for what, and where they were sent. Docker:
+    # AMORPHIC_CONCIERGE_RECORD=/records/concierge.jsonl
+    record: build/concierge.jsonl
   governor:
     # Overridden in Docker by AMORPHIC_GOVERNOR_RULES=/env/governor-rules.yaml
     rules: ../amorphic-demo-env/governor-rules.yaml
