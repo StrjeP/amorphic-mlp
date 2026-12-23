@@ -30,10 +30,8 @@ subprojects {
 }
 
 // Dependencies go one way: a demo may depend on the framework, never the reverse, and the demos never depend
-// on each other. A framework project is any project whose directory is under amorphic-systems/; a project whose
-// directory is under demos/<name>/ belongs to that demo. Those not moved there yet go by their names: one whose
-// directory starts with pipeline-demo- belongs to the data pipeline demo, with agent-demo- to the agent demo,
-// with capacity-demo- to the capacity demo, with forced-change-demo- to the forced change demo.
+// on each other. A framework project is any project whose directory is under amorphic-systems/, and a project
+// whose directory is under demos/<name>/ belongs to that demo.
 val frameworkDir = rootProject.file("amorphic-systems").toPath()
 fun isFramework(p: Project) = p.projectDir.toPath().startsWith(frameworkDir)
 fun demoOf(p: Project): String? {
@@ -41,14 +39,10 @@ fun demoOf(p: Project): String? {
         return null
     }
     val dir = p.projectDir.relativeTo(rootProject.projectDir).invariantSeparatorsPath
-    return when {
-        dir.startsWith("demos/") -> dir.split("/")[1]
-        dir.startsWith("pipeline-demo-") -> "pipeline"
-        dir.startsWith("agent-demo-") -> "agent"
-        dir.startsWith("capacity-demo-") -> "capacity"
-        dir.startsWith("forced-change-demo-") -> "forced-change"
-        else -> throw GradleException("$dir is in neither the framework nor a demo")
+    if (!dir.startsWith("demos/")) {
+        throw GradleException("$dir is in neither the framework nor a demo")
     }
+    return dir.split("/")[1]
 }
 
 val frameworkDependencyViolations = provider {

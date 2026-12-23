@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # forced-change-demo: the forced change demo, "Patched by Friday" (a library with a hole, in a shop's six services), run
 # from the top of the repository.
-# The same as forced-change-demo-env/demo, which is where the commands are; ./forced-change-demo help lists them.
+# The same as demos/forced-change/run/demo, which is where the commands are; ./forced-change-demo help lists them.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export DEMO_NAME="./forced-change-demo"
-exec "$ROOT/forced-change-demo-env/demo" "$@"
+exec "$ROOT/demos/forced-change/run/demo" "$@"

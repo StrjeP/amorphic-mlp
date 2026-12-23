@@ -40,7 +40,7 @@ The articles compared are the text as published on 22 November 2026. The article
 **Shown.** An outcome is asked for by name and the system works out how to meet it, then changes that as evidence arrives.
 
 - The composer runs an outcome's recipe ([spec 04](specs/04-composition.md)), and the planner devises one from each step's contract ([planner plan](history/planner-plan.md)).
-- The demos move work between services, fold it into the app, and split or join steps ([walkthrough](../demos/pricing/docs/guide.md), [data pipeline](pipeline-guide.md)).
+- The demos move work between services, fold it into the app, and split or join steps ([walkthrough](../demos/pricing/docs/guide.md), [data pipeline](../demos/pipeline/docs/guide.md)).
 
 ### 2. Managing the Assets
 
@@ -65,7 +65,7 @@ The articles compared are the text as published on 22 November 2026. The article
 
 **Mostly.** Addresses are PURLs with versions and ranges, resolved by one resolver ([spec 01](specs/01-consistent-addressing.md), [addressing](../amorphic-systems/addressing)).
 
-- "Who is affected?" is answered by the [forced change demo](forced-change-guide.md): a notice finds the builds that contain an affected library version, and the way in.
+- "Who is affected?" is answered by the [forced change demo](../demos/forced-change/docs/guide.md): a notice finds the builds that contain an affected library version, and the way in.
 - **Missing: an ordering of qualifiers, "nearness" between candidates, and type definitions.** Spec 01 takes the highest matching version and no other preference.
 
 ### 6. The Composer
@@ -119,7 +119,7 @@ The articles compared are the text as published on 22 November 2026. The article
 
 ### 14. Governance
 
-**Partly.** What a model may be sent needs a signature on record ([agent demo](history/agent-pipeline-demo-plan.md)), and how long data is kept is a rule on the data. Every use of an AI-written change can be run again and compared with the build it gave ([forced change demo](forced-change-guide.md), step 8), though those records are not signed.
+**Partly.** What a model may be sent needs a signature on record ([agent demo](history/agent-pipeline-demo-plan.md)), and how long data is kept is a rule on the data. Every use of an AI-written change can be run again and compared with the build it gave ([forced change demo](../demos/forced-change/docs/guide.md), step 8), though those records are not signed.
 
 - **Missing: a resource that decides for itself whether to take part, with deny as the default.**
 

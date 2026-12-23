@@ -1,0 +1,14 @@
+server:
+  port: ${APP_PORT:8300}
+agent:
+  # The demo's environment: its catalogue, instances, policy, tickets and recordings. ./demo passes its own.
+  env: ../run
+  # Where the app writes: topology.jsonl, what answered each ticket it was asked to run.
+  records: build/records
+  # The app's own identity, the host of every prompt that answers in it (spec 01).
+  instance: pkg:instance/agent-app-dev
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

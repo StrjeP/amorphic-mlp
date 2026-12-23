@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # agent-demo: the agent demo (a shop's support pipeline, whose steps are prompts on a language model), run from the
 # top of the repository.
-# The same as agent-demo-env/demo, which is where the commands are; ./agent-demo help lists them.
+# The same as demos/agent/run/demo, which is where the commands are; ./agent-demo help lists them.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export DEMO_NAME="./agent-demo"
-exec "$ROOT/agent-demo-env/demo" "$@"
+exec "$ROOT/demos/agent/run/demo" "$@"

@@ -1,0 +1,16 @@
+server:
+  port: ${APP_PORT:8200}
+pipeline:
+  # The demo's environment: its catalogue (catalogue.yaml) and the shops' files (data/). ./demo passes its own.
+  env: ../run
+  # Where the app writes: the store (staging copies and reports), runs.jsonl and topology.jsonl.
+  records: build/records
+  # The program that plays the people outside (pipeline-outsiders), run once a morning in act 2.
+  outsiders: ../outsiders/build/libs/pipeline-outsiders.jar
+  # The app's own identity, for the parts every team's step runs as (spec 01).
+  instance: pipeline-app-dev
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

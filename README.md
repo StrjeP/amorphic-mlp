@@ -81,9 +81,7 @@ The Java modules share one Gradle build at the repo root. The demo app depends o
 |---|---|
 | `amorphic-systems/` | [The framework](amorphic-systems/README.md), which knows nothing about any demo |
 | `*-demo` (files) | One command for each demo |
-| `demos/` | [The demos](demos/README.md), one folder each. The first, `demos/pricing/`, is there; the others are being moved |
-| `*-demo-env/` | For a demo not moved yet: its data, settings and scripts |
-| `*-demo-app/` | For a demo not moved yet: its program |
+| `demos/` | [The demos](demos/README.md), one folder each, all with the same shape |
 | `docs/` | [The documents](docs/README.md) |
 
 
