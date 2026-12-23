@@ -20,6 +20,17 @@ public final class RemoteInventory implements Inventory {
     }
 
     @Override
+    public Told tell(Notice notice, Duration timeout) {
+        try {
+            Http.Response r = Http.post(url + InventoryHttp.NOTICES, InventoryHttp.write(notice), "application/json", timeout);
+            return r.status() == 200 ? new Noted() : new NotNoted("inventory at " + url + ": "
+                    + Json.MAPPER.readTree(r.body()).path("error").asText("HTTP " + r.status()));
+        } catch (Exception e) {
+            return new NotNoted("inventory at " + url + ": " + Http.why(e, timeout));
+        }
+    }
+
+    @Override
     public Result observe(Duration timeout) {
         Http.Response r;
         try {

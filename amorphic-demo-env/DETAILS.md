@@ -293,6 +293,18 @@ There is no authentication on these; security is out of scope for the MLP.
 
 It also looks by itself every five seconds, and notes what changed in `.run/records/bindings.jsonl`: which version answered where, and when one stopped answering. So a version that has gone is still on record.
 
+From that record it says where each version that runs as a service stands:
+
+| | What it means |
+|---|---|
+| **expected** | It is being started, and hasn't answered as itself yet |
+| **confirmed** | It answers, and says it is this version. Only then does it count as running |
+| **lost** | It was confirmed, and has stopped answering |
+| **failed** | It didn't start, or come back, in the time allowed |
+| **ended** | Another version answers there now, or it was stopped on purpose |
+
+`./demo` tells the inventory before it starts a service or stops one (`POST /inventory/notices`). Otherwise, switching Python off at step 3b would look like a fault. If you stop a service yourself, nobody has told it, so the version is *lost*, and *failed* if it isn't back within a minute. What runs inside the app isn't listed, as there is nobody separate to ask.
+
 It compares what it finds with **`catalogue.yaml`**, the hand-edited log of every version and where it may run, and reports **ready** or **not ready**, with the reasons.
 
 The catalogue lists two kinds of entry. **Capabilities** do the business work and are routed by the address table: pricing-calc 1.0 in Python, and 1.0 (withdrawn) and 1.1 in Java. **Tooling** runs the system itself: the catalogue (this file), the inventory, and the governor. The address table can route the inventory and governor too (see [Where the tooling runs](#where-the-tooling-runs)), and then the inventory reports them like any routed address. With no entry they run in-process in the app, and the inventory says so. The catalogue is a file.
@@ -323,13 +335,17 @@ Step 1, after 1,200 calls. Ready, and it flags Java 1.0 because the catalogue ma
 Inventory: READY  (address table 2, from stage-1.yaml)
 
 Where calls go, and whether each part answers its health check:
-  serve    Python 1.0 as a service: answers (10 ms), as py-pricing-v1.0
-  shadow   Java 1.0 as a service: answers (17 ms), as java-pricing-v1.0
+  serve    Python 1.0 as a service: answers (6 ms), as py-pricing-v1.0
+  shadow   Java 1.0 as a service: answers (5 ms), as java-pricing-v1.0
+
+Where each version stands (a service counts as running only while it answers and says which version it is):
+  Java 1.0 at http://java-pricing:8080: confirmed since 2026-12-23 10:45:27
+  Python 1.0 at http://py-pricing:8000: confirmed since 2026-12-23 10:45:27
 
 Evidence since address table 2 went live (100 calls are needed): 1200 answered
-  Python 1.0 compared with Java 1.0 as a service: 1200 answers, 377 differed
+  Python 1.0 compared with Java 1.0 as a service: 1200 answers, 348 differed
     what they ran on: pkg:topology/quote?hash=7328fb06532c7c6d8752ae3062f2078619c0406e9d5d32d95504c3ecb799a685
-  quote@1.0 as a whole: 1200 results, 377 differed
+  quote@1.0 as a whole: 1200 results, 348 differed
 Catalogue: change 38, inside the app, from catalogue.yaml, up to date
   also read, as it points there: the workshop, at change 2
 
@@ -359,12 +375,31 @@ Inventory: NOT READY  (address table 1, from /config/addresses.yaml)
 
 Where calls go, and whether each part answers its health check:
   serve    Java 1.1 as a service: NO ANSWER: cannot connect (nothing answered the connection)
+
+Where each version stands (a service counts as running only while it answers and says which version it is):
+  Java 1.1 at http://java-pricing:8080: lost since 2026-12-23 10:47:41, cannot connect (nothing answered the connection)
 ...
 Not ready because:
   - Java 1.1 (serve, http://java-pricing:8080) isn't answering its health check: cannot connect (nothing answered the connection)
 ```
 
-About 2 seconds after the service is started again, it answers again. The app keeps DNS answers for 5 seconds, and failed lookups for 1 second, so a restarted container is seen quickly.
+A minute later it says *failed* in place of *lost*: `it didn't come back within 1 minute`. About 2 seconds after the service is started again, it answers again, and is confirmed.
+
+The wrong version is noticed too. Here Java 1.0 has been put back by hand, while the table still says 1.1:
+
+```text
+Where each version stands (a service counts as running only while it answers and says which version it is):
+  Java 1.1 at http://java-pricing:8080: ended since 2026-12-23 10:48:50, Java 1.0 answers there now
+  Java 1.0 at http://java-pricing:8080: confirmed since 2026-12-23 10:48:50
+...
+Not ready because:
+  - Java 1.1 (serve, http://java-pricing:8080) isn't there: Java 1.0 answers instead
+
+Problems (for you to look at; nothing is done about them):
+  - the serving version of pricing-calc is routed to Java 1.1, but http://java-pricing:8080 is java-pricing-v1.0, which runs Java 1.0
+```
+
+The app keeps DNS answers for 5 seconds, and failed lookups for 1 second, so a restarted container is seen quickly.
 
 Step 4, with the module inside the app. There is no service to ask:
 
@@ -536,7 +571,7 @@ The catalogue, inventory and governor have addresses in the address table, like 
 As services:
 
 - **The catalogue service** serves `catalogue.yaml` and tells the app when it changes (see [The catalogue](#the-catalogue)).
-- **The inventory service** observes exactly what the in-process one does. It reads the app's `/admin/address-table`, `/evidence` and `/catalogue` over HTTP and probes `/health`, so it sees the catalogue at the same change as the app. It keeps its own record of what it saw, which goes when its container does.
+- **The inventory service** observes exactly what the in-process one does. It reads the app's `/admin/address-table`, `/evidence` and `/catalogue` over HTTP and probes `/health`, so it sees the catalogue at the same change as the app. It goes on from the same record as the app's, and only the one in use writes to it.
 - **The governor service** asks the app's `/inventory` (which the app routes to wherever the inventory is) and `/catalogue`, and sends approved tables to the app's `/admin/address-table`. Its pending proposals live in the service, so moving the governor drops them; they would be stale anyway, because moving it is a new table.
 - All three answer `/health`, so the inventory checks them like any remote address. A tooling service that is down holds readiness back, and the error says which hop failed.
 - Every call hands on its deadline, so a chain of remote calls finishes within the caller's time.
@@ -582,11 +617,18 @@ After 150 calls the inventory service reports itself and the others like any oth
 Inventory: READY  (address table 2, from tooling: catalogue remote, inventory remote, governor remote)
 
 Where calls go, and whether each part answers its health check:
-  serve    Python 1.0 as a service: answers (16 ms), as py-pricing-v1.0
-  shadow   Java 1.1 as a service: answers (7 ms), as java-pricing-v1.1
-  serve    catalogue 0.1 as a service: answers (7 ms), as catalogue-v0.1
-  serve    inventory 0.1 as a service: answers (24 ms), as inventory-v0.1
-  serve    governor 0.1 as a service: answers (17 ms), as governor-v0.1
+  serve    Python 1.0 as a service: answers (19 ms), as py-pricing-v1.0
+  shadow   Java 1.1 as a service: answers (8 ms), as java-pricing-v1.1
+  serve    catalogue 0.1 as a service: answers (21 ms), as catalogue-v0.1
+  serve    inventory 0.1 as a service: answers (19 ms), as inventory-v0.1
+  serve    governor 0.1 as a service: answers (12 ms), as governor-v0.1
+
+Where each version stands (a service counts as running only while it answers and says which version it is):
+  catalogue 0.1 at http://catalogue:8080: confirmed since 2026-12-23 10:46:08
+  inventory 0.1 at http://inventory:8080: confirmed since 2026-12-23 10:46:08
+  governor 0.1 at http://governor:8080: confirmed since 2026-12-23 10:46:08
+  Python 1.0 at http://py-pricing:8000: confirmed since 2026-12-23 10:46:01
+  Java 1.1 at http://java-pricing:8080: confirmed since 2026-12-23 10:46:01
 ```
 
 `./demo propose` then goes to the governor service, and what it proposes leaves the tooling's entries unchanged.
@@ -608,7 +650,15 @@ Inventory: READY  (address table 1, from /config/addresses.yaml)
 Where calls go, and whether each part answers its health check:
   serve    Java 1.1 inside the app: nothing to ask, it runs with the app
   serve    catalogue 0.1 inside the app: nothing to ask, it runs with the app
-  serve    inventory 0.1 as a service: answers (5 ms), as inventory-v0.1
+  serve    inventory 0.1 as a service: answers (10 ms), as inventory-v0.1
+  serve    governor 0.1 inside the app: nothing to ask, it runs with the app
+
+Where each version stands (a service counts as running only while it answers and says which version it is):
+  catalogue 0.1 at http://catalogue:8080: ended since 2026-12-23 10:46:09, stopped on purpose: nothing is sent there any more
+  inventory 0.1 at http://inventory:8080: confirmed since 2026-12-23 10:46:24
+  governor 0.1 at http://governor:8080: ended since 2026-12-23 10:46:10, stopped on purpose: nothing is sent there any more
+  Python 1.0 at http://py-pricing:8000: ended since 2026-12-23 10:46:22, stopped on purpose: nothing is sent there any more
+  Java 1.1 at http://java-pricing:8080: ended since 2026-12-23 10:46:22, stopped on purpose: nothing is sent there any more
 ```
 
 ## The catalogue

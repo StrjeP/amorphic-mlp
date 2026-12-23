@@ -38,6 +38,7 @@ An inventory also says whether there is enough to go on. If something isn't answ
 | `ObservedInventory` | Where the looking and comparing is done |
 | `Bindings`, `Binding` | The record of what was seen, and where each version stands: expected, confirmed, lost, failed or ended |
 | `Planning` | Looks, then gives the planner what it found |
+| `Notice` | Telling it that something is about to start, or be stopped on purpose, so that isn't taken for a fault |
 | `RemoteInventory` | Asking an inventory that runs as a [service of its own](../inventory-service) |
 | [`ReadmeTest`](src/test/java/dev/amorphic/inventory/ReadmeTest.java) | The example above, checked each time the tests run |
 

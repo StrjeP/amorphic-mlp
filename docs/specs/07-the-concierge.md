@@ -171,7 +171,7 @@ Each answer is recorded: who asked, for what, and where they were sent. Before a
 | Constraints in an address | Built: `Address`, `Resolver` |
 | Who may have a version | Built: `Visibility`. In the pricing demo every version is open to everyone, so the address table is what shows that one is on trial |
 | Who really answers at an address | Built: only a version that has answered as itself counts, and the inventory isn't ready while another answers in its place |
-| A binding that follows a deployment | Built, for what runs as a service: the inventory looks every five seconds and keeps the record. **Missing:** it isn't told when a deployment starts |
+| A binding that follows a deployment | Built, for what runs as a service: the inventory looks every five seconds, keeps the record, and is told what is about to start or stop |
 | How long to wait, and what to do then | Built: the catalogue's templates, and `try-again` with its limit. **Missing:** something that carries them out |
 | Old versions that still run | Built: the inventory looks wherever the catalogue says a version can be reached |
 | Choosing by more than the highest version | **Missing:** `Preference` has one value |

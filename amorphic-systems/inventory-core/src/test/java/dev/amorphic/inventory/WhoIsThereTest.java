@@ -154,4 +154,32 @@ class WhoIsThereTest {
         assertThat(read.standings()).isEqualTo(seen.standings());
         assertThat(read.available()).containsExactly(OLD);
     }
+
+    @Test
+    void oneStoppedOnPurposeIsEndedNotLostAndNobodyIsSentThereMeanwhile() {
+        ovens.put(WALL, NEW);
+        look();
+        assertThat(inventory.tell(new Notice(Notice.Planned.STOPPING, NEW, WALL + "/", "Sam", "it is being cleaned"),
+                Duration.ofSeconds(1))).isEqualTo(new Inventory.Noted());
+        assertThat(look().available()).isEmpty();
+        ovens.clear();
+
+        assertThat(look().standings()).singleElement().satisfies(s -> {
+            assertThat(s.state()).isEqualTo(Binding.State.ENDED);
+            assertThat(s.why()).isEqualTo("stopped on purpose: it is being cleaned");
+        });
+    }
+
+    @Test
+    void oneBeingDeployedIsExpectedUntilItAnswersAsItself() {
+        ovens.put(WALL, OLD);
+        look();
+        inventory.tell(new Notice(Notice.Planned.STARTING, NEW, WALL, "Sam", null), Duration.ofSeconds(1));
+        assertThat(look().standings()).extracting(InventorySnapshot.Standing::state)
+                .containsExactly(Binding.State.CONFIRMED, Binding.State.EXPECTED);
+
+        ovens.put(WALL, NEW);
+        assertThat(look().standings()).extracting(InventorySnapshot.Standing::state)
+                .containsExactly(Binding.State.ENDED, Binding.State.CONFIRMED);
+    }
 }

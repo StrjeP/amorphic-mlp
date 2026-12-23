@@ -25,7 +25,7 @@
 - `Bindings.bind` shakes hands with every remote role when a table is applied (`Handshake`; a mismatch is an `AddressTableException`); `./demo` waits on `/meta` before applying.
 - Evidence comparisons are keyed by the pair of instances compared (each names its latest topology), so a quote and a report on the same instances count together; `/topology?address=` and `/topology/calls?address=`.
 - Records go to `.run/records/topology.jsonl`.
-- What the inventory saw goes to `.run/records/bindings.jsonl` (`amorphic.inventory.record`). The app looks every five seconds while the inventory is routed to itself (`RoutedInventory.here`); as a service, the inventory keeps its own record in its container.
+- What the inventory saw goes to `.run/records/bindings.jsonl` (`amorphic.inventory.record`). The app looks every five seconds while the inventory is routed to itself (`RoutedInventory.here`). As a service, it uses the same file, and looks only while the table routes it there. `POST /inventory/notices` goes to whichever is in use.
 - App tests answer `/meta` from the declarations (`TestServices`).
 
 ## Outcomes

@@ -7,11 +7,12 @@
 - The catalogue lists capabilities and tooling (catalogue, inventory, governor); `Tooling` holds the tooling addresses and default placements.
 - Observation is by `/health` and `/meta`, never the Docker socket (agreed design): each placement carries who answered (`MetaCheck`, `HttpMetaProbe`), and an instance realising something other than the routed address is a problem.
 - `EvidenceView` keeps the app's instances, topology per comparison, outcomes and departures from plans.
-- `Bindings` (spec 07, section 5; `docs/inventory-bindings-plan.md`, steps 1 to 3) follows each version at each place through deployments and losses. `ObservedInventory` keeps one, and must be the only writer of its file.
+- `Bindings` (spec 07, section 5; `docs/inventory-bindings-plan.md`, steps 1 to 4) follows each version at each place through deployments and losses. `ObservedInventory` keeps one, and only the inventory in use may write to its file. It reads the file again whenever its length has changed, so the app's and the service's can take over from each other.
   - It looks wherever the table points, wherever the catalogue gives a service for a version (not a planned one), and wherever one was still being followed. `watch(every, when)` also looks by itself, only while `when` says it is the inventory in use.
   - `available()` is what the table routes inside the app, what is confirmed and answered in this very look (`Standing.usable`), and tooling known to run in the app. A wrong version, or one that can't say what it is, makes it not ready.
   - An answer is recorded as of when it was asked for, so a slow look can't overrule a later one. A caller who gives less than the two seconds of a probe records no loss.
-  - What runs inside the app isn't recorded: there is nobody separate to ask. Nothing calls `started` or `stopping` yet (step 4).
+  - What runs inside the app isn't recorded: there is nobody separate to ask.
+  - `Inventory.tell(Notice)` says what is about to start or be stopped on purpose; over HTTP it is `POST /inventory/notices` (`InventoryHttp`). A notice is no evidence: only an answer confirms.
   - One JSON-lines record of what happened (`started`, `answered`, `silent`, `stopping`), where each `Binding` stands (expected, confirmed, lost, failed, ended) read from it at any moment. Failed is time running out, so it has no line of its own.
   - Seeing the same again, or something older than the last line at that place, adds no line. How it was seen (`how`) changes nothing, so events can replace looking later.
   - `Terms` (starting, coming back) are `Expectation`s with lengths of time, written on the line that opens them. They aren't kept in `OpenExpectations`: one record can't disagree with itself.

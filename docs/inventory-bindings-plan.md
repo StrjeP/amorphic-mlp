@@ -30,23 +30,23 @@ Each is a pull request of its own. The first three change only the framework.
 | 1 | **The states and their record.** A binding is expected, confirmed, lost, failed or ended, read from a record that only grows. How long it may take is an expectation | A kitchen's oven is replaced in a test, and each line of the table in spec 07, section 5, comes out as written. **Done, 23 December 2026:** `Bindings`, in the inventory. Nothing uses it yet |
 | 2 | **The templates.** Two, built into the catalogue: a service in a container, and a module in the app. The new action `try-again`, with a limit | The same loss is handled in two ways, by two templates. **Done, 23 December 2026:** the inventory's `Templates` reads them. Nothing uses them yet |
 | 3 | **The inventory uses them.** Only a confirmed version counts as available, and it looks wherever the catalogue says a version can be reached | Both mistakes above have a test that fails today. **Done, 23 December 2026:** `ObservedInventory` keeps the record, and the pricing app looks every five seconds |
-| 4 | **The pricing demo.** Its script tells the inventory when a deployment starts and when a service is stopped on purpose, and `./pricing-demo inventory` shows the states | Putting Java 1.0 back by hand shows 1.1 as not there, and `plan` doesn't use it. Python, switched off at step 3b, shows as ended |
+| 4 | **The pricing demo.** Its script tells the inventory when a deployment starts and when a service is stopped on purpose, and `./pricing-demo inventory` shows the states | Putting Java 1.0 back by hand shows 1.1 as not there, and `plan` doesn't use it. Python, switched off at step 3b, shows as ended. **Done, 23 December 2026** |
 | 5 | **Trying again.** When a deployment fails, the script does what the template says | A service that fails to start once is started again, and the record shows both attempts |
 
 ## What changes for a reader
 
 - **The tour stays the same.** It never shows the inventory's output.
-- **The guide and `DETAILS.md` quote that output,** so those blocks are captured again in step 4. `DETAILS.md` also said that the inventory "keeps nothing between asks", which step 3 corrected.
+- **The guide and `DETAILS.md` quote that output,** so those blocks are captured again in step 4. A few older runs, marked with their date, stay as they were. `DETAILS.md` also said that the inventory "keeps nothing between asks", which step 3 corrected.
 - **The plans shown should stay the same.** The one in the tour is made at step 4, when both pricing services have been stopped, so there is no old version to find. Step 3 checks this.
 - **The catalogue's change numbers should stay the same.** The guide quotes them ("change 38"). Templates built into the catalogue come before its own log, so they don't add to the count. Step 2 checked this.
 
 ## Things to watch
 
-- **The record must be reachable wherever the inventory runs.** It can run inside the app or as a service of its own, and `./pricing-demo tooling` moves it. The service can't reach the folder of records, so for now it keeps a record of its own. Step 4 gives it access. Only one may write at a time: the app's inventory already stops looking while the service is in use, but it holds what it had read, so it must read the record again when it takes over.
+- **The record must be reachable wherever the inventory runs.** It can run inside the app or as a service of its own, and `./pricing-demo tooling` moves it. Since step 4 both use the same record. Only the one in use looks and writes, and it reads the record again whenever the other has added to it.
 - **What runs inside the app isn't followed yet.** There is nobody separate to ask, so it is there whenever the table says so. The template for a module in the app therefore has no use so far.
 - **Looking in more places takes longer.** Most of the time nothing answers at the extra addresses. They are asked at the same time as the rest, within the same limit.
 - **One address may be listed for several versions.** Java 1.0 and 1.1 share one. The answer to "who are you?" decides which of them is confirmed.
-- **The newcomer test is best done before step 4,** which changes what the first demo prints.
+- **The newcomer test was best done before step 4,** which changed what the guide shows for the inventory. The user chose to go on. The tour is unchanged.
 
 ## Decisions
 

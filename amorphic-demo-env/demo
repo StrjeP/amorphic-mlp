@@ -124,6 +124,60 @@ declared_identity() {
   esac
 }
 
+# The version of a service that ./demo deploys, as the catalogue names it. Java's follows JAVA_VERSION.
+deployed_version() {
+  case "$1" in
+    py-pricing)   echo "pkg:amorphic/pricing-calc@1.0?lang=python" ;;
+    java-pricing) echo "pkg:amorphic/pricing-calc@${JAVA_VERSION#v}?lang=java" ;;
+    *)            echo "pkg:amorphic/$1@0.1?lang=java" ;;
+  esac
+}
+
+# Where the app reaches a service: the address the address table and the catalogue give for it.
+service_url() {
+  case "$1" in
+    py-pricing) echo "http://py-pricing:8000" ;;
+    *)          echo "http://$1:8080" ;;
+  esac
+}
+
+# The version a service says it is now, or nothing if it doesn't answer.
+answering_version() {
+  local url
+  url="$(health_url "$1")"
+  curl -fsS --max-time 2 "${url%/health}/meta" 2>/dev/null | jq -r '.realises // empty' 2>/dev/null || true
+}
+
+# Tells the inventory that version $3 of service $2 is starting or stopping ($1), and why ($4), so that what it sees
+# next isn't taken for a fault. If it can't be told, the demo goes on: the inventory still sees what answers.
+tell_inventory() {
+  local body reply
+  body="$(jq -n --arg planned "$1" --arg where "$(service_url "$2")" --arg version "$3" --arg why "${4:-}" --arg by "$APPROVER" \
+    '{planned: $planned, version: $version, where: $where, by: $by} + (if $why == "" then {} else {why: $why} end)')"
+  reply="$(curl -sS --max-time 5 -X POST -H 'Content-Type: application/json' --data-binary "$body" "$APP_URL/inventory/notices" 2>&1)" || true
+  jq -e '.noted == true' <<< "$reply" >/dev/null 2>&1 \
+    || echo "The inventory couldn't be told that $2 is $1: $(jq -r '.error // .' <<< "$reply" 2>/dev/null || echo "$reply")" >&2
+}
+
+# Tells it about each of the given services that isn't already the version about to be deployed. The first services
+# start before the app does, so nobody is there to tell; the inventory sees them once it is up.
+tell_starting() {
+  local svc version
+  app_running || return 0
+  for svc in $1; do
+    version="$(deployed_version "$svc")"
+    [[ "$(answering_version "$svc")" == "$version" ]] || tell_inventory starting "$svc" "$version"
+  done
+}
+
+# Stops a service on purpose, telling the inventory first if it is running.
+stop_service() {
+  local version
+  version="$(answering_version "$1")"
+  [[ -z "$version" ]] || tell_inventory stopping "$1" "$version" "nothing is sent there any more"
+  quiet_compose rm -sf "$1" >/dev/null 2>&1 || true
+}
+
 # Waits until a pricing service's /meta reports the address it was deployed with, so a table is
 # applied only once the new instance is the one answering (the app checks again, by handshake).
 wait_for_identity() {
@@ -196,6 +250,7 @@ start_services() {
   case " $services " in *" java-pricing "*) build_java_image "$JAVA_VERSION" ;; esac
   export JAVA_VERSION
   say "Starting services (the first build of each image takes a few minutes)"
+  tell_starting "$services"
   # shellcheck disable=SC2086
   quiet_compose up -d --build $services
   for svc in $services; do wait_for_service "$svc"; wait_for_identity "$svc"; done
@@ -207,7 +262,7 @@ stop_unused_services() {
   for svc in $ALL_SERVICES; do
     case " $services " in
       *" $svc "*) ;;
-      *) quiet_compose rm -sf "$svc" >/dev/null 2>&1 || true ;;
+      *) stop_service "$svc" ;;
     esac
   done
 }
@@ -252,6 +307,7 @@ start_tooling() {
   local services="$1" svc
   [[ -n "$services" ]] || return 0
   say "Starting tooling services: $services"
+  tell_starting "$services"
   # shellcheck disable=SC2086
   quiet_compose up -d --build --no-recreate $services
   for svc in $services; do wait_for_service "$svc"; done
@@ -263,7 +319,7 @@ stop_unused_tooling() {
   for svc in $TOOLING; do
     case " $services " in
       *" $svc "*) ;;
-      *) quiet_compose rm -sf "$svc" >/dev/null 2>&1 || true ;;
+      *) stop_service "$svc" ;;
     esac
   done
 }
@@ -726,6 +782,11 @@ cmd_inventory() {
        elif .answered.identity then ", as \(.answered.identity)"
        else ", but can'"'"'t say what it is: \(.answered.detail)" end)),
     "",
+    (if (.standings // [] | length) > 0 then
+      "Where each version stands (a service counts as running only while it answers and says which version it is):",
+      (.standings[] | "  \(.version) at \(.where): \(.state | ascii_downcase) since \(.since | sub("\\.[0-9]+Z$"; "Z") | sub("T"; " ") | rtrimstr("Z"))"
+        + (if .state == "CONFIRMED" or .why == null then "" else ", \(.why)" end)),
+      "" else empty end),
     "Evidence since address table \(.evidence.generation) went live (\(.minEvidence) calls are needed): \(.evidence.served | map(.total) | add // 0) answered",
     def side(a; i): if i then "\(i) (\(a))" else a end;
     (.evidence.comparisons[] | "  \(side(.served; .instances.served)) compared with \(side(.shadow; .instances.shadow)): " +
