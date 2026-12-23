@@ -10,7 +10,8 @@
 
 ## The short tours
 
-- The demo is being split into four short stories: "A fix that isn't safe" (`./agent-demo tour fix`, built), then "You are the judge", "Something is missing" and "The same answers for less". Each says what happens; the reasons go in `docs/deep-dive.md`. `tour.sh`, the whole story in nine panels, stays until the fourth is built.
+- The demo is being split into four short stories: "A fix that isn't safe" (`./agent-demo tour fix`) and "You are the judge" (`./agent-demo tour judge`), both built, then "Something is missing" and "The same answers for less". Each says what happens; the reasons go in `docs/deep-dive.md`. `tour.sh`, the whole story in nine panels, stays until the fourth is built.
+- After changing `tour-judge.sh`, run it answering `new` and answering `old`: some lines depend on what the reader said.
 - `run/scripts/tour-lib.sh` is what they share. `expect` stops a tour when the app's numbers aren't what the next line is about to say.
 - In the app's JSON a slice's `held` is a word (`NOT_HELD`, `NONE_MAY_BE_LOST`, `SELDOM_BY_CHANCE`), so a test in jq must compare it: every one of them counts as true.
 

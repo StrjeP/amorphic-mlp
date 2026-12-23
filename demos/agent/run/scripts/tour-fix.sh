@@ -97,7 +97,7 @@ f="$(finding policy-1.6-and-draft-1.2)"
 run candidates policy-1.6-and-draft-1.2
 expect "$(held "$f")" false "the third try, ready"
 note "It helps $(helped "$f") customers. It harms $(harmed "$f"), but none where the harm is serious, and no more than luck would explain."
-bold "  The system proposes: try it on real messages"
+bold "  The system proposes: try it on new messages"
 note "It would answer beside today's version. Customers would still get today's answers."
 approve try-policy-1.6-and-draft-1.2
 pause
@@ -111,4 +111,4 @@ echo
 echo "  $DEMO_NAME run T-0645    the customer who wants £303 back"
 echo "  $DEMO_NAME down          stop, and clear up"
 echo
-para "To see why each step works, read the deep dive: demos/agent/docs/deep-dive.md. For the rest of the story, from the start and in more detail: $DEMO_NAME tour"
+para "To see why each step works, read the deep dive: demos/agent/docs/deep-dive.md. Next, new messages arrive, and nobody knows the right answers: $DEMO_NAME tour judge"
