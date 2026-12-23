@@ -38,6 +38,7 @@
 - Remote means `:catalogue-service`, `:inventory-service` (reads the app over `HttpSources`) or `:governor-service` (reads the app's `/inventory` and `/catalogue`, applies via `HttpTableSink`); each answers `/meta` as declared in `instances.yaml`.
 - Step files hold only pricing-calc; `./demo` keeps tooling entries in `.run/tooling.yaml` and appends them to every table.
 - `./demo` tells the inventory before it starts or stops a service (`tell_inventory`, `stop_service`). Any new command that does either must too, or the version shows as lost.
+- Waiting for a service, and trying again, is `scripts/settle.sh`: it does what the inventory's `standings` say, and has no times of its own. `scripts/test_settle.py` runs it with a made-up inventory. `wait_for_answer` is only for when there is no inventory to ask.
 - Only a human moves tooling (`./demo tooling local|remote [catalogue|inventory|governor]`; no name moves all three).
 
 ## Pictures of the shape

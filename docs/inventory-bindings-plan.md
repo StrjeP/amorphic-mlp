@@ -1,6 +1,6 @@
 # The Inventory Follows Deployments: Plan
 
-**Status: agreed, 23 December 2026.** Steps 1 to 3 are built. This is the first part of [spec 07](specs/07-the-concierge.md), and it is useful without the rest.
+**Status: agreed, 23 December 2026.** All five steps are built. This is the first part of [spec 07](specs/07-the-concierge.md), and it is useful without the rest.
 
 ## Intention
 
@@ -31,7 +31,7 @@ Each is a pull request of its own. The first three change only the framework.
 | 2 | **The templates.** Two, built into the catalogue: a service in a container, and a module in the app. The new action `try-again`, with a limit | The same loss is handled in two ways, by two templates. **Done, 23 December 2026:** the inventory's `Templates` reads them. Nothing uses them yet |
 | 3 | **The inventory uses them.** Only a confirmed version counts as available, and it looks wherever the catalogue says a version can be reached | Both mistakes above have a test that fails today. **Done, 23 December 2026:** `ObservedInventory` keeps the record, and the pricing app looks every five seconds |
 | 4 | **The pricing demo.** Its script tells the inventory when a deployment starts and when a service is stopped on purpose, and `./pricing-demo inventory` shows the states | Putting Java 1.0 back by hand shows 1.1 as not there, and `plan` doesn't use it. Python, switched off at step 3b, shows as ended. **Done, 23 December 2026** |
-| 5 | **Trying again.** When a deployment fails, the script does what the template says | A service that fails to start once is started again, and the record shows both attempts |
+| 5 | **Trying again.** When a deployment fails, the script does what the template says | A service that fails to start once is started again, and the record shows both attempts. **Done, 23 December 2026:** the script waits for as long as the template says, and has a limit of its own only before the app is up |
 
 ## What changes for a reader
 

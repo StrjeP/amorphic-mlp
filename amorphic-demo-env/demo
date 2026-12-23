@@ -7,6 +7,7 @@ ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "$ENV_DIR" rev-parse --show-toplevel)"
 RUN_DIR="$ENV_DIR/.run"
 source "$ENV_DIR/scripts/names.sh"
+source "$ENV_DIR/scripts/settle.sh"
 APP_URL="${APP_URL:-http://localhost:${APP_PORT:-8080}}"
 STAGES="0 1 1b 2 3 3b 4a 4b 4c 4"
 ALL_SERVICES="py-pricing java-pricing"
@@ -149,14 +150,16 @@ answering_version() {
 }
 
 # Tells the inventory that version $3 of service $2 is starting or stopping ($1), and why ($4), so that what it sees
-# next isn't taken for a fault. If it can't be told, the demo goes on: the inventory still sees what answers.
+# next isn't taken for a fault. If it can't be told, it says so and returns 1;
+# the demo goes on, since the inventory still sees what answers.
 tell_inventory() {
   local body reply
   body="$(jq -n --arg planned "$1" --arg where "$(service_url "$2")" --arg version "$3" --arg why "${4:-}" --arg by "$APPROVER" \
     '{planned: $planned, version: $version, where: $where, by: $by} + (if $why == "" then {} else {why: $why} end)')"
   reply="$(curl -sS --max-time 5 -X POST -H 'Content-Type: application/json' --data-binary "$body" "$APP_URL/inventory/notices" 2>&1)" || true
-  jq -e '.noted == true' <<< "$reply" >/dev/null 2>&1 \
-    || echo "The inventory couldn't be told that $2 is $1: $(jq -r '.error // .' <<< "$reply" 2>/dev/null || echo "$reply")" >&2
+  jq -e '.noted == true' <<< "$reply" >/dev/null 2>&1 && return 0
+  echo "The inventory couldn't be told that $2 is $1: $(jq -r '.error // .' <<< "$reply" 2>/dev/null || echo "$reply")" >&2
+  return 1
 }
 
 # Tells it about each of the given services that isn't already the version about to be deployed. The first services
@@ -166,7 +169,7 @@ tell_starting() {
   app_running || return 0
   for svc in $1; do
     version="$(deployed_version "$svc")"
-    [[ "$(answering_version "$svc")" == "$version" ]] || tell_inventory starting "$svc" "$version"
+    [[ "$(answering_version "$svc")" == "$version" ]] || tell_inventory starting "$svc" "$version" || true
   done
 }
 
@@ -174,7 +177,7 @@ tell_starting() {
 stop_service() {
   local version
   version="$(answering_version "$1")"
-  [[ -z "$version" ]] || tell_inventory stopping "$1" "$version" "nothing is sent there any more"
+  [[ -z "$version" ]] || tell_inventory stopping "$1" "$version" "nothing is sent there any more" || true
   quiet_compose rm -sf "$1" >/dev/null 2>&1 || true
 }
 
@@ -243,7 +246,19 @@ show_change() {
   diff -u --label "active ($previous)" --label "$label" "$RUN_DIR/addresses.yaml" "$next" || true
 }
 
-# Starts the given pricing services (Java at $JAVA_VERSION) and waits for each one's /health and /meta.
+# Waits for a service without the inventory: for its /health, and for a pricing service to say who it is.
+wait_for_answer() {
+  wait_for_service "$1"
+  case " $ALL_SERVICES " in *" $1 "*) wait_for_identity "$1" ;; esac
+}
+
+# Starts one service again after it failed, in a fresh container.
+start_again() {
+  quiet_compose up -d --force-recreate --no-deps "$1"
+}
+
+# Starts the given pricing services (Java at $JAVA_VERSION) and waits until each is the version it should be, trying again
+# as its template allows (settle.sh).
 start_services() {
   local services="$1" svc
   [[ -n "$services" ]] || return 0
@@ -253,7 +268,7 @@ start_services() {
   tell_starting "$services"
   # shellcheck disable=SC2086
   quiet_compose up -d --build $services
-  for svc in $services; do wait_for_service "$svc"; wait_for_identity "$svc"; done
+  for svc in $services; do settle "$svc"; done
 }
 
 # Stops the pricing services that aren't in the given list.
@@ -302,7 +317,7 @@ remote_tooling() {
   echo "$out"
 }
 
-# Starts the given tooling services, without recreating running ones, and waits for each one's /health.
+# Starts the given tooling services, without recreating running ones, and waits until each is there.
 start_tooling() {
   local services="$1" svc
   [[ -n "$services" ]] || return 0
@@ -310,7 +325,7 @@ start_tooling() {
   tell_starting "$services"
   # shellcheck disable=SC2086
   quiet_compose up -d --build --no-recreate $services
-  for svc in $services; do wait_for_service "$svc"; done
+  for svc in $services; do settle "$svc"; done
 }
 
 # Stops the tooling services that aren't in the given list.
@@ -785,7 +800,7 @@ cmd_inventory() {
     (if (.standings // [] | length) > 0 then
       "Where each version stands (a service counts as running only while it answers and says which version it is):",
       (.standings[] | "  \(.version) at \(.where): \(.state | ascii_downcase) since \(.since | sub("\\.[0-9]+Z$"; "Z") | sub("T"; " ") | rtrimstr("Z"))"
-        + (if .state == "CONFIRMED" or .why == null then "" else ", \(.why)" end)),
+        + (if .why == null or .why == "it answers as itself" then "" else ", \(.why)" end)),
       "" else empty end),
     "Evidence since address table \(.evidence.generation) went live (\(.minEvidence) calls are needed): \(.evidence.served | map(.total) | add // 0) answered",
     def side(a; i): if i then "\(i) (\(a))" else a end;

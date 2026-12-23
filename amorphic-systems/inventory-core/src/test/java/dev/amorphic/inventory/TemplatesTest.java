@@ -73,6 +73,7 @@ class TemplatesTest {
 
         kitchen.started(OWN_ROOM, BAKE, "Sam", at(200));
         assertThat(binding(OWN_ROOM, 201).state()).isEqualTo(Binding.State.EXPECTED);
+        assertThat(binding(OWN_ROOM, 201).why()).isEqualTo("it is being deployed, tried again once");
         assertThat(binding(OWN_ROOM, 380).actions()).containsExactly(Action.TRY_AGAIN, Action.TELL_OWNERS);
 
         kitchen.started(OWN_ROOM, BAKE, "Sam", at(400));
@@ -91,6 +92,7 @@ class TemplatesTest {
         assertThat(binding(OWN_ROOM, 480).actions()).doesNotContain(Action.TRY_AGAIN).contains(Action.HAND_TO_PERSON);
 
         kitchen.answered(OWN_ROOM, BAKE, "oven-2", "look", at(500));
+        assertThat(binding(OWN_ROOM, 501).why()).isEqualTo("it answers as itself, tried again 2 times");
         kitchen.silent(OWN_ROOM, "no answer", "look", at(510));
         assertThat(binding(OWN_ROOM, 570).actions()).contains(Action.TRY_AGAIN);
     }
