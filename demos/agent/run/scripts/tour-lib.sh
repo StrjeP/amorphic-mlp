@@ -48,19 +48,6 @@ finding() {
   get /candidates | jq -c --arg v "$1" '[.[] | select(if .together then $v == (.together.versions | map(capture("/(?<n>[^/?@]+)@(?<v>[^?]+)") | "\(.n)-\(.v)") | join("-and-")) else (.candidate | startswith("pkg:support/" + $v)) end)][0]'
 }
 
-# How the recipe that answers customers now does on the test tickets.
-tally() {
-  local e w
-  e="$(get /evals)"
-  w="$(get /wants)"
-  jq -r --argjson wants "$w" --arg label "${1:-Customers now}" "$WORDS"'
-    ([.slices[].right] | add) as $right | ([.slices[].cases] | add) as $all
-    | ([.results[].runs[0].steps | map(select(.tokens != null)) | length] | max) as $calls
-    | ($wants[0].mistakes // [] | length) as $promised
-    | "  \($label): \($right) of \($all) test tickets right, \($promised) wrong promises,",
-      "    \($calls) calls to an AI for each ticket, \(.dollars * 1000 | thousand) for a thousand tickets."' <<<"$e"
-}
-
 # Approves a proposal when the reader says so. Stops if the governor didn't make it.
 approve() {
   local id="$1" as="${2:-}" who="" got
@@ -173,4 +160,15 @@ story_two() {
   run live
   read_before L-005=new L-002=new L-003=new L-012=both L-014=new L-015=new L-019=new
   run approve publish-policy-1.6-and-draft-1.2
+}
+
+# The third story, without a word: the refund check asked for, built twice, tried and released.
+story_three() {
+  run approve want-policy-checked
+  run approve build-refund-rule --as finance
+  run deliver
+  run deliver
+  run approve try-refund-rule-1.1
+  run live
+  run approve publish-refund-rule-1.1 --as finance
 }

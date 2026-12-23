@@ -1,8 +1,8 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells the first three stories in short, and `./agent-demo tour fix`, `./agent-demo tour judge` and `./agent-demo tour missing` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells the four stories in short, and [the stories in full](stories.md) has every step. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
-The rest of the story is in [the article](article.md).
+The larger ideas are in [the article](article.md).
 
 ## Knowing which answers are right
 
@@ -110,8 +110,44 @@ A check can only be as good as the facts it is given. Stopping a reply is the sa
 
 (The picture is from [the article](article.md), which follows two earlier prompts, so some of its figures differ.)
 
+## Code in place of an AI
+
+The **policy** step finds the clause that applies. Once the facts have been taken out of a message, that is counting days and adding up prices, so it can be written as code. It asks no AI, costs nothing, and says the same every time.
+
+It is judged in the same way as a prompt. On the test tickets it gains 7 customers and loses none. On the new messages it decides 3 of 21 differently, and none is worse. One of those is Mr Birch, whose bedside table broke after five weeks. In the second story, refusing him was judged better than promising him a new table. Now the code passes him to a person, and that is judged better than refusing him. Each trial asks only whether the new version beats today's.
+
+This code shares nothing with the refund check. If they shared a mistake, neither would catch it.
+
+## Conditions on a smaller AI
+
+The steps **classify** and **extract** both read the customer's message. One prompt, on an AI that costs about half as much, does the work of both. That new step is called **read**.
+
+The smaller AI has two conditions attached:
+
+- **It may only be sent messages with the private details taken out.** The step says so itself, as one of its needs. So the planner looks for steps that would meet it, and finds two of the data team's: **anonymise** and **card-check**. A recipe that left them out wouldn't meet the need, so the planner couldn't propose it.
+- **Somebody must sign for customers' messages to go to it.** Good evidence doesn't replace permission. A trial and answering customers are different uses, so each has its own signature.
+
+The refund check stays for the same reason. Every reply must be policy-checked, so no recipe without it will do.
+
+![Two calls to a model where there were four, and every safeguard kept](images/safeguards.svg)
+
+The first attempt at **read** was held. One customer who asked too late would no longer have been told so, and that is a kind where nobody may be lost.
+
+[The guide](guide.md) takes a longer way round. It moves **classify** to the smaller AI by itself first, and **read** takes its place two changes later. It ends with the same figures.
+
+## Why level is good enough
+
+The second attempt gains 6 customers and loses 6. None of the 6 is where the harm is serious, and luck would easily explain the difference. The first story used that rule to hold a version back. Here the same rule lets one through that is no better, because it costs less.
+
+Level doesn't mean that nothing changed. There were 2 wrong promises before and there are 2 after, but to different people. The kettle and the yoga mat are now answered correctly. Two others aren't:
+
+- **Colin** slept on a pillow for a week, and is promised all his money back when he is owed 80%. It was taken to be damaged, so the refund check let it go.
+- **A customer with a bath mat** is offered 80% when they are owed all of it. The smaller AI took it to be opened, though the message says that it wasn't.
+
+These are two of the 16 tickets that are still wrong, or vary from one run to the next. Each is known by name, so a later change can be tested on it.
+
 ## Where next
 
 - [The article](article.md): the larger ideas, and what happened to some earlier prompts
 - [The guide](guide.md): do each step yourself
-- `./agent-demo tour`: the whole story, in about ten minutes
+- [The details](details.md): every command and file, and how the answers were recorded

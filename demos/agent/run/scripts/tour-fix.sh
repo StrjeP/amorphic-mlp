@@ -10,7 +10,7 @@ PAUSE=true
 
 usage() {
   cat <<TEXT
-Usage: $DEMO_NAME tour fix [--no-pause]
+Usage: $DEMO_NAME tour [--no-pause]
 
 Tells the first story, "A fix that isn't safe", in about two minutes, starting from a fresh run (it stops a running demo
 and removes what it wrote first, approvals included). You approve one change by pressing Enter.

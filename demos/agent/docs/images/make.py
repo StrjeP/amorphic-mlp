@@ -1,7 +1,7 @@
 """Draws the pictures for demos/agent/docs/article.md: python3 make.py demos/agent/docs/images
 
 The figures are what ./agent-demo evals, candidates and live print (18 December 2026), and for the last three pictures
-what ./agent-demo tour prints at each step and at the end (20 December 2026)."""
+what the whole-story tour, since replaced by four short ones, printed at each step and at the end (20 December 2026)."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "docs", "articles", "images", "series"))
 from svgkit import *
