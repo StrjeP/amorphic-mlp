@@ -1,0 +1,216 @@
+package dev.amorphic.concierge;
+
+import static dev.amorphic.concierge.Kitchen.CELLAR;
+import static dev.amorphic.concierge.Kitchen.CORNER;
+import static dev.amorphic.concierge.Kitchen.ELECTRIC;
+import static dev.amorphic.concierge.Kitchen.GAS;
+import static dev.amorphic.concierge.Kitchen.NEW;
+import static dev.amorphic.concierge.Kitchen.WALL;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import dev.amorphic.addressing.Address;
+import dev.amorphic.concierge.Answer.CannotTell;
+import dev.amorphic.concierge.Answer.Directions;
+import dev.amorphic.concierge.Answer.NoMatch;
+import dev.amorphic.concierge.Answer.Reason;
+import dev.amorphic.concierge.Answer.RuledOut;
+import dev.amorphic.inventory.Binding;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Each rule of spec 07, section 4, and what the directions hold. */
+class ConciergeTest {
+
+    static final String BAKE = "pkg:kitchen/bake";
+
+    @TempDir
+    Path dir;
+    Kitchen kitchen;
+
+    @BeforeEach
+    void openTheKitchen() {
+        kitchen = new Kitchen(dir.resolve("asked.jsonl"));
+    }
+
+    /** The gas oven has been replaced by an electric one, and still runs in the cellar. */
+    Kitchen usual() {
+        return kitchen.knows(GAS).knows(ELECTRIC).runs(GAS, CELLAR).runs(ELECTRIC, WALL)
+                .table("serve", ELECTRIC, WALL).hasServed(GAS, CELLAR);
+    }
+
+    static Directions directions(Answer a) {
+        assertThat(a).isInstanceOf(Directions.class);
+        return (Directions) a;
+    }
+
+    static NoMatch no(Answer a) {
+        assertThat(a).isInstanceOf(NoMatch.class);
+        return (NoMatch) a;
+    }
+
+    static RuledOut only(List<RuledOut> others) {
+        assertThat(others).hasSize(1);
+        return others.getFirst();
+    }
+
+    @Test
+    void theBestIsTheOneServingNowEvenIfAHigherOneHasServedBefore() {
+        kitchen.knows(NEW).runs(NEW, CORNER).hasServed(NEW, CORNER);
+        Directions d = directions(usual().ask(BAKE));
+
+        assertThat(d.version()).hasToString(ELECTRIC);
+        assertThat(d.where()).isEqualTo(WALL);
+        assertThat(d.instance()).isEqualTo("oven-at-wall");
+        assertThat(d.why()).isEqualTo("it is the one serving now");
+        assertThat(d.lookedAt()).isEqualTo(Kitchen.NOW);
+        assertThat(d.others()).extracting(RuledOut::reason).containsOnly(Reason.ANOTHER_IS_BETTER);
+    }
+
+    @Test
+    void anOldOneIsAGoodAnswerToTheRightQuestion() {
+        for (String wanted : List.of(BAKE + "?oven=gas", BAKE + "@1.0", GAS)) {
+            Directions d = directions(usual().ask(wanted));
+            assertThat(d.version()).hasToString(GAS);
+            assertThat(d.where()).isEqualTo(CELLAR);
+            assertThat(d.why()).isEqualTo("it is the only one running that meets the request");
+            openTheKitchen();
+        }
+    }
+
+    @Test
+    void oneThatHasServedIsNotOnTrialThoughItIsNowOnlyAShadow() {
+        assertThat(directions(usual().table("shadow", GAS, CELLAR).ask(BAKE + "?oven=gas")).version()).hasToString(GAS);
+    }
+
+    @Test
+    void whenTheServingOneDoesntFitItIsTheHighestThatDoes() {
+        kitchen.knows("pkg:kitchen/bake@0.9?oven=gas").runs("pkg:kitchen/bake@0.9?oven=gas", CORNER)
+                .hasServed("pkg:kitchen/bake@0.9?oven=gas", CORNER);
+        Directions d = directions(usual().ask(BAKE + "?oven=gas"));
+
+        assertThat(d.version()).hasToString(GAS);
+        assertThat(d.why()).isEqualTo("it is the highest version running that meets the request");
+    }
+
+    @Test
+    void oneOnTrialIsNotOfferedEvenWhenAskedForExactly() {
+        usual().knows(NEW).runs(NEW, CORNER).table("canary", NEW, CORNER);
+
+        RuledOut out = no(kitchen.ask(NEW)).others().stream().filter(o -> o.version().toString().equals(NEW)).findFirst()
+                .orElseThrow();
+        assertThat(out.reason()).isEqualTo(Reason.NEVER_SERVED);
+        assertThat(out.why()).isEqualTo("is on trial, as the canary");
+    }
+
+    @Test
+    void oneThatRunsBeforeTheTableMentionsItIsNotOfferedEither() {
+        assertThat(only(no(kitchen.knows(NEW).runs(NEW, CORNER).ask(BAKE)).others()).why())
+                .isEqualTo("is running, but has never been put into use");
+    }
+
+    @Test
+    void theSameVersionOnTrialSomewhereElseIsNotWhereTheCallerIsSent() {
+        kitchen.knows(ELECTRIC).table("shadow", ELECTRIC, null).table("serve", ELECTRIC, WALL + "/").runs(ELECTRIC, WALL);
+        assertThat(directions(kitchen.ask(BAKE)).where()).isEqualTo(WALL);
+
+        openTheKitchen();
+        kitchen.knows(ELECTRIC).table("shadow", ELECTRIC, null).table("serve", ELECTRIC, WALL).hasServed(ELECTRIC, WALL)
+                .stands(ELECTRIC, WALL, Binding.State.LOST, "no answer");
+        assertThat(only(no(kitchen.ask(BAKE)).others()).why()).isEqualTo("is on trial, as the shadow");
+    }
+
+    @Test
+    void oneInsideTheProgramHasNoAddressToGoTo() {
+        Directions d = directions(kitchen.knows(ELECTRIC).table("serve", ELECTRIC, null).ask(BAKE));
+        assertThat(d.where()).isNull();
+        assertThat(d.why()).isEqualTo("it is the one serving now");
+
+        openTheKitchen();
+        assertThat(directions(kitchen.knows(ELECTRIC).alwaysInside(ELECTRIC).ask(BAKE)).where()).isNull();
+    }
+
+    @Test
+    void onlyWhatIsConfirmedIsOfferedAndANoSaysWhatBecameOfIt() {
+        kitchen.knows(GAS).table("serve", GAS, CELLAR).stands(GAS, CELLAR, Binding.State.ENDED,
+                "stopped on purpose: it is being cleaned");
+        RuledOut out = only(no(kitchen.ask(BAKE)).others());
+
+        assertThat(out.reason()).isEqualTo(Reason.NOT_RUNNING);
+        assertThat(out.why()).isEqualTo("isn't running: stopped on purpose: it is being cleaned");
+
+        openTheKitchen();
+        assertThat(only(no(kitchen.knows(GAS).ask(BAKE)).others()).why()).isEqualTo("isn't running");
+        openTheKitchen();
+        assertThat(only(no(kitchen.knows(GAS).stands(GAS, CELLAR, Binding.State.EXPECTED, "x").ask(BAKE)).others()).why())
+                .isEqualTo("isn't running: it is still being deployed");
+    }
+
+    @Test
+    void aWithdrawnOneIsOnlyForWhoeverAsksForExactlyThat() {
+        kitchen.knows(GAS, "lifecycle: { withdrawn: it burns the crust }").runs(GAS, CELLAR).hasServed(GAS, CELLAR);
+
+        assertThat(only(no(kitchen.ask(BAKE + "@1.*")).others()).why()).isEqualTo("was withdrawn: it burns the crust");
+        Directions d = directions(kitchen.ask(BAKE + "@1.0"));
+        assertThat(d.version()).hasToString(GAS);
+        assertThat(d.warnings()).containsExactly(GAS + " was withdrawn: it burns the crust");
+    }
+
+    @Test
+    void aCallerGetsOnlyWhatItMayHave() {
+        kitchen.knows(GAS, "visibility: { stage: private, callers: [baker] }").runs(GAS, CELLAR).table("serve", GAS, CELLAR);
+
+        assertThat(directions(kitchen.ask(BAKE, "baker")).version()).hasToString(GAS);
+        assertThat(only(no(kitchen.ask(BAKE, "waiter")).others()).why())
+                .isEqualTo("is marked 'private to baker', and waiter is asking");
+        assertThat(only(no(kitchen.ask(BAKE)).others()).reason()).isEqualTo(Reason.NOT_FOR_THIS_CALLER);
+    }
+
+    @Test
+    void whatIsPlannedIsSaidToBe() {
+        assertThat(only(no(kitchen.knows(NEW, "lifecycle: { planned: next spring }").ask(BAKE)).others()).why())
+                .isEqualTo("isn't built yet: next spring");
+    }
+
+    @Test
+    void aNoNamesEveryPartOfTheRequestThatAVersionFailedOn() {
+        NoMatch no = no(usual().ask(BAKE + "@2.*?oven=wood&size=large"));
+
+        RuledOut gas = no.others().getFirst();
+        assertThat(gas.reason()).isEqualTo(Reason.ASKED_FOR_SOMETHING_ELSE);
+        assertThat(gas.failed()).containsExactly("@2.*", "oven=wood", "size=large");
+        assertThat(gas.why()).isEqualTo("isn't one of 2.*, and has oven=gas, not wood, and doesn't say what its size is");
+        assertThat(no.others().get(1).why()).startsWith("is the one serving now, but isn't one of 2.*");
+    }
+
+    @Test
+    void aNameNobodyKnowsIsANoToo() {
+        assertThat(no(usual().ask("pkg:kitchen/fry")).why()).isEqualTo("the catalogue has nothing called pkg:kitchen/fry");
+        assertThat(no(kitchen.ask("pkg:garden/bake")).others()).isEmpty();
+    }
+
+    @Test
+    void everyAnswerIsKeptWithWhoAskedAndWhereTheyWereSent() {
+        usual().ask(BAKE + "?oven=gas", "baker");
+        kitchen.ask(BAKE + "?oven=wood", "baker");
+        kitchen.closed = true;
+        assertThat(kitchen.ask(BAKE)).isEqualTo(new CannotTell(new Request(Address.parse(BAKE), null),
+                "the inventory can't say what is running: nobody is in", List.of()));
+
+        assertThat(kitchen.concierge().asked()).extracting(Asked::caller, Asked::wanted, Asked::version, Asked::where)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("baker", BAKE + "?oven=gas", GAS, CELLAR),
+                        org.assertj.core.groups.Tuple.tuple("baker", BAKE + "?oven=wood", null, null),
+                        org.assertj.core.groups.Tuple.tuple(null, BAKE, null, null));
+    }
+
+    @Test
+    void anAnswerThatCantBeRecordedIsStillGiven() throws Exception {
+        Files.createDirectory(dir.resolve("asked.jsonl"));
+        Directions d = directions(usual().ask(BAKE));
+        assertThat(d.version()).hasToString(ELECTRIC);
+        assertThat(d.warnings()).singleElement().asString().startsWith("this answer couldn't be recorded: cannot write");
+    }
+}

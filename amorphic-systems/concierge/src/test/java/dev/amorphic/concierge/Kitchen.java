@@ -1,0 +1,106 @@
+package dev.amorphic.concierge;
+
+import dev.amorphic.addressing.Address;
+import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.CatalogueLog;
+import dev.amorphic.inventory.Binding;
+import dev.amorphic.inventory.EvidenceView;
+import dev.amorphic.inventory.HealthCheck;
+import dev.amorphic.inventory.Inventory;
+import dev.amorphic.inventory.InventorySnapshot;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** A kitchen with gas and electric ovens. Tests say what is in the book, what is switched on, and who does the baking. */
+final class Kitchen {
+
+    static final Instant NOW = Instant.parse("2026-12-23T12:00:00Z");
+    static final String GAS = "pkg:kitchen/bake@1.0?oven=gas";
+    static final String ELECTRIC = "pkg:kitchen/bake@1.1?oven=electric";
+    static final String NEW = "pkg:kitchen/bake@1.2?oven=electric";
+    static final String CELLAR = "http://cellar";
+    static final String WALL = "http://wall";
+    static final String CORNER = "http://corner";
+
+    private final StringBuilder book = new StringBuilder("""
+            changes:
+              - entry: pkg:kitchen/bake
+                about: { kind: capability, description: Bakes. }
+            """);
+    private final List<InventorySnapshot.Standing> standings = new ArrayList<>();
+    private final List<InventorySnapshot.Placement> table = new ArrayList<>();
+    private final List<InventorySnapshot.CatalogueEntry> always = new ArrayList<>();
+    private final Set<String> served = new HashSet<>();
+    private final Path record;
+    boolean closed;
+
+    Kitchen(Path record) {
+        this.record = record;
+    }
+
+    /** Writes a version in the book. {@code more} is anything else its entry says, as YAML. */
+    Kitchen knows(String version, String more) {
+        book.append("  - entry: ").append(version).append("\n    placement: { locations: [remote, local] }\n");
+        if (more != null) {
+            book.append("    ").append(more).append("\n");
+        }
+        return this;
+    }
+
+    Kitchen knows(String version) {
+        return knows(version, null);
+    }
+
+    Kitchen stands(String version, String where, Binding.State state, String why) {
+        standings.add(new InventorySnapshot.Standing(version, where, state, NOW, "oven-at-" + where.substring(7), why,
+                List.of(), state == Binding.State.CONFIRMED));
+        return this;
+    }
+
+    Kitchen runs(String version, String where) {
+        return stands(version, where, Binding.State.CONFIRMED, "it answers as itself");
+    }
+
+    /** A line of the table. {@code where} is null inside the program. */
+    Kitchen table(String role, String version, String where) {
+        table.add(new InventorySnapshot.Placement("bake", role, version, where == null ? "local" : "remote", where, null,
+                new HealthCheck(HealthCheck.Status.UP, where, 1L, "200")));
+        return this;
+    }
+
+    Kitchen alwaysInside(String version) {
+        always.add(new InventorySnapshot.CatalogueEntry("bake", "capability", version, List.of("local"), null, null,
+                List.of(), "inside the program (always)"));
+        return this;
+    }
+
+    Kitchen hasServed(String version, String where) {
+        served.add(version + " at " + where);
+        return this;
+    }
+
+    Concierge concierge() {
+        Catalogue known = CatalogueLog.parse(book.toString(), Path.of("."), "the kitchen's")
+                .fold(Address.parse("pkg:catalogue/kitchen")).catalogue();
+        InventorySnapshot seen = new InventorySnapshot(NOW, 1, "kitchen.yaml", true, List.of(), 0, table,
+                new EvidenceView(1, List.of(), List.of()), always, List.of(), null, standings);
+        Inventory inventory = timeout -> closed ? new Inventory.Unavailable("nobody is in") : new Inventory.Observed(seen);
+        return new Concierge(() -> known, inventory, (version, where) -> served.contains(version + " at " + where), record,
+                Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    Answer ask(String wanted, String caller) {
+        return concierge().ask(new Request(Address.parse(wanted), caller), Duration.ofSeconds(3));
+    }
+
+    Answer ask(String wanted) {
+        return ask(wanted, null);
+    }
+}
