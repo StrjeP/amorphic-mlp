@@ -23,7 +23,8 @@ runs straight through. The tours leave out the night a check stops both pipeline
 guide has both. To walk through it by hand, follow the [step-by-step guide](guide.md). Each
 section below shows what a slice (a piece of the building work) added.
 
-**Act 2, "Work you don't run"**, is `./demo tour partners` (about eight minutes; it also needs
+**Act 2, "Work you don't run"**, starts with `./demo tour order` (one order that can't all come in time, in about two
+minutes), and the whole of it is `./demo tour partners` (about eight minutes; both need
 [uv](https://docs.astral.sh/uv/)). The shops sell books, and what they expect rests on suppliers, a wholesaler and
 an accountant. Its [step-by-step guide](guide-work-you-dont-run.md) starts from a fresh run, with no need of act 1,
 and [an article](article-work-you-dont-run.md) says what it shows.

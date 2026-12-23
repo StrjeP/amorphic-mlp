@@ -82,14 +82,44 @@ Until now, a new way had to give the same report as the old one. This time it mu
 
 It takes about two minutes, with three things to approve.
 
+## 4. An order in danger
+
+*The same six shops now sell books, and you depend on somebody else to deliver them.*
+
+### What it shows
+
+- **You can't fix work you don't run.** You can say what you expect, and by when.
+- **You hear of trouble while there is time to act.** Not on the day it was due.
+- **Being told is not the same as knowing.** Only what you have counted yourself is believed.
+
+### The set-up
+
+Until now, every step ran in your own app. If one went wrong, you could look inside it, or run it again.
+
+A wholesaler is different. It takes a week to deliver, and all you see is what it tells you. The shops still expect the books to be there.
+
+### What happens
+
+1. **A popular book is running low.** The system proposes buying 240 copies, to be in the shops by Friday. It costs £1,149.60, so it waits for you to agree.
+2. **The system works back from Friday.** The order should be confirmed by Monday and sent by Wednesday. If the wholesaler says nothing, you find out on Monday.
+3. **On Monday, the order is in danger.** The wholesaler can send only 160 by Friday. Nothing is late yet, and nothing has failed.
+4. **You choose what to do.** Wait ten more days for the other 80, or buy them elsewhere for £96 more and keep Friday.
+5. **On Friday, the boxes are counted.** The wholesaler said it sent 160, but there are 159. Both numbers are kept, and only the count is believed. One short is near enough, by a rule set beforehand.
+
+```bash
+./pipeline-demo tour order
+```
+
+It takes about two minutes, and also needs [uv](https://docs.astral.sh/uv/), which runs the program that plays the wholesaler.
+
 ## Later stories
 
-- **4. Work you don't run** (`./pipeline-demo tour partners`, about eight minutes; it also needs [uv](https://docs.astral.sh/uv/)). The shops now sell books, and you depend on suppliers, a wholesaler and an accountant. You can't see inside their work, so the system tracks what is expected of each, and warns you while there is time to act.
-- **5. One late file** (`./pipeline-demo tour network`, about four minutes). One shop's file doesn't arrive, and several jobs wait on it. Each works out what that means for itself.
+- **5. Work you don't run** (`./pipeline-demo tour partners`, about eight minutes; it needs uv too). The same order, with everybody else the shops depend on: publishers whose lists come late, and an accountant whose figures have to be checked.
+- **6. One late file** (`./pipeline-demo tour network`, about four minutes). One shop's file doesn't arrive, and several jobs wait on it. Each works out what that means for itself.
 
 ## Go further
 
-- [The deep dive](docs/deep-dive.md): why each step of these three stories works, and what each part is called
+- [The deep dive](docs/deep-dive.md): why each step of these four stories works, and what each part is called
 - **The larger ideas:** the articles on [reshaping the pipeline](docs/article.md) (stories 2 and 3), [work you don't run](docs/article-work-you-dont-run.md) and [one late file](docs/article-one-late-file.md)
 - **Do each step yourself:** the guides to [reshaping the pipeline](docs/guide.md), [work you don't run](docs/guide-work-you-dont-run.md) and [one late file](docs/guide-one-late-file.md)
 - [The details](docs/details.md): every command, setting and record

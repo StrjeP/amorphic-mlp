@@ -1,6 +1,6 @@
 # The data pipeline demo
 
-Five stories, each adding an idea or two to the one before: "One check too many" (`./demo tour simple`), "Four teams" (`./demo tour`), "A change on purpose" (`./demo tour refunds`), "Work you don't run" (act 2) and "One late file" (act 3). The article "Reshaping the pipeline" and `guide.md` cover the second and third. `./demo` here is `demos/pipeline/run/demo`, the same as `./pipeline-demo` at the top. Paths are from the top of the repository unless they plainly are not.
+Six stories, each adding an idea or two to the one before: "One check too many" (`./demo tour simple`), "Four teams" (`./demo tour`), "A change on purpose" (`./demo tour refunds`), "An order in danger" (`./demo tour order`), "Work you don't run" (act 2) and "One late file" (act 3). The article "Reshaping the pipeline" and `guide.md` cover the second and third. `./demo` here is `demos/pipeline/run/demo`, the same as `./pipeline-demo` at the top. Paths are from the top of the repository unless they plainly are not.
 
 ## Its documents, and the app
 
@@ -19,6 +19,11 @@ Five stories, each adding an idea or two to the one before: "One check too many"
 - It is the same app on other files: `./demo up simple` sets `pipeline.catalogue` and `pipeline.data` to `run/simple/`. It makes the same outcome, `daily-sales-report`, so planning, shadow and approvals need nothing special. Only `steps/SumByShop` is its own.
 - Its orders (`make-sample-data.py --simple`, nights 2026-11-02 to 10) have none sent twice, because no team there takes repeats out. Don't point it at the full pipeline's `data/`: the repeats would be counted twice.
 - `SimplePipelineTest` covers it.
+
+## The short order tour
+
+- `run/scripts/tour-order.sh` tells the wholesaler's part of act 2 on its own. It follows the reader's choice, so run it with `--rest elsewhere` and `--rest new-date` after changing it. The other outsiders are still at work in the same run (Quillmark's late list, for one), and the tour doesn't mention them.
+- Act 2 is being split up: the accountant's part is to be the next short story. The late list, the withdrawn book and the popularity site stay in `guide-work-you-dont-run.md`. `tour-partners.sh` stays as it is until then.
 
 ## What the commands print
 

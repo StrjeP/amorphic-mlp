@@ -1,6 +1,6 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells its first three stories in short, and `./pipeline-demo tour simple`, `./pipeline-demo tour` and `./pipeline-demo tour refunds` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells its first four stories in short, and `./pipeline-demo tour simple`, `./pipeline-demo tour`, `./pipeline-demo tour refunds` and `./pipeline-demo tour order` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
 Later stories have articles of their own, linked from the demo's page.
 
@@ -83,7 +83,32 @@ The past is corrected in the same way as the present. The fix makes each old nig
 
 The 50 figures that changed are kept as tests. Any later version must get the same figures for the same nights.
 
+## Depending on somebody else
+
+In the first three stories an expectation lasts for one night. An order takes a week, so its expectation stays **open**: a record of what was asked, of whom, by when, and everything heard since. It is written down before the order is sent, and the order has a number of its own. So the app can stop and start again during the week, and the wholesaler is still asked only once. The tour leaves this out, and the guide does it.
+
+Only one date matters to the shops, which is Friday. The others are worked back from it, so that silence means something early on:
+
+| By | What we expect to hear or see |
+|---|---|
+| Monday | the order is confirmed |
+| Wednesday | it is sent |
+| Friday | the books are here, and counted |
+
+Two questions are kept apart. How far has the work got? Will it be done properly, in time? On Monday the work was going on, and Friday was already **in danger**. A system that tracked only the first would have shown nothing wrong.
+
+![One expectation becomes two orders, before anything is late](images/work-you-dont-run/two-orders.svg)
+
+The system can lay out the two ways out and what each costs. It can't know which matters more to you, so a person chooses. The shops still expect the same thing, but now it rests on two orders. The record keeps what was agreed before, what changed and who agreed.
+
+What the wholesaler says moves an expectation along, but can never meet it. Only our own count can do that. How many may be missing is set beforehand, at 2 in every 100, so nobody has to decide on the day whether one short matters.
+
+![Told, and known: only the count meets the expectation](images/work-you-dont-run/told-and-known.svg)
+
+The missing copy isn't forgotten. In [the longer story](article-work-you-dont-run.md) it is what shows that the accountant has worked from the wrong number.
+
 ## Where next
 
 - [The article](article.md): the same moves with a picture of each, and what they add to the pricing demo
 - [The guide](guide.md): do each step yourself, with both nights the tour leaves out
+- [The guide to work you don't run](guide-work-you-dont-run.md): the order, step by step, with everybody else the shops depend on
