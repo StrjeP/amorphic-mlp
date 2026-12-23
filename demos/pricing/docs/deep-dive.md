@@ -2,7 +2,7 @@
 
 [The demo's page](../README.md) tells the story in short, and `./pricing-demo tour` shows it happening. This page takes the same steps and explains each one: why it is there, what is checked, and what it is called in the code and the other documents. There is nothing to run.
 
-The starting point is an app, written in Java, that quotes prices and values customers' accounts. Its prices come from a service: a separate program, written in Python, that the app asks over the network. It was built that way so other apps could use it too. The goal is one Java app: less to run and look after, and no network call for each price.
+The starting point is an app, written in Java, that quotes prices and values customers' accounts. Its prices come from a service: a separate program, written in Python, that the app asks over the network. It is separate because the pricing was already written in Python. The goal is one Java app: less to run and look after, and no network call for each price.
 
 One rule holds throughout. No customer may get a wrong price on the way, and that has to be shown by evidence, not hoped for. So nothing is switched over all at once. Every move is small and checked, and can be undone.
 

@@ -217,7 +217,9 @@ export DEMO_APPROVER="${DEMO_APPROVER:-you}"
 clear 2>/dev/null || true
 bold "Pricing demo: moving the work"
 echo
-para "You've just taken charge of an app that quotes prices. The app is in Java, but its prices come from a separate Python service. You want one Java app, with less to run."
+para "You've just taken charge of an app that quotes prices. The app is in Java, but its prices come from a separate service, because the pricing was already written in Python. You want less to run, so you decide it should be one Java app."
+echo
+para "Writing the pricing again in Java is fairly easy. Switching to it safely is the hard part."
 echo
 para "One rule: no customer gets a wrong price. Quotes run all the way through, and every answer is checked."
 echo

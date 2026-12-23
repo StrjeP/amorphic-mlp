@@ -2,7 +2,7 @@
 
 This guide takes you through the whole demo on your own machine, one step at a time.
 
-You have just taken charge of an app that quotes prices. The app is written in Java, but its prices come from a service: a separate program, written in Python, that the app asks over the network. It was built that way so other apps could use it too. You want one Java app: less to run and look after, and no network call for every price. No customer may get a wrong price on the way, that has to be shown by evidence, and nothing is switched over all at once.
+You have just taken charge of an app that quotes prices. The app is written in Java, but its prices come from a service: a separate program, written in Python, that the app asks over the network. It is separate because the pricing was already written in Python. You want one Java app: less to run and look after, and no network call for every price. No customer may get a wrong price on the way, that has to be shown by evidence, and nothing is switched over all at once.
 
 A Java version of the pricing is caught with a rounding bug before any customer sees it. It is fixed, and takes over from Python in steps. Then the Java pricing moves inside the app in the same way: compared with the separate service first, then answering a share of customers, then everyone, and only then is the service switched off. The app's own code never changes.
 
