@@ -72,3 +72,16 @@ approved() { [[ "$PAUSE" == true ]] && green "  Approved." || green "  Approved 
 
 # The full pipeline's four teams.
 ALL="intake cleaning enrichment reporting"
+
+# The stories before the shops sold books, without a word: December's shorter pipeline, and January's refund fix.
+act_one() {
+  run month
+  run nights 2027-01-04 2027-01-10
+  run fix
+  run nights 2027-01-11 2027-01-13
+  run approve sign-off-1.3-2027-01-12
+  run approve publish-1.3
+  run nights 2027-01-14 2027-01-14
+  run replay 2027-01-04 2027-01-10
+  run approve "$(get /proposals | jq -r '.[] | select(.kind == "correct") | .id')"
+}

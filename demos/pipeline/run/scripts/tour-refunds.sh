@@ -121,4 +121,4 @@ echo
 echo "  $DEMO_NAME decisions --short   who approved what"
 echo "  $DEMO_NAME down                stop, and clear up"
 echo
-para "To see why each step works, read the deep dive: demos/pipeline/docs/deep-dive.md. Next, the shops sell books, and you depend on people outside: $DEMO_NAME tour partners"
+para "To see why each step works, read the deep dive: demos/pipeline/docs/deep-dive.md. Next, the shops sell books, and somebody else delivers them: $DEMO_NAME tour order"

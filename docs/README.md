@@ -10,7 +10,7 @@ Each demo can be met in three ways. The **tour** tells the story in your termina
 |---|---|---|---|
 | **Moving the work** | `./pricing-demo tour` | [Moving the work](../demos/pricing/docs/article.md) | [Guide](../demos/pricing/docs/guide.md) |
 | **Reshaping the pipeline** | `./pipeline-demo tour simple`, `./pipeline-demo tour`, then `./pipeline-demo tour refunds` | [Reshaping the pipeline](../demos/pipeline/docs/article.md) | [Guide](../demos/pipeline/docs/guide.md) |
-| · act 2, work you don't run | `./pipeline-demo tour partners` | [Work you don't run](../demos/pipeline/docs/article-work-you-dont-run.md) | [Guide](../demos/pipeline/docs/guide-work-you-dont-run.md) |
+| · act 2, work you don't run | `./pipeline-demo tour order`, then `./pipeline-demo tour partners` | [Work you don't run](../demos/pipeline/docs/article-work-you-dont-run.md) | [Guide](../demos/pipeline/docs/guide-work-you-dont-run.md) |
 | · act 3, one late file | `./pipeline-demo tour network` | [One late file](../demos/pipeline/docs/article-one-late-file.md) | [Guide](../demos/pipeline/docs/guide-one-late-file.md) |
 | **Judging the answer** | `./agent-demo tour` | [Judging the answer](../demos/agent/docs/article.md) | [Guide](../demos/agent/docs/guide.md) |
 | **Making room** | `./capacity-demo tour`, then `./capacity-demo tour memory` | [Making room](../demos/capacity/docs/article.md) | [Guide](../demos/capacity/docs/guide.md) |
