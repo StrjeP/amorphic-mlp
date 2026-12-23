@@ -23,8 +23,8 @@ runs straight through. The tours leave out the night a check stops both pipeline
 guide has both. To walk through it by hand, follow the [step-by-step guide](guide.md). Each
 section below shows what a slice (a piece of the building work) added.
 
-**Act 2, "Work you don't run"**, starts with `./demo tour order` (one order that can't all come in time, in about two
-minutes), and the whole of it is `./demo tour partners` (about eight minutes; both need
+**Act 2, "Work you don't run"**, is told in two short tours: `./demo tour order` (one order that can't all come in
+time) and `./demo tour accountant` (figures sent out, and checked on return). Each takes about two minutes (both need
 [uv](https://docs.astral.sh/uv/)). The shops sell books, and what they expect rests on suppliers, a wholesaler and
 an accountant. Its [step-by-step guide](guide-work-you-dont-run.md) starts from a fresh run, with no need of act 1,
 and [an article](article-work-you-dont-run.md) says what it shows.
@@ -1257,7 +1257,7 @@ build fails if it depends on the pricing demo, or the pricing demo on it (`check
 
 ## Act 2, slice 0: the shops sell books
 
-Act 2 is told by `./demo tour partners` and [its guide](guide-work-you-dont-run.md); the plan is
+Act 2 is told by `./demo tour order`, `./demo tour accountant` and [its guide](guide-work-you-dont-run.md); the plan is
 `docs/history/pipeline-partners-plan.md`. From February 2027 the shops' files also say which book was
 sold and how many. A new team, Stock, adds up each night's sales by book, from the orders Intake has already checked
 and staged for the sales report:

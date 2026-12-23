@@ -1,6 +1,6 @@
 """Draws the pictures for demos/pipeline/docs/article-work-you-dont-run.md: python3 make.py demos/pipeline/docs/images/work-you-dont-run
 
-The figures are what ./pipeline-demo tour partners prints (21 December 2026)."""
+The figures are what the demo prints, as its guide shows (21 December 2026)."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "..", "docs", "articles", "images", "series"))
 from svgkit import *

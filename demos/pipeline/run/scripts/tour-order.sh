@@ -2,8 +2,8 @@
 # tour-order.sh: the pipeline demo's fourth story, "An order in danger": the shops sell books, and a wholesaler delivers
 # them. The system works the dates back, hears of trouble on Monday, and believes only what was counted. The reader
 # chooses what to do about the trouble, and the story follows. Kept short on purpose: what happens, not why. The reasons
-# are in docs/deep-dive.md. The other people outside (publishers, an accountant) are at work too, and are told of in
-# tour-partners.sh. Simulated mornings run to 2027-02-12, or 02-22 with a new date. The detail goes to .run/tour.log.
+# are in docs/deep-dive.md. The other people outside (publishers, an accountant) are at work too: tour-accountant.sh
+# tells of the accountant, and the guide of them all. Simulated mornings run to 2027-02-12, or 02-22 with a new date. The detail goes to .run/tour.log.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/tour-lib.sh"
 
@@ -144,4 +144,4 @@ echo
 echo "  $DEMO_NAME progress BK-017-1   the wholesaler's order, day by day"
 echo "  $DEMO_NAME down                stop, and clear up"
 echo
-para "To see why each step works, read the deep dive: demos/pipeline/docs/deep-dive.md. Next, the same shops with everybody they depend on: $DEMO_NAME tour partners"
+para "To see why each step works, read the deep dive: demos/pipeline/docs/deep-dive.md. Next, one missing book makes somebody else's figures wrong: $DEMO_NAME tour accountant"

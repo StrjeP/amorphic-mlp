@@ -15,7 +15,7 @@ What you will see:
 - **What an expert returns can be checked without being the expert.** The accountant's figures went back once, because they were worked from a number that we had not sent.
 - **A new request does not need a new pipeline.** A monthly report was made in one step, from data that was already kept.
 
-To see it, run `./pipeline-demo tour partners` from the top of the repository. It takes about eight minutes (`./pipeline-demo tour order` tells just the wholesaler's part, in about two), and needs Java 21, curl, jq, python3 and [uv](https://docs.astral.sh/uv/). The [step-by-step guide](guide-work-you-dont-run.md) goes through the same story by hand. The shops, the books and the people outside are made up, the days are simulated, and everything that goes wrong was planted. Everyone outside is played by a program of its own, which sees only what is posted to it, so our app can know nothing beyond what it is sent.
+To see the middle of it, run `./pipeline-demo tour order` and then `./pipeline-demo tour accountant` from the top of the repository. Each takes about two minutes, and they need Java 21, curl, jq, python3 and [uv](https://docs.astral.sh/uv/). The [step-by-step guide](guide-work-you-dont-run.md) goes through the whole story by hand. The shops, the books and the people outside are made up, the days are simulated, and everything that goes wrong was planted. Everyone outside is played by a program of its own, which sees only what is posted to it, so our app can know nothing beyond what it is sent.
 
 ## You have just taken charge
 
@@ -42,7 +42,7 @@ By the first Friday in February *The Long Letter* is running low in four shops. 
 
 The shops expect only one date, which is Friday the 12th. The others are worked back from it: counted in by Friday, so sent by Wednesday, so confirmed by Monday. Silence on Monday is then something the system can notice.
 
-This will take a week, and anything can happen in a week. So the tour stops the app dead and starts it again. The order is still being followed, and the wholesaler has been asked only once, because the order was written down, with a number of its own, before it was sent.
+This will take a week, and anything can happen in a week. So the guide stops the app dead and starts it again. The order is still being followed, and the wholesaler has been asked only once, because the order was written down, with a number of its own, before it was sent.
 
 ## In danger before it is late
 

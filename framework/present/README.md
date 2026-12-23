@@ -86,5 +86,5 @@ uv run present touches the mill --graph kitchen.json
 | [`src/present/__init__.py`](src/present/__init__.py) | All of it, with a description of the list at the top |
 | [`tests/test_readme.py`](tests/test_readme.py) | The example above, checked each time the tests run |
 
-- **See it working:** `./pipeline-demo tour partners`, where a bookshop asks what it would lose without its wholesaler
+- **See it working:** [step 8 of this guide](../../demos/pipeline/docs/guide-work-you-dont-run.md#8-every-expectation-at-once), where a bookshop asks what it would lose without its wholesaler
 - **Back to:** [all the parts](../README.md)
