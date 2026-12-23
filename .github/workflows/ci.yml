@@ -40,7 +40,7 @@ jobs:
       # uv installs Python 3.12 from .python-version and uses the lockfile as-is.
       - run: uv run --frozen pytest
       - name: Questions about the present
-        working-directory: amorphic-systems/present
+        working-directory: framework/present
         run: uv run --frozen pytest
 
   demo-env:

@@ -46,14 +46,14 @@ The articles compared are the text as published on 22 November 2026. The article
 
 **Shown.** What could run and what is running are kept apart and read together.
 
-- [Catalogue](../amorphic-systems/catalogue) ([spec 05](specs/05-catalogue.md)) and [inventory](../amorphic-systems/inventory-core), joined by address.
+- [Catalogue](../framework/catalogue) ([spec 05](specs/05-catalogue.md)) and [inventory](../framework/inventory-core), joined by address.
 - Several catalogues link to each other without being merged.
 
 ### 3. Topologies
 
 **Shown.** Each run records the shape it actually had.
 
-- [Topology](../amorphic-systems/topology) ([spec 03](specs/03-topology.md)): addressed by a hash of its content, in a log that is only appended to. A topology is not signed.
+- [Topology](../framework/topology) ([spec 03](specs/03-topology.md)): addressed by a hash of its content, in a log that is only appended to. A topology is not signed.
 
 ### 4. Metadata
 
@@ -63,7 +63,7 @@ The articles compared are the text as published on 22 November 2026. The article
 
 ### 5. Consistent Addressing
 
-**Mostly.** Addresses are PURLs with versions and ranges, resolved by one resolver ([spec 01](specs/01-consistent-addressing.md), [addressing](../amorphic-systems/addressing)).
+**Mostly.** Addresses are PURLs with versions and ranges, resolved by one resolver ([spec 01](specs/01-consistent-addressing.md), [addressing](../framework/addressing)).
 
 - "Who is affected?" is answered by the [forced change demo](../demos/forced-change/docs/guide.md): a notice finds the builds that contain an affected library version, and the way in.
 - **Missing: an ordering of qualifiers, "nearness" between candidates, and type definitions.** Spec 01 takes the highest matching version and no other preference.
@@ -77,25 +77,25 @@ The articles compared are the text as published on 22 November 2026. The article
 
 ### 7. Uniform Access
 
-**Partly.** One request shape reaches a step whether it is local, remote or behind an adapter ([spec 02](specs/02-envelope-and-uniform-access.md), [access](../amorphic-systems/access)).
+**Partly.** One request shape reaches a step whether it is local, remote or behind an adapter ([spec 02](specs/02-envelope-and-uniform-access.md), [access](../framework/access)).
 
 - **Missing: a handover from stored data to a live stream, one piece of logic run as both batch and stream, and the fuller request of context and activity.** Spec 02 leaves out streams and the wider request model.
 
 ### 8. The Envelope
 
-**Mostly.** A header plus named aspects, each with its own schema, and every request and reply carries what caused it ([envelope](../amorphic-systems/envelope)). Quality facts travel as an aspect.
+**Mostly.** A header plus named aspects, each with its own schema, and every request and reply carries what caused it ([envelope](../framework/envelope)). Quality facts travel as an aspect.
 
 - **Missing: an integrity aspect, lenses, nesting, and other transports.** JSON over HTTP, or in-process.
 
 ### 9. Outcome to Expectation
 
-**Partly.** An outcome can carry what counts as good, a time to chase and a time to give up, and what to do either way ([expectation](../amorphic-systems/expectation), [data pipeline](history/data-pipeline-demo-plan.md)). Something not arriving is a state of its own.
+**Partly.** An outcome can carry what counts as good, a time to chase and a time to give up, and what to do either way ([expectation](../framework/expectation), [data pipeline](history/data-pipeline-demo-plan.md)). Something not arriving is a state of its own.
 
 - **Missing: deadlines that flow backward to the sources, expectations that are revised, and choreography.**
 
 ### 10. Amortising a Graph of Demands
 
-**Partly.** The graph is walked forward to see impact: a recipe is replaced only once every team owning one of its steps approves. Steps that can share a pass over the data are joined ([planner](../amorphic-systems/planner)).
+**Partly.** The graph is walked forward to see impact: a recipe is replaced only once every team owning one of its steps approves. Steps that can share a pass over the data are joined ([planner](../framework/planner)).
 
 - **Missing: attaching a new demand to work already running, and reusing its results.** Spec 04 leaves both out. A recipe on trial runs all of its steps again, beside the one serving.
 
@@ -107,7 +107,7 @@ The articles compared are the text as published on 22 November 2026. The article
 
 ### 12. MRP II
 
-**Partly.** The planner weighs routes by their cost, and the capacity demo forecasts a shortage before it happens ([measure](../amorphic-systems/measure)).
+**Partly.** The planner weighs routes by their cost, and the capacity demo forecasts a shortage before it happens ([measure](../framework/measure)).
 
 - **Missing: yield, the value of what an outcome unlocks, the latest safe time to start, and batching of demands.**
 
@@ -126,7 +126,7 @@ The articles compared are the text as published on 22 November 2026. The article
 ## Where the two disagree
 
 - **Composer.** In article 6 it works out how, and something else delivers. In the code the `composer` runs the steps, and the `planner` does most of what the article calls composing.
-- **Deny by default.** Article 14 says a caller with no applicable policy gets nothing. In the code, an entry that states no visibility is open to everyone ([Visibility](../amorphic-systems/addressing/src/main/java/dev/amorphic/addressing/Visibility.java)). This was chosen so that older content resolves as it always did.
+- **Deny by default.** Article 14 says a caller with no applicable policy gets nothing. In the code, an entry that states no visibility is open to everyone ([Visibility](../framework/addressing/src/main/java/dev/amorphic/addressing/Visibility.java)). This was chosen so that older content resolves as it always did.
 
 ## What could come next
 

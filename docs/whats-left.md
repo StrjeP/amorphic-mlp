@@ -14,7 +14,7 @@ A review on 22 December 2026. This is the one list of what is left. When a plan 
 | [Making room](../demos/capacity/docs/article.md) | A shortage of disk, then of memory, is seen coming and dealt with in time |
 | [Patched by Friday](../demos/forced-change/docs/article.md) | One change, written once by an AI, is applied to six services and can be audited afterwards |
 
-The framework beneath them (`amorphic-systems/`) is finished as far as the demos need it. So is the [walking skeleton](history/walking-skeleton-plan.md), the plan it grew from: its status had not been brought up to date.
+The framework beneath them (`framework/`) is finished as far as the demos need it. So is the [walking skeleton](history/walking-skeleton-plan.md), the plan it grew from: its status had not been brought up to date.
 
 ## Now: make it easy to read
 
@@ -27,8 +27,8 @@ There are about 196,000 words of documents here, and about 80,000 of them are pl
 | 3 | **One page for each demo.** Each demo's `README.md` is a short page, read in under five minutes: what it shows, how to run it, where to read more. The long pages are kept beside them, as the demo in detail | Done, 22 December 2026 |
 | 4 | **Plain words throughout.** Each article and guide is read as a newcomer would, and any word used before it is explained is fixed. Done for all five demos, 22 December 2026. Still to come: a real newcomer trying it | Somebody who has never seen this can follow the first demo without asking |
 | 5 | **The notes for AI assistants.** `CLAUDE.md` was over 11,000 words. Each part is now beside the code it describes, and [the main file](../CLAUDE.md) says where | Done, 22 December 2026 |
-| 6 | **The code.** The words in the code match [the glossary](terminology.md), what the commands print is in plain words, and each part of the framework has a short page, starting from [one that says how they fit together](../amorphic-systems/README.md) | Done, 23 December 2026 |
-| 7 | **A folder for each demo.** The first feedback was that a demo's parts were hard to find: its program, its data and its guide were in three places, under different names. Each demo gets one folder, `demos/<name>/`, all with the same shape | Done for all five, 23 December 2026. Still to decide: a plainer name for the framework's folder |
+| 6 | **The code.** The words in the code match [the glossary](terminology.md), what the commands print is in plain words, and each part of the framework has a short page, starting from [one that says how they fit together](../framework/README.md) | Done, 23 December 2026 |
+| 7 | **A folder for each demo.** The first feedback was that a demo's parts were hard to find: its program, its data and its guide were in three places, under different names. Each demo gets one folder, `demos/<name>/`, all with the same shape | Done, 23 December 2026. The framework's folder has a plainer name too: `framework/`, which was `amorphic-systems/` |
 
 The best test of step 4 is a real person: somebody new follows the first demo while you watch where they stop. [One page](newcomer-test.md) says how to do it.
 

@@ -12,7 +12,7 @@
 
 ## Builds, rewrites and evidence
 
-- What is inside a build is the framework's `:builds` (`amorphic-systems/builds`): `Stamp` writes and reads each jar's manifest (address, supplier, what it uses), a `Build` is read from its jars and known by the hash of its parts, `BuildLog` keeps each once (`.run/records/builds.jsonl`), and `Notice.exposed` finds the builds containing an affected version and the way in.
+- What is inside a build is the framework's `:builds` (`framework/builds`): `Stamp` writes and reads each jar's manifest (address, supplier, what it uses), a `Build` is read from its jars and known by the hash of its parts, `BuildLog` keeps each once (`.run/records/builds.jsonl`), and `Notice.exposed` finds the builds containing an affected version and the way in.
 - Evidence belongs to the build (slice 3): `Run`, `Gate` (`demos/forced-change/run/gate.yaml`, 100 comparisons) and `EvidenceLog`
   - A rewrite (slice 4) is `Rewrite` plus the append-only `Rewrites` log in `:builds`: written, proved, approved (by a named person, on a day, for that version alone), used (only once approved), withdrawn
   - `Rewriting` in the demo runs OpenRewrite shut in (YAML settings only, files given only, a second run changes nothing) and `Patching` applies the AI's recorded rewrite (`recordings/tidy-dates-rewrite-1.0.json`) to a service's source into `records/patched/<version>/`

@@ -1,6 +1,6 @@
 # The pricing demo's app
 
-"Moving the work". The story, the `./demo` command and its files are in `demos/pricing/CLAUDE.md`; the framework it uses is in `amorphic-systems/`. Paths are from the top of the repository unless they plainly are not.
+"Moving the work". The story, the `./demo` command and its files are in `demos/pricing/CLAUDE.md`; the framework it uses is in `framework/`. Paths are from the top of the repository unless they plainly are not.
 
 ## Code map
 

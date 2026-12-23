@@ -76,7 +76,7 @@ services:
     image: amorphic/inventory-service:0.1
     build:
       context: ../../..
-      dockerfile: amorphic-systems/inventory-service/Dockerfile
+      dockerfile: framework/inventory-service/Dockerfile
     ports: ["8100:8080"]
     environment:
       AMORPHIC_APP_URL: http://app:8080
@@ -91,7 +91,7 @@ services:
     image: amorphic/governor-service:0.1
     build:
       context: ../../..
-      dockerfile: amorphic-systems/governor-service/Dockerfile
+      dockerfile: framework/governor-service/Dockerfile
     ports: ["8110:8080"]
     environment:
       AMORPHIC_APP_URL: http://app:8080
@@ -107,7 +107,7 @@ services:
     image: amorphic/catalogue-service:0.1
     build:
       context: ../../..
-      dockerfile: amorphic-systems/catalogue-service/Dockerfile
+      dockerfile: framework/catalogue-service/Dockerfile
     ports: ["8120:8080"]
     environment:
       # Its store: the same copy the app's in-process catalogue reads (.run/records/catalogue.yaml). Append only

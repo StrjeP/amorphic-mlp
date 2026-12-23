@@ -17,7 +17,7 @@
 
 ## Seeing it coming
 
-- After each night `Governor.after` measures the disk (`pkg:location/disk`, `bytes-used`) into `measurements.jsonl` and keeps what it says in `outlooks.jsonl` (too soon, fine, filling, full; the first night that won't fit and the outcomes that stops), by `demos/capacity/run/governor-rules.yaml`; the line is `:measure`'s `Forecast` (`amorphic-systems/measure`: `Measurement`, `MeasurementLog`; tests are a water butt).
+- After each night `Governor.after` measures the disk (`pkg:location/disk`, `bytes-used`) into `measurements.jsonl` and keeps what it says in `outlooks.jsonl` (too soon, fine, filling, full; the first night that won't fit and the outcomes that stops), by `demos/capacity/run/governor-rules.yaml`; the line is `:measure`'s `Forecast` (`framework/measure`: `Measurement`, `MeasurementLog`; tests are a water butt).
 - `Governor.roomMade` takes the room off earlier measurements so the line still shows what nights add.
 
 ## What each kind of data allows

@@ -36,7 +36,7 @@ import java.util.TreeMap;
  * time it is asked for, and stored nowhere.
  *
  * <p>It is in NetworkX's node-link form, and the questions are asked of it by a tool that knows nothing of books
- * ({@code amorphic-systems/present}), which says what the words on its nodes and edges mean.
+ * ({@code framework/present}), which says what the words on its nodes and edges mean.
  */
 final class Present {
 
