@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.inventory.CatalogueView;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.HealthCheck;
+import dev.amorphic.inventory.MetaCheck;
 import dev.amorphic.inventory.ObservedInventory;
 import dev.amorphic.inventory.RoutingView;
 import java.io.IOException;
@@ -41,7 +43,7 @@ class ReadmeTest {
     }
 
     /** What the governor says with the new oven compared {@code matched} + {@code differed} times, or not at all. */
-    static String ask(Path rules, boolean compared, long matched, long differed) {
+    String ask(Path rules, boolean compared, long matched, long differed) {
         List<RoutingView.Role> roles = new ArrayList<>(List.of(role("serve", OLD, "old-oven")));
         List<EvidenceView.Comparison> comparisons = new ArrayList<>();
         if (compared) {
@@ -51,7 +53,10 @@ class ReadmeTest {
         var table = new RoutingView(1, "kitchen.yaml", roles);
         var evidence = new EvidenceView(1, List.of(new EvidenceView.Served(OLD, "remote", 2000)), comparisons);
         var inventory = new ObservedInventory(() -> table, () -> evidence,
-                (url, timeout) -> new HealthCheck(HealthCheck.Status.UP, url, 1L, "200"), () -> KNOWN, 100, Clock.systemUTC());
+                (url, timeout) -> new HealthCheck(HealthCheck.Status.UP, url, 1L, "200"),
+                (url, timeout) -> MetaCheck.answered("oven-1", url.endsWith("new-oven") ? NEW : OLD),
+                () -> CatalogueView.unknown(KNOWN), 100, Clock.systemUTC(), Map.of(),
+                dir.resolve(java.util.UUID.randomUUID() + ".jsonl"));
         var governor = new RuleGovernor(inventory, () -> KNOWN, () -> RuleTable.load(rules),
                 (yaml, source) -> { throw new AssertionError("proposing changes nothing"); }, Clock.systemUTC());
 

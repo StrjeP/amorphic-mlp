@@ -1,19 +1,19 @@
 # The Inventory Follows Deployments: Plan
 
-**Status: agreed, 23 December 2026.** Steps 1 and 2 are built. This is the first part of [spec 07](specs/07-the-concierge.md), and it is useful without the rest.
+**Status: agreed, 23 December 2026.** Steps 1 to 3 are built. This is the first part of [spec 07](specs/07-the-concierge.md), and it is useful without the rest.
 
 ## Intention
 
-The inventory says what is running. Today it can be wrong in two ways:
+The inventory says what is running. When this was agreed, it could be wrong in two ways:
 
 1. **It counts a version that isn't there.** If the address table says that Java 1.1 is at an address, and Java 1.0 answers there, the inventory reports a problem but still counts 1.1 as available. The planner may then plan with it.
 2. **It misses a version that is there.** It looks only where the table points. A version that has left the table is not seen, even if it is still running.
 
 Afterwards, the inventory counts what has answered as itself, wherever the catalogue says it can be reached. It also knows whether a deployment is still under way or has failed.
 
-## What happens today
+## What happened before
 
-Read from the code, 23 December 2026:
+Read from the code, 23 December 2026, before step 3:
 
 - **Only the pricing demo uses this inventory.** The other four have their own, so they aren't affected.
 - **The demo's script already waits for a deployment.** It starts a service, waits up to 60 seconds for it to answer and 30 for it to say who it is, and only then changes the table. If time runs out, it stops with a message, and nothing is recorded.
@@ -29,20 +29,21 @@ Each is a pull request of its own. The first three change only the framework.
 |---|---|---|
 | 1 | **The states and their record.** A binding is expected, confirmed, lost, failed or ended, read from a record that only grows. How long it may take is an expectation | A kitchen's oven is replaced in a test, and each line of the table in spec 07, section 5, comes out as written. **Done, 23 December 2026:** `Bindings`, in the inventory. Nothing uses it yet |
 | 2 | **The templates.** Two, built into the catalogue: a service in a container, and a module in the app. The new action `try-again`, with a limit | The same loss is handled in two ways, by two templates. **Done, 23 December 2026:** the inventory's `Templates` reads them. Nothing uses them yet |
-| 3 | **The inventory uses them.** Only a confirmed version counts as available, and it looks wherever the catalogue says a version can be reached | Both mistakes above have a test that fails today |
+| 3 | **The inventory uses them.** Only a confirmed version counts as available, and it looks wherever the catalogue says a version can be reached | Both mistakes above have a test that fails today. **Done, 23 December 2026:** `ObservedInventory` keeps the record, and the pricing app looks every five seconds |
 | 4 | **The pricing demo.** Its script tells the inventory when a deployment starts and when a service is stopped on purpose, and `./pricing-demo inventory` shows the states | Putting Java 1.0 back by hand shows 1.1 as not there, and `plan` doesn't use it. Python, switched off at step 3b, shows as ended |
 | 5 | **Trying again.** When a deployment fails, the script does what the template says | A service that fails to start once is started again, and the record shows both attempts |
 
 ## What changes for a reader
 
 - **The tour stays the same.** It never shows the inventory's output.
-- **The guide and `DETAILS.md` quote that output,** so those blocks are captured again in step 4. `DETAILS.md` also says that the inventory "keeps nothing between asks", which will no longer be true.
+- **The guide and `DETAILS.md` quote that output,** so those blocks are captured again in step 4. `DETAILS.md` also said that the inventory "keeps nothing between asks", which step 3 corrected.
 - **The plans shown should stay the same.** The one in the tour is made at step 4, when both pricing services have been stopped, so there is no old version to find. Step 3 checks this.
 - **The catalogue's change numbers should stay the same.** The guide quotes them ("change 38"). Templates built into the catalogue come before its own log, so they don't add to the count. Step 2 checked this.
 
 ## Things to watch
 
-- **The record must be reachable wherever the inventory runs.** It can run inside the app or as a service of its own, and `./pricing-demo tooling` moves it. The service can't reach the folder of records today, so step 4 gives it access.
+- **The record must be reachable wherever the inventory runs.** It can run inside the app or as a service of its own, and `./pricing-demo tooling` moves it. The service can't reach the folder of records, so for now it keeps a record of its own. Step 4 gives it access. Only one may write at a time: the app's inventory already stops looking while the service is in use, but it holds what it had read, so it must read the record again when it takes over.
+- **What runs inside the app isn't followed yet.** There is nobody separate to ask, so it is there whenever the table says so. The template for a module in the app therefore has no use so far.
 - **Looking in more places takes longer.** Most of the time nothing answers at the extra addresses. They are asked at the same time as the rest, within the same limit.
 - **One address may be listed for several versions.** Java 1.0 and 1.1 share one. The answer to "who are you?" decides which of them is confirmed.
 - **The newcomer test is best done before step 4,** which changes what the first demo prints.

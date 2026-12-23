@@ -94,6 +94,9 @@ class CatalogueRoutingTest {
                     .toString());
         });
         stub.createContext("/health", ex -> ToolingRoutingTest.reply(ex, 200, "{\"status\":\"ok\"}"));
+        // One that can't say what it is isn't counted as there (spec 07, section 5).
+        stub.createContext("/meta", ex -> ToolingRoutingTest.reply(ex, 200, "{\"address\":\"pkg:instance/catalogue-stub\","
+                + "\"realises\":\"" + Tooling.CATALOGUE_ADDRESS + "\"}"));
         stub.start();
         stubUrl = "http://127.0.0.1:" + stub.getAddress().getPort();
     }

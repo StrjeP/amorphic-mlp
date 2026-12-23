@@ -2,7 +2,7 @@
 
 The [catalogue](../catalogue/README.md) says what is known. That doesn't tell you what is there this morning: a step may be switched off, or a different version may have been put in its place. The inventory goes and looks.
 
-It keeps nothing between one look and the next. Each time it is asked, it reads where calls are sent, asks each program there whether it is well and who it is, and compares the answers with the catalogue. So it can't be out of date.
+Each time it is asked, it looks again, so its answer can't be out of date. It goes to wherever calls are sent, and to wherever the catalogue says a version can be reached. At each place it asks whether anything is there, whether it is well, and which version it is. It also keeps a record of what it saw, so a version that has gone is still known.
 
 ## Looking at a kitchen
 
@@ -17,17 +17,18 @@ The oven is switched off
     not ready: pkg:kitchen/bake@1.1 (serve, http://oven) isn't answering its health check: no answer
 
 Somebody has put the old oven back
-    available: pkg:kitchen/mix@1.0, pkg:kitchen/bake@1.1
+    available: pkg:kitchen/mix@1.0, pkg:kitchen/bake@1.0
+    not ready: pkg:kitchen/bake@1.1 (serve, http://oven) isn't there: pkg:kitchen/bake@1.0 answers instead
     problem: the serving version of bake is routed to pkg:kitchen/bake@1.1, but http://oven is oven-2, which runs pkg:kitchen/bake@1.0
 ```
 
 - **Only what answers is available.** The [planner](../planner/README.md) is given this list, so it never plans to use an oven that is off.
-- **Being well isn't enough.** On the third day the oven answers happily, so it still counts as available. But the inventory also asks *who* is there, finds that it isn't the oven we meant to use, and reports that as a problem.
+- **Being well isn't enough.** On the third day an oven answers happily, but the inventory also asks *who* is there. It is the old one, so that is what counts as available, and the version we meant to use doesn't. The difference is reported as a problem.
 - **It reports, and changes nothing.** What to do about it is for a person to decide.
 
 ## Ready to judge?
 
-An inventory also says whether there is enough to go on. If something isn't answering, or too few calls have been made since the last change, it isn't **ready**, and it says why. The first demo's [governor](../governor-core/README.md) waits until it is ready before it proposes a move.
+An inventory also says whether there is enough to go on. If something isn't answering, the wrong version is, or too few calls have been made since the last change, it isn't **ready**, and it says why. The first demo's [governor](../governor-core/README.md) waits until it is ready before it proposes a move.
 
 ## Where to look
 
@@ -35,6 +36,7 @@ An inventory also says whether there is enough to go on. If something isn't answ
 |---|---|
 | `Inventory`, `InventorySnapshot` | Asking, and what was found |
 | `ObservedInventory` | Where the looking and comparing is done |
+| `Bindings`, `Binding` | The record of what was seen, and where each version stands: expected, confirmed, lost, failed or ended |
 | `Planning` | Looks, then gives the planner what it found |
 | `RemoteInventory` | Asking an inventory that runs as a [service of its own](../inventory-service) |
 | [`ReadmeTest`](src/test/java/dev/amorphic/inventory/ReadmeTest.java) | The example above, checked each time the tests run |

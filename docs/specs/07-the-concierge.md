@@ -63,7 +63,7 @@ If the version now serving is among those left, it is the best. Otherwise the be
 
 The same address is often used again: version 1.1 is deployed where 1.0 was. For a while, the version the table names and the version that answers are not the same. That is normal during a deployment, and a fault if it lasts.
 
-Today a binding is checked when a new table is applied, and not again until the next one. A later deployment to the same address changes who answers, and nothing updates the binding. The replies and the inventory do show it, but nothing acts on that.
+The app checks a binding when a new table is applied, and not again until the next one. A later deployment to the same address changes who answers. So the inventory follows each binding.
 
 So each binding has a state, for one version at one address:
 
@@ -170,14 +170,14 @@ Each answer is recorded: who asked, for what, and where they were sent. Before a
 |---|---|
 | Constraints in an address | Built: `Address`, `Resolver` |
 | Who may have a version | Built: `Visibility`. In the pricing demo every version is open to everyone, so the address table is what shows that one is on trial |
-| Who really answers at an address | The inventory asks, and reports a wrong answer as a problem, but still counts the expected version as available. **To change:** only a confirmed binding counts |
-| A binding that follows a deployment | Its states and their record are built (`Bindings`). **Missing:** nothing uses them yet, so a binding is still checked only when a table is applied |
+| Who really answers at an address | Built: only a version that has answered as itself counts, and the inventory isn't ready while another answers in its place |
+| A binding that follows a deployment | Built, for what runs as a service: the inventory looks every five seconds and keeps the record. **Missing:** it isn't told when a deployment starts |
 | How long to wait, and what to do then | Built: the catalogue's templates, and `try-again` with its limit. **Missing:** something that carries them out |
-| Old versions that still run | The inventory looks only where the address table points, so a capability's version that has left the table isn't seen, even if it is running. **To change:** look wherever the catalogue says a version can be reached |
+| Old versions that still run | Built: the inventory looks wherever the catalogue says a version can be reached |
 | Choosing by more than the highest version | **Missing:** `Preference` has one value |
 | An app that honours the constraints | **Missing:** the pricing app routes by name alone |
 
-The two changes to the inventory also affect the planner, which would no longer plan with a version that isn't there, and could plan with an old one that is.
+The changes to the inventory also affect the planner, which no longer plans with a version that isn't there, and can plan with an old one that is.
 
 ## 10. The first build
 

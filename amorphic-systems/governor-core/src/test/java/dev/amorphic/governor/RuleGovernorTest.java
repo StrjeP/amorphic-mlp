@@ -8,6 +8,7 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.HealthCheck;
+import dev.amorphic.inventory.MetaCheck;
 import dev.amorphic.inventory.ObservedInventory;
 import dev.amorphic.inventory.RoutingView;
 import java.nio.file.Files;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Drives the governor through the demo with the real inventory, catalogue and rule table. At each
@@ -43,10 +45,20 @@ class RuleGovernorTest {
 
     Catalogue catalogue = Catalogue.load(ENV.resolve("catalogue.yaml"));
 
+    @TempDir
+    Path dir;
+
+    /** Wherever the table points, the version it names answers. */
+    MetaCheck whoeverIsRouted(String url, Duration timeout) {
+        return table.get().roles().stream().filter(r -> url.equals(r.url())).findFirst()
+                .map(r -> MetaCheck.answered("there-1", r.address())).orElse(MetaCheck.noAnswer("no answer"));
+    }
+
     RuleGovernor governor() {
         var inventory = new ObservedInventory(table::get, evidence::get,
                 (url, timeout) -> new HealthCheck(HealthCheck.Status.UP, url + "/health", 1L, "200"),
-                () -> catalogue, 100, Clock.systemUTC());
+                this::whoeverIsRouted, () -> CatalogueView.unknown(catalogue), 100, Clock.systemUTC(), Map.of(),
+                dir.resolve(java.util.UUID.randomUUID() + ".jsonl"));
         return new RuleGovernor(inventory, () -> catalogue, () -> RuleTable.load(ENV.resolve("governor-rules.yaml")),
                 (yaml, source) -> sink.apply(yaml, source), Clock.systemUTC());
     }
@@ -402,7 +414,8 @@ class RuleGovernorTest {
     RuleGovernor recipeGovernor() {
         var inventory = new ObservedInventory(table::get, evidence::get,
                 (url, timeout) -> new HealthCheck(HealthCheck.Status.UP, url + "/health", 1L, "200"),
-                () -> view.get().catalogue(), 100, Clock.systemUTC());
+                this::whoeverIsRouted, () -> CatalogueView.unknown(view.get().catalogue()), 100, Clock.systemUTC(),
+                Map.of(), dir.resolve(java.util.UUID.randomUUID() + ".jsonl"));
         return new RuleGovernor(inventory, view::get, () -> RuleTable.load(ENV.resolve("governor-rules.yaml")),
                 (yaml, source) -> sink.apply(yaml, source), (c, e, a, n) -> catalogueSink.append(c, e, a, n),
                 Clock.systemUTC());

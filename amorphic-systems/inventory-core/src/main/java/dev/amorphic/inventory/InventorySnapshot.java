@@ -10,13 +10,14 @@ import java.util.Set;
 /**
  * One observation of the system. Immutable, and built fresh on every call.
  *
- * @param ready           true when every remote address answers /health, the evidence belongs to the live
+ * @param ready           true when every remote address answers /health as the version routed there, the evidence belongs to the live
  *                        table's generation, and there is enough of it to judge
  * @param notReadyBecause why it isn't ready, in plain words (empty when ready)
  * @param placements      what the live table routes, and how each address is doing
  * @param catalogue       every catalogued version and how it is currently used
  * @param problems        mismatches between the table and the catalogue; reported, not acted on
  * @param catalogueCache   the state of the catalogue copy this observation used (spec 05), or null if not known
+ * @param standings       where each version stands at each place it has been seen or expected (spec 07, section 5)
  */
 public record InventorySnapshot(
         Instant observedAt,
@@ -29,7 +30,38 @@ public record InventorySnapshot(
         EvidenceView evidence,
         List<CatalogueEntry> catalogue,
         List<String> problems,
-        CatalogueView.State catalogueCache) {
+        CatalogueView.State catalogueCache,
+        List<Standing> standings) {
+
+    /**
+     * Where one version stands at one place, as the record has it ({@link Binding}).
+     *
+     * @param answers whether it answered as itself there in this look
+     */
+    public record Standing(String version, String where, Binding.State state, Instant since, String instance, String why,
+            List<String> actions, boolean answers) {
+
+        public Standing {
+            actions = actions == null ? List.of() : List.copyOf(actions);
+        }
+
+        static Standing of(Binding b, boolean answers) {
+            return new Standing(b.version().toString(), b.where(), b.state(), b.since(), b.instance(), b.why(),
+                    b.actions().stream().map(dev.amorphic.expectation.Action::word).toList(), answers);
+        }
+
+        /** Whether it is there to be used: it is confirmed, and answered just now. */
+        public boolean usable() {
+            return answers && state == Binding.State.CONFIRMED;
+        }
+    }
+
+    public InventorySnapshot(Instant observedAt, long generation, String tableSource, boolean ready,
+            List<String> notReadyBecause, int minEvidence, List<Placement> placements, EvidenceView evidence,
+            List<CatalogueEntry> catalogue, List<String> problems, CatalogueView.State catalogueCache) {
+        this(observedAt, generation, tableSource, ready, notReadyBecause, minEvidence, placements, evidence, catalogue,
+                problems, catalogueCache, List.of());
+    }
 
     public InventorySnapshot(Instant observedAt, long generation, String tableSource, boolean ready,
             List<String> notReadyBecause, int minEvidence, List<Placement> placements, EvidenceView evidence,
@@ -66,16 +98,18 @@ public record InventorySnapshot(
     }
 
     /**
-     * The versions running now: each routed address that answers {@code /health} (or runs in-process), and tooling
-     * seen running where the table doesn't route it. This is what the planner may use (only what is observed).
+     * The versions running now: what the table routes inside the app, each version that answered as itself at a place it
+     * can be reached, whether or not the table points there, and tooling known to run where the table doesn't route it.
+     * This is what the planner may use (only what is observed).
      */
     public Set<Address> available() {
         Set<Address> out = new LinkedHashSet<>();
         for (Placement p : placements) {
-            if (p.health() != null && p.health().healthy()) {
+            if ("local".equals(p.bindingType())) {
                 parse(p.address(), out);
             }
         }
+        standings.stream().filter(Standing::usable).forEach(s -> parse(s.version(), out));
         for (CatalogueEntry e : catalogue) {
             if (e.runningAs() != null) {
                 parse(e.address(), out);
@@ -97,5 +131,6 @@ public record InventorySnapshot(
         placements = List.copyOf(placements);
         catalogue = List.copyOf(catalogue);
         problems = List.copyOf(problems);
+        standings = standings == null ? List.of() : List.copyOf(standings);
     }
 }

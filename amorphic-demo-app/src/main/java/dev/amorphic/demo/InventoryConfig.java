@@ -14,6 +14,7 @@ import dev.amorphic.inventory.Json;
 import dev.amorphic.inventory.ObservedInventory;
 import dev.amorphic.inventory.RoutingView;
 import dev.amorphic.inventory.Tooling;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,12 +34,13 @@ class InventoryConfig {
 
     @Bean
     Inventory inventory(ReloadableRouting routing, EvidenceRecorder evidence, CatalogueCache catalogue,
-            @Value("${amorphic.inventory.min-evidence}") int minEvidence) {
-        Inventory local = new ObservedInventory(
+            @Value("${amorphic.inventory.min-evidence}") int minEvidence,
+            @Value("${amorphic.inventory.record}") String record) {
+        ObservedInventory local = new ObservedInventory(
                 () -> routingView(routing.current()),
                 () -> evidenceView(evidence.summary()),
                 new HttpHealthProbe(),
-                // Who answers at each remote binding (spec 03): shown on the placement, a mismatch is a problem.
+                // Which version answers at each place (spec 03): only that one counts as there.
                 new HttpMetaProbe(),
                 // The app's copy of the catalogue, with its state: stale or a refused edit shows up here.
                 () -> CatalogueView.of(catalogue),
@@ -46,8 +48,13 @@ class InventoryConfig {
                 Clock.systemUTC(),
                 // Where the tooling runs when the address table doesn't route it, and the capabilities that
                 // always run in the app.
-                placements());
-        return new RoutedInventory(() -> routing.current().table(), local);
+                placements(),
+                // What it saw, one line each time that changed (spec 07, section 5).
+                Path.of(record));
+        RoutedInventory routed = new RoutedInventory(() -> routing.current().table(), local);
+        // Only while this is the inventory in use: as a service, that one looks for itself.
+        local.watch(ObservedInventory.EVERY, routed::here);
+        return routed;
     }
 
     static Map<dev.amorphic.addressing.Address, String> placements() {
