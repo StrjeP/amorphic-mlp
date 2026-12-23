@@ -21,13 +21,14 @@ Each demo can be met in three ways. The **tour** tells the story in your termina
 ## To know where things stand
 
 - [What is finished, and what is left](whats-left.md)
+- [Trying it on a newcomer](newcomer-test.md): how to find out whether somebody new can follow the first demo
 - [The series and the code](series-comparison.md): each idea in the articles, and how much of it runs here
 
 ## To work on the framework
 
 - [The parts of the framework](../amorphic-systems/README.md): what each one is for, and how they fit together. The `CLAUDE.md` in each folder has notes for AI assistants: dense, but the most detailed account of the code
 - [Terminology](terminology.md): what each word means here, and why it was chosen
-- The specs: [addressing](specs/01-consistent-addressing.md), [the envelope and access](specs/02-envelope-and-uniform-access.md), [topology](specs/03-topology.md), [composition](specs/04-composition.md), [the catalogue](specs/05-catalogue.md) and [judging AI answers](specs/06-eval-runs-and-the-gate.md). [The Concierge](specs/07-the-concierge.md) is built. Its two plans are [the inventory's](inventory-bindings-plan.md) and [its own](concierge-plan.md)
+- The specs: [addressing](specs/01-consistent-addressing.md), [the envelope and access](specs/02-envelope-and-uniform-access.md), [topology](specs/03-topology.md), [composition](specs/04-composition.md), [the catalogue](specs/05-catalogue.md) and [judging AI answers](specs/06-eval-runs-and-the-gate.md). [The Concierge](specs/07-the-concierge.md) is built.
 
 ## Kept, but not needed
 

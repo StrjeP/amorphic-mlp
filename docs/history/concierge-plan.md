@@ -1,6 +1,6 @@
 # The Concierge: Plan
 
-**Status: agreed, 23 December 2026.** Both steps are built. This is the rest of [spec 07](specs/07-the-concierge.md); the first part, [the inventory](inventory-bindings-plan.md), is finished.
+**Status: finished, 23 December 2026.** Both steps are built. This is the rest of [spec 07](../specs/07-the-concierge.md); the first part, [the inventory](inventory-bindings-plan.md), is finished.
 
 ## Intention
 
@@ -67,12 +67,6 @@ Step 3 is the one worth showing. Java serves everybody, and a caller that still 
 
 ## For later
 
-Two directions from the user, 23 December 2026. Neither is built here, but the first steps mustn't make them harder.
-
-**Where something is, as a qualifier.** The catalogue would say where each thing is, in the same way as it says which language it is written in. A caller could then ask for a place, and the inventory could easily find the *nearest* one that is running. One thing to settle then: the same version may run in several places, and today a version's qualifiers are part of its name.
-
-**An answer made of several parts.** A real request would ask for more than a language: "a price, from a REST service written in Java". There may be no single thing that is all of that. The system could then propose a combination that is, such as a Java version with something in front of it that speaks REST. How it would do so is still to be talked through. The planner already puts steps together to reach a result, so it is the likely place to start.
-
-So a no from the Concierge says which part of the request each version failed on. That is what a later step would need, to know what is missing.
+Two ideas came out of this plan: finding the *nearest* running version, and an answer made of several parts. They are in [what is left](../whats-left.md#waiting).
 
 **Not in this plan:** other ways to choose (nearest, cheapest, quickest), a Concierge that runs as a service of its own, using it for the steps of a recipe, and a command that shows who has been relying on an old version. The record for that last one is kept from step 1.
