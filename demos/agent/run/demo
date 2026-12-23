@@ -489,6 +489,7 @@ Judging the answer: a shop's support pipeline, whose steps are prompts on a lang
 its customers are invented. The model's answers are real, and were recorded: no model is called, and nothing is spent.
 
   tour fix [--no-pause]  start here: a better prompt that helps most customers, and is held (about two minutes)
+  tour judge [--no-pause]  new messages, two answers to each, and you say which is right (about two minutes)
   tour [--no-pause]     the whole story in nine panels, in plain words, from a fresh run (about ten minutes; Enter approves
                         each proposal, and four times you say which of two answers is right)
   up                    build the app and start it (port $APP_PORT; APP_PORT moves it)
@@ -523,6 +524,7 @@ cmd="${1:-help}"
 case "$cmd" in
   tour)
     if [[ "${1:-}" == "fix" ]]; then shift; exec "$ENV_DIR/scripts/tour-fix.sh" "$@"; fi
+    if [[ "${1:-}" == "judge" ]]; then shift; exec "$ENV_DIR/scripts/tour-judge.sh" "$@"; fi
     exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
   up)    cmd_up ;;
   run)   cmd_run "$@" ;;

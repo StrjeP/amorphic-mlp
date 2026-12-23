@@ -28,13 +28,43 @@ The shop has 281 test messages whose right answers are known. The AI gets 197 ri
 2. **An AI writes a better prompt for that step.** It is shown some of the mistakes, and the rest are kept back to test it.
 3. **The fix helps 19 customers and harms 3.** It is tested first on the messages where a mistake does most harm. One of the three wants £303 back. Over £250, a person must decide, and the new prompt promises the money. So the fix is held, and you aren't even asked.
 4. **It learns from what it broke.** The second try gets those three right. It's tested together with a better prompt for writing the reply, and is held too, because too many ordinary refunds go wrong.
-5. **The third try passes.** It helps 65 customers. It harms 8, but none where the harm is serious, and no more than luck would explain. Now it can be tried on real messages, if you agree.
+5. **The third try passes.** It helps 65 customers. It harms 8, but none where the harm is serious, and no more than luck would explain. Now it can be tried on new messages, if you agree.
 
 ```bash
 ./agent-demo tour fix
 ```
 
 You need Java 21, curl and jq. The tour takes about two minutes, and a minute or two more the first time, while it builds. When you have finished, `./agent-demo down` clears up.
+
+## 2. You are the judge
+
+*Nobody has worked out the right answers to new messages, so a person has to decide.*
+
+### What it shows
+
+- **Passing the tests isn't enough.** New messages bring what the tests didn't think of.
+- **You only read where the two differ.** Out of 21 messages, that's seven.
+- **One worse answer is enough to stop it.** You aren't asked for an average.
+
+### The set-up
+
+The new version has passed its tests, and you agreed to try it. Now 21 new messages arrive. Each is answered twice, by today's version and by the new one. Customers still get today's answers.
+
+For the test messages, the right answers were known. For these, they aren't.
+
+### What happens
+
+1. **The two versions decide 14 the same.** There's nothing to choose between them, so nobody needs to read those.
+2. **You read one where they differ.** Femi wants to return a £28 copper planter, bought in a sale and delivered 15 days ago. Today's version promises the money. The new one says no, because sale items have 14 days.
+3. **You say which is right.** If you say the old one, the trial ends there, however good the tests were.
+4. **The other six are read too.** The demo's author read them beforehand. The new answer is right on five, and either would do on the sixth.
+5. **You release it.** Customers now get the new answers. On the tests, that's 256 right of 281, up from 197, and 8 wrong promises, down from 24. Each answer costs about a tenth more.
+
+```bash
+./agent-demo tour judge
+```
+
+It takes about two minutes.
 
 ## The rest of the story
 
@@ -44,7 +74,6 @@ You need Java 21, curl and jq. The tour takes about two minutes, and a minute or
 
 This longer tour takes about ten minutes. It starts from the beginning, and then goes on:
 
-- **You are the judge.** New messages arrive, and nobody has worked out their answers. Where the old and new versions differ, you say which is right.
 - **Something is missing.** Nothing checks a reply before it is sent. The system works out what such a check would have to do, and an AI builds it. The first version is held, because it lets 9 wrong refunds through.
 - **The same answers for less.** A smaller AI does one step, ordinary code does another, and one step does the work of two. Every safeguard is still there.
 
@@ -56,7 +85,7 @@ It isn't perfect. 16 messages are still answered wrongly, or differently from on
 
 | Command | What it does |
 |---|---|
-| `./agent-demo tour fix` | The first story |
+| `./agent-demo tour fix`, `tour judge` | The first two stories |
 | `./agent-demo tour` | The whole story |
 | `./agent-demo run T-0219` | Answers one message (a "ticket"), step by step, beside the right answer |
 | `./agent-demo evals` | Marks all the test tickets, by kind |
@@ -67,7 +96,7 @@ Look at the decisions before you run `down`, which clears the records.
 
 ## Where next
 
-- **Why each step of the first story works:** [the deep dive](docs/deep-dive.md)
+- **Why each step of these two stories works:** [the deep dive](docs/deep-dive.md)
 - **The larger ideas:** [the article](docs/article.md)
 - **Do each step yourself:** [the guide](docs/guide.md), about 30 minutes
 - **Every command and file, and how the answers were recorded:** [the demo in detail](docs/details.md)

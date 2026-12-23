@@ -1,6 +1,6 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells the first story, "A fix that isn't safe", in short, and `./agent-demo tour fix` shows it happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells the first two stories in short, and `./agent-demo tour fix` and `./agent-demo tour judge` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
 The rest of the story is in [the article](article.md).
 
@@ -26,7 +26,7 @@ All 27 wrong answers to late requests start at the third step, **policy**, which
 
 The new prompts for **policy** were written by the **refiner**, an AI that is shown some of what a step got wrong. The rest are kept back, to see whether its fix works on tickets it hasn't seen.
 
-The tour leaves out two things about its attempts. Its very first was set aside before it was tested, because it had been taught from another step's mistake. And the second try in the story passed the tests by itself, but was then stopped on a live message. That is why it was tested again, together with the new prompt for the reply.
+The tour leaves out two things about its attempts. Its very first was set aside before it was tested, because it had been taught from another step's mistake. And the second try in the story passed the tests by itself, but was then stopped on a new message. That is why it was tested again, together with the new prompt for the reply.
 
 The better prompt for writing the reply came from outside the system: Claude drafted it while the demo was being built. It is checked in the same way as the refiner's, and a prompt written by you would be too.
 
@@ -52,11 +52,33 @@ This is how it worked out for refunds asked for in time:
 | Second try | 5 | 0 | 1 time in 32 | Held |
 | Third try | 4 | 0 | 1 time in 16 | Not held |
 
-One customer made the difference. Any limit has to fall somewhere, and this one was set before the results were known. It isn't the last check either: next the new version answers real messages beside today's, and a person compares the two.
+One customer made the difference. Any limit has to fall somewhere, and this one was set before the results were known. It isn't the last check either: next the new version answers new messages beside today's, and a person compares the two.
 
 ## What your approval does
 
 You approve a **trial**, and not a release. The new version answers new messages, called **live tickets**, beside today's version. Customers go on getting today's answers until you approve a second time.
+
+## Judging without the answers
+
+The trial needs at least 20 live tickets, a number set beforehand. Nobody has worked out the right answers to them, so all that can be done is to compare the new version with today's. A better version is meant to decide some of them differently. So counting how many match would hold back the very versions worth having.
+
+Where the two decide the same, there is nothing to choose. Where they don't, a person says which is right. Two answers count as different if they name different rules, even when both refuse:
+
+| The customer | Today's version | The new version | Which is right |
+|---|---|---|---|
+| Femi: a sale item, 15 days on | promises a refund | refuses, by the sale rule | New |
+| Nadia: two armchairs, £620, still wrapped | refuses | passes her to a person | New |
+| Mr Birch: a bedside table that broke after five weeks | promises a new one | refuses, as more than 30 days have passed | New |
+| Asks where an order is, a day late | refunds the delivery fee, which wasn't asked for | says it will find out | New |
+| Gareth: a clock, 39 days on | refuses, naming no rule | refuses, naming the rule | New |
+| Oonagh: a used garlic press, 42 days on | refuses, naming no rule | refuses, naming the rule | New |
+| Callum: a lampshade, 43 days on | refuses, naming no rule | refuses, but says it was opened, and he said the seal wasn't broken | Either |
+
+Femi's is the one you judge in the tour. The demo's author read the rest beforehand.
+
+One answer that a person calls worse holds the new version, and the governor proposes ending the trial. It isn't averaged against the good ones. The tests already say how it does overall, and the trial is there to find the harm that they missed.
+
+A judgement like this is recorded with the name of whoever made it. If you side with the old answer in the tour, the tour changes it so that the story can go on, and that change is recorded as the tour's.
 
 ## Where next
 

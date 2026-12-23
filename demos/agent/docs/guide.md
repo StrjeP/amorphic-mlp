@@ -88,10 +88,14 @@ The first command builds the app and starts it, which takes a minute or two the 
 
 ## The short version: a narrated tour
 
-The first two parts have a short tour of their own, which takes about two minutes:
+Parts 1 to 4 are told in two short tours, of about two minutes each:
 
 ```bash
 ./agent-demo tour fix
+```
+
+```bash
+./agent-demo tour judge
 ```
 
 This one tells the whole story, in about ten:
@@ -101,7 +105,7 @@ This one tells the whole story, in about ten:
 ```
 
 It tells the same story in plain words. You approve each proposal by pressing Enter, and four times you say which of
-two answers is right. Both tours start afresh, and the detail goes to `demos/agent/run/.run/tour.log`.
+two answers is right. Every tour starts afresh, and the detail goes to `demos/agent/run/.run/tour.log`.
 
 Before following the rest of this guide, stop it and clear what it recorded. The next command starts afresh:
 

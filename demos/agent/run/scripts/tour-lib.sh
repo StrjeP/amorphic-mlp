@@ -87,6 +87,52 @@ approve() {
   esac
 }
 
+# Shows one live ticket and its two answers, and asks the reader which is right. CHOSE keeps what they said.
+CHOSE=""
+choose() {
+  local ticket="$1" rule="$2" t word=""
+  t="$(get "/live/$ticket")"
+  printf '\n  A customer writes (%s):\n\n' "$ticket"
+  jq -r '.ticket.message' <<<"$t" | sed '/^$/d' | quoted
+  printf '\n'
+  jq -r "$WORDS"'.ticket.order as $o | "The shop'\''s record: " + ([$o.items[] | .name + ", \(.price | pounds)" + (if .sale then ", bought in a sale" else "" end)] | join("; ")) + ". "
+    + (if $o.delivered then "Delivered \($o.delivered), and the customer wrote \(.days) days later." else "It was due on \($o.promised), and hasn'\''t arrived." end)' <<<"$t" \
+    | while IFS= read -r l; do note "$l"; done
+  printf '\n'
+  note "Today's answer: $(jq -r "$WORDS"'.answers.served | said' <<<"$t")"
+  jq -r '.answers.served.reply' <<<"$t" | sed '/^$/d' | quoted
+  printf '\n'
+  note "The new version's answer: $(jq -r "$WORDS"'.answers.beside | said' <<<"$t")"
+  jq -r '.answers.beside.reply' <<<"$t" | sed '/^$/d' | quoted
+  printf '\n'
+  note "$rule"
+  if [[ "$PAUSE" == true ]]; then
+    while [[ -z "$word" ]]; do
+      printf '\n'
+      read -r -p "Which is right? (new, old or both) " word
+      case "$word" in new|old|both) ;; *) echo "Type new, old or both."; word="" ;; esac
+    done
+  else
+    word=new
+    dim "  (which is right? answered new)"
+  fi
+  CHOSE="$word"
+  run live "$ticket" "$word"
+  if [[ "$word" == old ]]; then
+    note "Then this version stops here. One customer answered worse is enough, and the governor now proposes to end the trial."
+    note "To let the story go on, the tour changes that to new. It is recorded as the tour's word, not yours."
+    DEMO_APPROVER="the tour" run live "$ticket" new
+  else
+    green "  Noted."
+  fi
+}
+
+# Tickets read by the demo's author beforehand, so that the reader isn't asked about each.
+read_before() {
+  local pair
+  for pair in "$@"; do DEMO_APPROVER="the demo's author" run live "${pair%%=*}" "${pair##*=}"; done
+}
+
 # Stops the tour when the demo didn't do what the next line is about to say it did.
 expect() {
   [[ "$1" == "$2" ]] || { red "  That isn't what should have happened: $3 (got $1, not $2). See $LOG"; exit 1; }
