@@ -1,8 +1,12 @@
-# Reshaping the pipeline: the data pipeline demo
+# Pipeline demo: doing less work
 
-## Start here: one check too many
+The pricing demo moved a job without changing it. This one changes the steps themselves: it finds the work nobody needs, and removes it safely.
 
-Two teams turn the day's orders from six shops into a sales report. **Intake** collects the orders, and checks that nothing is missing. **Reporting** checks that again, then adds up each shop's sales.
+It is told in short stories about the same six shops. Each adds an idea or two to the one before, so take them in order.
+
+## 1. One check too many
+
+Two teams turn the day's orders into a sales report for the board. **Intake** collects the orders, and checks that nothing is missing. **Reporting** checks that again, then adds up each shop's sales.
 
 The system spots that the second check adds nothing, and plans the same report without it. Both ways run side by side for a week. The reports match, both teams agree, and the new way takes over.
 
@@ -10,93 +14,53 @@ The system spots that the second check adds nothing, and plans the same report w
 ./pipeline-demo tour simple
 ```
 
-It takes about a minute, and a minute or two more the first time, while it builds. You need Java 21, curl, jq and python3.
+You need Java 21, curl, jq and python3. The tour takes about a minute, and a minute or two more the first time, while it builds. When you have finished, `./pipeline-demo down` clears up.
 
-## The full pipeline: four teams
+## 2. Four teams
 
-You have just taken charge of a job that runs every night. Four teams take the day's orders from six shops, one team after another, and turn them into a sales report for the board.
+### What it shows
 
-The report is right, but it is costly to make. Each team checks what it is handed, and keeps its own copy in case it has to start again. So the night's orders are read eight times and copied three times. Every team is being careful with the part it can see, and nobody can see the whole.
+- **Waste builds up between teams.** Four of the nine steps check what an earlier step has already made sure of.
+- **Work can be combined across teams.** Three teams' steps become one, and nobody drew the plan.
+- **Going back stays easy.** The old way is kept until every kind of night has gone well without it.
 
-You want it cheaper. The board's report must never be wrong on the way, and every team whose work changes has to agree.
+### The set-up
 
-## Run it
+The job has grown. There are far more orders, and the board now wants its sales by region, so two more teams have joined.
 
-You need Java 21, curl, jq and python3. From the top of the repository:
+| Team | Its job | Also |
+|---|---|---|
+| Intake | collects the orders and checks them | keeps a copy |
+| Cleaning | takes out orders that were sent twice | checks first, keeps a copy |
+| Enrichment | adds each customer's region | checks first, keeps a copy |
+| Reporting | adds up each region's sales | checks twice first |
+
+Each team is being careful. Together, they read the night's orders eight times and copy them three times.
+
+### What happens
+
+1. **The system finds four checks that add nothing,** in the same way as before.
+2. **It goes further.** Cleaning, Enrichment and Reporting each work on one order at a time, so their work can be done together, in one step. The orders would be read twice and copied once.
+3. **The new way earns its place.** The reports match for seven nights, all four teams agree, and one more night goes well.
+4. **The old way stays ready.** A good week isn't proof: a Sunday, a month end or a quarter end could each be different.
+5. **The old way is switched off.** By the end of December, each kind of night has gone well without it. Two of the copies go too.
 
 ```bash
 ./pipeline-demo tour
 ```
 
-It takes about five minutes, and a minute or two more the first time, while it builds. The nights are simulated, so weeks go by in moments. Nothing changes until you press Enter to approve it.
+It takes about two minutes. Press Enter to approve each change.
 
-To stop it and clear up:
+## Later stories
 
-```bash
-./pipeline-demo down
-```
+- **3. A change on purpose** (`./pipeline-demo tour refunds`, about two minutes). Refunds are being counted as sales, so the report has to change. The fix says beforehand what will differ, and anything else waits for a person to check.
+- **4. Work you don't run** (`./pipeline-demo tour partners`, about eight minutes; it also needs [uv](https://docs.astral.sh/uv/)). The shops now sell books, and you depend on suppliers, a wholesaler and an accountant. You can't see inside their work, so the system tracks what is expected of each, and warns you while there is time to act.
+- **5. One late file** (`./pipeline-demo tour network`, about four minutes). One shop's file doesn't arrive, and several jobs wait on it. Each works out what that means for itself.
 
-## What you will see
+## Go further
 
-1. **The job as it is.** Nine steps, eight readings of the orders, three copies.
-2. **Checks that add nothing.** The system finds four steps that check what an earlier team has already made sure of.
-3. **A shorter way.** It works out a new set of steps that reads the orders twice and copies them once.
-4. **A week of proof.** The new way runs beside the old one every night. The board still gets the old report, and the two must match.
-5. **Every team agrees.** Then one more night has to go well before the board gets the new one.
-6. **The old way is kept, just in case.** It stays ready until ordinary nights, Sundays, a month end and a quarter end have all gone well without it.
-7. **The old way is switched off,** along with two copies that nothing uses any more.
-8. **A change that is meant to give different figures.** Refunds were being counted as sales. The fix says exactly what should differ, and anything else that differs would stop it. Then the past reports are corrected.
-
-## The moment that matters
-
-This is step 2, from a real run:
-
-```text
-  Cleaning's cleaning-check ensures nothing new: intake.orders is already complete, made so by Intake's
-    intake.
-  ...
-
-4 of 9 steps add nothing: each checks what an earlier team already made true.
-```
-
-Nobody had to go and ask the four teams. Each step says what it needs and what it guarantees, and the system reads those side by side. That is called the step's **contract**, and the part that works out the shorter way from the contracts is the **planner**.
-
-![Four teams, nine steps and three copies: each team checks again what the one before it handed over](docs/images/as-it-is.svg)
-
-In the picture, **dedupe** means taking out orders that were sent twice, and **join** means adding each customer's region.
-
-## Who decides
-
-You do, and so does each team whose work would change. The system proposes each move with the evidence for it. The part that does this is called the **governor**. It can't approve its own proposals, and every decision is recorded with who made it and why.
-
-## Two more stories
-
-The same shops, later on. Each starts afresh, so you can run them in any order.
-
-**Work you don't run** (`./pipeline-demo tour partners`, about eight minutes; it also needs [uv](https://docs.astral.sh/uv/)). The shops now sell books, and you depend on suppliers, a wholesaler and an accountant. You can't see inside their work or run it again. So the system keeps track of what is expected, of whom and by when, hears of trouble while there is time to act, and checks what comes back before believing it.
-
-**One late file** (`./pipeline-demo tour network`, about four minutes). One shop's file doesn't arrive, and several other jobs rest on it. Each works out what that means for itself. A list of popular books, due on Wednesday, is in danger. The VAT, due at the end of the month, has time to wait.
-
-## Worth knowing
-
-| Command | What it does |
-|---|---|
-| `./pipeline-demo tour simple` | One check too many, the place to start |
-| `./pipeline-demo tour` | The full pipeline. Add `partners` or `network` for the later stories |
-| `./pipeline-demo explain` | Which steps add nothing, and why. After the tour there are none left: run `down` first to see the four |
-| `./pipeline-demo plan` | The shorter way, step by step, beside the one in use |
-| `./pipeline-demo decisions --short` | Every decision so far |
-| `./pipeline-demo help` | Every command |
-
-Look at the decisions before you run `down`, which clears the records.
-
-## Where next
-
-| | Why it works this way | Do each step yourself |
-|---|---|---|
-| Reshaping the pipeline | [Article](docs/article.md) | [Guide](docs/guide.md), about 30 minutes |
-| Work you don't run | [Article](docs/article-work-you-dont-run.md) | [Guide](docs/guide-work-you-dont-run.md), about 30 minutes |
-| One late file | [Article](docs/article-one-late-file.md) | [Guide](docs/guide-one-late-file.md), about 20 minutes |
-
-- **Every part of it, with real output:** [the demo in detail](docs/details.md)
-- **The next demo:** [Judging the answer](../agent/docs/article.md), where the steps are done by an AI, and no two good answers are quite the same
+- [The deep dive](docs/deep-dive.md): why each step of the first two stories works, and what each part is called
+- **The larger ideas:** the articles on [reshaping the pipeline](docs/article.md) (stories 2 and 3), [work you don't run](docs/article-work-you-dont-run.md) and [one late file](docs/article-one-late-file.md)
+- **Do each step yourself:** the guides to [reshaping the pipeline](docs/guide.md), [work you don't run](docs/guide-work-you-dont-run.md) and [one late file](docs/guide-one-late-file.md)
+- [The details](docs/details.md): every command, setting and record
+- [The next demo](../agent/README.md): the steps are done by an AI, and no two good answers are quite the same

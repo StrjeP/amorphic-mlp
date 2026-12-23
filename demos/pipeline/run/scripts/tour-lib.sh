@@ -1,4 +1,4 @@
-# tour-lib.sh: what the data pipeline demo's two tours share. Sourced by them, never run.
+# tour-lib.sh: what the pipeline demo's tours share. Sourced by them, never run.
 
 ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_DIR="${RUN_DIR:-$ENV_DIR/.run}"
@@ -53,3 +53,10 @@ start_fresh() {
   mkdir -p "$RUN_DIR"
   : > "$LOG"
 }
+
+# Stops the tour when the demo didn't do what the next line is about to say it did.
+expect() {
+  [[ "$1" == "$2" ]] || { red "  That isn't what should have happened: $3 (got $1, not $2). See $LOG"; exit 1; }
+}
+
+times() { case "$1" in 1) echo once ;; 2) echo twice ;; *) echo "$1 times" ;; esac; }

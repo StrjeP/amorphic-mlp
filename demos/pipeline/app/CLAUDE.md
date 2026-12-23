@@ -1,10 +1,12 @@
 # The data pipeline demo
 
-Four stories: "One check too many" (the simple pipeline), "Reshaping the pipeline", "Work you don't run" (act 2) and "One late file" (act 3). `./demo` here is `demos/pipeline/run/demo`, the same as `./pipeline-demo` at the top. Paths are from the top of the repository unless they plainly are not.
+Five stories, each adding an idea or two to the one before: "One check too many" (`./demo tour simple`), "Four teams" (`./demo tour`), "A change on purpose" (`./demo tour refunds`), "Work you don't run" (act 2) and "One late file" (act 3). The article "Reshaping the pipeline" and `guide.md` cover the second and third. `./demo` here is `demos/pipeline/run/demo`, the same as `./pipeline-demo` at the top. Paths are from the top of the repository unless they plainly are not.
 
 ## Its documents, and the app
 
-- Data pipeline demo (`docs/history/data-pipeline-demo-plan.md`, slices 0 to 10 built): `./demo tour` (`demos/pipeline/run/scripts/tour.sh`) tells the eight panels in plain words from the reader's side, from a fresh run (2026-12-04 to 2027-01-14; the late night is 2026-12-13, during the wait), and `demos/pipeline/docs/guide.md` walks it by hand with output captured from a fresh clone
+- Data pipeline demo (`docs/history/data-pipeline-demo-plan.md`, slices 0 to 10 built): `./demo tour` (`demos/pipeline/run/scripts/tour.sh`) and `./demo tour refunds` (`tour-refunds.sh`) tell it from the reader's side, each from a fresh run, and `demos/pipeline/docs/guide.md` walks all of it by hand with output captured from a fresh clone
+  - `tour.sh` is short on purpose. It says what happens; the reasons and terms go in `docs/deep-dive.md`. It leaves out the till fault (2026-12-11) and the late night (2026-12-13), which the guide has.
+  - `tour-refunds.sh` still has the old, longer wording.
   - keep both in step with the demo's commands and output.
 - `demos/pipeline/README.md` is the short page for a newcomer, for all three acts (under five minutes to read: keep it so), and `demos/pipeline/docs/details.md` is the reference, where new detail goes.
 - `:pipeline-app` (`demos/pipeline/app/`, package `dev.amorphic.pipeline`) and `demos/pipeline/run/` (`catalogue.yaml`, `schemas/`, `data/` from `scripts/make-sample-data.py`, `demo`).
@@ -24,7 +26,7 @@ Four stories: "One check too many" (the simple pipeline), "Reshaping the pipelin
 - For somebody who has never seen the demo. The code, the JSON and the records keep their own words (`breached`, `staged`, `wait-stopped`, `differs`, a cycle let go) and addresses; what is printed says it plainly ("NOT MET", "copy kept in", "didn't go ahead with"). `demos/pipeline/docs/details.md` has the list of both.
 - Addresses become names in `demos/pipeline/run/scripts/names.sh` (`plain_names`, and `published_names` for a list of what was published). What each kind of proposal and decision is called is in `WORDS`, near the top of `demo`: add a new kind there.
 - The governor's sentences come from `Governance`, how two reports compare from `Deliveries.match`, and why a check adds nothing from `Explanation`. They are recorded, so older records keep the older wording.
-- `scripts/tour.sh` turns the governor's evidence into the tour's words with patterns (`plainly`): change both together. A line that no longer matches is shown as it is, without an error.
+- `scripts/tour-refunds.sh` turns the governor's evidence into the tour's words with patterns (`plainly`): change both together. A line that no longer matches is shown as it is, without an error.
 
 ## Contracts, costs and the plan (slices 1 to 4)
 
@@ -75,7 +77,7 @@ Four stories: "One check too many" (the simple pipeline), "Reshaping the pipelin
 
 ## Act 2: work you don't run
 
-- Pipeline demo, act 2, "Work you don't run" (`docs/history/pipeline-partners-plan.md`, slices 0 to 8 built, so finished; `./demo tour partners [--rest elsewhere|new-date]`, `scripts/tour-partners.sh`, tells its eight panels after running act 1 quietly, sharing `scripts/tour-lib.sh` with act 1's; `demos/pipeline/docs/guide-work-you-dont-run.md` walks it by hand from a fresh run with captured output: keep both in step with the commands and output): the shops sell books, and outcomes come to rest on outsiders (suppliers, a wholesaler, an accountant, a popularity site), each followed as an open expectation (slice 1 on).
+- Pipeline demo, act 2, "Work you don't run" (`docs/history/pipeline-partners-plan.md`, slices 0 to 8 built, so finished; `./demo tour partners [--rest elsewhere|new-date]`, `scripts/tour-partners.sh`, tells its eight panels after running act 1 quietly, sharing `scripts/tour-lib.sh` with the other tours; `demos/pipeline/docs/guide-work-you-dont-run.md` walks it by hand from a fresh run with captured output: keep both in step with the commands and output): the shops sell books, and outcomes come to rest on outsiders (suppliers, a wholesaler, an accountant, a popularity site), each followed as an open expectation (slice 1 on).
 - Say **expectation** (met or not met), never "promise" (`docs/terminology.md` §8).
 - Act 1's tour, guide and printed catalogue change numbers must not change, so act 2's entries live in `demos/pipeline/run/books.yaml` and are appended to the run's catalogue by `./demo books` (`Books.start`, `POST /books`, writer `stock`).
 - From 2027-02-01 the order files carry `item` and `quantity` (`make-sample-data.py --february`, which also writes `data/books.csv` and `data/shelves.csv`).

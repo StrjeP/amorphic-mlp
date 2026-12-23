@@ -24,12 +24,12 @@ change must be agreed by the teams whose work it touches. Over six simulated wee
 Two more stories about the same shops have guides of their own: [Work you don't run](guide-work-you-dont-run.md), about
 depending on people outside, and [One late file](guide-one-late-file.md).
 
-Allow about 30 minutes, or five for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is
-real, captured from a fresh clone on 2026-12-22. The sample data is the same on every machine, so the figures you see
+Allow about 30 minutes, or five for the [narrated tours](#the-short-version-a-narrated-tour). Every output below is
+real, captured from a fresh clone on 2026-12-22 (the tour's, on 2026-12-23). The sample data is the same on every machine, so the figures you see
 will match. Only the times that say when you ran something will differ. Nights are simulated: each one runs as if at
 02:00 the morning after, and the report is due by 06:00.
 
-For why it works this way, read [the article](article.md). To look something up, see
+For why it works this way, read [the deep dive](deep-dive.md) or [the article](article.md). To look something up, see
 [the demo in detail](details.md).
 
 ## Words you will see in the output
@@ -81,33 +81,40 @@ time.
 
 ## The short version: a narrated tour
 
+Three short tours tell this story in plain words. Each always starts afresh, clearing away any earlier run, and stops at
+each proposal for you to approve it with Enter (`--no-pause` approves them all).
+
+```bash
+./demo tour simple
+```
+
 ```bash
 ./demo tour
 ```
 
-The tour runs everything in this guide and tells it in plain words. It stops at each proposal, for you to approve it
-with Enter as the teams it concerns (`--no-pause` approves them all). It starts from a fresh run, and the full output
-goes to `.run/tour.log`. Its first panel, and how it ends:
+```bash
+./demo tour refunds
+```
+
+The first is a small pipeline with one check too many, a gentle way in. The second is parts 1 to 7 of this guide, without
+the two nights that go wrong: the 11th, in part 4, and the 13th, in part 5. The third is part 8. This is from a real run of
+the second, with `--no-pause`:
 
 ```text
-1 · The pipeline as it is
-  Starting the app (the first time, Gradle builds it) ... up
-  The night of 2026-12-04: the report is made, for 5 regions, in 9 steps.
-  On the way, the whole night's orders were read 8 times and copied 3 times.
-  The board's report so far: 1 night delivered, 1 on time and passing its checks.
+2. The system finds a shorter way
+  All 4 of those extra checks add nothing: an earlier team has already made sure.
+  Then it goes further. Cleaning, Enrichment and Reporting each work on one order at a time. So
+    it joins their work into one step, which reads the orders once and keeps no copies.
+  The orders would be read twice and copied once. No team could have planned that alone.
 
 ...
 
 What just happened
-      What made the board's report                 What the evidence said
-  1   the teams' pipeline: 8 readings, 3 copies    the report is right, and costly
-  2   4 of the 9 steps add nothing                 found from the contracts, not by a person
-  3   planned: 2 readings, 1 copy                  the same report, by the contracts
-  4   the old one; the new one compared            7 nights, the same report
-  5   the new one: 2 readings, 1 copy              approved by 4 teams, then one more night
-  6   the new one; the old one kept                nights and Sundays have gone well without it
-  7   the new one alone; 2 copies fewer            month and quarter ends went well too
-  8   the fixed one; the past corrected            only refunds differ; a person checked one row
+  Orders read each night:  twice, not 8 times
+  Copies kept:             1, not 3
+  Found by the system:     4 checks that added nothing, and 3 steps to join
+  The board's reports:     21, every one complete and on time
+  Approved by:             the teams each change touched, on record with the evidence
 ```
 
 Run `./demo down` before following the rest of this guide, so you start fresh.
