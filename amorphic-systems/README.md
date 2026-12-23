@@ -20,7 +20,7 @@ Follow one change from start to finish. Say that a kitchen bakes bread, and ther
 
 ## The parts
 
-Start with `addressing`, `catalogue` and `planner`: the others rest on them. The last few have no page of their own yet, so their names link to the code.
+Start with `addressing`, `catalogue` and `planner`: the others rest on them.
 
 **Knowing what there is**
 
@@ -52,16 +52,16 @@ Start with `addressing`, `catalogue` and `planner`: the others rest on them. The
 
 | Part | What it does | See it in |
 |---|---|---|
-| [`approval`](approval) | Keeps what was proposed, who approved it and what evidence they saw | Every demo |
-| [`governor-core`](governor-core) | The first demo's governor: its rules for when to propose a move. The other demos have their own | Moving the work |
-| [`records`](records) | Writes these things to a file, one line each, only ever adding to the end | Every demo |
+| [`approval`](approval/README.md) | Keeps what was proposed, who approved it and what evidence they saw | Every demo |
+| [`governor-core`](governor-core/README.md) | The first demo's governor: its rules for when to propose a move. The other demos have their own | Moving the work |
+| [`records`](approval/README.md) | Writes these things to a file, one line each, only ever adding to the end | Every demo |
 
 **For one kind of job**
 
 | Part | What it does | See it in |
 |---|---|---|
-| [`builds`](builds) | Says what is inside a build, and changes code by rule | Patched by Friday |
-| [`present`](present) | Answers "what would this touch?" about how things stand now. It is the one part in Python | The pipeline's second story |
+| [`builds`](builds/README.md) | Says what is inside a build, and keeps the record of how its code was changed | Patched by Friday |
+| [`present`](present/README.md) | Answers "what would this touch?" about how things stand now. It is the one part in Python | The pipeline's second story |
 
 Three small programs, [`catalogue-service`](catalogue-service), [`inventory-service`](inventory-service) and [`governor-service`](governor-service), run those parts as services of their own. The first demo uses them to show that the system's own tools can move, just as a step can.
 

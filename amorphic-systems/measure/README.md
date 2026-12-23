@@ -33,4 +33,4 @@ It doesn't decide what to do about a shortage. That is for whoever is using it.
 | [`ReadmeTest`](src/test/java/dev/amorphic/measure/ReadmeTest.java) | The example above, checked each time the tests run |
 
 - **See it working:** `./capacity-demo tour`, where a disk is filling up and room has to be made on it
-- **Back to:** [all the parts](../README.md)
+- **Next:** [approval](../approval/README.md), where people decide what to do about it
