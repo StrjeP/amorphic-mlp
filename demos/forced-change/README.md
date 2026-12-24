@@ -1,6 +1,6 @@
 # Forced change demo: patched by Friday
 
-Shows how AI can help to patch a vulnerable library across many services, without a separate AI change to review for each. Leads to an audit that makes every change again, and gets the same result.
+Shows how AI can help to patch a vulnerable library across many services, with changes that are deterministic and repeatable. You review one short set of rules that the AI wrote, and not a change for each service. Leads to an audit that makes every change again, and gets the same build, byte for byte.
 
 You are in charge of a shop's six small services. They all work, and nobody wants to touch them. On Monday a notice arrives: a piece of software that others are built from, called a **library**, has a security hole. Everything that contains it must be patched by Friday. Waiting isn't safe, because the old version is the danger.
 
