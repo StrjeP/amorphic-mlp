@@ -56,10 +56,10 @@ These are ideas, not promises. Nothing depends on them.
 - **The planner:** choosing between plans by how well their steps share one pass over the data, and reusing groups of steps.
 - **From the early plan:** how addresses are written, a gate that checks which cases were seen as well as how many, and decisions that would stand up to an audit. [The list](history/walking-skeleton-plan.md#what-became-of-the-open-items) says where each stands.
 
-**The Concierge.** A caller can already say what it needs, such as a Java version or an old one, and be told which running version to use: `./pricing-demo ask python 100` ([the spec](specs/07-the-concierge.md)). Two ideas come next, both to be talked through before anything is designed.
+**The Concierge.** A caller can already say what it needs, such as a Java version or an old one, and be told which running version to use: `./pricing-demo ask python 100` ([the spec](specs/07-the-concierge.md)). Two ideas come next. The first is still to be talked through.
 
 - **The nearest one.** The catalogue would say where each thing is, in the same way as it says which language it is written in. A caller could then ask for a place, and the inventory could easily find the nearest one that is running. One thing to settle: the same version may run in several places, and today a version's qualifiers are part of its name.
-- **An answer made of several parts.** A real request would ask for more than a language: "a price, from a REST service written in Java". There may be no single thing that is all of that. The system could then propose a combination that is, such as a Java version with something in front of it that speaks REST. The planner already puts steps together to reach a result, so it is the likely place to start. When the Concierge says no, it already names the part of the request that each version failed on, which is what this would need.
+- **An answer made of several parts.** Somebody asks for a price over REST, from the pricing module written in Java. If no single thing is all of that, the system could propose a combination that is, such as the module with a REST layer in front. [The spec](specs/09-answers-made-of-parts.md) is agreed, and nothing is built. Its first step would be small, and useful by itself: recording every way that a version can be called.
 
 **The agent demo** ([questions](history/agent-pipeline-demo-plan.md#questions))
 
