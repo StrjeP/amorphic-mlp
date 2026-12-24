@@ -15,7 +15,8 @@ Each part has its own `CLAUDE.md`, except the small ones described here.
 | `catalogue`, `catalogue-service` | What is known about: versions, recipes, schemas, locations, datasets |
 | `inventory-core`, `inventory-service` | What is actually available |
 | `concierge` | Which running version a caller should use |
-| `lens` | One item seen for one purpose, with only what it needs. No demo uses it yet |
+| `lens` | One item seen for one purpose, with only what it needs. `docker-reader` uses it, and no demo yet |
+| `docker-reader` | Docker's reader: a command that writes what two lenses show of `docker inspect`, for the inventory. No other part depends on it |
 | `planner` | Works out a recipe from what each step needs and gives back |
 | `governor-core`, `governor-service` | The pricing demo's governor |
 | `approval`, `records` | The shared governor: who approved what, kept as JSON lines |

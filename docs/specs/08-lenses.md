@@ -1,6 +1,6 @@
 # Spec 08: Lenses
 
-**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user and the notes below, then settled with the user; the decisions are listed at the end. **The first step is built,** the same day: one item with several aspects ([the `lens` part](../../framework/lens/README.md)). Nothing uses it yet, and section 10 says what is missing.
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user and the notes below, then settled with the user; the decisions are listed at the end. **The first step is built,** the same day: one item with several aspects ([the `lens` part](../../framework/lens/README.md)). The first use of it is to look at what Docker says ([`docker-reader`](../../framework/docker-reader/README.md)). Section 10 says what is missing.
 
 **Sources:** the Metadata, Envelope, Consistent Addressing and Governance articles, and the catalogue notes. Builds on [spec 01](01-consistent-addressing.md) (addresses, and who may have a version), [spec 02](02-envelope-and-uniform-access.md) (aspects) and [spec 05](05-catalogue.md) (the catalogue). The example is a person called Ana, who is invented.
 
@@ -144,6 +144,8 @@ The second is the one that is easily forgotten. If changing where Ana was born c
 
 So an agreement is for one lens over one item, and two different people give it. Either can take it back. If the lens is edited, both are asked again.
 
+**One agreement may cover many items,** if one person speaks for all of them. Everything that runs on a computer comes and goes, and nobody would agree to each one. So they are a **group**, with an address of its own, and the lens is agreed for the group, whatever comes to be in it. That is safe only because a lens names each detail that it shows. Something new that is recorded later isn't shown until a lens says so. Looking at all of them at once is recorded as one look, at the group. *(Added 24 December 2026.)*
+
 ## 9. Two kinds that come up often
 
 **Between versions.** An entry written under one version of a definition is read under another. The purpose is to read it in the newer form. It may have to leave something out, and it may need something that was never recorded, so section 5 applies. This is what the catalogue has been waiting for ([spec 05](05-catalogue.md), section 23).
@@ -158,7 +160,7 @@ Joining is for later. The form in section 4 should leave room for it.
 
 ## 10. What exists, and what is missing
 
-The `lens` part does what sections 3 to 8 describe, for one item held by the program that uses it. The table is about the rest of the system, which doesn't use it yet. Also missing: lenses kept in the catalogue, a trial beside what is used now, a way to agree to one lens for many items at once, and anything across items.
+The `lens` part does what sections 3 to 8 describe, for one item held by the program that uses it. One part of the system uses it, to look at what Docker says of a computer. The table is about the rest, which doesn't yet. Also missing: lenses kept in the catalogue, a trial beside what is used now, and anything across items.
 
 | Needed | Today |
 |---|---|

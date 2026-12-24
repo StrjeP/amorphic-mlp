@@ -1,0 +1,68 @@
+[
+ {
+  "Id": "sha256:25e8954c55b82fc965901d929b3b1c3e7b4620222ee68f283ccfbef4e53ee1df",
+  "RepoTags": [
+   "kitchen/oven:1.0"
+  ],
+  "RepoDigests": [
+   "kitchen/oven@sha256:25e8954c55b82fc965901d929b3b1c3e7b4620222ee68f283ccfbef4e53ee1df"
+  ],
+  "Comment": "buildkit.dockerfile.v0",
+  "Created": "2026-12-20T21:11:52.309813084Z",
+  "Config": {
+   "ExposedPorts": {
+    "8000/tcp": {}
+   },
+   "Env": [
+    "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "LANG=C.UTF-8",
+    "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+    "PYTHON_VERSION=3.12.16",
+    "PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c"
+   ],
+   "Cmd": [
+    "sleep",
+    "3600"
+   ],
+   "WorkingDir": "/app",
+   "Labels": {
+    "com.docker.compose.project": "amorphic",
+    "com.docker.compose.service": "py-pricing",
+    "com.docker.compose.version": "5.5.0"
+   },
+   "ArgsEscaped": true
+  },
+  "Architecture": "arm64",
+  "Os": "linux",
+  "Size": 272473820,
+  "RootFS": {
+   "Type": "layers",
+   "Layers": [
+    "sha256:5de7abcf0b931c66a9dd4d75fc69ae8b34866bcb2adf1e550e9a12a3bd156879",
+    "sha256:7015907d5822d00e46b7abdf0f80aa5f106dee5750b3c773cd214acd85052f18",
+    "sha256:4a1702f5f97f5d8c9952ca63d4b7ab16d94ed78ac0e95c9be1e05fb616e65f39",
+    "sha256:b977d307690831d008d1f767912052f755516cb367a604a4de0b14bef158521c",
+    "sha256:42e4e1d4cc649e4a9baf627e9c7c25e1cf5f5a8b6c58257d221c5cca7a1ae1a3",
+    "sha256:1a101ff4a8ba1452767710c7a2abe245ee36cd145682d27c68d8d7707d94caf3",
+    "sha256:119c7c86b8fad4c25ee1cf943d9f8aaa824657c57e524245b048f65f55b04aa5",
+    "sha256:c55eec3675163f1ea25cef2e8c277c4625f783f05d50b954c643d862f6765b5b"
+   ]
+  },
+  "Metadata": {
+   "LastTagTime": "2026-12-24T17:10:13.966122069Z"
+  },
+  "Descriptor": {
+   "mediaType": "application/vnd.oci.image.index.v1+json",
+   "digest": "sha256:25e8954c55b82fc965901d929b3b1c3e7b4620222ee68f283ccfbef4e53ee1df",
+   "size": 856
+  },
+  "Identity": {
+   "Build": [
+    {
+     "Ref": "mhiouystb6f8nxcoe30jkkhbx",
+     "CreatedAt": "2026-12-24T17:10:13.98147768Z"
+    }
+   ]
+  }
+ }
+]

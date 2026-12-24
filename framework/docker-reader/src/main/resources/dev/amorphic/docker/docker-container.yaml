@@ -1,0 +1,31 @@
+entry: pkg:lens/docker-container@1.0
+about: { description: "What one container is, where it is, what it was made from, and how much it may take" }
+owner: { name: the readers' owner }
+for: { relationship: inventory, purpose: find-where-things-run }
+reads: [container]
+shows:
+  container:
+    schema: pkg:schema/docker-container@1.0
+    details:
+      id: { copy: container.id }
+      name: { copy: container.name }
+      instance: { copy: container.instance }
+      running: { copy: container.running }
+      networks: { copy: container.networks }
+      image: { copy: container.image }
+      image-fetched-as: { copy: container.image-fetched-as }
+      image-named: { copy: container.image-named }
+      memory-allowed: { copy: container.memory-allowed }
+      memory-used: { copy: container.memory-used }
+      processors-allowed: { copy: container.processors-allowed }
+      processor-time: { copy: container.processor-time }
+      processor-period: { copy: container.processor-period }
+      processors-named: { copy: container.processors-named }
+      processors-used: { copy: container.processors-used }
+    needs: [id, name, running, networks, image]
+leaves-out:
+  container.settings: programs are given their passwords here
+  container.command: a password is sometimes given here too
+  container.labels: anybody may write anything on one. The label that says which instance it is, is shown as instance
+  container.files: where its files are kept on the computer, which can name people and projects
+  container.rest: it isn't needed, and Docker adds more to it with each version

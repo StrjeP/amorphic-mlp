@@ -19,8 +19,29 @@ import java.util.Set;
  * @param speaker who speaks for it, and so has to agree to a lens over it: for a person, themselves or somebody trusted
  *                to act for them
  * @param aspects what is recorded, by the aspect's name
+ * @param group   the many that this is one of, for which a lens is agreed once; null if it is only itself
  */
-public record Item(Address address, String speaker, Map<String, Recorded> aspects) {
+public record Item(Address address, String speaker, Map<String, Recorded> aspects, Group group) {
+
+    /**
+     * Many items that one person speaks for, and that come and go, such as everything that runs on one computer. A lens is
+     * agreed for all of them at once, whichever there are on the day (spec 08, section 8).
+     *
+     * @param address what they are called together, such as {@code pkg:kitchen.order/*?table=4}
+     */
+    public record Group(Address address, String speaker) {
+        public Group {
+            Objects.requireNonNull(address, "a group needs an address");
+            if (speaker == null || speaker.isBlank()) {
+                throw new IllegalArgumentException(address + " needs somebody to speak for it");
+            }
+        }
+
+        @Override
+        public String toString() {
+            return address.toString();
+        }
+    }
 
     /** The aspect that says who is what to this item: a list of {@code {who, is}}. */
     public static final String RELATIONSHIPS = "relationships";
@@ -39,6 +60,19 @@ public record Item(Address address, String speaker, Map<String, Recorded> aspect
             throw new IllegalArgumentException(address + " needs somebody to speak for it");
         }
         aspects = Collections.unmodifiableMap(new LinkedHashMap<>(aspects));
+        if (group != null && !group.speaker().equals(speaker)) {
+            throw new IllegalArgumentException(speaker + " speaks for " + address + ", and " + group.speaker() + " for "
+                    + group + ", so it can't be agreed with the rest");
+        }
+    }
+
+    public Item(Address address, String speaker, Map<String, Recorded> aspects) {
+        this(address, speaker, aspects, null);
+    }
+
+    /** One of {@code group}, whose speaker speaks for this too. */
+    public Item(Address address, Map<String, Recorded> aspects, Group group) {
+        this(address, group.speaker(), aspects, group);
     }
 
     /** What is recorded at {@code path}, or a missing node if nothing is. */

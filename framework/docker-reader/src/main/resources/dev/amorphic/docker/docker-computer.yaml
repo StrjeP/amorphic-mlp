@@ -1,0 +1,16 @@
+entry: pkg:lens/docker-computer@1.0
+about: { description: "How much room a computer that runs Docker has, and the networks on it" }
+owner: { name: the readers' owner }
+for: { relationship: inventory, purpose: find-where-things-run }
+reads: [computer]
+shows:
+  computer:
+    schema: pkg:schema/docker-computer@1.0
+    details:
+      identity: { copy: computer.identity }
+      memory: { copy: computer.memory }
+      processors: { copy: computer.processors }
+      networks: { copy: computer.networks }
+    needs: [identity, memory, processors, networks]
+leaves-out:
+  computer.rest: it isn't needed, and some of it is private, such as a proxy's password and the name of whoever is asking

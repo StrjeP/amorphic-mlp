@@ -17,6 +17,7 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 dist/
+/.run/
 demos/pricing/run/.run/
 demos/pipeline/run/.run/
 demos/agent/run/.run/

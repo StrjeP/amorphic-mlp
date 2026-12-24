@@ -46,7 +46,7 @@ Worth a look
 
 - **A label isn't proof.** Each oven here is labelled with the instance it is. If the oven itself says something else, that is reported, and what it says counts.
 - **An old answer isn't used for today.** After ten minutes with no new report, the inventory says where things were, and that it doesn't know where they are now.
-- **No platform is connected yet.** The kitchens here are invented, and Docker comes next. [The plan](../../docs/places-plan.md) has the steps.
+- **Docker can be asked.** The kitchens here are invented. [`docker-reader`](../docker-reader/README.md) writes the same kind of report for a real computer.
 
 ## Ready to judge?
 

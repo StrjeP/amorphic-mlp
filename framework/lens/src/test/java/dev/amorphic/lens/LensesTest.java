@@ -9,7 +9,9 @@ import dev.amorphic.approval.Decisions;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -155,6 +157,66 @@ class LensesTest {
         Files.createDirectory(looks);
         assertThat(Ana.agreed(Ana.ana(), looks).look("Dr Shah", Ana.ANA, "treat"))
                 .isEqualTo(new View.Nothing("this look couldn't be recorded, so nothing is shown"));
+    }
+
+    private static final Item.Group WARD_7 = new Item.Group(Address.parse("pkg:person/*?ward=7"), "ward sister");
+
+    /** Somebody on ward 7, with Ana's details. */
+    private static Item onTheWard(String name) {
+        return new Item(Address.parse("pkg:person/" + name), Ana.ana().aspects(), WARD_7);
+    }
+
+    @Test
+    void aLensCanBeAgreedOnceForManyThatComeAndGo() {
+        Map<Address, Item> ward = new HashMap<>();
+        Item first = onTheWard("bea");
+        ward.put(first.address(), first);
+        ward.put(Ana.ANA, Ana.ana());
+        Lenses lenses = new Lenses(List.of(Ana.lens("wake-check")), a -> Optional.ofNullable(ward.get(a)),
+                Decisions.inMemory(), looks, Ana.NOON);
+        Address wake = Ana.lens("wake-check").address();
+        Evidence evidence = Ana.evidenceFor("wake-check");
+
+        assertThatThrownBy(() -> lenses.agree(wake, first.address(), evidence, "Priya", "ward records"))
+                .hasMessage("pkg:person/bea is one of pkg:person/*?ward=7, so a lens is agreed for all of them");
+        assertThat(lenses.agreeForAll(wake, WARD_7, evidence, "Priya", "ward records")).isInstanceOf(Answer.Waiting.class);
+        assertThat(lenses.look("Joe", first.address(), "check-awake")).isInstanceOf(View.Nothing.class);
+        assertThat(lenses.agreeForAll(wake, WARD_7, evidence, "Sam", "ward sister")).isInstanceOf(Answer.Complete.class);
+        assertThat(lenses.look("Joe", first.address(), "check-awake")).isInstanceOf(View.Through.class);
+
+        // Somebody who came later is covered too, and Ana, who isn't on that ward, isn't.
+        Item later = onTheWard("cal");
+        ward.put(later.address(), later);
+        Map<Address, View> seen = lenses.lookAtEach("Joe", WARD_7, List.of(first.address(), later.address(), Ana.ANA), "check-awake");
+        assertThat(seen.get(later.address())).isInstanceOf(View.Through.class);
+        assertThat(seen.get(Ana.ANA)).isEqualTo(new View.Nothing("there is no lens for this"));
+        assertThat(lenses.looks()).hasSize(3);
+        assertThat(lenses.looks().getLast()).satisfies(l -> {
+            assertThat(l.item()).isEqualTo("pkg:person/*?ward=7");
+            assertThat(l.lens()).isEqualTo("pkg:lens/wake-check@1.0");
+            assertThat(l.cameTo()).isEqualTo("1: not one of pkg:person/*?ward=7; 2: seen");
+        });
+
+        lenses.takeBackForAll(wake, WARD_7, "Sam", "ward sister", "the ward is closing");
+        assertThat(lenses.look("Joe", first.address(), "check-awake")).isInstanceOf(View.Nothing.class);
+    }
+
+    @Test
+    void manyThatCantBeRecordedAreNotShown() throws IOException {
+        Files.createDirectory(looks);
+        Lenses lenses = new Lenses(List.of(Ana.lens("wake-check")), a -> Optional.of(onTheWard("bea")), Decisions.inMemory(),
+                looks, Ana.NOON);
+        lenses.agreeForAll(Ana.lens("wake-check").address(), WARD_7, Ana.evidenceFor("wake-check"), "Priya", "ward records");
+        lenses.agreeForAll(Ana.lens("wake-check").address(), WARD_7, Ana.evidenceFor("wake-check"), "Sam", "ward sister");
+        Address bea = Address.parse("pkg:person/bea");
+        assertThat(lenses.lookAtEach("Joe", WARD_7, List.of(bea), "check-awake").get(bea))
+                .isEqualTo(new View.Nothing("this look couldn't be recorded, so nothing is shown"));
+    }
+
+    @Test
+    void oneThatSomebodyElseSpeaksForCantBeAgreedWithTheRest() {
+        assertThatThrownBy(() -> new Item(Ana.ANA, "Ana", Ana.ana().aspects(), WARD_7))
+                .hasMessageContaining("so it can't be agreed with the rest");
     }
 
     @Test

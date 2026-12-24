@@ -1,0 +1,24 @@
+[
+ {
+  "BlockIO": "0B / 0B",
+  "CPUPerc": "0.00%",
+  "Container": "a161d9d72f3d7fc17f0a32262949fbc5f8ad865d079372021383e5dfb229faf0",
+  "ID": "a161d9d72f3d7fc17f0a32262949fbc5f8ad865d079372021383e5dfb229faf0",
+  "MemPerc": "0.01%",
+  "MemUsage": "360KiB / 4.87GiB",
+  "Name": "till",
+  "NetIO": "2.13kB / 168B",
+  "PIDs": "1"
+ },
+ {
+  "BlockIO": "0B / 0B",
+  "CPUPerc": "0.00%",
+  "Container": "73263b4ff34f1e0d6f0a23ea2bfea51c62cd83036d93a190a2ca1a9767298fc1",
+  "ID": "73263b4ff34f1e0d6f0a23ea2bfea51c62cd83036d93a190a2ca1a9767298fc1",
+  "MemPerc": "0.18%",
+  "MemUsage": "476KiB / 256MiB",
+  "Name": "oven",
+  "NetIO": "1.78kB / 126B",
+  "PIDs": "1"
+ }
+]
