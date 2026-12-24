@@ -163,4 +163,4 @@ echo
 echo "  $DEMO_NAME took     when each service was patched, and who approved it"
 echo "  $DEMO_NAME down     stop, and clear up"
 echo
-para "To see why each step works, read the deep dive: demos/forced-change/docs/deep-dive.md. One question is left. Could you show somebody, a year from now, exactly what was changed? The story of the whole week ends with that. It starts again from Monday, and takes about seven minutes: $DEMO_NAME tour week"
+para "To see why each step works, read the deep dive: demos/forced-change/docs/deep-dive.md. One question is left. Could you show somebody, a year from now, exactly what was changed? That is the last story: $DEMO_NAME tour show"

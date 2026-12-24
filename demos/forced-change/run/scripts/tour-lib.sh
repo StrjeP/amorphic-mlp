@@ -87,6 +87,15 @@ thursday() {
   done
 }
 
+# Friday, and the two Mondays after it: the risk is accepted for a week, and then the older version is chosen.
+friday() {
+  run run 2027-03-05
+  run choose labels accept 2027-03-12
+  run run 2027-03-08
+  run run 2027-03-15
+  run choose labels older
+}
+
 # Starts from nothing: stops a running demo, and removes what it wrote.
 start_fresh() {
   "$DEMO" down >/dev/null 2>&1 || true

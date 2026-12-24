@@ -29,6 +29,7 @@ There are about 196,000 words of documents here, and about 80,000 of them are pl
 | 5 | **The notes for AI assistants.** `CLAUDE.md` was over 11,000 words. Each part is now beside the code it describes, and [the main file](../CLAUDE.md) says where | Done, 22 December 2026 |
 | 6 | **The code.** The words in the code match [the glossary](terminology.md), what the commands print is in plain words, and each part of the framework has a short page, starting from [one that says how they fit together](../framework/README.md) | Done, 23 December 2026 |
 | 7 | **A folder for each demo.** The first feedback was that a demo's parts were hard to find: its program, its data and its guide were in three places, under different names. Each demo gets one folder, `demos/<name>/`, all with the same shape | Done, 23 December 2026. The framework's folder has a plainer name too: `framework/`, which was `amorphic-systems/` |
+| 8 | **Short stories.** The tours were still long. Four of the demos are now told in short stories of one or two ideas each, and the first in one short tour. The reasons are in a deep dive beside each page | Done, 24 December 2026 |
 
 The best test of step 4 is a real person: somebody new follows the first demo while you watch where they stop. [One page](newcomer-test.md) says how to do it.
 

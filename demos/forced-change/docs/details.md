@@ -27,10 +27,10 @@ Friday, and the service that can't be patched, takes about two again, and asks w
 ./forced-change-demo tour friday
 ```
 
-The whole week takes about seven, and asks you two questions:
+The last, a year later, makes every change again:
 
 ```bash
-./forced-change-demo tour week
+./forced-change-demo tour show
 ```
 
 To do each step by hand, follow [the guide](guide.md). For what it means, read
@@ -46,8 +46,7 @@ provider: the AI's work was recorded beforehand, and the demo never calls a mode
 
 | Command | What it does |
 |---|---|
-| `tour`, `tour caught`, `tour friday` | The first three stories, each from a fresh run. `tour friday` takes `--labels` too |
-| `tour week` | The whole week, from a fresh run. `--labels older`, `off` or `accept` answers its second question beforehand |
+| `tour`, `tour caught`, `tour friday`, `tour show` | The four stories, each from a fresh run. `tour friday` takes `--labels older`, `off` or `accept`, which answers its first question beforehand |
 | `notice`, `plan`, `today` | Which builds contain the library, the steps to be rid of it, and where each service stands |
 | `run [day]` | Sends a day's requests (2027-03-01 to 2027-03-05, then 2027-03-08 and 2027-03-15) |
 | `rewrite write`, `prove`, `apply <service>` | Takes the AI's recorded rewrite, proves it, and patches a service with it |
@@ -73,5 +72,5 @@ provider: the AI's work was recorded beforehand, and the demo never calls a mode
 | [gate.yaml](../run/gate.yaml) | How many comparisons a build needs, and how long a risk may be accepted for |
 | `requests/` | Each day's requests with their right answers, made by `scripts/make-requests.py` |
 | `recordings/` | What the AI wrote, and what it cost. `scripts/record.py` records a new version, with your own key |
-| `scripts/tour-*.sh` | The tours: `tour-written.sh`, `tour-caught.sh` and `tour-friday.sh` are the first three stories, `tour-week.sh` the whole week, and `tour-lib.sh` what they share |
+| `scripts/tour-*.sh` | The tours: `tour-written.sh`, `tour-caught.sh`, `tour-friday.sh` and `tour-show.sh`, and `tour-lib.sh`, which they share |
 | `slice0/` | The test that was run before anything else was built |

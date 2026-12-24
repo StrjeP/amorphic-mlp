@@ -19,7 +19,7 @@ You will see the system:
 5. ask you what to do about the one service that can't be patched;
 6. make every change again, and show that the result is the same to the last byte.
 
-Allow about 25 minutes, or seven for the [narrated tour of the week](#the-short-version-a-narrated-tour). Every output below is real,
+Allow about 25 minutes, or about eight for the [four narrated tours](#the-short-version-four-narrated-tours). Every output below is real,
 captured on 20 December 2026. The requests are made up the same way every time, so your figures will match. The AI's work
 was recorded beforehand: **no AI is called**, and nothing is spent. For the why behind it, read
 [the article](article.md).
@@ -50,16 +50,16 @@ no account with an AI provider. Run every command from the top of the repository
 
 The first command builds the app and starts it, which takes a minute or two the first time.
 
-## The short version: a narrated tour
+## The short version: four narrated tours
 
 ```bash
-./forced-change-demo tour week
+./forced-change-demo tour
 ```
 
-The tour tells the same story with less to read. (`./forced-change-demo tour` tells the first part, up to Wednesday,
-`./forced-change-demo tour caught` tells Thursday, and `./forced-change-demo tour friday` tells Friday. Each takes about
-two minutes.) You approve the rewrite and each patched service by pressing Enter, and you
-are asked two questions. It always starts afresh, and the detail goes to `demos/forced-change/run/.run/tour.log`.
+The tours tell the same story with less to read, in about two minutes each. After that one come
+`./forced-change-demo tour caught`, `./forced-change-demo tour friday` and `./forced-change-demo tour show`. You approve
+each change by pressing Enter, and you are asked a question or two. Each starts afresh, and the detail goes to
+`demos/forced-change/run/.run/tour.log`.
 
 Before following the rest of this guide, stop it and clear what it recorded. The next command starts afresh:
 
@@ -839,12 +839,14 @@ The audit: each rewrite is run again on the original code, and the build compare
 ```
 
 Each use is done again from the rewrite as it was logged and the service's original code. The build has to be the one written
-down at the time, byte for byte. The last line covers everything that is running: if somebody had edited a patched service by
-hand, or altered a rewrite in the log, it would be named here.
+down at the time, byte for byte. The last line covers everything that is running: if somebody had altered a rewrite in the log,
+the services it no longer matches would be named here. (Edit a patched service's code by hand, and the demo refuses to
+start.)
 
 It also shows both approvals: beside each version, who said it may be used, and beside each build, who switched it on.
 
-The records aren't signed, so this can't catch somebody who rewrote all of them together.
+The records aren't signed, so this can't catch everything. Somebody could change who approved a rewrite, and it would show
+the new name as if it were true.
 
 One more check needs no records at all. Ask whatever serves now for the very long date:
 
