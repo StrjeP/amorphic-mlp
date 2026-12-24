@@ -22,7 +22,7 @@ Pass 1 is the thinnest real form: each outcome has one fixed recipe, and the com
 |---|---|
 | **Outcome** | What a caller asks for, named by an address of its own kind. It says what goes in and what comes out, not how. |
 | **Recipe** | How to reach an outcome: an ordered list of steps. Pass 1 has one recipe per outcome version. |
-| **Step** | One part of a recipe: a capability address, and where its input comes from. |
+| **Step** | One part of a recipe: a capability address, and where its input comes from. It may ask for another outcome instead (section 11). |
 | **Run** | A recipe applied to one input in one context: every step's address resolved and its **route** chosen, once. (Called a plan until 11 December 2026; plan now means only what the planner devises, `docs/terminology.md` §3.) |
 | **Composer** | Turns an outcome request into a run and carries it out, one `invoke` per step call. |
 | **Context** | What the caller's surroundings contribute: in pass 1, the catalogue and the routing table. |
@@ -108,6 +108,27 @@ Section 8 compares one step's versions. Pass 2 compares two **recipes** for the 
 - **Evidence.** The outcome's served result is counted against the shadow recipe's result, keyed by both recipes (`quote@1.0` against `quote@1.1`), apart from the step shadows of section 8.
 - **What makes a recipe a shadow** is its visibility (spec 01): a recipe at stage shadow, or one widened to shadow for the callers asking. A recipe private to the planner is not had to compare, so it never runs for anyone else.
 - **Callers ask for a major,** `pkg:outcome/quote@1.*`, not one version, so a recipe widened to everyone serves without the caller changing.
+
+## 11. A step that needs another recipe
+
+Lasagne needs béchamel, and béchamel has a recipe. So a step may ask for an **outcome** instead of a capability ([spec 10](10-recipes-instances-and-resources.md), section 5):
+
+```yaml
+- entry: pkg:outcome/lasagne@1.0
+  recipe:
+    input: pkg:schema/food@1.0
+    steps:
+      - { name: sauce, capability: "pkg:outcome/bechamel@1.*", schema: pkg:schema/food@1.0, with: { food: input.food } }
+      - { name: bake, capability: "pkg:kitchen/bake@1.*", schema: pkg:schema/food@1.0, with: { food: sauce.food } }
+```
+
+- **It is a run of its own.** The composer finds the recipe and runs it. Its request is caused by the dish's request, and it has its own topology. The dish's topology says which version of the recipe was used, with the binding `recipe`. So the records lead from the dish to its sauce, and on to each step of the sauce.
+- **Everything is chosen before anything starts.** Every recipe that is needed, however far down, is found and routed on the same snapshot (section 5). If one is missing, no step runs.
+- **The caller must be allowed to have each recipe,** and not only the one asked for.
+- **A recipe can't need itself,** however far down. The catalogue refuses such a change. The composer checks too, since the recipes may be in different catalogues.
+- **A new ingredient is tried in the whole dish.** If a newer recipe for the sauce is at stage shadow, it is made beside the one that serves, and the dish's shadow result (section 8) is what the dish would have been with it. The same is true of a new version of one step inside the sauce. If both are on trial, the newer recipe is the one tried in the dish, since one result can't show two changes.
+- **What was measured travels in both directions.** The sauce's steps are told what is known about what they are given, and the dish carries what they found. A fact from inside keeps the instance that measured it, and its step is named from outside: `sauce/boil`.
+- **If the sauce fails, so does the dish,** and the error says where: `step 'sauce': step 'stir': it was spilt`. A sauce that was finished before the dish failed keeps its record, though the dish has none.
 
 ## Decisions
 

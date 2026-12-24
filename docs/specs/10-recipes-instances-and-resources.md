@@ -1,6 +1,6 @@
 # Spec 10: What a thing is, how it is made, and what it takes
 
-**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are in section 11. **The first step in section 10 is built.** The rest isn't, and this doesn't decide whether to build it.
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are in section 11. **The first two steps in section 10 are built.** The rest isn't, and this doesn't decide whether to build it.
 
 **Follows on from** [spec 09](09-answers-made-of-parts.md) (answers made of parts), and gives some of its words a clearer meaning. Builds on [spec 01](01-consistent-addressing.md) (versions and instances), [spec 03](03-topology.md) (what a run used), [spec 04](04-composition.md) (recipes) and [spec 05](05-catalogue.md) (the catalogue). The example is a restaurant with a kitchen in London and another in Paris.
 
@@ -85,6 +85,12 @@ The composer and the planner work with the first kind. Spec 09 is about the seco
 **An ingredient may be there already.** If there is béchamel in the fridge, nobody has to make more. In the same way, a recipe may use an instance that is running, if its owner agrees to share it. How far to go to find one is the caller's choice, as in spec 09: *accept* means the same for an ingredient as for the whole.
 
 **Which version was used is always known.** A recipe may ask for any béchamel 1. A run records the one that it got, as now. An instance records the ones it was made with, and changes to a newer one only after the tests have passed.
+
+**This is built for recipes of steps** ([spec 04](04-composition.md), section 11). A step can ask for another recipe's result. When a newer recipe for an ingredient is on trial, each dish that uses it is worked out with it too, and compared, before anybody is given it. Three things are still missing:
+
+- **Using one that is there already.** An ingredient is always made again.
+- **An owner in a recipe's entry.** The catalogue has nowhere to write it yet.
+- **A list of the dishes that haven't tried the new ingredient.** A dish is only tried when somebody asks for it. So a new béchamel could be approved before a dish that is rarely ordered has been tried with it.
 
 ## 6. An ingredient can be left open
 
@@ -232,7 +238,7 @@ Each platform needs a small reader of its own, and the rest of the system sees t
 | Several instances of one version | Built: each is declared with its own web address, and the inventory follows them all. No demo uses it yet |
 | Recipes of steps | Built (spec 04) |
 | Recipes of parts | **Missing** |
-| A recipe that uses another | **Missing.** A step asks for a capability, such as pricing, and can't ask for the result of another recipe |
+| A recipe that uses another | Built, for recipes of steps (section 5). No demo uses it yet |
 | An ingredient left open | **Missing** |
 | Parts inside parts | **One level only.** A module in a program is allowed. A module in a program in a container isn't |
 | What a recipe needs, in memory and so on | **Missing.** A step can have a cost, which the planner uses to compare plans |
@@ -243,7 +249,7 @@ Each platform needs a small reader of its own, and the rest of the system sees t
 **If it is built, I suggest this order.** Each step is useful without the next:
 
 1. **Put the web address with the instance,** so that one version can have several. The nearest one needs this, and so does everything after it. **Built** (section 3).
-2. **Let a recipe use another,** for recipes of steps, with the four rules in section 5.
+2. **Let a recipe use another,** for recipes of steps, with the four rules in section 5. **Built,** except for what section 5 says is missing.
 3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and a Docker network can stand for a namespace.
 4. **One recipe of parts, with an open ingredient:** the REST layer, filled with `positions`. This is the next step of spec 09.
 

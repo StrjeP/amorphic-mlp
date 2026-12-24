@@ -39,7 +39,8 @@ import java.util.function.Supplier;
  *       8), and records the run's topology and every call (section 7).</li>
  * </ol>
  *
- * The composer computes nothing itself: every step is an addressed call.
+ * The composer computes nothing itself: every step is an addressed call, or needs the result of another recipe, which it
+ * runs in the same way, as a run of its own (spec 10, section 5).
  */
 public final class Composer {
 
@@ -108,44 +109,123 @@ public final class Composer {
     public Run run(Address outcome, Envelope request, String caller) {
         Recipe recipe = recipe(outcome, caller);
         Router.Routing routing = router.begin();
-        Map<String, Router.Route> routes = new LinkedHashMap<>();
-        for (Recipe.Step step : recipe.steps()) {
-            routes.put(step.name(), checked(step, routing.route(step)));
-        }
+        Ready ready = ready(recipe, routing, caller, true, List.of());
+        // A newer recipe being proved runs beside this one, once this one has answered (spec 04, section 10). It is
+        // asked even if this one stopped: where one stops, the other may not.
+        return carryOut(ready, request, List.of(), () -> {
+            Recipe other = shadowRecipe(outcome, caller, recipe);
+            return other == null ? CompletableFuture.completedFuture(null)
+                    : CompletableFuture.supplyAsync(() -> runBeside(other, routing, caller, request), background);
+        });
+    }
 
+    /**
+     * A recipe made ready to run: each step's route, chosen once. For a step that needs another recipe's result,
+     * {@code needed} is that recipe, made ready too, and {@code trial} a newer one to compare it with, if there is one.
+     *
+     * @param asker who asked, which decides the recipes they may have
+     * @param path  this recipe and those that need it, from the one asked for
+     */
+    private record Ready(Recipe recipe, Router.Routing routing, Map<String, Router.Route> routes,
+            Map<String, Ready> needed, Map<String, Recipe> trial, String asker, List<Address> path) {
+
+        /** The same, comparing nothing. */
+        Ready servedOnly() {
+            Map<String, Router.Route> served = new LinkedHashMap<>();
+            routes.forEach((name, route) -> served.put(name, Router.Route.of(route.served())));
+            Map<String, Ready> below = new LinkedHashMap<>();
+            needed.forEach((name, r) -> below.put(name, r.servedOnly()));
+            return new Ready(recipe, routing, served, below, Map.of(), asker, path);
+        }
+    }
+
+    /**
+     * Makes {@code recipe} ready, and every recipe it needs, however far down, all on one snapshot of the routing. So a
+     * recipe that can't be found, or that needs itself, stops the run before any step has started.
+     */
+    private Ready ready(Recipe recipe, Router.Routing routing, String asker, boolean compare, List<Address> above) {
+        List<Address> path = new ArrayList<>(above);
+        path.add(recipe.address());
+        if (above.contains(recipe.address())) {
+            throw new CompositionException("a recipe can't need itself: "
+                    + Recipe.inWords(path.subList(path.indexOf(recipe.address()), path.size())));
+        }
+        Map<String, Router.Route> routes = new LinkedHashMap<>();
+        Map<String, Ready> needed = new LinkedHashMap<>();
+        Map<String, Recipe> trial = new LinkedHashMap<>();
+        for (Recipe.Step step : recipe.steps()) {
+            if (!step.needsRecipe()) {
+                Router.Route route = checked(step, routing.route(step));
+                routes.put(step.name(), compare ? route : Router.Route.of(route.served()));
+                continue;
+            }
+            Recipe chosen;
+            try {
+                chosen = recipe(step.capability(), asker);
+            } catch (CompositionException e) {
+                throw new CompositionException("step '" + step.name() + "' of " + recipe.address() + ": " + e.getMessage(), e);
+            }
+            needed.put(step.name(), ready(chosen, routing, asker, compare, path));
+            Recipe newer = compare ? shadowRecipe(step.capability(), asker, chosen) : null;
+            if (newer != null) {
+                trial.put(step.name(), newer);
+            }
+            routes.put(step.name(), new Router.Route(leg("serve", chosen), newer == null ? null : leg("shadow", newer)));
+        }
+        return new Ready(recipe, routing, routes, needed, trial, asker, List.copyOf(path));
+    }
+
+    /** The leg of a step that another recipe answers: whoever runs this composer is who makes it. */
+    private Router.Leg leg(String role, Recipe recipe) {
+        return new Router.Leg(role, recipe.address(), Router.RECIPE, null, caller, false, null);
+    }
+
+    /**
+     * Carries out a run of {@code ready} for {@code request}.
+     *
+     * @param given  the facts already known about what it was sent: its steps are told them, and its reply doesn't
+     *               repeat them
+     * @param beside starts whatever runs beside it, once it has answered
+     */
+    private Run carryOut(Ready ready, Envelope request, List<Quality.Fact> given,
+            Supplier<CompletableFuture<Run.RecipeShadow>> beside) {
+        Recipe recipe = ready.recipe();
+        long generation = ready.routing().generation();
         long start = System.nanoTime();
         Map<String, JsonNode> outputs = new java.util.concurrent.ConcurrentHashMap<>();
         Scope scope = Scope.of(request.primary().body(), outputs);
-        Ran steps = runSteps(recipe, routing, routes, scope, request.id(), true);
+        scope.facts().addAll(given);
+        Ran steps = runSteps(ready, scope, request.id());
         List<Run.StepRun> ran = steps.ran();
+        Quality found = new Quality(scope.facts().subList(given.size(), scope.facts().size()));
         if (steps.failure() != null) {
             Run.Failure f = steps.failure();
             // The error carries the facts the steps reported, the failing check's among them.
-            Envelope error = new Quality(scope.facts()).on(Envelope.error(request, "step '" + f.step() + "'"
+            Envelope error = found.on(Envelope.error(request, "step '" + f.step() + "'"
                     + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason()));
-            // A recipe being proved is asked all the same: where this one stops, the other may not.
-            Recipe other = shadowRecipe(outcome, caller, recipe);
-            CompletableFuture<Run.RecipeShadow> beside = other == null ? CompletableFuture.completedFuture(null)
-                    : CompletableFuture.supplyAsync(() -> runBeside(other, routing, request), background);
-            return new Run(request, recipe, routing.generation(), error, f, ran,
-                    beside.thenApply(b -> new Run.Completed(null, null, null, List.of(), List.of(), b)), since(start));
+            return new Run(request, recipe, generation, error, f, ran,
+                    beside.get().thenApply(b -> new Run.Completed(null, null, null, List.of(), List.of(), b)), since(start));
         }
         // The reply carries every quality fact the steps reported: the result's lineage is the whole run.
-        Envelope reply = new Quality(scope.facts()).on(Envelope.reply(request, result(recipe, ran, scope)));
-        List<CompletableFuture<?>> pending = new ArrayList<>(ran.stream().flatMap(s -> s.calls().stream())
-                .map(Run.Call::compared).filter(Objects::nonNull).toList());
-        Run run = new Run(request, recipe, routing.generation(), reply, null, List.copyOf(ran), new CompletableFuture<>(),
+        Envelope reply = found.on(Envelope.reply(request, result(recipe, ran, scope)));
+        Run run = new Run(request, recipe, generation, reply, null, List.copyOf(ran), new CompletableFuture<>(),
                 since(start));
-        // A newer recipe being proved runs beside this one, once this one has answered (spec 04, section 10).
-        Recipe other = shadowRecipe(outcome, caller, recipe);
-        CompletableFuture<Run.RecipeShadow> beside = other == null ? CompletableFuture.completedFuture(null)
-                : CompletableFuture.supplyAsync(() -> runBeside(other, routing, request), background);
-        pending.add(beside);
+        List<CompletableFuture<?>> pending = new ArrayList<>();
+        ran.stream().flatMap(s -> s.calls().stream()).forEach(c -> {
+            if (c.isCompared()) {
+                pending.add(c.compared());
+            }
+            if (c.made() != null) {
+                pending.add(c.made().completed());
+            }
+        });
+        CompletableFuture<Run.RecipeShadow> other = beside.get();
+        pending.add(other);
         CompletableFuture.allOf(pending.toArray(CompletableFuture[]::new))
                 .thenApply(v -> {
-                    Run.Completed c = complete(run, routes);
+                    Run.Completed c = complete(run, ready);
                     return new Run.Completed(c.topology(), c.shadowResult(), c.shadowError(), c.shadowCalls(),
-                            c.departures(), beside.join());
+                            c.departures(), other.join());
                 })
                 .whenComplete((c, e) -> {
                     if (e != null) {
@@ -155,6 +235,11 @@ public final class Composer {
                     }
                 });
         return run;
+    }
+
+    /** Nothing runs beside it. */
+    private static CompletableFuture<Run.RecipeShadow> alone() {
+        return CompletableFuture.completedFuture(null);
     }
 
     /**
@@ -176,31 +261,16 @@ public final class Composer {
      * request, each step on its served leg with no comparisons, recorded with its own topology and plan. Its result
      * is evidence, never the answer; anything that goes wrong is its error.
      */
-    private Run.RecipeShadow runBeside(Recipe recipe, Router.Routing routing, Envelope outcomeRequest) {
+    private Run.RecipeShadow runBeside(Recipe recipe, Router.Routing routing, String asker, Envelope outcomeRequest) {
         Envelope request = Envelope.request(outcomeRequest.primary(), outcomeRequest.id());
         try {
-            Map<String, Router.Route> routes = new LinkedHashMap<>();
-            for (Recipe.Step step : recipe.steps()) {
-                routes.put(step.name(), new Router.Route(checked(step, routing.route(step)).served(), null));
-            }
-            long start = System.nanoTime();
-            Map<String, JsonNode> outputs = new java.util.concurrent.ConcurrentHashMap<>();
-            Scope scope = Scope.of(request.primary().body(), outputs);
-            Ran steps = runSteps(recipe, routing, routes, scope, request.id(), false);
-            if (steps.failure() != null) {
-                Run.Failure f = steps.failure();
-                String reason = "step '" + f.step() + "'" + (f.item() >= 0 ? ", item " + f.item() : "") + ": " + f.reason();
-                Envelope error = new Quality(scope.facts()).on(Envelope.error(request, reason));
-                Run.Completed stopped = new Run.Completed(null, null, null, List.of());
-                return new Run.RecipeShadow(recipe, new Run(request, recipe, routing.generation(), error, f, steps.ran(),
-                        CompletableFuture.completedFuture(stopped), since(start)), null, reason, stopped);
-            }
-            Envelope reply = new Quality(scope.facts()).on(Envelope.reply(request, result(recipe, steps.ran(), scope)));
-            Run run = new Run(request, recipe, routing.generation(), reply, null, steps.ran(),
-                    new CompletableFuture<>(), since(start));
-            Run.Completed completed = new Run.Completed(record(run, List.of()), null, null, List.of(), departures(run));
-            run.completed().complete(completed);
-            return new Run.RecipeShadow(recipe, run, reply.primary().body(), null, completed);
+            Run run = carryOut(ready(recipe, routing, asker, false, List.of()), request, List.of(), Composer::alone);
+            Run.Completed completed = run.completed().join(); // it compares nothing, so there is nothing to wait for
+            return run.failed()
+                    ? new Run.RecipeShadow(recipe, run, null, run.reply().errorReason().orElseThrow(), completed)
+                    : new Run.RecipeShadow(recipe, run, run.result(), null, completed);
+        } catch (java.util.concurrent.CompletionException e) {
+            return new Run.RecipeShadow(recipe, null, null, e.getCause() == null ? e.getMessage() : e.getCause().getMessage(), null);
         } catch (RuntimeException e) {
             return new Run.RecipeShadow(recipe, null, null, e.getMessage(), null);
         }
@@ -238,8 +308,9 @@ public final class Composer {
      * call on its served leg, with the reply it gave, so topologies and departures read as they do for any step;
      * its rows aren't compared step by step.
      */
-    private Done runPass(Recipe recipe, List<String> names, Map<String, Fusible> fusible,
-            Map<String, Router.Route> routes, Scope scope, String causedBy) {
+    private Done runPass(Ready ready, List<String> names, Map<String, Fusible> fusible, Scope scope, String causedBy) {
+        Recipe recipe = ready.recipe();
+        Map<String, Router.Route> routes = ready.routes();
         List<Recipe.Step> parts = names.stream().map(recipe::step).toList();
         List<Envelope> requests = new ArrayList<>();
         List<Fusible.Part> opened = new ArrayList<>();
@@ -294,8 +365,8 @@ public final class Composer {
      * Runs the recipe's steps wave by wave, the steps of a wave at the same time, each step's output put in the scope
      * once its wave is done. Stops after the wave where a step fails, naming the first failure in step order.
      */
-    private Ran runSteps(Recipe recipe, Router.Routing routing, Map<String, Router.Route> routes, Scope scope,
-            String causedBy, boolean compare) {
+    private Ran runSteps(Ready ready, Scope scope, String causedBy) {
+        Recipe recipe = ready.recipe();
         // A bundle whose every part can share a pass runs as one, when its last part's wave comes: by then everything
         // any part takes from outside the bundle is done. Otherwise its parts run one by one, as usual.
         Map<String, List<String>> passes = new java.util.HashMap<>();
@@ -303,7 +374,7 @@ public final class Composer {
         Set<String> inside = new java.util.HashSet<>();
         recipe.bundles().forEach((bundle, parts) -> {
             Map<String, Fusible> found = new java.util.HashMap<>();
-            parts.forEach(p -> routing.fusible(routes.get(p).served()).ifPresent(f -> found.put(p, f)));
+            parts.forEach(p -> ready.routing().fusible(ready.routes().get(p).served()).ifPresent(f -> found.put(p, f)));
             if (found.size() == parts.size()) {
                 fusible.putAll(found);
                 passes.put(parts.get(parts.size() - 1), parts);
@@ -315,8 +386,8 @@ public final class Composer {
         for (List<String> wave : recipe.waves()) {
             List<String> units = wave.stream().filter(n -> !inside.contains(n)).toList();
             java.util.function.Function<String, Done> unit = name -> passes.containsKey(name)
-                    ? runPass(recipe, passes.get(name), fusible, routes, scope, causedBy)
-                    : Done.of(name, runStep(recipe.step(name), routes.get(name), scope, causedBy, compare));
+                    ? runPass(ready, passes.get(name), fusible, scope, causedBy)
+                    : Done.of(name, runStep(ready, recipe.step(name), scope, causedBy));
             List<Done> results = new ArrayList<>();
             if (units.size() == 1) {
                 results.add(unit.apply(units.get(0)));
@@ -382,10 +453,11 @@ public final class Composer {
         }
     }
 
-    private StepResult runStep(Recipe.Step step, Router.Route route, Scope scope, String causedBy, boolean compare) {
+    private StepResult runStep(Ready ready, Recipe.Step step, Scope scope, String causedBy) {
+        Router.Route route = ready.routes().get(step.name());
         List<Run.Call> calls = new ArrayList<>();
         if (!step.fansOut()) {
-            Run.Call call = call(step, -1, route, scope, causedBy, compare);
+            Run.Call call = call(ready, step, -1, scope, causedBy);
             calls.add(call);
             Run.Failure f = failure(call);
             return f != null ? new StepResult(null, f)
@@ -404,7 +476,7 @@ public final class Composer {
                 output.add(items.get(i));
                 continue;
             }
-            Run.Call call = call(step, i, route, s, causedBy, compare);
+            Run.Call call = call(ready, step, i, s, causedBy);
             calls.add(call);
             Run.Failure f = failure(call);
             if (f != null) {
@@ -420,13 +492,16 @@ public final class Composer {
         return p != null && eval(step, s, p.when()).equals(eval(step, s, p.equals()));
     }
 
-    private Run.Call call(Recipe.Step step, int item, Router.Route route, Scope scope, String causedBy,
-            boolean compare) {
+    private Run.Call call(Ready ready, Recipe.Step step, int item, Scope scope, String causedBy) {
         ObjectNode primary = Envelope.body();
         step.with().forEach((field, expression) -> primary.set(field, eval(step, scope, expression)));
         // The step is sent the facts measured so far on the data it is sent.
         Envelope request = new Quality(scope.facts()).about(references(primary))
                 .on(Envelope.request(new Aspect(step.schema(), primary), causedBy));
+        if (step.needsRecipe()) {
+            return make(ready, step, item, request, scope);
+        }
+        Router.Route route = ready.routes().get(step.name());
         Router.Leg served = route.served();
         Reply reply;
         try {
@@ -436,10 +511,54 @@ public final class Composer {
                     + e.getMessage(), e);
         }
         report(scope, step, answered(served, reply), Quality.from(reply.envelope()).orElse(Quality.NONE));
-        CompletableFuture<Run.Compared> compared = compare && route.compared() != null
+        CompletableFuture<Run.Compared> compared = route.compared() != null
                 ? CompletableFuture.supplyAsync(() -> compare(route.compared(), request), background)
                 : null;
         return new Run.Call(step, item, request, reply, answered(served, reply), compared);
+    }
+
+    /**
+     * The call of a step that needs another recipe's result: a run of that recipe, with a topology of its own, caused by
+     * this one. What is compared inside it is carried up, so this run's shadow result says what it would have been with
+     * the ingredient on trial. A newer recipe for the ingredient is compared in the same way, and is preferred: one
+     * shadow result can't show two changes.
+     */
+    private Run.Call make(Ready ready, Recipe.Step step, int item, Envelope request, Scope scope) {
+        long start = System.nanoTime();
+        List<Quality.Fact> given = Quality.from(request).orElse(Quality.NONE).facts();
+        Run made;
+        try {
+            made = carryOut(ready.needed().get(step.name()), request, given, Composer::alone);
+        } catch (CompositionException e) {
+            throw new CompositionException("step '" + step.name() + "': " + e.getMessage(), e);
+        }
+        Reply reply = new Reply(made.reply(), dev.amorphic.access.Timing.of(start));
+        // Each fact keeps who measured it; its step is named from here: sauce/boil.
+        made.quality().facts().forEach(f -> scope.facts().add(f.by(step.name() + "/" + f.step(), f.instance())));
+        Recipe newer = ready.trial().get(step.name());
+        CompletableFuture<Run.Compared> compared = null;
+        if (newer != null) {
+            compared = CompletableFuture.supplyAsync(() -> makeBeside(ready, newer, request, given), background);
+        } else if (made.steps().stream().flatMap(s -> s.calls().stream()).anyMatch(Run.Call::isCompared)) {
+            compared = made.completed().thenApply(c -> c.shadowError() != null
+                    ? new Run.Compared(null, caller, c.shadowError())
+                    : new Run.Compared(new Reply(Envelope.reply(request, new Aspect(made.reply().primary().schema(),
+                            c.shadowResult())), reply.timing()), caller, null));
+        }
+        return new Run.Call(step, item, request, reply, caller, compared, made);
+    }
+
+    /** What the newer recipe {@code trial} makes of the same request, as a run of its own that is never the answer. */
+    private Run.Compared makeBeside(Ready ready, Recipe trial, Envelope request, List<Quality.Fact> given) {
+        long start = System.nanoTime();
+        try {
+            Envelope own = new Quality(given).on(Envelope.request(request.primary(), request.id()));
+            Run made = carryOut(ready(trial, ready.routing(), ready.asker(), false, ready.path()), own, given, Composer::alone);
+            return new Run.Compared(new Reply(made.reply(), dev.amorphic.access.Timing.of(start)), caller,
+                    made.reply().errorReason().orElse(null));
+        } catch (RuntimeException e) {
+            return new Run.Compared(null, caller, e.getMessage());
+        }
     }
 
     /** Adds what a step reported to the run's facts, each stamped with the step and the instance that answered. */
@@ -491,15 +610,16 @@ public final class Composer {
     }
 
     /** Every comparison is in: work out the shadow result, then record the topology and the calls. */
-    private Run.Completed complete(Run run, Map<String, Router.Route> routes) {
+    private Run.Completed complete(Run run, Ready ready) {
         Map<String, JsonNode> shadow = new LinkedHashMap<>();
         Scope scope = Scope.of(run.request().primary().body(), shadow);
         List<Run.Call> shadowCalls = new ArrayList<>();
+        Ready served = ready.servedOnly();
         boolean active = false;
         String error = null;
         for (Run.StepRun s : run.steps()) {
             JsonNode out;
-            if (s.route().compared() != null) {
+            if (s.route().compared() != null || s.calls().stream().anyMatch(Run.Call::isCompared)) {
                 active = true;
                 ShadowOutput so = shadowOutput(s);
                 if (so.error() != null) {
@@ -510,7 +630,7 @@ public final class Composer {
             } else if (active) {
                 StepResult r;
                 try {
-                    r = runStep(s.step(), s.route(), scope, run.request().id(), false);
+                    r = runStep(served, s.step(), scope, run.request().id());
                 } catch (CompositionException e) {
                     error = e.getMessage();
                     break;
@@ -570,6 +690,10 @@ public final class Composer {
                 out.add(s.items().get(i));
                 continue;
             }
+            if (!call.get().isCompared()) {
+                out.add(body(call.get().reply())); // nothing in the recipe that made it was compared
+                continue;
+            }
             Run.Compared c = call.get().compared().join();
             if (!c.ok()) {
                 return new ShadowOutput(null, "step '" + s.step().name() + "', item " + i + ": " + c.error());
@@ -612,6 +736,9 @@ public final class Composer {
         run.steps().forEach(s -> all.addAll(s.calls()));
         all.addAll(shadowCalls);
         for (Run.Call c : all) {
+            if (c.made() != null && c.made().completed().join().topology() != null) {
+                continue; // the run that made it has a topology of its own, and its record names this one as its cause
+            }
             topologies.record(topology, c.request().id(), c.request().causedBy(), run.generation(), now, plan);
         }
         return address;

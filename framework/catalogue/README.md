@@ -49,7 +49,7 @@ Some things may never be changed at all. What a version needs and gives back is 
 
 ## What else it holds
 
-- **Recipes:** the steps that make something people want, called an **outcome**. The [planner](../planner/README.md) can add these.
+- **Recipes:** the steps that make something people want, called an **outcome**. The [planner](../planner/README.md) can add these. A recipe may ask for what another one makes, but never for itself, however far down.
 - **Schemas:** the shape of the data that each step is sent and gives back.
 - **How to call a version.** One that runs as a service may answer in several ways, such as over REST as well as in the framework's own form. The catalogue can list them all, with the usual one first.
 - **Who may see a version.** One can be private, on trial, or open to everyone.
