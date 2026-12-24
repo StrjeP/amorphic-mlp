@@ -17,7 +17,7 @@ A [second story](#a-second-story-running-short-of-memory) then does the same for
 
 Allow about 20 minutes for the first story, or five for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
 captured on 13 December 2026. The orders are made up the same way every time, so your figures will match. For the why
-behind it, read [the article](article.md).
+behind it, read [the deep dive](deep-dive.md) or [the article](article.md).
 
 ## Words you will see in the output
 
@@ -43,12 +43,20 @@ The first command builds the app and starts it, which takes a minute or two the 
 
 ## The short version: a narrated tour
 
+Parts 1 to 4 have a short tour of their own, which takes about two minutes:
+
 ```bash
 ./capacity-demo tour
 ```
 
-The tour tells the same story with less to read. You approve each proposal by pressing Enter, and answer one question
-yourself. It always starts afresh, and the detail goes to `demos/capacity/run/.run/tour.log`.
+This one tells the whole of the first story, in about five:
+
+```bash
+./capacity-demo tour storage
+```
+
+It tells the same story with less to read. You approve each proposal by pressing Enter, and answer one question
+yourself. Every tour starts afresh, and the detail goes to `demos/capacity/run/.run/tour.log`.
 
 Before following the rest of this guide, stop it and clear what it recorded. The next command starts afresh:
 
@@ -468,7 +476,7 @@ Done without asking, as approved in advance:
 ## Try it differently
 
 **Answer the question the other way.** In step 6, say `--quick no`. The old exports then move to slower storage, and
-there is nothing to buy. `./capacity-demo tour --quick no` shows it too.
+there is nothing to buy. `./capacity-demo tour storage --quick no` shows it too.
 
 **Be asked every time.** Leave out `--always`, and the governor asks for each change. Once the shops open, that is nearly
 every night. You can also take back what you approved:

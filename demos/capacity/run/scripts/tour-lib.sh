@@ -1,4 +1,4 @@
-# tour-lib.sh: what the capacity demo's two tours share. Sourced by them, never run.
+# tour-lib.sh: what the capacity demo's tours share. Sourced by them, never run.
 
 ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_DIR="${RUN_DIR:-$ENV_DIR/.run}"
@@ -50,6 +50,46 @@ until_night() {
 SUMMARY=()
 row() { SUMMARY+=("$(printf '  %-3s %-46s %s' "$1" "$2" "$3")"); }
 rows() { local r; for r in "${SUMMARY[@]}"; do echo "$r"; done; }
+
+# How the report and the disk have fared so far.
+disk_tally() {
+  get /nights | jq -r '(map(select(.verdict == "met")) | length) as $met
+    | "The report so far: \($met) of \(length) mornings" + (if $met == length then ", none missed." else "." end)' \
+    | while IFS= read -r l; do note "$l"; done
+  get /disk | jq -r "$WORDS"'(.used * 40 / .size | floor) as $n
+    | "  The disk: [" + ("#" * $n // "") + ("." * (40 - $n) // "") + "] \(.used | mb) of \(.size | mb)"'
+}
+
+# The id of what is proposed now, which must be of the kind the story expects.
+room_proposed() {
+  local p
+  p="$(get /proposals | jq -c --arg a "$1" '[.[] | select(.action == $a)][0] // empty')"
+  if [[ -z "$p" ]]; then
+    red "  The governor didn't propose to $1 anything. See $LOG" >&2
+    get /proposals >> "$LOG"
+    exit 1
+  fi
+  printf '%s' "$p"
+}
+
+# Approves a proposal when the reader says so. Anything after the id goes to approve.
+approve_room() {
+  local id="$1" who="$2"
+  shift 2
+  if [[ "$PAUSE" == true ]]; then
+    pause "Press Enter to approve$who"
+  else
+    dim "  (approved$who: --no-pause approves every proposal)"
+  fi
+  run approve "$id" "$@"
+  get /decisions | jq -r "$WORDS"'map(select(.standing | not))[-1]
+    | "  Approved. Room promised: \(.promised | mb). Room made: \(.made | mb)."' | while IFS= read -r l; do green "$l"; done
+}
+
+# Stops the tour when the demo didn't do what the next line is about to say it did.
+expect() {
+  [[ "$1" == "$2" ]] || { red "  That isn't what should have happened: $3 (got $1, not $2). See $LOG"; exit 1; }
+}
 
 # Stops a running demo, removes what it wrote, and begins a new log.
 start_fresh() {

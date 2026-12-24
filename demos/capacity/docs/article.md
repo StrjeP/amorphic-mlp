@@ -17,7 +17,7 @@ What you will see:
 
 By the end of the year the report has arrived 365 times out of 365, and you have been asked four times. The disk holds 50 MB, where keeping everything would have taken 360.5 MB.
 
-To watch it happen, run `./capacity-demo tour` from the top of the repository, and then `./capacity-demo tour memory`. Each takes about five minutes and needs Java 21, curl and jq. The shops, the prices and the dates are made up, and a year of nights runs in about a minute. The files are real, and so are the limits: a write that does not fit on the disk fails, and a program that needs too much memory is stopped.
+To watch it happen, run `./capacity-demo tour storage` from the top of the repository, and then `./capacity-demo tour memory`. Each takes about five minutes and needs Java 21, curl and jq. (`./capacity-demo tour` tells the first part, up to Christmas, in about two.) The shops, the prices and the dates are made up, and a year of nights runs in about a minute. The files are real, and so are the limits: a write that does not fit on the disk fails, and a program that needs too much memory is stopped.
 
 In the first three demos a change starts because something new arrives, such as a Java version of a Python service, a cheaper pipeline or a better prompt, and it has to earn its place. Here it starts with a system that works, and is slowly running out of room.
 

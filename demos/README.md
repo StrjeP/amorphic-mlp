@@ -7,7 +7,7 @@ There are five, and each builds on the one before. Start with the first.
 | 1 | [Moving the work](pricing/README.md) | Pricing moves from a Python service to Java, and then inside the app, with no customer given a wrong price | `./pricing-demo tour` |
 | 2 | [Reshaping the pipeline](pipeline/README.md) | A nightly report gets a cheaper recipe | `./pipeline-demo tour simple`, then `./pipeline-demo tour` |
 | 3 | [Judging the answer](agent/README.md) | AI steps are tested and approved before a customer sees what they say | `./agent-demo tour`. Three later stories are on [its page](agent/README.md) |
-| 4 | [Making room](capacity/README.md) | A shortage is seen coming and dealt with in time | `./capacity-demo tour` |
+| 4 | [Making room](capacity/README.md) | A shortage is seen coming and dealt with in time | `./capacity-demo tour`. Two longer tours are on [its page](capacity/README.md) |
 | 5 | [Patched by Friday](forced-change/README.md) | One change is written once, applied to six services, and can be audited | `./forced-change-demo tour` |
 
 Each demo has one folder here, all with the same shape:
