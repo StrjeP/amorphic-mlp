@@ -184,6 +184,17 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 **Legacy** is not used. Which version is the old one changes with every release, so a caller names a version or a range.
 
+## 13. Seeing a thing for a purpose
+
+**Decided, 24 December 2026,** with [spec 08](specs/08-lenses.md). None of it is built.
+
+| Word | Meaning |
+|---|---|
+| **Lens** | Shows one addressed item to a viewer, for one purpose, with only what that purpose needs. It takes what is recorded, in various aspects, and produces a result made of specific aspects |
+| **Item** | Anything with an address, when it is being looked at |
+| **Viewer** | Whoever is looking: a person or a program |
+| **Purpose** | What the viewer is doing at that moment. An envelope has a `purpose` as well, which says what kind of envelope it is: write "the envelope's purpose" in full until that field is renamed |
+
 ## What would change
 
 If all the suggestions above are taken:
