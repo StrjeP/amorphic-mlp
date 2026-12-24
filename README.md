@@ -40,7 +40,7 @@ These words come up often:
 
 ## Where this stands
 
-The demos below are finished. The work now is to make them easy to follow, with no new features: see [what is finished, and what is left](docs/whats-left.md).
+The demos below are finished, and somebody new is reading them. New ideas are being picked up again: see [what is finished, and what is left](docs/whats-left.md).
 
 The intention is to realise a working Minimum Loveable Product by building demonstrations of capabilities. Each builds on the others, so the whole set of ideas never arrives at once. The demonstrations also aim to show how the approach travels: it isn't just applications.
 

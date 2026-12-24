@@ -473,6 +473,33 @@ In an expectation, a deadline's chase and give-up may each be a length of time a
 
 Each outcome names only those it rests on itself. Nothing holds the network that they make together: it is worked out by whoever asks.
 
+## 49. Every way to call a version
+
+24 December 2026, as the first step of [spec 09](09-answers-made-of-parts.md). A service may answer in more ways than one: with an envelope, and over plain REST as well. `access` has room for one way, so the rest go in an aspect of their own, `other-ways`:
+
+```yaml
+- entry: pkg:kitchen/bake@1.1
+  access: { via: envelope }
+  other-ways:
+    ways:
+      - via: adapter
+        adapter:
+          method: GET
+          path: /bake
+          query: { minutes: for }
+          reply: { loaf: loaf }
+          schema: pkg:schema/loaf@1.0
+```
+
+- **`access` is still the usual way,** and the one that routing uses. So nothing written before this changes, and a reader that knows only `access` works as it did.
+- **Each other way is written as an `access` is.** An adapter lets our callers, who send envelopes, use a plain web API. So an entry with an adapter also says that the version answers over REST, at which path and with which fields. In the typed view, `speaks` gives what the caller needs to speak: `envelope` or `rest`.
+- **They are ways to call a version across the network.** Whether it can run inside a program is in `placement`.
+- **It is refused** when it has no ways in it, when the same way is there twice, or when there is no `access` to say which is the usual one.
+
+An adapter can only describe a `GET` for now, so a REST API that needs a `POST` can't be listed yet.
+
+The root has only the schema (`pkg:schema/catalogue-other-ways@1.0`). A catalogue that wants the aspect names it in a version definition of its own, as for a cost.
+
 ## Decisions
 
 5 December 2026, with the user:

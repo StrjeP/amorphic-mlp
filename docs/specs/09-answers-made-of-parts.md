@@ -1,6 +1,6 @@
 # Spec 09: Answers made of parts
 
-**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are listed at the end. The user says that the idea will still grow. **Nothing is built,** and this doesn't decide whether to build it.
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are listed at the end. The user says that the idea will still grow. **The first step is built:** the catalogue can record every way that a version can be called (section 10). The rest isn't.
 
 **Sources:** the Composer and Uniform Access articles, and the notes on the catalogue. Follows on from [spec 07](07-the-concierge.md) (the Concierge). Builds on [spec 02](02-envelope-and-uniform-access.md) (how things are called), [spec 05](05-catalogue.md) (the catalogue) and [spec 08](08-lenses.md) (lenses). The example is a hotel.
 
@@ -151,7 +151,7 @@ The catalogue has templates already. Each says, for one technology, how long to 
 |---|---|
 | Noticing that nothing fits, and why | Built: the Concierge |
 | Joining steps to reach a result | Built: the planner. It knows what data each step needs and gives, but **not how a step is asked for** |
-| Every way that a version can be called | **Missing.** The catalogue has one way for each version. The Java pricing service answers over REST too, and nothing says so |
+| Every way that a version can be called | Built: the catalogue can list them, and the Concierge gives them all ([spec 05](05-catalogue.md), section 49). **No demo's catalogue does yet.** The Java pricing service answers over REST too, and nothing says so |
 | Saying what each part must be | **Missing.** A request is one address, and who is asking |
 | Limits | **Missing.** The planner can put the cheapest first, but can't be told a most |
 | Something in front | **The other way round.** An adapter lets our callers use a service that only speaks REST. Nothing lets a REST caller use one of ours |
@@ -161,7 +161,7 @@ The catalogue has templates already. Each says, for one technology, how long to 
 | A template that says how to make something | **Missing.** Today's say only how it starts and comes back |
 | Knowing who uses a copy | **Partly.** The Concierge records who it sent where |
 
-**The first gap to close is the ways a version can be called.** Until then, the system could build a combination that it doesn't need.
+**The ways a version can be called came first.** Without them, the system could build a combination that it doesn't need. The next gap is saying what each part must be.
 
 ## 11. Decided
 

@@ -177,7 +177,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 | **Request** | What a caller needs, with its constraints, and who is asking |
 | **Constraint** | Something the answer must meet: a version, a range of versions, or a quality such as the language |
 | **Preference** | How to choose when several versions meet the constraints |
-| **Directions** | The Concierge's answer: which version, where it is, how to call it, and why |
+| **Directions** | The Concierge's answer: which version, where it is, every way to call it, and why |
 | **On trial** | Said of a version the address table has only as a shadow or a canary, and that has never been the serving one |
 | **Binding** | The link between one version and the address where it is reached. It is **expected**, **confirmed**, **lost**, **failed** or **ended** |
 | **Template** | An expectation written once for a technology, and used each time something of that technology is deployed or lost |
@@ -197,7 +197,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 14. An answer made of parts
 
-**Decided, 24 December 2026,** with [spec 09](specs/09-answers-made-of-parts.md). None of it is built.
+**Decided, 24 December 2026,** with [spec 09](specs/09-answers-made-of-parts.md). Only its first step is built: recording every way that a version can be called.
 
 | Word | Meaning |
 |---|---|

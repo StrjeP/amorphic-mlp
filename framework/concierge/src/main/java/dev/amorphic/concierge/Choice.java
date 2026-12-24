@@ -75,7 +75,7 @@ final class Choice {
         left.stream().skip(1).forEach(l -> out.add(new RuledOut(l.version().address(), Reason.ANOTHER_IS_BETTER, List.of(),
                 "would do too, but " + best.version().address() + " " + better)));
         return new Answer.Directions(request, best.version().address(), best.place().instance(), best.place().where(),
-                best.version().access(), why(best, left.size()), out, running.observedAt(),
+                best.version().access(), best.place().where() == null ? List.of() : best.version().everyWay(), why(best, left.size()), out, running.observedAt(),
                 best.version().isWithdrawn() ? List.of(best.version().address() + " was withdrawn: "
                         + best.version().withdrawn()) : List.of());
     }

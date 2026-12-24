@@ -46,6 +46,11 @@ public final class Aspects {
      * name it: a catalogue that wants it adds a version definition.
      */
     public static final String TEMPLATE = "template";
+    /**
+     * Ways to call a version besides its {@link #ACCESS} ({@code { ways: [ { via: adapter, adapter: {...} } ] }}). Like
+     * {@link #COST}, the root's definitions don't name it: a catalogue that wants it adds a version definition.
+     */
+    public static final String OTHER_WAYS = "other-ways";
 
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]*");
 

@@ -22,15 +22,26 @@ public sealed interface Answer {
      *
      * @param instance who runs it, as it said when last asked; null for one inside the program
      * @param where    the URL it is reached at; null for one inside the program
-     * @param access   how to call it: with an envelope, or through an adapter; null if the catalogue doesn't say
+     * @param access   the usual way to call it: with an envelope, or through an adapter; null if the catalogue doesn't say
+     * @param ways     every way to call it there, the usual one first; empty for one inside the program, since nobody
+     *                 outside can call that
      * @param why      why it was chosen, in words
      * @param others   the other versions there are, each with the reason it wasn't chosen
      * @param lookedAt when the system was last looked at
      */
     record Directions(Request request, Address version, String instance, String where, Catalogue.Access access,
-            String why, List<RuledOut> others, Instant lookedAt, List<String> warnings) implements Answer {
+            List<Catalogue.Access> ways, String why, List<RuledOut> others, Instant lookedAt, List<String> warnings)
+            implements Answer {
+
+        /** Directions to a version that can be called in one way. */
+        public Directions(Request request, Address version, String instance, String where, Catalogue.Access access,
+                String why, List<RuledOut> others, Instant lookedAt, List<String> warnings) {
+            this(request, version, instance, where, access, where == null || access == null ? List.of() : List.of(access),
+                    why, others, lookedAt, warnings);
+        }
 
         public Directions {
+            ways = List.copyOf(ways);
             others = List.copyOf(others);
             warnings = List.copyOf(warnings);
         }

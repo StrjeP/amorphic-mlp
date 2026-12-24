@@ -213,4 +213,34 @@ class ConciergeTest {
         assertThat(d.version()).hasToString(ELECTRIC);
         assertThat(d.warnings()).singleElement().asString().startsWith("this answer couldn't be recorded: cannot write");
     }
+
+    static final String TWO_WAYS = "access: { via: envelope }\n    other-ways: { ways: [ { via: adapter, adapter:"
+            + " { method: GET, path: /bake, reply: { loaf: loaf }, schema: pkg:schema/loaf@1.0 } } ] }";
+
+    @Test
+    void theDirectionsGiveEveryWayToCallIt() {
+        Directions d = directions(kitchen.knows(ELECTRIC, TWO_WAYS).runs(ELECTRIC, WALL).table("serve", ELECTRIC, WALL)
+                .ask(BAKE));
+
+        assertThat(d.ways()).extracting(dev.amorphic.catalogue.Catalogue.Access::speaks).containsExactly("envelope", "rest");
+        assertThat(d.access()).isEqualTo(d.ways().getFirst());
+    }
+
+    @Test
+    void nobodyOutsideCanCallOneInsideTheProgram() {
+        Directions d = directions(kitchen.knows(ELECTRIC, TWO_WAYS).table("serve", ELECTRIC, null).ask(BAKE));
+
+        assertThat(d.where()).isNull();
+        assertThat(d.ways()).isEmpty();
+    }
+
+    @Test
+    void theWaysAreStillThereWhenTheAnswerCantBeRecorded() throws Exception {
+        Files.createDirectory(dir.resolve("asked.jsonl"));
+        Directions d = directions(kitchen.knows(ELECTRIC, TWO_WAYS).runs(ELECTRIC, WALL).table("serve", ELECTRIC, WALL)
+                .ask(BAKE));
+
+        assertThat(d.warnings()).isNotEmpty();
+        assertThat(d.ways()).hasSize(2);
+    }
 }
