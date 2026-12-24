@@ -4,7 +4,8 @@ plugins {
 }
 
 // When nothing running suits a caller, what could be made for them is tested and proposed, and the people it concerns
-// decide (spec 09, sections 4 and 6). There is a command for whoever asked to start what was approved.
+// decide (spec 09, sections 4 and 6). There is a command for whoever asked, to start what was approved, and to propose
+// what could take its place.
 version = "0.1.0"
 
 application {

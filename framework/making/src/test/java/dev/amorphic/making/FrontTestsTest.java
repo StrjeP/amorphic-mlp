@@ -41,7 +41,7 @@ class FrontTestsTest {
     }
 
     private Tests.Tested tested(FilledRecipe recipe) {
-        return new FrontTests(Map.of(Kitchen.REST_LAYER, (module, form, path) -> RestFront.start(module, form, path,
+        return new FrontTests(Map.of(Kitchen.REST_LAYER, setup -> RestFront.start(setup.handler(), setup.form(), setup.path(),
                 new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))), v -> getClass().getClassLoader(),
                 s -> "{ \"type\": \"object\", \"properties\": { \"shelf\": { \"type\": \"string\" } } }").run(recipe);
     }

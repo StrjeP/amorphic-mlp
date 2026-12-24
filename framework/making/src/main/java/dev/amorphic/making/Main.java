@@ -11,6 +11,9 @@ import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.RemoteInventory;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.net.MalformedURLException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -26,9 +29,10 @@ import java.util.stream.StreamSupport;
 public final class Main {
 
     static final String HELP = """
-            Starts what was approved for you, on this computer, and stops it.
+            Starts what was approved for you, on this computer, stops it, and finds what could take its place.
 
               list                                  what was started here, and what is newer than it was made from
+              propose                               test what could take the place of whatever is out of date, and propose it
               start <recipe> --by <name> --as <who asked> [--settings <file>] [--port <number>]
                                                     start one, and stop what it takes the place of
               stop <instance> --by <name> --as <who asked> --why <reason>
@@ -37,9 +41,10 @@ public final class Main {
             --settings is a file with what the module has to be given, such as  stock: /home/larder/stock.json
             --where <file> says where everything is. Without it, making.yaml.
 
-            It starts only what was approved, and only for whoever asked for it. It never proposes or approves anything.""";
+            It starts only what was approved, and only for whoever asked for it. It never approves anything. What it proposes
+            changes nothing until the people it concerns agree.""";
 
-    private static final Map<String, Set<String>> OPTIONS = Map.of("list", Set.of("where"),
+    private static final Map<String, Set<String>> OPTIONS = Map.of("list", Set.of("where"), "propose", Set.of("where"),
             "start", Set.of("by", "as", "settings", "port", "where"), "stop", Set.of("by", "as", "why", "where"));
     private static final Duration LOOK = Duration.ofSeconds(5);
 
@@ -67,13 +72,13 @@ public final class Main {
             if (!OPTIONS.containsKey(args[0])) {
                 throw new IllegalArgumentException("there is no command called '" + args[0] + "'");
             }
-            boolean list = args[0].equals("list");
-            if (!list && (args.length < 2 || args[1].startsWith("--"))) {
+            boolean ofAll = args[0].equals("list") || args[0].equals("propose");
+            if (!ofAll && (args.length < 2 || args[1].startsWith("--"))) {
                 throw new IllegalArgumentException("say what to " + args[0]);
             }
-            Map<String, String> options = options(args, list ? 1 : 2);
-            if (list) {
-                return list(running(options));
+            Map<String, String> options = options(args, ofAll ? 1 : 2);
+            if (ofAll) {
+                return args[0].equals("list") ? list(running(options)) : propose(running(options));
             }
             String by = needed(options, "by");
             String as = needed(options, "as");
@@ -105,6 +110,25 @@ public final class Main {
         return 0;
     }
 
+    /** Nobody has to say who they are: it is the system that proposes, and whoever runs this only sets it off. */
+    private int propose(Running running) {
+        List<Running.OutOfDate> old = running.outOfDate(LOOK);
+        if (old.isEmpty()) {
+            out.println("nothing that was started here is out of date");
+            return 0;
+        }
+        boolean all = true;
+        for (Running.OutOfDate o : old) {
+            out.println(Listing.of(o));
+            if (o.newer().replaceable()) {
+                Making.Again again = running.again(o);
+                out.println(Listing.of(again));
+                all &= again.why() == null;
+            }
+        }
+        return all ? 0 : 1;
+    }
+
     /** What the settings file says: where the catalogue, the inventory, the records and the builds are. */
     private Running running(Map<String, String> options) {
         Path file = Path.of(options.getOrDefault("where", "making.yaml")).toAbsolutePath();
@@ -132,9 +156,31 @@ public final class Main {
         Inventory inventory = inventories.apply(said.get("inventory").asText());
         Concierge concierge = new Concierge(() -> catalogue.listing().catalogue(), () -> catalogue.listing().places(),
                 () -> catalogue.listing().recipesOfParts(), inventory, (version, where) -> false, records.resolve("asked.jsonl"), clock);
-        Making making = new Making(concierge, catalogue, recipe -> Tests.Tested.failed("this command tests nothing"),
-                new FileDecisions(records.resolve("decisions.jsonl")), records.resolve("wanted.jsonl"), clock);
-        return new Running(making, catalogue, inventory, fronts, v -> builds.getOrDefault(v, List.of()), records, clock);
+        Function<Address, List<Path>> files = v -> builds.getOrDefault(v, List.of());
+        Map<Address, FrontTests.Layer> layers = new HashMap<>();
+        fronts.forEach((version, program) -> layers.put(version, Programs.tried(program, files,
+                recipe -> Making.longest(recipe, catalogue.listing()).orElse(Programs.LONGEST))));
+        Tests tests = new FrontTests(layers, v -> build(v, files.apply(v)), s -> catalogue.schema(s).chosen().orElseThrow(
+                () -> new IllegalArgumentException("there is no " + s + " in the catalogue")).text());
+        Making making = new Making(concierge, catalogue, tests, new FileDecisions(records.resolve("decisions.jsonl")),
+                records.resolve("wanted.jsonl"), clock);
+        return new Running(making, catalogue, inventory, fronts, files, records, clock);
+    }
+
+    /** The module's own files, so that what is tried is the version that would be started. */
+    private static ClassLoader build(Address version, List<Path> files) {
+        if (files.isEmpty()) {
+            throw new IllegalArgumentException("nobody has said where the files of " + version + " are");
+        }
+        return new URLClassLoader(files.stream().map(Main::url).toArray(URL[]::new), Main.class.getClassLoader());
+    }
+
+    private static URL url(Path file) {
+        try {
+            return file.toUri().toURL();
+        } catch (MalformedURLException e) {
+            throw new IllegalArgumentException(file + " can't be read", e);
+        }
     }
 
     private static Map<String, String> settings(String file) {
