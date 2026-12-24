@@ -1,6 +1,6 @@
 # Recipes of parts: Plan
 
-**Status: agreed, 24 December 2026.** Drafted by Claude, and settled with the user the same day. The first of the four steps is built. This is the last step of [spec 10](specs/10-recipes-instances-and-resources.md), section 10, and the next step of [spec 09](specs/09-answers-made-of-parts.md), section 10.
+**Status: agreed, 24 December 2026.** Drafted by Claude, and settled with the user the same day. The first two of the four steps are built. This is the last step of [spec 10](specs/10-recipes-instances-and-resources.md), section 10, and the next step of [spec 09](specs/09-answers-made-of-parts.md), section 10.
 
 ## Intention
 
@@ -51,7 +51,7 @@ Each is a pull request of its own, and only the framework changes. The tests use
 | | Step | Done when |
 |---|---|---|
 | 1 | **A recipe of parts in the catalogue.** It says what it needs, which ingredient is left open, what may fill it, and who owns it. Filling it gives another recipe, which needs what all its parts need together | The larder fills the gap. A Python program is refused, and so is a Java one that isn't a module, each with the reason. A filled recipe says how much memory it needs. **Done, 24 December 2026:** [spec 05](specs/05-catalogue.md), section 51. Nothing is made from a recipe yet |
-| 2 | **The REST layer, and the test of it.** One program that puts REST in front of any module. A check asks the module and the front the same questions | The larder gives the same answers both ways, and so does a second module that needs a list. A front with a fault put into it on purpose is caught |
+| 2 | **The REST layer, and the test of it.** One program that puts REST in front of any module. A check asks the module and the front the same questions | The larder gives the same answers both ways, and so does a second module that needs a list. A front with a fault put into it on purpose is caught. **Done, 24 December 2026:** [the front's page](../framework/front/README.md). It can be used inside a program, and step 4 starts it by itself |
 | 3 | **From a no to a proposal.** A caller can say how far it will go, with the four words in spec 09: *single*, *running*, *known* or *new*. When nothing fits, the known recipes are looked through, and what would fit is tested and proposed | A caller that says nothing gets a no that says what is possible. One that says *new* gets a proposal, and two people have to approve it. One approval isn't enough, and the system can't give either |
 | 4 | **Made, found, and made again.** The approved recipe is started, and the Concierge sends the next caller to it. When the REST layer or the module has a new version, everything made from the old one is listed, and tested again | The waiter's next question is answered over REST. A fault is corrected in the REST layer, and the instance made from the old one is found, and replaced once the new one passes |
 
@@ -103,11 +103,14 @@ The system would never start anything by itself. If the caller says *known*, it 
 
 So the testing team here is a program, and the owner chose what it asks. If a module has no questions, it can't be used in a recipe yet.
 
+Step 2 settled where they are kept: inside the module's build, beside the class that starts it. So a version and its questions can't come apart.
+
 ## Things to watch
 
 - **The REST layer opens a door.** The larder could only be asked from inside one program. Anybody who can reach the front can ask it, and we have nothing that checks who is calling. The proposal has to say that plainly to the module's owner.
 - **REST says more about a refusal than we do.** Our replies give a reason in words. So "no such account" and "you left out the account" were both sent as the same kind of error (400), where somebody used to REST would expect two. Putting that right means changing what an error can say, for every module.
-- **A failure isn't a refusal.** If the module breaks, the front has to say so in a way that can't be mistaken for an answer.
+- **Only for a module that looks something up or works something out.** The test asks everything twice, and a web address may be asked again by programs on the way. A module that changes something, such as one that orders the fish, mustn't be used here. Nothing in the catalogue says which kind a module is, so its owner has to know.
+- **The caller isn't told everything.** Inside our system, a reply can also say what was wrong with the data. Over REST that is lost. The test says what was left out, and the module's owner should see it.
 - **How much memory to ask for.** The recipe's owner chooses the figure. What is really used can be compared with it later, through a platform's report.
 - **The first caller waits.** Between the no and the answer there are a test, two people and a start. The system should say how far it has got, and not leave the caller to guess.
 

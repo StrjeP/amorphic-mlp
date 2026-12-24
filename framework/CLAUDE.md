@@ -10,6 +10,7 @@ Each part has its own `CLAUDE.md`, except the small ones described here.
 |---|---|
 | `addressing` | Names things, and finds the version a name asks for |
 | `envelope`, `access` | The shape of a request and a reply, and one way to send them |
+| `front` | A REST layer over any module, and the check that it answers as the module does. No demo uses it yet |
 | `topology` | Which instances actually answered |
 | `composer` | Runs a recipe |
 | `catalogue`, `catalogue-service` | What is known about: versions, recipes, schemas, locations, datasets |

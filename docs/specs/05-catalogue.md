@@ -575,7 +575,7 @@ A search with a word that no kind of place uses is refused, because finding noth
     room: { memory: 64 MB, processors: 0.1 }
 ```
 
-- **It says what it answers,** in the contract that it may already have, **where to start, and which settings it must be given.**
+- **It says what it answers,** in the contract that it may already have, **where to start, and which settings it must be given.** In Java, `starts` names a class that is a `Starter` (in [`access`](../../framework/access/README.md)). Its owner's questions are in the build, beside that class (spec 09, section 6).
 - **The catalogue has what a setting is for, and never its value.** The stock list is in a different place on each computer, and some settings are private. Whoever starts it gives the values. One that is missing, or that the module doesn't have, is refused before anything is made, and the refusal doesn't repeat any value.
 - **It has an owner,** who has to agree to a new way of reaching it.
 

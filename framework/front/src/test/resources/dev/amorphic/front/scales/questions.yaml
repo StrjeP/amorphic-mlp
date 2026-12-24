@@ -1,0 +1,7 @@
+questions:
+  - ask: { things: [{ name: flour, grams: 500 }, { name: butter, grams: 62.5 }] }
+  - ask: { things: [{ name: salt, grams: 0.1 }, { name: "\"best\" sugar", grams: 0.2 }] }
+  - ask: { things: [{ name: jam }] }
+    refused: true
+  - ask: { things: [] }
+    refused: true

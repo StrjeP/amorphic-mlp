@@ -1,0 +1,10 @@
+questions:
+  - ask: { shelf: top }
+  - ask: { shelf: "jam & bread, 50% off" }
+  - ask: { shelf: crème brûlée }
+  - ask: { shelf: cellar }
+    refused: true
+  - ask: { shelf: "" }
+    refused: true
+  - ask: {}
+    refused: true

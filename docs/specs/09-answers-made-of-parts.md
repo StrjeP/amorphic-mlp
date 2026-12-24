@@ -106,6 +106,8 @@ A new recipe isn't used at once. Two parts that work well may still be wrong tog
 
 **The test is often easy.** A front must give the same answers as the module behind it. So the two are asked the same questions, as a new version is compared with an old one today.
 
+*Built, 24 December 2026, in [`front`](../../framework/front/README.md).* The module's owner keeps the questions beside the module, in its build. At least one has to be a question that it answers, and at least one that it refuses. The front passes if every answer and every reason is the same, and if the module did what its owner said it would. Each question is asked twice, so the module mustn't change anything when it is asked, and its answers mustn't depend on the time.
+
 Once it is approved, the recipe is in the catalogue, with an address of its own. Nobody has to work it out again, and the next caller may only have to be given directions. Each further instance needs approving only for its cost, and for what it may be sent.
 
 **When a part changes version, the whole is tested again** with the new one. It moves only when it passes, as a patched service does in the forced change demo.
@@ -156,18 +158,18 @@ It isn't a **template**. The catalogue has those already, and each says, for one
 | Saying what could be put together | Built, for one part in front of a version that is running. It is said, and not yet proposed |
 | How far the caller will go (**accept**) | **Missing.** Until something can be joined, every word would get the same answer |
 | Limits | **Missing.** The planner can put the cheapest first, but can't be told a most |
-| Something in front | **The other way round.** An adapter lets our callers use a service that only speaks REST. Nothing lets a REST caller use one of ours |
+| Something in front | Built, for REST: one front works for any module ([spec 02](02-envelope-and-uniform-access.md), section 7), and its answers can be compared with the module's own. **Nothing starts one yet** |
 | Asking for a part nobody has built | Built, in the agent demo: a **demand** |
 | Comparing two answers to the same question | Built |
 | Proposing, and approving by name | Built |
-| A recipe for the front, with an ingredient left open | **Partly.** The catalogue can hold one, and check what fills it ([spec 05](05-catalogue.md), section 51). There is no front yet |
+| A recipe for the front, with an ingredient left open | **Partly.** The catalogue can hold one, and check what fills it ([spec 05](05-catalogue.md), section 51). Nothing is made from one yet |
 | Knowing who uses an instance | **Partly.** The Concierge records who it sent where |
 
 **The ways a version can be called came first.** Without them, the system could build something that it doesn't need. A request that says what each part must be came second.
 
 **What is said today is small on purpose.** When a version could do the work but can't be asked in the caller's way, the no names it, where it runs, and what a front would have to do. The version has to be running, the caller has to be allowed to have it, and it can't be withdrawn or on trial. No cost is given, and nothing is looked for in the catalogue that isn't running.
 
-The next step is one real recipe of parts: `positions`, with a REST layer in front. [The plan](../parts-plan.md) has four steps, and the first is built. It starts with a kitchen: `positions` waits until a newcomer has finished with the first demo.
+The next step is one real recipe of parts: `positions`, with a REST layer in front. [The plan](../parts-plan.md) has four steps, and the first two are built. It starts with a kitchen: `positions` waits until a newcomer has finished with the first demo.
 
 ## 11. Decided
 
