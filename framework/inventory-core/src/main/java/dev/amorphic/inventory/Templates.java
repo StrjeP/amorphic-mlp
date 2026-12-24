@@ -2,6 +2,7 @@ package dev.amorphic.inventory;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.RecipesOfParts;
 import dev.amorphic.expectation.Expectation;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
@@ -14,14 +15,21 @@ import java.util.function.Supplier;
 public final class Templates implements BiFunction<String, Address, Bindings.Terms> {
 
     private final Supplier<Catalogue> catalogue;
+    private final Supplier<RecipesOfParts> recipes;
 
     public Templates(Supplier<Catalogue> catalogue) {
+        this(catalogue, RecipesOfParts::none);
+    }
+
+    /** @param recipes the recipes of parts, which may name a template for what is made from them */
+    public Templates(Supplier<Catalogue> catalogue, Supplier<RecipesOfParts> recipes) {
         this.catalogue = catalogue;
+        this.recipes = recipes;
     }
 
     @Override
     public Bindings.Terms apply(String where, Address version) {
-        Catalogue.Template t = catalogue.get().template(version, runs(where));
+        Catalogue.Template t = catalogue.get().template(version, runs(where), recipes.get().template(version).orElse(null));
         try {
             return new Bindings.Terms(Expectation.read(t.starting()), Expectation.read(t.comingBack()));
         } catch (IllegalArgumentException e) {

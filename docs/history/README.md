@@ -31,4 +31,5 @@ What is still to do is in [what is finished, and what is left](../whats-left.md)
 | [How the inventory follows deployments](inventory-bindings-plan.md) | Finished |
 | [The Concierge](concierge-plan.md) | Finished |
 | [Places: where each thing runs, and which is nearest](places-plan.md) | Finished |
+| [Recipes of parts: from a no to something that runs](parts-plan.md) | Finished, in the framework. A demo's own module waits |
 | [Addresses for running instances](instance-addresses-plan.md) | Finished, but for one entry that waits for lenses |

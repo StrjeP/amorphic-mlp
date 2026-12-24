@@ -16,16 +16,19 @@ import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.CatalogueSource;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.catalogue.FilledRecipe;
+import dev.amorphic.catalogue.RecipeOfParts;
 import dev.amorphic.catalogue.RecipesOfParts;
 import dev.amorphic.concierge.Accept;
 import dev.amorphic.concierge.Answer;
 import dev.amorphic.concierge.Concierge;
 import dev.amorphic.concierge.Request;
+import dev.amorphic.front.RestForm;
 import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +49,7 @@ public final class Making {
     private final Concierge concierge;
     private final CatalogueSource catalogue;
     private final Tests tests;
+    private final Decisions decisions;
     private final Approvals approvals;
     private final Path wanted;
     private final Clock clock;
@@ -60,7 +64,8 @@ public final class Making {
         this.concierge = Objects.requireNonNull(concierge);
         this.catalogue = Objects.requireNonNull(catalogue);
         this.tests = Objects.requireNonNull(tests);
-        this.approvals = new Approvals(Objects.requireNonNull(decisions), clock, null);
+        this.decisions = Objects.requireNonNull(decisions);
+        this.approvals = new Approvals(decisions, clock, null);
         this.wanted = Objects.requireNonNull(wanted);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -84,7 +89,7 @@ public final class Making {
             CatalogueCopy now = catalogue.listing();
             FilledRecipe filled = now.recipesOfParts().filled(ready.get());
             Wanted.Terms terms = terms(filled, now);
-            return new Reply.Ready(no, ready.get(), terms.needs(), terms.starts());
+            return new Reply.Ready(no, ready.get(), approved(ready.get()).map(Approved::owner).orElse(null), terms.needs(), terms.starts());
         }
         if (accept.reaches(Accept.NEW)) {
             return propose(no);
@@ -108,37 +113,208 @@ public final class Making {
         }
         List<String> why = new ArrayList<>();
         for (Answer.Suggestion s : possible) {
-            CatalogueCopy now = catalogue.listing();
-            RecipesOfParts recipes = now.recipesOfParts();
+            RecipesOfParts recipes = catalogue.listing().recipesOfParts();
             Map<String, Address> with = Map.of(recipes.recipe(s.recipe()).front().work(), s.worker());
-            Optional<Wanted> before = latest().stream().filter(w -> isFor(w, s.recipe(), with)).findFirst();
-            if (before.isPresent()) {
-                Optional<Decision> against = declined(before.get());
-                if (against.isPresent()) {
-                    why.add(before.get().name() + " was turned down by " + against.get().approver() + ": " + against.get().why());
-                    continue;
+            switch (attempt(s.recipe(), with, by, no.request().wanted().toString(), by + " asked for " + no.request().wanted()
+                    + ", " + over(s.asked()) + ", and nothing running can answer", null)) {
+                case ItCould c -> {
+                    return new Reply.Proposed(c.open().proposal(), c.open().standing());
                 }
-                Optional<Proposal> open = proposal(before.get(), now);
-                if (open.isPresent()) {
-                    return proposed(open.get());
-                }
+                case ItCouldnt c -> why.add(c.why());
             }
-            FilledRecipe filled = recipes.fill(s.recipe(), with);
-            Tests.Tested tested = tests.run(filled);
-            if (!tested.passed()) {
-                why.add(s.recipe() + " with " + s.worker() + " was tried, and isn't proposed: " + tested.words());
-                continue;
-            }
-            before.ifPresent(this::askAgain);
-            Wanted.Terms terms = terms(filled, now);
-            Wanted line = new Wanted(Wanted.SCHEMA, clock.instant(), before.map(Wanted::by).orElse(by),
-                    no.request().wanted().toString(), s.asked(), before.map(Wanted::name).orElseGet(() -> name(s, recipes).toString()),
-                    s.recipe().toString(), text(with), terms.owner(), terms.needs(), terms.starts(), tested.words(),
-                    List.copyOf(tested.untold()));
-            JsonLines.append(wanted, line);
-            return proposed(proposal(line, now).orElseThrow());
         }
         return new Reply.No(no, why);
+    }
+
+    private sealed interface Attempt {}
+
+    /** It is proposed, by this or before. */
+    private record ItCould(Open open) implements Attempt {}
+
+    private record ItCouldnt(String why) implements Attempt {}
+
+    /**
+     * Tests {@code recipe} with {@code with} in it, and proposes it if it passes. If it is proposed already, nothing is
+     * tested again.
+     *
+     * @param instead the filled recipe that it would take the place of, or null
+     */
+    private Attempt attempt(Address recipe, Map<String, Address> with, String by, String asked, String because, Address instead) {
+        CatalogueCopy now = catalogue.listing();
+        RecipesOfParts recipes = now.recipesOfParts();
+        Optional<Wanted> before = latest().stream().filter(w -> isFor(w, recipe, with)).findFirst();
+        if (before.isPresent()) {
+            Optional<Decision> against = declined(before.get());
+            if (against.isPresent()) {
+                return new ItCouldnt(before.get().name() + " was turned down by " + against.get().approver() + ": "
+                        + against.get().why());
+            }
+            Optional<Proposal> open = proposal(before.get(), now);
+            if (open.isPresent()) {
+                return new ItCould(new Open(open.get(), approvals.standing(open.get())));
+            }
+        }
+        FilledRecipe filled = recipes.fill(recipe, with);
+        Address work = with.get(filled.recipe().front().work());
+        Tests.Tested tested = tests.run(filled);
+        if (!tested.passed()) {
+            return new ItCouldnt(recipe + " with " + work + " was tried, and isn't proposed: " + tested.words());
+        }
+        before.ifPresent(this::askAgain);
+        Wanted.Terms terms = terms(filled, now);
+        String speaks = filled.recipe().front().asked();
+        JsonNode access = JsonNodeFactory.instance.objectNode().put("via", "envelope");
+        String called = "with an envelope";
+        if (Catalogue.Access.REST.equals(speaks)) {
+            Address answers = filled.filled().get(filled.recipe().front().work()).answers();
+            RestForm form = RestForm.of(answers, schema(answers));
+            access = form.access(RestForm.path(work));
+            called = "with " + form.inWords(RestForm.path(work));
+        }
+        Wanted line = new Wanted(Wanted.SCHEMA, clock.instant(), before.map(Wanted::by).orElse(by),
+                before.map(Wanted::wanted).orElse(asked), before.map(Wanted::why).orElse(because),
+                instead == null ? null : instead.toString(), speaks,
+                before.map(Wanted::name).orElseGet(() -> name(work, recipe, recipes).toString()), recipe.toString(), text(with), access,
+                called, terms.owner(), terms.needs(), terms.starts(), tested.words(), List.copyOf(tested.untold()));
+        JsonLines.append(wanted, line);
+        Proposal p = proposal(line, now).orElseThrow();
+        return new ItCould(new Open(p, approvals.standing(p)));
+    }
+
+    /** The text of a schema in the catalogue. */
+    String schema(Address address) {
+        return catalogue.schema(address).chosen().orElseThrow(() -> new IllegalArgumentException("there is no " + address
+                + " in the catalogue")).text();
+    }
+
+    /**
+     * A recipe that was approved here.
+     *
+     * @param owner   who asked for it, and may start it
+     * @param instead the filled recipe that it takes the place of, or null
+     */
+    public record Approved(Address recipe, String owner, Address instead) {}
+
+    /** What was agreed about {@code recipe}; empty if nobody approved it here, even if the catalogue has it. */
+    public synchronized Optional<Approved> approved(Address recipe) {
+        boolean made = decisions.all().stream().anyMatch(d -> Decision.MADE.equals(d.how()) && KIND.equals(d.kind())
+                && recipe.equals(d.subject()));
+        return !made ? Optional.empty() : latest().stream().filter(w -> Address.parse(w.name()).equals(recipe)).findFirst()
+                .map(w -> new Approved(recipe, w.by(), w.instead() == null ? null : Address.parse(w.instead())));
+    }
+
+    /**
+     * What has changed since something was made.
+     *
+     * @param why     what is out of date about it; empty if nothing is
+     * @param waiting what is newer, and can't be used yet, with the reason
+     * @param recipe  the recipe that would be followed now, and {@code with} what would fill it; null if none can be
+     */
+    public record Newer(List<String> why, List<String> waiting, Address recipe, Map<String, Address> with) {
+        public Newer {
+            why = List.copyOf(why);
+            waiting = List.copyOf(waiting);
+        }
+
+        /** Whether there is something to put in its place. */
+        public boolean replaceable() {
+            return !why.isEmpty() && recipe != null;
+        }
+    }
+
+    /**
+     * What is newer than what {@code filled} was made from. A newer module counts once callers may be sent to it, and not
+     * while it is on trial.
+     *
+     * @param owner whom it was made for
+     */
+    public synchronized Newer newer(Address filled, String owner, Duration timeout) {
+        CatalogueCopy now = catalogue.listing();
+        RecipesOfParts recipes = now.recipesOfParts();
+        RecipesOfParts.Filling was = recipes.filling(filled).orElseThrow(() -> new IllegalArgumentException(filled
+                + " doesn't fill a recipe"));
+        RecipeOfParts.Front front = recipes.recipe(was.recipe()).front();
+        Address module = was.with().get(front.work());
+        List<String> why = new ArrayList<>();
+        List<String> waiting = new ArrayList<>();
+        try {
+            recipes.filled(filled);
+        } catch (IllegalArgumentException cantBeMadeNow) {
+            why.add(cantBeMadeNow.getMessage());
+        }
+
+        Address work = module;
+        for (Address newer : newerThan(module, now)) {
+            Answer said = concierge.look(new Request(newer, owner), timeout);
+            if (said instanceof Answer.Directions) {
+                work = newer;
+                why.add("it has " + module + " inside, and there is a " + newer);
+                break;
+            }
+            waiting.add("there is a " + newer + ", but " + (said instanceof Answer.NoMatch n ? n.others().stream()
+                    .filter(o -> o.version().equals(newer)).map(o -> "it " + o.why()).findFirst().orElse(n.why())
+                    : "nobody can tell whether it is in use"));
+        }
+        Address recipe = null;
+        for (RecipesOfParts.InFront r : recipes.inFrontOf(work, front.asked(), owner)) {
+            if (r.recipe().name().equals(was.recipe().name()) && !newer(was.recipe(), r.recipe())) {
+                recipe = r.recipe();
+                break;
+            }
+        }
+        if (recipe == null) {
+            waiting.add("nothing can take its place yet");
+            return new Newer(why, waiting, null, Map.of());
+        }
+        if (!recipe.equals(was.recipe())) {
+            why.add("it was made from " + was.recipe() + ", and there is a " + recipe);
+        }
+        RecipeOfParts best = recipes.recipe(recipe);
+        best.parts().values().stream().filter(p -> !p.open()).forEach(p -> newerThan(p.is(), now).stream().findFirst()
+                .ifPresent(n -> waiting.add("there is a " + n + ", and no recipe uses it yet: that is for " + best.owner())));
+        return new Newer(why, waiting, recipe, Map.of(best.front().work(), work));
+    }
+
+    /** Every version of the same thing that is higher, highest first. */
+    private static List<Address> newerThan(Address version, CatalogueCopy now) {
+        return now.catalogue().versions(version.name()).stream().filter(v -> !v.isPlanned() && !v.isWithdrawn())
+                .map(Catalogue.Version::address).filter(a -> a.kind().equals(version.kind())
+                        && a.qualifiers().equals(version.qualifiers()) && newer(a, version))
+                .sorted(Comparator.comparing((Address a) -> a.version().orElseThrow()).reversed()).toList();
+    }
+
+    private static boolean newer(Address one, Address than) {
+        return one.version().orElseThrow().compareTo(than.version().orElseThrow()) > 0;
+    }
+
+    /**
+     * What came of trying to put something in the place of what is out of date.
+     *
+     * @param proposed what is proposed; null if nothing is
+     * @param ready    the recipe that was approved for it already, and only has to be started; null if there is none
+     * @param why      why neither, or null
+     */
+    public record Again(Open proposed, Address ready, String why) {}
+
+    /** Tests what would take the place of {@code filled}, and proposes it to the same two as before. */
+    public synchronized Again again(Address filled, String owner, Newer newer) {
+        if (!newer.replaceable()) {
+            return new Again(null, null, "there is nothing to put in its place");
+        }
+        RecipesOfParts recipes = catalogue.listing().recipesOfParts();
+        RecipeOfParts.Front front = recipes.recipe(newer.recipe()).front();
+        Address work = newer.with().get(front.work());
+        Optional<Address> ready = recipes.inFrontOf(work, front.asked(), owner).stream()
+                .filter(r -> r.recipe().equals(newer.recipe())).map(RecipesOfParts.InFront::ready).filter(Objects::nonNull)
+                .filter(r -> approved(r).isPresent()).findFirst();
+        if (ready.isPresent()) {
+            return new Again(null, ready.get(), null);
+        }
+        return switch (attempt(newer.recipe(), newer.with(), owner, Address.of(work.kind(), work.name()).toString(),
+                "it would take the place of " + filled + ": " + String.join("; ", newer.why()), filled)) {
+            case ItCould c -> new Again(c.open(), null, null);
+            case ItCouldnt c -> new Again(null, null, c.why());
+        };
     }
 
     /** Everything that is proposed now, oldest first. One whose module was withdrawn, or whose terms changed, isn't. */
@@ -223,16 +399,12 @@ public final class Making {
                 + " it as well")) : Optional.empty();
     }
 
-    private static boolean isTheSystem(String by) {
+    static boolean isTheSystem(String by) {
         return same(by, Approvals.GOVERNOR);
     }
 
-    private static boolean same(String one, String other) {
+    static boolean same(String one, String other) {
         return one.strip().equalsIgnoreCase(other.strip());
-    }
-
-    private Reply proposed(Proposal p) {
-        return new Reply.Proposed(p, approvals.standing(p));
     }
 
     /** What was agreed so far was for other terms, so it has to be asked for again. */
@@ -281,20 +453,26 @@ public final class Making {
     private Proposal proposal(Wanted w) {
         Address name = Address.parse(w.name());
         String work = String.join(" and ", w.with().values());
-        String over = "rest".equals(w.asked()) ? "over REST" : "with an envelope";
+        String over = over(w.asked());
         List<String> evidence = new ArrayList<>(List.of("the same questions, asked both ways: " + w.tested(),
-                "it needs " + w.needs(), w.starts()));
+                "it would be asked " + w.called(), "it needs " + w.needs(), w.starts()));
         JsonNodeFactory json = JsonNodeFactory.instance;
         ObjectNode with = json.objectNode();
         w.with().forEach(with::put);
         Map<String, JsonNode> aspects = new LinkedHashMap<>();
         aspects.put(Aspects.ABOUT, json.objectNode().put("description", work + ", asked " + over + "."));
         aspects.put(Aspects.FILLS, json.objectNode().put("recipe", w.recipe()).set("with", with));
+        aspects.put(Aspects.ACCESS, w.access());
         CatalogueChange change = new CatalogueChange(catalogue.address().toString(), w.name(), aspects,
-                "Asked for by " + w.by() + ".", null, "adds " + w.name());
+                "Asked for by " + w.by() + "." + (w.instead() == null ? "" : " It takes the place of " + w.instead() + "."), null,
+                "adds " + w.name());
         return new Proposal(name.name() + "-" + name.version().orElseThrow(), KIND, name,
-                w.by() + " asked for " + w.wanted() + ", " + over + ", and nothing running can answer", evidence,
+                w.why(), evidence,
                 Approvers.every(concerned(w, work, over)), List.of(change), json.objectNode().put("recipe", w.recipe()), true);
+    }
+
+    private static String over(String asked) {
+        return Catalogue.Access.REST.equals(asked) ? "over REST" : "with an envelope";
     }
 
     /** Two reasons to be asked. If the module's own team wants it, they have both. */
@@ -308,14 +486,17 @@ public final class Making {
     }
 
     private static Wanted.Terms terms(FilledRecipe filled, CatalogueCopy now) {
-        Address template = filled.recipe().template();
-        String starts = now.catalogue().templates().stream().filter(t -> t.address().equals(template)).findFirst()
-                .map(Making::upTo).orElse("nobody has said how long it may take to start");
+        String starts = longest(filled, now).map(Making::upTo).orElse("nobody has said how long it may take to start");
         return new Wanted.Terms(filled.filled().get(filled.recipe().front().work()).owner(), filled.room().inWords(), starts);
     }
 
-    private static String upTo(Catalogue.Template t) {
-        Duration d = Duration.parse(t.starting().path("deadline").path("give-up").asText());
+    /** How long one made from {@code filled} may take to start, if anybody has said. */
+    static Optional<Duration> longest(FilledRecipe filled, CatalogueCopy now) {
+        return now.catalogue().templates().stream().filter(t -> t.address().equals(filled.recipe().template())).findFirst()
+                .map(t -> Duration.parse(t.starting().path("deadline").path("give-up").asText()));
+    }
+
+    private static String upTo(Duration d) {
         List<String> words = new ArrayList<>();
         count(d.toHours(), "hour", words);
         count(d.toMinutesPart(), "minute", words);
@@ -336,19 +517,18 @@ public final class Making {
     }
 
     /** A name that nothing has yet: {@code pkg:recipe/larder-over-rest@1.0}, and then 1.1 for the next larder. */
-    private Address name(Answer.Suggestion s, RecipesOfParts recipes) {
+    private Address name(Address work, Address recipe, RecipesOfParts recipes) {
         Map<Address, Address> taken = new LinkedHashMap<>();
         recipes.addresses().forEach(a -> taken.put(a, recipes.filling(a)
                 .map(f -> f.with().get(recipes.recipe(f.recipe()).front() == null ? "" : recipes.recipe(f.recipe()).front().work()))
                 .orElse(null)));
         latest().forEach(w -> taken.putIfAbsent(Address.parse(w.name()), Address.parse(w.with().values().iterator().next())));
-        String last = s.worker().name().substring(s.worker().name().lastIndexOf('/') + 1);
-        String name = last + "-" + s.recipe().name();
+        String name = work.name().substring(work.name().lastIndexOf('/') + 1) + "-" + recipe.name();
         boolean anothers = taken.entrySet().stream().filter(t -> t.getKey().name().equals(name)).anyMatch(t -> t.getValue() == null
-                || !t.getValue().kind().equals(s.worker().kind()) || !t.getValue().name().equals(s.worker().name()));
-        String free = anothers ? s.worker().kind().replace('.', '-') + "-" + name : name;
+                || !t.getValue().kind().equals(work.kind()) || !t.getValue().name().equals(work.name()));
+        String free = anothers ? work.kind().replace('.', '-') + "-" + name : name;
         return taken.keySet().stream().filter(a -> a.name().equals(free)).map(a -> a.version().orElseThrow())
-                .max(java.util.Comparator.naturalOrder()).map(v -> Address.of("recipe", free).at(v.part(0) + "." + (v.part(1) + 1)))
+                .max(Comparator.naturalOrder()).map(v -> Address.of("recipe", free).at(v.part(0) + "." + (v.part(1) + 1)))
                 .orElse(Address.of("recipe", free).at("1.0"));
     }
 }

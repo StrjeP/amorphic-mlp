@@ -2,6 +2,7 @@ package dev.amorphic.making;
 
 import dev.amorphic.access.Handler;
 import dev.amorphic.access.Starter;
+import dev.amorphic.access.Starters;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.FilledRecipe;
 import dev.amorphic.catalogue.RecipeOfParts;
@@ -31,8 +32,8 @@ public final class FrontTests implements Tests {
     /** How one version of a front is started. */
     @FunctionalInterface
     public interface Layer {
-        /** Starts it for this computer only, with {@code module} behind it. */
-        Front start(Handler module, RestForm form);
+        /** Starts it for this computer only, with {@code module} behind it, to be asked at {@code path}. */
+        Front start(Handler module, RestForm form, String path);
     }
 
     private final Map<Address, Layer> layers;
@@ -74,41 +75,17 @@ public final class FrontTests implements Tests {
 
     private Tested run(FilledRecipe recipe, String part, Layer layer, Path dir) throws IOException {
         FilledRecipe.Module module = recipe.filled().get(part);
-        Class<? extends Starter> starts = starts(module);
+        Class<? extends Starter> starts = Starters.find(module.address().toString(), module.starts(),
+                builds.apply(module.address()));
         Questions questions = Questions.beside(starts);
         Map<String, String> samples = questions.settings(dir);
         recipe.check(Map.of(part, samples));
         RestForm form = RestForm.of(module.answers(), schemas.apply(module.answers()));
         FrontCheck.Result result;
-        try (Front running = layer.start(started(starts, samples), form)) {
-            result = FrontCheck.run(started(starts, samples), form, running.url(), questions);
+        try (Front running = layer.start(Starters.start(starts, samples), form, RestForm.path(module.address()))) {
+            result = FrontCheck.run(Starters.start(starts, samples), form, running.url(), questions);
         }
         return new Tested(result.passed(), result.inWords(), result.untold());
-    }
-
-    private Class<? extends Starter> starts(FilledRecipe.Module module) {
-        Class<?> found;
-        try {
-            found = Class.forName(module.starts(), true, builds.apply(module.address()));
-        } catch (ClassNotFoundException e) {
-            throw new IllegalArgumentException(module.address() + " starts with " + module.starts() + ", which isn't in its build", e);
-        }
-        if (!Starter.class.isAssignableFrom(found)) {
-            throw new IllegalArgumentException(module.starts() + " isn't a " + Starter.class.getSimpleName()
-                    + ", so nobody knows how to start " + module.address());
-        }
-        return found.asSubclass(Starter.class);
-    }
-
-    private static Handler started(Class<? extends Starter> starts, Map<String, String> settings) {
-        Starter starter;
-        try {
-            starter = starts.getConstructor().newInstance();
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalArgumentException(starts.getName() + " can't be started: it needs a public constructor that takes"
-                    + " nothing, and works", e);
-        }
-        return starter.start(settings);
     }
 
     /** Only what was made for this test. */

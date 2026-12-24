@@ -17,7 +17,10 @@ Spec: `docs/specs/07-the-concierge.md`; plan: `docs/history/concierge-plan.md` (
   - `Another`: a declared instance with no part in the table, whose version serves (or has served) elsewhere across the network, may be used. The pricing demo gives its inventory no declared instances, so nothing changes there.
   - The places come from a supplier of their own. The older constructor has none, and then nobody knows where anything is.
 - `NoMatch.couldBe` lists each version that failed on that alone, with what a front would have to do (`Suggestion`). It leaves out a withdrawn one, and one whose `access` nobody recorded. With a recipe in the catalogue (`RecipesOfParts.inFrontOf`), the suggestion has `recipe`, and `ready` if that is already filled and approved. `further()` is the word that the caller would have to accept. Nothing is proposed or started here: `../making` does that.
-- `Request.accept` is kept in the record (null for *running*, so older lines read the same) and changes no answer. The recipes come from a supplier of their own; the older constructors have none.
+- **Through a recipe** (spec 07, section 6). `Choice.madeOf` joins a usable standing whose version is a filled recipe to the version inside it (`RecipesOfParts.behind`), and `Reached.made` holds the recipe and its access. It counts as in use although no table names it, because it was approved. It is only for a caller whose `speaks` is exactly that way, and who accepts *running* or more. `Directions.through` names the recipe, and `instance` is the part inside, not the outer one.
+- With `ready`, a `Suggestion`'s `where` is where that runs already, for a caller who said *single*; then `further()` is *running*.
+- `look` is `ask` without the line in the record, for `../making`, which asks on nobody's behalf.
+- `Request.accept` is kept in the record (null for *running*, so older lines read the same) and changes an answer only for *single*, as above. The recipes come from a supplier of their own; the older constructors have none.
 - An inventory that isn't *ready* is no reason to refuse: that is about evidence for moving work.
 - Every answer is one line in the record (`Asked`). If it can't be written, the answer is still given, with a warning.
 - `Kitchen` in the tests says what is in the book, what runs and who serves.

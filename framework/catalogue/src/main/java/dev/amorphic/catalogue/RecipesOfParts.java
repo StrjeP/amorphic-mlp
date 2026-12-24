@@ -6,6 +6,7 @@ import dev.amorphic.addressing.Visibility;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,8 +66,44 @@ public final class RecipesOfParts {
     public record InFront(Address recipe, Address ready) {}
 
     /**
+     * What a recipe that fills another would let somebody reach.
+     *
+     * @param work   the version that does the work
+     * @param access how it is called
+     */
+    public record Behind(Address work, Catalogue.Access access) {}
+
+    /**
+     * What is behind the front of {@code recipe}, and how it is called. Empty if there is no such recipe here, if it doesn't
+     * say, if {@code caller} may not have it, or if it couldn't be made now, as when one of its parts was withdrawn.
+     */
+    public Optional<Behind> behind(Address recipe, String caller) {
+        Entry e = entries.get(recipe);
+        if (e == null || e.kind() != Aspects.Kind.RECIPE || !has(e, Aspects.FILLS) || !has(e, Aspects.ACCESS)
+                || !allows(recipe, caller) || !allows(fills(e), caller)) {
+            return Optional.empty();
+        }
+        try {
+            FilledRecipe filled = filled(recipe);
+            return Optional.of(new Behind(filled.parts().get(filled.recipe().front().work()),
+                    Catalogue.access(body(e, Aspects.ACCESS))));
+        } catch (IllegalArgumentException cantBeMadeNow) {
+            return Optional.empty();
+        }
+    }
+
+    /** The template that {@code recipe} names, or that the one it fills does. Empty if neither does, or it isn't here. */
+    public Optional<Address> template(Address recipe) {
+        Entry e = entries.get(recipe);
+        if (e == null || e.kind() != Aspects.Kind.RECIPE) {
+            return Optional.empty();
+        }
+        return has(e, Aspects.FILLS) ? template(fills(e)) : Optional.ofNullable(template(e));
+    }
+
+    /**
      * The recipes that would let {@code version} be asked in the way {@code asked}, and that {@code caller} may have. A
-     * recipe that the version doesn't fit, or that can't be followed now, isn't one of them.
+     * recipe that the version doesn't fit, or that can't be followed now, isn't one of them. The newest version comes first.
      */
     public List<InFront> inFrontOf(Address version, String asked, String caller) {
         List<InFront> found = new ArrayList<>();
@@ -84,6 +121,7 @@ public final class RecipesOfParts {
             found.add(new InFront(r.address(), addresses().stream().filter(a -> filling(a).filter(filling::equals).isPresent())
                     .filter(a -> gone(entries.get(a)).isEmpty() && allows(a, caller)).findFirst().orElse(null)));
         }
+        found.sort(Comparator.comparing(f -> f.recipe().version().orElseThrow(), Comparator.reverseOrder()));
         return found;
     }
 
@@ -177,6 +215,9 @@ public final class RecipesOfParts {
         if (has(e, Aspects.FRONT)) {
             checkFront(e, needs);
         }
+        if (has(e, Aspects.ACCESS)) {
+            checkAccess(e, needs);
+        }
         Address template = template(e);
         if (template != null && !entries.containsKey(template)) {
             throw new IllegalArgumentException("there is no " + template + " here");
@@ -192,6 +233,20 @@ public final class RecipesOfParts {
             }
         } else {
             fill(fills(e), with(e));
+        }
+    }
+
+    /** Only one with nothing left open can say how it is called, and it has to be in the way that its front is asked. */
+    private void checkAccess(Entry e, boolean needs) {
+        RecipeOfParts.Front front = needs ? null : recipe(fills(e)).front();
+        if (front == null) {
+            throw new IllegalArgumentException(e.address() + " says how it is called, which only a recipe that fills one with"
+                    + " a front can");
+        }
+        String speaks = Catalogue.access(body(e, Aspects.ACCESS)).speaks();
+        if (!speaks.equals(front.asked())) {
+            throw new IllegalArgumentException(e.address() + " says that it is called with " + speaks + ", and " + fills(e)
+                    + " has a front for " + front.asked());
         }
     }
 

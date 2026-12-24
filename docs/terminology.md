@@ -197,7 +197,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 14. An answer made of parts
 
-**Decided, 24 December 2026,** with [spec 09](specs/09-answers-made-of-parts.md). Built since: recording every way that a version can be called, a front for REST, and proposing a recipe that uses it. Nothing is started from one yet.
+**Decided, 24 December 2026,** with [spec 09](specs/09-answers-made-of-parts.md). Built since: recording every way that a version can be called, a front for REST, and a recipe that uses it, which can be proposed, approved, started, and replaced when it is out of date. No demo uses it yet.
 
 | Word | Meaning |
 |---|---|
@@ -211,7 +211,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 15. What a thing is, how it is made, and what it takes
 
-**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). Recipes of steps are built, and one can use another. Places can be written in the catalogue, and the inventory can join them to what a platform says. The Concierge can choose the nearest instance. Docker has a reader, and other platforms don't yet. Recipes of parts can be written in the catalogue, and nothing is made from them yet. **Version** and **instance** mean what they did (section 5).
+**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). Recipes of steps are built, and one can use another. Places can be written in the catalogue, and the inventory can join them to what a platform says. The Concierge can choose the nearest instance. Docker has a reader, and other platforms don't yet. Recipes of parts can be written in the catalogue, and one that puts something in front of a module can be started. **Version** and **instance** mean what they did (section 5).
 
 | Word | Meaning |
 |---|---|

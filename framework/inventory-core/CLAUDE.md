@@ -17,7 +17,7 @@
   - One JSON-lines record of what happened (`started`, `answered`, `silent`, `stopping`), where each `Binding` stands (expected, confirmed, lost, failed, ended) read from it at any moment. Failed is time running out, so it has no line of its own.
   - Seeing the same again, or something older than the last line there, adds no line. How it was seen (`how`) changes nothing, so events can replace looking later.
   - `Terms` (starting, coming back) are `Expectation`s with lengths of time, written on the line that opens them. They aren't kept in `OpenExpectations`: one record can't disagree with itself.
-  - `Templates` gives the terms from the catalogue: one reached at a URL runs remote, and any other local. It asks for the catalogue each time.
+  - `Templates` gives the terms from the catalogue: one reached at a URL runs remote, and any other local. What is made from a recipe of parts has the template that its recipe names, which is why `CatalogueView` carries `recipes`. It asks for the catalogue each time.
   - The same version started again where it was expected or lost, with nothing else expected there, is a try. Answering as itself resets the count.
   - A redeployed version that never goes silent is confirmed by its next answer, since nothing tells the old process from the new.
 - **Where things run** (spec 10, section 8; `docs/history/places-plan.md`, step 2). The inventory still never asks a platform. A reader of its own writes a `PlatformReport` for one place, and `Sources.reportsIn(folder)` reads the latest of each. `docker-reader` is the only one so far.

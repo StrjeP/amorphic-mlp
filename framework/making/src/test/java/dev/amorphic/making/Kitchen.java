@@ -11,9 +11,11 @@ import dev.amorphic.concierge.Concierge;
 import dev.amorphic.concierge.Request;
 import dev.amorphic.front.RestFront;
 import dev.amorphic.inventory.EvidenceView;
-import dev.amorphic.inventory.HealthCheck;
-import dev.amorphic.inventory.Inventory;
-import dev.amorphic.inventory.InventorySnapshot;
+import dev.amorphic.inventory.CatalogueView;
+import dev.amorphic.inventory.HttpHealthProbe;
+import dev.amorphic.inventory.HttpMetaProbe;
+import dev.amorphic.inventory.ObservedInventory;
+import dev.amorphic.inventory.RoutingView;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -36,6 +38,7 @@ final class Kitchen {
     static final String LARDER = "pkg:kitchen/larder";
     static final Address LARDER_1 = Address.parse("pkg:kitchen/larder@1.0?lang=java");
     static final Address REST_LAYER = Address.parse("pkg:kitchen/rest-layer@1.0?lang=java");
+    static final Address REST_LAYER_2 = Address.parse("pkg:kitchen/rest-layer@1.1?lang=java");
     static final Address OVER_REST = Address.parse("pkg:recipe/over-rest@1.0");
     static final Address LARDER_OVER_REST = Address.parse("pkg:recipe/larder-over-rest@1.0");
     static final String PROPOSED = "larder-over-rest-1.0";
@@ -74,6 +77,14 @@ final class Kitchen {
                 template: { name: pkg:template/container-service }
             """;
 
+    /** A fault was corrected in the front, and so there is a new version of the recipe too. */
+    static final String CORRECTED_LAYER = """
+              - entry: pkg:kitchen/rest-layer@1.1?lang=java
+                placement: { locations: [local] }
+            """;
+    static final String CORRECTED = CORRECTED_LAYER + FRONT.substring(FRONT.indexOf("  - entry: pkg:recipe/over-rest@1.0"))
+            .replace("over-rest@1.0", "over-rest@1.1").replace("rest-layer@1.0", "rest-layer@1.1");
+
     static String larder(String version) {
         return """
               - entry: pkg:kitchen/larder@%s?lang=java
@@ -91,7 +102,9 @@ final class Kitchen {
     final FileCatalogue catalogue;
     final Decisions decisions;
     /** What inside the program serves now. */
-    private final List<InventorySnapshot.Placement> table = new ArrayList<>();
+    private final List<RoutingView.Role> table = new ArrayList<>();
+    /** It follows whatever is started, by asking it who it is. */
+    final ObservedInventory inventory;
     /** What the layer does to the module's answers. A good one does nothing. */
     UnaryOperator<Handler> layer = UnaryOperator.identity();
     int tests;
@@ -106,6 +119,10 @@ final class Kitchen {
                 Runnable::run).writers(Set.of("governor"));
         this.decisions = new FileDecisions(dir.resolve("decisions.jsonl"));
         serves(LARDER_1);
+        this.inventory = new ObservedInventory(() -> new RoutingView(1, "kitchen.yaml", table),
+                () -> new EvidenceView(1, List.of(), List.of()), new HttpHealthProbe(), new HttpMetaProbe(),
+                () -> new CatalogueView(now().catalogue(), null, Map.of(), now().places(), now().recipesOfParts()), 0, CLOCK, Map.of(),
+                dir.resolve("bindings.jsonl"));
     }
 
     /** One with the larder and the recipe. */
@@ -115,9 +132,13 @@ final class Kitchen {
 
     Kitchen serves(Address version) {
         table.clear();
-        table.add(new InventorySnapshot.Placement("larder", "serve", version.toString(), "local", null, null,
-                new HealthCheck(HealthCheck.Status.UP, null, 1L, "inside")));
+        table.add(new RoutingView.Role("larder", "serve", version.toString(), "local", null, null));
         return this;
+    }
+
+    /** It runs inside the program too, and nobody is sent to it yet. */
+    void tries(Address version) {
+        table.add(new RoutingView.Role("larder", "shadow", version.toString(), "local", null, null));
     }
 
     /** Adds to the end of the catalogue by hand. */
@@ -130,8 +151,9 @@ final class Kitchen {
 
     /** Reads its records afresh each time, as a program that was restarted would. */
     Making making() {
-        FrontTests front = new FrontTests(Map.of(REST_LAYER, (module, form) -> RestFront.start(layer.apply(module), form,
-                "/larder", new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))),
+        FrontTests.Layer rest = (module, form, path) -> RestFront.start(layer.apply(module), form, path,
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+        FrontTests front = new FrontTests(Map.of(REST_LAYER, rest, REST_LAYER_2, rest),
                 version -> Kitchen.class.getClassLoader(),
                 schema -> catalogue.schema(schema).chosen().orElseThrow().text());
         return making(recipe -> {
@@ -141,11 +163,49 @@ final class Kitchen {
     }
 
     Making making(Tests tests) {
-        InventorySnapshot seen = new InventorySnapshot(CLOCK.instant(), 1, "kitchen.yaml", true, List.of(), 0, List.copyOf(table),
-                new EvidenceView(1, List.of(), List.of()), List.of(), List.of(), null, List.of(), List.of(), null);
         Concierge concierge = new Concierge(() -> now().catalogue(), () -> now().places(), () -> now().recipesOfParts(),
-                timeout -> new Inventory.Observed(seen), (version, where) -> false, dir.resolve("asked.jsonl"), CLOCK);
+                inventory, (version, where) -> false, dir.resolve("asked.jsonl"), CLOCK);
         return new Making(concierge, catalogue, tests, decisions, dir.resolve("wanted.jsonl"), CLOCK);
+    }
+
+    /** What can be run on this computer: both versions of the front, and the larder. All of it is in this test's own files. */
+    static final List<Path> FILES = java.util.Arrays.stream(System.getProperty("java.class.path").split(java.io.File.pathSeparator))
+            .map(Path::of).toList();
+    static final Running.Program PROGRAM = new Running.Program(FILES, "dev.amorphic.front.Serve");
+
+    Running running() {
+        return running(Map.of(REST_LAYER, PROGRAM, REST_LAYER_2, PROGRAM));
+    }
+
+    Running running(Map<Address, Running.Program> fronts) {
+        return new Running(making(), catalogue, inventory, fronts, version -> version.name().equals("larder") ? FILES : List.of(),
+                dir.resolve("made"), CLOCK);
+    }
+
+    /** The stock list that the head waiter's larder works from, which isn't the sample that it is tested with. */
+    Map<String, String> stock() throws IOException {
+        Path stock = dir.resolve("todays-stock.json");
+        Files.writeString(stock, "{ \"top\": [\"honey\"] }");
+        return Map.of("stock", stock.toString());
+    }
+
+    /** Asks for it, and has both people agree. */
+    void approved() {
+        Reply.Proposed p = (Reply.Proposed) asks(Accept.NEW);
+        agreed(p.proposal().id());
+    }
+
+    void agreed(String id) {
+        making().approve(id, "Ana", "head-waiter");
+        if (!(making().approve(id, "Kim", "larder-team") instanceof dev.amorphic.approval.Approvals.Answer.Complete)) {
+            throw new IllegalStateException(id + " isn't approved");
+        }
+    }
+
+    /** Nothing a test started is left running. */
+    void close() {
+        running().all().forEach(m -> running().stop(Address.parse(m.instance()), "Ana", m.owner(), "the test is over"));
+        inventory.close();
     }
 
     CatalogueCopy now() {

@@ -46,7 +46,7 @@ pkg:kitchen/bake, asked over REST
     it could be pkg:kitchen/bake@1.1?oven=electric at http://wall, behind something that is asked over REST and passes it on with an envelope
 ```
 
-The oven can do the work, and only the way of asking is wrong. So the last line says what could be put together: the same oven, with a part in front that translates. It is only a suggestion, and nothing is started. If the catalogue has a recipe for such a part, the line names it, and [`making`](../making/README.md) can have it tested and proposed. If no oven could do the work, there would be no such line, since a part in front can't change who bakes.
+The oven can do the work, and only the way of asking is wrong. So the last line says what could be put together: the same oven, with a part in front that translates. It is only a suggestion, and nothing is started. If the catalogue has a recipe for such a part, the line names it, and [`making`](../making/README.md) can have it tested, proposed and started. After that, whoever asks over REST is sent to it. If no oven could do the work, there would be no such line, since a part in front can't change who bakes.
 
 ## The nearest one
 

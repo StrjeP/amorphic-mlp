@@ -21,7 +21,7 @@ Each part has its own `CLAUDE.md`, except the small ones described here.
 | `planner` | Works out a recipe from what each step needs and gives back |
 | `governor-core`, `governor-service` | The pricing demo's governor |
 | `approval`, `records` | The shared governor: who approved what, kept as JSON lines |
-| `making` | From a no to a proposal: a recipe that would suit a caller is tested, proposed, and approved by two people. No demo uses it yet |
+| `making` | From a no to something that runs: a recipe that would suit a caller is tested, proposed, approved by two people, started by command, and replaced when it is out of date. No demo uses it yet |
 | `expectation`, `delivery` | What must be true and by when; which dataset is where |
 | `measure` | Measurements over time and the straight-line `Forecast` (tests are a water butt). See `demos/capacity/app/CLAUDE.md` |
 | `builds` | What is inside a build, and rewrites. See `demos/forced-change/app/CLAUDE.md` |

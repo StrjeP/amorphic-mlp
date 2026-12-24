@@ -1,5 +1,6 @@
 package dev.amorphic.concierge;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Catalogue;
 import java.time.Instant;
@@ -28,19 +29,21 @@ public sealed interface Answer {
      *                 envelope or through an adapter; null if the catalogue doesn't say
      * @param ways     every way to call it there, the usual one first; empty for one inside the program, since nobody
      *                 outside can call that
+     * @param through  the recipe of parts that whatever answers there was made from, with the version inside it; null if the
+     *                 version answers for itself
      * @param why      why it was chosen, in words
      * @param others   the other versions there are, each with the reason it wasn't chosen
      * @param lookedAt when the system was last looked at
      */
     record Directions(Request request, Address version, String instance, String where, Catalogue.Access access,
-            List<Catalogue.Access> ways, String why, List<RuledOut> others, Instant lookedAt, List<String> warnings)
-            implements Answer {
+            List<Catalogue.Access> ways, @JsonInclude(JsonInclude.Include.NON_NULL) Address through, String why, List<RuledOut> others,
+            Instant lookedAt, List<String> warnings) implements Answer {
 
         /** Directions to a version that can be called in one way. */
         public Directions(Request request, Address version, String instance, String where, Catalogue.Access access,
                 String why, List<RuledOut> others, Instant lookedAt, List<String> warnings) {
             this(request, version, instance, where, access, where == null || access == null ? List.of() : List.of(access),
-                    why, others, lookedAt, warnings);
+                    null, why, others, lookedAt, warnings);
         }
 
         public Directions {
@@ -94,7 +97,8 @@ public sealed interface Answer {
      * and nothing has been started.
      *
      * @param worker   the version that does the work; it is running, and this caller may have it
-     * @param where    the URL it is reached at; null for one inside the program
+     * @param where    the URL it is reached at; null for one inside the program. With {@code ready}, where something made from
+     *                 that runs already; null if nothing does
      * @param asked    how the front would be asked: what the request said
      * @param passesOn how the front would ask the worker; null for one inside the program, which the front would have to
      *                 have inside it too
@@ -110,13 +114,13 @@ public sealed interface Answer {
 
         /** How far a caller has to let the system go to have it. */
         public Accept takes() {
-            return ready == null ? Accept.NEW : Accept.KNOWN;
+            return ready == null ? Accept.NEW : where == null ? Accept.KNOWN : Accept.RUNNING;
         }
 
         /** What it is made of, in words. */
         public String inWords() {
             if (ready != null) {
-                return worker + ", as " + ready + ", which is approved and has to be started";
+                return worker + ", as " + ready + ", which " + (where == null ? "is approved and has to be started" : "is running at " + where);
             }
             if (recipe != null) {
                 return worker + ", made into something that is asked " + Request.asked(asked) + " by following " + recipe;

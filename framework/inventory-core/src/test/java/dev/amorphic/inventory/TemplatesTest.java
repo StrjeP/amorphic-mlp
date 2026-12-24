@@ -66,6 +66,32 @@ class TemplatesTest {
         assertThat(binding(OWN_ROOM, 70).actions()).containsExactly(Action.TRY_AGAIN, Action.TELL_OWNERS);
     }
 
+    /** What is made from a recipe is no version of anything, so it is the recipe that says how long it may take. */
+    @Test
+    void whatIsMadeFromARecipeHasTheTemplateItsRecipeNames() {
+        var copy = CatalogueLog.parse("""
+                changes:
+                  - entry: pkg:template/slow
+                    about: { description: Something slow. }
+                    starting: { quality: [healthy], deadline: { chase: PT1M, give-up: PT1H }, unhappy: [tell-owners] }
+                    coming-back: { quality: [healthy], deadline: { chase: PT1M, give-up: PT2H }, unhappy: [tell-owners] }
+                  - entry: pkg:kitchen/bake
+                    about: { kind: capability, description: Bakes. }
+                  - entry: pkg:kitchen/bake@1.0
+                    placement: { locations: [remote, local] }
+                  - entry: pkg:recipe/supper@1.0
+                    about: { description: Supper., owner: cook }
+                    needs: { parts: { bake: { is: pkg:kitchen/bake@1.0 } }, room: { memory: 64 MB, processors: 0.1 } }
+                    template: { name: pkg:template/slow }
+                """, Path.of("."), "the kitchen's").fold(Address.parse("pkg:catalogue/kitchen"));
+        Address supper = Address.parse("pkg:recipe/supper@1.0");
+        var terms = new Templates(copy::catalogue, copy::recipesOfParts);
+
+        assertThat(terms.apply(OWN_ROOM, supper).starting().json().toString()).contains("PT1H");
+        assertThat(terms.apply(OWN_ROOM, BAKE).starting().json().toString()).doesNotContain("PT1H");
+        assertThat(new Templates(copy::catalogue).apply(OWN_ROOM, supper).starting().json().toString()).doesNotContain("PT1H");
+    }
+
     @Test
     void itIsTriedAgainUpToTheLimitAndThenAPersonHasIt() {
         kitchen.started(OWN_ROOM, BAKE, "Sam", at(0));

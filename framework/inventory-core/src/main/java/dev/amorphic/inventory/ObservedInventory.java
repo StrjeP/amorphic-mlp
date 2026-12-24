@@ -60,7 +60,7 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     private final Platforms platforms;
     private final ExecutorService probes = Executors.newVirtualThreadPerTaskExecutor();
     /** The catalogue as last read, for the terms of a version that is lost. */
-    private volatile Catalogue known;
+    private volatile CatalogueView known;
     private ScheduledExecutorService watch;
 
     /**
@@ -101,7 +101,7 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
         this.catalogue = catalogue;
         this.minEvidence = minEvidence;
         this.clock = clock;
-        this.bindings = new Bindings(record, new Templates(() -> known));
+        this.bindings = new Bindings(record, new Templates(() -> known.catalogue(), () -> known.recipes()));
     }
 
     /**
@@ -144,7 +144,7 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     @Override
     public Told tell(Notice notice, Duration timeout) {
         try {
-            known = catalogue.current().catalogue();
+            known = catalogue.current();
             Instant now = clock.instant();
             switch (notice.planned()) {
                 case STARTING -> bindings.started(webAddress(notice.where()), notice.version(), notice.by(), now);
@@ -277,9 +277,9 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
 
     /** Asks at every web address a version may have, all at once, and records what is news. */
     private Seen see(RoutingView table, CatalogueView view, Instances instances, Instant deadline) {
-        known = view.catalogue();
+        known = view;
         Instant asked = clock.instant();
-        Set<String> webAddresses = webAddresses(table, known, instances, asked);
+        Set<String> webAddresses = webAddresses(table, view.catalogue(), instances, asked);
         Duration budget = min(MAX_PROBE, Duration.between(asked, deadline));
         Map<String, CompletableFuture<HealthCheck>> healthAsked = askAll(webAddresses, budget, health::check);
         Map<String, CompletableFuture<MetaCheck>> metaAsked = askAll(webAddresses, budget, meta::ask);

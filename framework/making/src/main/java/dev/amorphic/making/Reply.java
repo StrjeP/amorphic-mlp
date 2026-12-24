@@ -27,12 +27,13 @@ public sealed interface Reply {
     }
 
     /**
-     * It isn't running, and it is approved. The one who asked may start it.
+     * It isn't running, and there is an approved recipe for it.
      *
+     * @param owner  who may start it: whoever asked for it; null if nobody approved it here, and then nobody may
      * @param needs  how much room it takes, in words
      * @param starts how long it may take to start, or that nobody has said, in words
      */
-    record Ready(Answer.NoMatch answer, Address recipe, String needs, String starts) implements Reply {}
+    record Ready(Answer.NoMatch answer, Address recipe, String owner, String needs, String starts) implements Reply {}
 
     /** It was tested, and people have to decide. */
     record Proposed(Proposal proposal, Approvals.Standing standing) implements Reply {}

@@ -117,7 +117,7 @@ The timings are kept by the binding and handed to evidence; they aren't part of 
 
 ### The other way round: a front
 
-*Added 24 December 2026, with [the plan for recipes of parts](../parts-plan.md).* An adapter lets our callers use a service that only speaks REST. A **front** lets a caller that only speaks REST use one of our modules. One front, [`front`](../../framework/front/README.md), works for any handler, and there is nothing to write for each.
+*Added 24 December 2026, with [the plan for recipes of parts](../history/parts-plan.md).* An adapter lets our callers use a service that only speaks REST. A **front** lets a caller that only speaks REST use one of our modules. One front, [`front`](../../framework/front/README.md), works for any handler, and there is nothing to write for each.
 
 | The request's schema | It is asked with |
 |---|---|
@@ -136,6 +136,7 @@ The timings are kept by the binding and handed to evidence; they aren't part of 
 - **The other aspects of a reply aren't passed on,** such as who answered, and what is known about the quality of the data. The test of a front (spec 09, section 6) says which were left out.
 - **It is for modules that look something up or work something out.** A web address may be asked again by any program between the caller and the module, so asking must not change anything.
 - **It doesn't know who is asking.** Anybody who can reach it can use it.
+- **It can be a program of its own,** with the module inside it. Then it also answers `/health`, and `/meta` with what it is and what is in it ([spec 03](03-topology.md), section 5), so a module can't be asked at those two addresses. It listens only to the computer that it runs on. It is told what to run on its standard input, and not on its command line, which others on the computer can read and where a setting could be a password.
 
 ## 8. Schemas
 

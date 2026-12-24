@@ -1,6 +1,6 @@
 # Recipes of parts: Plan
 
-**Status: agreed, 24 December 2026.** Drafted by Claude, and settled with the user the same day. The first three of the four steps are built. This is the last step of [spec 10](specs/10-recipes-instances-and-resources.md), section 10, and the next step of [spec 09](specs/09-answers-made-of-parts.md), section 10.
+**Status: finished, 24 December 2026.** Drafted by Claude, and settled with the user the same day. All four steps are built, in the framework only. This is the last step of [spec 10](../specs/10-recipes-instances-and-resources.md), section 10, and the next step of [spec 09](../specs/09-answers-made-of-parts.md), section 10.
 
 ## Intention
 
@@ -50,10 +50,10 @@ Each is a pull request of its own, and only the framework changes. The tests use
 
 | | Step | Done when |
 |---|---|---|
-| 1 | **A recipe of parts in the catalogue.** It says what it needs, which ingredient is left open, what may fill it, and who owns it. Filling it gives another recipe, which needs what all its parts need together | The larder fills the gap. A Python program is refused, and so is a Java one that isn't a module, each with the reason. A filled recipe says how much memory it needs. **Done, 24 December 2026:** [spec 05](specs/05-catalogue.md), section 51. Nothing is made from a recipe yet |
-| 2 | **The REST layer, and the test of it.** One program that puts REST in front of any module. A check asks the module and the front the same questions | The larder gives the same answers both ways, and so does a second module that needs a list. A front with a fault put into it on purpose is caught. **Done, 24 December 2026:** [the front's page](../framework/front/README.md). It can be used inside a program, and step 4 starts it by itself |
-| 3 | **From a no to a proposal.** A caller can say how far it will go, with the four words in spec 09: *single*, *running*, *known* or *new*. When nothing fits, the known recipes are looked through, and what would fit is tested and proposed | A caller that says nothing gets a no that says what is possible. One that says *new* gets a proposal, and two people have to approve it. One approval isn't enough, and the system can't give either. **Done, 24 December 2026:** [the page of the part that does it](../framework/making/README.md). Nothing is started yet |
-| 4 | **Made, found, and made again.** The approved recipe is started, and the Concierge sends the next caller to it. When the REST layer or the module has a new version, everything made from the old one is listed, and tested again | The waiter's next question is answered over REST. A fault is corrected in the REST layer, and the instance made from the old one is found, and replaced once the new one passes |
+| 1 | **A recipe of parts in the catalogue.** It says what it needs, which ingredient is left open, what may fill it, and who owns it. Filling it gives another recipe, which needs what all its parts need together | The larder fills the gap. A Python program is refused, and so is a Java one that isn't a module, each with the reason. A filled recipe says how much memory it needs. **Done, 24 December 2026:** [spec 05](../specs/05-catalogue.md), section 51. |
+| 2 | **The REST layer, and the test of it.** One program that puts REST in front of any module. A check asks the module and the front the same questions | The larder gives the same answers both ways, and so does a second module that needs a list. A front with a fault put into it on purpose is caught. **Done, 24 December 2026:** [the front's page](../../framework/front/README.md). |
+| 3 | **From a no to a proposal.** A caller can say how far it will go, with the four words in spec 09: *single*, *running*, *known* or *new*. When nothing fits, the known recipes are looked through, and what would fit is tested and proposed | A caller that says nothing gets a no that says what is possible. One that says *new* gets a proposal, and two people have to approve it. One approval isn't enough, and the system can't give either. **Done, 24 December 2026:** [the page of the part that does it](../../framework/making/README.md) |
+| 4 | **Made, found, and made again.** The approved recipe is started, and the Concierge sends the next caller to it. When the REST layer or the module has a new version, everything made from the old one is listed, and tested again | The waiter's next question is answered over REST. A fault is corrected in the REST layer, and the instance made from the old one is found, and replaced once the new one passes. **Done, 24 December 2026:** [the same page](../../framework/making/README.md#started-and-found), to the end |
 
 `positions` comes after these, when the newcomer has finished, because it touches the first demo.
 
@@ -97,6 +97,12 @@ This is how the pricing app records what runs inside it, so there is nothing new
 
 The system would never start anything by itself. If the caller says *known*, it is told that the recipe is ready, who can start it, and how long that takes.
 
+Step 4 settled three things that follow from this:
+
+- **A new version is a new proposal,** to the same two people. They approved what they were shown, and this is something else. So what is out of date is tested again by the system, and replaced by a person.
+- **One is started for each approval.** A second would need as much room again, which nobody agreed to.
+- **The settings are given each time.** They aren't kept, since some are private. So whoever replaces an instance gives them again.
+
 **7. A program says whether it passed,** with questions that the module's owner chose. Whoever proposes a recipe can't be the one who passes it.
 
 > The module's owner keeps a list of questions beside the module, including some that should be refused. An ordinary program asks them both ways, and every answer has to match. The result goes with the proposal, and the two people see it before they approve.
@@ -115,7 +121,8 @@ Step 3 added samples. What the larder answers depends on its stock list, so its 
 - **The caller isn't told everything.** Inside our system, a reply can also say what was wrong with the data. Over REST that is lost. The test says what was left out, and the module's owner should see it.
 - **Testing runs the module's code.** The program that makes the proposal starts the module to try it, before anybody has agreed. That is safe only because every module in the catalogue has an owner who put it there.
 - **People are taken at their word.** The record says that Kim agreed for the larder's team, and nothing checks that it was Kim. This is so for every approval here, and it matters more when an approval opens a door.
-- **How much memory to ask for.** The recipe's owner chooses the figure. What is really used can be compared with it later, through a platform's report.
+- **It can only be reached from the same computer,** as built. The waiter's tablet would need it to be opened to a network, and that should wait until something checks who is calling.
+- **How much memory to ask for.** The recipe's owner chooses the figure. What is really used can be compared with it later, through a platform's report. As built, Java is told to keep its own data within half of it, and nothing stops the whole program from going over.
 - **The first caller waits.** Between the no and the answer there are a test, two people and a start. The system should say how far it has got, and not leave the caller to guess.
 
 ## Not in this plan

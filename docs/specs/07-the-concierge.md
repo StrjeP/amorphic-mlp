@@ -160,6 +160,7 @@ Most of this exists. Expectations already stay open, have two times, are kept as
 They hold:
 
 - the version chosen, and the instance that is running it;
+- the recipe it was reached through, if it runs inside something made from a recipe of parts;
 - where it is, and how to call it: with an envelope, or through an adapter (spec 02). If it can be called in several ways, they are all given, with the usual one first (spec 05, section 49), and a caller that said how it will ask is told that way. One inside the program has none, since nobody outside can call it;
 - why it was chosen, and why each other version was not;
 - when the system was last looked at.
@@ -169,6 +170,15 @@ For a caller asking for `pkg:kitchen/bake?oven=gas`, in words (this shows what i
 > Use `bake@1.0`, at the old gas oven. It is the only gas oven running. `bake@1.1` is the one serving now, and is electric.
 
 **No match is an answer too.** It says what was asked for, what there is, and which constraint ruled each one out. Nothing is quietly put in its place. If only the way of asking is wrong, it also says what could be put in front (spec 09, section 5).
+
+**A version can be reached through something in front of it.** 24 December 2026, with spec 09. When a filled recipe has been approved and what it makes is running, a caller who asks in that way is sent there. The answer is still about the version that does the work, and it names the recipe as well.
+
+- **Only if the caller says that it will ask that way,** and accepts more than a *single* thing. One who accepts only that is told that there is something in front of it, and where.
+- **What was approved isn't on trial,** although the table doesn't mention it. Two people agreed to it after a test.
+- **Nobody is sent to one whose recipe, front or module was withdrawn.** It is left running for its owner to deal with.
+- **If two could be used, it is the one from the newer recipe,** which matters for the moment when one takes the place of another.
+
+**Looking isn't asking.** The system itself may need to know what a caller would be told, to see whether a newer module is in use yet. That gives the same answer, and isn't recorded, since nobody was sent anywhere.
 
 **Directions go out of date.** A caller checks that who answers is who it was sent to. If not, or if nobody answers, it asks again.
 

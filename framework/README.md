@@ -59,7 +59,7 @@ Start with `addressing`, `catalogue` and `planner`: the others rest on them.
 | Part | What it does | See it in |
 |---|---|---|
 | [`approval`](approval/README.md) | Keeps what was proposed, who approved it and what evidence they saw | Every demo |
-| [`making`](making/README.md) | When nothing running suits a caller, tests and proposes what could be made for them | No demo yet |
+| [`making`](making/README.md) | When nothing running suits a caller, tests and proposes what could be made for them. Once it is approved, a person can start it | No demo yet |
 | [`governor-core`](governor-core/README.md) | The first demo's governor: its rules for when to propose a move. The other demos have their own | Moving the work |
 | [`records`](approval/README.md) | Writes these things to a file, one line each, only ever adding to the end | Every demo |
 

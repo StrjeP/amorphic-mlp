@@ -358,6 +358,108 @@ class ConciergeTest {
         assertThat(no.further()).contains(Accept.KNOWN);
     }
 
+    static final Address THROUGH = Address.parse("pkg:recipe/bake-through-a-hatch@1.0");
+    static final String HATCH = "http://hatch";
+    static final String CALLED = "  access: { via: adapter, adapter: { method: GET, path: /bake, query: { loaf: loaf } } }\n";
+
+    /** The recipe was approved, and somebody has started what it makes. */
+    private Kitchen withAHatch(String access) {
+        return withARecipe().says(FILLED + access).runsAs(THROUGH.toString(), HATCH, "pkg:instance/hatch-1");
+    }
+
+    @Test
+    void whatWasMadeFromARecipeIsUsedOnceItRuns() {
+        Directions to = directions(withAHatch(CALLED).askedWith("rest", BAKE));
+
+        assertThat(to.version()).hasToString(ELECTRIC);
+        assertThat(to.where()).isEqualTo(HATCH);
+        assertThat(to.instance()).isEqualTo("pkg:instance/bake-1.1?host=hatch-1");
+        assertThat(to.through()).isEqualTo(THROUGH);
+        assertThat(to.access().adapter().path()).isEqualTo("/bake");
+        assertThat(to.ways()).containsExactly(to.access());
+        assertThat(to.why()).isEqualTo("it is the one serving now, inside what was made from " + THROUGH);
+        assertThat(kitchen.concierge().asked().getLast().through()).isEqualTo(THROUGH.toString());
+
+        // Others go straight to the oven, as before.
+        for (String speaks : new String[] {"envelope", null}) {
+            Directions straight = directions(kitchen.askedWith(speaks, BAKE));
+            assertThat(straight.where()).isEqualTo(WALL);
+            assertThat(straight.through()).isNull();
+        }
+    }
+
+    @Test
+    void whoeverWantsNothingInBetweenIsToldThatThereIsSomething() {
+        withAHatch(CALLED);
+        NoMatch no = no(kitchen.concierge().ask(new Request(Address.parse(BAKE), null, "rest").accepting(Accept.SINGLE),
+                Duration.ofSeconds(3)));
+
+        assertThat(no.couldBe().getFirst().inWords()).isEqualTo(ELECTRIC + ", as " + THROUGH + ", which is running at " + HATCH);
+        assertThat(no.further()).contains(Accept.RUNNING);
+    }
+
+    @Test
+    void nobodyIsSentToWhatWasMadeIfTheCatalogueDoesntSayHowToCallIt() {
+        assertThat(no(withAHatch("").askedWith("rest", BAKE)).couldBe()).isNotEmpty();
+    }
+
+    @Test
+    void nobodyIsSentToWhatWasMadeUnlessItIsThereAndTheirsToUse() {
+        withARecipe().says(FILLED + CALLED + "  visibility: { stage: private, callers: [waiter] }\n")
+                .runsAs(THROUGH.toString(), HATCH, "pkg:instance/hatch-1");
+        assertThat(directions(kitchen.concierge().ask(new Request(Address.parse(BAKE), "waiter", "rest"), Duration.ofSeconds(3))).where())
+                .isEqualTo(HATCH);
+        no(kitchen.concierge().ask(new Request(Address.parse(BAKE), "guest", "rest"), Duration.ofSeconds(3)));
+    }
+
+    /** The oven that was serving has gone, and another is in its place. The one behind the hatch still bakes. */
+    @Test
+    void whatWasMadeIsUsedEvenIfTheTableHasMovedOnAndOnlyByThoseWhoAskInItsWay() {
+        String other = "pkg:kitchen/bake@1.7?oven=wood";
+        kitchen.says(MODULES).knows(ELECTRIC, BY_ENVELOPE + "\n    " + MODULE).knows(other, BY_ENVELOPE)
+                .runs(other, "http://yard").table("serve", other, "http://yard")
+                .says(RECIPE + FILLED + CALLED).runsAs(THROUGH.toString(), HATCH, "pkg:instance/hatch-1");
+
+        assertThat(directions(kitchen.askedWith("rest", BAKE)).where()).isEqualTo(HATCH);
+        for (String speaks : new String[] {"envelope", null}) {
+            NoMatch no = no(kitchen.askedWith(speaks, BAKE + "@1.1"));
+            assertThat(no.others()).anySatisfy(o -> assertThat(o.why()).isEqualTo("runs only inside what was made from " + THROUGH
+                    + ", which is asked over REST"));
+        }
+    }
+
+    @Test
+    void whatHasAnotherVersionInsideIsntUsed() {
+        String other = "pkg:kitchen/bake@1.7?oven=wood";
+        Directions to = directions(withAHatch(CALLED).knows(other).runs(other, "http://yard").table("serve", other, "http://yard")
+                .askedWith("rest", BAKE));
+        assertThat(to.version()).hasToString(ELECTRIC);
+        no(kitchen.askedWith("rest", BAKE + "@1.7"));
+    }
+
+    @Test
+    void oneThatStoppedAnsweringIsntUsed() {
+        no(withARecipe().says(FILLED + CALLED).stands(THROUGH.toString(), HATCH, dev.amorphic.inventory.Binding.State.LOST, "silent")
+                .askedWith("rest", BAKE));
+    }
+
+    /** While one takes the place of another, both are there for a moment. */
+    @Test
+    void theOneFromTheNewerRecipeIsUsed() {
+        String second = FILLED.replace("bake-through-a-hatch@1.0", "bake-through-a-hatch@1.1") + CALLED;
+        Directions to = directions(withAHatch(CALLED).says(second)
+                .runsAs("pkg:recipe/bake-through-a-hatch@1.1", "http://z-hatch", "pkg:instance/hatch-2").askedWith("rest", BAKE));
+
+        assertThat(to.where()).isEqualTo("http://z-hatch");
+    }
+
+    @Test
+    void lookingKeepsNoRecord() {
+        Concierge concierge = withARecipe().concierge();
+        assertThat(concierge.look(new Request(Address.parse(BAKE), null), Duration.ofSeconds(3))).isInstanceOf(Directions.class);
+        assertThat(concierge.asked()).isEmpty();
+    }
+
     @Test
     void howFarACallerWillGoIsRememberedAndChangesNoAnswerHere() {
         withARecipe().says(FILLED);
