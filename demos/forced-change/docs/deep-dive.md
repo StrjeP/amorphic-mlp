@@ -1,8 +1,8 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells the first two stories in short, and `./forced-change-demo tour` and `./forced-change-demo tour caught` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells three stories in short, and `./forced-change-demo tour`, `tour caught` and `tour friday` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
-It covers Monday to Thursday. Friday, and what comes after it, is in [the article](article.md).
+It covers the week up to Friday, and the choice that is left then. How the whole change can be checked afterwards is in [the article](article.md).
 
 ## The hole
 
@@ -16,7 +16,7 @@ A service made ready to run is called a **build**. When a build is made, what we
 
 That is how the library was found in `labels`. The shop's own code there never mentions it. It came inside a library bought from a supplier, and somebody searching the shop's code would have missed it.
 
-The shop can't change a supplier's code, so `labels` can't be patched this way. It waits for Friday.
+The shop can't change a supplier's code, so `labels` can't be patched this way. It waits for Friday, and for a person to choose.
 
 ## The plan for the week
 
@@ -102,6 +102,34 @@ In the picture, a **rewrite** is the set of rules.
 
 You would have to think of that request, or know to look. The demo advises it, and doesn't insist on it.
 
+## Three ways out, and no advice
+
+The governor lays out the ways out for `labels`, and says what each would cost. It doesn't pick one. It can count the labels that somebody would write by hand. It can't say how much an open hole matters to you, or whether the warehouse has anybody to spare.
+
+The count is taken from the day's requests, so it changes. Going back to the older version leaves 9 labels to write on Friday, and 20 on the Monday after.
+
+## Trusting the older version
+
+The older version of `labels` is from before the supplier's part was added. It has no hole, but it isn't trusted just because it was once in use. It has to earn its place like a patched one.
+
+So it is sent the same requests all week, and compared. By Friday that is 325 of the requests that it can do, and none was answered differently. When it can't print a label, it says that somebody must write it by hand. That counts neither for it nor against it.
+
+## Accepting a risk
+
+The hole stays open, so accepting it is made hard to do carelessly:
+
+- **It has a name.** The record says who accepted it.
+- **It covers one version.** If `labels` changes, what was accepted no longer applies.
+- **It has a date, and soon.** The most is 14 days, a number chosen for this demo and kept in [a settings file](../run/gate.yaml). Ask for longer, and the demo refuses:
+
+```text
+demo: A risk is accepted for 14 days at most, so until 2027-03-19 at the latest
+```
+
+When the date passes, `labels` isn't turned off. It goes on working, and the governor asks again every day until somebody chooses.
+
+In this story the supplier never sends its fix, so it ends with your choice.
+
 ## What it cost
 
 An AI's work is measured, and charged for, in **tokens**, which are pieces of the text it reads and writes. Writing these rules took 4,207. They are corrected on Thursday, which takes 14,955 more.
@@ -110,6 +138,6 @@ Changing the four services one at a time would have taken about 5,340. So this w
 
 ## Where next
 
-- [The article](article.md): the larger ideas, Friday, and what the demo doesn't show yet
+- [The article](article.md): the larger ideas, how the change can be checked afterwards, and what the demo doesn't show yet
 - [The guide](guide.md): do each step yourself
 - [The details](details.md): every command and file

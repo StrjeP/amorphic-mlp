@@ -54,6 +54,39 @@ approve() {
   green "  $3"
 }
 
+# What the first two stories tell, run quietly for a later one.
+monday_to_wednesday() {
+  run up
+  run run 2027-03-01
+  run rewrite write
+  run rewrite prove
+  run rewrite approve
+  run rewrite apply checkout
+  run run 2027-03-02
+  run take-over checkout
+  run rewrite apply delivery
+  run rewrite apply gift-cards
+  run run 2027-03-03
+  for service in delivery gift-cards; do
+    run replay "$service"
+    run take-over "$service"
+  done
+  run rewrite apply returns
+}
+thursday() {
+  run run 2027-03-04
+  run rewrite withdraw returns
+  run rewrite write
+  run rewrite prove
+  run rewrite approve
+  run rewrite again
+  run case gift-cards 01/04/2027 2027-03-04
+  for service in gift-cards returns; do
+    run replay "$service"
+    run take-over "$service"
+  done
+}
+
 # Starts from nothing: stops a running demo, and removes what it wrote.
 start_fresh() {
   "$DEMO" down >/dev/null 2>&1 || true
