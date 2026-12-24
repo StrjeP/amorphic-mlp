@@ -22,7 +22,8 @@ public sealed interface Answer {
      *
      * @param instance who runs it, as it said when last asked; null for one inside the program
      * @param where    the URL it is reached at; null for one inside the program
-     * @param access   the usual way to call it: with an envelope, or through an adapter; null if the catalogue doesn't say
+     * @param access   how to call it: the way the caller said it would ask, or else the usual one, which is with an
+     *                 envelope or through an adapter; null if the catalogue doesn't say
      * @param ways     every way to call it there, the usual one first; empty for one inside the program, since nobody
      *                 outside can call that
      * @param why      why it was chosen, in words
@@ -50,12 +51,19 @@ public sealed interface Answer {
     /**
      * Nothing running meets the request.
      *
-     * @param others every version there is, each with the reason it was ruled out; empty if none goes by that name
+     * @param others  every version there is, each with the reason it was ruled out; empty if none goes by that name
+     * @param couldBe what could be put together to meet it, the best first; empty if nothing could
      */
-    record NoMatch(Request request, String why, List<RuledOut> others, Instant lookedAt, List<String> warnings)
-            implements Answer {
+    record NoMatch(Request request, String why, List<RuledOut> others, List<Combination> couldBe, Instant lookedAt,
+            List<String> warnings) implements Answer {
+
+        /** A no with nothing to suggest. */
+        public NoMatch(Request request, String why, List<RuledOut> others, Instant lookedAt, List<String> warnings) {
+            this(request, why, others, List.of(), lookedAt, warnings);
+        }
 
         public NoMatch {
+            couldBe = List.copyOf(couldBe);
             others = List.copyOf(others);
             warnings = List.copyOf(warnings);
         }
@@ -70,10 +78,32 @@ public sealed interface Answer {
     }
 
     /**
+     * Two parts that would meet the request together (spec 09): a version that does the work, and a front, which is asked
+     * in the way the caller wants and passes it on. It is only a possibility. Nobody has proposed, tested or approved it,
+     * and nothing has been started.
+     *
+     * @param worker   the version that does the work; it is running, and this caller may have it
+     * @param where    the URL it is reached at; null for one inside the program
+     * @param asked    how the front would be asked: what the request said
+     * @param passesOn how the front would ask the worker; null for one inside the program, which the front would have to
+     *                 have inside it too
+     */
+    record Combination(Address worker, String where, String asked, String passesOn) {
+
+        /** What it is made of, in words. */
+        public String inWords() {
+            return worker + (where == null ? "" : " at " + where) + ", behind something that is asked "
+                    + Request.asked(asked) + " and " + (passesOn == null ? "runs it inside"
+                            : "passes it on " + Request.asked(passesOn));
+        }
+    }
+
+    /**
      * A version that wasn't chosen, and the first reason why not.
      *
      * @param failed for {@link Reason#ASKED_FOR_SOMETHING_ELSE}, each part of the request it doesn't meet, as written
-     *               there: {@code @1.0}, {@code oven=gas}. Otherwise empty
+     *               there: {@code @1.0}, {@code oven=gas}. For {@link Reason#ASKED_ANOTHER_WAY}, how the caller would
+     *               ask: {@code rest}. Otherwise empty
      * @param why    in words, to put after the version's name
      */
     record RuledOut(Address version, Reason reason, List<String> failed, String why) {
@@ -97,6 +127,11 @@ public sealed interface Answer {
         NOT_RUNNING,
         /** It runs, but it has never been the serving one: it is on trial, or not in use at all. */
         NEVER_SERVED,
+        /**
+         * It would do, but can't be asked in the way the caller said. This is looked at after the rest, because it is the
+         * one thing that a part put in front could change.
+         */
+        ASKED_ANOTHER_WAY,
         /** It would do, but another was better. */
         ANOTHER_IS_BETTER
     }

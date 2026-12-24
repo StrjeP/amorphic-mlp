@@ -33,6 +33,11 @@ final class Choice {
 
     private record Left(Catalogue.Version version, Place place) {}
 
+    private static final Comparator<Left> BEST_FIRST = Comparator.comparing((Left l) -> !l.place().serves())
+            .thenComparing(l -> l.version().isWithdrawn())
+            .thenComparing(l -> l.version().address().version().orElseThrow(), Comparator.reverseOrder())
+            .thenComparing(l -> l.version().address().toString());
+
     private final Request request;
     private final Catalogue known;
     private final InventorySnapshot running;
@@ -47,6 +52,7 @@ final class Choice {
 
     Answer make() {
         List<Left> left = new ArrayList<>();
+        List<Left> behindAFront = new ArrayList<>();
         List<RuledOut> out = new ArrayList<>();
         for (Catalogue.Version v : known.versions(request.wanted().name())) {
             if (!v.address().kind().equals(request.wanted().kind())) {
@@ -56,26 +62,34 @@ final class Choice {
             Optional<RuledOut> no = ruledOut(v, places);
             if (no.isPresent()) {
                 out.add(no.get());
-            } else {
-                places.stream().filter(p -> trusted(v.address(), p))
-                        .min(Comparator.comparing((Place p) -> !p.serves()).thenComparing(p -> p.where() == null ? "" : p.where()))
-                        .ifPresent(p -> left.add(new Left(v, p)));
+                continue;
             }
+            List<Place> usable = places.stream().filter(p -> trusted(v.address(), p))
+                    .sorted(Comparator.comparing((Place p) -> !p.serves()).thenComparing(p -> p.where() == null ? "" : p.where()))
+                    .toList();
+            Optional<Place> asWanted = usable.stream().filter(p -> suits(v, p)).findFirst();
+            if (asWanted.isPresent()) {
+                left.add(new Left(v, asWanted.get()));
+                continue;
+            }
+            out.add(askedAnotherWay(v, usable));
+            // Nobody should build something new on a version that was withdrawn, or that nobody knows how to call.
+            usable.stream().filter(p -> !v.isWithdrawn() && (p.where() == null || v.access() != null)).findFirst()
+                    .ifPresent(p -> behindAFront.add(new Left(v, p)));
         }
         if (left.isEmpty()) {
             return new Answer.NoMatch(request, out.isEmpty() ? "the catalogue has nothing called " + name()
-                    : "nothing that can be used now meets " + request.wanted(), out, running.observedAt(), List.of());
+                    : "nothing that can be used now meets " + request.inWords(), out,
+                    behindAFront.stream().sorted(BEST_FIRST).map(this::combination).toList(), running.observedAt(), List.of());
         }
-        left.sort(Comparator.comparing((Left l) -> !l.place().serves())
-                .thenComparing(l -> l.version().isWithdrawn())
-                .thenComparing(l -> l.version().address().version().orElseThrow(), Comparator.reverseOrder())
-                .thenComparing(l -> l.version().address().toString()));
+        left.sort(BEST_FIRST);
         Left best = left.getFirst();
         String better = best.place().serves() ? "is the one serving now" : "was preferred";
         left.stream().skip(1).forEach(l -> out.add(new RuledOut(l.version().address(), Reason.ANOTHER_IS_BETTER, List.of(),
                 "would do too, but " + best.version().address() + " " + better)));
         return new Answer.Directions(request, best.version().address(), best.place().instance(), best.place().where(),
-                best.version().access(), best.place().where() == null ? List.of() : best.version().everyWay(), why(best, left.size()), out, running.observedAt(),
+                access(best.version()), best.place().where() == null ? List.of() : best.version().everyWay(),
+                why(best, left.size()), out, running.observedAt(),
                 best.version().isWithdrawn() ? List.of(best.version().address() + " was withdrawn: "
                         + best.version().withdrawn()) : List.of());
     }
@@ -86,6 +100,31 @@ final class Choice {
         }
         return left == 1 ? "it is the only one running that meets the request"
                 : "it is the highest version running that meets the request";
+    }
+
+    /** Whether the caller can ask for {@code v} there in the way it said. Nobody can ask across the network for one inside. */
+    private boolean suits(Catalogue.Version v, Place place) {
+        return request.speaks() == null || place.where() != null
+                && v.everyWay().stream().anyMatch(w -> w.speaks().equals(request.speaks()));
+    }
+
+    /** How the caller is to call {@code v}: the way it said, or the usual one. */
+    private Catalogue.Access access(Catalogue.Version v) {
+        return request.speaks() == null ? v.access()
+                : v.everyWay().stream().filter(w -> w.speaks().equals(request.speaks())).findFirst().orElseThrow();
+    }
+
+    private RuledOut askedAnotherWay(Catalogue.Version v, List<Place> usable) {
+        String how = usable.stream().allMatch(p -> p.where() == null) ? "runs only inside the program"
+                : v.access() == null ? "the catalogue doesn't say how to call it"
+                : "can only be asked " + Request.asked(v.access().speaks());
+        return new RuledOut(v.address(), Reason.ASKED_ANOTHER_WAY, List.of(request.speaks()),
+                (usable.stream().anyMatch(Place::serves) ? "is the one serving now, but " : "would do, but ") + how);
+    }
+
+    private Answer.Combination combination(Left l) {
+        return new Answer.Combination(l.version().address(), l.place().where(), request.speaks(),
+                l.place().where() == null ? null : l.version().access().speaks());
     }
 
     private String name() {

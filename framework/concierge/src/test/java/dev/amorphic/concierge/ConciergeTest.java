@@ -243,4 +243,133 @@ class ConciergeTest {
         assertThat(d.warnings()).isNotEmpty();
         assertThat(d.ways()).hasSize(2);
     }
+
+    static final String BY_ENVELOPE = "access: { via: envelope }";
+    static final String BY_REST = "access: { via: adapter, adapter: { method: GET, path: /bake, reply: { loaf: loaf },"
+            + " schema: pkg:schema/loaf@1.0 } }";
+
+    @Test
+    void whoeverSaysHowTheyWillAskIsToldThatWay() {
+        kitchen.knows(ELECTRIC, TWO_WAYS).runs(ELECTRIC, WALL).table("serve", ELECTRIC, WALL);
+
+        assertThat(directions(kitchen.askedWith("rest", BAKE)).access().speaks()).isEqualTo("rest");
+        assertThat(directions(kitchen.askedWith("envelope", BAKE)).access().speaks()).isEqualTo("envelope");
+        assertThat(directions(kitchen.askedWith("rest", BAKE)).ways()).hasSize(2);
+    }
+
+    @Test
+    void oneThatCanBeAskedThatWayIsBetterThanTheOneServingNow() {
+        kitchen.knows(GAS, BY_REST).knows(ELECTRIC, BY_ENVELOPE).runs(GAS, CELLAR).runs(ELECTRIC, WALL)
+                .table("serve", ELECTRIC, WALL).hasServed(GAS, CELLAR);
+        Directions d = directions(kitchen.askedWith("rest", BAKE));
+
+        assertThat(d.version()).hasToString(GAS);
+        RuledOut electric = only(d.others());
+        assertThat(electric.reason()).isEqualTo(Reason.ASKED_ANOTHER_WAY);
+        assertThat(electric.failed()).containsExactly("rest");
+        assertThat(electric.why()).isEqualTo("is the one serving now, but can only be asked with an envelope");
+    }
+
+    @Test
+    void aNoSaysWhatCouldStandInFrontOfTheOneThatDoesTheWork() {
+        kitchen.knows(GAS, BY_ENVELOPE).knows(ELECTRIC, BY_ENVELOPE).runs(GAS, CELLAR).runs(ELECTRIC, WALL)
+                .table("serve", ELECTRIC, WALL).hasServed(GAS, CELLAR);
+
+        NoMatch no = no(kitchen.askedWith("rest", BAKE));
+        assertThat(no.why()).isEqualTo("nothing that can be used now meets " + BAKE + ", asked over REST");
+        assertThat(no.couldBe()).containsExactly(
+                new Answer.Combination(Address.parse(ELECTRIC), WALL, "rest", "envelope"),
+                new Answer.Combination(Address.parse(GAS), CELLAR, "rest", "envelope"));
+        assertThat(no(kitchen.askedWith("rest", BAKE + "?oven=gas")).couldBe()).extracting(Answer.Combination::worker)
+                .containsExactly(Address.parse(GAS));
+    }
+
+    @Test
+    void oneThatAnswersOnlyOverRestCouldBeAskedWithAnEnvelopeToo() {
+        NoMatch no = no(kitchen.knows(GAS, BY_REST).runs(GAS, CELLAR).table("serve", GAS, CELLAR).askedWith("envelope", BAKE));
+
+        assertThat(only(no.others()).why()).isEqualTo("is the one serving now, but can only be asked over REST");
+        assertThat(no.couldBe().getFirst().inWords()).isEqualTo(GAS + " at " + CELLAR
+                + ", behind something that is asked with an envelope and passes it on over REST");
+    }
+
+    @Test
+    void oneInsideTheProgramWouldHaveToBeInsideTheFrontToo() {
+        NoMatch no = no(kitchen.knows(ELECTRIC, TWO_WAYS).table("serve", ELECTRIC, null).askedWith("rest", BAKE));
+
+        assertThat(only(no.others()).why()).isEqualTo("is the one serving now, but runs only inside the program");
+        assertThat(no.couldBe()).containsExactly(new Answer.Combination(Address.parse(ELECTRIC), null, "rest", null));
+        assertThat(no.couldBe().getFirst().inWords())
+                .isEqualTo(ELECTRIC + ", behind something that is asked over REST and runs it inside");
+    }
+
+    @Test
+    void theSameVersionOutsideIsUsedWhenTheOneInsideCantBeAsked() {
+        kitchen.knows(ELECTRIC, TWO_WAYS).table("serve", ELECTRIC, null).runs(ELECTRIC, WALL).hasServed(ELECTRIC, WALL);
+
+        assertThat(directions(kitchen.ask(BAKE)).where()).isNull();
+        assertThat(directions(kitchen.askedWith("rest", BAKE)).where()).isEqualTo(WALL);
+    }
+
+    @Test
+    void nothingIsSuggestedThatAFrontCouldntPutRight() {
+        // One the caller may not have, one on trial, one that isn't running, and one that is the wrong kind.
+        kitchen.knows(GAS, BY_ENVELOPE + "\n    visibility: { stage: private, callers: [baker] }").runs(GAS, CELLAR)
+                .table("serve", GAS, CELLAR).knows(ELECTRIC, BY_ENVELOPE).runs(ELECTRIC, WALL).table("canary", ELECTRIC, WALL)
+                .knows(NEW, BY_ENVELOPE);
+        assertThat(no(kitchen.askedWith("rest", BAKE)).couldBe()).isEmpty();
+
+        openTheKitchen();
+        kitchen.knows(GAS, BY_ENVELOPE).runs(GAS, CELLAR).table("serve", GAS, CELLAR);
+        assertThat(no(kitchen.askedWith("rest", BAKE + "?oven=wood")).couldBe()).isEmpty();
+    }
+
+    @Test
+    void nothingNewIsSuggestedOnOneThatWasWithdrawnOrThatNobodyKnowsHowToCall() {
+        kitchen.knows(GAS, BY_ENVELOPE + "\n    lifecycle: { withdrawn: it burns the crust }").runs(GAS, CELLAR)
+                .hasServed(GAS, CELLAR);
+        NoMatch withdrawn = no(kitchen.askedWith("rest", GAS));
+        assertThat(only(withdrawn.others()).why()).isEqualTo("would do, but can only be asked with an envelope");
+        assertThat(withdrawn.couldBe()).isEmpty();
+
+        openTheKitchen();
+        NoMatch unknown = no(kitchen.knows(GAS).runs(GAS, CELLAR).table("serve", GAS, CELLAR).askedWith("rest", BAKE));
+        assertThat(only(unknown.others()).why()).isEqualTo("is the one serving now, but the catalogue doesn't say how to call it");
+        assertThat(unknown.couldBe()).isEmpty();
+    }
+
+    @Test
+    void whoeverDoesntSayHowIsNeverToldThatTheyCant() {
+        NoMatch no = no(kitchen.knows(GAS).ask(BAKE));
+        assertThat(only(no.others()).reason()).isEqualTo(Reason.NOT_RUNNING);
+        assertThat(no.couldBe()).isEmpty();
+    }
+
+    @Test
+    void howTheyWouldAskIsKeptInTheRecord() {
+        kitchen.knows(GAS, BY_ENVELOPE).runs(GAS, CELLAR).table("serve", GAS, CELLAR);
+        kitchen.askedWith("rest", BAKE);
+        kitchen.askedWith("envelope", BAKE);
+        kitchen.ask(BAKE);
+
+        assertThat(kitchen.concierge().asked()).extracting(Asked::speaks, Asked::where)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("rest", null),
+                        org.assertj.core.groups.Tuple.tuple("envelope", CELLAR),
+                        org.assertj.core.groups.Tuple.tuple(null, CELLAR));
+    }
+
+    @Test
+    void whatCouldBeIsStillThereWhenTheAnswerCantBeRecorded() throws Exception {
+        Files.createDirectory(dir.resolve("asked.jsonl"));
+        NoMatch no = no(kitchen.knows(GAS, BY_ENVELOPE).runs(GAS, CELLAR).table("serve", GAS, CELLAR).askedWith("rest", BAKE));
+
+        assertThat(no.warnings()).isNotEmpty();
+        assertThat(no.couldBe()).hasSize(1);
+    }
+
+    @Test
+    void aWayNobodyHasHeardOfIsRefused() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> kitchen.askedWith("pigeon", BAKE))
+                .hasMessage("a caller asks with rest or envelope, not 'pigeon'");
+    }
 }

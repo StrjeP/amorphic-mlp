@@ -33,6 +33,21 @@ pkg:kitchen/bake@1.2
 
 It keeps a record of each answer: who asked, for what, and where they were sent. Before the gas oven is taken away, that shows who still needs it.
 
+## Saying how you will ask
+
+Which oven bakes is one thing. How you ask it is another. Programs here send their requests in the framework's own form, an **envelope**. Many others use **REST**, a common way for programs to talk across a network. A caller can say which of the two it uses, and is only sent somewhere that understands it.
+
+Here somebody who uses REST asks a kitchen whose only oven takes envelopes:
+
+```text
+pkg:kitchen/bake, asked over REST
+    no: nothing that can be used now meets pkg:kitchen/bake, asked over REST
+    pkg:kitchen/bake@1.1?oven=electric is the one serving now, but can only be asked with an envelope
+    it could be pkg:kitchen/bake@1.1?oven=electric at http://wall, behind something that is asked over REST and passes it on with an envelope
+```
+
+The oven can do the work, and only the way of asking is wrong. So the last line says what could be put together: the same oven, with a part in front that translates. It is only a suggestion. That part hasn't been built, and nothing is started. If no oven could do the work, there would be no such line, since a part in front can't change who bakes.
+
 ## Things change
 
 Directions are true when they are given. An oven may be switched off a minute later, so a caller checks that who answers is who it was sent to, and asks again if not.
@@ -41,8 +56,9 @@ Directions are true when they are given. An oven may be switched off a minute la
 
 | | |
 |---|---|
-| `Concierge`, `Request` | Asking |
+| `Concierge`, `Request` | Asking, and saying how you will ask |
 | `Answer` | Directions, a no, or that it can't tell because it couldn't find out what is running |
+| `Combination` | Two parts that would meet a request together |
 | `Choice` | The rules for choosing, in order |
 | `History` | What has served before, and so isn't on trial. Whoever uses the Concierge supplies it |
 | `Asked` | One line of the record |

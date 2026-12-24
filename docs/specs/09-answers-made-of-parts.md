@@ -1,6 +1,6 @@
 # Spec 09: Answers made of parts
 
-**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are listed at the end. The user says that the idea will still grow. **The first step is built:** the catalogue can record every way that a version can be called (section 10). The rest isn't.
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are listed at the end. The user says that the idea will still grow. **Two steps are built** (section 10): the catalogue can record every way that a version can be called, and a request can say how it will be asked as well as what does the work. Nothing is joined yet.
 
 **Sources:** the Composer and Uniform Access articles, and the notes on the catalogue. Follows on from [spec 07](07-the-concierge.md) (the Concierge). Builds on [spec 02](02-envelope-and-uniform-access.md) (how things are called), [spec 05](05-catalogue.md) (the catalogue) and [spec 08](08-lenses.md) (lenses). The example is a hotel.
 
@@ -152,7 +152,9 @@ The catalogue has templates already. Each says, for one technology, how long to 
 | Noticing that nothing fits, and why | Built: the Concierge |
 | Joining steps to reach a result | Built: the planner. It knows what data each step needs and gives, but **not how a step is asked for** |
 | Every way that a version can be called | Built: the catalogue can list them, and the Concierge gives them all ([spec 05](05-catalogue.md), section 49). **No demo's catalogue does yet.** The Java pricing service answers over REST too, and nothing says so |
-| Saying what each part must be | **Missing.** A request is one address, and who is asking |
+| Saying what each part must be | Built, for two parts: the address says what does the work, and the request says how it will be asked ([spec 07](07-the-concierge.md), section 3) |
+| Saying what could be put together | Built, for one part in front of a version that is running. It is said, and not yet proposed |
+| How far the caller will go (**accept**) | **Missing.** Until something can be joined, every word would get the same answer |
 | Limits | **Missing.** The planner can put the cheapest first, but can't be told a most |
 | Something in front | **The other way round.** An adapter lets our callers use a service that only speaks REST. Nothing lets a REST caller use one of ours |
 | Asking for a part nobody has built | Built, in the agent demo: a **demand** |
@@ -161,7 +163,11 @@ The catalogue has templates already. Each says, for one technology, how long to 
 | A template that says how to make something | **Missing.** Today's say only how it starts and comes back |
 | Knowing who uses a copy | **Partly.** The Concierge records who it sent where |
 
-**The ways a version can be called came first.** Without them, the system could build a combination that it doesn't need. The next gap is saying what each part must be.
+**The ways a version can be called came first.** Without them, the system could build a combination that it doesn't need. A request that says what each part must be came second.
+
+**What is said today is small on purpose.** When a version could do the work but can't be asked in the caller's way, the no names it, where it runs, and what a front would have to do. The version has to be running, the caller has to be allowed to have it, and it can't be withdrawn or on trial. No cost is given, and nothing is looked for in the catalogue that isn't running.
+
+The next step is one real combination: `positions`, with a REST layer in front.
 
 ## 11. Decided
 

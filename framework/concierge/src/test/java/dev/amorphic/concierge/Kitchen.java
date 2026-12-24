@@ -108,6 +108,11 @@ final class Kitchen {
         return concierge().ask(new Request(Address.parse(wanted), caller), Duration.ofSeconds(3));
     }
 
+    /** Asked by somebody who says how they will ask: over REST, or with an envelope. */
+    Answer askedWith(String speaks, String wanted) {
+        return concierge().ask(new Request(Address.parse(wanted), null, speaks), Duration.ofSeconds(3));
+    }
+
     Answer ask(String wanted) {
         return ask(wanted, null);
     }
