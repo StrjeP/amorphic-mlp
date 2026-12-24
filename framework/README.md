@@ -43,6 +43,7 @@ Start with `addressing`, `catalogue` and `planner`: the others rest on them.
 | [`composer`](composer/README.md) | Runs a recipe, passing what each step makes to the next | All but Patched by Friday |
 | [`envelope`](access/README.md) | The one shape that every request and reply has | All but Patched by Friday |
 | [`access`](access/README.md) | One way to call a step, wherever it is | All but Patched by Friday |
+| [`front`](front/README.md) | Lets a program that only knows REST ask one of our modules, and checks that it gets the same answers | No demo yet |
 
 **Judging it**
 

@@ -55,6 +55,7 @@ When a step can't do what it was asked, that comes back as a reply too, with the
 | `Quality`, `InstanceRef` | Two useful aspects: what was checked, and who answered |
 | `Invoker` | The one way to call |
 | `LocalBinding`, `RemoteBinding`, `AdapterBinding` | The three places above |
+| `Starter` | How a step is started, if any program may pick it up and use it |
 | [`ReadmeTest`](src/test/java/dev/amorphic/access/ReadmeTest.java) | The example above, checked each time the tests run |
 
 - **See it working:** `./pricing-demo tour`, where the pricing step moves from a service of its own into the program that calls it

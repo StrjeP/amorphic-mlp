@@ -197,12 +197,12 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 14. An answer made of parts
 
-**Decided, 24 December 2026,** with [spec 09](specs/09-answers-made-of-parts.md). Two steps are built: recording every way that a version can be called, and saying what could be put together. Nothing is joined yet.
+**Decided, 24 December 2026,** with [spec 09](specs/09-answers-made-of-parts.md). Two steps are built: recording every way that a version can be called, and saying what could be put together. The front for REST is built, and nothing is joined with it by the system yet.
 
 | Word | Meaning |
 |---|---|
 | **Part** | One of the things a recipe of parts brings together (section 15) |
-| **Front** | A part that changes how something is asked for, such as a REST layer over a module. If it also changes what is seen, it is a lens |
+| **Front** | A part that changes how something is asked for, such as a REST layer over a module. If it also changes what is seen, it is a lens. The one for REST works for any module |
 | **Limit** | The most a caller will allow, such as a cost or a response time |
 | **Accept** | How far the caller will let the system go to find an answer: **single**, **running**, **known** or **new** |
 

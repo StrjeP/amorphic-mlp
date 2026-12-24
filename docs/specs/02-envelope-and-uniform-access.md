@@ -115,6 +115,28 @@ The adapter is how an existing service joins without being rewritten. It costs s
 
 The timings are kept by the binding and handed to evidence; they aren't part of the reply envelope. A telemetry aspect comes later (section 9).
 
+### The other way round: a front
+
+*Added 24 December 2026, with [the plan for recipes of parts](../parts-plan.md).* An adapter lets our callers use a service that only speaks REST. A **front** lets a caller that only speaks REST use one of our modules. One front, [`front`](../../framework/front/README.md), works for any handler, and there is nothing to write for each.
+
+| The request's schema | It is asked with |
+|---|---|
+| Only pieces of text | A web address: `GET /larder?shelf=top` |
+| Anything else, or a schema that doesn't list its parts | A body: `POST /scales`, with JSON |
+
+| The caller gets | When |
+|---|---|
+| 200, and the body of the reply's primary aspect | The module answered |
+| 400, and `error` with the module's own reason | The module refused |
+| 400, and `error` | What was sent can't be read, such as a name given twice. It isn't guessed at |
+| 404, 405 or 413 | Wrong address, wrong method, or more than a million bytes |
+| 500, and no details | The module broke. The details may be private, so they are only written to the front's own log |
+
+- **The front doesn't check a request against its schema.** The module decides what it refuses. If the front refused things too, the two might not agree.
+- **The other aspects of a reply aren't passed on,** such as who answered, and what is known about the quality of the data. The test of a front (spec 09, section 6) says which were left out.
+- **It is for modules that look something up or work something out.** A web address may be asked again by any program between the caller and the module, so asking must not change anything.
+- **It doesn't know who is asking.** Anybody who can reach it can use it.
+
 ## 8. Schemas
 
 A schema is an addressed asset, resolved like anything else: `pkg:schema/greeting-request@1.0`. Where schemas are stored is a binding detail. Pass 1 keeps them as files listed in the catalogue; a registry (such as Apicurio) can sit behind the same addresses later.
