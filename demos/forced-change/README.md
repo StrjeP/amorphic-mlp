@@ -1,6 +1,6 @@
 # Forced change demo: patched by Friday
 
-**About:** an urgent security fix that six small services need by Friday.
+Shows how AI can help to patch a vulnerable library across many services, without a separate AI change to review for each. Leads to an audit that makes every change again, and gets the same result.
 
 You are in charge of a shop's six small services. They all work, and nobody wants to touch them. On Monday a notice arrives: a piece of software that others are built from, called a **library**, has a security hole. Everything that contains it must be patched by Friday. Waiting isn't safe, because the old version is the danger.
 

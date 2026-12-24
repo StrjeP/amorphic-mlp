@@ -1,10 +1,8 @@
 # Capacity demo: making room
 
-**About:** a disk that is slowly filling up, and the sales report that depends on it.
+Shows how a system can predict that it will run out of disk three weeks ahead, and fix it before anything fails. Leads to a program that needed 125 MB of memory being replaced by one that uses 4.
 
-Nothing is broken yet, and nobody is looking.
-
-The usual answer is an alarm when the disk is nearly full, and then a bigger disk. You want to hear sooner, lose nothing that somebody needs, and pay for no more than you must.
+The example is a disk that a nightly sales report depends on. The usual answer is an alarm when it is nearly full, and then a bigger disk. You want to hear sooner, lose nothing that somebody needs, and buy only as a last resort.
 
 The shops and prices are invented. The files are real, on a disk kept small on purpose.
 

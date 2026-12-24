@@ -1,8 +1,8 @@
 # Pipeline demo: doing less work
 
-**About:** the sales report that six shops' orders become each night.
+Shows how a data pipeline can be optimised across the teams that share it. The system finds the checks that are repeated and the steps that can be merged, then proves that the report is unchanged. Leads to pipelines that depend on outside companies, and on each other.
 
-The system finds work that nobody needs, and removes it safely.
+The example is a nightly sales report, made from six shops' orders.
 
 **If you start here:** a new way of doing a job first runs beside the old one. Their answers are compared, and a person approves it. [The pricing demo](../pricing/README.md#the-story) shows this with a single job.
 

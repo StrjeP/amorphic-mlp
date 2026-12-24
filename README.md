@@ -63,17 +63,19 @@ To see why each step works, read [the deep dive](demos/pricing/docs/deep-dive.md
 
 ## The demos
 
-There are five demos, and all are finished. Each has a subject of its own, so you can start with the one that interests you: the later ones link back to anything they use from an earlier one. Every tour starts from nothing, waits for you to press Enter, and cleans up with the same command and `down`, such as `./agent-demo down`.
+Each demo is a working system that you can run on your own machine, and watch it change shape. Start with the one that interests you.
 
-| Demo | What it is about | What the system does | Tour | Time | Needs |
-|---|---|---|---|---|---|
-| [Moving the work](demos/pricing/README.md) | **Currency prices** given to customers | Moves the pricing from Python to Java and then into the app that calls it, proving each move on live traffic first | `./pricing-demo tour` | ~10 min | Docker, curl, jq |
-| [Reshaping the pipeline](demos/pipeline/README.md) | **A nightly sales report** from six shops | Finds a cheaper way to make it | `./pipeline-demo tour simple` | ~1 min | Java 21, curl, jq, python3 |
-| [Judging the answer](demos/agent/README.md) | **Customer messages** answered by an AI | Judges each AI step, and proposes a safeguard when one is missing | `./agent-demo tour` | ~2 min | Java 21, curl, jq |
-| [Making room](demos/capacity/README.md) | **A disk filling up** | Sees the shortage coming, and makes room in the cheapest way the data's owners allow | `./capacity-demo tour` | ~2 min | Java 21, curl, jq |
-| [Patched by Friday](demos/forced-change/README.md) | **An urgent security fix** | An AI writes the change once, as rules, and plain software applies it to every service | `./forced-change-demo tour` | ~2 min | Java 21, curl, jq |
+| Demo | Why run it | Run it | Time |
+|---|---|---|---|
+| **[Moving the work](demos/pricing/README.md)**<br>currency prices | Shows how logic can safely migrate between programming languages, from Python to Java, and then from a REST service to running in process. No customer is given a wrong price on the way. Leads to the system proposing a way to improve the application's performance itself, taking one job from 19 calls to 3. | `./pricing-demo tour` | 10 min |
+| **[Reshaping the pipeline](demos/pipeline/README.md)**<br>a nightly sales report | Shows how a data pipeline can be optimised across the teams that share it. The system finds the checks that are repeated and the steps that can be merged, then proves that the report is unchanged. Leads to four teams' pipeline reading its data twice instead of eight times, and to pipelines that depend on outside companies. | `./pipeline-demo tour simple` | 1 min |
+| **[Judging the answer](demos/agent/README.md)**<br>customer messages | Shows how an agentic AI workflow can be improved safely, when no two good answers are worded the same. An AI rewrites the prompts, and a change that would do a customer serious harm is held back, even when the overall score goes up. Leads to the system asking for a guardrail that nobody had built, and to better answers at about half the cost. | `./agent-demo tour` | 2 min |
+| **[Making room](demos/capacity/README.md)**<br>a disk filling up | Shows how a system can predict that it will run out of disk three weeks ahead, and fix it before anything fails. It deletes or moves only what the data's owners allow, and buys more only as a last resort. Leads to a program that needed 125 MB of memory being replaced by one that uses 4. | `./capacity-demo tour` | 2 min |
+| **[Patched by Friday](demos/forced-change/README.md)**<br>an urgent security fix | Shows how AI can help to patch a vulnerable library across many services, without a separate AI change to review for each. The AI writes the change once, as rules short enough to read, and ordinary software applies them. Each patched service is proved beside the old one first. Leads to an audit that makes every change again, and gets the same result. | `./forced-change-demo tour` | 2 min |
 
-All but the first have more stories, of about two minutes each, on their pages.
+The time is for the first tour. All but the first demo go on with more stories, of about two minutes each, on their own pages.
+
+Every tour starts from nothing, and waits for you to press Enter. To clean up, use the same command with `down`, such as `./agent-demo down`. The first demo needs Docker, and the others Java 21. All need curl and jq, and the pipeline demo needs python3 too.
 
 ## Repository layout
 

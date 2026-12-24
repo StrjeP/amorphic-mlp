@@ -38,6 +38,8 @@ The best test of step 4 is a real person: somebody new picks a demo and follows 
 - **Each demo says what it is about,** in its subject and not only its idea: currency prices, a nightly sales report, customer messages, a disk filling up, an urgent security fix. Somebody can start with the one that interests them.
 - **The later demos link back.** Each page says in a few lines what it uses from the ones before, with a link to a simple explanation, for somebody who jumps ahead.
 
+**What they said next,** about the summary table of the demos: they didn't like it. They expected it to say what the technology does and why the demo is worth running, such as "Shows how logic can safely migrate programming language, from Python to Java, and from REST to in process". So the table now does that for each demo. It says what the demo shows, then where it leads, and each demo's own page opens in the same way. The words are those an engineer would use, because that is who is reading.
+
 The pages haven't been cut any shorter. The hope is that a busy reader can now take one demo and stop. The next newcomer will show whether that is enough.
 
 ## Waiting

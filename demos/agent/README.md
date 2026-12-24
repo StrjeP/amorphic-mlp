@@ -1,8 +1,8 @@
 # Agent demo: judging the answer
 
-**About:** an online shop that uses an AI to answer its customers' messages.
+Shows how an agentic AI workflow can be improved safely, when no two good answers are worded the same. Leads to the system asking for a guardrail that nobody had built, and to better answers at about half the cost.
 
-Some customers have been promised refunds they weren't owed. You want that put right, and you want each answer to cost less. But two good replies are never worded the same, so how do you know that a change is better?
+The example is an online shop that uses an AI to answer its customers' messages. Some have been promised refunds they weren't owed.
 
 **If you start here,** two ideas help:
 
