@@ -47,10 +47,6 @@ until_night() {
   echo "... done"
 }
 
-SUMMARY=()
-row() { SUMMARY+=("$(printf '  %-3s %-46s %s' "$1" "$2" "$3")"); }
-rows() { local r; for r in "${SUMMARY[@]}"; do echo "$r"; done; }
-
 # How the report and the disk have fared so far.
 disk_tally() {
   get /nights | jq -r '(map(select(.verdict == "met")) | length) as $met

@@ -20,7 +20,7 @@ The rest of the year takes about two more, and asks you one question:
 ./capacity-demo tour ask
 ```
 
-The second story is about memory. A new report's program needs more each night, and its replacement has to prove itself
+The last story is about memory. A new report's program needs more each night, and its replacement has to prove itself
 beside it before it takes over:
 
 ```bash

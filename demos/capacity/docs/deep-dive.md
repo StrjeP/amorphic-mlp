@@ -1,8 +1,8 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells the first two stories in short, and `./capacity-demo tour` and `./capacity-demo tour ask` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells the three stories in short, and [the stories in full](stories.md) has every step. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
-The story about memory is in [the article](article.md).
+The larger ideas are in [the article](article.md).
 
 ## Seeing it three weeks ahead
 
@@ -111,8 +111,41 @@ You can say yes from now on to a deletion or a move, but not to buying. Each pur
 
 By the end of the year you have been asked four times, counting the first story. Another 475 changes were made without asking, because you had said yes to their kind.
 
+## Seeing a shortage of memory
+
+Memory is measured each night like the disk, and the governor draws the same kind of line. But it names a different night. For the disk, it names the night when the disk is full. For memory, it names the night when less than a tenth is free, and says that the program will fail soon after that.
+
+Nobody can say which night to the day, because Java can't use the very last of its memory. The warning named 29 March. Left alone, the program ran out on 12 April, two weeks later, and has made no report since.
+
+The figures are measured from a real program, so yours may differ by up to 1 MB or so.
+
+## Proving the leaner program
+
+The first program holds all 90 days of orders at once, so more orders need more memory. The leaner one reads one order at a time and keeps a total for each customer. More orders take it longer, but they don't need more room.
+
+It could still be wrong. So it goes on **trial**: it makes the report each night too, and the two are compared. The report that people get still comes from the program in use. If one night had been different, the governor would have stopped the trial.
+
+**Waiting would lose the proof.** Once the first program has failed, it makes no report, so there is nothing to compare with. The governor would then propose switching at once, and would say that no nights had been compared.
+
+## The other way out
+
+You could turn the leaner program down. The governor would then offer the one in use, with more memory:
+
+| | Leaner program | Bigger program |
+|---|---|---|
+| How it works | One order at a time | All 90 days at once, as now |
+| Memory it may use | 160 MB, as now | 200 MB |
+| Memory it held on 31 May | 4.2 MB | 178.0 MB |
+| Extra cost | nothing | £2 a month |
+
+The bigger one has the same seven-night trial, though it is the same program. It goes on growing until all 90 days are busy ones, and then it stops. The governor worked that out in March, and 200 MB was enough.
+
+Either way, every report arrives. The leaner one is offered first because it costs less. [The guide](guide.md) shows how to choose the other.
+
+The leaner program still has its 160 MB. Giving back what it doesn't need is something the demo doesn't do yet.
+
 ## Where next
 
-- [The article](article.md): the larger ideas, the story about memory, and what the demo doesn't show yet
+- [The article](article.md): the larger ideas, and what the demo doesn't show yet
 - [The guide](guide.md): do each step yourself
 - [The details](details.md): every command and file
