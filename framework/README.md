@@ -33,6 +33,7 @@ Start with `addressing`, `catalogue` and `planner`: the others rest on them.
 | [`inventory-core`](inventory-core/README.md) | Finds out what is running now, and what it says it is | Moving the work |
 | [`concierge`](concierge/README.md) | Tells a caller which running version meets its needs, and where it is | Moving the work |
 | [`lens`](lens/README.md) | Shows somebody one thing, for one purpose, with only what that purpose needs | No demo yet |
+| [`docker-reader`](docker-reader/README.md) | Asks Docker what runs on a computer, and passes on only what a lens shows | No demo yet |
 
 **Working out what to do, and doing it**
 

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# read-docker: asks Docker what runs on this computer, and passes on only what two agreed lenses show.
+# read-docker help lists what it can do. README.md, beside this, says what it is for.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+./gradlew -q :docker-reader:installDist
+exec framework/docker-reader/build/install/docker-reader/bin/docker-reader "$@"

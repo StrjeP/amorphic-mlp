@@ -1,6 +1,6 @@
 # Spec 10: What a thing is, how it is made, and what it takes
 
-**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are in section 11. **The first two steps in section 10 are built,** and the first part of the third: places can be written in the catalogue. The rest isn't, and this doesn't decide whether to build it.
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are in section 11. **The first two steps in section 10 are built,** and the first part of the third: places can be written in the catalogue, and Docker can be asked what is in them. The rest isn't, and this doesn't decide whether to build it.
 
 **Follows on from** [spec 09](09-answers-made-of-parts.md) (answers made of parts), and gives some of its words a clearer meaning. Builds on [spec 01](01-consistent-addressing.md) (versions and instances), [spec 03](03-topology.md) (what a run used), [spec 04](04-composition.md) (recipes) and [spec 05](05-catalogue.md) (the catalogue). The example is a restaurant with a kitchen in London and another in Paris.
 
@@ -233,7 +233,7 @@ Each platform needs a small reader of its own, and the rest of the system sees t
 
 ### One form for every platform
 
-Built, 24 December 2026, and tested with an invented platform that runs two kitchens. No real platform has a reader yet; Docker's is next.
+Built, 24 December 2026, and tested with an invented platform that runs two kitchens. Docker is the first real platform with a reader ([`docker-reader`](../../framework/docker-reader/README.md)).
 
 A reader looks, and writes a **report**. The inventory reads the reports, and never asks a platform itself. A report says:
 
@@ -241,7 +241,7 @@ A reader looks, and writes a **report**. The inventory reads the reports, and ne
 - **Which kinds of place it would have found.** If it looks for benches, and a specified bench isn't in the report, that bench isn't there. If it doesn't look for benches, it says nothing about them.
 - **What it found:** each thing, the places it is in, the image it was made from, whether it is running, and what it is allowed, holds and uses. What the platform can't tell is left out.
 
-A report with anything else in it is refused, because a platform also knows things that shouldn't be passed on, such as passwords.
+A report with anything else in it is refused, because a platform also knows things that shouldn't be passed on, such as passwords. Docker's reader has a guard of its own before that. It sees what Docker says only through two [lenses](08-lenses.md), which the readers' owner and whoever runs the computer have both agreed to.
 
 The inventory joins the reports to the declared instances and to the places in the catalogue:
 
@@ -286,8 +286,8 @@ The inventory joins the reports to the declared instances and to the places in t
 | An ingredient left open | **Missing** |
 | Parts inside parts | **One level only.** A module in a program is allowed. A module in a program in a container isn't |
 | What a recipe needs, in memory and so on | **Missing.** A step can have a cost, which the planner uses to compare plans |
-| Places | **Partly.** They can be specified in the catalogue, and what is inside what is worked out (section 8). The inventory says which instance is in which place, once a platform has a reader. None has yet |
-| Platforms and commitments | **Partly.** There is one form for what a platform says, with what each instance is allowed, holds and uses (section 8). No platform has a reader yet. The capacity demo knows the size and price of a disk, and the memory limit of one program |
+| Places | **Partly.** They can be specified in the catalogue, and what is inside what is worked out (section 8). The inventory says which instance is in which place, for a platform that has a reader. Only Docker has one |
+| Platforms and commitments | **Partly.** There is one form for what a platform says, with what each instance is allowed, holds and uses (section 8). Only Docker has a reader, and it holds nothing for anybody. The capacity demo knows the size and price of a disk, and the memory limit of one program |
 | Which image a running program was made from | **Partly.** A platform's report says so, and everything made from one image can be found |
 | Measuring what is used, and when it runs out | Built, in `measure` |
 
@@ -295,7 +295,7 @@ The inventory joins the reports to the declared instances and to the places in t
 
 1. **Put the web address with the instance,** so that one version can have several. The nearest one needs this, and so does everything after it. **Built** (section 3).
 2. **Let a recipe use another,** for recipes of steps, with the four rules in section 5. **Built,** except for what section 5 says is missing.
-3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and each Docker network on it is another. A network isn't a namespace: it says who can talk to whom, and not who something belongs to. [The plan](../places-plan.md) has four steps, and the first two are built.
+3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and each Docker network on it is another. A network isn't a namespace: it says who can talk to whom, and not who something belongs to. [The plan](../places-plan.md) has four steps, and the first three are built.
 4. **One recipe of parts, with an open ingredient:** the REST layer, filled with `positions`. This is the next step of spec 09.
 
 The framework's parts can be built with a kitchen as their test. Nothing changes in the demos until the newcomer has finished reading them.

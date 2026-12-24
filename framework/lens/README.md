@@ -70,6 +70,8 @@ They are asked only once the lens has passed two tests:
 - **It shows enough.** For Ana, the nurse needs to see this.
 - **It shows no more.** Two people who differ only in something left out must look exactly the same.
 
+**Once can be enough for many.** If one person speaks for a whole group of things, such as every program on a computer, a lens is agreed for all of them together, whichever there are on the day.
+
 Either of them can take it back. If a word of the lens changes, both are asked again.
 
 **Every look is recorded:** who, at what, and for what purpose, but not what they saw. If a look can't be recorded, nothing is shown.
@@ -89,5 +91,5 @@ It believes what it is told. Somebody could give another person's name, or say t
 | `View`, `Detail` | What is seen, or that nothing is |
 | [`ReadmeTest`](src/test/java/dev/amorphic/lens/ReadmeTest.java) | The examples above, checked each time the tests run |
 
-- **See it working:** no demo uses it yet, so the tests are the place to look
+- **See it working:** [`docker-reader`](../docker-reader/README.md) looks at Docker through two lenses, which leaves the passwords behind. No demo uses one yet
 - **The rules in full:** [spec 08](../../docs/specs/08-lenses.md)

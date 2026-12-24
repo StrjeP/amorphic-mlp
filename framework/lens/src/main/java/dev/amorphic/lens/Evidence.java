@@ -135,6 +135,6 @@ public record Evidence(LocalDate on, List<Example> examples, List<Pair> pairs) {
         }
         Map<String, Item.Recorded> aspects = new LinkedHashMap<>(pair.item().aspects());
         aspects.put(place.aspect(), new Item.Recorded(new Aspect(was.aspect().schema(), body), was.at()));
-        return new Item(pair.item().address(), pair.item().speaker(), aspects);
+        return new Item(pair.item().address(), pair.item().speaker(), aspects, pair.item().group());
     }
 }

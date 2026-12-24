@@ -63,5 +63,7 @@ jobs:
         run: uv run --no-project --python 3.12 --with pyyaml --with jsonschema python -m unittest discover -s ../../agent/run/scripts -p 'test_*.py'
       - name: Agent demo shell syntax
         run: for f in ../../agent/run/demo ../../agent/run/scripts/*.sh; do bash -n "$f"; done
+      - name: The Docker reader's shell syntax
+        run: bash -n ../../../framework/docker-reader/read-docker
       - name: Every stage has an address table
         run: for s in 0 1 1b 2 3 3b 4; do test -f "addresses/stage-$s.yaml" || { echo "missing stage-$s.yaml"; exit 1; }; done

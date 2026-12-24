@@ -1,0 +1,647 @@
+[
+ {
+  "Id": "ca81423b47f80d1eea401b973b114b1a07c66f7be39f5d8b516e5e4191fa968d",
+  "Created": "2026-12-24T17:10:15.06989042Z",
+  "Path": "true",
+  "Args": [],
+  "State": {
+   "Status": "exited",
+   "Running": false,
+   "Paused": false,
+   "Restarting": false,
+   "OOMKilled": false,
+   "Dead": false,
+   "Pid": 0,
+   "ExitCode": 0,
+   "Error": "",
+   "StartedAt": "2026-12-24T17:10:15.133930231Z",
+   "FinishedAt": "2026-12-24T17:10:15.185664503Z"
+  },
+  "Image": "sha256:25e8954c55b82fc965901d929b3b1c3e7b4620222ee68f283ccfbef4e53ee1df",
+  "ResolvConfPath": "/var/lib/docker/containers/ca81423b47f80d1eea401b973b114b1a07c66f7be39f5d8b516e5e4191fa968d/resolv.conf",
+  "HostnamePath": "/var/lib/docker/containers/ca81423b47f80d1eea401b973b114b1a07c66f7be39f5d8b516e5e4191fa968d/hostname",
+  "HostsPath": "/var/lib/docker/containers/ca81423b47f80d1eea401b973b114b1a07c66f7be39f5d8b516e5e4191fa968d/hosts",
+  "LogPath": "/var/lib/docker/containers/ca81423b47f80d1eea401b973b114b1a07c66f7be39f5d8b516e5e4191fa968d/ca81423b47f80d1eea401b973b114b1a07c66f7be39f5d8b516e5e4191fa968d-json.log",
+  "Name": "/mixer",
+  "RestartCount": 0,
+  "Driver": "overlayfs",
+  "Platform": "linux",
+  "MountLabel": "",
+  "ProcessLabel": "",
+  "AppArmorProfile": "",
+  "ExecIDs": null,
+  "HostConfig": {
+   "Binds": null,
+   "ContainerIDFile": "",
+   "LogConfig": {
+    "Type": "json-file",
+    "Config": {
+     "max-file": "5",
+     "max-size": "20m"
+    }
+   },
+   "NetworkMode": "none",
+   "PortBindings": {},
+   "RestartPolicy": {
+    "Name": "no",
+    "MaximumRetryCount": 0
+   },
+   "AutoRemove": false,
+   "VolumeDriver": "",
+   "VolumesFrom": null,
+   "ConsoleSize": [
+    0,
+    0
+   ],
+   "CapAdd": null,
+   "CapDrop": null,
+   "CgroupnsMode": "private",
+   "Dns": null,
+   "DnsOptions": [],
+   "DnsSearch": [],
+   "ExtraHosts": null,
+   "GroupAdd": null,
+   "IpcMode": "private",
+   "Cgroup": "",
+   "Links": null,
+   "OomScoreAdj": 0,
+   "PidMode": "",
+   "Privileged": false,
+   "PublishAllPorts": false,
+   "ReadonlyRootfs": false,
+   "SecurityOpt": null,
+   "UTSMode": "",
+   "UsernsMode": "",
+   "ShmSize": 2614099968,
+   "Runtime": "runc",
+   "Isolation": "",
+   "CpuShares": 0,
+   "Memory": 0,
+   "NanoCpus": 0,
+   "CgroupParent": "",
+   "BlkioWeight": 0,
+   "BlkioWeightDevice": [],
+   "BlkioDeviceReadBps": [],
+   "BlkioDeviceWriteBps": [],
+   "BlkioDeviceReadIOps": [],
+   "BlkioDeviceWriteIOps": [],
+   "CpuPeriod": 0,
+   "CpuQuota": 0,
+   "CpuRealtimePeriod": 0,
+   "CpuRealtimeRuntime": 0,
+   "CpusetCpus": "",
+   "CpusetMems": "",
+   "Devices": [],
+   "DeviceCgroupRules": null,
+   "DeviceRequests": null,
+   "MemoryReservation": 0,
+   "MemorySwap": 0,
+   "MemorySwappiness": null,
+   "OomKillDisable": null,
+   "PidsLimit": null,
+   "Ulimits": null,
+   "CpuCount": 0,
+   "CpuPercent": 0,
+   "IOMaximumIOps": 0,
+   "IOMaximumBandwidth": 0,
+   "MaskedPaths": [
+    "/proc/acpi",
+    "/proc/asound",
+    "/proc/interrupts",
+    "/proc/kcore",
+    "/proc/keys",
+    "/proc/latency_stats",
+    "/proc/sched_debug",
+    "/proc/scsi",
+    "/proc/timer_list",
+    "/proc/timer_stats",
+    "/sys/devices/virtual/powercap",
+    "/sys/firmware"
+   ],
+   "ReadonlyPaths": [
+    "/proc/bus",
+    "/proc/fs",
+    "/proc/irq",
+    "/proc/sys",
+    "/proc/sysrq-trigger"
+   ]
+  },
+  "Storage": {
+   "RootFS": {
+    "Snapshot": {
+     "Name": "overlayfs"
+    }
+   }
+  },
+  "Mounts": [],
+  "Config": {
+   "Hostname": "ca81423b47f8",
+   "Domainname": "",
+   "User": "",
+   "AttachStdin": false,
+   "AttachStdout": true,
+   "AttachStderr": true,
+   "ExposedPorts": {
+    "8000/tcp": {}
+   },
+   "Tty": false,
+   "OpenStdin": false,
+   "StdinOnce": false,
+   "Env": [
+    "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "LANG=C.UTF-8",
+    "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+    "PYTHON_VERSION=3.12.16",
+    "PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c"
+   ],
+   "Cmd": [
+    "true"
+   ],
+   "Image": "kitchen/oven:1.0",
+   "Volumes": null,
+   "WorkingDir": "/app",
+   "Entrypoint": null,
+   "Labels": {
+    "com.docker.compose.project": "amorphic",
+    "com.docker.compose.service": "py-pricing",
+    "com.docker.compose.version": "5.5.0"
+   }
+  },
+  "NetworkSettings": {
+   "SandboxID": "",
+   "SandboxKey": "",
+   "Ports": {},
+   "Networks": {
+    "none": {
+     "IPAMConfig": null,
+     "Links": null,
+     "Aliases": null,
+     "DriverOpts": null,
+     "GwPriority": 0,
+     "NetworkID": "cebe0299790b59c2ccb07fbe3ba9424b4e022ed28d50111e699587c8769630ef",
+     "EndpointID": "",
+     "Gateway": "",
+     "IPAddress": "",
+     "MacAddress": "",
+     "IPPrefixLen": 0,
+     "IPv6Gateway": "",
+     "GlobalIPv6Address": "",
+     "GlobalIPv6PrefixLen": 0,
+     "DNSNames": null
+    }
+   }
+  },
+  "ImageManifestDescriptor": {
+   "mediaType": "application/vnd.oci.image.manifest.v1+json",
+   "digest": "sha256:965b5a046f3401f66dc787ba8f5a1e2dbc44adf480c6706d4a9d665528fbf2be",
+   "size": 1812,
+   "platform": {
+    "architecture": "arm64",
+    "os": "linux"
+   }
+  }
+ },
+ {
+  "Id": "a161d9d72f3d7fc17f0a32262949fbc5f8ad865d079372021383e5dfb229faf0",
+  "Created": "2026-12-24T17:10:14.848376261Z",
+  "Path": "sleep",
+  "Args": [
+   "3600"
+  ],
+  "State": {
+   "Status": "running",
+   "Running": true,
+   "Paused": false,
+   "Restarting": false,
+   "OOMKilled": false,
+   "Dead": false,
+   "Pid": 59192,
+   "ExitCode": 0,
+   "Error": "",
+   "StartedAt": "2026-12-24T17:10:14.913463693Z",
+   "FinishedAt": "0001-01-01T00:00:00Z"
+  },
+  "Image": "sha256:25e8954c55b82fc965901d929b3b1c3e7b4620222ee68f283ccfbef4e53ee1df",
+  "ResolvConfPath": "/var/lib/docker/containers/a161d9d72f3d7fc17f0a32262949fbc5f8ad865d079372021383e5dfb229faf0/resolv.conf",
+  "HostnamePath": "/var/lib/docker/containers/a161d9d72f3d7fc17f0a32262949fbc5f8ad865d079372021383e5dfb229faf0/hostname",
+  "HostsPath": "/var/lib/docker/containers/a161d9d72f3d7fc17f0a32262949fbc5f8ad865d079372021383e5dfb229faf0/hosts",
+  "LogPath": "/var/lib/docker/containers/a161d9d72f3d7fc17f0a32262949fbc5f8ad865d079372021383e5dfb229faf0/a161d9d72f3d7fc17f0a32262949fbc5f8ad865d079372021383e5dfb229faf0-json.log",
+  "Name": "/till",
+  "RestartCount": 0,
+  "Driver": "overlayfs",
+  "Platform": "linux",
+  "MountLabel": "",
+  "ProcessLabel": "",
+  "AppArmorProfile": "",
+  "ExecIDs": null,
+  "HostConfig": {
+   "Binds": null,
+   "ContainerIDFile": "",
+   "LogConfig": {
+    "Type": "json-file",
+    "Config": {
+     "max-file": "5",
+     "max-size": "20m"
+    }
+   },
+   "NetworkMode": "kitchen",
+   "PortBindings": {},
+   "RestartPolicy": {
+    "Name": "no",
+    "MaximumRetryCount": 0
+   },
+   "AutoRemove": false,
+   "VolumeDriver": "",
+   "VolumesFrom": null,
+   "ConsoleSize": [
+    0,
+    0
+   ],
+   "CapAdd": null,
+   "CapDrop": null,
+   "CgroupnsMode": "private",
+   "Dns": null,
+   "DnsOptions": [],
+   "DnsSearch": [],
+   "ExtraHosts": null,
+   "GroupAdd": null,
+   "IpcMode": "private",
+   "Cgroup": "",
+   "Links": null,
+   "OomScoreAdj": 0,
+   "PidMode": "",
+   "Privileged": false,
+   "PublishAllPorts": false,
+   "ReadonlyRootfs": false,
+   "SecurityOpt": null,
+   "UTSMode": "",
+   "UsernsMode": "",
+   "ShmSize": 2614099968,
+   "Runtime": "runc",
+   "Isolation": "",
+   "CpuShares": 0,
+   "Memory": 0,
+   "NanoCpus": 0,
+   "CgroupParent": "",
+   "BlkioWeight": 0,
+   "BlkioWeightDevice": [],
+   "BlkioDeviceReadBps": [],
+   "BlkioDeviceWriteBps": [],
+   "BlkioDeviceReadIOps": [],
+   "BlkioDeviceWriteIOps": [],
+   "CpuPeriod": 0,
+   "CpuQuota": 0,
+   "CpuRealtimePeriod": 0,
+   "CpuRealtimeRuntime": 0,
+   "CpusetCpus": "",
+   "CpusetMems": "",
+   "Devices": [],
+   "DeviceCgroupRules": null,
+   "DeviceRequests": null,
+   "MemoryReservation": 0,
+   "MemorySwap": 0,
+   "MemorySwappiness": null,
+   "OomKillDisable": null,
+   "PidsLimit": null,
+   "Ulimits": null,
+   "CpuCount": 0,
+   "CpuPercent": 0,
+   "IOMaximumIOps": 0,
+   "IOMaximumBandwidth": 0,
+   "MaskedPaths": [
+    "/proc/acpi",
+    "/proc/asound",
+    "/proc/interrupts",
+    "/proc/kcore",
+    "/proc/keys",
+    "/proc/latency_stats",
+    "/proc/sched_debug",
+    "/proc/scsi",
+    "/proc/timer_list",
+    "/proc/timer_stats",
+    "/sys/devices/virtual/powercap",
+    "/sys/firmware"
+   ],
+   "ReadonlyPaths": [
+    "/proc/bus",
+    "/proc/fs",
+    "/proc/irq",
+    "/proc/sys",
+    "/proc/sysrq-trigger"
+   ]
+  },
+  "Storage": {
+   "RootFS": {
+    "Snapshot": {
+     "Name": "overlayfs"
+    }
+   }
+  },
+  "Mounts": [],
+  "Config": {
+   "Hostname": "a161d9d72f3d",
+   "Domainname": "",
+   "User": "",
+   "AttachStdin": false,
+   "AttachStdout": false,
+   "AttachStderr": false,
+   "ExposedPorts": {
+    "8000/tcp": {}
+   },
+   "Tty": false,
+   "OpenStdin": false,
+   "StdinOnce": false,
+   "Env": [
+    "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "LANG=C.UTF-8",
+    "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+    "PYTHON_VERSION=3.12.16",
+    "PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c"
+   ],
+   "Cmd": [
+    "sleep",
+    "3600"
+   ],
+   "Image": "kitchen/oven:1.0",
+   "Volumes": null,
+   "WorkingDir": "/app",
+   "Entrypoint": null,
+   "Labels": {
+    "com.docker.compose.project": "amorphic",
+    "com.docker.compose.service": "py-pricing",
+    "com.docker.compose.version": "5.5.0"
+   }
+  },
+  "NetworkSettings": {
+   "SandboxID": "8277fa8579a90a27abf103b5a8bb569ca67d8febd4bcd54df5fa3a87351c58f5",
+   "SandboxKey": "/var/run/docker/netns/8277fa8579a9",
+   "Ports": {
+    "8000/tcp": null
+   },
+   "Networks": {
+    "kitchen": {
+     "IPAMConfig": null,
+     "Links": null,
+     "Aliases": null,
+     "DriverOpts": null,
+     "GwPriority": 0,
+     "NetworkID": "806123a8ab90473324c6da2be4d829d79f28e70fad8c260234885b119568362a",
+     "EndpointID": "4c3aa3416c9c6126db897129873c701bee66c6cb1e2657a2dd99681e218eb1fe",
+     "Gateway": "192.168.97.1",
+     "IPAddress": "192.168.97.3",
+     "MacAddress": "6e:00:de:4c:5e:97",
+     "IPPrefixLen": 24,
+     "IPv6Gateway": "",
+     "GlobalIPv6Address": "",
+     "GlobalIPv6PrefixLen": 0,
+     "DNSNames": [
+      "till",
+      "a161d9d72f3d"
+     ]
+    },
+    "shop": {
+     "IPAMConfig": {},
+     "Links": null,
+     "Aliases": [],
+     "DriverOpts": {},
+     "GwPriority": 0,
+     "NetworkID": "62213323b67a0e43ab3755d4b3fa02683973299f3cf6047c25676a2cb0265443",
+     "EndpointID": "165a605d117b34ef2f63132d1b88f036e729cd8f7d1ed2862aa827f73dcacd3f",
+     "Gateway": "192.168.107.1",
+     "IPAddress": "192.168.107.2",
+     "MacAddress": "da:82:f6:59:52:2d",
+     "IPPrefixLen": 24,
+     "IPv6Gateway": "",
+     "GlobalIPv6Address": "",
+     "GlobalIPv6PrefixLen": 0,
+     "DNSNames": [
+      "till",
+      "a161d9d72f3d"
+     ]
+    }
+   }
+  },
+  "ImageManifestDescriptor": {
+   "mediaType": "application/vnd.oci.image.manifest.v1+json",
+   "digest": "sha256:965b5a046f3401f66dc787ba8f5a1e2dbc44adf480c6706d4a9d665528fbf2be",
+   "size": 1812,
+   "platform": {
+    "architecture": "arm64",
+    "os": "linux"
+   }
+  }
+ },
+ {
+  "Id": "73263b4ff34f1e0d6f0a23ea2bfea51c62cd83036d93a190a2ca1a9767298fc1",
+  "Created": "2026-12-24T17:10:14.691894909Z",
+  "Path": "sleep",
+  "Args": [
+   "3600"
+  ],
+  "State": {
+   "Status": "running",
+   "Running": true,
+   "Paused": false,
+   "Restarting": false,
+   "OOMKilled": false,
+   "Dead": false,
+   "Pid": 59144,
+   "ExitCode": 0,
+   "Error": "",
+   "StartedAt": "2026-12-24T17:10:14.744856968Z",
+   "FinishedAt": "0001-01-01T00:00:00Z"
+  },
+  "Image": "sha256:25e8954c55b82fc965901d929b3b1c3e7b4620222ee68f283ccfbef4e53ee1df",
+  "ResolvConfPath": "/var/lib/docker/containers/73263b4ff34f1e0d6f0a23ea2bfea51c62cd83036d93a190a2ca1a9767298fc1/resolv.conf",
+  "HostnamePath": "/var/lib/docker/containers/73263b4ff34f1e0d6f0a23ea2bfea51c62cd83036d93a190a2ca1a9767298fc1/hostname",
+  "HostsPath": "/var/lib/docker/containers/73263b4ff34f1e0d6f0a23ea2bfea51c62cd83036d93a190a2ca1a9767298fc1/hosts",
+  "LogPath": "/var/lib/docker/containers/73263b4ff34f1e0d6f0a23ea2bfea51c62cd83036d93a190a2ca1a9767298fc1/73263b4ff34f1e0d6f0a23ea2bfea51c62cd83036d93a190a2ca1a9767298fc1-json.log",
+  "Name": "/oven",
+  "RestartCount": 0,
+  "Driver": "overlayfs",
+  "Platform": "linux",
+  "MountLabel": "",
+  "ProcessLabel": "",
+  "AppArmorProfile": "",
+  "ExecIDs": null,
+  "HostConfig": {
+   "Binds": null,
+   "ContainerIDFile": "",
+   "LogConfig": {
+    "Type": "json-file",
+    "Config": {
+     "max-file": "5",
+     "max-size": "20m"
+    }
+   },
+   "NetworkMode": "kitchen",
+   "PortBindings": {},
+   "RestartPolicy": {
+    "Name": "no",
+    "MaximumRetryCount": 0
+   },
+   "AutoRemove": false,
+   "VolumeDriver": "",
+   "VolumesFrom": null,
+   "ConsoleSize": [
+    0,
+    0
+   ],
+   "CapAdd": null,
+   "CapDrop": null,
+   "CgroupnsMode": "private",
+   "Dns": null,
+   "DnsOptions": [],
+   "DnsSearch": [],
+   "ExtraHosts": null,
+   "GroupAdd": null,
+   "IpcMode": "private",
+   "Cgroup": "",
+   "Links": null,
+   "OomScoreAdj": 0,
+   "PidMode": "",
+   "Privileged": false,
+   "PublishAllPorts": false,
+   "ReadonlyRootfs": false,
+   "SecurityOpt": null,
+   "UTSMode": "",
+   "UsernsMode": "",
+   "ShmSize": 2614099968,
+   "Runtime": "runc",
+   "Isolation": "",
+   "CpuShares": 0,
+   "Memory": 268435456,
+   "NanoCpus": 500000000,
+   "CgroupParent": "",
+   "BlkioWeight": 0,
+   "BlkioWeightDevice": [],
+   "BlkioDeviceReadBps": [],
+   "BlkioDeviceWriteBps": [],
+   "BlkioDeviceReadIOps": [],
+   "BlkioDeviceWriteIOps": [],
+   "CpuPeriod": 0,
+   "CpuQuota": 0,
+   "CpuRealtimePeriod": 0,
+   "CpuRealtimeRuntime": 0,
+   "CpusetCpus": "",
+   "CpusetMems": "",
+   "Devices": [],
+   "DeviceCgroupRules": null,
+   "DeviceRequests": null,
+   "MemoryReservation": 0,
+   "MemorySwap": 536870912,
+   "MemorySwappiness": null,
+   "OomKillDisable": null,
+   "PidsLimit": null,
+   "Ulimits": null,
+   "CpuCount": 0,
+   "CpuPercent": 0,
+   "IOMaximumIOps": 0,
+   "IOMaximumBandwidth": 0,
+   "MaskedPaths": [
+    "/proc/acpi",
+    "/proc/asound",
+    "/proc/interrupts",
+    "/proc/kcore",
+    "/proc/keys",
+    "/proc/latency_stats",
+    "/proc/sched_debug",
+    "/proc/scsi",
+    "/proc/timer_list",
+    "/proc/timer_stats",
+    "/sys/devices/virtual/powercap",
+    "/sys/firmware"
+   ],
+   "ReadonlyPaths": [
+    "/proc/bus",
+    "/proc/fs",
+    "/proc/irq",
+    "/proc/sys",
+    "/proc/sysrq-trigger"
+   ]
+  },
+  "Storage": {
+   "RootFS": {
+    "Snapshot": {
+     "Name": "overlayfs"
+    }
+   }
+  },
+  "Mounts": [],
+  "Config": {
+   "Hostname": "73263b4ff34f",
+   "Domainname": "",
+   "User": "",
+   "AttachStdin": false,
+   "AttachStdout": false,
+   "AttachStderr": false,
+   "ExposedPorts": {
+    "8000/tcp": {}
+   },
+   "Tty": false,
+   "OpenStdin": false,
+   "StdinOnce": false,
+   "Env": [
+    "PASSWORD=not-a-real-password",
+    "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "LANG=C.UTF-8",
+    "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+    "PYTHON_VERSION=3.12.16",
+    "PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c"
+   ],
+   "Cmd": [
+    "sleep",
+    "3600"
+   ],
+   "Image": "kitchen/oven:1.0",
+   "Volumes": null,
+   "WorkingDir": "/app",
+   "Entrypoint": null,
+   "Labels": {
+    "com.docker.compose.project": "amorphic",
+    "com.docker.compose.service": "py-pricing",
+    "com.docker.compose.version": "5.5.0",
+    "dev.amorphic.instance": "pkg:instance/oven",
+    "note": "pasta"
+   }
+  },
+  "NetworkSettings": {
+   "SandboxID": "9555e9d36fb905943730c420c28f92e4b449a9fbd6334e675b1c44f43ecf6b45",
+   "SandboxKey": "/var/run/docker/netns/9555e9d36fb9",
+   "Ports": {
+    "8000/tcp": null
+   },
+   "Networks": {
+    "kitchen": {
+     "IPAMConfig": null,
+     "Links": null,
+     "Aliases": null,
+     "DriverOpts": null,
+     "GwPriority": 0,
+     "NetworkID": "806123a8ab90473324c6da2be4d829d79f28e70fad8c260234885b119568362a",
+     "EndpointID": "6389a8b1e17cf019627c2b991f72678aa4039a5b3428611074eed60062840313",
+     "Gateway": "192.168.97.1",
+     "IPAddress": "192.168.97.2",
+     "MacAddress": "e2:43:f5:e2:a9:89",
+     "IPPrefixLen": 24,
+     "IPv6Gateway": "",
+     "GlobalIPv6Address": "",
+     "GlobalIPv6PrefixLen": 0,
+     "DNSNames": [
+      "oven",
+      "73263b4ff34f"
+     ]
+    }
+   }
+  },
+  "ImageManifestDescriptor": {
+   "mediaType": "application/vnd.oci.image.manifest.v1+json",
+   "digest": "sha256:965b5a046f3401f66dc787ba8f5a1e2dbc44adf480c6706d4a9d665528fbf2be",
+   "size": 1812,
+   "platform": {
+    "architecture": "arm64",
+    "os": "linux"
+   }
+  }
+ }
+]

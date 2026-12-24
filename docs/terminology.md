@@ -186,7 +186,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 13. Seeing a thing for a purpose
 
-**Decided, 24 December 2026,** with [spec 08](specs/08-lenses.md). The first step is built, and nothing uses it yet.
+**Decided, 24 December 2026,** with [spec 08](specs/08-lenses.md). The first step is built, and Docker is looked at through one ([`docker-reader`](../framework/docker-reader/README.md)). No demo uses it yet.
 
 | Word | Meaning |
 |---|---|
@@ -210,7 +210,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 15. What a thing is, how it is made, and what it takes
 
-**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). Recipes of steps are built, and one can use another. Places can be written in the catalogue, and the inventory can join them to what a platform says. No platform has a reader yet, and recipes of parts aren't built. **Version** and **instance** mean what they did (section 5).
+**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). Recipes of steps are built, and one can use another. Places can be written in the catalogue, and the inventory can join them to what a platform says. Docker has a reader, and other platforms don't yet. Recipes of parts aren't built. **Version** and **instance** mean what they did (section 5).
 
 | Word | Meaning |
 |---|---|

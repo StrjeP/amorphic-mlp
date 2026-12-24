@@ -1,0 +1,57 @@
+[
+ {
+  "CreatedAt": "2026-12-20 09:00:35.703065458 +0000 UTC",
+  "Driver": "bridge",
+  "ID": "8e0d8ab02adfc9242d4d55d635ea116531083fce8ecc5c3031c8d2eae364a823",
+  "IPv4": "true",
+  "IPv6": "false",
+  "Internal": "false",
+  "Labels": "",
+  "Name": "bridge",
+  "Scope": "local"
+ },
+ {
+  "CreatedAt": "2026-12-19 15:45:49.608549375 +0000 UTC",
+  "Driver": "host",
+  "ID": "8e078498d02ec9b2671a28ddb2d8b311eb6ff92da4df5380f9e9f000a582981f",
+  "IPv4": "true",
+  "IPv6": "false",
+  "Internal": "false",
+  "Labels": "",
+  "Name": "host",
+  "Scope": "local"
+ },
+ {
+  "CreatedAt": "2026-12-24 17:10:14.152930436 +0000 UTC",
+  "Driver": "bridge",
+  "ID": "806123a8ab90473324c6da2be4d829d79f28e70fad8c260234885b119568362a",
+  "IPv4": "true",
+  "IPv6": "false",
+  "Internal": "false",
+  "Labels": "",
+  "Name": "kitchen",
+  "Scope": "local"
+ },
+ {
+  "CreatedAt": "2026-12-19 15:45:49.601281209 +0000 UTC",
+  "Driver": "null",
+  "ID": "cebe0299790b59c2ccb07fbe3ba9424b4e022ed28d50111e699587c8769630ef",
+  "IPv4": "true",
+  "IPv6": "false",
+  "Internal": "false",
+  "Labels": "",
+  "Name": "none",
+  "Scope": "local"
+ },
+ {
+  "CreatedAt": "2026-12-24 17:10:14.204932624 +0000 UTC",
+  "Driver": "bridge",
+  "ID": "62213323b67a0e43ab3755d4b3fa02683973299f3cf6047c25676a2cb0265443",
+  "IPv4": "true",
+  "IPv6": "false",
+  "Internal": "false",
+  "Labels": "",
+  "Name": "shop",
+  "Scope": "local"
+ }
+]
