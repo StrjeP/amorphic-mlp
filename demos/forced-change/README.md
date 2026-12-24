@@ -64,18 +64,45 @@ By Wednesday evening, three services are patched and in use. The fourth, `return
 
 It takes about two minutes, and asks you one question.
 
-**Why does each step work?** [The deep dive](docs/deep-dive.md) explains both stories.
+## 3. The one you can't patch
 
-## The rest of the week
+*A risk can be accepted, but only by a person, and only until a date.*
 
-1. **The one you can't patch.** The supplier has no fix, and it is Friday. You choose between three ways out.
-2. **Can you show what was done?** Every change is made again from the records, and each gives exactly the same result.
+### What it shows
+
+- **There is more than one way out.** When you can't fix something, you can still choose what it costs you.
+- **A risk has a name and a date.** Somebody accepts it, for a short time, and that is on record.
+- **Nobody has to remember.** When the date passes, the system asks again.
+
+### The set-up
+
+It is Friday, and four of the five services are patched. The last is `labels`, which prints labels in the warehouse. The library is hidden inside something bought from a supplier, so its code isn't yours to change. The supplier has no fix yet.
+
+### What happens
+
+1. **The system lays out three ways out.** Go back to an older version, turn `labels` off, or leave it running and accept the risk.
+2. **Each has a price.** The older version can't print labels for things that keep for more than a week. Today that is 9 of the 80, which somebody would write by hand. Turned off, it would be all 80. Leaving it running costs no work, but the hole stays open.
+3. **You choose.** Suppose that you accept the risk for a week. It's recorded with your name, for this one version only, until Friday 12 March.
+4. **A week goes by.** On Monday the 8th nothing is asked, because the risk is still accepted. On Monday the 15th that has run out, and the system says that somebody must choose again.
+5. **You go back to the older version.** Nothing in use contains the library any more.
+
+```bash
+./forced-change-demo tour friday
+```
+
+It takes about two minutes. The choice is yours, and what follows depends on it.
+
+**Why does each step work?** [The deep dive](docs/deep-dive.md) explains all three stories.
+
+## Can you show what was done?
+
+One part of the week is left. Every change is made again from the records, and each gives exactly the same result.
 
 ```bash
 ./forced-change-demo tour week
 ```
 
-This tells the whole week, starting again from Monday. It takes about seven minutes, and asks you two questions.
+This tells the whole week, starting again from Monday, and ends with that. It takes about seven minutes, and asks you two questions.
 
 ## Go further
 

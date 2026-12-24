@@ -44,22 +44,7 @@ pause
 
 bold "1. On Thursday the two disagree"
 printf '  Catching up with Monday to Wednesday '
-run up
-run run 2027-03-01
-run rewrite write
-run rewrite prove
-run rewrite approve
-run rewrite apply checkout
-run run 2027-03-02
-run take-over checkout
-run rewrite apply delivery
-run rewrite apply gift-cards
-run run 2027-03-03
-for service in delivery gift-cards; do
-  run replay "$service"
-  run take-over "$service"
-done
-run rewrite apply returns
+monday_to_wednesday
 echo "... done"
 run run 2027-03-04
 t="$(get /trials | jq -c '.[] | select(.service == "returns")')"
@@ -145,4 +130,4 @@ echo
 echo "  $DEMO_NAME rewrite list    both versions of the rules, and why the first was withdrawn"
 echo "  $DEMO_NAME down            stop, and clear up"
 echo
-para "To see why each step works, read the deep dive: demos/forced-change/docs/deep-dive.md. One service is left, and it can't be patched: the library is inside something bought from a supplier. The story of the whole week goes on to Friday. It starts again from Monday, and takes about seven minutes: $DEMO_NAME tour week"
+para "To see why each step works, read the deep dive: demos/forced-change/docs/deep-dive.md. One service is left, and it can't be patched: the library is inside something bought from a supplier. That is the next story: $DEMO_NAME tour friday"
