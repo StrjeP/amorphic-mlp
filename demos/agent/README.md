@@ -1,12 +1,17 @@
 # Agent demo: judging the answer
 
-The pipeline demo could compare two reports, figure by figure. This demo's answers are written by an AI, and two good replies are never worded the same. So how do you know that a change is better?
+**About:** an online shop that uses an AI to answer its customers' messages.
 
-An online shop uses an AI to answer its customers. Some have been promised refunds they weren't owed. You want that put right, and you want each answer to cost less.
+Some customers have been promised refunds they weren't owed. You want that put right, and you want each answer to cost less. But two good replies are never worded the same, so how do you know that a change is better?
 
-No AI is called when you run it, and nothing is spent. The shop is invented. The AI's answers are real, and were recorded beforehand.
+**If you start here,** two ideas help:
 
-It is told in four short stories. Each carries on from the one before, so take them in order.
+- **A new version runs beside the old one** first, and a person approves it. [The pricing demo](../pricing/README.md#the-story) shows this with prices, which are easy to compare.
+- **Each step says what it needs and what it guarantees,** so the system can see when one is missing. Here is [an example with three steps](../pipeline/docs/deep-dive.md#finding-a-step-that-adds-nothing).
+
+The shop is invented. The AI's answers are real, but were recorded beforehand, so running it costs nothing.
+
+The four stories are best read in order, but each tour runs by itself.
 
 ## 1. A fix that isn't safe
 
@@ -68,8 +73,8 @@ It isn't perfect. 16 messages are still answered wrongly, or differently from on
 
 ## Go further
 
-- [The stories in full](docs/stories.md): what each one shows, the set-up, and what happens
-- [The deep dive](docs/deep-dive.md): why each step works, and what each part is called
+- [The stories in full](docs/stories.md)
+- [The deep dive](docs/deep-dive.md): why each step works
 - **The larger ideas:** [the article](docs/article.md)
 - **Do each step yourself:** [the guide](docs/guide.md), about 30 minutes
 - [The details](docs/details.md): every command and file, and how the answers were recorded

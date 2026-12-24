@@ -1,12 +1,14 @@
 # Forced change demo: patched by Friday
 
-In the other demos, waiting is safe. If the evidence isn't there, the old version carries on. Here the old version is the danger, and there is a date.
+**About:** an urgent security fix that six small services need by Friday.
 
-You are in charge of a shop's six small services. They all work, and nobody wants to touch them. On Monday a notice arrives: a piece of software that others are built from, called a **library**, has a security hole. Everything that contains it must be patched by Friday.
+You are in charge of a shop's six small services. They all work, and nobody wants to touch them. On Monday a notice arrives: a piece of software that others are built from, called a **library**, has a security hole. Everything that contains it must be patched by Friday. Waiting isn't safe, because the old version is the danger.
 
-No AI is called when you run it, and nothing is spent. The shop, the library and the notice are invented. The AI's work is real, and was recorded beforehand.
+The shop, the library and the notice are invented. The AI's work is real, but was recorded beforehand, so running it costs nothing.
 
-It is told in four short stories, so take them in order.
+**If you start here:** a patched service first runs beside the old one, and customers get the old one's answers until enough of them match. [The pricing demo](../pricing/README.md#the-story) shows this with a single job.
+
+The four stories are best read in order, but each tour runs by itself.
 
 ## 1. Written once
 
@@ -71,8 +73,8 @@ This way used more of the AI's work than changing each service separately would 
 
 ## Go further
 
-- [The stories in full](docs/stories.md): what each one shows, the set-up, and what happens
-- [The deep dive](docs/deep-dive.md): why each step works, and what each part is called
+- [The stories in full](docs/stories.md)
+- [The deep dive](docs/deep-dive.md): why each step works
 - **The larger ideas:** [the article](docs/article.md)
 - **Do each step yourself:** [the guide](docs/guide.md), about 25 minutes
 - [The details](docs/details.md): every command and file

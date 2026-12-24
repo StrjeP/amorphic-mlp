@@ -82,7 +82,7 @@ A judgement like this is recorded with the name of whoever made it. If you side 
 
 ## Asking for a step that doesn't exist
 
-Every step says what it needs and what it guarantees, as in the pipeline demo. When the new demand is agreed, every reply must be **policy-checked**. The **planner**, the part of the system that works out how to get something made, looks for steps that would guarantee it. It finds none, so it turns the question round, and works out what the missing step would have to say about itself:
+Every step says what it needs and what it guarantees, as in [the pipeline demo](../../pipeline/docs/deep-dive.md#finding-a-step-that-adds-nothing). When the new demand is agreed, every reply must be **policy-checked**. The **planner**, the part of the system that works out how to get something made, looks for steps that would guarantee it. It finds none, so it turns the question round, and works out what the missing step would have to say about itself:
 
 | | The missing step |
 |---|---|

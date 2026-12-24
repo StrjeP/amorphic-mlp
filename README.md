@@ -49,7 +49,7 @@ The intention is to realise a working Minimum Loveable Product by building demon
 
 ## Quick start
 
-The best place to begin is the foundation demo. It needs Docker, curl and jq, and takes about ten minutes:
+The best place to begin is the foundation demo, about currency prices. It needs Docker, curl and jq, and takes about ten minutes. If you would rather begin with another subject, [choose a demo](#the-demos).
 
 ```bash
 ./pricing-demo tour
@@ -63,15 +63,17 @@ To see why each step works, read [the deep dive](demos/pricing/docs/deep-dive.md
 
 ## The demos
 
-There are five demos, each adding something to the one before, and all five are finished. Every tour starts from nothing, waits for you to press Enter, and cleans up with the same command and `down`, such as `./agent-demo down`.
+There are five demos, and all are finished. Each has a subject of its own, so you can start with the one that interests you: the later ones link back to anything they use from an earlier one. Every tour starts from nothing, waits for you to press Enter, and cleans up with the same command and `down`, such as `./agent-demo down`.
 
-| Demo | What the system does | Tour | Time | Needs |
-|---|---|---|---|---|
-| **Moving the work** | Moves a pricing capability from Python to Java and then into the app that calls it, proving each move on live traffic before it serves anyone | `./pricing-demo tour` | ~10 min | Docker, curl, jq |
-| **Reshaping the pipeline** | Proposes the shape: finds a cheaper way to build four teams' nightly report | `./pipeline-demo tour simple`, then `./pipeline-demo tour`. Four later stories are on [its page](demos/pipeline/README.md) | ~1 and ~2 min | Java 21, curl, jq, python3 |
-| **Judging the answer** | Adds what is missing: judges prompt-based steps and proposes a new safeguard when the evidence says the shape is unsafe | `./agent-demo tour`. Three later stories are on [its page](demos/agent/README.md) | ~2 min each | Java 21, curl, jq |
-| **Making room** | Sees a shortage coming and makes room with the cheapest thing the data's own specification allows | `./capacity-demo tour`. Two later stories are on [its page](demos/capacity/README.md) | ~2 min | Java 21, curl, jq |
-| **Patched by Friday** | Changes by a date: an AI writes the change once, as rules, and plain software applies it to every service | `./forced-change-demo tour`. Three later stories are on [its page](demos/forced-change/README.md) | ~2 min | Java 21, curl, jq |
+| Demo | What it is about | What the system does | Tour | Time | Needs |
+|---|---|---|---|---|---|
+| [Moving the work](demos/pricing/README.md) | **Currency prices** given to customers | Moves the pricing from Python to Java and then into the app that calls it, proving each move on live traffic first | `./pricing-demo tour` | ~10 min | Docker, curl, jq |
+| [Reshaping the pipeline](demos/pipeline/README.md) | **A nightly sales report** from six shops | Finds a cheaper way to make it | `./pipeline-demo tour simple` | ~1 min | Java 21, curl, jq, python3 |
+| [Judging the answer](demos/agent/README.md) | **Customer messages** answered by an AI | Judges each AI step, and proposes a safeguard when one is missing | `./agent-demo tour` | ~2 min | Java 21, curl, jq |
+| [Making room](demos/capacity/README.md) | **A disk filling up** | Sees the shortage coming, and makes room in the cheapest way the data's owners allow | `./capacity-demo tour` | ~2 min | Java 21, curl, jq |
+| [Patched by Friday](demos/forced-change/README.md) | **An urgent security fix** | An AI writes the change once, as rules, and plain software applies it to every service | `./forced-change-demo tour` | ~2 min | Java 21, curl, jq |
+
+All but the first have more stories, of about two minutes each, on their pages.
 
 ## Repository layout
 
