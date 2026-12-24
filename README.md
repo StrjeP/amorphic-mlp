@@ -71,7 +71,7 @@ There are five demos, each adding something to the one before, and all five are 
 | **Reshaping the pipeline** | Proposes the shape: finds a cheaper way to build four teams' nightly report | `./pipeline-demo tour simple`, then `./pipeline-demo tour`. Four later stories are on [its page](demos/pipeline/README.md) | ~1 and ~2 min | Java 21, curl, jq, python3 |
 | **Judging the answer** | Adds what is missing: judges prompt-based steps and proposes a new safeguard when the evidence says the shape is unsafe | `./agent-demo tour`. Three later stories are on [its page](demos/agent/README.md) | ~2 min each | Java 21, curl, jq |
 | **Making room** | Sees a shortage coming and makes room with the cheapest thing the data's own specification allows | `./capacity-demo tour`. Two later stories are on [its page](demos/capacity/README.md) | ~2 min | Java 21, curl, jq |
-| **Patched by Friday** | Changes by a date: an AI writes the change once, as rules, and plain software applies it to every service | `./forced-change-demo tour` | ~7 min | Java 21, curl, jq |
+| **Patched by Friday** | Changes by a date: an AI writes the change once, as rules, and plain software applies it to every service | `./forced-change-demo tour`. The whole week is on [its page](demos/forced-change/README.md) | ~2 min | Java 21, curl, jq |
 
 ## Repository layout
 

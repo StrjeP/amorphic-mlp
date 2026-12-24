@@ -4,11 +4,16 @@
 
 ## Its documents, and the app
 
-- Forced change demo, "Patched by Friday" (`docs/history/forced-change-demo-plan.md`, slices 0 to 8 built, so finished; `./forced-change-demo tour`, `demos/forced-change/run/scripts/tour.sh`, tells nine panels from a fresh run, `--labels older|off|accept`; `demos/forced-change/docs/guide.md` walks them by hand with captured output: keep both in step with the commands, and lead with the change being an asset that can be audited, not with tokens; `demos/forced-change/README.md` is the newcomer's short page, `docs/details.md` the reference): a library must be patched by a date, and an AI writes the code change once, as an OpenRewrite rewrite.
+- Forced change demo, "Patched by Friday" (`docs/history/forced-change-demo-plan.md`, slices 0 to 8 built, so finished; `./forced-change-demo tour week`, `demos/forced-change/run/scripts/tour-week.sh`, tells nine panels from a fresh run, `--labels older|off|accept`; `demos/forced-change/docs/guide.md` walks them by hand with captured output: keep both in step with the commands, and lead with the change being an asset that can be audited, not with tokens; `demos/forced-change/README.md` is the newcomer's short page, `docs/details.md` the reference): a library must be patched by a date, and an AI writes the code change once, as an OpenRewrite rewrite.
 - `demos/forced-change/run/slice0/` is the test that was run first, apart from everything else (its own Gradle build; `ask.py` calls Gemini with the maintainer's key and records answers and tokens).
 - `:forced-change-app` (package `dev.amorphic.forced`, port 8500, no Docker) builds each service in `demos/forced-change/run/services/` into a folder of jars with the libraries it contains (`libraries/`), loads each apart from the others, and answers recorded cases and a day's requests (`requests/`, from `scripts/make-requests.py`).
 - `./forced-change-demo run [day]`, `cases`, `services`, `notice`, `plan`, `builds`, `rewrite write|prove|approve|apply <service>|list`, `replay <service>`, `evidence`, `take-over <service>`, `today`, `ways <service>`, `choose <service> older|off|accept <date>`, `audit`, `hole [service]`, `case <service> <request>`, `rewrite withdraw <service>`, `rewrite again`, `down`.
 - What the commands print has names, not addresses ("tidy-dates 1.4"): `name`, in `NAMES` in `demo`. The JSON and the records keep addresses.
+
+## The short tours
+
+- The demo is being split into four short stories: "Written once" (`./forced-change-demo tour`, `tour-written.sh`, Monday to Wednesday), then "Caught on Thursday", "The one you can't patch" and "Can you show it?", which aren't built yet and are still in `tour week`. Each says what happens; the reasons go in `docs/deep-dive.md`.
+- `run/scripts/tour-lib.sh` is what they share. The short tours say "the rules" and "in use", never "rewrite", "build" or "serving", and `expect` stops one if its words would no longer be true.
 
 ## Builds, rewrites and evidence
 

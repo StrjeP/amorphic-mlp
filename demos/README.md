@@ -8,7 +8,7 @@ There are five, and each builds on the one before. Start with the first.
 | 2 | [Reshaping the pipeline](pipeline/README.md) | A nightly report gets a cheaper recipe | `./pipeline-demo tour simple`, then `./pipeline-demo tour` |
 | 3 | [Judging the answer](agent/README.md) | AI steps are tested and approved before a customer sees what they say | `./agent-demo tour`. Three later stories are on [its page](agent/README.md) |
 | 4 | [Making room](capacity/README.md) | A shortage is seen coming and dealt with in time | `./capacity-demo tour`. Two later stories are on [its page](capacity/README.md) |
-| 5 | [Patched by Friday](forced-change/README.md) | One change is written once, applied to six services, and can be audited | `./forced-change-demo tour` |
+| 5 | [Patched by Friday](forced-change/README.md) | An AI writes a change once, a person reads it, and it patches every service it can | `./forced-change-demo tour`. The whole week is on [its page](forced-change/README.md) |
 
 Each demo has one folder here, all with the same shape:
 

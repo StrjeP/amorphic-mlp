@@ -8,11 +8,17 @@ writes the change once, as a short set of rules (a **rewrite**), and no AI is ne
 same code always gives the same result, so the change can be read, corrected once for every service, and checked long
 afterwards. Each patched build still has to earn its place beside the old one.
 
-To see it all in about seven minutes, in plain words, run this from the top of the repository. Enter approves the
-rewrite and each patched service, and it asks you two questions (`--no-pause` runs straight through):
+Run these from the top of the repository. In each, Enter approves the rules and each patched service, and `--no-pause`
+runs straight through. The first part of the story, up to Wednesday, takes about two minutes:
 
 ```bash
 ./forced-change-demo tour
+```
+
+The whole week takes about seven, and asks you two questions:
+
+```bash
+./forced-change-demo tour week
 ```
 
 To do each step by hand, follow [the guide](guide.md). For what it means, read
@@ -28,7 +34,8 @@ provider: the AI's work was recorded beforehand, and the demo never calls a mode
 
 | Command | What it does |
 |---|---|
-| `tour` | The whole story, from a fresh run. `--labels older`, `off` or `accept` answers its second question beforehand |
+| `tour` | The first story, from a fresh run |
+| `tour week` | The whole week, from a fresh run. `--labels older`, `off` or `accept` answers its second question beforehand |
 | `notice`, `plan`, `today` | Which builds contain the library, the steps to be rid of it, and where each service stands |
 | `run [day]` | Sends a day's requests (2027-03-01 to 2027-03-05, then 2027-03-08 and 2027-03-15) |
 | `rewrite write`, `prove`, `apply <service>` | Takes the AI's recorded rewrite, proves it, and patches a service with it |
@@ -54,5 +61,5 @@ provider: the AI's work was recorded beforehand, and the demo never calls a mode
 | [gate.yaml](../run/gate.yaml) | How many comparisons a build needs, and how long a risk may be accepted for |
 | `requests/` | Each day's requests with their right answers, made by `scripts/make-requests.py` |
 | `recordings/` | What the AI wrote, and what it cost. `scripts/record.py` records a new version, with your own key |
-| `scripts/tour.sh` | The tour |
+| `scripts/tour-*.sh` | The tours: `tour-written.sh` is the first story, `tour-week.sh` the whole week, and `tour-lib.sh` what they share |
 | `slice0/` | The test that was run before anything else was built |
