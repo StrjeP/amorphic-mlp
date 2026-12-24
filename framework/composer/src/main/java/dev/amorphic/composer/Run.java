@@ -21,9 +21,12 @@ import java.util.concurrent.CompletableFuture;
 public record Run(Envelope request, Recipe recipe, long generation, Envelope reply, Failure failure,
         List<StepRun> steps, CompletableFuture<Completed> completed, Duration took) {
 
-    /** How many calls the steps made: one per step, or one per item of a fan-out (a passed-through item makes none). */
+    /**
+     * How many calls the steps made: one per step, or one per item of a fan-out (a passed-through item makes none). A step
+     * that needed another recipe's result counts the calls made for it.
+     */
     public int calls() {
-        return steps.stream().mapToInt(s -> s.calls().size()).sum();
+        return steps.stream().flatMap(s -> s.calls().stream()).mapToInt(c -> c.made() == null ? 1 : c.made().calls()).sum();
     }
 
     public boolean failed() {
@@ -60,10 +63,22 @@ public record Run(Envelope request, Recipe recipe, long generation, Envelope rep
 
     /**
      * One call a step made. {@code item} is its index in a fan-out, or -1. {@code answered} is who served it: what
-     * the reply says, or who the handshake found. {@code compared} is null when the route has no comparison.
+     * the reply says, or who the handshake found. {@code compared} is null when the route has no comparison. {@code made} is the run that made
+     * the answer, for a step that needed another recipe's result (null for any other).
      */
     public record Call(Recipe.Step step, int item, Envelope request, Reply reply, InstanceRef answered,
-            CompletableFuture<Compared> compared) {}
+            CompletableFuture<Compared> compared, Run made) {
+
+        public Call(Recipe.Step step, int item, Envelope request, Reply reply, InstanceRef answered,
+                CompletableFuture<Compared> compared) {
+            this(step, item, request, reply, answered, compared, null);
+        }
+
+        /** Whether something ran beside it to compare: the route's other leg, or a step of the recipe that made it. */
+        boolean isCompared() {
+            return compared != null;
+        }
+    }
 
     /** The comparison leg's answer: a reply, or the error that stopped it. {@code answered} is who it was. */
     public record Compared(Reply reply, InstanceRef answered, String error) {

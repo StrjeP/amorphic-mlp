@@ -10,6 +10,7 @@ import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
 import com.networknt.schema.ValidationMessage;
 import dev.amorphic.addressing.Address;
+import dev.amorphic.composer.Recipe;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -233,8 +234,13 @@ public final class CatalogueLog {
                     throw new IllegalArgumentException("catalogue " + where + ": " + e.address() + " has "
                             + Aspects.OTHER_WAYS + " to call it, but no " + Aspects.ACCESS + " saying the usual one");
                 });
-        return new CatalogueCopy(catalogue, changeNumber(), all, f.acceptUndeclared,
-                Entries.catalogue(all, f.acceptUndeclared, where));
+        Catalogue read = Entries.catalogue(all, f.acceptUndeclared, where);
+        List<Address> loop = Recipe.loop(read.outcomes());
+        if (!loop.isEmpty()) {
+            throw new IllegalArgumentException("catalogue " + where + ": a recipe can't need itself, but "
+                    + Recipe.inWords(loop));
+        }
+        return new CatalogueCopy(catalogue, changeNumber(), all, f.acceptUndeclared, read);
     }
 
     /** The entries as changes are applied, with the definition in force for each kind. */

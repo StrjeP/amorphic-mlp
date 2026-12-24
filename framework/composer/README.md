@@ -29,6 +29,28 @@ You are given the bread from the old oven, as you always were. What the new oven
 
 A whole recipe can run in shadow in the same way, beside the one in use.
 
+## A recipe that uses another
+
+Lasagne needs a white sauce, called béchamel, and there is a recipe for that. So the lasagne's recipe asks for the sauce, and doesn't say how it is made:
+
+```text
+sauce   pkg:outcome/bechamel@1.*  is given input.food
+finish  pkg:kitchen/bake@1.*      is given sauce.food
+```
+
+The composer finds the sauce's recipe, runs it, and hands the result to the next step. When somebody writes a better sauce, the lasagne's page stays as it is.
+
+But a good sauce may still be wrong for this lasagne. So a new sauce is tried in the whole dish, before anybody is given it:
+
+```text
+what you are given:     milk, boiled, stirred, baked
+with the new sauce:     milk, whisked, baked
+```
+
+- **The sauce has a record of its own,** and the lasagne's record says which version of it was used.
+- **Every recipe is found before anything starts.** If there is no recipe for the sauce, nothing is put in the oven.
+- **A recipe can't need itself,** however far down. The catalogue refuses it.
+
 ## What else it does
 
 - **Records what happened.** Each run notes which program answered each step. That is its [topology](../topology/README.md).

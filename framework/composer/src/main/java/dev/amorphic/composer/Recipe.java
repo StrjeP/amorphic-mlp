@@ -48,6 +48,10 @@ public record Recipe(Address address, Address input, String description, List<St
      * <p>{@code bundle}, in a recipe made from a fused plan, names the bundle the step is a part of
      * ({@code pkg:bundle/...}): its parts run as one pass over their data where each can ({@link Fusible}), and one
      * by one otherwise.
+     *
+     * <p>A step may need another recipe's result instead of a capability ({@link #needsRecipe}): its {@code capability}
+     * is then an outcome, {@code pkg:outcome/<name>}. It says what is needed, and not how that is made (spec 10,
+     * section 5).
      */
     public record Step(String name, Address capability, Address schema, String each,
             @JsonProperty("pass-through") PassThrough passThrough, Map<String, String> with, Address planned,
@@ -69,6 +73,11 @@ public record Recipe(Address address, Address input, String description, List<St
                 throw new IllegalArgumentException("step '" + name + "' asks for " + capability + " but its plan chose "
                         + planned + ", which that doesn't cover");
             }
+        }
+
+        /** Whether it needs the result of another recipe: it asks for an outcome, and the composer makes it. */
+        public boolean needsRecipe() {
+            return capability != null && KIND.equals(capability.kind());
         }
 
         public boolean fansOut() {
@@ -214,6 +223,10 @@ public record Recipe(Address address, Address input, String description, List<St
                 if (s.fansOut()) {
                     throw new IllegalArgumentException(where + ": '" + s.name() + "' fans out, so it can't share a pass");
                 }
+                if (s.needsRecipe()) {
+                    throw new IllegalArgumentException(where + ": '" + s.name() + "' needs another recipe's result, so it"
+                            + " can't share a pass");
+                }
                 Set<String> fromParts = new HashSet<>(s.takesFrom());
                 fromParts.retainAll(parts);
                 Set<String> expected = i == 0 ? Set.of() : Set.of(parts.get(i - 1));
@@ -288,6 +301,56 @@ public record Recipe(Address address, Address input, String description, List<St
             out.get(w).add(s.name());
         }
         return out.stream().map(List::copyOf).toList();
+    }
+
+    /**
+     * A recipe that needs itself, however far down, could never be started (spec 10, section 5): the first such loop
+     * among {@code recipes}, from a recipe back to itself, or empty if there is none. A step that would accept several
+     * versions is followed to each of them, since any may be chosen; a withdrawn one only counts if it is asked for
+     * exactly.
+     */
+    public static List<Address> loop(List<Recipe> recipes) {
+        Set<Address> clear = new HashSet<>();
+        for (Recipe r : recipes) {
+            List<Address> found = loop(r, recipes, new ArrayList<>(), clear);
+            if (!found.isEmpty()) {
+                return found;
+            }
+        }
+        return List.of();
+    }
+
+    private static List<Address> loop(Recipe at, List<Recipe> recipes, List<Address> above, Set<Address> clear) {
+        int before = above.indexOf(at.address());
+        above.add(at.address());
+        if (before >= 0) {
+            return List.copyOf(above.subList(before, above.size()));
+        }
+        if (!clear.contains(at.address())) {
+            for (Step s : at.steps()) {
+                for (Recipe r : recipes) {
+                    if (s.needsRecipe() && s.capability().matches(r.address())
+                            && (!r.isWithdrawn() || s.capability().isPinned())) {
+                        List<Address> found = loop(r, recipes, above, clear);
+                        if (!found.isEmpty()) {
+                            return found;
+                        }
+                    }
+                }
+            }
+            clear.add(at.address());
+        }
+        above.removeLast();
+        return List.of();
+    }
+
+    /** A loop in words: {@code a needs b, which needs a}. */
+    public static String inWords(List<Address> loop) {
+        StringBuilder out = new StringBuilder(loop.get(0).toString());
+        for (int i = 1; i < loop.size(); i++) {
+            out.append(i == 1 ? " needs " : ", which needs ").append(loop.get(i));
+        }
+        return out.toString();
     }
 
     /** The order of the steps by name, for messages. */

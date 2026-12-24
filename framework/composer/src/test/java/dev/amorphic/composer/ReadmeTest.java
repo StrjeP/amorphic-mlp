@@ -47,6 +47,10 @@ class ReadmeTest {
             return switch (step.name()) {
                 case "mix" -> Router.Route.of(leg("serve", "pkg:kitchen/mix@1.0", "mixer-1", ", mixed"));
                 case "prove" -> Router.Route.of(leg("serve", "pkg:kitchen/prove@1.0", "shelf-1", ", proved"));
+                case "boil" -> Router.Route.of(leg("serve", "pkg:kitchen/boil@1.0", "pan-1", ", boiled"));
+                case "stir" -> Router.Route.of(leg("serve", "pkg:kitchen/stir@1.0", "spoon-1", ", stirred"));
+                case "whisk" -> Router.Route.of(leg("serve", "pkg:kitchen/whisk@1.0", "whisk-1", ", whisked"));
+                case "finish" -> Router.Route.of(leg("serve", "pkg:kitchen/bake@1.0", "oven-1", ", baked"));
                 default -> new Router.Route(leg("serve", "pkg:kitchen/bake@1.0", "oven-1", ", baked"),
                         leg("shadow", "pkg:kitchen/bake@1.1", "oven-2", ", burnt"));
             };
@@ -64,6 +68,32 @@ class ReadmeTest {
                 .run(Address.parse("pkg:outcome/bread"), Envelope.request(new Aspect(FOOD, Envelope.body().put("food", "ingredients"))));
         String made = "what you are given:     " + run.result().path("food").asText()
                 + "\nfrom the new oven:      " + run.completed().join().shadowResult().path("food").asText();
+
+        assertThat(Files.readString(Path.of("README.md"))).contains("```text\n" + recipe + "```")
+                .contains("```text\n" + made + "\n```");
+    }
+
+    static Recipe sauce(String version, dev.amorphic.addressing.Visibility who, Recipe.Step... steps) {
+        return new Recipe(Address.parse("pkg:outcome/bechamel@" + version), FOOD, "A white sauce.", List.of(steps), null, who);
+    }
+
+    @Test
+    void thePageShowsARecipeThatUsesAnother() throws IOException {
+        Recipe lasagne = new Recipe(Address.parse("pkg:outcome/lasagne@1.0"), FOOD, "A lasagne.", List.of(
+                new Recipe.Step("sauce", Address.parse("pkg:outcome/bechamel@1.*"), FOOD, null, null, Map.of("food", "input.food")),
+                new Recipe.Step("finish", Address.parse("pkg:kitchen/bake@1.*"), FOOD, null, null, Map.of("food", "sauce.food"))));
+        StringBuilder recipe = new StringBuilder();
+        lasagne.steps().forEach(s -> recipe.append(String.format("%-8s%-26s", s.name(), s.capability()))
+                .append("is given ").append(s.with().get("food")).append('\n'));
+
+        Run run = new Composer(() -> List.of(lasagne,
+                sauce("1.0", null, step("boil", "food", "input.food"), step("stir", "food", "boil.food")),
+                sauce("1.1", new dev.amorphic.addressing.Visibility(dev.amorphic.addressing.Visibility.Stage.SHADOW, java.util.Set.of()),
+                        step("whisk", "food", "input.food"))), KITCHEN, Runnable::run, TopologyLog.inMemory(),
+                new InstanceRef("kitchen", Address.parse("pkg:kitchen/app@1.0"), null), Clock.systemUTC())
+                .run(Address.parse("pkg:outcome/lasagne"), Envelope.request(new Aspect(FOOD, Envelope.body().put("food", "milk"))));
+        String made = "what you are given:     " + run.result().path("food").asText()
+                + "\nwith the new sauce:     " + run.completed().join().shadowResult().path("food").asText();
 
         assertThat(Files.readString(Path.of("README.md"))).contains("```text\n" + recipe + "```")
                 .contains("```text\n" + made + "\n```");
