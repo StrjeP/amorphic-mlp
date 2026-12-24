@@ -116,6 +116,7 @@ A new recipe isn't used at once. Two parts that work well may still be wrong tog
 - **The two have to be different people,** and the system can't be either of them. If the module's own team is asking, it has both reasons, and one person answers for it.
 - **An approval is for what was shown:** the owner, the room, and the time to start. If one of those changes, everybody is asked again.
 - **One that is turned down isn't proposed again,** and whoever asks later is told who turned it down, and why. A new version of the module or of the recipe is a new proposal.
+- **Each answers with a command,** which believes whoever says who they are (section 11).
 
 **How one is started,** built the same day, in [`making`](../../framework/making/README.md):
 
@@ -229,5 +230,9 @@ From the draft's open questions, the same day, all as suggested:
 - **A combination is tested again when a part changes version.**
 - **A copy that nobody will take over is kept until a date** by its owner, who owns it and pays the bills until then.
 - **If anything is built, it starts with recording every way that a version can be called.** After that, one combination: `positions`, which lists what an account holds and runs only inside the pricing app, with a REST layer in front.
+
+The same evening, by the user:
+
+- **Everybody is trusted in this version.** Callers and approvers are who they say they are, and nothing checks. The record says who agreed, and for whom, so that people can see how a decision was reached. It isn't proof of who they were. **The full version will need people and programs to identify themselves.**
 
 **Left for later:** sharing the cost or giving credit for reuse, combinations of more than two or three parts, and signed directions.

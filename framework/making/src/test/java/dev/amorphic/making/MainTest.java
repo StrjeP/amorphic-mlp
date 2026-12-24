@@ -161,6 +161,73 @@ class MainTest {
         assertThat(run(0, with("propose"))).isEqualTo("nothing that was started here is out of date");
     }
 
+    private String[] says(String what, String by, String as, String... more) {
+        return with(java.util.stream.Stream.concat(java.util.stream.Stream.of(what, "larder-over-rest-1.0", "--by", by, "--as", as),
+                java.util.Arrays.stream(more)).toArray(String[]::new));
+    }
+
+    @Test
+    void twoPeopleAgreeAndThenItCanBeStarted() throws IOException {
+        assertThat(run(0, with("waiting"))).isEqualTo("nothing is waiting for anybody");
+        assertThat(run(1, says("approve", "Ana", "head-waiter"))).isEqualTo("refused: nothing is proposed as larder-over-rest-1.0 now");
+        kitchen.asks(dev.amorphic.concierge.Accept.NEW);
+        assertThat(run(0, with("waiting"))).startsWith("larder-over-rest-1.0\n").contains("waiting for head-waiter", "waiting for larder-team");
+
+        assertThat(run(1, says("approve", "governor", "larder-team"))).startsWith("refused: the system proposed it");
+        assertThat(run(0, says("approve", "Ana", "head-waiter"))).startsWith("recorded, and still waiting for larder-team\n"
+                + "larder-over-rest-1.0\n").contains("it needs 128 MB", "agreed by head-waiter", "waiting for larder-team");
+        assertThat(run(1, says("approve", "Ana", "larder-team"))).startsWith("refused: Ana has already agreed");
+        assertThat(run(1, start())).contains("hasn't been approved here");
+
+        assertThat(run(0, says("approve", "Kim", "larder-team"))).isEqualTo("recorded, and pkg:catalogue/kitchen change 9 adds " + RECIPE
+                + "\nhead-waiter may start it");
+        assertThat(run(0, with("waiting"))).isEqualTo("nothing is waiting for anybody");
+        assertThat(run(0, start())).startsWith("started: ");
+    }
+
+    @Test
+    void oneOfThemTurnsItDown() throws IOException {
+        kitchen.asks(dev.amorphic.concierge.Accept.NEW);
+        assertThat(run(1, says("decline", "Lee", "cleaners", "--why", "no"))).startsWith("refused: larder-over-rest-1.0 concerns");
+        assertThat(run(0, says("decline", "Kim", "larder-team", "--why", "it isn't ours to share")))
+                .isEqualTo("turned down by larder-team: it isn't ours to share");
+        assertThat(run(0, with("waiting"))).isEqualTo("nothing is waiting for anybody");
+        assertThat(run(1, says("approve", "Ana", "head-waiter"))).startsWith("refused: nothing is proposed");
+    }
+
+    /** Everybody agreed, and then the catalogue couldn't be written. Agreeing again is enough. */
+    @Test
+    void whatCouldntBeWrittenIsntLost() throws IOException {
+        kitchen.asks(dev.amorphic.concierge.Accept.NEW);
+        run(0, says("approve", "Ana", "head-waiter"));
+        java.io.File catalogue = dir.resolve("catalogue.yaml").toFile();
+        org.junit.jupiter.api.Assumptions.assumeTrue(catalogue.setWritable(false) && !catalogue.canWrite());
+        try {
+            assertThat(run(1, says("approve", "Kim", "larder-team"))).startsWith("refused: everybody has agreed, but " + RECIPE
+                    + " couldn't be written");
+            assertThat(run(0, with("waiting"))).endsWith("everybody has agreed, but it couldn't be written. Agree again once that is"
+                    + " put right");
+        } finally {
+            catalogue.setWritable(true);
+        }
+        assertThat(run(0, says("approve", "Kim", "larder-team"))).endsWith("head-waiter may start it");
+    }
+
+    @Test
+    void nobodyAgreesWhileSomethingElseIsBeingDone() throws IOException {
+        started();
+        kitchen.write(Kitchen.CORRECTED);
+        new Turn(dir).take(() -> {
+            assertThat(run(1, says("approve", "Ana", "head-waiter"))).isEqualTo("refused: something else is being done here: try again"
+                    + " in a moment");
+            assertThat(run(1, with("propose"))).endsWith("something else is being done here: try again in a moment");
+            return null;
+        }, why -> {
+            throw new AssertionError(why);
+        });
+        assertThat(run(0, with("propose"))).contains(PROPOSED);
+    }
+
     /** It says who it is, and forgets what is on the shelf. */
     static final class Forgets {
         public static void main(String[] args) throws Exception {
@@ -233,7 +300,11 @@ class MainTest {
     @Test
     void whatIsAskedForWronglyIsExplained() throws IOException {
         assertThat(run(0)).isEqualTo(Main.HELP.stripTrailing());
-        assertThat(run(2, "approve")).startsWith("there is no command called 'approve'");
+        assertThat(run(2, "withdraw")).startsWith("there is no command called 'withdraw'");
+        assertThat(run(2, "approve")).startsWith("say what to approve");
+        assertThat(run(2, with("approve", "larder-over-rest-1.0", "--by", "Ana"))).startsWith("it needs --as");
+        assertThat(run(2, with("decline", "larder-over-rest-1.0", "--by", "Ana", "--as", "head-waiter"))).startsWith("it needs --why");
+        assertThat(run(2, with("approve", "larder-over-rest-1.0", "--by", "Ana", "--why", "yes"))).startsWith("approve doesn't take '--why'");
         assertThat(run(2, with("propose", "--by", "Ana"))).startsWith("propose doesn't take '--by'");
         assertThat(run(2, "start")).startsWith("say what to start");
         assertThat(run(2, with("start", RECIPE, "--as", "head-waiter"))).startsWith("it needs --by");

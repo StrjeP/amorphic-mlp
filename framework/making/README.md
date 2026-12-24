@@ -43,6 +43,8 @@ proposed, as larder-over-rest-1.0
 
 ## Who can agree
 
+Each of the two answers with a command, `making approve` or `making decline`. `making waiting` shows them what is proposed, as above.
+
 ```text
 the system, as larder-team: refused: the system proposed it, so it can't agree to it as well
 Ana, as head-waiter:        recorded, and still waiting for larder-team
@@ -98,9 +100,9 @@ The old one is stopped only when the new one answers, so there is always one to 
 
 ## Good to know
 
-- **It can only be reached from the same computer.** A real tablet would need it to be opened to the network, and nothing checks who is asking yet.
-- **Agreeing has no command yet.** A program has to pass on who agreed, as the tests here do.
-- **People are taken at their word.** Nothing here checks that Kim is Kim.
+- **It can only be reached from the same computer.** A real tablet would need it to be opened to the network, which isn't built.
+- **Asking has no command yet.** The head waiter's first question comes from a program. Everything after it can be done with commands.
+- **Everybody is trusted.** That is a decision for this first version, and the full one will need people to identify themselves. Nothing checks that Kim is Kim, so anybody who can run the commands could give both names.
 - **The amounts aren't enforced.** Java is told to keep its data within half of the memory, and nothing stops the program from going over the whole.
 
 ## Where to look

@@ -2,7 +2,6 @@ package dev.amorphic.making;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.amorphic.approval.Approvals;
 import dev.amorphic.concierge.Accept;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -87,11 +86,6 @@ class ReadmeTest {
     private static final java.time.Duration LOOK = java.time.Duration.ofSeconds(5);
 
     private static String agrees(Kitchen kitchen, String who, String by, String as) {
-        return who + " " + switch (kitchen.making().approve(Kitchen.PROPOSED, by, as)) {
-            case Approvals.Answer.Refused r -> "refused: " + r.why();
-            case Approvals.Answer.Waiting w -> "recorded, and still waiting for " + String.join(" and ", w.left());
-            case Approvals.Answer.Complete c -> "recorded, and " + c.recorded().changes().getFirst() + " adds " + c.proposal().subject();
-            case Approvals.Answer.Declined d -> throw new AssertionError(d);
-        } + "\n";
+        return who + " " + Listing.of(kitchen.making().approve(Kitchen.PROPOSED, by, as)) + "\n";
     }
 }

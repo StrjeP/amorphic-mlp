@@ -39,6 +39,17 @@ public final class Listing {
         return out.toString();
     }
 
+    /** What came of somebody agreeing, or turning it down. */
+    public static String of(Approvals.Answer answer) {
+        return switch (answer) {
+            case Approvals.Answer.Refused r -> "refused: " + r.why();
+            case Approvals.Answer.Waiting w -> "recorded, and still waiting for " + String.join(" and ", w.left());
+            case Approvals.Answer.Complete c -> "recorded, and " + c.recorded().changes().getFirst() + " adds "
+                    + c.proposal().subject();
+            case Approvals.Answer.Declined d -> "turned down by " + d.recorded().approver() + ": " + d.recorded().why();
+        };
+    }
+
     public static String of(Running.Outcome outcome) {
         return switch (outcome) {
             case Running.Started s -> "started: " + of(s.made()) + (s.instead() == null ? ""
