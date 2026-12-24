@@ -6,29 +6,15 @@ You are in charge of a shop's six small services. They all work, and nobody want
 
 No AI is called when you run it, and nothing is spent. The shop, the library and the notice are invented. The AI's work is real, and was recorded beforehand.
 
-It is told in short stories about one week, so take them in order.
+It is told in four short stories, so take them in order.
 
 ## 1. Written once
 
 *Read one change, and use it everywhere.*
 
-### What it shows
+The fixed library has new names for some of the things it does, so each service's own code must change too. An AI writes that change once, as two rules that you can read in a minute. Nothing can use them until you approve them.
 
-- **The AI writes the change once.** You read one short set of rules, and not a separate change for every service.
-- **Ordinary software applies it.** The same rules on the same code give the same result every time.
-- **A close date doesn't lower the bar.** Each patched service must still show that it gives the right answers.
-
-### The set-up
-
-The fixed library has new names for some of the things it does, so each service's own code must change too. An AI could change them one at a time. You would then have several changes to read, and if you asked again you might get different ones.
-
-### What happens
-
-1. **Every service says what is inside it.** Five of the six contain the library. In one, it's hidden inside something bought from a supplier.
-2. **The AI writes two rules.** What was called one thing is now called another. You can read them in a minute, and nothing can use them until you approve them.
-3. **Ordinary software applies them to the first service.** The patched one is sent every request that the old one gets, and customers see only the old one's answers. After 120 requests, none is different, so you let it take over.
-4. **The same rules patch a second service,** though somebody else wrote it in another way.
-5. **It's only Wednesday, but it has had just 40 requests.** It needs 100, and the date doesn't change that. So its earlier requests are sent again to both, which makes 120. None is different, and it takes over.
+Then ordinary software applies the rules to each service. A patched service must still give the same answers as the old one on at least 100 requests, however close Friday is.
 
 ```bash
 ./forced-change-demo tour
@@ -40,72 +26,53 @@ You need Java 21, curl and jq. The tour takes about two minutes, and a minute or
 
 *A fault found in one service is looked for in all of them.*
 
-### What it shows
+The patched `returns` has passed every test. Then it refuses a customer whom the old one allows:
 
-- **Passing every test isn't proof.** Real requests ask things that nobody thought to test.
-- **A fault is corrected once.** You put the rules right, and not each service.
-- **One catch protects every service.** The same fault was hiding in one that nobody suspected.
+```text
+    The receipt says     02/03/2027
+    Today is             4 March 2027
+    The old one says     allowed
+    The patched one      refused
+```
 
-### The set-up
-
-By Wednesday evening, three services are patched and in use. The fourth, `returns`, decides at the till whether something may be brought back, within 28 days. Its patched version has passed every test. It is still only being compared, and Friday is one day away.
-
-### What happens
-
-1. **On Thursday the two disagree.** The old `returns` and the patched one give different answers to 12 of the day's 30 requests. The system holds the patched one back, however close Friday is.
-2. **You say which is right.** A receipt says 02/03/2027, and today is 4 March. The old one reads that as 2 March, and allows the return. The patched one reads it as 3 February, and refuses. The library's release notes never mentioned the change.
-3. **The AI corrects the rules.** One rule changes: dates that people write are read with the day first. You approved the old rules and not these, so you are asked again.
-4. **The new rules run on all four services.** Two come out exactly as they were. `returns` is different, as you would expect. So is `gift-cards`, which has been in use since Wednesday.
-5. **Nobody had met that fault yet.** Every gift card so far ran out at the end of a month, and 31/03 can only be read one way. A card good until 01/04 would have been refused. Both services are compared again, and the corrected ones take over.
+The old library reads that date as 2 March, and the fixed one as 3 February. Customers were still getting the old one's answers, so nobody was turned away. The rules are corrected once and run on every service again. That finds the same fault in one that has been in use since Wednesday.
 
 ```bash
 ./forced-change-demo tour caught
 ```
 
-It takes about two minutes, and asks you one question.
-
 ## 3. The one you can't patch
 
 *A risk can be accepted, but only by a person, and only until a date.*
 
-### What it shows
+In the last service, the library is hidden inside something bought from a supplier, who has no fix. You can go back to an older version, turn the service off, or leave it running and accept the risk. The system says what each would cost, and you choose.
 
-- **There is more than one way out.** When you can't fix something, you can still choose what it costs you.
-- **A risk has a name and a date.** Somebody accepts it, for a short time, and that is on record.
-- **Nobody has to remember.** When the date passes, the system asks again.
-
-### The set-up
-
-It is Friday, and four of the five services are patched. The last is `labels`, which prints labels in the warehouse. The library is hidden inside something bought from a supplier, so its code isn't yours to change. The supplier has no fix yet.
-
-### What happens
-
-1. **The system lays out three ways out.** Go back to an older version, turn `labels` off, or leave it running and accept the risk.
-2. **Each has a price.** The older version can't print labels for things that keep for more than a week. Today that is 9 of the 80, which somebody would write by hand. Turned off, it would be all 80. Leaving it running costs no work, but the hole stays open.
-3. **You choose.** Suppose that you accept the risk for a week. It's recorded with your name, for this one version only, until Friday 12 March.
-4. **A week goes by.** On Monday the 8th nothing is asked, because the risk is still accepted. On Monday the 15th that has run out, and the system says that somebody must choose again.
-5. **You go back to the older version.** Nothing in use contains the library any more.
+If you accept the risk, your name and a date go on record. When the date passes, you are asked again.
 
 ```bash
 ./forced-change-demo tour friday
 ```
 
-It takes about two minutes. The choice is yours, and what follows depends on it.
+## 4. Can you show it?
 
-**Why does each step work?** [The deep dive](docs/deep-dive.md) explains all three stories.
+*A change that can be made again can be checked.*
 
-## Can you show what was done?
-
-One part of the week is left. Every change is made again from the records, and each gives exactly the same result.
+A year later, somebody asks what the AI changed. So the same rules are run on the original code again, and every result is exactly the same as it was that week. Then somebody alters one word in the recorded rules, and the check says which services no longer match.
 
 ```bash
-./forced-change-demo tour week
+./forced-change-demo tour show
 ```
 
-This tells the whole week, starting again from Monday, and ends with that. It takes about seven minutes, and asks you two questions.
+Stories 2, 3 and 4 take about two minutes each.
+
+## What it does and doesn't save
+
+This way used more of the AI's work than changing each service separately would have. What you get for it is one change that can be read, corrected once for every service, and checked by anyone.
 
 ## Go further
 
+- [The stories in full](docs/stories.md): what each one shows, the set-up, and what happens
+- [The deep dive](docs/deep-dive.md): why each step works, and what each part is called
 - **The larger ideas:** [the article](docs/article.md)
 - **Do each step yourself:** [the guide](docs/guide.md), about 25 minutes
 - [The details](docs/details.md): every command and file

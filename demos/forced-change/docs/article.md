@@ -14,7 +14,7 @@ This demo is about being able to. What you will see:
 
 It did not save the AI any work. Writing the rules took more of it than changing four small services one at a time would have.
 
-To watch it happen, run `./forced-change-demo tour week` from the top of the repository, which takes about seven minutes (`./forced-change-demo tour`, then `tour caught` and `tour friday`, tell most of it in about two each). It needs Java 21, curl and jq. The shop, the library and the notice are made up, though the hole is really in the library's code and can be tried. The AI's work is real and was recorded beforehand, so running the demo asks no AI and costs nothing.
+To watch it happen, run `./forced-change-demo tour` from the top of the repository, and then `tour caught`, `tour friday` and `tour show`. Each takes about two minutes, and they need Java 21, curl and jq. The shop, the library and the notice are made up, though the hole is really in the library's code and can be tried. The AI's work is real and was recorded beforehand, so running the demo asks no AI and costs nothing.
 
 In the other demos, waiting is safe: when the evidence is not there, the old version carries on. Here the old version is the danger, and every day of waiting has a cost.
 
@@ -89,7 +89,7 @@ The older version has to earn its place like any other build. An accepted risk h
 
 Some time later, somebody asks what the AI changed. Asking it to make the change again would prove little, because it might answer differently. The rewrite can be run again.
 
-`./forced-change-demo audit` takes each rewrite as it was logged, applies it to the original code, and compares the build with the one written down at the time. All eight uses give the same build, byte for byte. Trying the hole again is simpler still: the old builds never answer, and every one now running refuses the long date at once. The audit also checks that everything now running is either a version of our own code, or that code changed by a rewrite that anyone can read. A patched service that somebody had edited by hand would be named.
+`./forced-change-demo audit` takes each rewrite as it was logged, applies it to the original code, and compares the build with the one written down at the time. All eight uses give the same build, byte for byte. Trying the hole again is simpler still: the old builds never answer, and every one now running refuses the long date at once. The audit also checks that everything now running is either a version of our own code, or that code changed by a rewrite that anyone can read. If somebody alters one word in a recorded rewrite, it names the services that no longer match. If somebody edits a patched service by hand, the demo refuses to start.
 
 This matters most where changes are regulated. An auditor wants to know what changed, who approved it, and on what evidence. There are two approvals to show: one for the rules, before they were used, and one for each build, before it took over. Here those answers are recorded as the work is done, and the change itself can be run again to confirm them.
 
@@ -120,7 +120,7 @@ The planner, the part of the system that works out how to get something done, pl
 
 ## What it does not show yet
 
-- **The records are not signed.** The audit holds the rewrites, the builds and the code to each other, and it would not catch somebody who rewrote all of them together.
+- **The records are not signed.** The audit holds the rewrites, the builds and the code to each other, but it takes their word for who approved what. Change a name in the record, and nothing notices.
 - **Anyone can approve.** The demo records the name it is given, and does not check who that is or whether they are allowed to. A regulated team would need both, and perhaps different people for the rewrite and for the builds.
 - **Live comparison only catches what live requests contain.** `gift-cards` met the bar with a fault inside it. The demo now asks for a case that tells the old build from the new, as advice and not as a rule.
 - **The services are tiny,** and the library was made for the story. A real upgrade would need more rules, and perhaps some that rules alone cannot express.

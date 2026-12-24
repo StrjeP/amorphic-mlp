@@ -1,8 +1,8 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells three stories in short, and `./forced-change-demo tour`, `tour caught` and `tour friday` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells the four stories in short, and [the stories in full](stories.md) has every step. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
-It covers the week up to Friday, and the choice that is left then. How the whole change can be checked afterwards is in [the article](article.md).
+The larger ideas are in [the article](article.md).
 
 ## The hole
 
@@ -130,6 +130,24 @@ When the date passes, `labels` isn't turned off. It goes on working, and the gov
 
 In this story the supplier never sends its fix, so it ends with your choice.
 
+## What the check can and can't tell
+
+Making every change again and comparing is called the **audit**. It works because the rules need no AI. The same rules on the same code give the same build, to the last byte, whoever runs them and whenever.
+
+It takes the rules as they were recorded, and each service's original code. It compares each build with the one written down that week. Then it looks at what is in use now. Everything must be your own code, or your own code changed by rules in the record.
+
+This is what it does if somebody tampers with a run:
+
+| What is altered | What happens |
+|---|---|
+| A word in the recorded rules | The audit names every service that no longer matches |
+| A patched service's code, by hand | The demo refuses to start, and says which service has changed |
+| Who approved the rules | **Nothing notices.** The new name is shown as if it were true |
+
+The last one is a real gap. The records aren't signed, so the audit can prove what was changed, but it has to take the record's word for who allowed it. Nor does the demo check that the person is who they say.
+
+The hole itself needs no records. Asking the services in use for the very long date shows that it is closed, whatever anybody wrote down.
+
 ## What it cost
 
 An AI's work is measured, and charged for, in **tokens**, which are pieces of the text it reads and writes. Writing these rules took 4,207. They are corrected on Thursday, which takes 14,955 more.
@@ -138,6 +156,6 @@ Changing the four services one at a time would have taken about 5,340. So this w
 
 ## Where next
 
-- [The article](article.md): the larger ideas, how the change can be checked afterwards, and what the demo doesn't show yet
+- [The article](article.md): the larger ideas, and what the demo doesn't show yet
 - [The guide](guide.md): do each step yourself
 - [The details](details.md): every command and file
