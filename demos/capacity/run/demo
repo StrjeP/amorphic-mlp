@@ -649,8 +649,8 @@ on a disk of 40 MB, small on purpose. The governor measures the disk each night 
   tour [--no-pause]  start here: the disk will be full by Christmas, and room is made in time (about two minutes)
   tour ask [--no-pause] [--quick yes|no]  more shops open: move what needn't be quick, ask about what nobody has
                   described, and buy last (about two minutes; it asks one question)
-  tour memory     a story of its own, in five panels: a program runs short of memory, and its replacement proves
-                  itself before it takes over (about five minutes)
+  tour memory [--no-pause]  a program is running short of memory, and a leaner one proves itself before it takes over
+                  (about two minutes)
   run             run the next night, and show its report and the disk (the first is 2026-10-01)
   until <night>   run every night up to this one, such as 2026-12-05
   disk            how full the disk is, and with what, and what the governor says

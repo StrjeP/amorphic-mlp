@@ -538,7 +538,7 @@ replaced, and the new one should prove itself first. Every output here was captu
 only the part that matters. Your memory figures may differ by up to 1 MB or so,
 since they are measured.
 
-For the short version, about five minutes long:
+For the short version, about two minutes long:
 
 ```bash
 ./capacity-demo tour memory
@@ -763,7 +763,8 @@ To approve it: ./capacity-demo approve try-bigger-program
 To say no: ./capacity-demo decline try-bigger-program
 ```
 
-It has the same seven-night trial. `./capacity-demo tour memory --leaner no` shows how it ends.
+It has the same seven-night trial. Approve that, run seven nights, and then approve `switch-to-bigger-program`. By 31 May
+it holds 178.0 MB, and has stopped growing.
 
 **Do nothing, and see if the warning was right.** Approve nothing more, and carry on:
 
