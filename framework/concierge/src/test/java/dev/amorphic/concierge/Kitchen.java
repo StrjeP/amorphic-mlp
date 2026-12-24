@@ -31,6 +31,14 @@ final class Kitchen {
 
     private final StringBuilder book = new StringBuilder("""
             changes:
+              - entry: pkg:definition/version@1.1
+                aspects:
+                  placement: { schema: pkg:schema/catalogue-placement@1.0 }
+                  access: { schema: pkg:schema/catalogue-access@1.0 }
+                  contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }
+                  visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+                  lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+                  other-ways: { schema: pkg:schema/catalogue-other-ways@1.0 }
               - entry: pkg:kitchen/bake
                 about: { kind: capability, description: Bakes. }
             """);

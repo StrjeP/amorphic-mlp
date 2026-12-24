@@ -2,7 +2,7 @@
 
 A framework for systems that change their own shape safely, and five demos built on it. `README.md` says what that means in plain words, and `docs/README.md` is the map of the documents.
 
-**Current work: consolidating, with no new features** (the user, 22 December 2026). The aim is that somebody new, who knows none of the ideas, can read what is here. `docs/whats-left.md` says what is finished, what is left and the order of the tidying. Finished plans are in `docs/history/`.
+**Current work: new features are open again** (the user, 24 December 2026), while a newcomer reviews the demos for a few days. Leave the demos and their pages as they are until then, unless asked. What is added still has to be readable by somebody who knows none of the ideas. `docs/whats-left.md` says what is finished and what is waiting. Finished plans are in `docs/history/`.
 
 ## Where things are
 

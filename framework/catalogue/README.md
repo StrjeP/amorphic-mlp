@@ -51,6 +51,7 @@ Some things may never be changed at all. What a version needs and gives back is 
 
 - **Recipes:** the steps that make something people want, called an **outcome**. The [planner](../planner/README.md) can add these.
 - **Schemas:** the shape of the data that each step is sent and gives back.
+- **How to call a version.** One that runs as a service may answer in several ways, such as over REST as well as in the framework's own form. The catalogue can list them all, with the usual one first.
 - **Who may see a version.** One can be private, on trial, or open to everyone.
 
 A system can have more than one catalogue. Some of the demos keep a second, called the **workshop**, where new versions wait until they have earned a place in the first.

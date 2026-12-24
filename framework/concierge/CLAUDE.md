@@ -8,6 +8,7 @@ Spec: `docs/specs/07-the-concierge.md`; plan: `docs/history/concierge-plan.md` (
 - What may be used is a version *at a place* (a URL, or null inside the program): it serves there now, or `History.served` says that it has. So one that runs before the table mentions it isn't offered, and neither is a module on trial while the same version serves elsewhere.
 - `runningAs` in the inventory's catalogue entries (what the program always holds) counts as serving.
 - `RuledOut.failed` names every part of the request a version doesn't meet (`@1.0`, `oven=gas`), for a later step that could put a combination together.
+- `Directions.ways` is every way to call the version there, the usual one (`access`) first; empty inside the program.
 - An inventory that isn't *ready* is no reason to refuse: that is about evidence for moving work.
 - Every answer is one line in the record (`Asked`). If it can't be written, the answer is still given, with a warning.
 - `Kitchen` in the tests says what is in the book, what runs and who serves.

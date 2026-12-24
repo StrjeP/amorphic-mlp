@@ -254,3 +254,8 @@ changes:
       quality: [healthy, right-version]
       deadline: { chase: PT5S, give-up: PT15S }
       unhappy: [tell-owners, hand-to-person]
+
+  # A version may be callable in more ways than one, such as over plain REST besides the envelope (spec 09, section 10).
+  # Its access says the usual way, and this says the others. Only the aspect's schema is here, as for a template.
+  - entry: pkg:schema/catalogue-other-ways@1.0
+    content: { file: schemas/catalogue-other-ways-1.0.json }

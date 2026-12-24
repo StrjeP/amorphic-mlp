@@ -2,7 +2,7 @@
 
 A review on 22 December 2026. This is the one list of what is left. When a plan and this page disagree, this page is right.
 
-**The five demos are finished, and nothing is half built.** No new features are planned for now. The work is to make what is here easy to read for somebody who has never seen it.
+**The five demos are finished, and nothing is half built.** From 22 to 24 December no features were added, so that what is here could be made easy to read. New features are open again, while a newcomer takes a few days to review the demos. Until they have finished, the demos stay as they are.
 
 ## Finished
 
@@ -14,7 +14,7 @@ A review on 22 December 2026. This is the one list of what is left. When a plan 
 | [Making room](../demos/capacity/docs/article.md) | A shortage of disk, then of memory, is seen coming and dealt with in time |
 | [Patched by Friday](../demos/forced-change/docs/article.md) | One change, written once by an AI, is applied to six services and can be audited afterwards |
 
-The framework beneath them (`framework/`) is finished as far as the demos need it. One part, `lens`, goes further, and no demo uses it yet. So is the [walking skeleton](history/walking-skeleton-plan.md), the plan it grew from: its status had not been brought up to date.
+The framework beneath them (`framework/`) is finished as far as the demos need it. Two things go further, and no demo uses them yet: the part called `lens`, and recording every way that a version can be called. So is the [walking skeleton](history/walking-skeleton-plan.md), the plan it grew from: its status had not been brought up to date.
 
 ## Now: make it easy to read
 
@@ -46,7 +46,7 @@ The pages haven't been cut any shorter. The hope is that a busy reader can now t
 
 These are ideas, not promises. Nothing depends on them.
 
-**The first to pick up, when features start again**
+**The first demo**
 
 - **Bringing pricing inside the app with no restart that anybody notices.** Today that move rebuilds and restarts the app. The new build could run beside the old one and take over once it has proved itself.
 
@@ -68,7 +68,7 @@ These are ideas, not promises. Nothing depends on them.
 **The Concierge.** A caller can already say what it needs, such as a Java version or an old one, and be told which running version to use: `./pricing-demo ask python 100` ([the spec](specs/07-the-concierge.md)). Two ideas come next. The first is still to be talked through.
 
 - **The nearest one.** The catalogue would say where each thing is, in the same way as it says which language it is written in. A caller could then ask for a place, and the inventory could easily find the nearest one that is running. One thing to settle: the same version may run in several places, and today a version's qualifiers are part of its name.
-- **An answer made of several parts.** Somebody asks for a price over REST, from the pricing module written in Java. If no single thing is all of that, the system could propose a combination that is, such as the module with a REST layer in front. [The spec](specs/09-answers-made-of-parts.md) is agreed, and nothing is built. Its first step would be small, and useful by itself: recording every way that a version can be called.
+- **An answer made of several parts.** Somebody asks for a price over REST, from the pricing module written in Java. If no single thing is all of that, the system could propose a combination that is, such as the module with a REST layer in front. [The spec](specs/09-answers-made-of-parts.md) is agreed, and its first step is built: the catalogue can record every way that a version can be called, and the Concierge gives them all. The next is a request that says what each part must be. No demo uses either yet: once the newcomer has finished, the first demo's catalogue can say that its Java service answers over REST too.
 
 **The agent demo** ([questions](history/agent-pipeline-demo-plan.md#questions))
 

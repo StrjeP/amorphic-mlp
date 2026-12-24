@@ -101,10 +101,17 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
      * {@code callers}); a version that doesn't say is for everyone. {@code cost} and {@code fusion}, where a catalogue
      * adds those aspects, say what one step costs and how it can share a pass with others ({@link Fusion}).
      * {@code template} names the template it uses, whichever way it runs; null for the one of where it runs.
+     * {@code otherWays} are the ways to call it besides {@code access}, which is the usual one ({@link #everyWay}).
      */
     public record Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
             Access access, Contract contract, Visibility visibility, Cost cost, Fusion fusion,
-            Address template) implements Candidate {
+            Address template, @JsonProperty(Aspects.OTHER_WAYS) List<Access> otherWays) implements Candidate {
+
+        public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
+                Access access, Contract contract, Visibility visibility, Cost cost, Fusion fusion, Address template) {
+            this(address, locations, service, withdrawn, planned, access, contract, visibility, cost, fusion, template,
+                    null);
+        }
 
         public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
                 Access access, Contract contract, Visibility visibility, Cost cost, Fusion fusion) {
@@ -119,6 +126,15 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         public Version {
             visibility = visibility == null ? Visibility.EVERYONE : visibility;
             cost = cost == null ? Cost.NONE : cost;
+            otherWays = otherWays == null ? List.of() : List.copyOf(otherWays);
+            if (access != null && otherWays.contains(access)) {
+                throw new IllegalArgumentException(address + " gives its access again as one of its other ways");
+            }
+        }
+
+        /** Every way to call it across the network, the usual one first; empty if the catalogue doesn't say. */
+        public List<Access> everyWay() {
+            return java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(access), otherWays.stream()).toList();
         }
 
         public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
@@ -168,6 +184,8 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
     public record Access(String via, Adapter adapter) {
         public static final String ENVELOPE = "envelope";
         public static final String ADAPTER = "adapter";
+        /** What a caller of a plain web API speaks. */
+        public static final String REST = "rest";
 
         public Access {
             if (!ENVELOPE.equals(via) && !ADAPTER.equals(via)) {
@@ -181,6 +199,14 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
 
         public boolean viaAdapter() {
             return ADAPTER.equals(via);
+        }
+
+        /**
+         * What a caller has to speak to call it this way: {@value #ENVELOPE}, or {@value #REST}. An adapter lets a caller
+         * with an envelope use a plain web API, so whoever speaks REST can call that API without one.
+         */
+        public String speaks() {
+            return viaAdapter() ? REST : ENVELOPE;
         }
     }
 

@@ -136,7 +136,7 @@ Most of this exists. Expectations already stay open, have two times, are kept as
 They hold:
 
 - the version chosen, and the instance that is running it;
-- where it is, and how to call it: with an envelope, or through an adapter (spec 02);
+- where it is, and how to call it: with an envelope, or through an adapter (spec 02). If it can be called in several ways, they are all given, with the usual one first (spec 05, section 49). One inside the program has none, since nobody outside can call it;
 - why it was chosen, and why each other version was not;
 - when the system was last looked at.
 

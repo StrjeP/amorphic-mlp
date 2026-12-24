@@ -49,6 +49,10 @@ public final class Entries {
                     ObjectNode v = F.objectNode().put("address", e.address().toString());
                     flatten(e, Aspects.PLACEMENT, v);
                     nest(e, Aspects.ACCESS, v);
+                    JsonNode otherWays = body(e, Aspects.OTHER_WAYS);
+                    if (otherWays != null) {
+                        v.set(Aspects.OTHER_WAYS, otherWays.path("ways").deepCopy());
+                    }
                     nest(e, Aspects.CONTRACT, v);
                     nest(e, Aspects.COST, v);
                     nest(e, Aspects.FUSION, v);

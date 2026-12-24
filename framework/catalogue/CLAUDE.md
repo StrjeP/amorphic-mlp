@@ -20,6 +20,13 @@ Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes nam
 - Only the kind-from-address rule stays in code (`Aspects.Kind`, now with `DEFINITION`). (Definitions were called models until 11 December 2026; `pkg:model/` is now free for language models, which are catalogue entries of their own: `docs/terminology.md`.)
 - The root has `pkg:definition/outcome@1.2` (adds `expectation`, `delivers`) and `@1.3` (adds `lifecycle`: an outcome version can be withdrawn, `Recipe.withdrawn`, skipped by the resolver) and `@1.4` (adds `differs`, schema `catalogue-differs@1.0`) and `@1.7` (adds `asked`: who an outcome is asked of, how often, and what it is for) and `@1.8` (adds `rests`: which outcomes it rests on, for which cycles, and how long it needs) and `@1.6` (adds `wants`, clauses its result must satisfy whichever recipe gives it; the root also has the schema `catalogue-demand@1.0`, whose aspect a catalogue adds to its own version definition, as for `cost`) and a `LOCATION` kind (`pkg:location/<name>`, definition `pkg:definition/location@1.0`: `about` with owner and environments; `@1.1` adds `lifecycle`, so a location can be retired).
 
+## Ways to call a version
+
+- `access` is the usual way, and the only one that routing reads. `other-ways` (spec 05, section 49) lists the rest, each in the same form. The root has only its schema (`catalogue-other-ways@1.0`), as for `cost`.
+- `Version.everyWay()` gives them all, the usual one first; `Access.speaks()` says what the caller must speak (`envelope`, `rest`).
+- `other-ways` without an `access` is refused when the log is folded, not when an answer is read: an answer may hold only some aspects.
+- `catalogue-other-ways-1.0.json` repeats the form of `catalogue-access-1.0.json`, since schemas here don't refer to each other. Change both together.
+
 ## Templates
 
 - A `TEMPLATE` kind (`pkg:template/<name>`, spec 07 section 5): how long things of one technology may take to start and to come back, and what to do then. The root holds two entries of its own, `container-service` (runs remote) and `app-module` (runs local). Root entries don't count as changes.

@@ -228,6 +228,11 @@ public final class CatalogueLog {
         Folding f = new Folding(ROOT, where);
         changes.forEach(c -> f.apply(c, files, true));
         List<Entry> all = List.copyOf(f.entries.values());
+        all.stream().filter(e -> e.kind() == Aspects.Kind.VERSION && e.aspects().containsKey(Aspects.OTHER_WAYS)
+                && !e.aspects().containsKey(Aspects.ACCESS)).findFirst().ifPresent(e -> {
+                    throw new IllegalArgumentException("catalogue " + where + ": " + e.address() + " has "
+                            + Aspects.OTHER_WAYS + " to call it, but no " + Aspects.ACCESS + " saying the usual one");
+                });
         return new CatalogueCopy(catalogue, changeNumber(), all, f.acceptUndeclared,
                 Entries.catalogue(all, f.acceptUndeclared, where));
     }
