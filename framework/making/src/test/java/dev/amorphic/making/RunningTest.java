@@ -209,9 +209,8 @@ class RunningTest {
     @Test
     void nothingIsStartedWhileAnotherProgramIsStartingSomething() throws Exception {
         kitchen.approved();
-        Files.createDirectories(dir.resolve("made"));
         Process other = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-cp",
-                System.getProperty("java.class.path"), Holds.class.getName(), dir.resolve("made/made.lock").toString()).start();
+                System.getProperty("java.class.path"), Holds.class.getName(), dir.resolve("made.lock").toString()).start();
         try {
             assertThat(other.inputReader().readLine()).isEqualTo("held");
             assertThat(why(start(Kitchen.LARDER_OVER_REST))).startsWith("something else is being started or stopped here");
@@ -235,6 +234,26 @@ class RunningTest {
         Running running = kitchen.running(Map.of(Kitchen.REST_LAYER, new Running.Program(Kitchen.FILES, Looks.class.getName())));
         assertThat(why(running.start(Kitchen.LARDER_OVER_REST, "Ana", "head-waiter", kitchen.stock(), 0)))
                 .isEqualTo("it didn't start: PATH is null, HOME is null");
+    }
+
+    /** In place of the front: it goes on running, and never answers. */
+    static final class SaysNothing {
+        public static void main(String[] args) throws InterruptedException {
+            Thread.sleep(60_000);
+        }
+    }
+
+    @Test
+    void oneThatNeverAnswersIsStopped() throws IOException {
+        var filled = kitchen.now().recipesOfParts().fill(Kitchen.OVER_REST, Map.of("module", Kitchen.LARDER_1));
+        var host = new dev.amorphic.addressing.Instance("pkg:instance/quiet", Kitchen.OVER_REST, null);
+        long before = ProcessHandle.current().children().count();
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Programs.start(new Running.Program(Kitchen.FILES,
+                SaysNothing.class.getName()), Kitchen.FILES, filled, host, kitchen.stock(), "{}", Programs.free(0),
+                Duration.ofSeconds(1), dir.resolve("quiet.log")))
+                .isInstanceOf(IOException.class).hasMessageStartingWith("it didn't answer as pkg:instance/quiet in time");
+        assertThat(ProcessHandle.current().children().count()).isEqualTo(before);
     }
 
     @Test
@@ -346,10 +365,10 @@ class RunningTest {
     void nothingIsStartedIfTheInventoryCantBeTold() throws IOException {
         kitchen.approved();
         Running running = new Running(kitchen.making(), kitchen.catalogue, timeout -> new Inventory.Unavailable("away"),
-                Map.of(Kitchen.REST_LAYER, Kitchen.PROGRAM), v -> Kitchen.FILES, dir.resolve("made"), Kitchen.CLOCK);
+                Map.of(Kitchen.REST_LAYER, Kitchen.PROGRAM), v -> Kitchen.FILES, dir, Kitchen.CLOCK);
         assertThat(why(running.start(Kitchen.LARDER_OVER_REST, "Ana", "head-waiter", kitchen.stock(), 0)))
                 .isEqualTo("the inventory can't be told about it, so nobody would be sent there: this inventory can't be told anything");
-        assertThat(dir.resolve("made/logs")).doesNotExist();
+        assertThat(dir.resolve("logs")).doesNotExist();
     }
 
     @Test

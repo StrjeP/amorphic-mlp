@@ -151,7 +151,7 @@ final class Kitchen {
 
     /** Reads its records afresh each time, as a program that was restarted would. */
     Making making() {
-        FrontTests.Layer rest = (module, form, path) -> RestFront.start(layer.apply(module), form, path,
+        FrontTests.Layer rest = setup -> RestFront.start(layer.apply(setup.handler()), setup.form(), setup.path(),
                 new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
         FrontTests front = new FrontTests(Map.of(REST_LAYER, rest, REST_LAYER_2, rest),
                 version -> Kitchen.class.getClassLoader(),
@@ -179,7 +179,7 @@ final class Kitchen {
 
     Running running(Map<Address, Running.Program> fronts) {
         return new Running(making(), catalogue, inventory, fronts, version -> version.name().equals("larder") ? FILES : List.of(),
-                dir.resolve("made"), CLOCK);
+                dir, CLOCK);
     }
 
     /** The stock list that the head waiter's larder works from, which isn't the sample that it is tested with. */

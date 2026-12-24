@@ -5,22 +5,11 @@ import dev.amorphic.addressing.Instance;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.CatalogueSource;
 import dev.amorphic.catalogue.FilledRecipe;
-import dev.amorphic.envelope.InstanceRef;
-import dev.amorphic.front.RestForm;
 import dev.amorphic.front.Serve;
-import dev.amorphic.inventory.HttpHealthProbe;
-import dev.amorphic.inventory.HttpMetaProbe;
 import dev.amorphic.inventory.Inventory;
-import dev.amorphic.inventory.MetaCheck;
 import dev.amorphic.inventory.Notice;
 import dev.amorphic.records.JsonLines;
-import java.io.File;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.io.UncheckedIOException;
-import java.math.RoundingMode;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
@@ -29,16 +18,13 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 /**
  * What was made from recipes and runs on this computer (docs/history/parts-plan.md, step 4). It starts only what was approved, and
@@ -47,9 +33,6 @@ import java.util.stream.Collectors;
  */
 public final class Running {
 
-    /** Used if the recipe names no template, so nobody has said how long it may take. */
-    private static final Duration LONGEST = Duration.ofMinutes(3);
-    private static final Duration ASK = Duration.ofSeconds(2);
     private static final Refused BUSY = new Refused("something else is being started or stopped here: try again in a moment");
 
     /**
@@ -165,8 +148,8 @@ public final class Running {
                     + recipe + " can't be started here");
         }
         int at;
-        try (ServerSocket free = new ServerSocket(port, 1, InetAddress.getLoopbackAddress())) {
-            at = free.getLocalPort();
+        try {
+            at = Programs.free(port);
         } catch (IOException | IllegalArgumentException e) {
             return new Refused("it can't be put at port " + port + ": " + e.getMessage());
         }
@@ -174,36 +157,26 @@ public final class Running {
         before.forEach(m -> end(m, by, "it had stopped by itself"));
 
         Instance host = new Instance("pkg:instance/" + Instance.partName(recipe) + "-" + (count(recipe) + 1), recipe, null);
-        Instance part = Instance.part(host, Instance.partName(module.address()), module.address());
-        Serve.What what = new Serve.What(InstanceRef.of(host), InstanceRef.of(part), module.starts(), settings, module.answers(),
-                making.schema(module.answers()), RestForm.path(module.address()), at);
-        String where = "http://localhost:" + at;
-        if (inventory.tell(new Notice(Notice.Planned.STARTING, recipe, where, by, null), ASK) instanceof Inventory.NotNoted n) {
+        String where = Programs.where(at);
+        if (inventory.tell(new Notice(Notice.Planned.STARTING, recipe, where, by, null), Programs.ASK) instanceof Inventory.NotNoted n) {
             return new Refused("the inventory can't be told about it, so nobody would be sent there: " + n.reason());
         }
         Path log = dir.resolve("logs").resolve(host.address().name() + ".log");
-        Process process = null;
-        Optional<String> wrong;
+        Process process;
         try {
-            process = launch(fronts.get(front), files, filled, what, log);
-            wrong = waitFor(process, host, where, Making.longest(filled, now).orElse(LONGEST), log);
+            process = Programs.start(fronts.get(front), files, filled, host, settings, making.schema(module.answers()), at,
+                    Making.longest(filled, now).orElse(Programs.LONGEST), log);
         } catch (IOException e) {
-            wrong = Optional.of(String.valueOf(e.getMessage()));
-        }
-        if (wrong.isPresent()) {
-            if (process != null) {
-                finish(process.toHandle());
-            }
-            inventory.tell(new Notice(Notice.Planned.STOPPING, recipe, where, by, "it didn't start"), ASK);
-            return new Refused("it didn't start: " + wrong.get());
+            inventory.tell(new Notice(Notice.Planned.STOPPING, recipe, where, by, "it didn't start"), Programs.ASK);
+            return new Refused("it didn't start: " + e.getMessage());
         }
         Made made = new Made(Made.SCHEMA, clock.instant(), Made.STARTED, host.address().toString(), recipe.toString(), owner, by,
                 where, process.pid(), process.toHandle().info().startInstant().orElse(null), null);
         try {
             JsonLines.append(record(), made);
         } catch (RuntimeException e) {
-            finish(process.toHandle());
-            inventory.tell(new Notice(Notice.Planned.STOPPING, recipe, where, by, "it couldn't be recorded"), ASK);
+            Programs.finish(process.toHandle());
+            inventory.tell(new Notice(Notice.Planned.STOPPING, recipe, where, by, "it couldn't be recorded"), Programs.ASK);
             return new Refused("it was stopped again, because it couldn't be recorded: " + e.getMessage());
         }
         Made instead = null;
@@ -266,9 +239,13 @@ public final class Running {
     /** What would take the place of each thing that is out of date: tested, and proposed to the people it concerns. */
     public Map<OutOfDate, Making.Again> again(Duration timeout) {
         Map<OutOfDate, Making.Again> all = new LinkedHashMap<>();
-        outOfDate(timeout).stream().filter(o -> o.newer().replaceable())
-                .forEach(o -> all.put(o, making.again(Address.parse(o.made().recipe()), o.made().owner(), o.newer())));
+        outOfDate(timeout).stream().filter(o -> o.newer().replaceable()).forEach(o -> all.put(o, again(o)));
         return all;
+    }
+
+    /** The same, for one of them. */
+    public Making.Again again(OutOfDate old) {
+        return making.again(Address.parse(old.made().recipe()), old.made().owner(), old.newer());
     }
 
     private static Optional<Refused> notAPerson(String by, String doing) {
@@ -295,63 +272,10 @@ public final class Running {
         return lines().stream().filter(m -> Made.STARTED.equals(m.happened()) && Address.parse(m.recipe()).equals(recipe)).count();
     }
 
-    private static Process launch(Program front, List<Path> module, FilledRecipe filled, Serve.What what, Path log)
-            throws IOException {
-        Files.createDirectories(log.getParent());
-        List<Path> files = new ArrayList<>(front.files());
-        module.stream().filter(f -> !files.contains(f)).forEach(files::add);
-        ProcessBuilder command = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                // Java needs room for itself too, so what the module and the front can fill is half of what was agreed.
-                "-Xmx" + Math.max(8, filled.room().memory() / 2 / (1 << 20)) + "m",
-                "-XX:ActiveProcessorCount=" + filled.room().processors().setScale(0, RoundingMode.CEILING),
-                "-cp", files.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator)), front.main())
-                .redirectErrorStream(true).redirectOutput(log.toFile());
-        // Whoever starts it may have passwords in their own settings, and it was only approved for what it was given.
-        command.environment().clear();
-        Process process = command.start();
-        try (OutputStream in = process.getOutputStream()) {
-            in.write(what.json());
-        } catch (IOException e) {
-            // It has gone already. What it printed says why.
-        }
-        return process;
-    }
-
-    /** Waits until it answers as itself, or says what went wrong. */
-    private static Optional<String> waitFor(Process process, Instance host, String where, Duration longest, Path log) {
-        HttpMetaProbe meta = new HttpMetaProbe();
-        long until = System.nanoTime() + longest.toNanos();
-        try {
-            while (System.nanoTime() < until) {
-                MetaCheck who = meta.ask(where, ASK);
-                if (who.answered() && Instance.same(who.identity(), host.identity())
-                        && host.realises().toString().equals(who.realises()) && new HttpHealthProbe().check(where, ASK).healthy()) {
-                    return Optional.empty();
-                }
-                if (process.waitFor(50, TimeUnit.MILLISECONDS)) {
-                    return Optional.of(last(log));
-                }
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return Optional.of("it was interrupted");
-        }
-        return Optional.of("it didn't answer as " + host.address() + " in time. What it printed is in " + log);
-    }
-
-    private static String last(Path log) {
-        try {
-            return Files.readAllLines(log).stream().filter(l -> !l.isBlank()).reduce((a, b) -> b)
-                    .orElse("it stopped, and said nothing");
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
     /** The inventory is told first, so that nobody is sent to it while it stops, and its silence isn't taken for a fault. */
     private Made end(Made made, String by, String why) {
-        inventory.tell(new Notice(Notice.Planned.STOPPING, Address.parse(made.recipe()), made.where(), by, why), ASK);
-        process(made).ifPresent(Running::finish);
+        inventory.tell(new Notice(Notice.Planned.STOPPING, Address.parse(made.recipe()), made.where(), by, why), Programs.ASK);
+        process(made).ifPresent(Programs::finish);
         Made stopped = made.stopped(clock.instant(), by, why);
         JsonLines.append(record(), stopped);
         return stopped;
@@ -361,18 +285,5 @@ public final class Running {
     private static Optional<ProcessHandle> process(Made made) {
         return ProcessHandle.of(made.pid()).filter(ProcessHandle::isAlive)
                 .filter(p -> made.began() != null && p.info().startInstant().filter(made.began()::equals).isPresent());
-    }
-
-    private static void finish(ProcessHandle process) {
-        process.destroy();
-        try {
-            process.onExit().get(10, TimeUnit.SECONDS);
-        } catch (java.util.concurrent.TimeoutException e) {
-            process.destroyForcibly();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (java.util.concurrent.ExecutionException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

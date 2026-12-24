@@ -24,7 +24,7 @@ import java.util.stream.Stream;
  * Tries a recipe that puts something in front of a module. The module is started twice: once by itself, and once behind the
  * front. Both are asked the questions that the module's owner chose, with the samples kept beside them.
  *
- * <p>It runs the module's code here, in this program. So it is only for modules that the catalogue has, and that somebody
+ * <p>It runs the module's code here, in this program, even if the front is another program. So it is only for modules that the catalogue has, and that somebody
  * answers for.
  */
 public final class FrontTests implements Tests {
@@ -32,8 +32,26 @@ public final class FrontTests implements Tests {
     /** How one version of a front is started. */
     @FunctionalInterface
     public interface Layer {
-        /** Starts it for this computer only, with {@code module} behind it, to be asked at {@code path}. */
-        Front start(Handler module, RestForm form, String path);
+        /** Starts it for this computer only, with the module behind it. */
+        Front start(Setup setup) throws IOException;
+    }
+
+    /**
+     * What to put behind a front, to try it.
+     *
+     * @param starts  the class that starts the module
+     * @param samples the settings that the module's owner keeps for a test
+     * @param schema  the text of the schema of the module's request
+     * @param form    how that request is asked
+     * @param path    where it is asked
+     * @param dir     a folder that is deleted after the test
+     */
+    public record Setup(FilledRecipe recipe, FilledRecipe.Module module, Class<? extends Starter> starts, Map<String, String> samples,
+            String schema, RestForm form, String path, Path dir) {
+        /** The module, started in this program. */
+        public Handler handler() {
+            return Starters.start(starts, samples);
+        }
     }
 
     private final Map<Address, Layer> layers;
@@ -80,10 +98,12 @@ public final class FrontTests implements Tests {
         Questions questions = Questions.beside(starts);
         Map<String, String> samples = questions.settings(dir);
         recipe.check(Map.of(part, samples));
-        RestForm form = RestForm.of(module.answers(), schemas.apply(module.answers()));
+        String schema = schemas.apply(module.answers());
+        RestForm form = RestForm.of(module.answers(), schema);
+        Setup setup = new Setup(recipe, module, starts, samples, schema, form, RestForm.path(module.address()), dir);
         FrontCheck.Result result;
-        try (Front running = layer.start(Starters.start(starts, samples), form, RestForm.path(module.address()))) {
-            result = FrontCheck.run(Starters.start(starts, samples), form, running.url(), questions);
+        try (Front running = layer.start(setup)) {
+            result = FrontCheck.run(setup.handler(), form, running.url(), questions);
         }
         return new Tested(result.passed(), result.inWords(), result.untold());
     }

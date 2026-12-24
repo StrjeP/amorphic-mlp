@@ -138,6 +138,8 @@ Once it is approved, the recipe is in the catalogue, with an address of its own.
 | A newer version of the front itself, which no recipe uses yet | It is listed, for the owner of the recipe. Nothing is tested |
 | A part or a recipe that was withdrawn | No new caller is sent there. If something can take its place, that is proposed |
 
+A command does this, `making propose`. It tries the new one as a program of its own, from the very files that would be started later, and stops it after the test. It can be run as often as anybody likes, or on a timer, because one that is waiting for an answer isn't tested or proposed twice.
+
 **The same two people approve the replacement,** because they agreed to something else before. Then the requestor starts it. The old one is stopped only after the new one has answered as itself, and goes on if the new one doesn't start or doesn't pass.
 
 ## 7. Who owns what

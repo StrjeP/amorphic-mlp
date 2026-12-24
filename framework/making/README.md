@@ -80,7 +80,7 @@ It is a program of its own, with the larder inside it. The command starts only w
 
 ## Made again
 
-Later, a fault is corrected in the REST layer, and its owner publishes a new version of the recipe. What was made from the old one is found, tested with the new one, and proposed to the same two people. Once both have agreed, Ana starts it:
+Later, a fault is corrected in the REST layer, and its owner publishes a new version of the recipe. The command `making propose` finds what was made from the old one, tries the larder with the new one, and proposes it to the same two people. Once both have agreed, Ana starts it:
 
 ```text
 out of date: pkg:instance/larder-over-rest-1.0-1
@@ -99,6 +99,7 @@ The old one is stopped only when the new one answers, so there is always one to 
 ## Good to know
 
 - **It can only be reached from the same computer.** A real tablet would need it to be opened to the network, and nothing checks who is asking yet.
+- **Agreeing has no command yet.** A program has to pass on who agreed, as the tests here do.
 - **People are taken at their word.** Nothing here checks that Kim is Kim.
 - **The amounts aren't enforced.** Java is told to keep its data within half of the memory, and nothing stops the program from going over the whole.
 
@@ -108,6 +109,7 @@ The old one is stopped only when the new one answers, so there is always one to 
 |---|---|
 | `Making` | Asking, agreeing, turning it down, and finding what is newer |
 | `Running` | Starting, stopping, and replacing |
+| `Programs` | How each one is run, whether to use it or only to try it |
 | `Main` | The command. `./gradlew :making:installDist` builds it, and `framework/making/build/install/making/bin/making help` says what it can do |
 | `Reply` | What a caller can be told |
 | `Tests`, `FrontTests` | What says whether it passed, kept apart from what proposes it |

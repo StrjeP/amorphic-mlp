@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import dev.amorphic.addressing.Address;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.InventoryHttp;
 import dev.amorphic.inventory.Json;
@@ -51,11 +52,12 @@ class MainTest {
                 catalogue: catalogue.yaml
                 address: pkg:catalogue/kitchen
                 inventory: http://localhost:%d
-                records: made
+                records: .
                 runs:
                   pkg:kitchen/rest-layer@1.0?lang=java: { files: %s, main: dev.amorphic.front.Serve }
+                  pkg:kitchen/rest-layer@1.1?lang=java: { files: %s, main: dev.amorphic.front.Serve }
                   pkg:kitchen/larder@1.0?lang=java: { files: %s }
-                """.formatted(inventory.getAddress().getPort(), files, files));
+                """.formatted(inventory.getAddress().getPort(), files, files, files));
         Files.writeString(dir.resolve("larder.yaml"), "stock: " + kitchen.stock().get("stock"));
     }
 
@@ -70,14 +72,6 @@ class MainTest {
             x.sendResponseHeaders(status, body.length);
             x.getResponseBody().write(body);
         }
-    }
-
-    /** What was agreed is looked for beside what was started. */
-    private void approved() throws IOException {
-        kitchen.approved();
-        Files.createDirectories(dir.resolve("made"));
-        Files.copy(dir.resolve("decisions.jsonl"), dir.resolve("made/decisions.jsonl"));
-        Files.copy(dir.resolve("wanted.jsonl"), dir.resolve("made/wanted.jsonl"));
     }
 
     private String run(int expected, String... args) {
@@ -101,7 +95,7 @@ class MainTest {
     void itIsStartedListedAndStopped() throws IOException {
         assertThat(run(0, with("list"))).isEqualTo("nothing was started here, or it was all stopped");
         assertThat(run(1, start())).startsWith("refused: " + RECIPE + " hasn't been approved here");
-        approved();
+        kitchen.approved();
 
         assertThat(run(0, start())).startsWith("started: pkg:instance/larder-over-rest-1.0-1\n    made from " + RECIPE
                 + ", for head-waiter\n    at http://localhost:");
@@ -117,9 +111,121 @@ class MainTest {
         assertThat(run(0, with("list"))).startsWith("nothing was started here");
     }
 
+    private static final String PROPOSED = """
+                it was made from pkg:recipe/over-rest@1.0, and there is a pkg:recipe/over-rest@1.1
+            proposed, as larder-over-rest-1.1
+                it would take the place of pkg:recipe/larder-over-rest@1.0: it was made from pkg:recipe/over-rest@1.0, and there is \
+            a pkg:recipe/over-rest@1.1
+                the same questions, asked both ways: 3 of 3 the same""";
+
+    /** The one that is out of date is running. */
+    private void started() {
+        kitchen.approved();
+        run(0, start());
+    }
+
+    /** Every program that this one started and that still runs. */
+    private static long programs() {
+        return ProcessHandle.current().children().filter(ProcessHandle::isAlive).count();
+    }
+
+    private long lines(String file) throws IOException {
+        try (var lines = Files.lines(dir.resolve(file))) {
+            return lines.count();
+        }
+    }
+
+    @Test
+    void whatCouldTakeItsPlaceIsTestedAndProposed() throws IOException {
+        assertThat(run(0, with("propose"))).isEqualTo("nothing that was started here is out of date");
+        started();
+        assertThat(run(0, with("propose"))).isEqualTo("nothing that was started here is out of date");
+        kitchen.write(Kitchen.CORRECTED);
+        long before = programs();
+
+        assertThat(run(0, with("propose"))).startsWith("pkg:instance/larder-over-rest-1.0-1\n").contains(PROPOSED)
+                .contains("waiting for head-waiter", "waiting for larder-team");
+        assertThat(programs()).as("what was only tried has been stopped").isEqualTo(before);
+        assertThat(run(1, with("start", "pkg:recipe/larder-over-rest@1.1", "--by", "Ana", "--as", "head-waiter")))
+                .contains("hasn't been approved here");
+
+        // It can be run as often as anybody likes: one that is waiting isn't tried again, or asked for twice.
+        long wanted = lines("wanted.jsonl");
+        assertThat(run(0, with("propose"))).contains(PROPOSED);
+        assertThat(lines("wanted.jsonl")).isEqualTo(wanted);
+
+        kitchen.agreed("larder-over-rest-1.1");
+        assertThat(run(0, with("propose"))).endsWith("\npkg:recipe/larder-over-rest@1.1 is approved for it, and has to be started");
+        assertThat(run(0, with("start", "pkg:recipe/larder-over-rest@1.1", "--by", "Ana", "--as", "head-waiter", "--settings",
+                dir.resolve("larder.yaml").toString()))).contains("stopped: pkg:instance/larder-over-rest-1.0-1");
+        assertThat(run(0, with("propose"))).isEqualTo("nothing that was started here is out of date");
+    }
+
+    /** It says who it is, and forgets what is on the shelf. */
+    static final class Forgets {
+        public static void main(String[] args) throws Exception {
+            var what = Json.MAPPER.readTree(System.in);
+            HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), what.get("port").asInt()), 0);
+            server.createContext("/health", x -> answer(x, 200, "{\"status\":\"UP\"}".getBytes(StandardCharsets.UTF_8)));
+            server.createContext("/meta", x -> answer(x, 200, what.get("who").toString().getBytes(StandardCharsets.UTF_8)));
+            server.createContext(what.get("path").asText(), x -> answer(x, 200, "{\"has\":[]}".getBytes(StandardCharsets.UTF_8)));
+            server.start();
+        }
+    }
+
+    private void newFrontIs(Class<?> main) throws IOException {
+        Path file = dir.resolve("making.yaml");
+        String said = Files.readString(file);
+        int at = said.indexOf("rest-layer@1.1");
+        Files.writeString(file, said.substring(0, at) + said.substring(at).replaceFirst("dev.amorphic.front.Serve",
+                java.util.regex.Matcher.quoteReplacement(main.getName())));
+    }
+
+    /** The files that are named for a version are what is tried, and not whatever this command has in it. */
+    @Test
+    void aFrontThatAnswersDifferentlyIsntProposed() throws IOException {
+        started();
+        kitchen.write(Kitchen.CORRECTED);
+        long before = programs();
+        long wanted = lines("wanted.jsonl");
+
+        newFrontIs(Forgets.class);
+        assertThat(run(1, with("propose"))).contains("pkg:recipe/over-rest@1.1 with pkg:kitchen/larder@1.0?lang=java was tried,"
+                + " and isn't proposed: 0 of 3 the same");
+        assertThat(programs()).isEqualTo(before);
+        assertThat(lines("wanted.jsonl")).isEqualTo(wanted);
+        assertThat(kitchen.asks(dev.amorphic.concierge.Accept.RUNNING)).isInstanceOf(Reply.Use.class);
+    }
+
+    @Test
+    void aFrontThatDoesntStartIsntProposed() throws IOException {
+        started();
+        kitchen.write(Kitchen.CORRECTED);
+        long before = programs();
+        newFrontIs(RunningTest.Looks.class);
+        assertThat(run(1, with("propose"))).contains("isn't proposed: it couldn't be tested: PATH is null, HOME is null");
+        assertThat(programs()).isEqualTo(before);
+    }
+
+    @Test
+    void oneWhoseFilesArentHereIsntProposed() throws IOException {
+        started();
+        kitchen.write(Kitchen.larder("1.1"));
+        kitchen.serves(Address.parse("pkg:kitchen/larder@1.1?lang=java"));
+        assertThat(run(1, with("propose"))).endsWith("isn't proposed: it couldn't be tested: nobody has said where the files of"
+                + " pkg:kitchen/larder@1.1?lang=java are");
+    }
+
+    @Test
+    void whatCantBeUsedYetIsOnlyMentioned() throws IOException {
+        started();
+        kitchen.write(Kitchen.CORRECTED_LAYER);
+        assertThat(run(0, with("propose"))).endsWith("and no recipe uses it yet: that is for platform-team");
+    }
+
     @Test
     void withNoInventoryNothingIsStarted() throws IOException {
-        approved();
+        kitchen.approved();
         inventory.stop(0);
         assertThat(run(1, start())).startsWith("refused: the inventory can't be told about it");
     }
@@ -127,7 +233,8 @@ class MainTest {
     @Test
     void whatIsAskedForWronglyIsExplained() throws IOException {
         assertThat(run(0)).isEqualTo(Main.HELP.stripTrailing());
-        assertThat(run(2, "propose")).startsWith("there is no command called 'propose'");
+        assertThat(run(2, "approve")).startsWith("there is no command called 'approve'");
+        assertThat(run(2, with("propose", "--by", "Ana"))).startsWith("propose doesn't take '--by'");
         assertThat(run(2, "start")).startsWith("say what to start");
         assertThat(run(2, with("start", RECIPE, "--as", "head-waiter"))).startsWith("it needs --by");
         assertThat(run(2, with("start", RECIPE, "--by", "Ana"))).startsWith("it needs --as");
