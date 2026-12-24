@@ -2,7 +2,7 @@
 
 The [catalogue](../catalogue/README.md) says what is known. That doesn't tell you what is there this morning: a step may be switched off, or a different version may have been put in its place. The inventory goes and looks.
 
-Each time it is asked, it looks again, so its answer can't be out of date. It goes to wherever calls are sent, and to wherever a version is said to be. At each place it asks whether anything is there, whether it is well, and which version it is. It also keeps a record of what it saw, so a version that has gone is still known.
+Each time it is asked, it looks again, so its answer can't be out of date. It goes to wherever calls are sent, and to wherever a version is said to be. At each address it asks whether anything is there, whether it is well, and which version it is. It also keeps a record of what it saw, so a version that has gone is still known.
 
 ## Looking at a kitchen
 

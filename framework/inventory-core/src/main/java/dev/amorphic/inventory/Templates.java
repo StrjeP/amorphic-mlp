@@ -7,7 +7,7 @@ import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 /**
- * The terms a version is held to at a place, from the catalogue's templates (spec 07, section 5): the template its entry
+ * The terms a version is held to where it is reached, from the catalogue's templates (spec 07, section 5): the template its entry
  * names, or else the one for where it runs. The catalogue is asked each time, so a changed template is used by the next
  * deployment.
  */

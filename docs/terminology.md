@@ -210,7 +210,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 15. What a thing is, how it is made, and what it takes
 
-**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). Recipes of steps are built, and one can use another. Recipes of parts, places, platforms and commitments aren't yet. **Version** and **instance** mean what they did (section 5).
+**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). Recipes of steps are built, and one can use another. Places can be written in the catalogue. Recipes of parts, platforms and commitments aren't built yet. **Version** and **instance** mean what they did (section 5).
 
 | Word | Meaning |
 |---|---|
@@ -219,10 +219,12 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 | **Recipe of parts** | Makes something that stays until it is taken down, such as a service |
 | **Ingredient** | One thing a recipe needs. It may be the result of another recipe, or be **left open** for whoever uses the recipe to choose |
 | **Place** | Somewhere that things run or are kept, of any size: a region, an availability zone, a cluster, a namespace, a disk. It is known by its location, and not by a name. Specified in the catalogue, and realised in the inventory |
-| **Location** (of a place) | Every step down to it, the largest first, each with its kind: region `paris`, cluster `main`, namespace `pricing` |
+| **Location** (of a place) | Every step down to it, each with its kind: region `paris`, cluster `main`, namespace `pricing`. It is written as an address, `pkg:place.kubernetes.namespace/pricing?cluster=main&region=paris` |
+| **Kind of place** | What a place is, such as a region or a namespace. Its definition in the catalogue says what one is inside, and whether sharing one means being close |
 | **Platform** | What runs a place, and shares out the room in it, such as Kubernetes |
 | **Commitment** | What a platform is holding for one instance, whether it is used or not |
 
+- **A web address isn't a place.** It says how to reach something, and not where it is. The code used "place" for both until 24 December 2026.
 - **A template isn't a recipe.** It says how long to wait for something to start or come back, and what to do if it doesn't (section 12).
 - **A `location` entry in the catalogue is older, and means something else:** where a kind of data is found. Write "data location" in full for that one.
 

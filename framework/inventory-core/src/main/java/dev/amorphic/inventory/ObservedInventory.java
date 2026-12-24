@@ -28,7 +28,7 @@ import java.util.function.Supplier;
 
 /**
  * Builds the inventory from what it sees: the live address table, the evidence counters, the catalogue, and who answers
- * at each place a version can be reached (/health, then /meta). It looks wherever the table points, and wherever an
+ * at each web address a version can be reached (/health, then /meta). It looks wherever the table points, and wherever an
  * instance of a version is declared (or its catalogue entry says it can be reached, if none is), so a version that has left the table is still found while it runs.
  *
  * <p>Only what answers, is well and says which version it is counts as available. What was seen is kept in a record
@@ -62,7 +62,7 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     private ScheduledExecutorService watch;
 
     /**
-     * @param meta            asks each place who it is ({@code /meta}, spec 03). What can't say is as good as not there,
+     * @param meta            asks at each web address who is there ({@code /meta}, spec 03). What can't say is as good as not there,
      *                        and an instance of something other than the routed version is a problem
      * @param catalogue       the catalogue as the reader has it, with the state of its copy (spec 05): a stale copy makes
      *                        the inventory not ready, and an edit the catalogue refused is reported as a problem
@@ -137,8 +137,8 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
             known = catalogue.current().catalogue();
             Instant now = clock.instant();
             switch (notice.planned()) {
-                case STARTING -> bindings.started(place(notice.where()), notice.version(), notice.by(), now);
-                case STOPPING -> bindings.stopping(place(notice.where()), notice.version(), notice.why(), notice.by(), now);
+                case STARTING -> bindings.started(webAddress(notice.where()), notice.version(), notice.by(), now);
+                case STOPPING -> bindings.stopping(webAddress(notice.where()), notice.version(), notice.why(), notice.by(), now);
             }
             return new Noted();
         } catch (Exception e) {
@@ -242,28 +242,28 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     }
 
     /**
-     * What answered at one place.
+     * What answered at one web address.
      *
      * @param version which version it is, or null if nothing answered that is well and can say
      */
     private record Answer(HealthCheck health, MetaCheck who, Address version) {}
 
-    /** One look: what answered at each place, where every version stands after it, and what couldn't be recorded. */
-    private record Seen(Map<String, Answer> places, List<InventorySnapshot.Standing> standings, List<String> problems) {
+    /** One look: what answered at each web address, where every version stands after it, and what couldn't be recorded. */
+    private record Seen(Map<String, Answer> webAddresses, List<InventorySnapshot.Standing> standings, List<String> problems) {
 
         Answer at(String url) {
-            return places.get(place(url));
+            return webAddresses.get(webAddress(url));
         }
     }
 
-    /** Asks at every place a version may be, all at once, and records what is news. */
+    /** Asks at every web address a version may have, all at once, and records what is news. */
     private Seen see(RoutingView table, CatalogueView view, Instances instances, Instant deadline) {
         known = view.catalogue();
         Instant asked = clock.instant();
-        Set<String> places = places(table, known, instances, asked);
+        Set<String> webAddresses = webAddresses(table, known, instances, asked);
         Duration budget = min(MAX_PROBE, Duration.between(asked, deadline));
-        Map<String, CompletableFuture<HealthCheck>> healthAsked = askAll(places, budget, health::check);
-        Map<String, CompletableFuture<MetaCheck>> metaAsked = askAll(places, budget, meta::ask);
+        Map<String, CompletableFuture<HealthCheck>> healthAsked = askAll(webAddresses, budget, health::check);
+        Map<String, CompletableFuture<MetaCheck>> metaAsked = askAll(webAddresses, budget, meta::ask);
         Set<String> late = new HashSet<>();
         Map<String, HealthCheck> checks = collect(healthAsked, deadline, late, url -> new HealthCheck(
                 HealthCheck.Status.DOWN, url + "/health", null, "no answer before the inventory's deadline"));
@@ -272,17 +272,17 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
 
         Map<String, Answer> found = new LinkedHashMap<>();
         List<String> problems = new ArrayList<>();
-        for (String place : places) {
-            HealthCheck h = checks.get(place);
-            MetaCheck who = answers.get(place);
+        for (String webAddress : webAddresses) {
+            HealthCheck h = checks.get(webAddress);
+            MetaCheck who = answers.get(webAddress);
             Address version = h.healthy() ? version(who) : null;
-            found.put(place, new Answer(h, who, version));
+            found.put(webAddress, new Answer(h, who, version));
             try {
                 if (version != null) {
-                    bindings.answered(place, version, who.identity(), LOOK, asked);
-                } else if (budget.compareTo(MAX_PROBE) >= 0 && !late.contains(place)) {
-                    // A caller in a hurry shows nothing about the place: only one given its time has gone silent.
-                    bindings.silent(place, h.healthy() ? who.detail() : h.detail(), LOOK, asked);
+                    bindings.answered(webAddress, version, who.identity(), LOOK, asked);
+                } else if (budget.compareTo(MAX_PROBE) >= 0 && !late.contains(webAddress)) {
+                    // A caller in a hurry shows nothing about who is there: only one given its time has gone silent.
+                    bindings.silent(webAddress, h.healthy() ? who.detail() : h.detail(), LOOK, asked);
                 }
             } catch (IllegalArgumentException | IllegalStateException | UncheckedIOException e) {
                 String problem = "what was seen can't be recorded: " + message(e);
@@ -302,29 +302,29 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
      * Where a version may be: wherever the table points, wherever one can be reached ({@link Instances#addresses}), and
      * wherever one was still being followed when last seen.
      */
-    private Set<String> places(RoutingView table, Catalogue cat, Instances instances, Instant now) {
+    private Set<String> webAddresses(RoutingView table, Catalogue cat, Instances instances, Instant now) {
         Set<String> out = new LinkedHashSet<>();
         for (RoutingView.Role r : table.roles()) {
             if (!"local".equals(r.bindingType()) && r.url() != null) {
-                out.add(place(r.url()));
+                out.add(webAddress(r.url()));
             }
         }
         cat.capabilities().keySet().forEach(c -> cat.versions(c).stream().filter(v -> !v.isPlanned())
-                .forEach(v -> instances.addresses(v).forEach(url -> out.add(place(url)))));
+                .forEach(v -> instances.addresses(v).forEach(url -> out.add(webAddress(url)))));
         bindings.all(now).stream()
                 .filter(b -> b.state() != Binding.State.ENDED && b.state() != Binding.State.FAILED)
                 .forEach(b -> out.add(b.where()));
         return out;
     }
 
-    private static String place(String url) {
+    private static String webAddress(String url) {
         return Http.base(url);
     }
 
-    private <T> Map<String, CompletableFuture<T>> askAll(Set<String> places, Duration budget,
+    private <T> Map<String, CompletableFuture<T>> askAll(Set<String> webAddresses, Duration budget,
             BiFunction<String, Duration, T> ask) {
         Map<String, CompletableFuture<T>> pending = new LinkedHashMap<>();
-        places.forEach(p -> pending.put(p, CompletableFuture.supplyAsync(() -> ask.apply(p, budget), probes)));
+        webAddresses.forEach(p -> pending.put(p, CompletableFuture.supplyAsync(() -> ask.apply(p, budget), probes)));
         return pending;
     }
 

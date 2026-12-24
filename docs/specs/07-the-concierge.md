@@ -60,7 +60,7 @@ If the version now serving is among those left, it is the best. Otherwise the be
 
 **The best is not the newest.** The newest version may still be earning its place. If the Concierge handed it out, callers would reach it before anybody had approved it, and the governor would be bypassed.
 
-**A version is judged at the place where it runs.** The same version may serve as a service, and be on trial inside the app. The directions lead to the place where it serves, or has served before.
+**A version is judged where it runs.** The same version may serve as a service, and be on trial inside the app. The directions lead to where it serves, or has served before.
 
 **An old version is a good answer to the right question.** It stays available for as long as it runs. Only a caller whose constraints lead there is sent to it.
 

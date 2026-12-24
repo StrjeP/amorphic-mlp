@@ -259,3 +259,30 @@ changes:
   # Its access says the usual way, and this says the others. Only the aspect's schema is here, as for a template.
   - entry: pkg:schema/catalogue-other-ways@1.0
     content: { file: schemas/catalogue-other-ways-1.0.json }
+
+  # Somewhere that things run or are kept (spec 10, section 8). Each kind of place has a definition of its own, such as
+  # pkg:definition/place.region@1.0, which says how its address is read. The aspects its entries may have are the same
+  # for every kind, and are in the definition of a place. These three kinds belong to no platform; a catalogue adds more.
+  - entry: pkg:schema/catalogue-place@1.0
+    content: { file: schemas/catalogue-place-1.0.json }
+  - entry: pkg:schema/catalogue-place-about@1.0
+    content: { file: schemas/catalogue-place-about-1.0.json }
+  - entry: pkg:schema/catalogue-inside@1.0
+    content: { file: schemas/catalogue-inside-1.0.json }
+  - entry: pkg:definition/definition@1.1
+    aspects:
+      aspects: { schema: pkg:schema/catalogue-aspects@1.0, fixed: true }
+      place: { schema: pkg:schema/catalogue-place@1.0, fixed: true }
+  - entry: pkg:definition/place@1.0
+    aspects:
+      about: { schema: pkg:schema/catalogue-place-about@1.0 }
+      inside: { schema: pkg:schema/catalogue-inside@1.0 }
+  - entry: pkg:definition/place.region@1.0
+    place: { description: "A part of the world, such as Paris.", close: true }
+  - entry: pkg:definition/place.zone@1.0
+    place:
+      description: One group of data centres in a region, which can fail without the others.
+      inside: { region: place.region }
+      close: true
+  - entry: pkg:definition/place.computer@1.0
+    place: { description: "One computer, known by the name its owner gave it.", close: true }

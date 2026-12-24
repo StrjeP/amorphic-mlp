@@ -9,6 +9,7 @@ import java.util.Map;
 /**
  * Which aspects one kind of entry may have, each with its schema and whether it is fixed once given (spec 05, section
  * 23). A definition is itself an entry, {@code pkg:definition/<kind>@<version>}, whose {@code aspects} aspect says this.
+ * The definition of a kind of place is read by {@link PlaceKind}, since every place may have the same aspects.
  */
 public record Definition(Address address, Aspects.Kind kind, Map<String, Part> aspects) {
 
@@ -29,6 +30,10 @@ public record Definition(Address address, Aspects.Kind kind, Map<String, Part> a
         Aspect a = entry.aspects().get(Aspects.ASPECTS);
         if (a == null) {
             throw new IllegalArgumentException("definition " + entry.address() + " doesn't say its aspects");
+        }
+        if (entry.aspects().containsKey(Aspects.PLACE)) {
+            throw new IllegalArgumentException(entry.address() + " is for a kind of entry, so it has no '" + Aspects.PLACE
+                    + "'; a kind of place is called place.<something>");
         }
         Map<String, Part> parts = new LinkedHashMap<>();
         for (Map.Entry<String, JsonNode> p : a.body().properties()) {

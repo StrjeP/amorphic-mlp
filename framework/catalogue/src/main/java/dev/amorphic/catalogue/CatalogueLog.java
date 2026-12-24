@@ -234,6 +234,10 @@ public final class CatalogueLog {
                     throw new IllegalArgumentException("catalogue " + where + ": " + e.address() + " has "
                             + Aspects.OTHER_WAYS + " to call it, but no " + Aspects.ACCESS + " saying the usual one");
                 });
+        Places places = Places.of(all);
+        places.specified().stream().map(Entry::address).filter(p -> places.reach(p).contains(p)).findFirst().ifPresent(p -> {
+            throw new IllegalArgumentException("catalogue " + where + ": a place can't be inside itself, but " + p + " is");
+        });
         Catalogue read = Entries.catalogue(all, f.acceptUndeclared, where);
         List<Address> loop = Recipe.loop(read.outcomes());
         if (!loop.isEmpty()) {
@@ -247,13 +251,20 @@ public final class CatalogueLog {
     private static final class Folding {
         final Map<Address, Entry> entries;
         final Map<Aspects.Kind, Definition> definitions = new java.util.EnumMap<>(Aspects.Kind.class);
+        final Map<String, PlaceKind> placeKinds = new LinkedHashMap<>();
         final String where;
         Boolean acceptUndeclared;
 
         Folding(Map<Address, Entry> start, String where) {
             this.entries = new LinkedHashMap<>(start);
             this.where = where;
-            start.values().stream().filter(e -> e.kind() == Aspects.Kind.DEFINITION).map(Definition::of).forEach(this::use);
+            start.values().stream().filter(e -> e.kind() == Aspects.Kind.DEFINITION).forEach(e -> {
+                if (PlaceKind.isFor(e.address())) {
+                    Places.use(PlaceKind.of(e), placeKinds);
+                } else {
+                    use(Definition.of(e));
+                }
+            });
         }
 
         private void use(Definition m) {
@@ -307,7 +318,22 @@ public final class CatalogueLog {
                 set.put(name, new Aspect(part != null ? part.schema() : schemaOfRoot(kind, name), body));
             }
             Entry next = was == null ? new Entry(c.entry(), set) : was.with(set);
-            if (kind == Aspects.Kind.DEFINITION) {
+            if (kind == Aspects.Kind.PLACE && checked) {
+                checkPlace(next, at);
+            }
+            if (kind == Aspects.Kind.DEFINITION && PlaceKind.isFor(c.entry())) {
+                PlaceKind place;
+                try {
+                    place = PlaceKind.of(next);
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException(at + ": " + e.getMessage(), e);
+                }
+                if (checked) {
+                    checkPlaceKind(place, at);
+                }
+                entries.put(c.entry(), next);
+                Places.use(place, placeKinds);
+            } else if (kind == Aspects.Kind.DEFINITION) {
                 Definition m;
                 try {
                     m = Definition.of(next);
@@ -322,6 +348,45 @@ public final class CatalogueLog {
             } else {
                 entries.put(c.entry(), next);
             }
+        }
+
+        /** A place's address says what its kind needs and no more, and so does each place it says it is inside. */
+        private void checkPlace(Entry place, String at) {
+            Places known = new Places(placeKinds, Map.of());
+            try {
+                known.check(place.address());
+                Places.said(place).forEach(known::check);
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException(at + ": " + e.getMessage(), e);
+            }
+        }
+
+        /**
+         * What a kind of place is inside has to be described first, and an address has to name all of it: a cluster is
+         * known by its region, so whatever is known by its cluster is known by that region too. Within a major, what
+         * identifies one never changes, or addresses already written would stop meaning what they did.
+         */
+        private void checkPlaceKind(PlaceKind place, String at) {
+            PlaceKind now = placeKinds.get(place.kind());
+            if (now != null && (now.definition().version().orElseThrow().part(0)
+                    != place.definition().version().orElseThrow().part(0) || !now.inside().equals(place.inside()))) {
+                throw new IllegalArgumentException(at + ": a " + place.kind() + " is already known by "
+                        + (now.inside().isEmpty() ? "its name alone" : now.inside()) + " (" + now.definition()
+                        + "), and changing that would change what addresses mean");
+            }
+            place.inside().forEach((qualifier, kind) -> {
+                PlaceKind outer = placeKinds.get(kind);
+                if (outer == null) {
+                    throw new IllegalArgumentException(at + ": a " + place.kind() + " is inside a " + kind
+                            + ", which has no definition yet");
+                }
+                outer.inside().forEach((needs, of) -> {
+                    if (!of.equals(place.inside().get(needs))) {
+                        throw new IllegalArgumentException(at + ": a " + kind + " is known by its " + needs + " (" + of
+                                + "), so a " + place.kind() + ", which is inside one, has to be as well");
+                    }
+                });
+            });
         }
 
         /** A new definition keeps every aspect of the earlier versions in its major, and names schemas the catalogue has. */

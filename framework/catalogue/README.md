@@ -52,6 +52,7 @@ Some things may never be changed at all. What a version needs and gives back is 
 - **Recipes:** the steps that make something people want, called an **outcome**. The [planner](../planner/README.md) can add these. A recipe may ask for what another one makes, but never for itself, however far down.
 - **Schemas:** the shape of the data that each step is sent and gives back.
 - **How to call a version.** One that runs as a service may answer in several ways, such as over REST as well as in the framework's own form. The catalogue can list them all, with the usual one first.
+- **Places:** where things may run, such as Paris, or one kitchen in it. Each kind of place says how its address is read, so two kitchens called `main` are never mixed up. Ask for everything in Paris, and it finds things of every kind.
 - **Who may see a version.** One can be private, on trial, or open to everyone.
 
 A system can have more than one catalogue. Some of the demos keep a second, called the **workshop**, where new versions wait until they have earned a place in the first.
@@ -62,6 +63,7 @@ A system can have more than one catalogue. Some of the demos keep a second, call
 |---|---|
 | `FileCatalogue` | Reads the file, answers questions, and refuses what breaks the rules |
 | `Lookup`, `Answer` | A question, and what comes back |
+| `Places`, `PlaceKind` | What is inside what, and how each kind of place is addressed |
 | `CatalogueCache`, `RemoteCatalogue` | Asking a catalogue that runs as a [service of its own](../catalogue-service) |
 | [`ReadmeTest`](src/test/java/dev/amorphic/catalogue/ReadmeTest.java) | The example above, checked each time the tests run |
 

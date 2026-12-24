@@ -6,10 +6,10 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Where one version stands at one place it is reached (spec 07, section 5), as read from the record ({@link Bindings}).
+ * Where one version stands at one web address, or in one host, (spec 07, section 5), as read from the record ({@link Bindings}).
  * It says what is there. What should be there is the address table's to say.
  *
- * @param where    the place: a URL, or the host a part runs inside
+ * @param where    where it is reached: a web address, or the host a part runs inside
  * @param since    since when it has stood so
  * @param instance who last answered as this version there, or null if nobody has
  * @param why      in words
