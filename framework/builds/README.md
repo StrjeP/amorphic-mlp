@@ -45,5 +45,5 @@ This part keeps the rules and the record. Applying a rewrite to the code is the 
 | `Acceptance` | Somebody knowingly leaving a build as it is, until a date |
 | [`ReadmeTest`](src/test/java/dev/amorphic/builds/ReadmeTest.java) | The examples above, checked each time the tests run |
 
-- **See it working:** `./forced-change-demo tour`
+- **See it working:** `./forced-change-demo tour week`
 - **Back to:** [all the parts](../README.md)

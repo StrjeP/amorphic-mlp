@@ -1,24 +1,20 @@
 #!/usr/bin/env bash
-# tour.sh: the forced change demo in nine panels, narrated in plain words from the reader's side. The reader is in charge
+# tour-week.sh: the whole of the forced change demo in nine panels, narrated in plain words from the reader's side. The reader is in charge
 # of a shop's six small services when a notice arrives: a library has a hole, and everything containing it must be
 # patched by Friday. An AI writes the change once, as a rewrite. From then on the rewrite is an asset: it can be read, run
 # again with the same result, corrected once for every service, and audited afterwards. The detail goes to .run/tour.log.
 set -euo pipefail
 
-ENV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUN_DIR="${RUN_DIR:-$ENV_DIR/.run}"
-APP_URL="${APP_URL:-http://localhost:${APP_PORT:-8500}}"
-DEMO="$ENV_DIR/demo"
-DEMO_NAME="${DEMO_NAME:-./demo}"
-LOG="$RUN_DIR/tour.log"
+. "$(dirname "${BASH_SOURCE[0]}")/tour-lib.sh"
+
 PAUSE=true
 LABELS=""
 
 usage() {
   cat <<TEXT
-Usage: $DEMO_NAME tour [--no-pause] [--labels older|off|accept]
+Usage: $DEMO_NAME tour week [--no-pause] [--labels older|off|accept]
 
-Tells the story in nine panels, in about seven minutes, starting from a fresh run (it stops a running demo and removes
+Tells the whole week in nine panels, in about seven minutes, starting from a fresh run (it stops a running demo and removes
 what it wrote first). You are in charge: you approve the rewrite and each patched service by pressing Enter, and you are asked two
 questions: which of two answers is right, and what to do about a service that can't be patched.
 --no-pause runs straight through, approving everything and saying that the original answer is right.
@@ -39,44 +35,9 @@ done
 [[ -t 0 && -t 1 ]] || PAUSE=false
 command -v jq >/dev/null || { echo "tour: needs jq on the PATH" >&2; exit 1; }
 
-bold()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
-dim()   { printf '\033[2m%s\033[0m\n' "$*"; }
-green() { printf '\033[32m%s\033[0m\n' "$*"; }
-red()   { printf '\033[31m%s\033[0m\n' "$*"; }
-para()  { printf '%s\n' "$*" | fold -s -w 100 | sed 's/ *$//'; }
-note()  { printf '%s\n' "$*" | fold -s -w 96 | sed -e 's/ *$//' -e '1s/^/  /' -e '2,$s/^/    /'; }
-
-pause() {
-  if [[ "$PAUSE" == true ]]; then
-    printf '\n'
-    read -r -p "${1:-Press Enter to go on} (Ctrl-C to stop) " _
-  fi
-}
-
-# Runs a demo command with its output in the log. On failure, shows the end of the log and stops.
-run() {
-  printf '\n$ %s %s\n' "$DEMO_NAME" "$*" >> "$LOG"
-  if ! "$DEMO" "$@" >> "$LOG" 2>&1; then
-    red "  $DEMO_NAME $* failed. The end of $LOG:"
-    tail -15 "$LOG" | sed 's/^/    /'
-    exit 1
-  fi
-}
-
-# Runs a demo command, and shows what it printed below its heading.
-show() {
-  local out
-  printf '\n$ %s %s\n' "$DEMO_NAME" "$*" >> "$LOG"
-  out="$("$DEMO" "$@" 2>&1)" || { red "  $DEMO_NAME $* failed:"; printf '%s\n' "$out" | tail -15; exit 1; }
-  printf '%s\n' "$out" >> "$LOG"
-  printf '%s\n' "$out" | sed -n '/^.\[1m/,$p' | sed -e 1d -e 's/^/  /' -e 's/ *$//'
-}
-
-get() { curl -fsS "$APP_URL$1"; }
-trial() { get /trials | jq -r --arg s "$1" ".[] | select(.service == \$s) | $2"; }
-
 SUMMARY=()
 row() { SUMMARY+=("$(printf '  %-3s %-44s %s' "$1" "$2" "$3")"); }
+
 
 # A day's requests, answered by whatever serves, with a line on how the customers and staff fared.
 day() {
@@ -102,13 +63,7 @@ approve_rewrite() {
 }
 
 # --- The start -----------------------------------------------------------------------------
-"$DEMO" down >/dev/null 2>&1 || true
-if curl -fsS -m 2 "$APP_URL/actuator/health" >/dev/null 2>&1; then
-  red "Something else is answering at $APP_URL, so the tour can't start fresh. Stop it, or set APP_PORT to another port." >&2
-  exit 1
-fi
-mkdir -p "$RUN_DIR"
-: > "$LOG"
+start_fresh
 clear 2>/dev/null || true
 
 bold "Patched by Friday: a narrated tour"

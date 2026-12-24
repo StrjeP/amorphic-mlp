@@ -438,8 +438,10 @@ usage() {
   cat <<EOF
 Patched by Friday: a library in a shop's six small services has a hole, and must be patched by a date. An AI writes the change once, as a rewrite that anyone can read and run again, and every patched build still has to earn its place.
 
-  $DEMO_NAME tour [--no-pause] [--labels older|off|accept]   the whole story in nine panels, in plain words, from a fresh
-                        run (Enter approves, and you are asked two questions)
+  $DEMO_NAME tour [--no-pause]   start here: an AI writes one change, you approve it, and it patches two services (about
+                        two minutes; Enter approves)
+  $DEMO_NAME tour week [--no-pause] [--labels older|off|accept]   the whole week in nine panels, from a fresh run (about
+                        seven minutes; Enter approves, and you are asked two questions)
 
   $DEMO_NAME run [day]  send each service a day's requests (2027-03-01 to 2027-03-05, then 2027-03-08 and 2027-03-15)
   $DEMO_NAME today      where each service stands, the days left, and what waiting costs
@@ -488,7 +490,11 @@ case "${1:-help}" in
   choose) shift; cmd_choose "$@" ;;
   audit) cmd_audit ;;
   took) cmd_took ;;
-  tour) exec "$ENV_DIR/scripts/tour.sh" "${@:2}" ;;
+  tour)
+    case "${2:-}" in
+      week) exec "$ENV_DIR/scripts/tour-week.sh" "${@:3}" ;;
+      *) exec "$ENV_DIR/scripts/tour-written.sh" "${@:2}" ;;
+    esac ;;
   notice) cmd_notice ;;
   plan) cmd_plan ;;
   builds) cmd_builds ;;

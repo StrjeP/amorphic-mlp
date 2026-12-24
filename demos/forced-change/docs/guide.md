@@ -19,7 +19,7 @@ You will see the system:
 5. ask you what to do about the one service that can't be patched;
 6. make every change again, and show that the result is the same to the last byte.
 
-Allow about 25 minutes, or seven for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
+Allow about 25 minutes, or seven for the [narrated tour of the week](#the-short-version-a-narrated-tour). Every output below is real,
 captured on 20 December 2026. The requests are made up the same way every time, so your figures will match. The AI's work
 was recorded beforehand: **no AI is called**, and nothing is spent. For the why behind it, read
 [the article](article.md).
@@ -53,10 +53,11 @@ The first command builds the app and starts it, which takes a minute or two the 
 ## The short version: a narrated tour
 
 ```bash
-./forced-change-demo tour
+./forced-change-demo tour week
 ```
 
-The tour tells the same story with less to read. You approve the rewrite and each patched service by pressing Enter, and you
+The tour tells the same story with less to read. (`./forced-change-demo tour` tells only the first part, up to Wednesday,
+in about two minutes.) You approve the rewrite and each patched service by pressing Enter, and you
 are asked two questions. It always starts afresh, and the detail goes to `demos/forced-change/run/.run/tour.log`.
 
 Before following the rest of this guide, stop it and clear what it recorded. The next command starts afresh:
