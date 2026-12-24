@@ -1,6 +1,7 @@
 package dev.amorphic.concierge;
 
 import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.Instance;
 import dev.amorphic.catalogue.Catalogue.Access;
 import java.util.Objects;
 
@@ -14,8 +15,12 @@ import java.util.Objects;
  * @param caller who is asking, or null for one who doesn't say; it may then have only what everyone may
  * @param speaks how the caller will ask, across the network: {@link Access#REST} or {@link Access#ENVELOPE}; null for one
  *               that doesn't say, which is told how to call whatever is best
+ * @param near   where the caller is: a place, or the instance that is asking, if the inventory knows where that is. It is a
+ *               preference: of the instances of the best version, the nearest is chosen. Null for one that doesn't mind
+ * @param only   a place that the answer has to be in, of any kind and size. It is a rule: somewhere else won't do, and nor
+ *               will one that nobody knows the place of. Null for one that doesn't mind
  */
-public record Request(Address wanted, String caller, String speaks) {
+public record Request(Address wanted, String caller, String speaks, Address near, Address only) {
 
     public Request {
         Objects.requireNonNull(wanted, "a request says what is wanted");
@@ -23,6 +28,21 @@ public record Request(Address wanted, String caller, String speaks) {
             throw new IllegalArgumentException("a caller asks with " + Access.REST + " or " + Access.ENVELOPE + ", not '"
                     + speaks + "'");
         }
+        if (near != null && !isPlace(near) && !Instance.KIND.equals(near.kind())) {
+            throw new IllegalArgumentException("a caller is near a place, or is an instance, and " + near + " is neither");
+        }
+        if (only != null && !isPlace(only)) {
+            throw new IllegalArgumentException(only + " isn't a place, so nothing can be in it");
+        }
+    }
+
+    private static boolean isPlace(Address address) {
+        return address.kind().startsWith("place.");
+    }
+
+    /** From a caller that doesn't mind where it is. */
+    public Request(Address wanted, String caller, String speaks) {
+        this(wanted, caller, speaks, null, null);
     }
 
     /** From a caller that doesn't say how it will ask. */
@@ -30,9 +50,9 @@ public record Request(Address wanted, String caller, String speaks) {
         this(wanted, caller, null);
     }
 
-    /** What is wanted, in words: the address, and how it will be asked if the caller said. */
+    /** Every rule in it, in words: the address, how it will be asked and where it has to be, if the caller said. */
     String inWords() {
-        return speaks == null ? wanted.toString() : wanted + ", asked " + asked(speaks);
+        return wanted + (speaks == null ? "" : ", asked " + asked(speaks)) + (only == null ? "" : ", in " + only);
     }
 
     /** {@code speaks} in words, to put after "asked". */

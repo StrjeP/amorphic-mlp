@@ -196,4 +196,4 @@ From the draft's open questions, the same day, all as suggested:
 - **A copy that nobody will take over is kept until a date** by its owner, who owns it and pays the bills until then.
 - **If anything is built, it starts with recording every way that a version can be called.** After that, one combination: `positions`, which lists what an account holds and runs only inside the pricing app, with a REST layer in front.
 
-**Left for later:** sharing the cost or giving credit for reuse, finding the nearest one, combinations of more than two or three parts, and signed directions.
+**Left for later:** sharing the cost or giving credit for reuse, combinations of more than two or three parts, and signed directions.

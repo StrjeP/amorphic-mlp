@@ -210,7 +210,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 15. What a thing is, how it is made, and what it takes
 
-**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). Recipes of steps are built, and one can use another. Places can be written in the catalogue, and the inventory can join them to what a platform says. Docker has a reader, and other platforms don't yet. Recipes of parts aren't built. **Version** and **instance** mean what they did (section 5).
+**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). Recipes of steps are built, and one can use another. Places can be written in the catalogue, and the inventory can join them to what a platform says. The Concierge can choose the nearest instance. Docker has a reader, and other platforms don't yet. Recipes of parts aren't built. **Version** and **instance** mean what they did (section 5).
 
 | Word | Meaning |
 |---|---|
@@ -221,6 +221,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 | **Place** | Somewhere that things run or are kept, of any size: a region, an availability zone, a cluster, a namespace, a disk. It is known by its location, and not by a name. Specified in the catalogue, and realised in the inventory |
 | **Location** (of a place) | Every step down to it, each with its kind: region `paris`, cluster `main`, namespace `pricing`. It is written as an address, `pkg:place.kubernetes.namespace/pricing?cluster=main&region=paris` |
 | **Kind of place** | What a place is, such as a region or a namespace. Its definition in the catalogue says what one is inside, and whether sharing one means being close |
+| **Near** | In the same place, of a kind that means being close. The smaller the place that two things share, the nearer they are. It is a preference: use **only** for a rule, such as "only in France" |
 | **Platform** | What runs a place, and shares out the room in it, such as Kubernetes |
 | **Commitment** | What a platform is holding for one instance, whether it is used or not |
 | **Needed, held, allowed, used** | Four amounts, of memory and so on. What the recipe says something needs; what the platform sets aside for it; the most it may take; and what it takes now |

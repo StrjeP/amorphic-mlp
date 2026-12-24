@@ -43,6 +43,15 @@ The request also says who is asking, because two callers may be allowed differen
 
 **It may say how the caller will ask,** too: over REST, or with an envelope (spec 02). This is kept out of the address, because it says nothing about what does the work ([spec 09](09-answers-made-of-parts.md), section 3).
 
+**It may say where the caller is, and where the answer has to be.** Both are places (spec 10, section 8), and they aren't the same kind of thing:
+
+| It says | It means | Example |
+|---|---|---|
+| **Near** | A preference. The nearest is chosen, and one further away will do | I am in London, or I am `pkg:instance/waiter` |
+| **Only** | A constraint. Anywhere else won't do | Only in France |
+
+These are kept out of the address for the same reason: where something runs is never part of what it is.
+
 **There is no word for "legacy".** Which version is the old one changes with every release, so a caller that depends on an old version names it, or a range that contains it.
 
 ## 4. Choosing
@@ -54,13 +63,23 @@ The Concierge leaves out every version that:
 3. has no **confirmed** binding (section 5);
 4. is on trial, or runs but has never been put into use;
 5. is withdrawn, unless the caller asked for exactly that version. It then comes with a warning;
-6. can't be asked in the way the caller said, if it said. One inside the program can't be asked across the network at all.
+6. isn't in the place that the caller said it had to be in, or runs where nobody knows;
+7. can't be asked in the way the caller said, if it said. One inside the program can't be asked across the network at all.
 
 If the version now serving is among those left, it is the best. Otherwise the best is the highest version left.
 
 **The best is not the newest.** The newest version may still be earning its place. If the Concierge handed it out, callers would reach it before anybody had approved it, and the governor would be bypassed.
 
 **A version is judged where it runs.** The same version may serve as a service, and be on trial inside the app. The directions lead to where it serves, or has served before.
+
+**The same version may run in several places.** Which version is best is settled first, and then which instance of it:
+
+- **The nearest,** if the caller said where it is. Two are near if they share a place of a kind that means being close, such as a zone or a city. The smaller that place, the nearer they are. A newer or older version is never chosen because it is near.
+- **If two are equally near, or the caller didn't say,** the one that the address table names, as before.
+- **One that nobody knows the place of** can still be offered to a caller who would like something near. It comes after those known to be near.
+- **A place that nobody has heard of is said to be one.** It is most likely a mistake. Asked for with *only*, the answer is no; with *near*, there is a warning.
+
+**Another instance of the serving version needs no approval of its own.** The address table names one web address for each version. If that is the kitchen in London, the one in Paris has never been named, and by the rule above it would never be offered. But the version was approved, and somebody declared that it should run in Paris too. So a declared instance counts as serving if its version serves elsewhere across the network, and as having served if its version has. One that is on trial where it runs doesn't, and nor does one that nobody declared. *(Added 24 December 2026.)*
 
 **An old version is a good answer to the right question.** It stays available for as long as it runs. Only a caller whose constraints lead there is sent to it.
 
@@ -180,6 +199,7 @@ Each answer is recorded: who asked, for what, and where they were sent. Before a
 | How long to wait, and what to do then | Built: the catalogue's templates, and `try-again` with its limit, which the pricing demo's script carries out during a deployment. **Missing:** anything that does so for a running service that is lost |
 | Old versions that still run | Built: the inventory looks wherever an instance of a version is declared, or where its catalogue entry says it can be reached |
 | Choosing by more than the highest version | Built: the Concierge chooses the one serving now, and otherwise the highest |
+| Which instance is nearest, and one that has to be in a certain place | Built. The inventory says where each instance is, if a platform tells it. No demo asks for it yet |
 | An app that honours the constraints | Built for a caller that asks (`./pricing-demo ask`). `/quote` and the steps of a recipe still go where the address table says |
 
 The changes to the inventory also affect the planner, which no longer plans with a version that isn't there, and can plan with an old one that is.
@@ -194,7 +214,7 @@ All three are built. The plans say how: [the inventory's](../history/inventory-b
 
 The tour stays as it is.
 
-**Left for later:** other preferences (nearest, cheapest, quickest), several choices to pick from, passing a request on to another Concierge, signed directions, and using it for the steps of a recipe. Also where something is, so that the nearest can be found (this belongs to the instance, and not to the version: [spec 10](10-recipes-instances-and-resources.md)); and proposing several parts when no single version meets the request ([what is left](../whats-left.md#waiting) says more). For the inventory: being told by events, with an occasional look to catch what they missed; and a strategy from the governor for each loss, such as a move to a new namespace.
+**Left for later:** other preferences (cheapest, quickest), several choices to pick from, passing a request on to another Concierge, signed directions, and using it for the steps of a recipe. Also proposing several parts when no single version meets the request ([what is left](../whats-left.md#waiting) says more). For the inventory: being told by events, with an occasional look to catch what they missed; and a strategy from the governor for each loss, such as a move to a new namespace.
 
 ## 11. Decisions
 

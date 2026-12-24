@@ -30,4 +30,5 @@ What is still to do is in [what is finished, and what is left](../whats-left.md)
 | [Pictures of the system's shape](topology-picture-plan.md) | Finished |
 | [How the inventory follows deployments](inventory-bindings-plan.md) | Finished |
 | [The Concierge](concierge-plan.md) | Finished |
+| [Places: where each thing runs, and which is nearest](places-plan.md) | Finished |
 | [Addresses for running instances](instance-addresses-plan.md) | Finished, but for one entry that waits for lenses |

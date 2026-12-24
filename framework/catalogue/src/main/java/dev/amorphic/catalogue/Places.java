@@ -126,6 +126,60 @@ public final class Places {
         return out;
     }
 
+    /**
+     * Which places something is surely in, given all those it is said to be in and those that they are inside. A cluster may
+     * be inside two zones. What runs in that cluster is in one of them, and this doesn't say in which, so it has neither;
+     * but it does have the region, if both zones are in it. A place that can't be read is left out.
+     */
+    public Set<Address> sure(Collection<Address> in) {
+        List<Address> named = in.stream().filter(this::readable).toList();
+        Set<Address> outer = new LinkedHashSet<>();
+        named.forEach(p -> outer.addAll(around(p)));
+        Set<Address> sure = new LinkedHashSet<>();
+        named.stream().filter(p -> !outer.contains(p)).forEach(p -> sure.addAll(surely(p, Set.of())));
+        return sure;
+    }
+
+    /** {@code place}, and what anything in it is surely in. {@code within} are those already followed to get here. */
+    private Set<Address> surely(Address place, Set<Address> within) {
+        Set<Address> sure = new LinkedHashSet<>();
+        if (within.contains(place)) {
+            return sure;
+        }
+        Set<Address> followed = new LinkedHashSet<>(within);
+        followed.add(place);
+        sure.add(place);
+        Map<String, List<Address>> byKind = new LinkedHashMap<>();
+        directlyAround(place).forEach(p -> byKind.computeIfAbsent(p.kind(), k -> new ArrayList<>()).add(p));
+        for (List<Address> ofOneKind : byKind.values()) {
+            // Paris and Europe may both be regions. That isn't a choice between them, since one is inside the other.
+            List<Address> either = ofOneKind.stream().distinct()
+                    .filter(p -> ofOneKind.stream().noneMatch(q -> around(q).contains(p))).toList();
+            Set<Address> common = null;
+            for (Address one : either) {
+                Set<Address> through = surely(one, followed);
+                if (common == null) {
+                    common = through;
+                } else {
+                    common.retainAll(through);
+                }
+            }
+            if (common != null) {
+                sure.addAll(common);
+            }
+        }
+        return sure;
+    }
+
+    private boolean readable(Address place) {
+        try {
+            check(place);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     /** The places an entry says that it is inside. */
     static List<Address> said(Entry entry) {
         Aspect inside = entry == null ? null : entry.aspects().get(Aspects.INSIDE);

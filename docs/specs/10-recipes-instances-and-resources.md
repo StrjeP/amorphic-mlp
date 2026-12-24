@@ -1,6 +1,6 @@
 # Spec 10: What a thing is, how it is made, and what it takes
 
-**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are in section 11. **The first two steps in section 10 are built,** and the first part of the third: places can be written in the catalogue, and Docker can be asked what is in them. The rest isn't, and this doesn't decide whether to build it.
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are in section 11. **The first three steps in section 10 are built.** The fourth isn't, and this doesn't decide whether to build it.
 
 **Follows on from** [spec 09](09-answers-made-of-parts.md) (answers made of parts), and gives some of its words a clearer meaning. Builds on [spec 01](01-consistent-addressing.md) (versions and instances), [spec 03](03-topology.md) (what a run used), [spec 04](04-composition.md) (recipes) and [spec 05](05-catalogue.md) (the catalogue). The example is a restaurant with a kitchen in London and another in Paris.
 
@@ -135,7 +135,7 @@ An ingredient that is shared is already paid for. Only what it needs to do the e
 | **Allowed** | The most it may take. There may be no limit | With the room there is: what happens on a bad day, when everything takes all it may |
 | **Used** | What it really takes | |
 
-**Held and allowed aren't the same.** A restaurant may tell every cook that they can use up to ten eggs, and still have only a dozen. Docker works like that. It sets nothing aside for what it runs, and will allow a program more memory than the computer has. So for Docker, what is held is *nothing*, which is a fact. It isn't the same as not knowing. *(Added 24 December 2026, with [the plan for places](../places-plan.md).)*
+**Held and allowed aren't the same.** A restaurant may tell every cook that they can use up to ten eggs, and still have only a dozen. Docker works like that. It sets nothing aside for what it runs, and will allow a program more memory than the computer has. So for Docker, what is held is *nothing*, which is a fact. It isn't the same as not knowing. *(Added 24 December 2026, with [the plan for places](../history/places-plan.md).)*
 
 **Something held that belongs to no instance we know** is worth finding too. It may be left over from something that was taken down.
 
@@ -256,15 +256,15 @@ The inventory joins the reports to the declared instances and to the places in t
 - **A catalogue may allow what nobody declared,** with the same setting as for instances. Then the second and third aren't reported as problems, though they are still listed.
 - **An old report says nothing about now.** After ten minutes, unless it is set otherwise, the inventory says where things *were*, and that it doesn't know where they are.
 - **What has gone is still known,** with where it was and when it was first missed. Only what changed is recorded, and what is being *used* changes all the time, so that isn't kept.
-- **It is reported, and nothing acts on it yet.** It doesn't affect whether the inventory is ready.
+- **It is reported, and doesn't affect whether the inventory is ready.** The Concierge uses it to choose the nearest instance (section 9).
 
 **The catalogue already has entries called `location`,** and they mean something else: where a kind of data is found, such as the sales report's. They do have names. We call one a **data location**, in full, so that the two aren't mixed up. The capacity demo's disk, which has a size and a price, is really a place that was written down as a data location.
 
 ## 9. What this makes possible
 
-**The nearest one.** Every instance is in some places, and a caller is an instance too. The Concierge would choose the version first, as now, and then the instance that shares the smallest place with the caller: the same zone if there is one, and otherwise the same region. Only some kinds of place count. Two programs in one namespace may be on different sides of a city, so each kind's definition says whether sharing it means being close. That is read by comparing two locations, and nobody has to measure a distance.
+**The nearest one.** *(Built: [spec 07](07-the-concierge.md), section 4.)* Every instance is in some places, and a caller is an instance too. The Concierge chooses the version first, and then the instance that shares the smallest place with the caller: the same zone if there is one, and otherwise the same region. Only some kinds of place count. Two programs in one namespace may be on different sides of a city, so each kind's definition says whether sharing it means being close. That is read by comparing two locations, and nobody has to measure a distance.
 
-**Only in France.** A request could name a place of any kind as a **constraint**. Being near is only a **preference**.
+**Only in France.** *(Built, with it.)* A request can name a place of any kind as a **constraint**. Being near is only a **preference**.
 
 **Not all in one place.** Two instances in one zone can fail together, and now that can be seen.
 
@@ -286,7 +286,7 @@ The inventory joins the reports to the declared instances and to the places in t
 | An ingredient left open | **Missing** |
 | Parts inside parts | **One level only.** A module in a program is allowed. A module in a program in a container isn't |
 | What a recipe needs, in memory and so on | **Missing.** A step can have a cost, which the planner uses to compare plans |
-| Places | **Partly.** They can be specified in the catalogue, and what is inside what is worked out (section 8). The inventory says which instance is in which place, for a platform that has a reader. Only Docker has one |
+| Places | **Partly.** They can be specified in the catalogue, and what is inside what is worked out (section 8). The inventory says which instance is in which place, for a platform that has a reader, and the Concierge can choose the nearest. Only Docker has a reader |
 | Platforms and commitments | **Partly.** There is one form for what a platform says, with what each instance is allowed, holds and uses (section 8). Only Docker has a reader, and it holds nothing for anybody. The capacity demo knows the size and price of a disk, and the memory limit of one program |
 | Which image a running program was made from | **Partly.** A platform's report says so, and everything made from one image can be found |
 | Measuring what is used, and when it runs out | Built, in `measure` |
@@ -295,7 +295,7 @@ The inventory joins the reports to the declared instances and to the places in t
 
 1. **Put the web address with the instance,** so that one version can have several. The nearest one needs this, and so does everything after it. **Built** (section 3).
 2. **Let a recipe use another,** for recipes of steps, with the four rules in section 5. **Built,** except for what section 5 says is missing.
-3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and each Docker network on it is another. A network isn't a namespace: it says who can talk to whom, and not who something belongs to. [The plan](../places-plan.md) has four steps, and the first three are built.
+3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and each Docker network on it is another. A network isn't a namespace: it says who can talk to whom, and not who something belongs to. [The plan](../history/places-plan.md) had four steps, and the last was the nearest one. **Built** (sections 8 and 9).
 4. **One recipe of parts, with an open ingredient:** the REST layer, filled with `positions`. This is the next step of spec 09.
 
 The framework's parts can be built with a kitchen as their test. Nothing changes in the demos until the newcomer has finished reading them.

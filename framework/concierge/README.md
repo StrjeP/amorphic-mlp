@@ -48,6 +48,33 @@ pkg:kitchen/bake, asked over REST
 
 The oven can do the work, and only the way of asking is wrong. So the last line says what could be put together: the same oven, with a part in front that translates. It is only a suggestion. That part hasn't been built, and nothing is started. If no oven could do the work, there would be no such line, since a part in front can't change who bakes.
 
+## The nearest one
+
+The same dish may be made in two cities. That is one version, running twice, and each of the two is an **instance** of it. A caller can say where it is, and it is sent to the instance nearest to it.
+
+Here a restaurant makes lasagne in London and in Paris, and four people ask for it:
+
+```text
+from London
+    use pkg:kitchen/lasagne@1.1 at http://london: it is the one serving now, and it is near, in pkg:place.region/london
+
+from Paris
+    use pkg:kitchen/lasagne@1.1 at http://paris: it is the one serving now, and it is near, in pkg:place.region/paris
+
+from London, when London has closed
+    use pkg:kitchen/lasagne@1.1 at http://paris: it is the one serving now, though it isn't near
+
+from London, when London has closed and only London will do
+    no: nothing that can be used now meets pkg:kitchen/lasagne, in pkg:place.region/london
+    pkg:kitchen/lasagne@1.1 is the one serving now, but isn't in pkg:place.region/london
+```
+
+- **What comes first, and then where.** A newer or older lasagne round the corner is never chosen because it is near.
+- **Near means in the same place.** Two things in one computer, one zone or one city are near each other, and the smaller the place they share, the nearer they are. Nobody measures a distance. The catalogue says which kinds of place count.
+- **"Near" is a wish, and "only" is a rule.** With a wish, somewhere further away will do. With a rule, the answer is no, even if nobody knows where the thing is.
+
+Where each instance is comes from [the inventory](../inventory-core/README.md), which is told by whatever runs it.
+
 ## Things change
 
 Directions are true when they are given. An oven may be switched off a minute later, so a caller checks that who answers is who it was sent to, and asks again if not.
@@ -56,13 +83,14 @@ Directions are true when they are given. An oven may be switched off a minute la
 
 | | |
 |---|---|
-| `Concierge`, `Request` | Asking, and saying how you will ask |
+| `Concierge`, `Request` | Asking, and saying how you will ask and where you are |
 | `Answer` | Directions, a no, or that it can't tell because it couldn't find out what is running |
 | `Suggestion` | Two parts that would meet a request together |
 | `Choice` | The rules for choosing, in order |
+| `Nearby` | Where things are, and which are near each other |
 | `History` | What has served before, and so isn't on trial. Whoever uses the Concierge supplies it |
 | `Asked` | One line of the record |
-| [`ReadmeTest`](src/test/java/dev/amorphic/concierge/ReadmeTest.java) | The example above, checked each time the tests run |
+| [`ReadmeTest`](src/test/java/dev/amorphic/concierge/ReadmeTest.java) | The examples above, checked each time the tests run |
 
 - **See it working:** `./pricing-demo ask python 100`, in [the pricing demo](../../demos/pricing/docs/details.md#asking-for-a-version)
 - **The rules in full:** [spec 07](../../docs/specs/07-the-concierge.md)

@@ -212,6 +212,67 @@ class CataloguePlaceTest {
                 .containsExactly("pkg:place.kubernetes.cluster/main?region=paris");
     }
 
+    /** Something in a cluster is in one of its zones, and the cluster doesn't say which. */
+    @Test
+    void whatIsInAPlaceThatCoversTwoOthersIsSurelyInNeither() throws IOException {
+        Places places = Places.of(read(RESTAURANT + """
+                  - entry: pkg:place.region/europe
+                    about: { description: All of it. }
+                  - entry: pkg:definition/place.row@1.0
+                    place: { description: Kitchens run as one., close: false }
+                  - entry: pkg:place.zone/left?region=paris
+                    about: { description: One side of the river. }
+                  - entry: pkg:place.zone/right?region=paris
+                    about: { description: The other. }
+                  - entry: pkg:place.row/long
+                    about: { description: On both sides. }
+                    inside: { places: ["pkg:place.zone/left?region=paris", "pkg:place.zone/right?region=paris"] }
+                  - entry: pkg:place.row/wide
+                    about: { description: In two cities. }
+                    inside: { places: [pkg:place.region/paris, pkg:place.region/london] }
+                  - entry: pkg:place.row/short
+                    about: { description: "In Paris. That is in Europe, and it says so as well." }
+                    inside: { places: [pkg:place.region/paris, pkg:place.region/europe] }
+                  - entry: pkg:place.region/paris
+                    inside: { places: [pkg:place.country/france, pkg:place.region/europe] }
+                """).entries());
+
+        assertThat(sure(places, "pkg:place.row/long")).containsExactlyInAnyOrder("pkg:place.row/long", "pkg:place.region/paris",
+                "pkg:place.country/france", "pkg:place.region/europe");
+        // What was worked out before is in the list as well, as an inventory has it.
+        assertThat(sure(places, "pkg:place.row/long", "pkg:place.zone/left?region=paris", "pkg:place.zone/right?region=paris"))
+                .hasSize(4).doesNotContain("pkg:place.zone/left?region=paris");
+        assertThat(sure(places, "pkg:place.row/wide")).containsExactly("pkg:place.row/wide");
+        assertThat(sure(places, "pkg:place.row/short")).contains("pkg:place.region/paris", "pkg:place.region/europe",
+                "pkg:place.country/france");
+        // It can be in two at once if somebody says so of the thing itself.
+        assertThat(sure(places, "pkg:place.row/short", "pkg:place.row/wide")).contains("pkg:place.row/short", "pkg:place.row/wide");
+        assertThat(sure(places, "pkg:place.nobody.said/what", "pkg:place.computer/till")).contains("pkg:place.region/paris")
+                .doesNotContain("pkg:place.nobody.said/what");
+    }
+
+    /** One catalogue refuses a place that is inside itself. Two that are read together may still make one between them. */
+    @Test
+    void twoCataloguesThatPutEachPlaceInTheOtherDontGoRoundForEver() throws IOException {
+        List<Entry> both = new java.util.ArrayList<>(read("""
+                  - entry: pkg:place.computer/a
+                    about: { description: One. }
+                    inside: { places: [pkg:place.computer/b] }
+                """).entries());
+        both.addAll(read("""
+                  - entry: pkg:place.computer/b
+                    about: { description: The other. }
+                    inside: { places: [pkg:place.computer/a] }
+                """).entries());
+        both.addAll(CatalogueLog.ROOT.values());
+
+        assertThat(sure(Places.of(both), "pkg:place.computer/a")).contains("pkg:place.computer/a");
+    }
+
+    private static List<String> sure(Places places, String... in) {
+        return places.sure(java.util.Arrays.stream(in).map(Address::parse).toList()).stream().map(Address::toString).toList();
+    }
+
     @Test
     void aKindSaysWhetherSharingOneMeansBeingClose() throws IOException {
         Places places = restaurant();

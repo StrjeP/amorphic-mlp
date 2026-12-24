@@ -1,13 +1,15 @@
 package dev.amorphic.concierge;
 
 import dev.amorphic.addressing.Address;
-import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.CatalogueLog;
+import dev.amorphic.catalogue.Places;
 import dev.amorphic.inventory.Binding;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.HealthCheck;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.InventorySnapshot;
+import dev.amorphic.inventory.Whereabouts;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -46,6 +48,8 @@ final class Kitchen {
     private final List<InventorySnapshot.Placement> table = new ArrayList<>();
     private final List<InventorySnapshot.CatalogueEntry> always = new ArrayList<>();
     private final Set<String> served = new HashSet<>();
+    private final List<InventorySnapshot.Declared> declared = new ArrayList<>();
+    private final List<Whereabouts.Thing> things = new ArrayList<>();
     private final Path record;
     boolean closed;
 
@@ -67,7 +71,7 @@ final class Kitchen {
     }
 
     Kitchen stands(String version, String where, Binding.State state, String why) {
-        standings.add(new InventorySnapshot.Standing(version, where, state, NOW, "oven-at-" + where.substring(7), why,
+        standings.add(new InventorySnapshot.Standing(version, where, state, NOW, ovenAt(where), why,
                 List.of(), state == Binding.State.CONFIRMED));
         return this;
     }
@@ -76,11 +80,55 @@ final class Kitchen {
         return stands(version, where, Binding.State.CONFIRMED, "it answers as itself");
     }
 
+    /** What answers there calls itself {@code instance}, whatever anybody else calls it. */
+    Kitchen runsAs(String version, String where, String instance) {
+        standings.add(new InventorySnapshot.Standing(version, where, Binding.State.CONFIRMED, NOW, instance, "it answers as itself",
+                List.of(), true));
+        return this;
+    }
+
     /** A line of the table. {@code where} is null inside the program. */
     Kitchen table(String role, String version, String where) {
         table.add(new InventorySnapshot.Placement("bake", role, version, where == null ? "local" : "remote", where, null,
                 new HealthCheck(HealthCheck.Status.UP, where, 1L, "200")));
         return this;
+    }
+
+    /** Says that the instance that answers at {@code where} is meant to be there. */
+    Kitchen declares(String version, String where) {
+        declared.add(new InventorySnapshot.Declared("pkg:instance/" + ovenAt(where), version, where));
+        return this;
+    }
+
+    static String ovenAt(String where) {
+        return "oven-at-" + where.substring(7).replace("/", "");
+    }
+
+    /** Anything else the book says, as YAML: a place, or a kind of one. */
+    Kitchen says(String entries) {
+        book.append(entries.indent(2));
+        return this;
+    }
+
+    /** A platform says that the instance of this name is in these places, and so in all that they are inside. */
+    Kitchen isIn(String instance, String... places) {
+        return isIn(Whereabouts.State.THERE, true, instance, places);
+    }
+
+    Kitchen isIn(Whereabouts.State state, boolean running, String instance, String... places) {
+        Places known = known().places();
+        Set<String> all = new java.util.LinkedHashSet<>();
+        for (String p : places) {
+            all.add(p);
+            known.around(Address.parse(p)).forEach(o -> all.add(o.toString()));
+        }
+        things.add(new Whereabouts.Thing("head-office", instance, "id-" + things.size(), "pkg:instance/" + instance, null, null,
+                state, NOW, running, null, List.copyOf(all), null));
+        return this;
+    }
+
+    private CatalogueCopy known() {
+        return CatalogueLog.parse(book.toString(), Path.of("."), "the kitchen's").fold(Address.parse("pkg:catalogue/kitchen"));
     }
 
     Kitchen alwaysInside(String version) {
@@ -95,12 +143,12 @@ final class Kitchen {
     }
 
     Concierge concierge() {
-        Catalogue known = CatalogueLog.parse(book.toString(), Path.of("."), "the kitchen's")
-                .fold(Address.parse("pkg:catalogue/kitchen")).catalogue();
+        CatalogueCopy known = known();
         InventorySnapshot seen = new InventorySnapshot(NOW, 1, "kitchen.yaml", true, List.of(), 0, table,
-                new EvidenceView(1, List.of(), List.of()), always, List.of(), null, standings);
+                new EvidenceView(1, List.of(), List.of()), always, List.of(), null, standings,
+                declared, things.isEmpty() ? null : new Whereabouts(List.of(), things, List.of(), List.of()));
         Inventory inventory = timeout -> closed ? new Inventory.Unavailable("nobody is in") : new Inventory.Observed(seen);
-        return new Concierge(() -> known, inventory, (version, where) -> served.contains(version + " at " + where), record,
+        return new Concierge(known::catalogue, known::places, inventory, (version, where) -> served.contains(version + " at " + where), record,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -111,6 +159,12 @@ final class Kitchen {
     /** Asked by somebody who says how they will ask: over REST, or with an envelope. */
     Answer askedWith(String speaks, String wanted) {
         return concierge().ask(new Request(Address.parse(wanted), null, speaks), Duration.ofSeconds(3));
+    }
+
+    /** Asked by somebody who says where they are, or where it has to be. Either may be null. */
+    Answer askedFrom(String near, String only, String wanted) {
+        return concierge().ask(new Request(Address.parse(wanted), null, null, near == null ? null : Address.parse(near),
+                only == null ? null : Address.parse(only)), Duration.ofSeconds(3));
     }
 
     Answer ask(String wanted) {

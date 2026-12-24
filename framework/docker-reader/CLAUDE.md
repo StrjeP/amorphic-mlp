@@ -1,6 +1,6 @@
 # docker-reader: what Docker says, through two lenses
 
-Spec 10, section 8, and `docs/places-plan.md`, step 3 (decisions 3 to 5). Plain Java, with a command (`Main`, started by `read-docker`, which builds it first). Nothing else depends on it, and the inventory only ever sees the file it writes.
+Spec 10, section 8, and `docs/history/places-plan.md`, step 3 (decisions 3 to 5). Plain Java, with a command (`Main`, started by `read-docker`, which builds it first). Nothing else depends on it, and the inventory only ever sees the file it writes.
 
 - **Docker → `Sorted` → `Item` → `Lenses` → `PlatformReport`.** `Docker.Answers` holds everything, passwords included. It stays in memory, prints as nothing, and is never written down. Error messages never repeat an answer.
 - `Sorted` *moves* each fact to a name of its own, so it is in one place only. It hides nothing: that is the lens's job. If the lens should show something new, move it out of `rest` in `Sorted`, add it to the lens, and give the lens a new version. Any edit to a lens's file means that everybody has to agree again.

@@ -1,6 +1,6 @@
 # Places: Plan
 
-**Status: agreed, 24 December 2026.** Drafted by Claude, and settled with the user the same day. **The first three steps are built.** This is the third step of [spec 10](specs/10-recipes-instances-and-resources.md), section 10.
+**Status: finished, 24 December 2026.** Drafted by Claude, and settled with the user the same day. All four steps are built. This is the third step of [spec 10](../specs/10-recipes-instances-and-resources.md), section 10.
 
 ## Intention
 
@@ -50,10 +50,10 @@ Each is a pull request of its own, and only the framework changes.
 
 | | Step | Done when |
 |---|---|---|
-| 1 | **A location, and places in the catalogue.** Each kind of place has a specification, which lists the qualifiers that identify one, and says whether sharing it means being close. A place can have an entry, with a description, an owner and its platform | Two clusters each have a namespace called `pricing`, and they are never mixed up. Everything in Paris can be listed. **Done, 24 December 2026:** [spec 05](specs/05-catalogue.md), section 50. Nothing uses it yet |
-| 2 | **What a platform says, in one form.** The inventory joins what was found to what is known: the declared instances, and the places in the catalogue. It keeps a record, so something that has gone is still known | A test with an invented platform, two kitchens, finds an instance in each. It reports one that nobody declared, and a kitchen that should be there and isn't. **Done, 24 December 2026:** [spec 10](specs/10-recipes-instances-and-resources.md), section 8. No demo gives it a report yet |
-| 3 | **The Docker reader, and its lens.** It asks Docker, and writes what the lens shows. It can be run by itself, on any computer that has Docker. A lens can be agreed once for many items | It shows the listing above for real containers. Two containers that differ only in a password look exactly the same. The tests use answers recorded from Docker, so they don't need it. **Done, 24 December 2026:** [the reader's page](../framework/docker-reader/README.md). No demo uses it yet |
-| 4 | **The nearest one.** The Concierge chooses the version first, as now, and then the instance nearest to the caller. A caller can also insist, such as "only in France" | London is given the lasagne from London. If London closes, it is given the one from Paris, unless it said that only London will do |
+| 1 | **A location, and places in the catalogue.** Each kind of place has a specification, which lists the qualifiers that identify one, and says whether sharing it means being close. A place can have an entry, with a description, an owner and its platform | Two clusters each have a namespace called `pricing`, and they are never mixed up. Everything in Paris can be listed. **Done, 24 December 2026:** [spec 05](../specs/05-catalogue.md), section 50. Nothing uses it yet |
+| 2 | **What a platform says, in one form.** The inventory joins what was found to what is known: the declared instances, and the places in the catalogue. It keeps a record, so something that has gone is still known | A test with an invented platform, two kitchens, finds an instance in each. It reports one that nobody declared, and a kitchen that should be there and isn't. **Done, 24 December 2026:** [spec 10](../specs/10-recipes-instances-and-resources.md), section 8. No demo gives it a report yet |
+| 3 | **The Docker reader, and its lens.** It asks Docker, and writes what the lens shows. It can be run by itself, on any computer that has Docker. A lens can be agreed once for many items | It shows the listing above for real containers. Two containers that differ only in a password look exactly the same. The tests use answers recorded from Docker, so they don't need it. **Done, 24 December 2026:** [the reader's page](../../framework/docker-reader/README.md). No demo uses it yet |
+| 4 | **The nearest one.** The Concierge chooses the version first, as now, and then the instance nearest to the caller. A caller can also insist, such as "only in France" | London is given the lasagne from London. If London closes, it is given the one from Paris, unless it said that only London will do. **Done, 24 December 2026:** [the Concierge's page](../../framework/concierge/README.md#the-nearest-one). No demo uses it yet |
 
 **Step 4 can only be tested with invented places.** One computer running Docker is one place, and nothing on it is nearer than anything else.
 
@@ -87,7 +87,7 @@ The address code already read this form, and the order of the qualifiers makes n
 
 Step 2 added the word to spec 10 and the glossary.
 
-**3. A separate reader asks Docker, and Docker is seen through a [lens](specs/08-lenses.md).** A program that can talk to Docker can also control everything on that computer. So the inventory still never asks it, as decided on 9 November.
+**3. A separate reader asks Docker, and Docker is seen through a [lens](../specs/08-lenses.md).** A program that can talk to Docker can also control everything on that computer. So the inventory still never asks it, as decided on 9 November.
 
 > Docker → **the reader:** fetch and sort, then the lens → a file → the inventory
 
