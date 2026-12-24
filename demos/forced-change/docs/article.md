@@ -14,7 +14,7 @@ This demo is about being able to. What you will see:
 
 It did not save the AI any work. Writing the rules took more of it than changing four small services one at a time would have.
 
-To watch it happen, run `./forced-change-demo tour week` from the top of the repository, which takes about seven minutes (`./forced-change-demo tour` tells the first part in two). It needs Java 21, curl and jq. The shop, the library and the notice are made up, though the hole is really in the library's code and can be tried. The AI's work is real and was recorded beforehand, so running the demo asks no AI and costs nothing.
+To watch it happen, run `./forced-change-demo tour week` from the top of the repository, which takes about seven minutes (`./forced-change-demo tour` and then `./forced-change-demo tour caught` tell it up to Thursday, in about two each). It needs Java 21, curl and jq. The shop, the library and the notice are made up, though the hole is really in the library's code and can be tried. The AI's work is real and was recorded beforehand, so running the demo asks no AI and costs nothing.
 
 In the other demos, waiting is safe: when the evidence is not there, the old version carries on. Here the old version is the danger, and every day of waiting has a cost.
 

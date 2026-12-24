@@ -28,18 +28,6 @@ done
 [[ -t 0 && -t 1 ]] || PAUSE=false
 command -v jq >/dev/null || { echo "tour: needs jq on the PATH" >&2; exit 1; }
 
-# The words below say what happened, so stop if something else did.
-expect() {
-  [[ "$1" == "$2" ]] || { red "  Expected $3 to be $2, and it was $1. The detail is in $LOG"; exit 1; }
-}
-
-# The reader approves something: what Enter does, the command, and what to say once it is done.
-approve() {
-  if [[ "$PAUSE" == true ]]; then pause "Press Enter to $1"; else dim "  (approved: --no-pause approves everything)"; fi
-  run $2
-  green "  $3"
-}
-
 start_fresh
 clear 2>/dev/null || true
 bold "Forced change demo: written once"
@@ -115,4 +103,4 @@ echo
 echo "  $DEMO_NAME hole     try the hole itself, on the services in use now"
 echo "  $DEMO_NAME down     stop, and clear up"
 echo
-para "To see why each step works, read the deep dive: demos/forced-change/docs/deep-dive.md. The rules have a fault that nobody has seen yet. It is caught on Thursday, in the story of the whole week, which starts again from Monday and takes about seven minutes: $DEMO_NAME tour week"
+para "To see why each step works, read the deep dive: demos/forced-change/docs/deep-dive.md. The rules have a fault that nobody has seen yet. The next story is about how it is caught: $DEMO_NAME tour caught"

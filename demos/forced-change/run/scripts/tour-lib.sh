@@ -42,6 +42,18 @@ show() {
 get() { curl -fsS "$APP_URL$1"; }
 trial() { get /trials | jq -r --arg s "$1" ".[] | select(.service == \$s) | $2"; }
 
+# A short tour's words say what happened, so it stops if something else did.
+expect() {
+  [[ "$1" == "$2" ]] || { red "  Expected $3 to be $2, and it was $1. The detail is in $LOG"; exit 1; }
+}
+
+# The reader approves something in a short tour: what Enter does, the command, and what to say once it is done.
+approve() {
+  if [[ "$PAUSE" == true ]]; then pause "Press Enter to $1"; else dim "  (approved: --no-pause approves everything)"; fi
+  run $2
+  green "  $3"
+}
+
 # Starts from nothing: stops a running demo, and removes what it wrote.
 start_fresh() {
   "$DEMO" down >/dev/null 2>&1 || true

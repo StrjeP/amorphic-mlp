@@ -1,8 +1,8 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells the first story in short, and `./forced-change-demo tour` shows it happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells the first two stories in short, and `./forced-change-demo tour` and `./forced-change-demo tour caught` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
-It covers the first story, Monday to Wednesday. The rest of the week is in [the article](article.md).
+It covers Monday to Thursday. Friday, and what comes after it, is in [the article](article.md).
 
 ## The hole
 
@@ -63,7 +63,44 @@ demo: The patched build of checkout hasn't earned it: 0 of 100 requests compared
 
 So the evidence is gathered faster. Requests that were sent earlier are sent again to both, which is called a **replay**. Each one is counted once.
 
-This has a limit. A replay can only show what those requests happen to ask. In the rest of the week, one service passes its 100 comparisons with a fault inside it.
+This has a limit. A replay can only show what those requests happen to ask. As you will see below, one service passed its 100 comparisons with a fault inside it.
+
+## Holding one back with a day to go
+
+On Thursday the patched `returns` answers 12 of 30 requests differently. The part of the system that weighs the evidence and proposes what to do is called the **governor**. It holds the service back, and puts the two costs beside each other:
+
+- **Waiting:** the hole stays open one more day, on a service that gets 30 requests a day.
+- **Letting it go:** a different answer to about 12 in every 30 requests.
+
+It can say that the two differ, but not which is right. A new version is sometimes different because it is better. So a person decides.
+
+![One receipt, read two ways](images/two-ways.svg)
+
+The library was made this way on purpose, for this story.
+
+## What becomes of the old rules
+
+They are **withdrawn**, and nothing can use them again. The record keeps the reason: the receipt, the two answers, and which one was right.
+
+The requests that caught the fault become tests. Every later version of `returns` must get them right.
+
+The AI is told what its rules missed, and writes the next version. That one is tried on examples too, and it needs an approval of its own. You said yes to the old rules, and these are different.
+
+## Finding the fault nobody had met
+
+`gift-cards` had been compared on 120 requests, and none was answered differently. Comparing more of the same requests would never have found the fault. Every card ran out on the last day of a month, and there is no month 28, 30 or 31 to mistake it for.
+
+What found it was knowing where the same rules had been used. So the corrected rules are run over every service again, starting from its original code:
+
+![One correction, run over every service again](images/one-catch.svg)
+
+In the picture, a **rewrite** is the set of rules.
+
+`checkout` and `delivery` come out the same as before, to the last byte. They only read dates written by computers, which always put the year first, so the corrected rule doesn't touch them. What was shown about them still holds, and there is nothing to test again.
+
+`gift-cards` comes out different. Nothing yet shows why that matters, so one more request is added: a card good until 01/04/2027, shown on 4 March. The one in use says that it has expired. The corrected one accepts it.
+
+You would have to think of that request, or know to look. The demo advises it, and doesn't insist on it.
 
 ## What it cost
 
@@ -73,6 +110,6 @@ Changing the four services one at a time would have taken about 5,340. So this w
 
 ## Where next
 
-- [The article](article.md): the larger ideas, the rest of the week, and what the demo doesn't show yet
+- [The article](article.md): the larger ideas, Friday, and what the demo doesn't show yet
 - [The guide](guide.md): do each step yourself
 - [The details](details.md): every command and file

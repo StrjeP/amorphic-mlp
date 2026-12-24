@@ -56,8 +56,8 @@ The first command builds the app and starts it, which takes a minute or two the 
 ./forced-change-demo tour week
 ```
 
-The tour tells the same story with less to read. (`./forced-change-demo tour` tells only the first part, up to Wednesday,
-in about two minutes.) You approve the rewrite and each patched service by pressing Enter, and you
+The tour tells the same story with less to read. (`./forced-change-demo tour` tells the first part, up to Wednesday,
+and `./forced-change-demo tour caught` tells Thursday. Each takes about two minutes.) You approve the rewrite and each patched service by pressing Enter, and you
 are asked two questions. It always starts afresh, and the detail goes to `demos/forced-change/run/.run/tour.log`.
 
 Before following the rest of this guide, stop it and clear what it recorded. The next command starts afresh:
