@@ -34,17 +34,33 @@ Every night the shops' orders arrive, and every morning there is a sales report.
 
 You need Java 21, curl and jq. The tour takes about two minutes, and a minute or two more the first time, while it builds. When you have finished, `./capacity-demo down` clears up.
 
-## The rest of the year
+## 2. Ask before you buy
+
+*The dearest answer comes last, after everything the data allows.*
+
+### What it shows
+
+- **Keeping something isn't the same as keeping it to hand.** What must be kept can often be kept somewhere cheaper.
+- **When nobody has said, the system asks.** It doesn't guess about data it can't explain.
+- **More storage is bought last.** And then only as much as is needed.
+
+### The set-up
+
+It's the new year, and old copies are now cleared out whenever room is needed. Then twelve more shops open. Three times as many orders arrive each night, and orders must be kept for seven years.
+
+### What happens
+
+1. **In February, the system speaks up again.** The disk will be full on 19 March, even with the old copies cleared.
+2. **Old orders move to cheaper storage.** They must be kept, but after 90 days they needn't be quick to read. Ask for one by the same name as before, and it still comes. It only takes a little longer.
+3. **In March, there is nothing left to delete or move.** But one old folder has never been described. The system could propose more storage now. Instead, it asks you what the folder is.
+4. **You find out, and answer.** The files belong to finance, who must keep them for a year. Must they be quick to read? If not, they move too, for 5 pence a month, and nothing is bought. If so, the system proposes a bigger disk, for £1 more a month.
+5. **The year ends with every report delivered,** all 365 of them. Keeping everything on the disk would have taken one nine times the size it began with.
 
 ```bash
-./capacity-demo tour storage
+./capacity-demo tour ask
 ```
 
-This longer tour takes about five minutes. It starts from the beginning, and then goes on:
-
-- **Ask before you buy.** More shops open, and the disk fills faster. Old orders must be kept, but needn't be quick to read, so they move to cheaper storage. One folder has never been described, so the system asks you about it. It buys more storage only when nothing else is allowed.
-
-By the end of the year the report has arrived 365 times out of 365, and you have been asked four times. The disk holds 50 MB. Keeping everything on it would have taken 360.5 MB.
+It takes about two minutes, and follows your answer.
 
 ## Running short of memory
 
@@ -58,7 +74,7 @@ This tour also takes about five minutes. A program needs a little more memory ev
 
 | Command | What it does |
 |---|---|
-| `./capacity-demo tour` | The first story. Add `storage` for the whole year, or `memory` for the program |
+| `./capacity-demo tour`, `tour ask`, `tour memory` | The three tours |
 | `./capacity-demo forecast` | How the disk has filled, week by week, and where it is heading |
 | `./capacity-demo data` | Each kind of data, what it needs, and who owns it |
 | `./capacity-demo decisions` | Every decision so far, and what came of it |
@@ -68,7 +84,7 @@ Look at the decisions before you run `down`, which clears the records.
 
 ## Where next
 
-- **Why each step of the first story works:** [the deep dive](docs/deep-dive.md)
+- **Why each step of the first two stories works:** [the deep dive](docs/deep-dive.md)
 - **The larger ideas:** [the article](docs/article.md)
 - **Do each step yourself:** [the guide](docs/guide.md), about 20 minutes for the year of storage
 - **Every command and file:** [the demo in detail](docs/details.md)

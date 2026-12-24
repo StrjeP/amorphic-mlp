@@ -1,8 +1,8 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells the first story, "Full by Christmas", in short, and `./capacity-demo tour` shows it happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells the first two stories in short, and `./capacity-demo tour` and `./capacity-demo tour ask` show them happening. This page explains why each step is there, and what it is called in the code and the other documents. There is nothing to run.
 
-The rest of the year, and the story about memory, are in [the article](article.md).
+The story about memory is in [the article](article.md).
 
 ## Seeing it three weeks ahead
 
@@ -67,8 +67,52 @@ It was 3 files, 313 KB.
 It can be made again from the orders of the same night, which are still here.
 ```
 
+## Moving what needn't be quick
+
+What the owner says a kind of data needs, and how much room there is, decide what the governor does:
+
+| What the owner has said | When room is short |
+|---|---|
+| It needn't be kept any longer | delete it, once nothing uses it |
+| Keep it, but it needn't be quick | move it to cheaper storage |
+| Keep it, and keep it quick | it stays, and more storage may be needed |
+| Nothing | ask |
+
+Orders must be kept for seven years, but need only be quick to read for 90 days. So the older ones can go where storage is cheaper, and each file takes 0.2 seconds longer to come.
+
+**Whoever asks for them needn't know.** Data is asked for by a fixed name, its **address**, and never by the folder it is in. The address stays the same, and the place behind it changes.
+
+**Nothing is lost on the way.** Each file is copied, and the copy is checked. Then its name is pointed at the copy, and only after that is the original removed. Nobody wrote that order down. Each of the four steps says what must be true before it runs, and the **planner**, the part of the system that works out how to get something done, finds the order from that.
+
+**It can be undone,** so the owner needn't be asked. Whoever is in charge approves it, and that is you.
+
+Cheaper isn't free, and the cost grows as orders pile up there. The first move costs 5 pence a month. By the end of the year there are 59.3 MB of orders on the cheaper storage, for about 59 pence a month. The same room on the disk would cost ten times as much. All the prices are invented.
+
+## Asking before buying
+
+In March the governor looks a year ahead, and counts on everything that the owners allow to be deleted or moved. Even so, less than a tenth of the disk would be free by 8 April. A tenth is what it tries to keep free, since a forecast can be a little wrong.
+
+Only one thing is left that might make room: the folder that nobody has described. So the governor asks about that before it proposes buying anything. The answer might mean that nothing need be bought.
+
+Neither answer is wrong. It depends on how finance use the files:
+
+| Must they be quick to read? | What happens | What it costs |
+|---|---|---|
+| Yes | They stay, and the disk grows from 40 to 50 MB | £1 more a month |
+| No | They move to the cheaper storage | 5 pence more a month |
+
+Your answer goes into the catalogue, with who gave it, so nobody is asked again.
+
+## Buying only what is needed
+
+To keep a tenth free for the next year, the disk would have to hold 44 MB. Storage is sold 10 MB at a time, so the governor proposes 10. The proposal also says what was done first: 79.3 MB deleted, and 8.0 MB moved.
+
+You can say yes from now on to a deletion or a move, but not to buying. Each purchase is put to you.
+
+By the end of the year you have been asked four times, counting the first story. Another 475 changes were made without asking, because you had said yes to their kind.
+
 ## Where next
 
-- [The article](article.md): the larger ideas, the rest of the year, and what the demo doesn't show yet
+- [The article](article.md): the larger ideas, the story about memory, and what the demo doesn't show yet
 - [The guide](guide.md): do each step yourself
-- `./capacity-demo tour storage`: the whole year, in about five minutes
+- [The details](details.md): every command and file

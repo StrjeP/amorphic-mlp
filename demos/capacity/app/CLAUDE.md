@@ -4,7 +4,7 @@
 
 ## Its documents, and the app
 
-- Capacity demo, "Making room" (`docs/history/capacity-demo-plan.md`, slices 0 to 9 built, so finished; `./capacity-demo tour memory`, `scripts/tour-memory.sh`, tells act 2 in five panels, `--leaner yes|no`, sharing `scripts/tour-lib.sh` with the first; `./capacity-demo tour storage`, `demos/capacity/run/scripts/tour-storage.sh`, tells act 1 in seven panels from a fresh run and follows the reader's answer about `exports-old`, `--quick yes|no`; `demos/capacity/docs/guide.md` walks both by hand with captured output; keep them in step with the commands and their wording; `demos/capacity/README.md` is the newcomer's short page, `docs/details.md` the reference): `:capacity-app` (`demos/capacity/app/`, package `dev.amorphic.capacity`, port 8400, no Docker) and `demos/capacity/run/`.
+- Capacity demo, "Making room" (`docs/history/capacity-demo-plan.md`, slices 0 to 9 built, so finished; `./capacity-demo tour memory`, `scripts/tour-memory.sh`, tells act 2 in five panels, `--leaner yes|no`, sharing `scripts/tour-lib.sh` with the first; `./capacity-demo tour` and `./capacity-demo tour ask` tell act 1, each from a fresh run, and the second follows the reader's answer about `exports-old`, `--quick yes|no`; `demos/capacity/docs/guide.md` walks both by hand with captured output; keep them in step with the commands and their wording; `demos/capacity/README.md` is the newcomer's short page, `docs/details.md` the reference): `:capacity-app` (`demos/capacity/app/`, package `dev.amorphic.capacity`, port 8400, no Docker) and `demos/capacity/run/`.
 - A nightly sales report on a disk that slowly fills; the governor forecasts the shortage and will make room by what each kind of data's `retention` says (keep and add storage, move, delete, ask; the plan's decision 3).
 - `Disk` (a folder of 40 MB, the size `pkg:location/disk`'s `storage` aspect says, that refuses a write that doesn't fit; room is counted from the files), `Shops` (orders made up as each night runs, the same every time; twelve more shops from 2027-01-25), `OldExports` (`exports-old`, 4.8 MB that nobody has described, on purpose: don't explain it in the demo's output), `Steps` (land, gather, remove-duplicates, add-regions, sum: three working copies a night; also the composer's router) and `Nights` (one after another from 2026-10-01 to 2027-09-30, each judged by the outcome's expectation; `nights.jsonl`, `deliveries.jsonl`).
 - `Disk` keeps its count in memory and recounts from the files each night.
@@ -17,7 +17,7 @@
 
 ## The short tours
 
-- The demo is being split into three short stories: "Full by Christmas" (`./capacity-demo tour`, `tour-christmas.sh`, built), then "Ask before you buy" and "A leaner program". Each says what happens; the reasons go in `docs/deep-dive.md`. `tour-storage.sh` stays until the second is built, and `tour-memory.sh` until the third is.
+- The demo is being split into three short stories: "Full by Christmas" (`./capacity-demo tour`, `tour-christmas.sh`) and "Ask before you buy" (`./capacity-demo tour ask`, `tour-ask.sh`), both built, then "A leaner program". Each says what happens; the reasons go in `docs/deep-dive.md`. `tour-memory.sh`, in five panels, stays until the third is built. Run `tour ask` with each answer after changing it.
 - `run/scripts/tour-lib.sh` is what they share. `expect` stops a tour when the app's numbers aren't what the next line is about to say.
 - The memory tour's figures vary by a few tenths of a megabyte from run to run, since a real program is measured.
 

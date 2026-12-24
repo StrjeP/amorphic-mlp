@@ -30,5 +30,5 @@ It also reads what the [catalogue](../catalogue/README.md) says about storing da
 | `Retention`, `Storage` | How long data must be kept, and where it can be |
 | [`ReadmeTest`](src/test/java/dev/amorphic/delivery/ReadmeTest.java) | The example above, checked each time the tests run |
 
-- **See it working:** `./pipeline-demo tour` for reports taking over from each other, and `./capacity-demo tour storage` for what may be moved or deleted
+- **See it working:** `./pipeline-demo tour` for reports taking over from each other, and `./capacity-demo tour ask` for what may be moved or deleted
 - **Next:** [measure](../measure/README.md), which sees when room will run out
