@@ -18,7 +18,7 @@ import java.util.Set;
  * @param catalogue       every catalogued version and how it is currently used
  * @param problems        mismatches between the table and the catalogue; reported, not acted on
  * @param catalogueCache   the state of the catalogue copy this observation used (spec 05), or null if not known
- * @param standings       where each version stands at each place it has been seen or expected (spec 07, section 5)
+ * @param standings       where each version stands, everywhere it has been seen or expected (spec 07, section 5)
  * @param declared        every instance that was declared, and where; empty if this inventory wasn't told
  */
 public record InventorySnapshot(
@@ -37,7 +37,7 @@ public record InventorySnapshot(
         List<Declared> declared) {
 
     /**
-     * Where one version stands at one place, as the record has it ({@link Binding}).
+     * Where one version stands at one web address, or in one host, as the record has it ({@link Binding}).
      *
      * @param answers whether it answered as itself there in this look
      */
@@ -137,8 +137,8 @@ public record InventorySnapshot(
     }
 
     /**
-     * The versions running now: what the table routes inside the app, each version that answered as itself at a place it
-     * can be reached, whether or not the table points there, and tooling known to run where the table doesn't route it.
+     * The versions running now: what the table routes inside the app, each version that answered as itself wherever
+     * it can be reached, whether or not the table points there, and tooling known to run where the table doesn't route it.
      * This is what the planner may use (only what is observed).
      */
     public Set<Address> available() {

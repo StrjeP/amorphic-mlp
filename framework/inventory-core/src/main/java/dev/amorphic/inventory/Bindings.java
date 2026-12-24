@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.function.BiFunction;
 
 /**
- * Follows each version at each place it is reached, through deployments and losses (spec 07, section 5).
+ * Follows each version everywhere it is reached, through deployments and losses (spec 07, section 5).
  *
  * <p>What is kept is what happened, one line at a time and never changed: a deployment started, a version answered as
  * itself, nothing answered, or a version is being stopped on purpose. Where each {@link Binding} stands is read from
@@ -77,7 +77,7 @@ public final class Bindings {
     /**
      * One thing that happened.
      *
-     * @param where    the place it happened at
+     * @param where    where it happened: a web address, or the host a part runs inside
      * @param happened {@link #STARTED}, {@link #ANSWERED}, {@link #SILENT} or {@link #STOPPING}
      * @param version  the version it is about; on {@link #SILENT}, the one that was lost, or null if none was
      * @param instance who answered
@@ -97,7 +97,7 @@ public final class Bindings {
     private final BiFunction<String, Address, Terms> terms;
 
     /**
-     * @param terms the terms for a version at a place, read when a deployment starts and when a version is lost; from the
+     * @param terms the terms for a version where it is reached, read when a deployment starts and when one is lost; from the
      *              catalogue, {@link Templates}
      */
     public Bindings(Path file, BiFunction<String, Address, Terms> terms) {
@@ -172,14 +172,14 @@ public final class Bindings {
     /**
      * Nothing that counts answered at {@code where}: there was no answer, it wasn't well, or it couldn't say what it is.
      *
-     * @return whether that was news, and so was recorded. At a place where nothing was ever known, it isn't
+     * @return whether that was news, and so was recorded. Where nothing was ever known, it isn't
      */
     public synchronized boolean silent(String where, String why, String how, Instant at) {
-        Place place = places(log(), at).get(where);
-        if (place == null) {
+        Reached there = reached(log(), at).get(where);
+        if (there == null) {
             return false;
         }
-        Address lost = place.confirmed();
+        Address lost = there.confirmed();
         Event seen = new Event(SCHEMA, at, where, SILENT, lost == null ? null : lost.toString(), null, how, null, why,
                 lost == null ? null : terms.apply(where, lost).comingBack().json());
         return news(seen) && add(seen);
@@ -188,7 +188,7 @@ public final class Bindings {
     /** Every binding there has been, as it stood at {@code now}. */
     public synchronized List<Binding> all(Instant now) {
         List<Binding> out = new ArrayList<>();
-        places(readable(), now).values().forEach(p -> p.versions.values().forEach(v -> out.add(p.standing(v, now))));
+        reached(readable(), now).values().forEach(p -> p.versions.values().forEach(v -> out.add(p.standing(v, now))));
         return out;
     }
 
@@ -202,7 +202,7 @@ public final class Bindings {
         return true;
     }
 
-    /** Whether it says more than the last thing that happened at its place, and isn't older than that. */
+    /** Whether it says more than the last thing that happened there, and isn't older than that. */
     private boolean news(Event seen) {
         List<Event> there = log().all().stream().filter(e -> e.where().equals(seen.where())).toList();
         if (there.isEmpty()) {
@@ -214,14 +214,14 @@ public final class Bindings {
                         && Objects.equals(last.instance(), seen.instance())));
     }
 
-    private Map<String, Place> places(JsonLines<Event> log, Instant now) {
-        Map<String, Place> places = new LinkedHashMap<>();
+    private Map<String, Reached> reached(JsonLines<Event> log, Instant now) {
+        Map<String, Reached> reached = new LinkedHashMap<>();
         for (Event e : log.all()) {
             if (!e.at().isAfter(now)) {
-                places.computeIfAbsent(e.where(), Place::new).happened(e);
+                reached.computeIfAbsent(e.where(), Reached::new).happened(e);
             }
         }
-        return places;
+        return reached;
     }
 
     private static void pinned(Address version) {
@@ -230,7 +230,7 @@ public final class Bindings {
         }
     }
 
-    /** One version at a place, by the last line that moved it. FAILED is never held: it is time running out. */
+    /** One version where it is reached, by the last line that moved it. FAILED is never held: it is time running out. */
     private static final class Held {
         final Address version;
         Binding.State state;
@@ -264,12 +264,12 @@ public final class Bindings {
         }
     }
 
-    /** One place, and every version there has been at it. */
-    private static final class Place {
+    /** One web address, or one host that parts run inside, and every version there has been there. */
+    private static final class Reached {
         final String where;
         final Map<Address, Held> versions = new LinkedHashMap<>();
 
-        Place(String where) {
+        Reached(String where) {
             this.where = where;
         }
 

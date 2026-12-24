@@ -17,23 +17,26 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * One choice (spec 07, section 4): every version by that name either is left, with the place it would be used at, or is
+ * One choice (spec 07, section 4): every version by that name either is left, with where it would be used, or is
  * ruled out for the first reason that applies. Of those left, the one serving now is the best, and otherwise the highest.
  */
 final class Choice {
 
     private static final String SERVE = "serve";
 
-    /** One place a version runs, and the parts it plays there in the address table. {@code where} is null inside. */
-    private record Place(String where, String instance, Set<String> roles) {
+    /**
+     * One way a version is reached, and the parts it plays there in the address table. {@code where} is its web address, or
+     * null inside the program.
+     */
+    private record Reached(String where, String instance, Set<String> roles) {
         boolean serves() {
             return roles.contains(SERVE);
         }
     }
 
-    private record Left(Catalogue.Version version, Place place) {}
+    private record Left(Catalogue.Version version, Reached at) {}
 
-    private static final Comparator<Left> BEST_FIRST = Comparator.comparing((Left l) -> !l.place().serves())
+    private static final Comparator<Left> BEST_FIRST = Comparator.comparing((Left l) -> !l.at().serves())
             .thenComparing(l -> l.version().isWithdrawn())
             .thenComparing(l -> l.version().address().version().orElseThrow(), Comparator.reverseOrder())
             .thenComparing(l -> l.version().address().toString());
@@ -58,16 +61,16 @@ final class Choice {
             if (!v.address().kind().equals(request.wanted().kind())) {
                 continue;
             }
-            List<Place> places = places(v.address());
-            Optional<RuledOut> no = ruledOut(v, places);
+            List<Reached> reached = reached(v.address());
+            Optional<RuledOut> no = ruledOut(v, reached);
             if (no.isPresent()) {
                 out.add(no.get());
                 continue;
             }
-            List<Place> usable = places.stream().filter(p -> trusted(v.address(), p))
-                    .sorted(Comparator.comparing((Place p) -> !p.serves()).thenComparing(p -> p.where() == null ? "" : p.where()))
+            List<Reached> usable = reached.stream().filter(p -> trusted(v.address(), p))
+                    .sorted(Comparator.comparing((Reached p) -> !p.serves()).thenComparing(p -> p.where() == null ? "" : p.where()))
                     .toList();
-            Optional<Place> asWanted = usable.stream().filter(p -> suits(v, p)).findFirst();
+            Optional<Reached> asWanted = usable.stream().filter(p -> suits(v, p)).findFirst();
             if (asWanted.isPresent()) {
                 left.add(new Left(v, asWanted.get()));
                 continue;
@@ -84,18 +87,18 @@ final class Choice {
         }
         left.sort(BEST_FIRST);
         Left best = left.getFirst();
-        String better = best.place().serves() ? "is the one serving now" : "was preferred";
+        String better = best.at().serves() ? "is the one serving now" : "was preferred";
         left.stream().skip(1).forEach(l -> out.add(new RuledOut(l.version().address(), Reason.ANOTHER_IS_BETTER, List.of(),
                 "would do too, but " + best.version().address() + " " + better)));
-        return new Answer.Directions(request, best.version().address(), best.place().instance(), best.place().where(),
-                access(best.version()), best.place().where() == null ? List.of() : best.version().everyWay(),
+        return new Answer.Directions(request, best.version().address(), best.at().instance(), best.at().where(),
+                access(best.version()), best.at().where() == null ? List.of() : best.version().everyWay(),
                 why(best, left.size()), out, running.observedAt(),
                 best.version().isWithdrawn() ? List.of(best.version().address() + " was withdrawn: "
                         + best.version().withdrawn()) : List.of());
     }
 
     private static String why(Left best, int left) {
-        if (best.place().serves()) {
+        if (best.at().serves()) {
             return "it is the one serving now";
         }
         return left == 1 ? "it is the only one running that meets the request"
@@ -103,8 +106,8 @@ final class Choice {
     }
 
     /** Whether the caller can ask for {@code v} there in the way it said. Nobody can ask across the network for one inside. */
-    private boolean suits(Catalogue.Version v, Place place) {
-        return request.speaks() == null || place.where() != null
+    private boolean suits(Catalogue.Version v, Reached at) {
+        return request.speaks() == null || at.where() != null
                 && v.everyWay().stream().anyMatch(w -> w.speaks().equals(request.speaks()));
     }
 
@@ -114,17 +117,17 @@ final class Choice {
                 : v.everyWay().stream().filter(w -> w.speaks().equals(request.speaks())).findFirst().orElseThrow();
     }
 
-    private RuledOut askedAnotherWay(Catalogue.Version v, List<Place> usable) {
+    private RuledOut askedAnotherWay(Catalogue.Version v, List<Reached> usable) {
         String how = usable.stream().allMatch(p -> p.where() == null) ? "runs only inside the program"
                 : v.access() == null ? "the catalogue doesn't say how to call it"
                 : "can only be asked " + Request.asked(v.access().speaks());
         return new RuledOut(v.address(), Reason.ASKED_ANOTHER_WAY, List.of(request.speaks()),
-                (usable.stream().anyMatch(Place::serves) ? "is the one serving now, but " : "would do, but ") + how);
+                (usable.stream().anyMatch(Reached::serves) ? "is the one serving now, but " : "would do, but ") + how);
     }
 
     private Answer.Suggestion suggestion(Left l) {
-        return new Answer.Suggestion(l.version().address(), l.place().where(), request.speaks(),
-                l.place().where() == null ? null : l.version().access().speaks());
+        return new Answer.Suggestion(l.version().address(), l.at().where(), request.speaks(),
+                l.at().where() == null ? null : l.version().access().speaks());
     }
 
     private String name() {
@@ -132,10 +135,10 @@ final class Choice {
     }
 
     /** The first reason not to use {@code v}, or empty if it may be used. */
-    private Optional<RuledOut> ruledOut(Catalogue.Version v, List<Place> places) {
+    private Optional<RuledOut> ruledOut(Catalogue.Version v, List<Reached> reached) {
         Address a = v.address();
         if (!request.wanted().matches(a)) {
-            return Optional.of(somethingElse(a, places.stream().anyMatch(Place::serves)));
+            return Optional.of(somethingElse(a, reached.stream().anyMatch(Reached::serves)));
         }
         if (!v.visibility().allows(request.caller(), Visibility.Use.SERVE)) {
             return no(a, Reason.NOT_FOR_THIS_CALLER, "is marked '" + v.visibility() + "', and "
@@ -148,11 +151,11 @@ final class Choice {
         if (v.isWithdrawn() && !request.wanted().isPinned()) {
             return no(a, Reason.WITHDRAWN, "was withdrawn: " + v.withdrawn());
         }
-        if (places.isEmpty()) {
+        if (reached.isEmpty()) {
             return no(a, Reason.NOT_RUNNING, notRunning(a));
         }
-        if (places.stream().noneMatch(p -> trusted(a, p))) {
-            List<String> roles = places.stream().flatMap(p -> p.roles().stream()).distinct().sorted().toList();
+        if (reached.stream().noneMatch(p -> trusted(a, p))) {
+            List<String> roles = reached.stream().flatMap(p -> p.roles().stream()).distinct().sorted().toList();
             return no(a, Reason.NEVER_SERVED, roles.isEmpty() ? "is running, but has never been put into use"
                     : "is on trial, as the " + String.join(" and the ", roles));
         }
@@ -188,16 +191,16 @@ final class Choice {
     }
 
     /** Whether it may be used there: it serves there now, or it has before. */
-    private boolean trusted(Address version, Place place) {
-        return place.serves() || history.served(version, place.where());
+    private boolean trusted(Address version, Reached at) {
+        return at.serves() || history.served(version, at.where());
     }
 
-    /** Every place {@code version} can be used at now: where it answers as itself, and inside the program. */
-    private List<Place> places(Address version) {
-        List<Place> places = new ArrayList<>();
+    /** Everywhere {@code version} can be used now: where it answers as itself, and inside the program. */
+    private List<Reached> reached(Address version) {
+        List<Reached> reached = new ArrayList<>();
         for (InventorySnapshot.Standing s : running.standings()) {
             if (s.usable() && is(s.version(), version)) {
-                places.add(new Place(s.where(), s.instance(), roles(version, s.where())));
+                reached.add(new Reached(s.where(), s.instance(), roles(version, s.where())));
             }
         }
         Set<String> inside = roles(version, null);
@@ -206,9 +209,9 @@ final class Choice {
             inside.add(SERVE);
         }
         if (!inside.isEmpty()) {
-            places.add(new Place(null, null, inside));
+            reached.add(new Reached(null, null, inside));
         }
-        return places;
+        return reached;
     }
 
     private Set<String> roles(Address version, String where) {

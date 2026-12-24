@@ -33,6 +33,15 @@ Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes nam
 - `Catalogue.template(version, runs)` gives the one the version's `template` aspect names, or the one for where it runs. The root has only that aspect's schema (`catalogue-template@1.0`), as for `cost`, since catalogues have version definitions of their own at 1.1.
 - The listing carries templates, for the inventory. A lookup by a template's address finds nothing, as for a location.
 
+## Places
+
+- Spec 10, section 8, and spec 05, section 50. A `PLACE` kind: any address whose kind starts `place.`, such as `pkg:place.region/paris`. No version. Its aspects (`about`, `inside`) are in `pkg:definition/place@1.0`, the same for every kind.
+- **Each kind of place has a definition of its own,** `pkg:definition/place.region@1.0`, with one aspect, `place` (`description`, `inside`: qualifier to kind, `close`). `PlaceKind` reads it, not `Definition`, so a new kind needs no code. The root has region, zone and computer; a platform's kinds come with whatever reads the platform.
+- An address has exactly the qualifiers its kind's `inside` lists. Anything else a place is inside goes in the entry's own `inside: { places: [...] }`. A later version of a kind may change `close`, never `inside`.
+- `Places` reads them: `around(place)`, `in(place)`, `matching(search)`. A place with no entry can be asked about too. A search with a word no kind uses is refused, since finding nothing would look like an answer. `matching` follows entries' `inside` as well as addresses.
+- In YAML, an address with a `?` needs quotes inside `[ ]`.
+- Not in the typed `Catalogue`, a lookup or the listing yet. The inventory will need them in the listing (`docs/places-plan.md`, step 2).
+
 ## Reading it: lookups, not copies
 
 - `Entries` reads entries as the typed `Catalogue` (capabilities, outcomes as `Recipe`s, schemas with content; definitions and aspects it doesn't know are left out, and travel in `Answer.wire()`, read with `Answer.aspect`), which every reader still works with; `Catalogue.fromTree` parses that typed shape (tests write it directly) and `Catalogue.load(path)` reads a log.

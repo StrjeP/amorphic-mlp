@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-place@1.0",
+  "title": "One kind of place: what it is, which places its address names it by, and whether two things in the same one are close to each other",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["description", "close"],
+  "properties": {
+    "description": { "type": "string", "minLength": 1 },
+    "inside": {
+      "type": "object",
+      "description": "the qualifiers that its address needs, each with the kind of place it names: { region: place.region }",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": { "type": "string", "pattern": "^place(\\.[a-z][a-z0-9-]*)+$" }
+    },
+    "close": {
+      "type": "boolean",
+      "description": "true for a computer or a region; false for one that says who something belongs to, or who can reach it"
+    }
+  }
+}

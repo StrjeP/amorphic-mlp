@@ -52,6 +52,11 @@ public final class Aspects {
      */
     public static final String OTHER_WAYS = "other-ways";
 
+    /** On the definition of a kind of place: what it is, and how the address of one is read ({@link PlaceKind}). */
+    public static final String PLACE = "place";
+    /** On a place: what it is inside, besides the places its address names (spec 10, section 8). */
+    public static final String INSIDE = "inside";
+
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]*");
 
     /** What kind of entry an address is. */
@@ -73,7 +78,9 @@ public final class Aspects {
         /** {@code pkg:dataset/<name>}: a kind of data, with its owner and how long it is kept; its items carry an id. */
         DATASET,
         /** {@code pkg:template/<name>}: how long things of one technology may take to start and to come back. */
-        TEMPLATE;
+        TEMPLATE,
+        /** {@code pkg:place.<kind>/<name>?...}: somewhere that things run or are kept ({@link PlaceKind}). */
+        PLACE;
 
         public String label() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -95,6 +102,16 @@ public final class Aspects {
             if (dev.amorphic.addressing.Instance.KIND.equals(kind)) {
                 throw new IllegalArgumentException(address + " names a running instance, which the inventory finds;"
                         + " a catalogue holds what it realises");
+            }
+            if (kind.equals("place") || kind.startsWith("place.")) {
+                if (kind.equals("place")) {
+                    throw new IllegalArgumentException(address + " doesn't say what kind of place it is, such as"
+                            + " pkg:place.region/" + address.name());
+                }
+                if (address.version().isPresent() || address.range().isPresent()) {
+                    throw new IllegalArgumentException("a place has no version; got " + address);
+                }
+                return PLACE;
             }
             if ("catalogue".equals(kind) || "location".equals(kind) || "dataset".equals(kind)
                     || "template".equals(kind)) {

@@ -178,7 +178,7 @@ A **realm** is the outermost part of an address (section 4). There may be more t
 
 - **Which realm a name or a location belongs to.** Both sides may have a cluster called `main` in Paris, and they aren't the same one. Today every address starts with `pkg`, so there is nowhere to say it.
 - **That two names mean the same thing,** or nearly. One side may call a place a zone, and the other a data centre. A lens ([spec 08](08-lenses.md)) could let each see the other's in its own words.
-- **Places inside places, to any depth.** A namespace is in a cluster, and the cluster is in a region ([spec 10](10-recipes-instances-and-resources.md), section 8). So a place is known by its location, which is every step down to it. An address has one name, and its qualifiers have no order, so it can't hold those steps. Parts inside parts have the same limit (section 8).
+- **Places inside places, to any depth.** A namespace is in a cluster, and the cluster is in a region ([spec 10](10-recipes-instances-and-resources.md), section 8). So a place is known by its location, which is every step down to it. For places this is settled: the address names the last step, its qualifiers name the others, and the definition of its kind says which is inside which ([spec 05](05-catalogue.md), section 50). Parts inside parts still have no such form (section 8).
 
 Catalogues can already link to each other and pass a question on ([spec 05](05-catalogue.md), sections 28 to 34), but they all share one realm. Addresses already written would have to stay readable, as instance names did when their form changed. The early plan reached the same point about `pkg:`, for other reasons: items 7 and 8 [in its list for discussion](../history/walking-skeleton-plan.md#for-discussion).
 

@@ -1,6 +1,6 @@
 # Places: Plan
 
-**Status: agreed, 24 December 2026.** Drafted by Claude, and settled with the user the same day. Nothing is built. This is the third step of [spec 10](specs/10-recipes-instances-and-resources.md), section 10.
+**Status: agreed, 24 December 2026.** Drafted by Claude, and settled with the user the same day. **The first step is built.** This is the third step of [spec 10](specs/10-recipes-instances-and-resources.md), section 10.
 
 ## Intention
 
@@ -50,7 +50,7 @@ Each is a pull request of its own, and only the framework changes.
 
 | | Step | Done when |
 |---|---|---|
-| 1 | **A location, and places in the catalogue.** Each kind of place has a specification, which lists the qualifiers that identify one, and says whether sharing it means being close. A place can have an entry, with a description, an owner and its platform | Two clusters each have a namespace called `pricing`, and they are never mixed up. Everything in Paris can be listed |
+| 1 | **A location, and places in the catalogue.** Each kind of place has a specification, which lists the qualifiers that identify one, and says whether sharing it means being close. A place can have an entry, with a description, an owner and its platform | Two clusters each have a namespace called `pricing`, and they are never mixed up. Everything in Paris can be listed. **Done, 24 December 2026:** [spec 05](specs/05-catalogue.md), section 50. Nothing uses it yet |
 | 2 | **What a platform says, in one form.** The inventory joins what was found to what is known: the declared instances, and the places in the catalogue. It keeps a record, so something that has gone is still known | A test with an invented platform, two kitchens, finds an instance in each. It reports one that nobody declared, and a kitchen that should be there and isn't |
 | 3 | **The Docker reader, and its lens.** It asks Docker, and writes what the lens shows. It can be run by itself, on any computer that has Docker. A lens can be agreed once for many items | It shows the listing above for real containers. Two containers that differ only in a password look exactly the same. The tests use answers recorded from Docker, so they don't need it |
 | 4 | **The nearest one.** The Concierge chooses the version first, as now, and then the instance nearest to the caller. A caller can also insist, such as "only in France" | London is given the lasagne from London. If London closes, it is given the one from Paris, unless it said that only London will do |
@@ -70,7 +70,7 @@ With the user, 24 December 2026.
 - **The specification lists the qualifiers that identify a place,** and any other is refused. Otherwise one place could have two addresses, such as one that says `country=france` and one that doesn't. That France contains Paris is written once, in the entry for Paris.
 - **`pkg:` stays for now.** It will become the realm in which the address is specified and instantiated.
 
-The address code already reads this form, and the order of the qualifiers makes no difference. One thing is new: searching by part of a kind, or by qualifiers alone, for "everything in Paris". Spec 10 says that an address can't hold a location because its qualifiers have no order. That is wrong, since the specification gives the order, and step 1 corrects it.
+The address code already read this form, and the order of the qualifiers makes no difference. One thing was new: searching by part of a kind, or by qualifiers alone, for "everything in Paris". Spec 10 said that an address can't hold a location because its qualifiers have no order. That was wrong, since the specification gives the order, and step 1 corrected it.
 
 **2. There is a fourth amount, *allowed*:** the most that something may use. Spec 10 has the other three.
 
@@ -119,7 +119,7 @@ It also showed what is missing:
 - **They answer different questions.** A namespace says who something belongs to, and a program is in exactly one. A network says who can talk to whom, and a container can be on several.
 - **Whoever runs the reader names the computer,** and the reader refuses to run without a name. Docker called the test computer `orbstack`, after the tool that runs it, so two computers could easily share a name. Docker's own identity for the computer is recorded beside it, to show if two were given the same one.
 
-Step 1 corrects spec 10, which says that a network can stand for a namespace.
+Step 1 corrected spec 10, which said that a network can stand for a namespace.
 
 **6. Each kind of place says whether sharing it means being close,** in its specification. The smallest shared place that does is the nearest.
 
@@ -127,13 +127,13 @@ Step 1 corrects spec 10, which says that a network can stand for a namespace.
 |---|---|
 | Computer, zone, region | Namespace, network, cluster |
 
-- **Spec 10 says only "the smallest place they share",** and that goes wrong. Two programs in one namespace may be on different sides of a city. Step 1 corrects it.
+- **Spec 10 said only "the smallest place they share",** and that goes wrong. Two programs in one namespace may be on different sides of a city. Step 1 corrected it.
 - **When we don't know where something is,** it depends on what was asked. "The nearest, please" is a preference, so it can still be offered, after those that are known to be near. "Only in France" is a rule, so it is refused, and the caller is told why.
 - **If two are equally near,** the Concierge chooses as it does today.
 
 ## Things to watch
 
-- **The word "place" is used already.** The inventory and the Concierge use it for a web address where a version is reached. Step 1 should give one of them another word, or a reader will meet both meanings on one page.
+- **The word "place" was used already,** by the inventory and the Concierge, for a web address where a version is reached. Step 1 gave that one other words, in the code's notes and private names. Nothing that a demo prints used it.
 - **Two kinds of fingerprint.** On this computer, the image's fingerprint is the same as the one it would be fetched by. Some set-ups of Docker give two different ones. The reader should keep both where they differ.
 - **A replaced container is a new one.** Docker gives it a new identity, though our instance may be the same. So the container is only how the instance is held now, as a web address is how it is reached.
 - **It shows everything on the computer,** including containers that have nothing to do with us. That is the point of the fourth question, but the page should say so.

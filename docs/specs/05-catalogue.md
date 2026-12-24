@@ -500,6 +500,45 @@ An adapter can only describe a `GET` for now, so a REST API that needs a `POST` 
 
 The root has only the schema (`pkg:schema/catalogue-other-ways@1.0`). A catalogue that wants the aspect names it in a version definition of its own, as for a cost.
 
+## 50. Places
+
+24 December 2026, as the third step of [spec 10](10-recipes-instances-and-resources.md), which says what a place is for (section 8). A place is an entry, and so is each **kind** of place:
+
+```yaml
+- entry: pkg:definition/place.restaurant.kitchen@1.0
+  place:
+    description: One kitchen.
+    inside: { region: place.region }
+    close: true
+
+- entry: pkg:place.restaurant.kitchen/main?region=paris
+  about: { description: The first kitchen., owner: chef-paris }
+
+- entry: pkg:place.region/paris
+  about: { description: Our region in France. }
+  inside: { places: [pkg:place.country/france] }
+```
+
+- **A kind says how the address of one is read.** `inside` lists the qualifiers, each with the kind of place that it names. An address has all of them, and no others, so one place has one address.
+- **It says whether sharing one means being close.** Two things in one region are close to each other. Two things in one namespace may not be.
+- **What else a place is inside goes in its entry.** Paris says once that it is in France, and nothing in Paris has to repeat it. A cluster can say that it is in several zones.
+- **Any other places it is inside are worked out.** The kitchen above is in France, because it is in Paris. A place that turns out to be inside itself is refused.
+- **What identifies a kind never changes.** A later version may change its description, or whether it means being close.
+
+The root has three kinds that belong to no platform: `place.region`, `place.zone` and `place.computer`. A catalogue adds others, such as `place.country` above, with no change to the code.
+
+**To find places,** leave out parts of the address:
+
+| Search | Finds |
+|---|---|
+| `pkg:place.restaurant.kitchen/main` | Every kitchen called `main`, in any region |
+| `pkg:place.restaurant/*` | Every place of the restaurant's own kinds |
+| `pkg:place/*?region=paris` | Everything in Paris, whether its own address says so or not |
+
+A search with a word that no kind of place uses is refused, because finding nothing would look like an answer.
+
+Places aren't in the listing or in a lookup yet. The inventory will need them there, in the next step.
+
 ## Decisions
 
 5 December 2026, with the user:
