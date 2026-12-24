@@ -6,7 +6,9 @@ You are in charge of a shop's six small services. They all work, and nobody want
 
 No AI is called when you run it, and nothing is spent. The shop, the library and the notice are invented. The AI's work is real, and was recorded beforehand.
 
-## Written once
+It is told in short stories about one week, so take them in order.
+
+## 1. Written once
 
 *Read one change, and use it everywhere.*
 
@@ -34,41 +36,46 @@ The fixed library has new names for some of the things it does, so each service'
 
 You need Java 21, curl and jq. The tour takes about two minutes, and a minute or two more the first time, while it builds. When you have finished, `./forced-change-demo down` clears up.
 
-**Why does each step work?** [The deep dive](docs/deep-dive.md) explains.
+## 2. Caught on Thursday
+
+*A fault found in one service is looked for in all of them.*
+
+### What it shows
+
+- **Passing every test isn't proof.** Real requests ask things that nobody thought to test.
+- **A fault is corrected once.** You put the rules right, and not each service.
+- **One catch protects every service.** The same fault was hiding in one that nobody suspected.
+
+### The set-up
+
+By Wednesday evening, three services are patched and in use. The fourth, `returns`, decides at the till whether something may be brought back, within 28 days. Its patched version has passed every test. It is still only being compared, and Friday is one day away.
+
+### What happens
+
+1. **On Thursday the two disagree.** The old `returns` and the patched one give different answers to 12 of the day's 30 requests. The system holds the patched one back, however close Friday is.
+2. **You say which is right.** A receipt says 02/03/2027, and today is 4 March. The old one reads that as 2 March, and allows the return. The patched one reads it as 3 February, and refuses. The library's release notes never mentioned the change.
+3. **The AI corrects the rules.** One rule changes: dates that people write are read with the day first. You approved the old rules and not these, so you are asked again.
+4. **The new rules run on all four services.** Two come out exactly as they were. `returns` is different, as you would expect. So is `gift-cards`, which has been in use since Wednesday.
+5. **Nobody had met that fault yet.** Every gift card so far ran out at the end of a month, and 31/03 can only be read one way. A card good until 01/04 would have been refused. Both services are compared again, and the corrected ones take over.
+
+```bash
+./forced-change-demo tour caught
+```
+
+It takes about two minutes, and asks you one question.
+
+**Why does each step work?** [The deep dive](docs/deep-dive.md) explains both stories.
 
 ## The rest of the week
 
-The rules have a fault that nobody has seen yet.
-
-1. **Caught on Thursday.** One patched service disagrees with the old one, before any customer has had its answer.
-2. **One correction, every service.** The rules are put right and run again everywhere. That finds the same fault in a service already in use.
-3. **The one you can't patch.** The supplier has no fix, and it is Friday. You choose between three ways out.
-4. **Can you show what was done?** Every change is made again from the records, and each gives exactly the same result.
+1. **The one you can't patch.** The supplier has no fix, and it is Friday. You choose between three ways out.
+2. **Can you show what was done?** Every change is made again from the records, and each gives exactly the same result.
 
 ```bash
 ./forced-change-demo tour week
 ```
 
 This tells the whole week, starting again from Monday. It takes about seven minutes, and asks you two questions.
-
-### The moment that matters
-
-On Thursday, the patched `returns` service disagrees with the old one. This is from a real run. The service decides whether something may be returned, within 28 days:
-
-```text
-    The receipt says     02/03/2027
-    Today is             4 March 2027
-    The old build says   allowed
-    The patched build    refused
-```
-
-The old library reads that date as 2 March. The fixed one reads it as 3 February, and its release notes don't say so. The patched service had passed every test it was given. Comparing the two on real requests found the fault, while customers were still getting the old one's answers.
-
-Because the change was written once, it is also corrected once:
-
-![The corrected rules, run over four services: two are unchanged, and two are different, one of them already in use](docs/images/one-catch.svg)
-
-In the picture, a **rewrite** is the set of rules the AI wrote, and a **build** is a service made ready to run.
 
 ## Go further
 

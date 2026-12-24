@@ -12,7 +12,7 @@
 
 ## The short tours
 
-- The demo is being split into four short stories: "Written once" (`./forced-change-demo tour`, `tour-written.sh`, Monday to Wednesday), then "Caught on Thursday", "The one you can't patch" and "Can you show it?", which aren't built yet and are still in `tour week`. Each says what happens; the reasons go in `docs/deep-dive.md`.
+- The demo is being split into four short stories: "Written once" (`./forced-change-demo tour`, `tour-written.sh`, Monday to Wednesday) and "Caught on Thursday" (`tour caught`; answering "patched" explains and asks again), then "The one you can't patch" and "Can you show it?", which aren't built yet and are still in `tour week`. Each says what happens; the reasons go in `docs/deep-dive.md`.
 - `run/scripts/tour-lib.sh` is what they share. The short tours say "the rules" and "in use", never "rewrite", "build" or "serving", and `expect` stops one if its words would no longer be true.
 
 ## Builds, rewrites and evidence

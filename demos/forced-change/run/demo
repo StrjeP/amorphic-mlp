@@ -440,6 +440,8 @@ Patched by Friday: a library in a shop's six small services has a hole, and must
 
   $DEMO_NAME tour [--no-pause]   start here: an AI writes one change, you approve it, and it patches two services (about
                         two minutes; Enter approves)
+  $DEMO_NAME tour caught [--no-pause]   a patched service gives a wrong answer, and the same fault is found in another
+                        (about two minutes; it asks one question)
   $DEMO_NAME tour week [--no-pause] [--labels older|off|accept]   the whole week in nine panels, from a fresh run (about
                         seven minutes; Enter approves, and you are asked two questions)
 
@@ -492,6 +494,7 @@ case "${1:-help}" in
   took) cmd_took ;;
   tour)
     case "${2:-}" in
+      caught) exec "$ENV_DIR/scripts/tour-caught.sh" "${@:3}" ;;
       week) exec "$ENV_DIR/scripts/tour-week.sh" "${@:3}" ;;
       *) exec "$ENV_DIR/scripts/tour-written.sh" "${@:2}" ;;
     esac ;;
