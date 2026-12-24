@@ -41,6 +41,8 @@ Constraints are written in the address, which can already say them:
 
 The request also says who is asking, because two callers may be allowed different things.
 
+**It may say how the caller will ask,** too: over REST, or with an envelope (spec 02). This is kept out of the address, because it says nothing about what does the work ([spec 09](09-answers-made-of-parts.md), section 3).
+
 **There is no word for "legacy".** Which version is the old one changes with every release, so a caller that depends on an old version names it, or a range that contains it.
 
 ## 4. Choosing
@@ -51,7 +53,8 @@ The Concierge leaves out every version that:
 2. the caller may not have (its visibility, spec 01);
 3. has no **confirmed** binding (section 5);
 4. is on trial, or runs but has never been put into use;
-5. is withdrawn, unless the caller asked for exactly that version. It then comes with a warning.
+5. is withdrawn, unless the caller asked for exactly that version. It then comes with a warning;
+6. can't be asked in the way the caller said, if it said. One inside the program can't be asked across the network at all.
 
 If the version now serving is among those left, it is the best. Otherwise the best is the highest version left.
 
@@ -136,7 +139,7 @@ Most of this exists. Expectations already stay open, have two times, are kept as
 They hold:
 
 - the version chosen, and the instance that is running it;
-- where it is, and how to call it: with an envelope, or through an adapter (spec 02). If it can be called in several ways, they are all given, with the usual one first (spec 05, section 49). One inside the program has none, since nobody outside can call it;
+- where it is, and how to call it: with an envelope, or through an adapter (spec 02). If it can be called in several ways, they are all given, with the usual one first (spec 05, section 49), and a caller that said how it will ask is told that way. One inside the program has none, since nobody outside can call it;
 - why it was chosen, and why each other version was not;
 - when the system was last looked at.
 
@@ -144,7 +147,7 @@ For a caller asking for `pkg:kitchen/bake?oven=gas`, in words (this shows what i
 
 > Use `bake@1.0`, at the old gas oven. It is the only gas oven running. `bake@1.1` is the one serving now, and is electric.
 
-**No match is an answer too.** It says what was asked for, what there is, and which constraint ruled each one out. Nothing is quietly put in its place.
+**No match is an answer too.** It says what was asked for, what there is, and which constraint ruled each one out. Nothing is quietly put in its place. If only the way of asking is wrong, it also says what could be put in front (spec 09, section 5).
 
 **Directions go out of date.** A caller checks that who answers is who it was sent to. If not, or if nobody answers, it asks again.
 

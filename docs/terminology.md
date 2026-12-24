@@ -174,7 +174,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 | Word | Meaning |
 |---|---|
 | **Concierge** | Tells a caller which running version meets its needs, and where it is. It doesn't make the call |
-| **Request** | What a caller needs, with its constraints, and who is asking |
+| **Request** | What a caller needs, with its constraints, who is asking, and how they will ask if they say |
 | **Constraint** | Something the answer must meet: a version, a range of versions, or a quality such as the language |
 | **Preference** | How to choose when several versions meet the constraints |
 | **Directions** | The Concierge's answer: which version, where it is, every way to call it, and why |
@@ -197,7 +197,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 14. An answer made of parts
 
-**Decided, 24 December 2026,** with [spec 09](specs/09-answers-made-of-parts.md). Only its first step is built: recording every way that a version can be called.
+**Decided, 24 December 2026,** with [spec 09](specs/09-answers-made-of-parts.md). Two steps are built: recording every way that a version can be called, and saying what could be put together. Nothing is joined yet.
 
 | Word | Meaning |
 |---|---|

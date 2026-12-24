@@ -73,7 +73,8 @@ public final class Concierge {
         return switch (answer) {
             case Answer.Directions d -> new Answer.Directions(d.request(), d.version(), d.instance(), d.where(),
                     d.access(), d.ways(), d.why(), d.others(), d.lookedAt(), all);
-            case Answer.NoMatch n -> new Answer.NoMatch(n.request(), n.why(), n.others(), n.lookedAt(), all);
+            case Answer.NoMatch n -> new Answer.NoMatch(n.request(), n.why(), n.others(), n.couldBe(), n.lookedAt(),
+                    all);
             case Answer.CannotTell c -> new Answer.CannotTell(c.request(), c.why(), all);
         };
     }
