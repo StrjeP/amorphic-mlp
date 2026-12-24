@@ -53,6 +53,7 @@ Some things may never be changed at all. What a version needs and gives back is 
 - **Schemas:** the shape of the data that each step is sent and gives back.
 - **How to call a version.** One that runs as a service may answer in several ways, such as over REST as well as in the framework's own form. The catalogue can list them all, with the usual one first.
 - **Places:** where things may run, such as Paris, or one kitchen in it. Each kind of place says how its address is read, so two kitchens called `main` are never mixed up. Ask for everything in Paris, and it finds things of every kind.
+- **Recipes of parts:** what is brought together to make something that stays, such as a service. A part can be left open, as in *a gratin of any vegetable*. The catalogue checks whatever is chosen for it, and says everything that is wrong with it. It also adds up how much memory the whole thing needs. Nothing is made from one yet.
 - **Who may see a version.** One can be private, on trial, or open to everyone.
 
 A system can have more than one catalogue. Some of the demos keep a second, called the **workshop**, where new versions wait until they have earned a place in the first.
@@ -64,6 +65,7 @@ A system can have more than one catalogue. Some of the demos keep a second, call
 | `FileCatalogue` | Reads the file, answers questions, and refuses what breaks the rules |
 | `Lookup`, `Answer` | A question, and what comes back |
 | `Places`, `PlaceKind` | What is inside what, and how each kind of place is addressed |
+| `RecipesOfParts`, `RecipeOfParts`, `FilledRecipe` | A recipe with a part left open, and what happens when it is filled |
 | `CatalogueCache`, `RemoteCatalogue` | Asking a catalogue that runs as a [service of its own](../catalogue-service) |
 | [`ReadmeTest`](src/test/java/dev/amorphic/catalogue/ReadmeTest.java) | The example above, checked each time the tests run |
 

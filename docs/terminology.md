@@ -210,14 +210,16 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 15. What a thing is, how it is made, and what it takes
 
-**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). Recipes of steps are built, and one can use another. Places can be written in the catalogue, and the inventory can join them to what a platform says. The Concierge can choose the nearest instance. Docker has a reader, and other platforms don't yet. Recipes of parts aren't built. **Version** and **instance** mean what they did (section 5).
+**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). Recipes of steps are built, and one can use another. Places can be written in the catalogue, and the inventory can join them to what a platform says. The Concierge can choose the nearest instance. Docker has a reader, and other platforms don't yet. Recipes of parts can be written in the catalogue, and nothing is made from them yet. **Version** and **instance** mean what they did (section 5).
 
 | Word | Meaning |
 |---|---|
 | **Recipe** | How something is made: what it needs, and how that is brought together. A recipe never runs. What runs is an instance made from it, or a run of it |
 | **Recipe of steps** | Gives a result, and is over when the result is there. The composer and the planner work with these |
 | **Recipe of parts** | Makes something that stays until it is taken down, such as a service |
-| **Ingredient** | One thing a recipe needs. It may be the result of another recipe, or be **left open** for whoever uses the recipe to choose |
+| **Ingredient** | One thing a recipe needs. It may be the result of another recipe, or be **left open** for whoever uses the recipe to choose. In a recipe of parts, each one is a **part** |
+| **Module** | A piece of a program that does one job, and that can be picked up and used in other programs. It says what it answers, where to start, which settings it must be given, and how much room it needs. Only a module can fill a part left open |
+| **Filled recipe** | A recipe of parts with nothing left open. It has a name of its own, and says which recipe it fills and with what |
 | **Place** | Somewhere that things run or are kept, of any size: a region, an availability zone, a cluster, a namespace, a disk. It is known by its location, and not by a name. Specified in the catalogue, and realised in the inventory |
 | **Location** (of a place) | Every step down to it, each with its kind: region `paris`, cluster `main`, namespace `pricing`. It is written as an address, `pkg:place.kubernetes.namespace/pricing?cluster=main&region=paris` |
 | **Kind of place** | What a place is, such as a region or a namespace. Its definition in the catalogue says what one is inside, and whether sharing one means being close |

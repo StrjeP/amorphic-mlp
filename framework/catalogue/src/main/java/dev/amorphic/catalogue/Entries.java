@@ -86,9 +86,9 @@ public final class Entries {
                         outcomes.add(o);
                     }
                 }
-                case DEFINITION, CATALOGUE, LOCATION, DATASET, PLACE -> {
+                case DEFINITION, CATALOGUE, LOCATION, DATASET, PLACE, RECIPE -> {
                     // Definitions and links are the catalogue's own; readers of the typed view don't need them. Places are
-                    // read by Places.
+                    // read by Places, and recipes of parts by RecipesOfParts.
                 }
                 case TEMPLATE -> {
                     JsonNode starting = body(e, Aspects.STARTING);

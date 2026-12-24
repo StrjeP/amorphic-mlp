@@ -540,6 +540,53 @@ A search with a word that no kind of place uses is refused, because finding noth
 
 **The listing carries them** (section 11), with the kinds that this catalogue adds, because the inventory compares them with what the platforms find. The root's kinds are left out, since every reader has them. Where two joined catalogues describe one place, the one read first counts. A lookup doesn't return places yet.
 
+## 51. Recipes of parts
+
+24 December 2026, as the first step of [the plan for recipes of parts](../parts-plan.md). [Spec 10](10-recipes-instances-and-resources.md), section 6, says what they are for. A recipe of parts makes something that stays, such as a service, and it may leave a part **open** for somebody to choose:
+
+```yaml
+- entry: pkg:recipe/over-rest@1.0
+  about: { description: Puts a REST layer in front of a Java module., owner: platform-team }
+  needs:
+    parts:
+      rest-layer: { is: "pkg:kitchen/rest-layer@1.0?lang=java" }   # exactly this version
+      module: { any: { lang: java } }                              # left open: any Java module
+    room: { memory: 64 MB, processors: 0.25 }                      # besides what the module needs
+  template: { name: pkg:template/container-service }               # how long to wait for one to start
+
+- entry: pkg:recipe/larder-over-rest@1.0
+  about: { description: "The larder, asked over REST." }
+  fills: { recipe: pkg:recipe/over-rest@1.0, with: { module: "pkg:kitchen/larder@1.0?lang=java" } }
+```
+
+- **A recipe `needs` something, or it `fills` another.** It says which when it is added, and that never changes. A different one is a new version. So a recipe can't come to need itself, because everything it names was there before it.
+- **One that says what it needs has an owner.** One that only fills another needn't have, because the system looks after it (spec 09, section 7).
+- **`room` is what the recipe takes,** without whatever fills its open parts. That is added when they are filled. Memory is written in MB or GB, or in MiB or GiB.
+
+**Only a module can fill a part left open.** A module is a version that can be picked up and used in other programs, and its entry says so:
+
+```yaml
+- entry: pkg:kitchen/larder@1.0?lang=java
+  owner: { name: larder-team }
+  contract: { request: pkg:schema/larder-request@1.0, ensures: { shelves: pkg:schema/shelves@1.0 is held } }
+  module:
+    starts: kitchen.Larder
+    settings: { stock: The path of the stock list. }
+    room: { memory: 64 MB, processors: 0.1 }
+```
+
+- **It says what it answers,** in the contract that it may already have, **where to start, and which settings it must be given.**
+- **The catalogue has what a setting is for, and never its value.** The stock list is in a different place on each computer, and some settings are private. Whoever starts it gives the values. One that is missing, or that the module doesn't have, is refused before anything is made, and the refusal doesn't repeat any value.
+- **It has an owner,** who has to agree to a new way of reaching it.
+
+`module` is like `cost`: the root has its schema, and a catalogue that wants it names it in a version definition of its own. `owner` is the aspect that two of the demos' catalogues have already.
+
+**What fills a part is checked, and everything wrong is said at once.** It is refused if it isn't there, is withdrawn or isn't built yet, isn't what the recipe asks for (Python and not Java, say), isn't a module, doesn't say what it answers, or has no owner.
+
+**A part that is withdrawn later leaves the recipe on record.** What was made from it last year can still be explained. But nobody can follow it now, and whoever asks is told why.
+
+**The listing carries them** (section 11). As for places, a lookup doesn't return them yet, and a recipe in one catalogue can be filled from another that is joined to it. A recipe that is *added* can only name what is in its own catalogue.
+
 ## Decisions
 
 5 December 2026, with the user:

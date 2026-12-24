@@ -160,14 +160,14 @@ It isn't a **template**. The catalogue has those already, and each says, for one
 | Asking for a part nobody has built | Built, in the agent demo: a **demand** |
 | Comparing two answers to the same question | Built |
 | Proposing, and approving by name | Built |
-| A recipe for the front, with an ingredient left open | **Missing** (spec 10, section 6) |
+| A recipe for the front, with an ingredient left open | **Partly.** The catalogue can hold one, and check what fills it ([spec 05](05-catalogue.md), section 51). There is no front yet |
 | Knowing who uses an instance | **Partly.** The Concierge records who it sent where |
 
 **The ways a version can be called came first.** Without them, the system could build something that it doesn't need. A request that says what each part must be came second.
 
 **What is said today is small on purpose.** When a version could do the work but can't be asked in the caller's way, the no names it, where it runs, and what a front would have to do. The version has to be running, the caller has to be allowed to have it, and it can't be withdrawn or on trial. No cost is given, and nothing is looked for in the catalogue that isn't running.
 
-The next step is one real recipe of parts: `positions`, with a REST layer in front. [The plan](../parts-plan.md) is agreed, and starts with a kitchen: `positions` waits until a newcomer has finished with the first demo.
+The next step is one real recipe of parts: `positions`, with a REST layer in front. [The plan](../parts-plan.md) has four steps, and the first is built. It starts with a kitchen: `positions` waits until a newcomer has finished with the first demo.
 
 ## 11. Decided
 
