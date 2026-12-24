@@ -218,12 +218,13 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 | **Recipe of steps** | Gives a result, and is over when the result is there. The composer and the planner work with these |
 | **Recipe of parts** | Makes something that stays until it is taken down, such as a service |
 | **Ingredient** | One thing a recipe needs. It may be the result of another recipe, or be **left open** for whoever uses the recipe to choose |
-| **Place** | Somewhere that things run or are kept, of any size: a region, an availability zone, a cluster, a namespace, a disk. Specified in the catalogue, and realised in the inventory |
+| **Place** | Somewhere that things run or are kept, of any size: a region, an availability zone, a cluster, a namespace, a disk. It is known by its location, and not by a name. Specified in the catalogue, and realised in the inventory |
+| **Location** (of a place) | Every step down to it, the largest first, each with its kind: region `paris`, cluster `main`, namespace `pricing` |
 | **Platform** | What runs a place, and shares out the room in it, such as Kubernetes |
 | **Commitment** | What a platform is holding for one instance, whether it is used or not |
 
 - **A template isn't a recipe.** It says how long to wait for something to start or come back, and what to do if it doesn't (section 12).
-- **A location isn't a place.** It is where a kind of data is found.
+- **A `location` entry in the catalogue is older, and means something else:** where a kind of data is found. Write "data location" in full for that one.
 
 ## What would change
 

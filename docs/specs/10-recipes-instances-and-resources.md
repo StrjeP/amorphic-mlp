@@ -24,7 +24,7 @@ We answer some of these now, but we have been using a few words for more than on
 | **Recipe** | How it is made: what it needs, and how that is brought together | The page in the book | A module, something in front of it, and 512 MB of memory |
 | **Ingredient** | One thing a recipe needs | Béchamel | A price, over REST |
 | **Instance** | One that exists | The lasagne in the Paris oven | Java pricing 1.1, running in Paris |
-| **Place** | Somewhere that things run or are kept, of any size | The Paris kitchen, or one oven in it | A region, a cluster, or a namespace in it |
+| **Place** | Somewhere that things run or are kept, of any size. It is known by its **location**: every step down to it, from the largest | The Paris kitchen, or one oven in it | A region, a cluster, or a namespace in it |
 | **Platform** | What runs a place, and shares out the room in it | The kitchen's manager | Kubernetes |
 | **Commitment** | What is held for one instance, in one place | One oven shelf until nine o'clock | 512 MB of a cluster's memory |
 
@@ -141,8 +141,18 @@ A commitment and a topology look alike, but they face different ways. A topology
 | **Bucket, disk** | Somewhere that files are kept | Whoever is running out of room |
 
 - **The list of kinds is open.** Each platform has its own words, and we use them. Adding a kind needs no change to the framework.
-- **A place says which places it is within.** The namespace is within the cluster, and the cluster is within Paris.
 - **They don't form a single ladder.** A cluster often covers several zones, so a namespace isn't in any one of them. An instance is in both a namespace and a zone, and is recorded in both.
+
+### A place is known by its location, and not by a name
+
+A postal address says where a house is, step by step. The house needs no name, and nobody confuses 12 High Street in one town with 12 High Street in another. A place here works in the same way. Its **location** is every step down to it, the largest first, and each step says what kind it is:
+
+> region `paris` / cluster `main` / namespace `pricing`
+
+- **Two places can't be confused.** Two clusters may each have a namespace called `pricing`, but their locations differ.
+- **What a place is inside can be read from its location.** Everything in Paris has a location that starts with region `paris`, so nothing has to be looked up.
+- **It can stop at any step.** Region `paris` alone is a place too, and a larger one.
+- **A program that moves is still the same instance.** It is only in another place. Its location is recorded beside it, and is never part of its name.
 
 ### Specified in the catalogue, realised in the inventory
 
@@ -150,13 +160,15 @@ A place follows the same rule as everything else here. The catalogue says what i
 
 ```yaml
 # A sketch, to show the idea. Nothing reads this yet.
-- entry: pkg:place/paris
-  about: { kind: region, description: Our region in France. }
-- entry: pkg:place/paris-cluster
-  about: { kind: cluster, within: [pkg:place/paris], platform: kubernetes, owner: platform-team }
-- entry: pkg:place/pricing?in=paris-cluster
-  about: { kind: namespace, owner: pricing-team }
+- place: [ region: paris ]
+  about: { description: Our region in France. }
+- place: [ region: paris, cluster: main ]
+  about: { platform: kubernetes, owner: platform-team }
+- place: [ region: paris, cluster: main, namespace: pricing ]
+  about: { owner: pricing-team }
 ```
+
+An address as we write it today can't hold this. After `pkg:` and the kind there is room for one name, and what follows the `?` has no order. How a location is written as an address is settled when places are built.
 
 | | The catalogue says | The inventory says |
 |---|---|---|
@@ -190,11 +202,11 @@ Kubernetes already decides which machine a program runs on, and does it well. It
 
 Each platform needs a small reader of its own, and the rest of the system sees them all in one form.
 
-**A location isn't a place.** In the pipeline and capacity demos, a **location** is where a kind of data is found, such as the sales report's. The storage that it is kept in would be a place. The capacity demo's disk, which has a size and a price, is really a place that was written down as a location.
+**The catalogue already has entries called `location`,** and they mean something else: where a kind of data is found, such as the sales report's. They do have names. We call one a **data location**, in full, so that the two aren't mixed up. The capacity demo's disk, which has a size and a price, is really a place that was written down as a data location.
 
 ## 9. What this makes possible
 
-**The nearest one.** Every instance is in some places, and a caller is an instance too. The Concierge would choose the version first, as now, and then the instance that shares the smallest place with the caller: the same zone if there is one, and otherwise the same region. Nobody has to measure a distance.
+**The nearest one.** Every instance is in some places, and a caller is an instance too. The Concierge would choose the version first, as now, and then the instance that shares the smallest place with the caller: the same zone if there is one, and otherwise the same region. That is read by comparing two locations, step by step, and nobody has to measure a distance.
 
 **Only in France.** A request could name a place of any kind as a **constraint**. Being near is only a **preference**.
 
@@ -255,7 +267,7 @@ The framework's parts can be built with a kitchen as their test. Nothing changes
 
 - **Places are specified in the catalogue and realised in the inventory,** so that it can be seen, for example, that a Docker image is used in a Kubernetes deployment.
 - **A place can be of any size and kind:** an availability zone, a cluster, a namespace and so on.
-- **A namespace is named with the place it is in,** `pkg:place/pricing?in=paris-cluster`, because two clusters may each have one called `pricing`.
+- **A place is known by its location, and not by a name.** Its location is every step down to it, from the largest.
 - **A place needn't be in the catalogue first.** One that is found and wasn't specified is reported, and each catalogue says whether that is allowed, as for instances.
 
 **Noted for the future,** by the user: there may be more than one store of what is known, each with its own places, and an address will have to say more than `pkg:` can. [Spec 01](01-consistent-addressing.md#when-realms-touch), section 10, has the note.
