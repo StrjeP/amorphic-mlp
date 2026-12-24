@@ -646,9 +646,10 @@ Making room: every night the shops' orders arrive and a sales report is made by 
 The shops and their orders are invented, and the nights are simulated, so months take seconds. The files are real,
 on a disk of 40 MB, small on purpose. The governor measures the disk each night and says when it will run out.
 
-  tour [--no-pause]  the whole story in seven panels, in plain words, from a fresh run (about five minutes;
-                  Enter approves each proposal)
-  tour memory     the second story, in five panels: a program runs short of memory, and its replacement proves
+  tour [--no-pause]  start here: the disk will be full by Christmas, and room is made in time (about two minutes)
+  tour storage [--no-pause]  the whole year in seven panels: delete, move, ask, and buy last (about five minutes; Enter
+                  approves each proposal, and it asks one question)
+  tour memory     a story of its own, in five panels: a program runs short of memory, and its replacement proves
                   itself before it takes over (about five minutes)
   run             run the next night, and show its report and the disk (the first is 2026-10-01)
   until <night>   run every night up to this one, such as 2026-12-05
@@ -686,7 +687,8 @@ shift || true
 case "$cmd" in
   tour)
     if [[ "${1:-}" == "memory" ]]; then shift; exec "$ENV_DIR/scripts/tour-memory.sh" "$@"; fi
-    exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
+    if [[ "${1:-}" == "storage" ]]; then shift; exec "$ENV_DIR/scripts/tour-storage.sh" "$@"; fi
+    exec "$ENV_DIR/scripts/tour-christmas.sh" "$@" ;;
   up)    cmd_up ;;
   run)   cmd_run ;;
   until) cmd_until "$@" ;;

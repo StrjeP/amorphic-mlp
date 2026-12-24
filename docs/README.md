@@ -13,10 +13,10 @@ Each demo can be met in three ways. The **tour** tells the story in your termina
 | · act 2, work you don't run | `./pipeline-demo tour order`, then `./pipeline-demo tour accountant` | [Work you don't run](../demos/pipeline/docs/article-work-you-dont-run.md) | [Guide](../demos/pipeline/docs/guide-work-you-dont-run.md) |
 | · act 3, one late file | `./pipeline-demo tour network` | [One late file](../demos/pipeline/docs/article-one-late-file.md) | [Guide](../demos/pipeline/docs/guide-one-late-file.md) |
 | **Judging the answer** | `./agent-demo tour`. Three later stories are on [its page](../demos/agent/README.md) | [Judging the answer](../demos/agent/docs/article.md) | [Guide](../demos/agent/docs/guide.md) |
-| **Making room** | `./capacity-demo tour`, then `./capacity-demo tour memory` | [Making room](../demos/capacity/docs/article.md) | [Guide](../demos/capacity/docs/guide.md) |
+| **Making room** | `./capacity-demo tour`. Two longer tours are on [its page](../demos/capacity/README.md) | [Making room](../demos/capacity/docs/article.md) | [Guide](../demos/capacity/docs/guide.md) |
 | **Patched by Friday** | `./forced-change-demo tour` | [Patched by Friday](../demos/forced-change/docs/article.md) | [Guide](../demos/forced-change/docs/guide.md) |
 
-Three demos have a deep dive, which explains why each step works, with nothing to run: [moving the work](../demos/pricing/docs/deep-dive.md), [reshaping the pipeline](../demos/pipeline/docs/deep-dive.md) and [judging the answer](../demos/agent/docs/deep-dive.md). [The Governor](articles/the-governor.md) is an earlier article on the idea that runs through all of them: a system that proposes its own changes, from evidence.
+Four demos have a deep dive, which explains why each step works, with nothing to run: [moving the work](../demos/pricing/docs/deep-dive.md), [reshaping the pipeline](../demos/pipeline/docs/deep-dive.md), [judging the answer](../demos/agent/docs/deep-dive.md) and [making room](../demos/capacity/docs/deep-dive.md) (its first story). [The Governor](articles/the-governor.md) is an earlier article on the idea that runs through all of them: a system that proposes its own changes, from evidence.
 
 ## To know where things stand
 
