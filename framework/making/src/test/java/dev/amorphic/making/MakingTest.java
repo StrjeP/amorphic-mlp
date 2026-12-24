@@ -69,7 +69,7 @@ class MakingTest {
         assertThat(p.proposal().subject()).isEqualTo(Kitchen.LARDER_OVER_REST);
         assertThat(p.proposal().why()).isEqualTo("head-waiter asked for pkg:kitchen/larder, over REST, and nothing running can answer");
         assertThat(p.proposal().evidence()).containsExactly("the same questions, asked both ways: 3 of 3 the same",
-                "it needs 128 MB of memory and 0.35 of a processor", "it may take up to 3 minutes to start");
+                "it would be asked with GET /larder?shelf=...", "it needs 128 MB of memory and 0.35 of a processor", "it may take up to 3 minutes to start");
         assertThat(p.standing().left()).containsExactly("head-waiter", "larder-team");
         assertThat(kitchen.tests).isEqualTo(1);
         assertThat(kitchen.now().recipesOfParts().addresses()).containsExactly(Kitchen.OVER_REST);
@@ -150,6 +150,7 @@ class MakingTest {
         for (Accept accept : List.of(Accept.KNOWN, Accept.NEW)) {
             Reply.Ready ready = (Reply.Ready) kitchen.asks(accept);
             assertThat(ready.recipe()).isEqualTo(Kitchen.LARDER_OVER_REST);
+            assertThat(ready.owner()).isEqualTo("head-waiter");
             assertThat(ready.needs()).isEqualTo("128 MB of memory and 0.35 of a processor");
             assertThat(ready.starts()).isEqualTo("it may take up to 3 minutes to start");
         }
@@ -331,7 +332,8 @@ class MakingTest {
 
     @Test
     void anApprovalIsForEverythingThatWasShown() {
-        Wanted w = new Wanted(Wanted.SCHEMA, Kitchen.CLOCK.instant(), "a", "b", "rest", "c", "d", java.util.Map.of(), "kim", "64 MB",
+        Wanted w = new Wanted(Wanted.SCHEMA, Kitchen.CLOCK.instant(), "a", "b", "why", null, "rest", "c", "d", java.util.Map.of(),
+                null, "with GET", "kim", "64 MB",
                 "soon", "e", List.of());
 
         assertThat(w.sameTerms(new Wanted.Terms("kim", "64 MB", "soon"))).isTrue();

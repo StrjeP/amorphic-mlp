@@ -10,6 +10,7 @@ import dev.amorphic.access.Handler;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
+import dev.amorphic.envelope.InstanceRef;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpRequest;
@@ -37,6 +38,73 @@ class RestFrontTest {
             assertThat(Kitchen.get(front.url() + "?shelf=jam+%26%20bread,%2050%25%20off")).startsWith("200 ").contains("toast");
             assertThat(Kitchen.get(front.url() + "?shelf=cr%C3%A8me%20br%C3%BBl%C3%A9e")).startsWith("200 ").contains("crème");
         }
+    }
+
+    static final InstanceRef WHO = new InstanceRef("pkg:instance/larder-over-rest-1", Address.parse("pkg:recipe/larder-over-rest@1.0"), null);
+    static final InstanceRef PART = new InstanceRef("pkg:instance/larder-1.0?host=larder-over-rest-1",
+            Address.parse("pkg:kitchen/larder@1.0?lang=java"), null);
+
+    @Test
+    void oneThatIsAProgramOfItsOwnSaysWhoItIs() throws IOException {
+        try (RestFront front = RestFront.start(Kitchen.larder(dir), Kitchen.SHELF, "/larder", Kitchen.HERE, WHO, java.util.List.of(PART))) {
+            String base = front.url().toString().replace("/larder", "");
+            assertThat(Kitchen.get(base + "/health")).isEqualTo("200 {\"status\":\"UP\"}");
+            assertThat(Kitchen.get(base + "/meta")).isEqualTo("200 {\"address\":\"pkg:instance/larder-over-rest-1\",\"realises\":"
+                    + "\"pkg:recipe/larder-over-rest@1.0\",\"parts\":[{\"address\":\"pkg:instance/larder-1.0?host=larder-over-rest-1\","
+                    + "\"realises\":\"pkg:kitchen/larder@1.0?lang=java\"}]}");
+            assertThat(Kitchen.get(front.url() + "?shelf=top")).startsWith("200 ");
+        }
+        try (RestFront front = larder()) {
+            assertThat(Kitchen.get(front.url().toString().replace("/larder", "/meta"))).startsWith("404 ");
+        }
+        for (String path : new String[] {"/health", "/meta"}) {
+            assertThatThrownBy(() -> RestFront.start(Kitchen.larder(dir), Kitchen.SHELF, path, Kitchen.HERE))
+                    .hasMessage(path + " is where it says how it is, so a module can't be asked there");
+        }
+    }
+
+    /** What whoever starts it sends is what it reads, and it answers as it was told to. */
+    @Test
+    void aProgramOfItsOwnIsToldWhatToRun() throws IOException {
+        Serve.What sent = new Serve.What(WHO, PART, Echo.class.getName(), Map.of("says", "über"),
+                Address.parse("pkg:schema/larder-request@1.0"), Kitchen.LARDER_REQUEST, "/larder", 0);
+        Serve.What read = Serve.What.read(new java.io.ByteArrayInputStream(sent.json()));
+
+        assertThat(read).isEqualTo(sent);
+        try (RestFront front = Serve.start(read)) {
+            assertThat(Kitchen.get(front.url() + "?shelf=top")).isEqualTo("200 {\"says\":\"über\",\"shelf\":\"top\"}");
+            assertThat(Kitchen.get(front.url().toString().replace("/larder", "/meta"))).contains("larder-over-rest-1");
+            // Only from this computer, and not by its address on a network, if it has one.
+            for (var card : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                for (var address : java.util.Collections.list(card.getInetAddresses())) {
+                    if (address instanceof java.net.Inet4Address && !address.isLoopbackAddress()) {
+                        assertThatThrownBy(() -> new java.net.Socket(address, front.url().getPort()).close())
+                                .isInstanceOf(java.net.ConnectException.class);
+                    }
+                }
+            }
+        }
+    }
+
+    public static final class Echo implements dev.amorphic.access.Starter {
+        @Override
+        public Handler start(Map<String, String> settings) {
+            return r -> Envelope.reply(r, new Aspect(Address.parse("pkg:schema/echo@1.0"), Envelope.body().put("says", settings.get("says"))
+                    .put("shelf", r.primary().body().path("shelf").asText())));
+        }
+    }
+
+    @Test
+    void howItIsCalledIsWorkedOutToo() {
+        assertThat(RestForm.path(Address.parse("pkg:kitchen/larder@1.0"))).isEqualTo("/larder");
+        assertThat(Kitchen.SHELF.access("/larder")).hasToString("{\"via\":\"adapter\",\"adapter\":{\"method\":\"GET\","
+                + "\"path\":\"/larder\",\"query\":{\"shelf\":\"shelf\"}}}");
+        assertThat(Kitchen.THINGS.access("/scales")).hasToString("{\"via\":\"adapter\",\"adapter\":{\"method\":\"POST\","
+                + "\"path\":\"/scales\"}}");
+        assertThat(Kitchen.SHELF.inWords("/larder")).isEqualTo("GET /larder?shelf=...");
+        assertThat(Kitchen.THINGS.inWords("/scales")).isEqualTo("POST /scales");
+        assertThat(RestForm.of(Address.parse("pkg:schema/x@1.0"), "{ \"type\": \"object\", \"properties\": {} }").inWords("/x"))
+                .isEqualTo("GET /x");
     }
 
     @Test

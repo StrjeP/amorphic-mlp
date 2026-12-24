@@ -9,7 +9,10 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.StringJoiner;
+import java.util.stream.Collectors;
 
 /**
  * How one kind of request is asked over REST. It is worked out from the request's schema, so nobody writes it for each
@@ -18,8 +21,36 @@ import java.util.StringJoiner;
  *
  * @param request      the schema of the request
  * @param asWebAddress whether everything that is asked fits in a web address
+ * @param names        the names of what can be asked, as far as the schema says
  */
-public record RestForm(Address request, boolean asWebAddress) {
+public record RestForm(Address request, boolean asWebAddress, List<String> names) {
+
+    public RestForm {
+        names = List.copyOf(names);
+    }
+
+    /** Where a module is asked: {@code /larder} for {@code pkg:kitchen/larder}. */
+    public static String path(Address module) {
+        return "/" + module.name().substring(module.name().lastIndexOf('/') + 1);
+    }
+
+    /** How to call it at {@code path}, as a catalogue entry says it ({@code access}). The answer is given as it comes. */
+    public ObjectNode access(String path) {
+        ObjectNode adapter = Json.READER.createObjectNode().put("method", method()).put("path", path);
+        if (asWebAddress) {
+            ObjectNode query = adapter.putObject("query");
+            names.forEach(n -> query.put(n, n));
+        }
+        ObjectNode access = Json.READER.createObjectNode().put("via", "adapter");
+        access.set("adapter", adapter);
+        return access;
+    }
+
+    /** How to call it at {@code path}, in words: {@code GET /larder?shelf=...}. */
+    public String inWords(String path) {
+        return method() + " " + path + (asWebAddress && !names.isEmpty() ? names.stream().map(n -> n + "=...")
+                .collect(Collectors.joining("&", "?", "")) : "");
+    }
 
     /** The form of a request that follows {@code schema}, a JSON Schema. */
     public static RestForm of(Address request, String schema) {
@@ -37,7 +68,9 @@ public record RestForm(Address request, boolean asWebAddress) {
         for (JsonNode part : read.path("properties")) {
             text &= part.path("type").asText().equals("string");
         }
-        return new RestForm(request, text);
+        List<String> names = new ArrayList<>();
+        read.path("properties").fieldNames().forEachRemaining(names::add);
+        return new RestForm(request, text, names);
     }
 
     /** {@code GET} or {@code POST}. */

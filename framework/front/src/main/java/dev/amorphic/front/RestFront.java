@@ -1,15 +1,18 @@
 package dev.amorphic.front;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import dev.amorphic.access.Handler;
 import dev.amorphic.envelope.Aspect;
 import dev.amorphic.envelope.Envelope;
+import dev.amorphic.envelope.InstanceRef;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,6 +27,9 @@ import java.util.concurrent.Executors;
  * <p>An answer is a 200, and a refusal a 400 with the reason in {@code error}. A module that breaks is a 500, which can't be
  * mistaken for either. The caller isn't told how it broke, since that may show what is private.
  *
+ * <p>One that is a program of its own also says that it is well, at {@code /health}, and who it is, at {@code /meta} (spec 03,
+ * section 6), so that the inventory can follow it.
+ *
  * <p><b>It opens a door.</b> Anybody who can reach it can ask, and nothing here checks who is calling.
  */
 public final class RestFront implements Front {
@@ -31,6 +37,8 @@ public final class RestFront implements Front {
     /** The most that may be sent, in bytes. */
     static final int MOST = 1_000_000;
 
+    private static final String HEALTH = "/health";
+    private static final String META = "/meta";
     private static final System.Logger LOG = System.getLogger(RestFront.class.getName());
 
     /** What is sent back. */
@@ -43,13 +51,16 @@ public final class RestFront implements Front {
     private final Handler module;
     private final RestForm form;
     private final String path;
+    /** Who it is, to be read at /meta; null if it is only a part of the program it is in. */
+    private final ObjectNode who;
     private final HttpServer server;
     private final ExecutorService each = Executors.newVirtualThreadPerTaskExecutor();
 
-    private RestFront(Handler module, RestForm form, String path, HttpServer server) {
+    private RestFront(Handler module, RestForm form, String path, ObjectNode who, HttpServer server) {
         this.module = module;
         this.form = form;
         this.path = path;
+        this.who = who;
         this.server = server;
     }
 
@@ -60,9 +71,28 @@ public final class RestFront implements Front {
      * @param at   the port, and who can reach it: a loopback address is for this computer only
      */
     public static RestFront start(Handler module, RestForm form, String path, InetSocketAddress at) {
+        return start(module, form, path, at, null, List.of());
+    }
+
+    /**
+     * Starts one that says who it is.
+     *
+     * @param who   the instance that this is
+     * @param parts the instances inside it, such as the module
+     */
+    public static RestFront start(Handler module, RestForm form, String path, InetSocketAddress at, InstanceRef who,
+            List<InstanceRef> parts) {
         Objects.requireNonNull(module, "a front needs a module behind it");
         if (path == null || !path.matches("(/[a-z0-9][a-z0-9-]*)+")) {
             throw new IllegalArgumentException("'" + path + "' isn't a path, such as /larder");
+        }
+        if (path.equals(HEALTH) || path.equals(META)) {
+            throw new IllegalArgumentException(path + " is where it says how it is, so a module can't be asked there");
+        }
+        ObjectNode meta = who == null ? null : who.json();
+        if (meta != null) {
+            ArrayNode inside = meta.putArray("parts");
+            parts.forEach(p -> inside.add(p.json()));
         }
         HttpServer server;
         try {
@@ -70,7 +100,7 @@ public final class RestFront implements Front {
         } catch (IOException e) {
             throw new IllegalStateException("nothing can be started at " + at + ": " + e.getMessage(), e);
         }
-        RestFront front = new RestFront(module, form, path, server);
+        RestFront front = new RestFront(module, form, path, meta, server);
         server.setExecutor(front.each);
         server.createContext("/", front::handle);
         server.start();
@@ -98,7 +128,11 @@ public final class RestFront implements Front {
     }
 
     private Answer answer(HttpExchange call) throws IOException {
-        if (!call.getRequestURI().getPath().equals(path)) {
+        String asking = call.getRequestURI().getPath();
+        if (who != null && (asking.equals(HEALTH) || asking.equals(META))) {
+            return new Answer(200, asking.equals(META) ? who : Json.READER.createObjectNode().put("status", "UP"));
+        }
+        if (!asking.equals(path)) {
             return Answer.error(404, "there is nothing here: ask " + path);
         }
         if (!call.getRequestMethod().equals(form.method())) {

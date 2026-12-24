@@ -39,6 +39,53 @@ class ReadmeTest {
         assertThat(page()).contains("```text\n" + said + "\n```");
     }
 
+    /** The port is any that was free, so the page has one that never changes. */
+    private static String said(String words, Made... made) {
+        for (int i = 0; i < made.length; i++) {
+            words = words.replace(made[i].where(), "http://localhost:809" + (i + 1));
+        }
+        return words;
+    }
+
+    @Test
+    void thePageShowsItStartedAndFound() throws Exception {
+        Kitchen kitchen = Kitchen.usual(dir);
+        try {
+            kitchen.approved();
+            Running.Started started = (Running.Started) kitchen.running().start(Kitchen.LARDER_OVER_REST, "Ana", "head-waiter",
+                    kitchen.stock(), 0);
+            String answer = java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(
+                    java.net.URI.create(started.made().where() + "/larder?shelf=top")).build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofString()).body();
+            assertThat(page()).contains("```text\n" + said(Listing.of(started) + "\n\nthe chef asks for the larder over REST:\n"
+                    + Listing.of(kitchen.making().ask(Kitchen.over("rest", "chef", Accept.RUNNING), LOOK))
+                    + "\n\nGET " + started.made().where() + "/larder?shelf=top\n" + answer, started.made()) + "\n```");
+        } finally {
+            kitchen.close();
+        }
+    }
+
+    @Test
+    void thePageShowsWhatIsOutOfDateReplaced() throws IOException {
+        Kitchen kitchen = Kitchen.usual(dir);
+        try {
+            kitchen.approved();
+            Made old = ((Running.Started) kitchen.running().start(Kitchen.LARDER_OVER_REST, "Ana", "head-waiter", kitchen.stock(), 0)).made();
+            kitchen.write(Kitchen.CORRECTED);
+            String before = Listing.of(kitchen.running().outOfDate(LOOK).getFirst());
+            Making.Again again = kitchen.running().again(LOOK).values().iterator().next();
+            kitchen.agreed(again.proposed().proposal().id());
+            Running.Started started = (Running.Started) kitchen.running().start(again.proposed().proposal().subject(), "Ana",
+                    "head-waiter", kitchen.stock(), 0);
+            assertThat(page()).contains("```text\n" + said("out of date: " + before + "\n\n" + Listing.of(started), old, started.made())
+                    + "\n```");
+        } finally {
+            kitchen.close();
+        }
+    }
+
+    private static final java.time.Duration LOOK = java.time.Duration.ofSeconds(5);
+
     private static String agrees(Kitchen kitchen, String who, String by, String as) {
         return who + " " + switch (kitchen.making().approve(Kitchen.PROPOSED, by, as)) {
             case Approvals.Answer.Refused r -> "refused: " + r.why();

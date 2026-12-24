@@ -1,8 +1,8 @@
-# making: a no becomes a proposal
+# making: a no becomes something that runs
 
-Spec 09, sections 4 and 6, and `docs/parts-plan.md`, step 3. It joins four parts: `concierge` notices that nothing fits, `catalogue` has the recipes, `front` tests, and `approval` records who agreed. Nothing is started here: that is step 4.
+Spec 09, sections 4 and 6; plan: `docs/history/parts-plan.md` (finished). It joins five parts: `concierge` notices that nothing fits, `catalogue` has the recipes, `front` tests and is what runs, `approval` records who agreed, and the inventory follows what was started. `Making` starts nothing. `Running` does, and only a person's command (`Main`) uses its `start` and `stop`.
 
-- **`Making.ask` goes as far as the request accepts, and no further.** *single*, *running* and *known* do nothing but answer. *new* tests, and then proposes. *single* and *running* give the same answers until something made of parts can run (step 4).
+- **`Making.ask` goes as far as the request accepts, and no further.** *single*, *running* and *known* do nothing but answer. *new* tests, and then proposes.
 - **What proposes doesn't pass it.** `Tests` is an interface of its own. `FrontTests` starts the module twice, by itself and behind the front, with the samples its owner keeps (`Questions.settings`), and never with the settings of whoever asked. It runs the module's code in this program. Anything that goes wrong is a test that didn't pass, with the reason.
 - `FrontTests` is given the fronts it can start, by exact version. A recipe whose front isn't among them can't be tested, so it isn't proposed.
 - **`Wanted` is one line in a file, written once the test has passed:** what was asked for, and the terms the people are shown (owner, room, time to start). Where it stands is only in the decision log. `latest()` takes the last line for each name.
@@ -12,3 +12,15 @@ Spec 09, sections 4 and 6, and `docs/parts-plan.md`, step 3. It joins four parts
 - One that is turned down stays so. A new version of the recipe or of the module is a different proposal.
 - `name` gives the first free one: `larder-over-rest@1.0`, then `@1.1` for the next version of the same larder, and `kitchen-larder-over-rest` if somebody else's larder has the name.
 - `Kitchen` in the tests makes a new `Making` for each question, as a program that was restarted would, so nothing may be held in memory.
+
+**What runs** (`Running`, `Made`)
+
+- `start(recipe, by, as, settings, port)` needs the recipe's `made` decision (`Making.approved`), and `as` to be the owner in it. An entry written by hand has none. `governor` is refused as `by`. Nothing checks names, or whoever can run the command.
+- **One at a time:** `made.lock` is held while one is started or stopped, across programs too, or two commands could each start one.
+- **Order matters.** Everything that can be refused is, then the inventory is told (`Notice.STARTING`), then the program starts, then it has to answer `/meta` as itself, then it is recorded, and only then is the one it replaces stopped. One that fails on the way is ended in the inventory too.
+- The program gets a cleared environment, and its settings on standard input. We write them in no record, log or message, but what the module prints goes to `logs/`, and its last line is the reason given when it doesn't start. `-Xmx` is half the agreed room: Java needs the rest, and nothing enforces the whole.
+- `made.jsonl` has a `started` or `stopped` line for each. A process is only taken for ours if the pid has the same start time as in the record. So one that died, or a computer that was restarted, counts as not running, and `start` can be used again.
+- `outOfDate` compares what runs with the catalogue; `again` tests and proposes a replacement. It can be called as often as you like: a proposal that waits isn't tested again. Neither starts anything. Nobody calls `again` on a timer yet.
+- A newer module counts only when `Concierge.look` would send a caller to it. `Newer.waiting` is what there is but can't be used yet, and why.
+- `Main` reads `making.yaml` (or `--where`): `catalogue`, `address`, `inventory` (a URL), `records` and `runs` (the files of each version, and the front's `main`). It can't propose, approve or test. An error in a settings file never quotes the file.
+- `RunningTest` starts real programs from the test's own classpath, and stops them after each test. The inventory in it is the real one, which asks them who they are.

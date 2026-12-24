@@ -31,9 +31,10 @@ final class Choice {
     /**
      * One way a version is reached, and the parts it plays there in the address table. {@code where} is its web address, or
      * null inside the program. {@code another} is for one that plays no part there, and was declared as another instance of a
-     * version that does its work elsewhere.
+     * version that does its work elsewhere. {@code made} is for one inside something made from a recipe of parts, and is null
+     * otherwise.
      */
-    private record Reached(String where, String instance, Set<String> roles, Another another) {
+    private record Reached(String where, String instance, Set<String> roles, Another another, Made made) {
         /** Whether the table names it there. */
         boolean named() {
             return roles.contains(SERVE);
@@ -45,6 +46,9 @@ final class Choice {
         }
     }
 
+    /** Something made from {@code recipe}, which has the version inside it and is called as {@code access} says. */
+    private record Made(Address recipe, Catalogue.Access access) {}
+
     private enum Another { NO, OF_ONE_SERVING, OF_ONE_THAT_SERVED }
 
     /** {@code serves} is for the version, wherever the caller is sent. */
@@ -54,6 +58,13 @@ final class Choice {
             .thenComparing(l -> l.version().isWithdrawn())
             .thenComparing(l -> l.version().address().version().orElseThrow(), Comparator.reverseOrder())
             .thenComparing(l -> l.version().address().toString());
+
+    /** Where the table names it, then its other instances, and then whatever was made to reach it: the newest recipe's first. */
+    private static final Comparator<Reached> IN_ORDER = Comparator.comparing((Reached p) -> !p.named())
+            .thenComparing(p -> p.made() != null)
+            .thenComparing(p -> p.made() == null ? null : p.made().recipe().version().orElseThrow(),
+                    Comparator.nullsFirst(Comparator.reverseOrder()))
+            .thenComparing(p -> p.where() == null ? "" : p.where());
 
     private final Request request;
     private final Catalogue known;
@@ -100,7 +111,7 @@ final class Choice {
                 continue;
             }
             List<Reached> usable = reached.stream().filter(p -> trusted(v.address(), p))
-                    .sorted(Comparator.comparing((Reached p) -> !p.named()).thenComparing(p -> p.where() == null ? "" : p.where()))
+                    .sorted(IN_ORDER)
                     .toList();
             if (request.only() != null) {
                 List<Reached> there = usable.stream().filter(p -> nearby.of(p.instance()).contains(request.only())).toList();
@@ -133,9 +144,23 @@ final class Choice {
         if (best.version().isWithdrawn()) {
             warnings.add(best.version().address() + " was withdrawn: " + best.version().withdrawn());
         }
-        return new Answer.Directions(request, best.version().address(), best.at().instance(), best.at().where(),
-                access(best.version()), best.at().where() == null ? List.of() : best.version().everyWay(),
-                why(best, left.size()) + howNear(best.at()), out, running.observedAt(), warnings);
+        Made made = best.at().made();
+        return new Answer.Directions(request, best.version().address(), instance(best), best.at().where(),
+                access(best), made != null ? List.of(made.access()) : best.at().where() == null ? List.of()
+                        : best.version().everyWay(), made == null ? null : made.recipe(),
+                why(best, left.size()) + (made == null ? "" : ", inside what was made from " + made.recipe())
+                        + howNear(best.at()), out, running.observedAt(), warnings);
+    }
+
+    /** Who does the work there: a part of whatever is around it, if it was made from a recipe. */
+    private static String instance(Left best) {
+        Reached at = best.at();
+        if (at.made() == null) {
+            return at.instance();
+        }
+        Address version = best.version().address();
+        return Instance.part(new Instance(Instance.name(at.instance()).toString(), at.made().recipe(), null),
+                Instance.partName(version), version).address().toString();
     }
 
     private static String why(Left best, int left) {
@@ -193,13 +218,15 @@ final class Choice {
 
     /** Whether the caller can ask for {@code v} there in the way it said. Nobody can ask across the network for one inside. */
     private boolean suits(Catalogue.Version v, Reached at) {
-        return request.speaks() == null || at.where() != null
+        // One inside something that was made is only there for those who ask in that way.
+        return at.made() != null || request.speaks() == null || at.where() != null
                 && v.everyWay().stream().anyMatch(w -> w.speaks().equals(request.speaks()));
     }
 
     /** How the caller is to call {@code v}: the way it said, or the usual one. */
-    private Catalogue.Access access(Catalogue.Version v) {
-        return request.speaks() == null ? v.access()
+    private Catalogue.Access access(Left best) {
+        Catalogue.Version v = best.version();
+        return best.at().made() != null ? best.at().made().access() : request.speaks() == null ? v.access()
                 : v.everyWay().stream().filter(w -> w.speaks().equals(request.speaks())).findFirst().orElseThrow();
     }
 
@@ -214,11 +241,18 @@ final class Choice {
     /** What could be put together with {@code l}: by each recipe there is for it, or else what somebody would have to write. */
     private List<Answer.Suggestion> suggestions(Left l) {
         Address worker = l.version().address();
-        // A recipe has an instance of its own inside, so it doesn't matter where this one is.
+        // What is made from a recipe has an instance of its own inside, so it doesn't matter where this one is.
         List<Answer.Suggestion> made = recipes.inFrontOf(worker, request.speaks(), request.caller()).stream()
-                .map(r -> new Answer.Suggestion(worker, null, request.speaks(), null, r.recipe(), r.ready())).toList();
+                .map(r -> new Answer.Suggestion(worker, r.ready() == null ? null : madeAt(r.ready()), request.speaks(), null,
+                        r.recipe(), r.ready())).toList();
         return !made.isEmpty() ? made : List.of(new Answer.Suggestion(worker, l.at().where(), request.speaks(),
                 l.at().where() == null ? null : l.version().access().speaks()));
+    }
+
+    /** Where something made from {@code recipe} can be reached now, or null if nothing can. */
+    private String madeAt(Address recipe) {
+        return running.standings().stream().filter(s -> s.usable() && is(s.version(), recipe))
+                .map(InventorySnapshot.Standing::where).findFirst().orElse(null);
     }
 
     private String name() {
@@ -283,7 +317,8 @@ final class Choice {
 
     /** Whether it may be used there: it serves there now, or it has before. */
     private boolean trusted(Address version, Reached at) {
-        return at.serves() || at.another() == Another.OF_ONE_THAT_SERVED || history.served(version, at.where());
+        // What is around it was approved for exactly this version, by the version's owner among others.
+        return at.serves() || at.made() != null || at.another() == Another.OF_ONE_THAT_SERVED || history.served(version, at.where());
     }
 
     /** Everywhere {@code version} can be used now: where it answers as itself, and inside the program. */
@@ -292,7 +327,7 @@ final class Choice {
         for (InventorySnapshot.Standing s : running.standings()) {
             if (s.usable() && is(s.version(), version)) {
                 Set<String> roles = roles(version, s.where());
-                reached.add(new Reached(s.where(), s.instance(), roles, roles.isEmpty() ? another(version, s) : Another.NO));
+                reached.add(new Reached(s.where(), s.instance(), roles, roles.isEmpty() ? another(version, s) : Another.NO, null));
             }
         }
         Set<String> inside = roles(version, null);
@@ -301,9 +336,29 @@ final class Choice {
             inside.add(SERVE);
         }
         if (!inside.isEmpty()) {
-            reached.add(new Reached(null, null, inside, Another.NO));
+            reached.add(new Reached(null, null, inside, Another.NO, null));
+        }
+        Another made = reached.stream().anyMatch(Reached::serves) ? Another.OF_ONE_SERVING : Another.NO;
+        for (InventorySnapshot.Standing s : running.standings()) {
+            // Whoever accepts a single thing wants nothing in between.
+            if (s.usable() && request.accept().reaches(Accept.RUNNING)) {
+                madeOf(s, version).filter(m -> m.access().speaks().equals(request.speaks()))
+                        .ifPresent(m -> reached.add(new Reached(s.where(), s.instance(), Set.of(), made, m)));
+            }
         }
         return reached;
+    }
+
+    /** What answers at {@code s}, if it was made from a recipe that this caller may use, and has {@code version} inside. */
+    private Optional<Made> madeOf(InventorySnapshot.Standing s, Address version) {
+        Address recipe;
+        try {
+            recipe = Address.parse(s.version());
+        } catch (AddressException e) {
+            return Optional.empty();
+        }
+        return recipes.behind(recipe, request.caller()).filter(b -> b.work().equals(version))
+                .map(b -> new Made(recipe, b.access()));
     }
 
     /**
@@ -364,6 +419,9 @@ final class Choice {
                     case CONFIRMED -> "it didn't answer just now";
                     case LOST -> "it has stopped answering";
                     case FAILED, ENDED -> s.why();
-                }).orElse("isn't running");
+                }).orElseGet(() -> running.standings().stream().filter(InventorySnapshot.Standing::usable)
+                        .flatMap(s -> madeOf(s, version).stream()).findFirst()
+                        .map(m -> "runs only inside what was made from " + m.recipe() + ", which is asked "
+                                + Request.asked(m.access().speaks())).orElse("isn't running"));
     }
 }

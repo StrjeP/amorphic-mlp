@@ -16,11 +16,12 @@ import java.util.Objects;
  * @param accept  how far the system could go: known or new, or single; null if they didn't say, which is running
  * @param version the version they were sent to, or null if there was none
  * @param where   where it is; null inside the program, or if there was none
+ * @param through the recipe of parts that what is there was made from; null if there was none
  * @param why     why that one, or why none
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Asked(String schema, Instant at, String caller, String wanted, String speaks, String near, String only,
-        String accept, String version, String where, String why) {
+        String accept, String version, String where, String through, String why) {
 
     static final String SCHEMA = "pkg:schema/concierge-answer@1.0";
 
@@ -33,9 +34,9 @@ public record Asked(String schema, Instant at, String caller, String wanted, Str
         String accept = answer.request().accept() == Accept.RUNNING ? null : answer.request().accept().word();
         return switch (answer) {
             case Answer.Directions d -> new Asked(SCHEMA, at, caller, wanted, speaks, near, only, accept, d.version().toString(),
-                    d.where(), d.why());
-            case Answer.NoMatch n -> new Asked(SCHEMA, at, caller, wanted, speaks, near, only, accept, null, null, n.why());
-            case Answer.CannotTell c -> new Asked(SCHEMA, at, caller, wanted, speaks, near, only, accept, null, null, c.why());
+                    d.where(), Objects.toString(d.through(), null), d.why());
+            case Answer.NoMatch n -> new Asked(SCHEMA, at, caller, wanted, speaks, near, only, accept, null, null, null, n.why());
+            case Answer.CannotTell c -> new Asked(SCHEMA, at, caller, wanted, speaks, near, only, accept, null, null, null, c.why());
         };
     }
 }

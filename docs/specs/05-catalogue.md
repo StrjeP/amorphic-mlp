@@ -542,7 +542,7 @@ A search with a word that no kind of place uses is refused, because finding noth
 
 ## 51. Recipes of parts
 
-24 December 2026, as the first step of [the plan for recipes of parts](../parts-plan.md). [Spec 10](10-recipes-instances-and-resources.md), section 6, says what they are for. A recipe of parts makes something that stays, such as a service, and it may leave a part **open** for somebody to choose:
+24 December 2026, as the first step of [the plan for recipes of parts](../history/parts-plan.md). [Spec 10](10-recipes-instances-and-resources.md), section 6, says what they are for. A recipe of parts makes something that stays, such as a service, and it may leave a part **open** for somebody to choose:
 
 ```yaml
 - entry: pkg:recipe/over-rest@1.0
@@ -565,6 +565,7 @@ A search with a word that no kind of place uses is refused, because finding noth
 - **`room` is what the recipe takes,** without whatever fills its open parts. That is added when they are filled. Memory is written in MB or GB, or in MiB or GiB.
 
 - **`front` says that one part goes in front of another,** and how the two together are asked: `rest`, or `envelope`. So the recipe can be found by somebody who asks in that way. The part in front is an exact version, and the one behind it is left open. A recipe that fills another doesn't say it again. It was added a little later (`pkg:definition/recipe@1.1`), and never changes once it is written.
+- **`access` says how something made from a filled recipe is called,** in the same words as for a version (section 49). The system works it out and writes it when the recipe is approved, for example `access: { via: adapter, adapter: { method: GET, path: /larder, query: { shelf: shelf } } }`. Only a recipe that fills one with a front can have it, it has to be the way that the front is asked, and it never changes. It came last (`pkg:definition/recipe@1.2`). Without it, nobody is sent to what the recipe makes.
 
 **Only a module can fill a part left open.** A module is a version that can be picked up and used in other programs, and its entry says so:
 

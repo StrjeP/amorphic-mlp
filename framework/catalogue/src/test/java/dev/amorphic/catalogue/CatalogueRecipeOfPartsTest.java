@@ -306,6 +306,59 @@ class CatalogueRecipeOfPartsTest {
                 "changes the front of pkg:recipe/over-rest@1.0");
     }
 
+    static final String CALLED = "    access: { via: adapter, adapter: { method: GET, path: /larder, query: { shelf: shelf } } }\n";
+
+    @Test
+    void whatIsMadeSaysHowItIsCalled() {
+        RecipesOfParts.Behind behind = recipes(KITCHEN + FRONT + FILLED + CALLED).behind(LARDER_OVER_REST, null).orElseThrow();
+        assertThat(behind.work()).isEqualTo(LARDER);
+        assertThat(behind.access().adapter().path()).isEqualTo("/larder");
+
+        assertThat(recipes(KITCHEN + FRONT + FILLED).behind(LARDER_OVER_REST, null)).isEmpty();
+        assertThat(recipes(KITCHEN + FRONT).behind(OVER_REST, null)).isEmpty();
+        assertThat(recipes(KITCHEN + FRONT).behind(LARDER_OVER_REST, null)).isEmpty();
+        assertThat(recipes(KITCHEN + FRONT).behind(LARDER, null)).isEmpty();
+        for (Address gone : java.util.List.of(OVER_REST, LARDER_OVER_REST, REST_LAYER)) {
+            assertThat(recipes(KITCHEN + FRONT + FILLED + CALLED + withdrawn(gone.toString())).behind(LARDER_OVER_REST, null)).isEmpty();
+        }
+    }
+
+    @Test
+    void whatIsMadeIsOnlyForThoseWhoMayHaveTheRecipe() {
+        String only = "    visibility: { stage: private, callers: [waiter] }\n";
+        for (String log : java.util.List.of(KITCHEN + FRONT + only + FILLED + CALLED, KITCHEN + FRONT + FILLED + CALLED + only)) {
+            assertThat(recipes(log).behind(LARDER_OVER_REST, "waiter")).isPresent();
+            assertThat(recipes(log).behind(LARDER_OVER_REST, "guest")).isEmpty();
+        }
+    }
+
+    @Test
+    void onlyARecipeWithNothingLeftOpenSaysHowItIsCalledAndAsItsFrontIs() {
+        refused(KITCHEN + FRONT + CALLED, "says how it is called, which only a recipe that fills one with a front can");
+        refused(KITCHEN + RECIPE + FILLED + CALLED, "says how it is called, which only a recipe that fills one with a front can");
+        refused(KITCHEN + FRONT + FILLED + "    access: { via: envelope }\n", "says that it is called with envelope, and"
+                + " pkg:recipe/over-rest@1.0 has a front for rest");
+        refused(KITCHEN + FRONT + FILLED + CALLED + "  - entry: pkg:recipe/larder-over-rest@1.0\n" + CALLED.replace("/larder", "/x"),
+                "changes the access of pkg:recipe/larder-over-rest@1.0");
+    }
+
+    @Test
+    void theNewestRecipeIsOfferedFirst() {
+        String second = FRONT.replace("over-rest@1.0", "over-rest@1.10");
+        String third = FRONT.replace("over-rest@1.0", "over-rest@1.9");
+        assertThat(inFront(KITCHEN + FRONT + second + third, "rest", null)).extracting(f -> f.recipe().toString())
+                .containsExactly("pkg:recipe/over-rest@1.10", "pkg:recipe/over-rest@1.9", "pkg:recipe/over-rest@1.0");
+    }
+
+    @Test
+    void whatIsMadeTakesAsLongToStartAsItsRecipeSays() {
+        RecipesOfParts recipes = recipes(KITCHEN + FRONT + FILLED);
+        assertThat(recipes.template(LARDER_OVER_REST)).isEqualTo(recipes.template(OVER_REST))
+                .contains(Address.parse("pkg:template/container-service"));
+        assertThat(recipes.template(LARDER)).isEmpty();
+        assertThat(recipes.template(Address.parse("pkg:recipe/gone@1.0"))).isEmpty();
+    }
+
     @Test
     void whatFillsWhatCanBeLookedUp() {
         RecipesOfParts recipes = recipes(KITCHEN + RECIPE + FILLED);

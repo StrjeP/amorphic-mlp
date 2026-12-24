@@ -3,6 +3,7 @@ package dev.amorphic.making;
 import dev.amorphic.approval.Approvals;
 import dev.amorphic.approval.Approvers;
 import dev.amorphic.approval.Proposal;
+import dev.amorphic.concierge.Answer;
 
 /** The replies and the proposals in words, for a person to read. */
 public final class Listing {
@@ -11,14 +12,21 @@ public final class Listing {
 
     public static String of(Reply reply) {
         return switch (reply) {
-            case Reply.Use u -> "use " + u.directions().version()
-                    + (u.directions().where() == null ? "" : " at " + u.directions().where()) + ": " + u.directions().why();
+            case Reply.Use u -> "use " + u.directions().version() + at(u.directions()) + "\n    " + u.directions().why();
             case Reply.CannotTell c -> "can't tell: " + c.answer().why();
             case Reply.No n -> "no: " + n.answer().why() + lines(n.next());
-            case Reply.Ready r -> "not running, but " + r.recipe() + " is approved, and you may start it\n    it needs " + r.needs()
-                    + "\n    " + r.starts();
+            case Reply.Ready r -> "not running, but " + (r.owner() == null ? "there is " + r.recipe()
+                    + ", which nobody approved here, so nobody may start it"
+                    : r.recipe() + " is approved, and " + r.owner() + " may start it") + "\n    it needs " + r.needs() + "\n    "
+                    + r.starts();
             case Reply.Proposed p -> "proposed, as " + of(p.proposal(), p.standing());
         };
+    }
+
+    /** Where to ask: a whole web address, if it is asked over REST. */
+    private static String at(Answer.Directions d) {
+        return d.where() == null ? "" : d.access() == null || !d.access().viaAdapter() ? " at " + d.where()
+                : ": " + d.access().adapter().method() + " " + d.where() + d.access().adapter().path();
     }
 
     /** What is proposed, what it rests on, and who has agreed or still has to. */
@@ -29,6 +37,31 @@ public final class Listing {
             o.concerns().forEach(c -> out.append("\n        ").append(c));
         }
         return out.toString();
+    }
+
+    public static String of(Running.Outcome outcome) {
+        return switch (outcome) {
+            case Running.Started s -> "started: " + of(s.made()) + (s.instead() == null ? ""
+                    : "\nstopped: " + s.instead().instance() + ", since " + s.instead().why());
+            case Running.Stopped s -> "stopped: " + s.made().instance() + ", " + s.made().why();
+            case Running.Refused r -> "refused: " + r.why();
+        };
+    }
+
+    /** One thing that runs: what it is, where, and whose. */
+    public static String of(Made made) {
+        return made.instance() + "\n    made from " + made.recipe() + ", for " + made.owner() + "\n    at " + made.where();
+    }
+
+    /** One thing that runs, with what is newer than what it was made from. */
+    public static String of(Running.OutOfDate old) {
+        return of(old.made()) + lines(old.newer().why()) + lines(old.newer().waiting());
+    }
+
+    /** What came of trying to put something in its place. */
+    public static String of(Making.Again again) {
+        return again.proposed() != null ? "proposed, as " + of(again.proposed().proposal(), again.proposed().standing())
+                : again.ready() != null ? again.ready() + " is approved for it, and has to be started" : again.why();
     }
 
     private static String lines(java.util.List<String> all) {

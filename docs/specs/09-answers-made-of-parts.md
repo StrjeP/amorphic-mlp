@@ -1,6 +1,6 @@
 # Spec 09: Answers made of parts
 
-**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are listed at the end. The user says that the idea will still grow. **Much of it is built** (section 10), up to the moment when somebody starts what was approved. A caller who will accept something new gets a proposal that was tested, and two people decide.
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are listed at the end. The user says that the idea will still grow. **One kind is built, from the first no to something that runs** (section 10): a part put in front of a module. No demo uses it yet.
 
 **Sources:** the Composer and Uniform Access articles, and the notes on the catalogue. Follows on from [spec 07](07-the-concierge.md) (the Concierge). Builds on [spec 02](02-envelope-and-uniform-access.md) (how things are called), [spec 05](05-catalogue.md) (the catalogue) and [spec 08](08-lenses.md) (lenses). The example is a hotel.
 
@@ -72,7 +72,7 @@ Each step takes longer, and usually costs more, than the one before it:
 
 So nothing is ever started or built by surprise.
 
-*Built, 24 December 2026, in [`making`](../../framework/making/README.md).* Until something made of parts can run, *single* and *running* give the same answers. *known* says which approved recipe would do, and what it takes to start. *new* covers the fourth step. Asking for a part that nobody has built, the fifth, isn't joined to it yet: the caller is told that nobody has written a recipe.
+*Built, 24 December 2026, in [`making`](../../framework/making/README.md).* *single* gives no directions to something with a part in front, and says that there is one. *running* does. *known* says which approved recipe would do, who may start it, and what that takes. *new* covers the fourth step. Asking for a part that nobody has built, the fifth, isn't joined to it yet: the caller is told that nobody has written a recipe.
 
 **A no opens a conversation.** When nothing fits as far as the caller will go, the answer doesn't stop at a refusal. It says what could be done by going further: the parts that would fit, or the one that is missing, what it would cost, and how long it may take. The caller can then say yes, change what it asked for, or leave it. Nothing is built until a person has agreed.
 
@@ -117,9 +117,28 @@ A new recipe isn't used at once. Two parts that work well may still be wrong tog
 - **An approval is for what was shown:** the owner, the room, and the time to start. If one of those changes, everybody is asked again.
 - **One that is turned down isn't proposed again,** and whoever asks later is told who turned it down, and why. A new version of the module or of the recipe is a new proposal.
 
+**How one is started,** built the same day, in [`making`](../../framework/making/README.md):
+
+- **A person starts it, with a command.** The system can't, because whatever can start programs on a computer can usually do anything else there too.
+- **Only what was approved, only by the requestor, and one for each approval.** Writing a recipe in the catalogue by hand isn't approving it.
+- **The inventory is told first.** If it can't be, nothing is started, since nobody would be sent there. It then follows the instance like any other (spec 07, section 5), and callers are sent there only once it has answered as itself.
+- **It is an ordinary program on the same computer,** and can't be reached from another. It has the settings that it was given, and nothing else from whoever started it. What they were isn't recorded.
+- **The record says** what was started, from which recipe, for whom, by whom, where, and why it was stopped.
+
 Once it is approved, the recipe is in the catalogue, with an address of its own. Nobody has to work it out again, and the next caller may only have to be given directions. Each further instance needs approving only for its cost, and for what it may be sent.
 
 **When a part changes version, the whole is tested again** with the new one. It moves only when it passes, as a patched service does in the forced change demo.
+
+*Built, 24 December 2026.* What is running is compared with what the catalogue has now:
+
+| There is | So |
+|---|---|
+| A newer version of the front's recipe | It is tested with the same module, and proposed as a new version of the filled recipe |
+| A newer version of the module | The same, but only once callers are being sent to it. One on trial isn't put behind a front |
+| A newer version of the front itself, which no recipe uses yet | It is listed, for the owner of the recipe. Nothing is tested |
+| A part or a recipe that was withdrawn | No new caller is sent there. If something can take its place, that is proposed |
+
+**The same two people approve the replacement,** because they agreed to something else before. Then the requestor starts it. The old one is stopped only after the new one has answered as itself, and goes on if the new one doesn't start or doesn't pass.
 
 ## 7. Who owns what
 
@@ -140,7 +159,7 @@ So it is clear who is told when something is wrong. A wrong price goes to the pr
 
 Nobody should write a REST layer each time one is needed. It is written once, as a recipe with one ingredient **left open**: any Java module. It can then be used with many modules ([spec 10](10-recipes-instances-and-resources.md), section 6).
 
-If that recipe has a fault, it is corrected once, and every instance made from it is made again. [The forced change demo](../../demos/forced-change/README.md) shows this for a set of rules.
+If that recipe has a fault, it is corrected once, and every instance made from it is made again (section 6). [The forced change demo](../../demos/forced-change/README.md) shows this for a set of rules.
 
 It isn't a **template**. The catalogue has those already, and each says, for one technology, how long to wait for something to start and what to do if it stops (spec 07).
 
@@ -167,18 +186,20 @@ It isn't a **template**. The catalogue has those already, and each says, for one
 | Saying what could be put together | Built, for one part in front of a version that is running. If there is a recipe for it, it is tested and proposed |
 | How far the caller will go (**accept**) | Built: the four words of section 4 |
 | Limits | **Missing.** The planner can put the cheapest first, but can't be told a most |
-| Something in front | Built, for REST: one front works for any module ([spec 02](02-envelope-and-uniform-access.md), section 7), and its answers can be compared with the module's own. **Nothing starts one yet** |
+| Something in front | Built, for REST: one front works for any module ([spec 02](02-envelope-and-uniform-access.md), section 7), and its answers can be compared with the module's own. It can be started, on the same computer |
 | Asking for a part nobody has built | Built, in the agent demo: a **demand** |
 | Comparing two answers to the same question | Built |
 | Proposing, and approving by name | Built |
-| A recipe for the front, with an ingredient left open | **Partly.** The catalogue can hold one, and check what fills it ([spec 05](05-catalogue.md), section 51). It can be approved, and **nothing starts it yet** |
+| A recipe for the front, with an ingredient left open | Built, for a front and a module: the catalogue checks what fills it ([spec 05](05-catalogue.md), section 51), and it can be approved and started |
+| Finding what was made from an old version, and replacing it | Built (section 6) |
+| Sharing an instance, handing it over and giving it up | **Missing** (section 9). Today anybody who may have the recipe is sent to what it made, and its owner isn't asked |
 | Knowing who uses an instance | **Partly.** The Concierge records who it sent where |
 
 **The ways a version can be called came first.** Without them, the system could build something that it doesn't need. A request that says what each part must be came second.
 
 **What can be proposed is small on purpose.** When a version could do the work but can't be asked in the caller's way, the no names it, and the recipe that would put a front before it. The version has to be running, the caller has to be allowed to have both it and the recipe, and it can't be withdrawn or on trial. No price is given, only how much room it takes and how long it may take to start.
 
-The next step is one real recipe of parts: `positions`, with a REST layer in front. [The plan](../parts-plan.md) has four steps, and the first three are built. It starts with a kitchen: `positions` waits until a newcomer has finished with the first demo.
+[The plan](../history/parts-plan.md) is finished, for a kitchen. The next step is a real module: `positions`, with a REST layer in front. It waits until a newcomer has finished with the first demo.
 
 ## 11. Decided
 

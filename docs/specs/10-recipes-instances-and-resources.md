@@ -1,6 +1,6 @@
 # Spec 10: What a thing is, how it is made, and what it takes
 
-**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are in section 11. **The first three steps in section 10 are built.** The fourth isn't, and this doesn't decide whether to build it.
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are in section 11. **The four steps in section 10 are built,** in the framework. No demo uses the last one yet.
 
 **Follows on from** [spec 09](09-answers-made-of-parts.md) (answers made of parts), and gives some of its words a clearer meaning. Builds on [spec 01](01-consistent-addressing.md) (versions and instances), [spec 03](03-topology.md) (what a run used), [spec 04](04-composition.md) (recipes) and [spec 05](05-catalogue.md) (the catalogue). The example is a restaurant with a kitchen in London and another in Paris.
 
@@ -108,7 +108,7 @@ Some pages in the book are for a whole family of dishes: *a gratin of any vegeta
     room: { memory: 64 MB, processors: 0.25 }       # besides what the module itself needs
 ```
 
-The catalogue can hold this now, and check what fills the gap ([spec 05](05-catalogue.md), section 51). Nothing is made from it yet.
+The catalogue can hold this now, and check what fills the gap ([spec 05](05-catalogue.md), section 51). One that puts a front before a module can be started too ([spec 09](09-answers-made-of-parts.md), section 6).
 
 - **The recipe says what may fill the gap.** A gratin of any vegetable isn't a gratin of anything. What fills it is checked before anything is made.
 - **The recipe still has one owner.** When a fault in it is corrected, everything made from it is made again.
@@ -284,7 +284,7 @@ The inventory joins the reports to the declared instances and to the places in t
 | Versions and instances kept apart | Built (spec 01). A web address in a version's entry is still read, for a version with no declared instance |
 | Several instances of one version | Built: each is declared with its own web address, and the inventory follows them all. No demo uses it yet |
 | Recipes of steps | Built (spec 04) |
-| Recipes of parts | **Partly.** The catalogue can hold them (section 6). Nothing is made from one yet |
+| Recipes of parts | **Partly.** The catalogue can hold them (section 6). One that puts a front before a module can be started, on the same computer. Others can't yet |
 | A recipe that uses another | Built, for recipes of steps (section 5). No demo uses it yet |
 | An ingredient left open | Built, for recipes of parts: what fills it is checked, and a filled recipe has a name of its own |
 | Parts inside parts | **One level only.** A module in a program is allowed. A module in a program in a container isn't |
@@ -299,7 +299,7 @@ The inventory joins the reports to the declared instances and to the places in t
 1. **Put the web address with the instance,** so that one version can have several. The nearest one needs this, and so does everything after it. **Built** (section 3).
 2. **Let a recipe use another,** for recipes of steps, with the four rules in section 5. **Built,** except for what section 5 says is missing.
 3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and each Docker network on it is another. A network isn't a namespace: it says who can talk to whom, and not who something belongs to. [The plan](../history/places-plan.md) had four steps, and the last was the nearest one. **Built** (sections 8 and 9).
-4. **One recipe of parts, with an open ingredient:** the REST layer, filled with `positions`. This is the next step of spec 09. [The plan](../parts-plan.md) has four steps, and the first three are built.
+4. **One recipe of parts, with an open ingredient:** the REST layer, filled with a kitchen's larder. [The plan](../history/parts-plan.md) had four steps. **Built** (section 6). `positions` would be the first real one.
 
 The framework's parts can be built with a kitchen as their test. Nothing changes in the demos until the newcomer has finished reading them.
 

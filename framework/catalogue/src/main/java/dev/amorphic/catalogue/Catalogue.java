@@ -284,6 +284,15 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                 }
             });
 
+    /** How something is called, as an entry says it. */
+    static Access access(JsonNode node) {
+        try {
+            return READER.treeToValue(node, Access.class);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("an access can't be read: " + e.getMessage(), e);
+        }
+    }
+
     /** {@code { stage: private|shadow|canary|everyone, callers: [ ... ] }}; nothing else. */
     static Visibility visibility(JsonNode node) {
         if (!(node instanceof ObjectNode o) || !o.has("stage")) {
@@ -443,7 +452,12 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
      * the one for that. Fails, saying why, if there is none.
      */
     public Template template(Address version, String runs) {
-        Address named = capabilities.values().stream()
+        return template(version, runs, null);
+    }
+
+    /** The same for something made from a recipe of parts, which isn't a version here: {@code recipes} is what its recipe names. */
+    public Template template(Address version, String runs, Address recipes) {
+        Address named = recipes != null ? recipes : capabilities.values().stream()
                 .flatMap(c -> c.versions() == null ? Stream.<Version>empty() : c.versions().stream())
                 .filter(v -> v.address().equals(version)).map(Version::template).filter(java.util.Objects::nonNull)
                 .findFirst().orElse(null);

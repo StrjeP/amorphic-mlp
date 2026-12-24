@@ -66,6 +66,11 @@ public final class Concierge {
         }
     }
 
+    /** The same answer with nothing recorded, for the system's own use: nobody is being sent anywhere. */
+    public Answer look(Request request, Duration timeout) {
+        return answer(request, timeout);
+    }
+
     /** Every answer given so far, oldest first. */
     public List<Asked> asked() {
         return new JsonLines<>(record, Asked.class).all();
@@ -94,7 +99,7 @@ public final class Concierge {
                 .toList();
         return switch (answer) {
             case Answer.Directions d -> new Answer.Directions(d.request(), d.version(), d.instance(), d.where(),
-                    d.access(), d.ways(), d.why(), d.others(), d.lookedAt(), all);
+                    d.access(), d.ways(), d.through(), d.why(), d.others(), d.lookedAt(), all);
             case Answer.NoMatch n -> new Answer.NoMatch(n.request(), n.why(), n.others(), n.couldBe(), n.lookedAt(),
                     all);
             case Answer.CannotTell c -> new Answer.CannotTell(c.request(), c.why(), all);
