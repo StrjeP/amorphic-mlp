@@ -5,6 +5,7 @@ import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.catalogue.CatalogueJson;
 import dev.amorphic.catalogue.CatalogueCopy;
 import dev.amorphic.catalogue.CatalogueCache;
+import dev.amorphic.catalogue.Places;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.Map;
@@ -15,14 +16,20 @@ import java.util.TreeMap;
  * its versions, and the state of the reader's cache. In-process that is the app's own cache; as a service, the
  * inventory reads it from the app's {@code GET /catalogue}, so both see it at the same change.
  */
-public record CatalogueView(Catalogue catalogue, State state, Map<String, String> from) {
+public record CatalogueView(Catalogue catalogue, State state, Map<String, String> from, Places places) {
 
     /**
      * {@code from}: each version that came from another catalogue than the one read first, by referral (spec 05,
-     * section 39), to that catalogue's name. A version both hold is the first's, and isn't listed.
+     * section 39), to that catalogue's name. A version both hold is the first's, and isn't listed. {@code places}: what
+     * places there are meant to be (spec 10, section 8).
      */
     public CatalogueView {
         from = from == null ? Map.of() : Map.copyOf(from);
+        places = places == null ? Places.none() : places;
+    }
+
+    public CatalogueView(Catalogue catalogue, State state, Map<String, String> from) {
+        this(catalogue, state, from, null);
     }
 
     public CatalogueView(Catalogue catalogue, State state) {
@@ -84,7 +91,7 @@ public record CatalogueView(Catalogue catalogue, State state, Map<String, String
 
     public static CatalogueView of(CatalogueCache cache) {
         CatalogueCopy listing = cache.listing();
-        return new CatalogueView(listing.catalogue(), State.of(cache.status()), from(listing));
+        return new CatalogueView(listing.catalogue(), State.of(cache.status()), from(listing), listing.places());
     }
 
     /** A catalogue with nothing known about its copy, for callers that only have the content. */
@@ -99,7 +106,7 @@ public record CatalogueView(Catalogue catalogue, State state, Map<String, String
         State state = s.isMissingNode() ? null : new State(copy.address().toString(), copy.changeNumber(),
                 s.path("where").asText(null), s.path("stale").asBoolean(false), instant(s, "confirmed"),
                 instant(s, "staleSince"), s.path("problem").asText(null), s.path("error").asText(null), also(s));
-        return new CatalogueView(copy.catalogue(), state, from(copy));
+        return new CatalogueView(copy.catalogue(), state, from(copy), copy.places());
     }
 
     private static Map<String, String> also(JsonNode status) {

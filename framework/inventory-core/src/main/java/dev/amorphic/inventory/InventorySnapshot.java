@@ -1,5 +1,6 @@
 package dev.amorphic.inventory;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.AddressException;
 import dev.amorphic.catalogue.Catalogue;
@@ -20,6 +21,8 @@ import java.util.Set;
  * @param catalogueCache   the state of the catalogue copy this observation used (spec 05), or null if not known
  * @param standings       where each version stands, everywhere it has been seen or expected (spec 07, section 5)
  * @param declared        every instance that was declared, and where; empty if this inventory wasn't told
+ * @param whereabouts     what the platforms say is running, and where (spec 10, section 8), with problems of its own; null if
+ *                        this inventory wasn't told of any platform
  */
 public record InventorySnapshot(
         Instant observedAt,
@@ -34,7 +37,8 @@ public record InventorySnapshot(
         List<String> problems,
         CatalogueView.State catalogueCache,
         List<Standing> standings,
-        List<Declared> declared) {
+        List<Declared> declared,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Whereabouts whereabouts) {
 
     /**
      * Where one version stands at one web address, or in one host, as the record has it ({@link Binding}).
@@ -85,6 +89,14 @@ public record InventorySnapshot(
                 .collect(java.util.stream.Collectors.toSet());
         return told.addresses(version).stream()
                 .sorted(java.util.Comparator.comparing(url -> !there.contains(Http.base(url)))).toList();
+    }
+
+    public InventorySnapshot(Instant observedAt, long generation, String tableSource, boolean ready,
+            List<String> notReadyBecause, int minEvidence, List<Placement> placements, EvidenceView evidence,
+            List<CatalogueEntry> catalogue, List<String> problems, CatalogueView.State catalogueCache,
+            List<Standing> standings, List<Declared> declared) {
+        this(observedAt, generation, tableSource, ready, notReadyBecause, minEvidence, placements, evidence, catalogue,
+                problems, catalogueCache, standings, declared, null);
     }
 
     public InventorySnapshot(Instant observedAt, long generation, String tableSource, boolean ready,

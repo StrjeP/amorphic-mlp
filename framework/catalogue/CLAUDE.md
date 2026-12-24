@@ -40,7 +40,7 @@ Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes nam
 - An address has exactly the qualifiers its kind's `inside` lists. Anything else a place is inside goes in the entry's own `inside: { places: [...] }`. A later version of a kind may change `close`, never `inside`.
 - `Places` reads them: `around(place)`, `in(place)`, `matching(search)`. A place with no entry can be asked about too. A search with a word no kind uses is refused, since finding nothing would look like an answer. `matching` follows entries' `inside` as well as addresses.
 - In YAML, an address with a `?` needs quotes inside `[ ]`.
-- Not in the typed `Catalogue`, a lookup or the listing yet. The inventory will need them in the listing (`docs/places-plan.md`, step 2).
+- The listing carries them, with the kinds this catalogue adds (never the root's), and `CatalogueCopy.places()` reads them, the first catalogue read counting. Not in the typed `Catalogue` or a lookup yet.
 
 ## Reading it: lookups, not copies
 

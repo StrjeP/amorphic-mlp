@@ -175,7 +175,7 @@ public final class CatalogueJson {
         }
     }
 
-    /** The listing: the capability, version, outcome and template entries, at the whole catalogue's change number. */
+    /** The listing: the capability, version, outcome, template and place entries, at the whole catalogue's change number. */
     public static ObjectNode listing(CatalogueCopy listing) {
         if (listing.entries() == null) {
             throw new IllegalArgumentException("a listing made in memory has no wire form");

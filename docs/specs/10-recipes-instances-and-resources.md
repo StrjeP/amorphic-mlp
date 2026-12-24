@@ -126,13 +126,16 @@ So a recipe's needs can be worked out from its ingredients. How they are put tog
 
 An ingredient that is shared is already paid for. Only what it needs to do the extra work is new.
 
-**A commitment is what a platform holds for one instance.** It is held whether or not it is being used, like a table that is booked. So there are three amounts, and each difference between them tells somebody something:
+**A commitment is what a platform holds for one instance.** It is held whether or not it is being used, like a table that is booked. There are four amounts to know about, and the differences between them tell somebody something:
 
-| | Means | If it doesn't match the next one |
+| | Means | What it is compared with |
 |---|---|---|
-| **Needed** | What the recipe says | The recipe is wrong, or somebody asked for more than it needs |
-| **Held** | What the platform has set aside | It is being paid for and not used |
+| **Needed** | What the recipe says | With what is held: somebody asked for more than it needs, or the recipe is wrong |
+| **Held** | What the platform has set aside | With what is used: it is being paid for and not used. With the room there is: whether one more will fit |
+| **Allowed** | The most it may take. There may be no limit | With the room there is: what happens on a bad day, when everything takes all it may |
 | **Used** | What it really takes | |
+
+**Held and allowed aren't the same.** A restaurant may tell every cook that they can use up to ten eggs, and still have only a dozen. Docker works like that. It sets nothing aside for what it runs, and will allow a program more memory than the computer has. So for Docker, what is held is *nothing*, which is a fact. It isn't the same as not knowing. *(Added 24 December 2026, with [the plan for places](../places-plan.md).)*
 
 **Something held that belongs to no instance we know** is worth finding too. It may be left over from something that was taken down.
 
@@ -194,7 +197,7 @@ A place follows the same rule as everything else here. The catalogue says what i
   about: { description: For everything about prices., owner: pricing-team }
 ```
 
-The catalogue's side of this is built ([spec 05](05-catalogue.md), section 50). The inventory's isn't yet.
+Both sides of this are built. [Spec 05](05-catalogue.md), section 50, has the catalogue's, and "One form for every platform", below, has the inventory's.
 
 | | The catalogue says | The inventory says |
 |---|---|---|
@@ -214,7 +217,7 @@ Because both sides are linked, one program can be followed from what it is to wh
 
 So the question can be asked from either end. Start from the image, and see every cluster that runs it. That is the question to answer first when a fault is found in it. Or start from the cluster, and see every image, and who owns it.
 
-**An image is an instance too.** Spec 01 says so: it exists, and it is known by its fingerprint. What is missing is a link from a running program to the image that it was made from.
+**An image is an instance too.** Spec 01 says so: it exists, and it is known by its fingerprint. The link from a running program to the image it was made from is something that the platform knows, so it comes from there (below).
 
 ### We ask the platform, and don't replace it
 
@@ -227,6 +230,33 @@ Kubernetes already decides which machine a program runs on, and does it well. It
 | **Iceberg** | Organises files into tables, on storage such as S3 | Which files belong to which data. It isn't a platform here, because it has no room of its own |
 
 Each platform needs a small reader of its own, and the rest of the system sees them all in one form.
+
+### One form for every platform
+
+Built, 24 December 2026, and tested with an invented platform that runs two kitchens. No real platform has a reader yet; Docker's is next.
+
+A reader looks, and writes a **report**. The inventory reads the reports, and never asks a platform itself. A report says:
+
+- **Which platform, which place, and when.** A report covers one place, such as a computer. The platform's own identity for that place is there too, so that two computers given the same name are noticed.
+- **Which kinds of place it would have found.** If it looks for benches, and a specified bench isn't in the report, that bench isn't there. If it doesn't look for benches, it says nothing about them.
+- **What it found:** each thing, the places it is in, the image it was made from, whether it is running, and what it is allowed, holds and uses. What the platform can't tell is left out.
+
+A report with anything else in it is refused, because a platform also knows things that shouldn't be passed on, such as passwords.
+
+The inventory joins the reports to the declared instances and to the places in the catalogue:
+
+| It finds | It says |
+|---|---|
+| Something labelled as an instance that was declared | Where it is, including every place around it: under the window, in the main kitchen, in Paris |
+| Something with no label, or whose instance nobody declared | That it is there, and is nobody we know |
+| A place that isn't in the catalogue | That it is there, and wasn't specified |
+| A specified place that a reader should have found, and didn't | That it should be there, and isn't |
+| A label that says one instance, where the service itself says another | That they disagree. **What the service says counts,** because a label is only what somebody wrote on it |
+
+- **A catalogue may allow what nobody declared,** with the same setting as for instances. Then the second and third aren't reported as problems, though they are still listed.
+- **An old report says nothing about now.** After ten minutes, unless it is set otherwise, the inventory says where things *were*, and that it doesn't know where they are.
+- **What has gone is still known,** with where it was and when it was first missed. Only what changed is recorded, and what is being *used* changes all the time, so that isn't kept.
+- **It is reported, and nothing acts on it yet.** It doesn't affect whether the inventory is ready.
 
 **The catalogue already has entries called `location`,** and they mean something else: where a kind of data is found, such as the sales report's. They do have names. We call one a **data location**, in full, so that the two aren't mixed up. The capacity demo's disk, which has a size and a price, is really a place that was written down as a data location.
 
@@ -256,16 +286,16 @@ Each platform needs a small reader of its own, and the rest of the system sees t
 | An ingredient left open | **Missing** |
 | Parts inside parts | **One level only.** A module in a program is allowed. A module in a program in a container isn't |
 | What a recipe needs, in memory and so on | **Missing.** A step can have a cost, which the planner uses to compare plans |
-| Places | **Partly.** They can be specified in the catalogue, and what is inside what is worked out (section 8). Nothing says yet which instance is in which place |
-| Platforms and commitments | **Missing.** The capacity demo knows the size and price of a disk, and the memory limit of one program |
-| Which image a running program was made from | **Missing.** An image can be an instance, and nothing links the two |
+| Places | **Partly.** They can be specified in the catalogue, and what is inside what is worked out (section 8). The inventory says which instance is in which place, once a platform has a reader. None has yet |
+| Platforms and commitments | **Partly.** There is one form for what a platform says, with what each instance is allowed, holds and uses (section 8). No platform has a reader yet. The capacity demo knows the size and price of a disk, and the memory limit of one program |
+| Which image a running program was made from | **Partly.** A platform's report says so, and everything made from one image can be found |
 | Measuring what is used, and when it runs out | Built, in `measure` |
 
 **If it is built, I suggest this order.** Each step is useful without the next:
 
 1. **Put the web address with the instance,** so that one version can have several. The nearest one needs this, and so does everything after it. **Built** (section 3).
 2. **Let a recipe use another,** for recipes of steps, with the four rules in section 5. **Built,** except for what section 5 says is missing.
-3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and each Docker network on it is another. A network isn't a namespace: it says who can talk to whom, and not who something belongs to. [The plan](../places-plan.md) has four steps, and the first is built.
+3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and each Docker network on it is another. A network isn't a namespace: it says who can talk to whom, and not who something belongs to. [The plan](../places-plan.md) has four steps, and the first two are built.
 4. **One recipe of parts, with an open ingredient:** the REST layer, filled with `positions`. This is the next step of spec 09.
 
 The framework's parts can be built with a kitchen as their test. Nothing changes in the demos until the newcomer has finished reading them.

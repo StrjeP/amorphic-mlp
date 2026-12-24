@@ -4,10 +4,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.expectation.Expectation;
-import dev.amorphic.records.JsonLines;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -90,10 +86,7 @@ public final class Bindings {
     public record Event(String schema, Instant at, String where, String happened, String version, String instance,
             String how, String by, String why, JsonNode terms) {}
 
-    private final Path file;
-    private JsonLines<Event> log;
-    /** How long the file was when it was last read; -1 once something has been written, so that it is read again. */
-    private long length;
+    private final SharedLines<Event> record;
     private final BiFunction<String, Address, Terms> terms;
 
     /**
@@ -101,51 +94,14 @@ public final class Bindings {
      *              catalogue, {@link Templates}
      */
     public Bindings(Path file, BiFunction<String, Address, Terms> terms) {
-        this.file = file;
         this.terms = terms;
-        this.length = length();
-        this.log = new JsonLines<>(file, Event.class);
-    }
-
-    /**
-     * The record as it is now. The inventory may move from the app to a service and back, and each goes on from what the
-     * other wrote. Only the one in use writes, so what is here and what is in the file differ only after a move.
-     */
-    private JsonLines<Event> log() {
-        long now = length();
-        if (now != length) {
-            log = new JsonLines<>(file, Event.class);
-            length = now;
-        }
-        return log;
-    }
-
-    /** The record to answer from: as it is now, or as last read if it can't be read. Nothing is written until it can. */
-    private JsonLines<Event> readable() {
-        try {
-            return log();
-        } catch (UncheckedIOException | IllegalStateException e) {
-            return log;
-        }
-    }
-
-    private void write(Event e) {
-        JsonLines.append(file, e);
-        length = -1;
-    }
-
-    private long length() {
-        try {
-            return Files.exists(file) ? Files.size(file) : 0;
-        } catch (IOException e) {
-            throw new UncheckedIOException("cannot read " + file, e);
-        }
+        this.record = new SharedLines<>(file, Event.class);
     }
 
     /** {@code version} is being deployed at {@code where}. It is expected until it answers as itself. */
     public synchronized void started(String where, Address version, String by, Instant at) {
         pinned(version);
-        write(new Event(SCHEMA, at, where, STARTED, version.toString(), null, null, by, null,
+        record.write(new Event(SCHEMA, at, where, STARTED, version.toString(), null, null, by, null,
                 terms.apply(where, version).starting().json()));
     }
 
@@ -155,7 +111,7 @@ public final class Bindings {
      */
     public synchronized void stopping(String where, Address version, String why, String by, Instant at) {
         pinned(version);
-        write(new Event(SCHEMA, at, where, STOPPING, version.toString(), null, null, by, why, null));
+        record.write(new Event(SCHEMA, at, where, STOPPING, version.toString(), null, null, by, why, null));
     }
 
     /**
@@ -175,7 +131,7 @@ public final class Bindings {
      * @return whether that was news, and so was recorded. Where nothing was ever known, it isn't
      */
     public synchronized boolean silent(String where, String why, String how, Instant at) {
-        Reached there = reached(log(), at).get(where);
+        Reached there = reached(record.all(), at).get(where);
         if (there == null) {
             return false;
         }
@@ -188,7 +144,7 @@ public final class Bindings {
     /** Every binding there has been, as it stood at {@code now}. */
     public synchronized List<Binding> all(Instant now) {
         List<Binding> out = new ArrayList<>();
-        reached(readable(), now).values().forEach(p -> p.versions.values().forEach(v -> out.add(p.standing(v, now))));
+        reached(record.readable(), now).values().forEach(p -> p.versions.values().forEach(v -> out.add(p.standing(v, now))));
         return out;
     }
 
@@ -198,13 +154,13 @@ public final class Bindings {
     }
 
     private boolean add(Event e) {
-        write(e);
+        record.write(e);
         return true;
     }
 
     /** Whether it says more than the last thing that happened there, and isn't older than that. */
     private boolean news(Event seen) {
-        List<Event> there = log().all().stream().filter(e -> e.where().equals(seen.where())).toList();
+        List<Event> there = record.all().stream().filter(e -> e.where().equals(seen.where())).toList();
         if (there.isEmpty()) {
             return true;
         }
@@ -214,9 +170,9 @@ public final class Bindings {
                         && Objects.equals(last.instance(), seen.instance())));
     }
 
-    private Map<String, Reached> reached(JsonLines<Event> log, Instant now) {
+    private Map<String, Reached> reached(List<Event> log, Instant now) {
         Map<String, Reached> reached = new LinkedHashMap<>();
-        for (Event e : log.all()) {
+        for (Event e : log) {
             if (!e.at().isAfter(now)) {
                 reached.computeIfAbsent(e.where(), Reached::new).happened(e);
             }

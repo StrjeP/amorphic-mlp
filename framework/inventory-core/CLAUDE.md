@@ -20,4 +20,12 @@
   - `Templates` gives the terms from the catalogue: one reached at a URL runs remote, and any other local. It asks for the catalogue each time.
   - The same version started again where it was expected or lost, with nothing else expected there, is a try. Answering as itself resets the count.
   - A redeployed version that never goes silent is confirmed by its next answer, since nothing tells the old process from the new.
+- **Where things run** (spec 10, section 8; `docs/places-plan.md`, step 2). The inventory still never asks a platform. A reader of its own writes a `PlatformReport` for one place, and `Sources.reportsIn(folder)` reads the latest of each. No reader exists yet (step 3 is Docker's).
+  - The form is strict: an unknown part refuses the report, naming the part and never its value, since a platform also knows passwords. `sees` lists the kinds of place the reader would have found, which is what lets a missing one be called missing. 0 held means nothing is; null means it can't be told.
+  - `Platforms` keeps the reports in a record of its own, by platform, place and the platform's identity for that place. A line is written only when something other than `used` changed. A report from the future is refused, or every later one would look older than it.
+  - `Whereabouts.join` works out everything from those lines and the latest report, each time. Nothing derived is stored. `State` is `THERE`, `NOT_THERE` or `NOT_KNOWN`; an old report gives `NOT_KNOWN`.
+  - The service counts: `Thing.answersAs` is set when another instance, not known to run elsewhere, answers at the labelled one's web address. Use `Thing.who()`, not `instance()`.
+  - `InventorySnapshot.whereabouts` is null, and left out of the JSON, where no platforms were given (every demo today). Its problems are its own: they aren't among the snapshot's, and don't affect `ready`.
+  - The service's settings are `amorphic.inventory.platforms` (the folder), `platforms-record` and `platforms-fresh`.
+  - `SharedLines` is the record that another inventory may take over, used by this and by `Bindings`.
 - The inventory's `CatalogueView.from` and each catalogue entry's `from` name the catalogue a version came from when it isn't the published one.

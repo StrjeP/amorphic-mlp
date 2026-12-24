@@ -36,6 +36,11 @@ public final class Places {
         this.specified = Collections.unmodifiableMap(new LinkedHashMap<>(specified));
     }
 
+    /** No places yet, and only the root's kinds. */
+    public static Places none() {
+        return of(CatalogueLog.ROOT.values());
+    }
+
     /** The places in {@code entries}, and the kinds of place described there. */
     public static Places of(Collection<Entry> entries) {
         Map<String, PlaceKind> kinds = new LinkedHashMap<>();
