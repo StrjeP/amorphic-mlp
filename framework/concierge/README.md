@@ -46,7 +46,7 @@ pkg:kitchen/bake, asked over REST
     it could be pkg:kitchen/bake@1.1?oven=electric at http://wall, behind something that is asked over REST and passes it on with an envelope
 ```
 
-The oven can do the work, and only the way of asking is wrong. So the last line says what could be put together: the same oven, with a part in front that translates. It is only a suggestion. That part hasn't been built, and nothing is started. If no oven could do the work, there would be no such line, since a part in front can't change who bakes.
+The oven can do the work, and only the way of asking is wrong. So the last line says what could be put together: the same oven, with a part in front that translates. It is only a suggestion, and nothing is started. If the catalogue has a recipe for such a part, the line names it, and [`making`](../making/README.md) can have it tested and proposed. If no oven could do the work, there would be no such line, since a part in front can't change who bakes.
 
 ## The nearest one
 
@@ -85,7 +85,8 @@ Directions are true when they are given. An oven may be switched off a minute la
 |---|---|
 | `Concierge`, `Request` | Asking, and saying how you will ask and where you are |
 | `Answer` | Directions, a no, or that it can't tell because it couldn't find out what is running |
-| `Suggestion` | Two parts that would meet a request together |
+| `Suggestion` | Two parts that would meet a request together, and the recipe for it if there is one |
+| `Accept` | How far a caller will let the system go: `single`, `running`, `known` or `new` |
 | `Choice` | The rules for choosing, in order |
 | `Nearby` | Where things are, and which are near each other |
 | `History` | What has served before, and so isn't on trial. Whoever uses the Concierge supplies it |

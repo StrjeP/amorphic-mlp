@@ -61,6 +61,8 @@ public final class Aspects {
     public static final String NEEDS = "needs";
     /** On a recipe of parts: which other one it fills, and with what. A recipe has this or {@link #NEEDS}. */
     public static final String FILLS = "fills";
+    /** Which part of a recipe of parts goes in front of another, and how the two together are asked. */
+    public static final String FRONT = "front";
     /**
      * How a version can be picked up and used in other programs. Like {@link #COST}, the root's definitions don't name it: a
      * catalogue that wants it adds a version definition.

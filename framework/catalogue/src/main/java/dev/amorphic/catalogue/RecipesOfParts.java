@@ -2,6 +2,7 @@ package dev.amorphic.catalogue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.Visibility;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -31,10 +32,65 @@ public final class RecipesOfParts {
         return new RecipesOfParts(byAddress);
     }
 
+    /** A catalogue with no recipes. */
+    public static RecipesOfParts none() {
+        return new RecipesOfParts(Map.of());
+    }
+
     /** Every recipe that says what it needs, withdrawn or not. Those that only fill one of these aren't here. */
     public List<RecipeOfParts> all() {
         return entries.values().stream().filter(e -> e.kind() == Aspects.Kind.RECIPE && has(e, Aspects.NEEDS))
                 .map(RecipesOfParts::read).toList();
+    }
+
+    /** The address of every recipe, of either sort, withdrawn or not. */
+    public List<Address> addresses() {
+        return entries.values().stream().filter(e -> e.kind() == Aspects.Kind.RECIPE).map(Entry::address).toList();
+    }
+
+    /** Which recipe is filled, and with what. */
+    public record Filling(Address recipe, Map<String, Address> with) {}
+
+    /** What {@code recipe} fills, or empty if it says what it needs instead. */
+    public Optional<Filling> filling(Address recipe) {
+        Entry e = entry(recipe);
+        return has(e, Aspects.FILLS) ? Optional.of(new Filling(fills(e), with(e))) : Optional.empty();
+    }
+
+    /**
+     * A recipe that would put something in front of a version.
+     *
+     * @param ready the recipe that is filled with that version already, which somebody approved; null if there is none
+     */
+    public record InFront(Address recipe, Address ready) {}
+
+    /**
+     * The recipes that would let {@code version} be asked in the way {@code asked}, and that {@code caller} may have. A
+     * recipe that the version doesn't fit, or that can't be followed now, isn't one of them.
+     */
+    public List<InFront> inFrontOf(Address version, String asked, String caller) {
+        List<InFront> found = new ArrayList<>();
+        for (RecipeOfParts r : all()) {
+            if (r.front() == null || !r.front().asked().equals(asked) || !allows(r.address(), caller)) {
+                continue;
+            }
+            Map<String, Address> with = Map.of(r.front().work(), version);
+            try {
+                fill(r.address(), with);
+            } catch (IllegalArgumentException doesntFit) {
+                continue;
+            }
+            Filling filling = new Filling(r.address(), with);
+            found.add(new InFront(r.address(), addresses().stream().filter(a -> filling(a).filter(filling::equals).isPresent())
+                    .filter(a -> gone(entries.get(a)).isEmpty() && allows(a, caller)).findFirst().orElse(null)));
+        }
+        return found;
+    }
+
+    private boolean allows(Address recipe, String caller) {
+        Entry e = entries.get(recipe);
+        return !has(e, Aspects.VISIBILITY)
+                || Catalogue.visibility(body(e, Aspects.VISIBILITY)).allows(caller, Visibility.Use.SERVE);
     }
 
     /** What {@code recipe} needs. One that fills another has nothing of its own to say. */
@@ -118,6 +174,9 @@ public final class RecipesOfParts {
             throw new IllegalArgumentException(e.address() + " takes as long to start as " + fills(e)
                     + " says, so it names no template of its own");
         }
+        if (has(e, Aspects.FRONT)) {
+            checkFront(e, needs);
+        }
         Address template = template(e);
         if (template != null && !entries.containsKey(template)) {
             throw new IllegalArgumentException("there is no " + template + " here");
@@ -133,6 +192,23 @@ public final class RecipesOfParts {
             }
         } else {
             fill(fills(e), with(e));
+        }
+    }
+
+    private static void checkFront(Entry e, boolean needs) {
+        if (!needs) {
+            throw new IllegalArgumentException(e.address() + " puts in front what " + fills(e) + " says, so it doesn't say it too");
+        }
+        RecipeOfParts r = read(e);
+        RecipeOfParts.Part front = r.parts().get(r.front().part());
+        RecipeOfParts.Part work = r.parts().get(r.front().work());
+        if (front == null || front.open()) {
+            throw new IllegalArgumentException(e.address() + " has to say exactly which version its " + r.front().part()
+                    + " is, since that goes in front");
+        }
+        if (work == null || !work.open()) {
+            throw new IllegalArgumentException(e.address() + " has a front for its " + r.front().work()
+                    + ", so it has to leave that part open");
         }
     }
 
@@ -204,7 +280,7 @@ public final class RecipesOfParts {
                     : new RecipeOfParts.Part(Address.parse(is.asText()), null));
         });
         return new RecipeOfParts(e.address(), body(e, Aspects.ABOUT).path("description").asText(), owner(e).orElse(null), parts,
-                Room.of(needs.path("room")), template(e));
+                Room.of(needs.path("room")), template(e), front(e));
     }
 
     private static FilledRecipe.Module module(Entry e) {
@@ -225,6 +301,12 @@ public final class RecipesOfParts {
 
     private static Address template(Entry e) {
         return has(e, Aspects.TEMPLATE) ? Address.parse(body(e, Aspects.TEMPLATE).path("name").asText()) : null;
+    }
+
+    private static RecipeOfParts.Front front(Entry e) {
+        JsonNode front = body(e, Aspects.FRONT);
+        return has(e, Aspects.FRONT) ? new RecipeOfParts.Front(front.path("part").asText(), front.path("for").asText(),
+                front.path("asked").asText()) : null;
     }
 
     private static Address fills(Entry e) {

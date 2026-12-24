@@ -552,6 +552,7 @@ A search with a word that no kind of place uses is refused, because finding noth
       rest-layer: { is: "pkg:kitchen/rest-layer@1.0?lang=java" }   # exactly this version
       module: { any: { lang: java } }                              # left open: any Java module
     room: { memory: 64 MB, processors: 0.25 }                      # besides what the module needs
+  front: { part: rest-layer, for: module, asked: rest }            # how what it makes is asked
   template: { name: pkg:template/container-service }               # how long to wait for one to start
 
 - entry: pkg:recipe/larder-over-rest@1.0
@@ -562,6 +563,8 @@ A search with a word that no kind of place uses is refused, because finding noth
 - **A recipe `needs` something, or it `fills` another.** It says which when it is added, and that never changes. A different one is a new version. So a recipe can't come to need itself, because everything it names was there before it.
 - **One that says what it needs has an owner.** One that only fills another needn't have, because the system looks after it (spec 09, section 7).
 - **`room` is what the recipe takes,** without whatever fills its open parts. That is added when they are filled. Memory is written in MB or GB, or in MiB or GiB.
+
+- **`front` says that one part goes in front of another,** and how the two together are asked: `rest`, or `envelope`. So the recipe can be found by somebody who asks in that way. The part in front is an exact version, and the one behind it is left open. A recipe that fills another doesn't say it again. It was added a little later (`pkg:definition/recipe@1.1`), and never changes once it is written.
 
 **Only a module can fill a part left open.** A module is a version that can be picked up and used in other programs, and its entry says so:
 
@@ -575,7 +578,7 @@ A search with a word that no kind of place uses is refused, because finding noth
     room: { memory: 64 MB, processors: 0.1 }
 ```
 
-- **It says what it answers,** in the contract that it may already have, **where to start, and which settings it must be given.** In Java, `starts` names a class that is a `Starter` (in [`access`](../../framework/access/README.md)). Its owner's questions are in the build, beside that class (spec 09, section 6).
+- **It says what it answers,** in the contract that it may already have, **where to start, and which settings it must be given.** In Java, `starts` names a class that is a `Starter` (in [`access`](../../framework/access/README.md)). Its owner's questions, and samples of its settings, are in the build, beside that class (spec 09, section 6).
 - **The catalogue has what a setting is for, and never its value.** The stock list is in a different place on each computer, and some settings are private. Whoever starts it gives the values. One that is missing, or that the module doesn't have, is refused before anything is made, and the refusal doesn't repeat any value.
 - **It has an owner,** who has to agree to a new way of reaching it.
 

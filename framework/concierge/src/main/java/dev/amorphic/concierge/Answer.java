@@ -3,7 +3,9 @@ package dev.amorphic.concierge;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Catalogue;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * What the Concierge says (spec 07, section 6): where to go, that there is nowhere, or that it can't tell. A no is an
@@ -67,6 +69,15 @@ public sealed interface Answer {
             others = List.copyOf(others);
             warnings = List.copyOf(warnings);
         }
+
+        /**
+         * How far the caller would have to let the system go for something that is known how to make. Empty if nothing is, or
+         * if it said that already.
+         */
+        public Optional<Accept> further() {
+            return couldBe.stream().filter(s -> s.recipe() != null).map(Suggestion::takes).min(Comparator.naturalOrder())
+                    .filter(a -> !request.accept().reaches(a));
+        }
     }
 
     /** It can't tell, because it couldn't find out what is running. */
@@ -87,11 +98,29 @@ public sealed interface Answer {
      * @param asked    how the front would be asked: what the request said
      * @param passesOn how the front would ask the worker; null for one inside the program, which the front would have to
      *                 have inside it too
+     * @param recipe   the recipe that says how to put the two together; null if nobody has written one
+     * @param ready    that recipe filled with this very version, if somebody has approved it before; otherwise null
      */
-    record Suggestion(Address worker, String where, String asked, String passesOn) {
+    record Suggestion(Address worker, String where, String asked, String passesOn, Address recipe, Address ready) {
+
+        /** Two parts that nobody has written a recipe for. */
+        public Suggestion(Address worker, String where, String asked, String passesOn) {
+            this(worker, where, asked, passesOn, null, null);
+        }
+
+        /** How far a caller has to let the system go to have it. */
+        public Accept takes() {
+            return ready == null ? Accept.NEW : Accept.KNOWN;
+        }
 
         /** What it is made of, in words. */
         public String inWords() {
+            if (ready != null) {
+                return worker + ", as " + ready + ", which is approved and has to be started";
+            }
+            if (recipe != null) {
+                return worker + ", made into something that is asked " + Request.asked(asked) + " by following " + recipe;
+            }
             return worker + (where == null ? "" : " at " + where) + ", behind something that is asked "
                     + Request.asked(asked) + " and " + (passesOn == null ? "runs it inside"
                             : "passes it on " + Request.asked(passesOn));

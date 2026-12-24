@@ -299,7 +299,7 @@ The inventory joins the reports to the declared instances and to the places in t
 1. **Put the web address with the instance,** so that one version can have several. The nearest one needs this, and so does everything after it. **Built** (section 3).
 2. **Let a recipe use another,** for recipes of steps, with the four rules in section 5. **Built,** except for what section 5 says is missing.
 3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and each Docker network on it is another. A network isn't a namespace: it says who can talk to whom, and not who something belongs to. [The plan](../history/places-plan.md) had four steps, and the last was the nearest one. **Built** (sections 8 and 9).
-4. **One recipe of parts, with an open ingredient:** the REST layer, filled with `positions`. This is the next step of spec 09. [The plan](../parts-plan.md) has four steps, and the first two are built.
+4. **One recipe of parts, with an open ingredient:** the REST layer, filled with `positions`. This is the next step of spec 09. [The plan](../parts-plan.md) has four steps, and the first three are built.
 
 The framework's parts can be built with a kitchen as their test. Nothing changes in the demos until the newcomer has finished reading them.
 

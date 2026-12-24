@@ -7,6 +7,7 @@ import static dev.amorphic.concierge.Kitchen.GAS;
 import static dev.amorphic.concierge.Kitchen.NEW;
 import static dev.amorphic.concierge.Kitchen.WALL;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.concierge.Answer.CannotTell;
@@ -17,6 +18,7 @@ import dev.amorphic.concierge.Answer.RuledOut;
 import dev.amorphic.inventory.Binding;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -291,6 +293,102 @@ class ConciergeTest {
         assertThat(only(no.others()).why()).isEqualTo("is the one serving now, but can only be asked over REST");
         assertThat(no.couldBe().getFirst().inWords()).isEqualTo(GAS + " at " + CELLAR
                 + ", behind something that is asked with an envelope and passes it on over REST");
+    }
+
+    static final String MODULE = """
+            contract: { request: pkg:schema/bake@1.0, ensures: { loaf: pkg:schema/loaf@1.0 is baked } }
+                owner: { name: ovens }
+                module: { starts: Oven, room: { memory: 64 MB, processors: 0.1 } }""";
+    static final String RECIPE = """
+            - entry: pkg:kitchen/hatch
+              about: { kind: tooling, description: Passes things through. }
+            - entry: pkg:kitchen/hatch@1.0
+              placement: { locations: [local] }
+            - entry: pkg:recipe/through-a-hatch@1.0
+              about: { description: Puts a hatch in front of an oven., owner: joiner }
+              needs:
+                parts: { hatch: { is: pkg:kitchen/hatch@1.0 }, oven: { any: { oven: electric } } }
+                room: { memory: 64 MB, processors: 0.1 }
+              front: { part: hatch, for: oven, asked: rest }
+            """;
+    static final String FILLED = """
+            - entry: pkg:recipe/bake-through-a-hatch@1.0
+              about: { description: Baking through a hatch. }
+              fills: { recipe: pkg:recipe/through-a-hatch@1.0, with: { oven: "pkg:kitchen/bake@1.1?oven=electric" } }
+            """;
+
+    /** An electric oven that fits the recipe, and a gas one that doesn't. */
+    private Kitchen withARecipe() {
+        return kitchen.says(MODULES).knows(GAS, BY_ENVELOPE).knows(ELECTRIC, BY_ENVELOPE + "\n    " + MODULE).runs(GAS, CELLAR)
+                .runs(ELECTRIC, WALL).table("serve", ELECTRIC, WALL).hasServed(GAS, CELLAR).says(RECIPE);
+    }
+
+    static final String MODULES = """
+            - entry: pkg:schema/owner@1.0
+              content: { file: src/test/resources/dev/amorphic/concierge/owner.json }
+            - entry: pkg:definition/version@1.2
+              aspects:
+                placement: { schema: pkg:schema/catalogue-placement@1.0 }
+                access: { schema: pkg:schema/catalogue-access@1.0 }
+                contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }
+                visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+                lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+                other-ways: { schema: pkg:schema/catalogue-other-ways@1.0 }
+                module: { schema: pkg:schema/catalogue-module@1.0, fixed: true }
+                owner: { schema: pkg:schema/owner@1.0 }
+            """;
+
+    @Test
+    void aNoNamesTheRecipeThatWouldMakeAYes() {
+        NoMatch no = no(withARecipe().askedWith("rest", BAKE));
+
+        assertThat(no.couldBe()).extracting(Answer.Suggestion::inWords).containsExactly(
+                ELECTRIC + ", made into something that is asked over REST by following pkg:recipe/through-a-hatch@1.0",
+                GAS + " at " + CELLAR + ", behind something that is asked over REST and passes it on with an envelope");
+        assertThat(no.couldBe()).extracting(Answer.Suggestion::takes).containsOnly(Accept.NEW);
+        assertThat(no.further()).contains(Accept.NEW);
+    }
+
+    @Test
+    void oneThatWasApprovedBeforeTakesLess() {
+        NoMatch no = no(withARecipe().says(FILLED).askedWith("rest", BAKE));
+
+        assertThat(no.couldBe().getFirst().inWords()).isEqualTo(ELECTRIC + ", as pkg:recipe/bake-through-a-hatch@1.0, which is"
+                + " approved and has to be started");
+        assertThat(no.further()).contains(Accept.KNOWN);
+    }
+
+    @Test
+    void howFarACallerWillGoIsRememberedAndChangesNoAnswerHere() {
+        withARecipe().says(FILLED);
+        for (Accept accept : Accept.values()) {
+            NoMatch no = no(kitchen.concierge().ask(new Request(Address.parse(BAKE), null, "rest").accepting(accept),
+                    Duration.ofSeconds(3)));
+            assertThat(no.couldBe()).hasSize(2);
+            assertThat(no.further().isPresent()).isEqualTo(!accept.reaches(Accept.KNOWN));
+        }
+        assertThat(kitchen.concierge().asked()).extracting(Asked::accept).containsExactly("single", null, "known", "new");
+    }
+
+    @Test
+    void goingFurtherIsntSuggestedIfNobodyHasARecipe() {
+        NoMatch no = no(kitchen.knows(GAS, BY_ENVELOPE).runs(GAS, CELLAR).table("serve", GAS, CELLAR).askedWith("rest", BAKE));
+
+        assertThat(no.couldBe()).hasSize(1);
+        assertThat(no.further()).isEmpty();
+    }
+
+    @Test
+    void howFarIsOneOfFourWordsInOrder() {
+        assertThat(new Request(Address.parse(BAKE), null).accept()).isEqualTo(Accept.RUNNING);
+        for (Accept a : Accept.values()) {
+            assertThat(Accept.of(a.word())).isEqualTo(a);
+        }
+        assertThat(Accept.values()).extracting(Accept::word).containsExactly("single", "running", "known", "new");
+        assertThat(Accept.NEW.reaches(Accept.KNOWN)).isTrue();
+        assertThat(Accept.KNOWN.reaches(Accept.KNOWN)).isTrue();
+        assertThat(Accept.RUNNING.reaches(Accept.KNOWN)).isFalse();
+        assertThatThrownBy(() -> Accept.of("NEW")).hasMessage("a caller accepts single, running, known or new, not 'NEW'");
     }
 
     @Test

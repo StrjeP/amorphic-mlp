@@ -6,6 +6,7 @@ import dev.amorphic.addressing.Instance;
 import dev.amorphic.addressing.Visibility;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.catalogue.Places;
+import dev.amorphic.catalogue.RecipesOfParts;
 import dev.amorphic.concierge.Answer.Reason;
 import dev.amorphic.concierge.Answer.RuledOut;
 import dev.amorphic.inventory.Http;
@@ -56,15 +57,18 @@ final class Choice {
 
     private final Request request;
     private final Catalogue known;
+    private final RecipesOfParts recipes;
     private final InventorySnapshot running;
     private final History history;
     private final Nearby nearby;
     /** Where the caller is; empty if it didn't say, or if nobody knows. */
     private Set<Address> caller = Set.of();
 
-    Choice(Request request, Catalogue known, Places places, InventorySnapshot running, History history) {
+    Choice(Request request, Catalogue known, Places places, RecipesOfParts recipes, InventorySnapshot running,
+            History history) {
         this.request = request;
         this.known = known;
+        this.recipes = recipes;
         this.running = running;
         this.history = history;
         this.nearby = new Nearby(places, running.whereabouts());
@@ -119,7 +123,7 @@ final class Choice {
         if (left.isEmpty()) {
             return new Answer.NoMatch(request, out.isEmpty() ? "the catalogue has nothing called " + name()
                     : "nothing that can be used now meets " + request.inWords(), out,
-                    behindAFront.stream().sorted(BEST_FIRST).map(this::suggestion).toList(), running.observedAt(), warnings);
+                    behindAFront.stream().sorted(BEST_FIRST).flatMap(l -> suggestions(l).stream()).toList(), running.observedAt(), warnings);
         }
         left.sort(BEST_FIRST);
         Left best = left.getFirst();
@@ -207,9 +211,14 @@ final class Choice {
                 (usable.stream().anyMatch(Reached::serves) ? "is the one serving now, but " : "would do, but ") + how);
     }
 
-    private Answer.Suggestion suggestion(Left l) {
-        return new Answer.Suggestion(l.version().address(), l.at().where(), request.speaks(),
-                l.at().where() == null ? null : l.version().access().speaks());
+    /** What could be put together with {@code l}: by each recipe there is for it, or else what somebody would have to write. */
+    private List<Answer.Suggestion> suggestions(Left l) {
+        Address worker = l.version().address();
+        // A recipe has an instance of its own inside, so it doesn't matter where this one is.
+        List<Answer.Suggestion> made = recipes.inFrontOf(worker, request.speaks(), request.caller()).stream()
+                .map(r -> new Answer.Suggestion(worker, null, request.speaks(), null, r.recipe(), r.ready())).toList();
+        return !made.isEmpty() ? made : List.of(new Answer.Suggestion(worker, l.at().where(), request.speaks(),
+                l.at().where() == null ? null : l.version().access().speaks()));
     }
 
     private String name() {

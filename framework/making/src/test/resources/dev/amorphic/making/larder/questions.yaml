@@ -1,0 +1,7 @@
+settings:
+  stock: { file: stock.json }
+questions:
+  - ask: { shelf: top }
+  - ask: { shelf: bottom }
+  - ask: { shelf: cellar }
+    refused: true

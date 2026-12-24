@@ -148,7 +148,7 @@ final class Kitchen {
                 new EvidenceView(1, List.of(), List.of()), always, List.of(), null, standings,
                 declared, things.isEmpty() ? null : new Whereabouts(List.of(), things, List.of(), List.of()));
         Inventory inventory = timeout -> closed ? new Inventory.Unavailable("nobody is in") : new Inventory.Observed(seen);
-        return new Concierge(known::catalogue, known::places, inventory, (version, where) -> served.contains(version + " at " + where), record,
+        return new Concierge(known::catalogue, known::places, known::recipesOfParts, inventory, (version, where) -> served.contains(version + " at " + where), record,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

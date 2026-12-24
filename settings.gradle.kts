@@ -7,7 +7,8 @@ rootProject.name = "amorphic-mlp"
 include("pricing-calc-core", "pricing-calc-service", "pricing-app", "addressing", "envelope", "access",
     "inventory-core", "inventory-service", "concierge", "governor-core", "governor-service", "topology", "composer",
     "catalogue", "catalogue-service", "planner", "expectation", "delivery", "pipeline-app", "pipeline-outsiders", "agent-app",
-    "capacity-app", "capacity-job", "measure", "forced-change-app", "builds", "records", "approval", "lens", "docker-reader", "front")
+    "capacity-app", "capacity-job", "measure", "forced-change-app", "builds", "records", "approval", "lens", "docker-reader", "front",
+    "making")
 project(":pricing-calc-core").projectDir = file("demos/pricing/services/java/pricing-calc-core")
 project(":pricing-calc-service").projectDir = file("demos/pricing/services/java/pricing-calc-service")
 project(":pricing-app").projectDir = file("demos/pricing/app")
@@ -39,3 +40,4 @@ project(":approval").projectDir = file("framework/approval")
 project(":lens").projectDir = file("framework/lens")
 project(":docker-reader").projectDir = file("framework/docker-reader")
 project(":front").projectDir = file("framework/front")
+project(":making").projectDir = file("framework/making")
