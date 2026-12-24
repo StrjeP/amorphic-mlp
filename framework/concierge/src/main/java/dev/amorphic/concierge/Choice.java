@@ -80,7 +80,7 @@ final class Choice {
         if (left.isEmpty()) {
             return new Answer.NoMatch(request, out.isEmpty() ? "the catalogue has nothing called " + name()
                     : "nothing that can be used now meets " + request.inWords(), out,
-                    behindAFront.stream().sorted(BEST_FIRST).map(this::combination).toList(), running.observedAt(), List.of());
+                    behindAFront.stream().sorted(BEST_FIRST).map(this::suggestion).toList(), running.observedAt(), List.of());
         }
         left.sort(BEST_FIRST);
         Left best = left.getFirst();
@@ -122,8 +122,8 @@ final class Choice {
                 (usable.stream().anyMatch(Place::serves) ? "is the one serving now, but " : "would do, but ") + how);
     }
 
-    private Answer.Combination combination(Left l) {
-        return new Answer.Combination(l.version().address(), l.place().where(), request.speaks(),
+    private Answer.Suggestion suggestion(Left l) {
+        return new Answer.Suggestion(l.version().address(), l.place().where(), request.speaks(),
                 l.place().where() == null ? null : l.version().access().speaks());
     }
 

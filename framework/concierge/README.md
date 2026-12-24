@@ -58,7 +58,7 @@ Directions are true when they are given. An oven may be switched off a minute la
 |---|---|
 | `Concierge`, `Request` | Asking, and saying how you will ask |
 | `Answer` | Directions, a no, or that it can't tell because it couldn't find out what is running |
-| `Combination` | Two parts that would meet a request together |
+| `Suggestion` | Two parts that would meet a request together |
 | `Choice` | The rules for choosing, in order |
 | `History` | What has served before, and so isn't on trial. Whoever uses the Concierge supplies it |
 | `Asked` | One line of the record |

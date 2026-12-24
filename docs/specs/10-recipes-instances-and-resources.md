@@ -1,0 +1,261 @@
+# Spec 10: What a thing is, how it is made, and what it takes
+
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are in section 11. **Nothing is built,** and this doesn't decide whether to build it.
+
+**Follows on from** [spec 09](09-answers-made-of-parts.md) (answers made of parts), and gives some of its words a clearer meaning. Builds on [spec 01](01-consistent-addressing.md) (versions and instances), [spec 03](03-topology.md) (what a run used), [spec 04](04-composition.md) (recipes) and [spec 05](05-catalogue.md) (the catalogue). The example is a restaurant with a kitchen in London and another in Paris.
+
+---
+
+## 1. Purpose
+
+A restaurant serves the same lasagne in London and in Paris. It is one dish, on one menu, made in two kitchens. Nobody would say that there are two lasagnes on the menu.
+
+The lasagne needs a béchamel sauce. So does the gratin. Neither recipe explains how to make béchamel: each says that it needs some, and there is a recipe for that. And each kitchen has only so many ovens, so somebody has to know which are taken, and for what.
+
+Programs raise the same questions. Which things are the same, and which are different? What is each one made of? What is being held for it, and what would stop if that were taken away?
+
+We answer some of these now, but we have been using a few words for more than one thing. This spec gives each word one meaning. Then it adds what is missing: recipes made of recipes, and what is held for each thing that runs.
+
+## 2. Terms
+
+| Term | Meaning | In the restaurant | In a program |
+|---|---|---|---|
+| **Version** | What something is | The lasagne on the menu | Java pricing 1.1 |
+| **Recipe** | How it is made: what it needs, and how that is brought together | The page in the book | A module, something in front of it, and 512 MB of memory |
+| **Ingredient** | One thing a recipe needs | Béchamel | A price, over REST |
+| **Instance** | One that exists | The lasagne in the Paris oven | Java pricing 1.1, running in Paris |
+| **Place** | Somewhere that things run or are kept, of any size | The Paris kitchen, or one oven in it | A region, a cluster, or a namespace in it |
+| **Platform** | What runs a place, and shares out the room in it | The kitchen's manager | Kubernetes |
+| **Commitment** | What is held for one instance, in one place | One oven shelf until nine o'clock | 512 MB of a cluster's memory |
+
+These are in [the glossary](../terminology.md) too.
+
+## 3. A version says what, and an instance says where
+
+**The same version running in London and in Paris is one version, with two instances.** Where something runs is never part of its version or its name. This has been the rule since spec 01, where a version is a model of car, and an instance is the one parked outside.
+
+**The catalogue doesn't quite keep to it.** A version's entry can hold one web address:
+
+```yaml
+- entry: pkg:amorphic/pricing-calc@1.0?lang=java
+  placement: { locations: [remote], service: { name: java-pricing, url: http://java-pricing:8080 } }
+```
+
+That is where one instance is. There is no room for a second.
+
+- **What stays with the version:** whether it *can* run inside a program, as a service, or both.
+- **What moves to the instance:** where it is. A declared instance already has a place for this, its **handle** (spec 03, section 5).
+
+Two parts of the framework read the address from the version today: the inventory, to know where to look, and the governor, to say where a new version should be tried. Both would ask for the instances of the version. An entry written the old way would still be read.
+
+## 4. A recipe never runs
+
+A recipe is a page in a book. What is in the oven is a lasagne, made by following the page. In the same way, what runs is an **instance** that was made from a recipe.
+
+There are two kinds of recipe, and we have been using both without saying so:
+
+| | Like | It gives | It is over when |
+|---|---|---|---|
+| **A recipe of steps** | Cooking a meal | A result, such as a sales report | The result is there |
+| **A recipe of parts** | Fitting out a kitchen | Something that stays, such as a pricing service | Somebody takes it down |
+
+The composer and the planner work with the first kind. Spec 09 is about the second kind.
+
+**Both follow the rules in sections 5 to 7.** They differ in what is kept afterwards. Following a recipe of steps is a **run**, and its topology records what it used. Following a recipe of parts makes an **instance**, which has an owner and holds resources for as long as it exists.
+
+**A plain service has a recipe of parts too,** though nobody has written it down: the program, the Java that runs it, a container and some memory. It only needs writing when somebody has to know it.
+
+## 5. A recipe can use another
+
+**An ingredient can be the result of another recipe.** Lasagne needs béchamel, and béchamel has a recipe.
+
+| Rule | Why |
+|---|---|
+| **A recipe names what it needs, and not how that is made** | Lasagne asks for béchamel, not for one cook's béchamel. A better one can replace it, and the lasagne's page stays as it is |
+| **Each recipe has its own owner, version and tests** | Whoever makes the béchamel answers for it, in every dish |
+| **When an ingredient changes, what uses it is tested again** | A good béchamel may still be wrong for this lasagne |
+| **A recipe can't need itself, however far down** | It could never be started. The catalogue refuses it |
+
+**An ingredient may be there already.** If there is béchamel in the fridge, nobody has to make more. In the same way, a recipe may use an instance that is running, if its owner agrees to share it. How far to go to find one is the caller's choice, as in spec 09: *accept* means the same for an ingredient as for the whole.
+
+**Which version was used is always known.** A recipe may ask for any béchamel 1. A run records the one that it got, as now. An instance records the ones it was made with, and changes to a newer one only after the tests have passed.
+
+## 6. An ingredient can be left open
+
+Some pages in the book are for a whole family of dishes: *a gratin of any vegetable*. The sauce, the cheese and the oven are written down, and one ingredient is left for you to choose.
+
+**That is what wraps a Java module as a REST service.** It is a recipe that says "any Java module", and how to put a REST layer round it. Choose `positions`, and you have a recipe that can be followed.
+
+```yaml
+# A sketch, to show the idea. Nothing reads this yet.
+- entry: pkg:recipe/over-rest@1.0
+  about: { description: Puts a REST layer in front of a Java module., owner: platform-team }
+  needs:
+    module: { any: lang=java }              # left open: whoever uses the recipe chooses
+    runs-on: { memory: 256 MB, cpu: 0.25 }  # besides what the module itself needs
+```
+
+- **The recipe says what may fill the gap.** A gratin of any vegetable isn't a gratin of anything. What fills it is checked before anything is made.
+- **The recipe still has one owner.** When a fault in it is corrected, everything made from it is made again.
+- **It is approved once, with the gap.** Each use is approved for what fills it, and for its cost.
+
+**So it isn't a template.** Spec 09 used that word at first, but spec 07 already had it for something else. *Template* keeps the meaning in spec 07: how long to wait for something to start or come back, and what to do if it doesn't. A recipe of parts can name the template to use.
+
+## 7. What it takes
+
+**Every recipe ends in things that somebody has to provide.** Follow the lasagne down through its béchamel, and you come to milk, flour and an oven. Follow a program down, and you come to memory, processors and storage.
+
+So a recipe's needs can be worked out from its ingredients. How they are put together depends on which kind it is:
+
+| | Memory | Time |
+|---|---|---|
+| **A recipe of parts** | Added together, because all the parts are there at once | The slowest to start, if they start together |
+| **A recipe of steps** | The most that is needed at any one moment | Added together, for steps that wait for each other |
+
+An ingredient that is shared is already paid for. Only what it needs to do the extra work is new.
+
+**A commitment is what a platform holds for one instance.** It is held whether or not it is being used, like a table that is booked. So there are three amounts, and each difference between them tells somebody something:
+
+| | Means | If it doesn't match the next one |
+|---|---|---|
+| **Needed** | What the recipe says | The recipe is wrong, or somebody asked for more than it needs |
+| **Held** | What the platform has set aside | It is being paid for and not used |
+| **Used** | What it really takes | |
+
+**Something held that belongs to no instance we know** is worth finding too. It may be left over from something that was taken down.
+
+A commitment and a topology look alike, but they face different ways. A topology is written afterwards, and says what one run used. A commitment is about now, and says what is set aside.
+
+## 8. Places and platforms
+
+### A place can be of any size
+
+"Where is it running?" has several true answers. An instance may be in Paris, in one of the data centres there, in a cluster, and in the part of that cluster kept for the pricing team. Which answer matters depends on who is asking:
+
+| Kind of place | What it is | Who asks |
+|---|---|---|
+| **Region** | A part of the world, such as Paris | Somebody whose data may not leave France |
+| **Availability zone** | One group of data centres in a region, which can fail without the others | Somebody who wants two instances that won't fail together |
+| **Cluster** | A group of computers run as one | Somebody about to switch it off |
+| **Namespace** | A part of a cluster, kept for one team or purpose | Whoever pays for it |
+| **Bucket, disk** | Somewhere that files are kept | Whoever is running out of room |
+
+- **The list of kinds is open.** Each platform has its own words, and we use them. Adding a kind needs no change to the framework.
+- **A place says which places it is within.** The namespace is within the cluster, and the cluster is within Paris.
+- **They don't form a single ladder.** A cluster often covers several zones, so a namespace isn't in any one of them. An instance is in both a namespace and a zone, and is recorded in both.
+
+### Specified in the catalogue, realised in the inventory
+
+A place follows the same rule as everything else here. The catalogue says what is meant to be there, and the inventory says what is.
+
+```yaml
+# A sketch, to show the idea. Nothing reads this yet.
+- entry: pkg:place/paris
+  about: { kind: region, description: Our region in France. }
+- entry: pkg:place/paris-cluster
+  about: { kind: cluster, within: [pkg:place/paris], platform: kubernetes, owner: platform-team }
+- entry: pkg:place/pricing?in=paris-cluster
+  about: { kind: namespace, owner: pricing-team }
+```
+
+| | The catalogue says | The inventory says |
+|---|---|---|
+| **A place** | There should be a cluster in Paris, run by Kubernetes. This team owns it, and this is what it charges | This is the cluster that is there, and this much of its memory is held |
+| **If only one of them has it** | It was specified, and isn't there: not made yet, or lost | It is there, and nobody specified it |
+
+### Following one thing all the way down
+
+Because both sides are linked, one program can be followed from what it is to where it is. Here is Java pricing 1.1, running twice in Paris:
+
+| | Specified, in the catalogue | Realised, in the inventory |
+|---|---|---|
+| **The program** | Java pricing 1.1 | |
+| **The image,** which is the program packed up, ready to run | A recipe of parts: the program, and the Java that runs it | One image, known by its fingerprint |
+| **The deployment** | A recipe of parts: that image, twice, with 512 MB each, in the pricing namespace | What Kubernetes was asked for |
+| **What runs** | | Two instances, made from that image. Both are in the pricing namespace, one in each of two zones, and each holds 512 MB |
+
+So the question can be asked from either end. Start from the image, and see every cluster that runs it. That is the question to answer first when a fault is found in it. Or start from the cluster, and see every image, and who owns it.
+
+**An image is an instance too.** Spec 01 says so: it exists, and it is known by its fingerprint. What is missing is a link from a running program to the image that it was made from.
+
+### We ask the platform, and don't replace it
+
+Kubernetes already decides which machine a program runs on, and does it well. It doesn't know who asked for the program, which recipe it came from, or what depends on it. The inventory would ask the platform what it is holding, and join that to what we know.
+
+| | What it does | What we would ask it |
+|---|---|---|
+| **Docker, Kubernetes, ECS** | Run programs | What is running, from which image, in which place, and how much memory and processor each one holds |
+| **S3, a disk** | Keep files | How much is kept, and how much room there is |
+| **Iceberg** | Organises files into tables, on storage such as S3 | Which files belong to which data. It isn't a platform here, because it has no room of its own |
+
+Each platform needs a small reader of its own, and the rest of the system sees them all in one form.
+
+**A location isn't a place.** In the pipeline and capacity demos, a **location** is where a kind of data is found, such as the sales report's. The storage that it is kept in would be a place. The capacity demo's disk, which has a size and a price, is really a place that was written down as a location.
+
+## 9. What this makes possible
+
+**The nearest one.** Every instance is in some places, and a caller is an instance too. The Concierge would choose the version first, as now, and then the instance that shares the smallest place with the caller: the same zone if there is one, and otherwise the same region. Nobody has to measure a distance.
+
+**Only in France.** A request could name a place of any kind as a **constraint**. Being near is only a **preference**.
+
+**Not all in one place.** Two instances in one zone can fail together, and now that can be seen.
+
+**What would stop?** Start from a place, and go up: these commitments, for these instances, which those recipes need, for these people. Today nobody can answer that before switching something off.
+
+**What does it cost?** Start from what somebody asked for, and go down to what is held for it. That is what spec 09 needs before it can charge the caller.
+
+**Will there be room?** The capacity demo can already see a disk filling up weeks ahead. With commitments, it could do the same for a cluster, and before a new instance is approved.
+
+## 10. What exists, and what is missing
+
+| Needed | Today |
+|---|---|
+| Versions and instances kept apart | Built (spec 01), except for the web address in a version's entry |
+| Several instances of one version | **Partly.** They can be declared, and the inventory can follow a version at more than one address. The catalogue can give it only one place to look |
+| Recipes of steps | Built (spec 04) |
+| Recipes of parts | **Missing** |
+| A recipe that uses another | **Missing.** A step asks for a capability, such as pricing, and can't ask for the result of another recipe |
+| An ingredient left open | **Missing** |
+| Parts inside parts | **One level only.** A module in a program is allowed. A module in a program in a container isn't |
+| What a recipe needs, in memory and so on | **Missing.** A step can have a cost, which the planner uses to compare plans |
+| Places, platforms and commitments | **Missing.** The capacity demo knows the size and price of a disk, and the memory limit of one program |
+| Which image a running program was made from | **Missing.** An image can be an instance, and nothing links the two |
+| Measuring what is used, and when it runs out | Built, in `measure` |
+
+**If it is built, I suggest this order.** Each step is useful without the next:
+
+1. **Put the web address with the instance,** so that one version can have several. The nearest one needs this, and so does everything after it.
+2. **Let a recipe use another,** for recipes of steps, with the four rules in section 5.
+3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and a Docker network can stand for a namespace.
+4. **One recipe of parts, with an open ingredient:** the REST layer, filled with `positions`. This is the next step of spec 09.
+
+The framework's parts can be built with a kitchen as their test. Nothing changes in the demos until the newcomer has finished reading them.
+
+## 11. Decided, and still to settle
+
+**From the user, 24 December 2026:**
+
+- **The same version in London and in Paris is two instances,** and not two versions.
+- **A recipe is how parts are brought together.**
+- **What wraps a Java module as a REST service is a recipe,** and not a template. *(The user asked whether it would be best as one. This draft takes the answer to be yes.)*
+- **Recipes can be brought together to make more complex ones,** as béchamel is used in other dishes.
+- **Infrastructure and schedulers may come into scope,** so that what is committed to a recipe can be seen. *(The user was thinking out loud, so this isn't yet a decision to build.)*
+
+**From the draft's open questions,** the same day, all as suggested:
+
+- **"Recipe" is enough for both kinds.** Say "of steps" or "of parts" where it matters.
+- **"Combination" and "copy" go.** They are a recipe of parts, and an instance.
+- **A recipe of parts has an entry of its own,** `pkg:recipe/<name>@<version>`, because one with an open ingredient makes many different things.
+- **Where something runs or is kept is a place.**
+- **Only the platform says what is held.** What somebody meant to ask for is in the recipe, and the two are compared.
+- **Near means in the same place.** Distances and measured times can come later.
+- **The first platform is Docker.**
+
+**Added by the user when settling it:**
+
+- **Places are specified in the catalogue and realised in the inventory,** so that it can be seen, for example, that a Docker image is used in a Kubernetes deployment.
+- **A place can be of any size and kind:** an availability zone, a cluster, a namespace and so on.
+- **A namespace is named with the place it is in,** `pkg:place/pricing?in=paris-cluster`, because two clusters may each have one called `pricing`.
+- **A place needn't be in the catalogue first.** One that is found and wasn't specified is reported, and each catalogue says whether that is allowed, as for instances.
+
+**Noted for the future,** by the user: there may be more than one store of what is known, each with its own places, and an address will have to say more than `pkg:` can. [Spec 01](01-consistent-addressing.md#when-realms-touch), section 10, has the note.

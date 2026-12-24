@@ -54,7 +54,7 @@ public sealed interface Answer {
      * @param others  every version there is, each with the reason it was ruled out; empty if none goes by that name
      * @param couldBe what could be put together to meet it, the best first; empty if nothing could
      */
-    record NoMatch(Request request, String why, List<RuledOut> others, List<Combination> couldBe, Instant lookedAt,
+    record NoMatch(Request request, String why, List<RuledOut> others, List<Suggestion> couldBe, Instant lookedAt,
             List<String> warnings) implements Answer {
 
         /** A no with nothing to suggest. */
@@ -88,7 +88,7 @@ public sealed interface Answer {
      * @param passesOn how the front would ask the worker; null for one inside the program, which the front would have to
      *                 have inside it too
      */
-    record Combination(Address worker, String where, String asked, String passesOn) {
+    record Suggestion(Address worker, String where, String asked, String passesOn) {
 
         /** What it is made of, in words. */
         public String inWords() {

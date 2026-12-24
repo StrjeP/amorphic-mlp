@@ -201,14 +201,29 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 | Word | Meaning |
 |---|---|
-| **Part** | One of the things a combination is made of |
-| **Combination** | Several parts joined to meet one request. It is kept as a recipe |
+| **Part** | One of the things a recipe of parts brings together (section 15) |
 | **Front** | A part that changes how something is asked for, such as a REST layer over a module. If it also changes what is seen, it is a lens |
 | **Limit** | The most a caller will allow, such as a cost or a response time |
 | **Accept** | How far the caller will let the system go to find an answer: **single**, **running**, **known** or **new** |
-| **Copy** | One running deployment of a combination. In the inventory it is an instance |
 
-A **template** (section 12) would also say how to make something, besides how long to wait for it.
+**Combination** and **copy** were used for a few hours, and aren't any more. They are a recipe of parts, and an instance.
+
+## 15. What a thing is, how it is made, and what it takes
+
+**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). None of what is new is built. **Version** and **instance** mean what they did (section 5).
+
+| Word | Meaning |
+|---|---|
+| **Recipe** | How something is made: what it needs, and how that is brought together. A recipe never runs. What runs is an instance made from it, or a run of it |
+| **Recipe of steps** | Gives a result, and is over when the result is there. The composer and the planner work with these |
+| **Recipe of parts** | Makes something that stays until it is taken down, such as a service |
+| **Ingredient** | One thing a recipe needs. It may be the result of another recipe, or be **left open** for whoever uses the recipe to choose |
+| **Place** | Somewhere that things run or are kept, of any size: a region, an availability zone, a cluster, a namespace, a disk. Specified in the catalogue, and realised in the inventory |
+| **Platform** | What runs a place, and shares out the room in it, such as Kubernetes |
+| **Commitment** | What a platform is holding for one instance, whether it is used or not |
+
+- **A template isn't a recipe.** It says how long to wait for something to start or come back, and what to do if it doesn't (section 12).
+- **A location isn't a place.** It is where a kind of data is found.
 
 ## What would change
 

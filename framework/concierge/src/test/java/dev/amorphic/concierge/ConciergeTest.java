@@ -278,9 +278,9 @@ class ConciergeTest {
         NoMatch no = no(kitchen.askedWith("rest", BAKE));
         assertThat(no.why()).isEqualTo("nothing that can be used now meets " + BAKE + ", asked over REST");
         assertThat(no.couldBe()).containsExactly(
-                new Answer.Combination(Address.parse(ELECTRIC), WALL, "rest", "envelope"),
-                new Answer.Combination(Address.parse(GAS), CELLAR, "rest", "envelope"));
-        assertThat(no(kitchen.askedWith("rest", BAKE + "?oven=gas")).couldBe()).extracting(Answer.Combination::worker)
+                new Answer.Suggestion(Address.parse(ELECTRIC), WALL, "rest", "envelope"),
+                new Answer.Suggestion(Address.parse(GAS), CELLAR, "rest", "envelope"));
+        assertThat(no(kitchen.askedWith("rest", BAKE + "?oven=gas")).couldBe()).extracting(Answer.Suggestion::worker)
                 .containsExactly(Address.parse(GAS));
     }
 
@@ -298,7 +298,7 @@ class ConciergeTest {
         NoMatch no = no(kitchen.knows(ELECTRIC, TWO_WAYS).table("serve", ELECTRIC, null).askedWith("rest", BAKE));
 
         assertThat(only(no.others()).why()).isEqualTo("is the one serving now, but runs only inside the program");
-        assertThat(no.couldBe()).containsExactly(new Answer.Combination(Address.parse(ELECTRIC), null, "rest", null));
+        assertThat(no.couldBe()).containsExactly(new Answer.Suggestion(Address.parse(ELECTRIC), null, "rest", null));
         assertThat(no.couldBe().getFirst().inWords())
                 .isEqualTo(ELECTRIC + ", behind something that is asked over REST and runs it inside");
     }
