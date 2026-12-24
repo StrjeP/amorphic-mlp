@@ -286,3 +286,26 @@ changes:
       close: true
   - entry: pkg:definition/place.computer@1.0
     place: { description: "One computer, known by the name its owner gave it.", close: true }
+
+  # How parts are brought together to make something that stays, such as a service (spec 10, section 6). A recipe of parts
+  # says what it needs, and may leave a part open. Another fills it. Both are fixed, since what was made from a recipe has
+  # to stay what the recipe says; a change is a new version.
+  - entry: pkg:schema/catalogue-recipe-about@1.0
+    content: { file: schemas/catalogue-recipe-about-1.0.json }
+  - entry: pkg:schema/catalogue-needs@1.0
+    content: { file: schemas/catalogue-needs-1.0.json }
+  - entry: pkg:schema/catalogue-fills@1.0
+    content: { file: schemas/catalogue-fills-1.0.json }
+  - entry: pkg:definition/recipe@1.0
+    aspects:
+      about: { schema: pkg:schema/catalogue-recipe-about@1.0 }
+      needs: { schema: pkg:schema/catalogue-needs@1.0, fixed: true }
+      fills: { schema: pkg:schema/catalogue-fills@1.0, fixed: true }
+      template: { schema: pkg:schema/catalogue-template@1.0 }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+  # What a version says so that it can fill a part left open. Only the schema is here, as for a template: a catalogue that
+  # needs it names it in a version definition of its own. The version needs an owner too, in the form { name: ... }, which
+  # catalogues have schemas of their own for already.
+  - entry: pkg:schema/catalogue-module@1.0
+    content: { file: schemas/catalogue-module-1.0.json }

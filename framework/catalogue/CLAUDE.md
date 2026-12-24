@@ -42,6 +42,17 @@ Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes nam
 - In YAML, an address with a `?` needs quotes inside `[ ]`.
 - The listing carries them, with the kinds this catalogue adds (never the root's), and `CatalogueCopy.places()` reads them, the first catalogue read counting. Not in the typed `Catalogue` or a lookup yet.
 
+## Recipes of parts
+
+- Spec 05, section 51, and spec 10, section 6. A `RECIPE` kind, `pkg:recipe/<name>@<version>`, with `about`, and `needs` or `fills` (both fixed, one of them from the entry's first change, so a loop can't be written). Not to be confused with `Recipe`, the composer's, which is an outcome's recipe of steps.
+- `RecipesOfParts` reads them, from entries as `Places` does: `recipe` (what one needs), `fill(recipe, with)` (the parts, the modules and the room added up, or every fault at once, in one message), `filled(address)` (the same for an entry that fills one). `CatalogueCopy.recipesOfParts()` includes the catalogues joined in.
+- What a new recipe names must be there and usable **when it is added** (`check(entry, added)`). A part withdrawn later doesn't stop the log being read. `filled` then refuses, with the reason.
+- `module` on a version has only its schema in the root, as for `cost`. **`owner` has no schema in the root:** the pipeline and agent demos have `pkg:schema/owner@1.0` of their own, and a test uses `catalogue-owner` as a catalogue's own aspect.
+- A setting's value is never in the catalogue. `FilledRecipe.check(settings)` says what is missing or unknown, and never repeats a value.
+- `Room` is what is *needed*: memory in bytes, as the inventory's amounts are.
+- A module's `contract` is the planner's, so it has to ensure something.
+- The listing carries them; not in the typed `Catalogue` or a lookup.
+
 ## Reading it: lookups, not copies
 
 - `Entries` reads entries as the typed `Catalogue` (capabilities, outcomes as `Recipe`s, schemas with content; definitions and aspects it doesn't know are left out, and travel in `Answer.wire()`, read with `Answer.aspect`), which every reader still works with; `Catalogue.fromTree` parses that typed shape (tests write it directly) and `Catalogue.load(path)` reads a log.
@@ -49,7 +60,7 @@ Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes nam
 - Readers ask, they don't copy: `Lookups` is `lookup(Lookup)` -> `Answer`, `listing()` and `policy()`.
 - A `Lookup` is an address at any rung plus a caller and a use (serve, canary, shadow), or `Lookup.tooling` (sees every entry, chooses nothing), and optionally the aspects wanted (`only(...)`, `&aspects=`); matching, visibility and the choice use whole entries.
 - An `Answer` carries the change number (`version`), `entries` (typed, cut to the aspects asked), `wire` (the entries, each version with its capability entry), `chosen` with `warnings`, or `noMatch`.
-- The listing (capability, version, outcome and template entries) is for the inventory, governor and planner; the policy is `accept-undeclared`.
+- The listing (capability, version, outcome, template, place and recipe entries) is for the inventory, governor and planner; the policy is `accept-undeclared`.
 - Wire forms (`CatalogueJson`): an entry is `{address, aspects: {name: {schema, body}}}`; answers and the listing carry entries lists.
 - `CatalogueSource` (`Lookups` plus subscribe) has `FileCatalogue` (in-process over `catalogue.yaml`: checks it every second; refuses an edit that alters or removes an earlier change, sets an aspect its definition doesn't name or a body its schema refuses, sets a fixed aspect differently, edits a schema file in place, or can't be read, keeping the old version; events name what changed, 15s lease) and `RemoteCatalogue` (`GET /lookup?address=&caller=&use=` or `&tooling=true`, plus `&aspects=`, `/listing`, `/policy`, `POST /subscriptions`).
 - `CatalogueCache` is a reader's cache of answers: an event marks the answers whose request matches a changed address (asked again when next wanted), a renewal at an unknown version marks all, an unreachable catalogue leaves held answers served and the cache stale (a lookup never given fails), and moving re-asks the held lookups at the new place.

@@ -57,6 +57,18 @@ public final class Aspects {
     /** On a place: what it is inside, besides the places its address names (spec 10, section 8). */
     public static final String INSIDE = "inside";
 
+    /** On a recipe of parts: its parts, some of them left open, and the room it takes (spec 05, section 51). */
+    public static final String NEEDS = "needs";
+    /** On a recipe of parts: which other one it fills, and with what. A recipe has this or {@link #NEEDS}. */
+    public static final String FILLS = "fills";
+    /**
+     * How a version can be picked up and used in other programs. Like {@link #COST}, the root's definitions don't name it: a
+     * catalogue that wants it adds a version definition.
+     */
+    public static final String MODULE = "module";
+    /** Who answers for a version ({@code { name: larder-team }}). It has no schema in the root: catalogues have their own. */
+    public static final String OWNER = "owner";
+
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]*");
 
     /** What kind of entry an address is. */
@@ -80,7 +92,9 @@ public final class Aspects {
         /** {@code pkg:template/<name>}: how long things of one technology may take to start and to come back. */
         TEMPLATE,
         /** {@code pkg:place.<kind>/<name>?...}: somewhere that things run or are kept ({@link PlaceKind}). */
-        PLACE;
+        PLACE,
+        /** {@code pkg:recipe/<name>@<version>}: a recipe of parts, for something that stays ({@link RecipeOfParts}). */
+        RECIPE;
 
         public String label() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -126,7 +140,7 @@ public final class Aspects {
                     default -> TEMPLATE;
                 };
             }
-            if ("outcome".equals(kind) || "schema".equals(kind) || "definition".equals(kind)) {
+            if ("outcome".equals(kind) || "schema".equals(kind) || "definition".equals(kind) || "recipe".equals(kind)) {
                 if (address.version().isEmpty() || !address.qualifiers().isEmpty()) {
                     throw new IllegalArgumentException("a " + kind + " entry is at an exact version: pkg:" + kind
                             + "/<name>@<version>; got " + address);
@@ -134,6 +148,7 @@ public final class Aspects {
                 return switch (kind) {
                     case "outcome" -> OUTCOME;
                     case "schema" -> SCHEMA;
+                    case "recipe" -> RECIPE;
                     default -> DEFINITION;
                 };
             }

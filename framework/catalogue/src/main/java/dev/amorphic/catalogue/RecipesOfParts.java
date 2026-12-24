@@ -1,0 +1,249 @@
+package dev.amorphic.catalogue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.amorphic.addressing.Address;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeSet;
+
+/**
+ * The recipes of parts a catalogue has (spec 05, section 51), and what happens when one is filled. A recipe either says what
+ * it {@code needs}, with some of its parts left open, or it {@code fills} another. What fills a part is checked before
+ * anything is made, and everything that is wrong with it is said at once.
+ */
+public final class RecipesOfParts {
+
+    private final Map<Address, Entry> entries;
+
+    private RecipesOfParts(Map<Address, Entry> entries) {
+        this.entries = Collections.unmodifiableMap(new LinkedHashMap<>(entries));
+    }
+
+    /** The recipes in {@code entries}, with the versions they name. Of two entries for one address, the later counts. */
+    public static RecipesOfParts of(Collection<Entry> entries) {
+        Map<Address, Entry> byAddress = new LinkedHashMap<>();
+        entries.forEach(e -> byAddress.put(e.address(), e));
+        return new RecipesOfParts(byAddress);
+    }
+
+    /** Every recipe that says what it needs, withdrawn or not. Those that only fill one of these aren't here. */
+    public List<RecipeOfParts> all() {
+        return entries.values().stream().filter(e -> e.kind() == Aspects.Kind.RECIPE && has(e, Aspects.NEEDS))
+                .map(RecipesOfParts::read).toList();
+    }
+
+    /** What {@code recipe} needs. One that fills another has nothing of its own to say. */
+    public RecipeOfParts recipe(Address recipe) {
+        Entry e = entry(recipe);
+        if (!has(e, Aspects.NEEDS)) {
+            throw new IllegalArgumentException(recipe + " doesn't say what it needs"
+                    + (has(e, Aspects.FILLS) ? ": it fills " + fills(e) : ""));
+        }
+        return read(e);
+    }
+
+    /** The recipe at {@code address}, ready to follow, or why it can't be followed now. */
+    public FilledRecipe filled(Address address) {
+        Entry e = entry(address);
+        if (!has(e, Aspects.FILLS)) {
+            return fill(address, Map.of());
+        }
+        List<String> faults = new ArrayList<>(gone(e));
+        FilledRecipe filled = null;
+        try {
+            filled = fill(fills(e), with(e));
+        } catch (IllegalArgumentException why) {
+            faults.add(why.getMessage());
+        }
+        if (!faults.isEmpty()) {
+            throw new IllegalArgumentException(String.join("; ", faults));
+        }
+        return filled;
+    }
+
+    /** {@code recipe} with {@code with} in the parts it left open, or every reason why they don't fit. */
+    public FilledRecipe fill(Address recipe, Map<String, Address> with) {
+        RecipeOfParts r = recipe(recipe);
+        List<String> faults = new ArrayList<>(gone(entry(recipe)));
+        Map<String, Address> parts = new LinkedHashMap<>();
+        Map<String, FilledRecipe.Module> filled = new LinkedHashMap<>();
+        r.parts().forEach((name, part) -> {
+            Address chosen = part.open() ? with.get(name) : part.is();
+            if (chosen == null) {
+                faults.add(recipe + " leaves its " + name + " open, and nothing was chosen (it can be " + part.wanted() + ")");
+                return;
+            }
+            parts.put(name, chosen);
+            if (!part.open()) {
+                faults.addAll(standing(chosen));
+                return;
+            }
+            List<String> why = misfit(chosen, part);
+            if (why.isEmpty()) {
+                filled.put(name, module(entries.get(chosen)));
+            }
+            why.forEach(w -> faults.add(w + ", so it can't be the " + name + " of " + recipe));
+        });
+        new TreeSet<>(with.keySet()).stream().filter(name -> !r.open().contains(name))
+                .forEach(name -> faults.add(recipe + " leaves no part open called " + name));
+        if (!faults.isEmpty()) {
+            throw new IllegalArgumentException(String.join("; ", faults));
+        }
+        Room room = r.room();
+        for (FilledRecipe.Module m : filled.values()) {
+            room = room.and(m.room());
+        }
+        return new FilledRecipe(r, parts, filled, room);
+    }
+
+    /**
+     * Refuses an entry that isn't a recipe of parts. {@code added} is for one that is new, which has to work today: what it
+     * names is there, and fits. Later one of its parts may be withdrawn, and the recipe is still on record.
+     */
+    void check(Entry e, boolean added) {
+        boolean needs = has(e, Aspects.NEEDS);
+        if (needs == has(e, Aspects.FILLS)) {
+            throw new IllegalArgumentException("a recipe of parts says what it '" + Aspects.NEEDS + "', or which one it '"
+                    + Aspects.FILLS + "', from the start and not both");
+        }
+        if (needs && owner(e).isEmpty()) {
+            throw new IllegalArgumentException(e.address() + " says what it needs, so somebody has to own it");
+        }
+        if (!needs && has(e, Aspects.TEMPLATE)) {
+            throw new IllegalArgumentException(e.address() + " takes as long to start as " + fills(e)
+                    + " says, so it names no template of its own");
+        }
+        Address template = template(e);
+        if (template != null && !entries.containsKey(template)) {
+            throw new IllegalArgumentException("there is no " + template + " here");
+        }
+        if (!added) {
+            return;
+        }
+        if (needs) {
+            List<String> faults = new ArrayList<>();
+            read(e).parts().values().stream().filter(p -> !p.open()).forEach(p -> faults.addAll(standing(p.is())));
+            if (!faults.isEmpty()) {
+                throw new IllegalArgumentException(String.join("; ", faults));
+            }
+        } else {
+            fill(fills(e), with(e));
+        }
+    }
+
+    /** Why {@code version} doesn't fit a part left open; nothing if it does. */
+    private List<String> misfit(Address version, RecipeOfParts.Part part) {
+        List<String> why = new ArrayList<>(standing(version));
+        Entry e = entries.get(version);
+        if (e == null || e.kind() != Aspects.Kind.VERSION) {
+            return why;
+        }
+        part.any().forEach((qualifier, wanted) -> {
+            String has = version.qualifiers().get(qualifier);
+            if (!wanted.equals(has)) {
+                why.add(version + (has == null ? " doesn't say its " + qualifier + ", which has to be " + wanted
+                        : " has " + qualifier + "=" + has + " and not " + qualifier + "=" + wanted));
+            }
+        });
+        if (!has(e, Aspects.MODULE)) {
+            why.add(version + " isn't a module: nothing says how to use it in another program");
+        }
+        if (!has(e, Aspects.CONTRACT)) {
+            why.add(version + " doesn't say what it answers");
+        }
+        if (owner(e).isEmpty()) {
+            why.add(version + " has no owner, and somebody has to agree to a new way of reaching it");
+        }
+        return why;
+    }
+
+    /** Why {@code version} can't be used in anything new; nothing if it can. */
+    private List<String> standing(Address version) {
+        Entry e = entries.get(version);
+        if (e == null) {
+            return List.of("there is no " + version + " here");
+        }
+        return e.kind() == Aspects.Kind.VERSION ? gone(e) : List.of(version + " is a " + e.kind().label()
+                + " and not a version of something");
+    }
+
+    private static List<String> gone(Entry e) {
+        JsonNode lifecycle = body(e, Aspects.LIFECYCLE);
+        List<String> why = new ArrayList<>();
+        if (!lifecycle.path("withdrawn").asText().isBlank()) {
+            why.add(e.address() + " is withdrawn (" + lifecycle.path("withdrawn").asText() + ")");
+        }
+        if (!lifecycle.path("planned").asText().isBlank()) {
+            why.add(e.address() + " isn't built yet (" + lifecycle.path("planned").asText() + ")");
+        }
+        return why;
+    }
+
+    private Entry entry(Address recipe) {
+        Entry e = entries.get(recipe);
+        if (e == null || e.kind() != Aspects.Kind.RECIPE) {
+            throw new IllegalArgumentException(recipe.kind().equals("recipe") ? "there is no " + recipe + " here"
+                    : recipe + " isn't a recipe of parts");
+        }
+        return e;
+    }
+
+    private static RecipeOfParts read(Entry e) {
+        JsonNode needs = body(e, Aspects.NEEDS);
+        Map<String, RecipeOfParts.Part> parts = new LinkedHashMap<>();
+        needs.path("parts").properties().forEach(p -> {
+            JsonNode is = p.getValue().get("is");
+            Map<String, String> any = new LinkedHashMap<>();
+            p.getValue().path("any").properties().forEach(q -> any.put(q.getKey(), q.getValue().asText()));
+            parts.put(p.getKey(), is == null ? new RecipeOfParts.Part(null, any)
+                    : new RecipeOfParts.Part(Address.parse(is.asText()), null));
+        });
+        return new RecipeOfParts(e.address(), body(e, Aspects.ABOUT).path("description").asText(), owner(e).orElse(null), parts,
+                Room.of(needs.path("room")), template(e));
+    }
+
+    private static FilledRecipe.Module module(Entry e) {
+        JsonNode module = body(e, Aspects.MODULE);
+        Map<String, String> settings = new LinkedHashMap<>();
+        module.path("settings").properties().forEach(s -> settings.put(s.getKey(), s.getValue().asText()));
+        return new FilledRecipe.Module(e.address(), owner(e).orElseThrow(),
+                Address.parse(body(e, Aspects.CONTRACT).path("request").asText()), module.path("starts").asText(), settings,
+                Room.of(module.path("room")));
+    }
+
+    /** A recipe says its owner beside its description, and a version in an aspect of its own. */
+    private static Optional<String> owner(Entry e) {
+        String name = e.kind() == Aspects.Kind.RECIPE ? body(e, Aspects.ABOUT).path("owner").asText()
+                : body(e, Aspects.OWNER).path("name").asText();
+        return name.isBlank() ? Optional.empty() : Optional.of(name);
+    }
+
+    private static Address template(Entry e) {
+        return has(e, Aspects.TEMPLATE) ? Address.parse(body(e, Aspects.TEMPLATE).path("name").asText()) : null;
+    }
+
+    private static Address fills(Entry e) {
+        return Address.parse(body(e, Aspects.FILLS).path("recipe").asText());
+    }
+
+    private static Map<String, Address> with(Entry e) {
+        Map<String, Address> with = new LinkedHashMap<>();
+        body(e, Aspects.FILLS).path("with").properties()
+                .forEach(w -> with.put(w.getKey(), Address.parse(w.getValue().asText())));
+        return with;
+    }
+
+    private static boolean has(Entry e, String aspect) {
+        return e.aspects().containsKey(aspect);
+    }
+
+    private static JsonNode body(Entry e, String aspect) {
+        Aspect a = e.aspects().get(aspect);
+        return a == null ? com.fasterxml.jackson.databind.node.MissingNode.getInstance() : a.body();
+    }
+}

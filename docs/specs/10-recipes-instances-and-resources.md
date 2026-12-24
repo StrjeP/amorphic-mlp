@@ -99,13 +99,16 @@ Some pages in the book are for a whole family of dishes: *a gratin of any vegeta
 **That is what wraps a Java module as a REST service.** It is a recipe that says "any Java module", and how to put a REST layer round it. Choose `positions`, and you have a recipe that can be followed.
 
 ```yaml
-# A sketch, to show the idea. Nothing reads this yet.
 - entry: pkg:recipe/over-rest@1.0
   about: { description: Puts a REST layer in front of a Java module., owner: platform-team }
   needs:
-    module: { any: lang=java }              # left open: whoever uses the recipe chooses
-    runs-on: { memory: 256 MB, cpu: 0.25 }  # besides what the module itself needs
+    parts:
+      rest-layer: { is: "pkg:kitchen/rest-layer@1.0?lang=java" }
+      module: { any: { lang: java } }               # left open: whoever uses the recipe chooses
+    room: { memory: 64 MB, processors: 0.25 }       # besides what the module itself needs
 ```
+
+The catalogue can hold this now, and check what fills the gap ([spec 05](05-catalogue.md), section 51). Nothing is made from it yet.
 
 - **The recipe says what may fill the gap.** A gratin of any vegetable isn't a gratin of anything. What fills it is checked before anything is made.
 - **The recipe still has one owner.** When a fault in it is corrected, everything made from it is made again.
@@ -281,11 +284,11 @@ The inventory joins the reports to the declared instances and to the places in t
 | Versions and instances kept apart | Built (spec 01). A web address in a version's entry is still read, for a version with no declared instance |
 | Several instances of one version | Built: each is declared with its own web address, and the inventory follows them all. No demo uses it yet |
 | Recipes of steps | Built (spec 04) |
-| Recipes of parts | **Missing** |
+| Recipes of parts | **Partly.** The catalogue can hold them (section 6). Nothing is made from one yet |
 | A recipe that uses another | Built, for recipes of steps (section 5). No demo uses it yet |
-| An ingredient left open | **Missing** |
+| An ingredient left open | Built, for recipes of parts: what fills it is checked, and a filled recipe has a name of its own |
 | Parts inside parts | **One level only.** A module in a program is allowed. A module in a program in a container isn't |
-| What a recipe needs, in memory and so on | **Missing.** A step can have a cost, which the planner uses to compare plans |
+| What a recipe needs, in memory and so on | Built, for recipes of parts: a filled one adds up what its parts need. **Nothing compares it** with what is held or used yet. For recipes of steps, a step can have a cost, which the planner uses to compare plans |
 | Places | **Partly.** They can be specified in the catalogue, and what is inside what is worked out (section 8). The inventory says which instance is in which place, for a platform that has a reader, and the Concierge can choose the nearest. Only Docker has a reader |
 | Platforms and commitments | **Partly.** There is one form for what a platform says, with what each instance is allowed, holds and uses (section 8). Only Docker has a reader, and it holds nothing for anybody. The capacity demo knows the size and price of a disk, and the memory limit of one program |
 | Which image a running program was made from | **Partly.** A platform's report says so, and everything made from one image can be found |
@@ -296,7 +299,7 @@ The inventory joins the reports to the declared instances and to the places in t
 1. **Put the web address with the instance,** so that one version can have several. The nearest one needs this, and so does everything after it. **Built** (section 3).
 2. **Let a recipe use another,** for recipes of steps, with the four rules in section 5. **Built,** except for what section 5 says is missing.
 3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and each Docker network on it is another. A network isn't a namespace: it says who can talk to whom, and not who something belongs to. [The plan](../history/places-plan.md) had four steps, and the last was the nearest one. **Built** (sections 8 and 9).
-4. **One recipe of parts, with an open ingredient:** the REST layer, filled with `positions`. This is the next step of spec 09. [The plan](../parts-plan.md) is agreed, and has four steps.
+4. **One recipe of parts, with an open ingredient:** the REST layer, filled with `positions`. This is the next step of spec 09. [The plan](../parts-plan.md) has four steps, and the first is built.
 
 The framework's parts can be built with a kitchen as their test. Nothing changes in the demos until the newcomer has finished reading them.
 

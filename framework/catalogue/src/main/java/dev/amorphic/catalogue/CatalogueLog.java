@@ -321,6 +321,13 @@ public final class CatalogueLog {
             if (kind == Aspects.Kind.PLACE && checked) {
                 checkPlace(next, at);
             }
+            if (kind == Aspects.Kind.RECIPE && checked) {
+                try {
+                    RecipesOfParts.of(entries.values()).check(next, was == null);
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException(at + ": " + e.getMessage(), e);
+                }
+            }
             if (kind == Aspects.Kind.DEFINITION && PlaceKind.isFor(c.entry())) {
                 PlaceKind place;
                 try {
