@@ -10,6 +10,12 @@ Spec: `docs/specs/07-the-concierge.md`; plan: `docs/history/concierge-plan.md` (
 - `RuledOut.failed` names every part of the request a version doesn't meet (`@1.0`, `oven=gas`), so that it can be seen what is missing.
 - `Directions.ways` is every way to call the version there, the usual one (`access`) first; empty inside the program.
 - `Request.speaks` (spec 09, section 3) is how the caller will ask: `rest`, `envelope`, or null if it doesn't say. It is looked at last, for each way it is reached, because a front could change it and nothing else. One inside the program suits only a caller that doesn't say.
+- **Several instances of one version** (spec 07, section 4): the version is chosen first, then `nearest` of those that suit. `Left.serves` is about the version, and `Reached.named()` about whether the table names that web address.
+  - `Request.near` (a place, or the caller's own instance) is a preference, and `Request.only` (a place) a rule. A version ruled out by `only` has the reason `SOMEWHERE_ELSE`, before how it is asked is looked at.
+  - `Nearby` compares sets of places: what one shares with the caller has to contain all that another shares, and more. Some pairs are neither nearer nor further, so it isn't a sort. Only kinds with `close` count for near, and any kind for `only`.
+  - Where something is comes from `Whereabouts`, only for what is there and running, and through `Places.sure`: something in a cluster that covers two zones is known to be in neither. If a platform says a zone as well, that can't be told apart yet, because `Thing.places` has lost what was said directly. A reader for Kubernetes will need it.
+  - `Another`: a declared instance with no part in the table, whose version serves (or has served) elsewhere across the network, may be used. The pricing demo gives its inventory no declared instances, so nothing changes there.
+  - The places come from a supplier of their own. The older constructor has none, and then nobody knows where anything is.
 - `NoMatch.couldBe` lists each version that failed on that alone, with what a front would have to do (`Suggestion`). It leaves out a withdrawn one, and one whose `access` nobody recorded. It is words only: nothing is proposed, built or started, and there is no *accept* yet.
 - An inventory that isn't *ready* is no reason to refuse: that is about evidence for moving work.
 - Every answer is one line in the record (`Asked`). If it can't be written, the answer is still given, with a warning.

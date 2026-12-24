@@ -50,6 +50,28 @@ class ReadmeTest {
     }
 
     @Test
+    void thePageShowsWhereEachIsSent() throws IOException {
+        Kitchen open = restaurant().runs(NearestTest.NOW, NearestTest.LONDON);
+        Kitchen closed = restaurant().stands(NearestTest.NOW, NearestTest.LONDON, dev.amorphic.inventory.Binding.State.LOST, "");
+        String said = String.join("\n\n",
+                said("from London", open.askedFrom(NearestTest.IN_LONDON, null, NearestTest.LASAGNE)),
+                said("from Paris", open.askedFrom(NearestTest.IN_PARIS, null, NearestTest.LASAGNE)),
+                said("from London, when London has closed", closed.askedFrom(NearestTest.IN_LONDON, null, NearestTest.LASAGNE)),
+                said("from London, when London has closed and only London will do",
+                        closed.askedFrom(NearestTest.IN_LONDON, NearestTest.IN_LONDON, NearestTest.LASAGNE)));
+
+        assertThat(Files.readString(Path.of("README.md"))).contains("```text\n" + said + "\n```");
+    }
+
+    /** Lasagne is made in London and in Paris. The table names London. */
+    private Kitchen restaurant() {
+        String now = NearestTest.NOW;
+        return new Kitchen(dir.resolve("asked.jsonl")).says(NearestTest.PLACES).knows(now).table("serve", now, NearestTest.LONDON)
+                .declares(now, NearestTest.LONDON).declares(now, NearestTest.PARIS).runs(now, NearestTest.PARIS)
+                .isIn("oven-at-london", NearestTest.IN_LONDON).isIn("oven-at-paris", NearestTest.IN_PARIS);
+    }
+
+    @Test
     void thePageShowsWhatCouldBePutTogether() throws IOException {
         Kitchen kitchen = new Kitchen(dir.resolve("asked.jsonl"))
                 .knows(Kitchen.ELECTRIC, "access: { via: envelope }").runs(Kitchen.ELECTRIC, Kitchen.WALL)

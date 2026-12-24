@@ -103,7 +103,7 @@ public sealed interface Answer {
      *
      * @param failed for {@link Reason#ASKED_FOR_SOMETHING_ELSE}, each part of the request it doesn't meet, as written
      *               there: {@code @1.0}, {@code oven=gas}. For {@link Reason#ASKED_ANOTHER_WAY}, how the caller would
-     *               ask: {@code rest}. Otherwise empty
+     *               ask: {@code rest}. For {@link Reason#SOMEWHERE_ELSE}, the place it had to be in. Otherwise empty
      * @param why    in words, to put after the version's name
      */
     record RuledOut(Address version, Reason reason, List<String> failed, String why) {
@@ -127,6 +127,8 @@ public sealed interface Answer {
         NOT_RUNNING,
         /** It runs, but it has never been the serving one: it is on trial, or not in use at all. */
         NEVER_SERVED,
+        /** It isn't where the caller said it had to be, or nobody knows where it is. */
+        SOMEWHERE_ELSE,
         /**
          * It would do, but can't be asked in the way the caller said. This is looked at after the rest, because it is the
          * one thing that a part put in front could change.

@@ -2,8 +2,10 @@ package dev.amorphic.concierge;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.AddressException;
+import dev.amorphic.addressing.Instance;
 import dev.amorphic.addressing.Visibility;
 import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.Places;
 import dev.amorphic.concierge.Answer.Reason;
 import dev.amorphic.concierge.Answer.RuledOut;
 import dev.amorphic.inventory.Http;
@@ -19,6 +21,7 @@ import java.util.Set;
 /**
  * One choice (spec 07, section 4): every version by that name either is left, with where it would be used, or is
  * ruled out for the first reason that applies. Of those left, the one serving now is the best, and otherwise the highest.
+ * Only then is it chosen which instance of that version, if it has several.
  */
 final class Choice {
 
@@ -26,17 +29,27 @@ final class Choice {
 
     /**
      * One way a version is reached, and the parts it plays there in the address table. {@code where} is its web address, or
-     * null inside the program.
+     * null inside the program. {@code another} is for one that plays no part there, and was declared as another instance of a
+     * version that does its work elsewhere.
      */
-    private record Reached(String where, String instance, Set<String> roles) {
-        boolean serves() {
+    private record Reached(String where, String instance, Set<String> roles, Another another) {
+        /** Whether the table names it there. */
+        boolean named() {
             return roles.contains(SERVE);
+        }
+
+        /** Whether it is the version serving now, there or at another instance. */
+        boolean serves() {
+            return named() || another == Another.OF_ONE_SERVING;
         }
     }
 
-    private record Left(Catalogue.Version version, Reached at) {}
+    private enum Another { NO, OF_ONE_SERVING, OF_ONE_THAT_SERVED }
 
-    private static final Comparator<Left> BEST_FIRST = Comparator.comparing((Left l) -> !l.at().serves())
+    /** {@code serves} is for the version, wherever the caller is sent. */
+    private record Left(Catalogue.Version version, Reached at, boolean serves) {}
+
+    private static final Comparator<Left> BEST_FIRST = Comparator.comparing((Left l) -> !l.serves())
             .thenComparing(l -> l.version().isWithdrawn())
             .thenComparing(l -> l.version().address().version().orElseThrow(), Comparator.reverseOrder())
             .thenComparing(l -> l.version().address().toString());
@@ -45,15 +58,30 @@ final class Choice {
     private final Catalogue known;
     private final InventorySnapshot running;
     private final History history;
+    private final Nearby nearby;
+    /** Where the caller is; empty if it didn't say, or if nobody knows. */
+    private Set<Address> caller = Set.of();
 
-    Choice(Request request, Catalogue known, InventorySnapshot running, History history) {
+    Choice(Request request, Catalogue known, Places places, InventorySnapshot running, History history) {
         this.request = request;
         this.known = known;
         this.running = running;
         this.history = history;
+        this.nearby = new Nearby(places, running.whereabouts());
     }
 
     Answer make() {
+        if (request.only() != null) {
+            Optional<String> unheardOf = nearby.unheardOf(request.only());
+            if (unheardOf.isPresent()) {
+                return new Answer.NoMatch(request, unheardOf.get(), List.of(), running.observedAt(), List.of());
+            }
+        }
+        List<String> warnings = new ArrayList<>();
+        if (request.near() != null) {
+            Optional<String> why = whereTheCallerIs();
+            why.ifPresent(w -> warnings.add("nobody can say which is the nearest: " + w));
+        }
         List<Left> left = new ArrayList<>();
         List<Left> behindAFront = new ArrayList<>();
         List<RuledOut> out = new ArrayList<>();
@@ -68,41 +96,95 @@ final class Choice {
                 continue;
             }
             List<Reached> usable = reached.stream().filter(p -> trusted(v.address(), p))
-                    .sorted(Comparator.comparing((Reached p) -> !p.serves()).thenComparing(p -> p.where() == null ? "" : p.where()))
+                    .sorted(Comparator.comparing((Reached p) -> !p.named()).thenComparing(p -> p.where() == null ? "" : p.where()))
                     .toList();
-            Optional<Reached> asWanted = usable.stream().filter(p -> suits(v, p)).findFirst();
-            if (asWanted.isPresent()) {
-                left.add(new Left(v, asWanted.get()));
+            if (request.only() != null) {
+                List<Reached> there = usable.stream().filter(p -> nearby.of(p.instance()).contains(request.only())).toList();
+                if (there.isEmpty()) {
+                    out.add(somewhereElse(v, usable));
+                    continue;
+                }
+                usable = there;
+            }
+            List<Reached> asWanted = usable.stream().filter(p -> suits(v, p)).toList();
+            if (!asWanted.isEmpty()) {
+                left.add(new Left(v, nearest(asWanted), asWanted.stream().anyMatch(Reached::serves)));
                 continue;
             }
             out.add(askedAnotherWay(v, usable));
             // Nobody should build something new on a version that was withdrawn, or that nobody knows how to call.
             usable.stream().filter(p -> !v.isWithdrawn() && (p.where() == null || v.access() != null)).findFirst()
-                    .ifPresent(p -> behindAFront.add(new Left(v, p)));
+                    .ifPresent(p -> behindAFront.add(new Left(v, p, p.serves())));
         }
         if (left.isEmpty()) {
             return new Answer.NoMatch(request, out.isEmpty() ? "the catalogue has nothing called " + name()
                     : "nothing that can be used now meets " + request.inWords(), out,
-                    behindAFront.stream().sorted(BEST_FIRST).map(this::suggestion).toList(), running.observedAt(), List.of());
+                    behindAFront.stream().sorted(BEST_FIRST).map(this::suggestion).toList(), running.observedAt(), warnings);
         }
         left.sort(BEST_FIRST);
         Left best = left.getFirst();
-        String better = best.at().serves() ? "is the one serving now" : "was preferred";
+        String better = best.serves() ? "is the one serving now" : "was preferred";
         left.stream().skip(1).forEach(l -> out.add(new RuledOut(l.version().address(), Reason.ANOTHER_IS_BETTER, List.of(),
                 "would do too, but " + best.version().address() + " " + better)));
+        if (best.version().isWithdrawn()) {
+            warnings.add(best.version().address() + " was withdrawn: " + best.version().withdrawn());
+        }
         return new Answer.Directions(request, best.version().address(), best.at().instance(), best.at().where(),
                 access(best.version()), best.at().where() == null ? List.of() : best.version().everyWay(),
-                why(best, left.size()), out, running.observedAt(),
-                best.version().isWithdrawn() ? List.of(best.version().address() + " was withdrawn: "
-                        + best.version().withdrawn()) : List.of());
+                why(best, left.size()) + howNear(best.at()), out, running.observedAt(), warnings);
     }
 
     private static String why(Left best, int left) {
-        if (best.at().serves()) {
+        if (best.serves()) {
             return "it is the one serving now";
         }
         return left == 1 ? "it is the only one running that meets the request"
                 : "it is the highest version running that meets the request";
+    }
+
+    /** Finds out where the caller is, or says why nobody can. */
+    private Optional<String> whereTheCallerIs() {
+        Address near = request.near();
+        if (!Instance.KIND.equals(near.kind())) {
+            Optional<String> unheardOf = nearby.unheardOf(near);
+            if (unheardOf.isPresent()) {
+                return unheardOf;
+            }
+        }
+        caller = nearby.around(near);
+        return caller.isEmpty() ? Optional.of("nobody knows where " + near + " is") : Optional.empty();
+    }
+
+    /**
+     * The nearest of {@code all}, which are in the order they would be chosen without it. One is nearer than another if it
+     * shares every place that the other shares with the caller, and more. If neither is, the order decides.
+     */
+    private Reached nearest(List<Reached> all) {
+        List<Set<Address>> shared = all.stream().map(p -> nearby.shared(nearby.of(p.instance()), caller)).toList();
+        for (int i = 0; i < all.size(); i++) {
+            Set<Address> mine = shared.get(i);
+            if (shared.stream().noneMatch(s -> s.size() > mine.size() && s.containsAll(mine))) {
+                return all.get(i);
+            }
+        }
+        throw new IllegalStateException("one of them is always the nearest");
+    }
+
+    /** How near the chosen one is, in words, to put after why; empty if the caller didn't ask, or can't be told. */
+    private String howNear(Reached at) {
+        if (caller.isEmpty()) {
+            return "";
+        }
+        Set<Address> there = nearby.of(at.instance());
+        return nearby.smallest(nearby.shared(there, caller)).map(p -> ", and it is near, in " + p)
+                .orElse(there.isEmpty() ? ", though nobody knows where it is" : ", though it isn't near");
+    }
+
+    private RuledOut somewhereElse(Catalogue.Version v, List<Reached> usable) {
+        boolean maybe = usable.stream().anyMatch(p -> nearby.mayBeIn(p.instance(), request.only()));
+        return new RuledOut(v.address(), Reason.SOMEWHERE_ELSE, List.of(request.only().toString()),
+                (usable.stream().anyMatch(Reached::serves) ? "is the one serving now, but " : "would do, but ")
+                        + (maybe ? "nobody knows whether it is in " : "isn't in ") + request.only());
     }
 
     /** Whether the caller can ask for {@code v} there in the way it said. Nobody can ask across the network for one inside. */
@@ -192,7 +274,7 @@ final class Choice {
 
     /** Whether it may be used there: it serves there now, or it has before. */
     private boolean trusted(Address version, Reached at) {
-        return at.serves() || history.served(version, at.where());
+        return at.serves() || at.another() == Another.OF_ONE_THAT_SERVED || history.served(version, at.where());
     }
 
     /** Everywhere {@code version} can be used now: where it answers as itself, and inside the program. */
@@ -200,7 +282,8 @@ final class Choice {
         List<Reached> reached = new ArrayList<>();
         for (InventorySnapshot.Standing s : running.standings()) {
             if (s.usable() && is(s.version(), version)) {
-                reached.add(new Reached(s.where(), s.instance(), roles(version, s.where())));
+                Set<String> roles = roles(version, s.where());
+                reached.add(new Reached(s.where(), s.instance(), roles, roles.isEmpty() ? another(version, s) : Another.NO));
             }
         }
         Set<String> inside = roles(version, null);
@@ -209,9 +292,38 @@ final class Choice {
             inside.add(SERVE);
         }
         if (!inside.isEmpty()) {
-            reached.add(new Reached(null, null, inside));
+            reached.add(new Reached(null, null, inside, Another.NO));
         }
         return reached;
+    }
+
+    /**
+     * Whether what answers at {@code s} is another instance of a version that is reached elsewhere across the network, where
+     * it serves or has served. It was the version that was approved, and an instance of it was declared here on purpose. One
+     * that nobody declared doesn't count, and nor does one that has a part to play here, such as on trial.
+     */
+    private Another another(Address version, InventorySnapshot.Standing s) {
+        if (running.declared().stream().noneMatch(d -> d.where() != null && is(d.version(), version)
+                && Http.base(d.where()).equals(s.where()) && same(d.instance(), s.instance()))) {
+            return Another.NO;
+        }
+        if (running.placements().stream().anyMatch(p -> SERVE.equals(p.role()) && p.url() != null
+                && !"local".equals(p.bindingType()) && is(p.address(), version))) {
+            return Another.OF_ONE_SERVING;
+        }
+        return java.util.stream.Stream.concat(running.standings().stream().filter(o -> is(o.version(), version))
+                        .map(InventorySnapshot.Standing::where), running.declared().stream()
+                        .filter(d -> d.where() != null && is(d.version(), version)).map(d -> Http.base(d.where())))
+                .anyMatch(where -> history.served(version, where)) ? Another.OF_ONE_THAT_SERVED : Another.NO;
+    }
+
+    /** Whether {@code said}, which is whatever a service called itself, is {@code declared}. */
+    private static boolean same(String declared, String said) {
+        try {
+            return Instance.same(declared, said);
+        } catch (AddressException e) {
+            return false;
+        }
     }
 
     private Set<String> roles(Address version, String where) {

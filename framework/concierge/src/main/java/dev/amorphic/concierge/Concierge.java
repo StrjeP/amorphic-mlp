@@ -2,8 +2,8 @@ package dev.amorphic.concierge;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.Places;
 import dev.amorphic.inventory.Inventory;
-import dev.amorphic.inventory.InventorySnapshot;
 import dev.amorphic.records.JsonLines;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -19,14 +19,25 @@ import java.util.function.Supplier;
 public final class Concierge {
 
     private final Supplier<Catalogue> catalogue;
+    private final Supplier<Places> places;
     private final Inventory inventory;
     private final History history;
     private final Path record;
     private final Clock clock;
 
-    /** @param record the file every answer is kept in, one line each */
+    /** One that can't tell where anything is, since nobody has described any places to it. */
     public Concierge(Supplier<Catalogue> catalogue, Inventory inventory, History history, Path record, Clock clock) {
+        this(catalogue, Places::none, inventory, history, record, clock);
+    }
+
+    /**
+     * @param places the places in the catalogue, which say what is inside what
+     * @param record the file every answer is kept in, one line each
+     */
+    public Concierge(Supplier<Catalogue> catalogue, Supplier<Places> places, Inventory inventory, History history,
+            Path record, Clock clock) {
         this.catalogue = Objects.requireNonNull(catalogue);
+        this.places = Objects.requireNonNull(places);
         this.inventory = Objects.requireNonNull(inventory);
         this.history = Objects.requireNonNull(history);
         this.record = Objects.requireNonNull(record);
@@ -51,20 +62,18 @@ public final class Concierge {
 
     private Answer answer(Request request, Duration timeout) {
         Catalogue known;
+        Places described;
         try {
             known = catalogue.get();
+            described = places.get();
         } catch (RuntimeException e) {
             return new Answer.CannotTell(request, "the catalogue can't be read: " + e.getMessage(), List.of());
         }
         return switch (inventory.observe(timeout)) {
-            case Inventory.Observed o -> choose(request, known, o.snapshot());
+            case Inventory.Observed o -> new Choice(request, known, described, o.snapshot(), history).make();
             case Inventory.Unavailable u -> new Answer.CannotTell(request,
                     "the inventory can't say what is running: " + u.reason(), List.of());
         };
-    }
-
-    private Answer choose(Request request, Catalogue known, InventorySnapshot running) {
-        return new Choice(request, known, running, history).make();
     }
 
     private static Answer warned(Answer answer, String warning) {

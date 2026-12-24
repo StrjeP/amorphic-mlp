@@ -522,6 +522,7 @@ The root has only the schema (`pkg:schema/catalogue-other-ways@1.0`). A catalogu
 - **A kind says how the address of one is read.** `inside` lists the qualifiers, each with the kind of place that it names. An address has all of them, and no others, so one place has one address.
 - **It says whether sharing one means being close.** Two things in one region are close to each other. Two things in one namespace may not be.
 - **What else a place is inside goes in its entry.** Paris says once that it is in France, and nothing in Paris has to repeat it. A cluster can say that it is in several zones.
+- **What is in a place that covers two others is surely in neither.** A cluster may be in two zones, and what runs in it is in one of them. The cluster doesn't say which. So to somebody who insists on one zone, it isn't known to be there. If both zones are in Paris, it is surely in Paris.
 - **Any other places it is inside are worked out.** The kitchen above is in France, because it is in Paris. A place that turns out to be inside itself is refused.
 - **What identifies a kind never changes.** A later version may change its description, or whether it means being close.
 
