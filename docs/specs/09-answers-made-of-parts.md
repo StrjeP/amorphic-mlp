@@ -1,0 +1,191 @@
+# Spec 09: Answers made of parts
+
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are listed at the end. The user says that the idea will still grow. **Nothing is built,** and this doesn't decide whether to build it.
+
+**Sources:** the Composer and Uniform Access articles, and the notes on the catalogue. Follows on from [spec 07](07-the-concierge.md) (the Concierge). Builds on [spec 02](02-envelope-and-uniform-access.md) (how things are called), [spec 05](05-catalogue.md) (the catalogue) and [spec 08](08-lenses.md) (lenses). The example is a hotel.
+
+---
+
+## 1. Purpose
+
+You ask a hotel for breakfast from its vegetarian kitchen, brought to your room. The kitchen only serves the dining room, and room service has never carried its food. Nobody offers what you asked for. But the kitchen can cook it, and room service can carry it, so the hotel could offer it by joining the two.
+
+Programs meet the same problem. Somebody asks for a price over REST, a common way for programs to talk across a network, from the pricing module written in Java. If the module only runs inside another program, no single thing is all of that.
+
+Today the Concierge says no, and gives the reason for each version. This spec is about the next step: working out which parts would make a yes, and proposing them.
+
+## 2. Terms
+
+These are in [the glossary](../terminology.md) too.
+
+| Term | Meaning |
+|---|---|
+| **Part** | One of the things a combination is made of |
+| **Combination** | Several parts joined to meet one request. It is kept as a **recipe**, like any other here |
+| **Front** | A part that changes how something is asked for, such as a REST layer over a module |
+| **Limit** | The most a caller will allow, such as a cost or a response time |
+| **Accept** | How far the caller will let the system go to find an answer |
+| **Copy** | One running deployment of a combination |
+
+**Constraint** and **preference** mean what they do in spec 07.
+
+## 3. The request
+
+**A request can say what each part must be.** "A REST service in Java" is unclear, because it doesn't say what has to be Java. This is clear:
+
+| | The hotel | The program |
+|---|---|---|
+| **What is wanted** | Breakfast | A price |
+| **Who does the work** | The vegetarian kitchen | The pricing module written in Java |
+| **How it is asked for** | Brought to the room, by anybody | Over REST, written in anything |
+
+So nobody has to say what the front is written in. It has to be able to use a Java module, and the planner can work out what that allows: Java, Kotlin, Scala or a Graal application.
+
+**The caller also says what it will put up with.** The idea comes from the web, where a browser's *Accept* header says which kinds of answer it can take.
+
+| | Examples | Can it bend? |
+|---|---|---|
+| **Constraints** | The Java module. No account numbers outside our network | Never, for any cost or speed |
+| **Limits** | At most £5 a month. An answer within 200 ms | Not past the limit |
+| **Preferences** | Cheaper before quicker. One that exists before a new one | Yes. They put the choices in order |
+
+**Who is asking counts too.** What they are allowed to have, and to spend, adds constraints and limits of its own. The same request from two callers may get different answers.
+
+## 4. The order of looking
+
+Each step takes longer, and usually costs more, than the one before it:
+
+1. **One thing that fits,** and is running. This is what the Concierge does today.
+2. **A combination that is running,** and that this caller may share.
+3. **A combination that is known, but isn't running.** It was approved before, so it only has to be started.
+4. **A new combination,** which has to be proposed, tested and approved.
+5. **A part that nobody has built.** The system asks for it, and says exactly what it must do.
+
+**Accept says how far down this list to go,** in one word:
+
+| Accept | How far | For example |
+|---|---|---|
+| **single** | 1 | A caller that wants nothing in between |
+| **running** | 2 | A caller in a hurry. This is what a caller that says nothing gets |
+| **known** | 3 | One that can wait for a copy to start |
+| **new** | 4 and 5 | One that is planning next year's work |
+
+So nothing is ever started or built by surprise.
+
+**A no opens a conversation.** When nothing fits as far as the caller will go, the answer doesn't stop at a refusal. It says what could be done by going further: the parts that would fit, or the one that is missing, what it would cost, and how long it may take. The caller can then say yes, change what it asked for, or leave it. Nothing is built until a person has agreed.
+
+**The answer always says when it is a combination,** what it is made of, and what the extra parts cost in time and money.
+
+## 5. What a front can and can't change
+
+Some wishes can be met by adding a part, and some can't:
+
+| | Examples | Can a part be added for it? |
+|---|---|---|
+| **How it is asked for** | REST, a file format, an older form of the request | Yes: that is a front |
+| **What does the work** | Which module, what it is written in | No. A Java front over the Python service is still priced by Python |
+
+**A front is sometimes a lens.** If it changes only how you ask, it is an adapter. If it also changes what you see, it is a lens, and has to follow the rules for lenses. It can't be a way around them: a caller may have a combination only if it may have every part of it, or an approved lens stands in front of the parts it may not see.
+
+## 6. Proposing, testing and approving
+
+A new combination isn't used at once. Two parts that work well may still be wrong together.
+
+| Who | Does |
+|---|---|
+| **The Concierge** | Notices that nothing fits, and why |
+| **The planner** | Finds parts that would fit together |
+| **The governor** | Proposes the combination, with its cost |
+| **A testing team** | Checks that it works |
+| **The requestor** | Approves the cost, and the running copy |
+| **The module's owner** | Approves the new way of reaching it |
+
+**Two people approve, for two reasons.** The requestor will own the copy and pay for it. The module's owner has to agree because a module that was only used inside one program would now be open to others.
+
+**Whoever proposes a combination can't be the one who passes it.** The testing team may be people or AI.
+
+**The test is often easy.** A front must give the same answers as the module behind it. So the two are asked the same questions, as a new version is compared with an old one today.
+
+Once it is approved, the recipe is in the catalogue, with an address of its own. Nobody has to work it out again, and the next caller may only have to be given directions. Each further copy needs approving only for its cost, and for what it may be sent.
+
+**When a part changes version, the combination is tested again** with the new one. It moves only when it passes, as a patched service does in the forced change demo.
+
+## 7. Who owns what
+
+Each part keeps the owner it has:
+
+| | Owned by |
+|---|---|
+| **The module** | Its own person or team |
+| **The front's template** (section 8) | Whoever keeps the template |
+| **The running copy** | The requestor, or their team. They pay for it too |
+| **The recipe that joins them** | Looked after by the system |
+
+So it is clear who is told when something is wrong. A wrong price goes to the pricing team. A copy that has stopped goes to the requestor. A fault in every REST layer goes to the template's owner.
+
+**The system looks after the recipe,** which means that it keeps it, watches it and proposes changes to it. It can't approve them.
+
+## 8. The front comes from a template
+
+Nobody should write a REST layer each time one is needed. It is written once, as a **template**, and used with many modules.
+
+If a template has a fault, it is corrected once, and every copy made from it is made again. [The forced change demo](../../demos/forced-change/README.md) shows this for a set of rules.
+
+The catalogue has templates already. Each says, for one technology, how long to wait for something to start and what to do if it stops. This adds how to make it.
+
+## 9. Sharing a copy, and giving it up
+
+**Sharing needs the owner's agreement.** A second team's calls add traffic, and may carry more private details than the copy was approved for. If the owner says no, the second team gets a copy of its own, from the same recipe.
+
+**Whoever uses a copy is recorded** as an interested party. When the owner no longer needs it, others may:
+
+- If somebody else still uses it, the system asks them to take it over, and to pay for it.
+- If nobody will, its owner keeps it until a date, and everybody using it is told. An accepted risk works in the same way today.
+- If nobody uses it, the system proposes taking the copy down. The recipe stays in the catalogue, so it can be started again.
+
+**The cost goes to whoever asked for it.** Sharing that cost, or giving credit when others use it, is left for later. Recording who asked and who uses it, from the beginning, means that it can still be worked out.
+
+## 10. What exists, and what is missing
+
+| Needed | Today |
+|---|---|
+| Noticing that nothing fits, and why | Built: the Concierge |
+| Joining steps to reach a result | Built: the planner. It knows what data each step needs and gives, but **not how a step is asked for** |
+| Every way that a version can be called | **Missing.** The catalogue has one way for each version. The Java pricing service answers over REST too, and nothing says so |
+| Saying what each part must be | **Missing.** A request is one address, and who is asking |
+| Limits | **Missing.** The planner can put the cheapest first, but can't be told a most |
+| Something in front | **The other way round.** An adapter lets our callers use a service that only speaks REST. Nothing lets a REST caller use one of ours |
+| Asking for a part nobody has built | Built, in the agent demo: a **demand** |
+| Comparing two answers to the same question | Built |
+| Proposing, and approving by name | Built |
+| A template that says how to make something | **Missing.** Today's say only how it starts and comes back |
+| Knowing who uses a copy | **Partly.** The Concierge records who it sent where |
+
+**The first gap to close is the ways a version can be called.** Until then, the system could build a combination that it doesn't need.
+
+## 11. Decided
+
+24 December 2026, by the user:
+
+- **The caller says whether it will accept a part being added,** as a browser says what it accepts. Budget, performance and security count too, and so does who is asking.
+- **A combination is proposed.** A testing team may check it.
+- **One that was proposed before is in the catalogue,** and may lead to a running copy that can be shared.
+- **Who does what** is as in section 6, and a missing part is asked for.
+- **What is kept is a recipe.** A plan and a recipe are the same thing here.
+- **Each part has its own owner.** The module has a person or team, the template has one too, and the running copy belongs to the requestor or their team. The system looks after how they are joined, and the requestor is an interested party.
+- **The cost goes to the caller.** Sharing it waits.
+- **"In Java" is about the module that does the work.** What is in front of it can be written in anything that can use it.
+- **A front is sometimes a lens.**
+
+From the draft's open questions, the same day, all as suggested:
+
+- **Accept is one of four words:** *single*, *running*, *known* or *new*. A caller that says nothing gets *running*.
+- **A no isn't only a refusal.** The user: it may be the start of a conversation about building it for them, or not.
+- **Asking for a missing part comes with *new*,** and needs no word of its own.
+- **Two approve a combination:** the requestor, and the module's owner.
+- **The recipe is approved once,** and each copy for its cost and for what it may be sent.
+- **A combination is tested again when a part changes version.**
+- **A copy that nobody will take over is kept until a date** by its owner, who owns it and pays the bills until then.
+- **If anything is built, it starts with recording every way that a version can be called.** After that, one combination: `positions`, which lists what an account holds and runs only inside the pricing app, with a REST layer in front.
+
+**Left for later:** sharing the cost or giving credit for reuse, finding the nearest one, combinations of more than two or three parts, and signed directions.

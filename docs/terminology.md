@@ -195,6 +195,21 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 | **Viewer** | Whoever is looking: a person or a program |
 | **Purpose** | What the viewer is doing at that moment. An envelope has a `purpose` as well, which says what kind of envelope it is: write "the envelope's purpose" in full until that field is renamed |
 
+## 14. An answer made of parts
+
+**Decided, 24 December 2026,** with [spec 09](specs/09-answers-made-of-parts.md). None of it is built.
+
+| Word | Meaning |
+|---|---|
+| **Part** | One of the things a combination is made of |
+| **Combination** | Several parts joined to meet one request. It is kept as a recipe |
+| **Front** | A part that changes how something is asked for, such as a REST layer over a module. If it also changes what is seen, it is a lens |
+| **Limit** | The most a caller will allow, such as a cost or a response time |
+| **Accept** | How far the caller will let the system go to find an answer: **single**, **running**, **known** or **new** |
+| **Copy** | One running deployment of a combination. In the inventory it is an instance |
+
+A **template** (section 12) would also say how to make something, besides how long to wait for it.
+
 ## What would change
 
 If all the suggestions above are taken:
