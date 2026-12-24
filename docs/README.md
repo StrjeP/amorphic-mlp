@@ -21,7 +21,7 @@ Each demo has a deep dive, which explains why each step works, with nothing to r
 ## To know where things stand
 
 - [What is finished, and what is left](whats-left.md)
-- [Trying it on a newcomer](newcomer-test.md): how to find out whether somebody new can follow the first demo
+- [Trying it on a newcomer](newcomer-test.md): how to find out whether somebody new can follow a demo
 - [The series and the code](series-comparison.md): each idea in the articles, and how much of it runs here
 
 ## To work on the framework
