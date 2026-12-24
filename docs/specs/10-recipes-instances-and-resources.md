@@ -1,6 +1,6 @@
 # Spec 10: What a thing is, how it is made, and what it takes
 
-**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are in section 11. **Nothing is built,** and this doesn't decide whether to build it.
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are in section 11. **The first step in section 10 is built.** The rest isn't, and this doesn't decide whether to build it.
 
 **Follows on from** [spec 09](09-answers-made-of-parts.md) (answers made of parts), and gives some of its words a clearer meaning. Builds on [spec 01](01-consistent-addressing.md) (versions and instances), [spec 03](03-topology.md) (what a run used), [spec 04](04-composition.md) (recipes) and [spec 05](05-catalogue.md) (the catalogue). The example is a restaurant with a kitchen in London and another in Paris.
 
@@ -34,7 +34,7 @@ These are in [the glossary](../terminology.md) too.
 
 **The same version running in London and in Paris is one version, with two instances.** Where something runs is never part of its version or its name. This has been the rule since spec 01, where a version is a model of car, and an instance is the one parked outside.
 
-**The catalogue doesn't quite keep to it.** A version's entry can hold one web address:
+**The catalogue didn't quite keep to it.** A version's entry can hold one web address:
 
 ```yaml
 - entry: pkg:amorphic/pricing-calc@1.0?lang=java
@@ -46,7 +46,13 @@ That is where one instance is. There is no room for a second.
 - **What stays with the version:** whether it *can* run inside a program, as a service, or both.
 - **What moves to the instance:** where it is. A declared instance already has a place for this, its **handle** (spec 03, section 5).
 
-Two parts of the framework read the address from the version today: the inventory, to know where to look, and the governor, to say where a new version should be tried. Both would ask for the instances of the version. An entry written the old way would still be read.
+**This is built.** Two parts of the framework used to read the address from the version: the inventory, to know where to look, and the governor, to say where a new version should be tried. Both now ask for the instances of the version first.
+
+- **The inventory looks at every declared instance** of a version, and says how each one is. If the kitchen in London closes, the lasagne is still available, because Paris is making it.
+- **The governor tries a new version at an instance that answers now.** If none does, it uses the first one declared.
+- **An entry written the old way is still read,** when no instance of that version is declared with a handle. Once one is, the address in the entry isn't used.
+
+An inventory has to be given the declared instances. The demos don't do that yet, so they work as they did.
 
 ## 4. A recipe never runs
 
@@ -222,8 +228,8 @@ Each platform needs a small reader of its own, and the rest of the system sees t
 
 | Needed | Today |
 |---|---|
-| Versions and instances kept apart | Built (spec 01), except for the web address in a version's entry |
-| Several instances of one version | **Partly.** They can be declared, and the inventory can follow a version at more than one address. The catalogue can give it only one place to look |
+| Versions and instances kept apart | Built (spec 01). A web address in a version's entry is still read, for a version with no declared instance |
+| Several instances of one version | Built: each is declared with its own web address, and the inventory follows them all. No demo uses it yet |
 | Recipes of steps | Built (spec 04) |
 | Recipes of parts | **Missing** |
 | A recipe that uses another | **Missing.** A step asks for a capability, such as pricing, and can't ask for the result of another recipe |
@@ -236,7 +242,7 @@ Each platform needs a small reader of its own, and the rest of the system sees t
 
 **If it is built, I suggest this order.** Each step is useful without the next:
 
-1. **Put the web address with the instance,** so that one version can have several. The nearest one needs this, and so does everything after it.
+1. **Put the web address with the instance,** so that one version can have several. The nearest one needs this, and so does everything after it. **Built** (section 3).
 2. **Let a recipe use another,** for recipes of steps, with the four rules in section 5.
 3. **Add places, and read one platform.** Docker would do, on one computer and with no cloud account. It would show each instance, the image it was made from, where it is, and what it holds. The computer is one place, and a Docker network can stand for a namespace.
 4. **One recipe of parts, with an open ingredient:** the REST layer, filled with `positions`. This is the next step of spec 09.

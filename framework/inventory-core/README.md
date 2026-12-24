@@ -2,7 +2,7 @@
 
 The [catalogue](../catalogue/README.md) says what is known. That doesn't tell you what is there this morning: a step may be switched off, or a different version may have been put in its place. The inventory goes and looks.
 
-Each time it is asked, it looks again, so its answer can't be out of date. It goes to wherever calls are sent, and to wherever the catalogue says a version can be reached. At each place it asks whether anything is there, whether it is well, and which version it is. It also keeps a record of what it saw, so a version that has gone is still known.
+Each time it is asked, it looks again, so its answer can't be out of date. It goes to wherever calls are sent, and to wherever a version is said to be. At each place it asks whether anything is there, whether it is well, and which version it is. It also keeps a record of what it saw, so a version that has gone is still known.
 
 ## Looking at a kitchen
 
@@ -24,6 +24,7 @@ Somebody has put the old oven back
 
 - **Only what answers is available.** The [planner](../planner/README.md) is given this list, so it never plans to use an oven that is off.
 - **Being well isn't enough.** On the third day an oven answers happily, but the inventory also asks *who* is there. It is the old one, so that is what counts as available, and the version we meant to use doesn't. The difference is reported as a problem.
+- **One version can be in several places.** The same version of an oven may stand in London and in Paris. Each is an instance with its own web address, declared in a list, and the inventory looks at them all. If London closes, the version is still available. Without a list, it looks at the one address in the version's catalogue entry.
 - **It reports, and changes nothing.** What to do about it is for a person to decide.
 
 ## Ready to judge?
@@ -36,6 +37,7 @@ An inventory also says whether there is enough to go on. If something isn't answ
 |---|---|
 | `Inventory`, `InventorySnapshot` | Asking, and what was found |
 | `ObservedInventory` | Where the looking and comparing is done |
+| `Instances` | The declared instances, and where each version can be reached |
 | `Bindings`, `Binding` | The record of what was seen, and where each version stands: expected, confirmed, lost, failed or ended |
 | `Planning` | Looks, then gives the planner what it found |
 | `Notice` | Telling it that something is about to start, or be stopped on purpose, so that isn't taken for a fault |

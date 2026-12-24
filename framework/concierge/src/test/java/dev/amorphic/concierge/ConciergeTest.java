@@ -372,4 +372,16 @@ class ConciergeTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> kitchen.askedWith("pigeon", BAKE))
                 .hasMessage("a caller asks with rest or envelope, not 'pigeon'");
     }
+
+    @Test
+    void oneVersionInTwoPlacesIsOneAnswerAndTheOtherPlaceIsUsedWhenItStops() {
+        kitchen.knows(GAS).table("serve", GAS, WALL).runs(GAS, WALL).runs(GAS, CORNER).hasServed(GAS, CORNER);
+        assertThat(directions(kitchen.ask(BAKE)).where()).isEqualTo(WALL);
+        assertThat(directions(kitchen.ask(BAKE)).others()).isEmpty();
+
+        openTheKitchen();
+        kitchen.knows(GAS).table("serve", GAS, WALL).stands(GAS, WALL, Binding.State.LOST, "no answer").runs(GAS, CORNER)
+                .hasServed(GAS, CORNER);
+        assertThat(directions(kitchen.ask(BAKE)).where()).isEqualTo(CORNER);
+    }
 }

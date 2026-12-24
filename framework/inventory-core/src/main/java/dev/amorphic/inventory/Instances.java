@@ -7,6 +7,7 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.AddressException;
 import dev.amorphic.addressing.Instance;
+import dev.amorphic.catalogue.Catalogue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -24,6 +25,9 @@ import java.util.Set;
  * realises, and its handle (how it is reached now). Two instances can share a handle at different times.
  */
 public record Instances(List<Declared> declared) {
+
+    /** Nothing is declared. */
+    public static final Instances NONE = new Instances(List.of());
 
     /** One declared instance. {@code handle} is a binding URL, or null for one that isn't reached remotely. */
     public record Declared(String identity, Address realises, String handle) {
@@ -94,6 +98,25 @@ public record Instances(List<Declared> declared) {
     public Optional<Declared> at(String handle, Address address) {
         String h = trim(handle);
         return declared.stream().filter(d -> h.equals(d.handle()) && d.realises().equals(address)).findFirst();
+    }
+
+    /**
+     * Every web address {@code version} may be reached at (spec 10, section 3): the handle of each instance declared to
+     * realise it. A version says what something is, and an instance says where, so one version may be in several places.
+     * If no instance of it is declared with a handle, it is the address in the version's own entry, as was written
+     * before. Empty if it can't run as a service, or nobody has said where.
+     */
+    public List<String> addresses(Catalogue.Version version) {
+        if (!version.allows("remote")) {
+            return List.of();
+        }
+        List<String> handles = declared.stream()
+                .filter(d -> d.handle() != null && d.realises().equals(version.address())).map(Declared::handle)
+                .distinct().toList();
+        if (!handles.isEmpty()) {
+            return handles;
+        }
+        return version.service() == null || version.service().url() == null ? List.of() : List.of(version.service().url());
     }
 
     static String trim(String url) {

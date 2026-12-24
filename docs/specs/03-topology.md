@@ -73,7 +73,7 @@ This is how causation links to the topology: the record names the envelope, so n
 - `realises`, the logical address it is an instance of;
 - `handle`, how it is reached now (a binding URL).
 
-Two instances can share a handle at different times, for example two versions deployed one after the other behind the same URL. They are still two instances.
+Two instances can share a handle at different times, for example two versions deployed one after the other behind the same URL. They are still two instances. The other way round, one version can have several instances, each with a handle of its own ([spec 10](10-recipes-instances-and-resources.md), section 3).
 
 **Appearing undeclared.** A catalogue may accept things that appear first and register after, or it may not (`accept-undeclared`). Where it does, the instance is recorded as undeclared, with whatever it reported about itself. Where it doesn't, the routing that needs it is refused. Either way, a URL is never used as an identity: a URL is a location, not an identity.
 

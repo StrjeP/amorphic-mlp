@@ -94,7 +94,7 @@ public final class RuleGovernor implements Governor {
         }
         List<String> looked = new ArrayList<>();
         for (String capability : capabilities) {
-            State s = new State(capability, current, cat, snapshot.evidence());
+            State s = new State(capability, current, cat, snapshot);
             for (RuleTable.Rule rule : table.rules()) {
                 if (!s.matches(rule)) {
                     continue;
@@ -373,16 +373,18 @@ public final class RuleGovernor implements Governor {
         final String capability;
         final List<RoutingView.Role> all;
         final Catalogue cat;
+        final InventorySnapshot snapshot;
         final EvidenceView evidence;
         final RoutingView.Role serving;
         final RoutingView.Role shadow;
         final RoutingView.Role canary;
 
-        State(String capability, List<RoutingView.Role> all, Catalogue cat, EvidenceView evidence) {
+        State(String capability, List<RoutingView.Role> all, Catalogue cat, InventorySnapshot snapshot) {
             this.capability = capability;
             this.all = all;
             this.cat = cat;
-            this.evidence = evidence;
+            this.snapshot = snapshot;
+            this.evidence = snapshot.evidence();
             this.serving = find("serve");
             this.shadow = find("shadow");
             this.canary = find("canary");
@@ -511,11 +513,13 @@ public final class RuleGovernor implements Governor {
             switch (rule.propose()) {
                 case "shadow-newest" -> {
                     Optional<Catalogue.Version> n = newest().filter(this::newerThanServing);
-                    if (n.isEmpty() || n.get().service() == null) {
+                    // At one of its instances: the first that answers now, or else the first there is.
+                    Optional<String> url = n.flatMap(v -> snapshot.addresses(v).stream().findFirst());
+                    if (url.isEmpty()) {
                         return Optional.empty();
                     }
                     next.add(serving);
-                    next.add(role("shadow", n.get().address().toString(), "remote", n.get().service().url(), null));
+                    next.add(role("shadow", n.get().address().toString(), "remote", url.get(), null));
                 }
                 case "canary" -> {
                     RoutingView.Role c = canary != null ? canary : shadow;

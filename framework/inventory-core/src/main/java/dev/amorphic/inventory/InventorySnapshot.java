@@ -2,6 +2,7 @@ package dev.amorphic.inventory;
 
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.AddressException;
+import dev.amorphic.catalogue.Catalogue;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -18,6 +19,7 @@ import java.util.Set;
  * @param problems        mismatches between the table and the catalogue; reported, not acted on
  * @param catalogueCache   the state of the catalogue copy this observation used (spec 05), or null if not known
  * @param standings       where each version stands at each place it has been seen or expected (spec 07, section 5)
+ * @param declared        every instance that was declared, and where; empty if this inventory wasn't told
  */
 public record InventorySnapshot(
         Instant observedAt,
@@ -31,7 +33,8 @@ public record InventorySnapshot(
         List<CatalogueEntry> catalogue,
         List<String> problems,
         CatalogueView.State catalogueCache,
-        List<Standing> standings) {
+        List<Standing> standings,
+        List<Declared> declared) {
 
     /**
      * Where one version stands at one place, as the record has it ({@link Binding}).
@@ -54,6 +57,42 @@ public record InventorySnapshot(
         public boolean usable() {
             return answers && state == Binding.State.CONFIRMED;
         }
+    }
+
+    /**
+     * One declared instance (spec 03, section 5).
+     *
+     * @param instance its address, {@code pkg:instance/<name>}
+     * @param version  the version it is one of
+     * @param where    the web address it is reached at, or null if it isn't reached across the network
+     */
+    public record Declared(String instance, String version, String where) {
+
+        static Declared of(Instances.Declared d) {
+            return new Declared(d.address().toString(), d.realises().toString(), d.handle());
+        }
+    }
+
+    /**
+     * Every web address {@code version} may be reached at ({@link Instances#addresses}). Those where it answers now come
+     * first, and otherwise they are in the order they were declared.
+     */
+    public List<String> addresses(Catalogue.Version version) {
+        Instances told = new Instances(declared.stream()
+                .map(d -> new Instances.Declared(d.instance(), Address.parse(d.version()), d.where())).toList());
+        Set<String> there = standings.stream()
+                .filter(s -> s.usable() && s.version().equals(version.address().toString())).map(Standing::where)
+                .collect(java.util.stream.Collectors.toSet());
+        return told.addresses(version).stream()
+                .sorted(java.util.Comparator.comparing(url -> !there.contains(Http.base(url)))).toList();
+    }
+
+    public InventorySnapshot(Instant observedAt, long generation, String tableSource, boolean ready,
+            List<String> notReadyBecause, int minEvidence, List<Placement> placements, EvidenceView evidence,
+            List<CatalogueEntry> catalogue, List<String> problems, CatalogueView.State catalogueCache,
+            List<Standing> standings) {
+        this(observedAt, generation, tableSource, ready, notReadyBecause, minEvidence, placements, evidence, catalogue,
+                problems, catalogueCache, standings, List.of());
     }
 
     public InventorySnapshot(Instant observedAt, long generation, String tableSource, boolean ready,
@@ -132,5 +171,6 @@ public record InventorySnapshot(
         catalogue = List.copyOf(catalogue);
         problems = List.copyOf(problems);
         standings = standings == null ? List.of() : List.copyOf(standings);
+        declared = declared == null ? List.of() : List.copyOf(declared);
     }
 }
