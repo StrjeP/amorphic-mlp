@@ -34,12 +34,12 @@ In pass 1 the catalogue holds:
 
 Because the catalogue is append only, "current" means the catalogue **as of now**, and its history is the same catalogue as of an earlier time. Withdrawn and planned versions stay in it; readers decide what to do with them (a floating request skips a withdrawn version, a pinned one resolves it with a warning, spec 01).
 
-- **Capabilities and tooling.** Each version has an address, where it may run (`local`, `remote`), its service if remote, how it is reached (`access`: the envelope or an adapter), and whether it is withdrawn or planned.
+- **Capabilities and tooling.** Each version has an address, where it may run (`local`, `remote`), how it is reached (`access`: the envelope or an adapter), and whether it is withdrawn or planned.
 - **Outcomes** and their recipes (spec 04).
 - **Schemas**, each with an address and its content.
 - **`accept-undeclared`**: whether an instance may answer without being declared first (spec 03).
 
-Declared instances stay separate (`instances.yaml` in the demo). They say what has been allocated, not what may exist.
+Declared instances stay separate (`instances.yaml` in the demo). They say what has been allocated, not what may exist. They also say where: a version may have several instances, each with its own web address ([spec 10](10-recipes-instances-and-resources.md), section 3). An older entry gives one address for the version itself (`service`), which is used only if no instance of it is declared with an address.
 
 ## 4. Address and binding
 
@@ -208,7 +208,7 @@ What kind of entry an address is follows from the address:
 | Kind | Address | Aspects it may have |
 |---|---|---|
 | capability | a name, no version: `pkg:amorphic/pricing-calc` | `about` (kind: capability or tooling, description) |
-| version | a version, and qualifiers: `pkg:amorphic/pricing-calc@2.1?lang=java` | `placement` (locations, service), `access`, `contract`, `visibility`, `lifecycle` (withdrawn, planned) |
+| version | a version, and qualifiers: `pkg:amorphic/pricing-calc@2.1?lang=java` | `placement` (locations, and in older entries a service), `access`, `contract`, `visibility`, `lifecycle` (withdrawn, planned) |
 | outcome | `pkg:outcome/<name>@<version>` | `about` (description), `recipe` (input, steps), `visibility` |
 | schema | `pkg:schema/<name>@<version>` | `content` (the schema's file, and its text when served) |
 | location (added 10 December 2026) | a name: `pkg:location/<name>` | `about` (description, owner, environments), `lifecycle`, and `storage` (added 13 December 2026: size, delay for each file, price, and `step`, how much more can be had at a time) |

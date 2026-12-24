@@ -8,6 +8,7 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.HealthCheck;
+import dev.amorphic.inventory.Instances;
 import dev.amorphic.inventory.MetaCheck;
 import dev.amorphic.inventory.ObservedInventory;
 import dev.amorphic.inventory.RoutingView;
@@ -54,10 +55,55 @@ class RuleGovernorTest {
                 .map(r -> MetaCheck.answered("there-1", r.address())).orElse(MetaCheck.noAnswer("no answer"));
     }
 
+    /** The instances declared, and what answers where the table doesn't point. */
+    Instances declared = Instances.NONE;
+    final java.util.Map<String, String> alsoThere = new java.util.HashMap<>();
+
+    static Instances.Declared java11(String name, String where) {
+        return new Instances.Declared("pkg:instance/" + name, dev.amorphic.addressing.Address.parse(J11), where);
+    }
+
+    /** Where the new version would be tried. */
+    String triedAt() throws Exception {
+        table.set(stage(stageFile("0"), 1));
+        evidence.set(servedOnly(1, PY, 200));
+        return proposed(governor().propose(T)).toRoles().stream().filter(r -> r.role().equals("shadow")).findFirst()
+                .orElseThrow().url();
+    }
+
+    @Test
+    void aNewVersionIsTriedWhereAnInstanceOfItIsDeclared() throws Exception {
+        declared = new Instances(List.of(java11("paris", "http://paris:8080"), java11("london", "http://london:8080")));
+        assertThat(triedAt()).isEqualTo("http://paris:8080");
+    }
+
+    @Test
+    void aNewVersionIsTriedAtTheInstanceThatAnswersIfThereIsOne() throws Exception {
+        declared = new Instances(List.of(java11("paris", "http://paris:8080"), java11("london", "http://london:8080")));
+        alsoThere.put("http://london:8080", J11);
+        assertThat(triedAt()).isEqualTo("http://london:8080");
+    }
+
+    /** What the pricing demo could do later: its instances already say what its catalogue says a second time. */
+    @Test
+    void theDemosDeclaredInstancesAreEnoughWithoutTheAddressesInItsCatalogue() throws Exception {
+        String text = Files.readString(ENV.resolve("catalogue.yaml"));
+        String without = text.replaceAll(", service: \\{[^}]*}", "");
+        assertThat(without).isNotEqualTo(text).doesNotContain("url: http");
+        catalogue = dev.amorphic.catalogue.CatalogueLog.parse(without, ENV, "the demo's, without addresses")
+                .fold(dev.amorphic.addressing.Address.parse("pkg:catalogue/demo")).catalogue();
+        declared = Instances.load(ENV.resolve("instances.yaml"));
+        table.set(stage(stageFile("0"), 1));
+        evidence.set(servedOnly(1, PY, 200));
+
+        assertThat(proposed(governor().propose(T)).toTable()).isEqualTo(stageFile("1b"));
+    }
+
     RuleGovernor governor() {
         var inventory = new ObservedInventory(table::get, evidence::get,
                 (url, timeout) -> new HealthCheck(HealthCheck.Status.UP, url + "/health", 1L, "200"),
-                this::whoeverIsRouted, () -> CatalogueView.unknown(catalogue), 100, Clock.systemUTC(), Map.of(),
+                (url, timeout) -> alsoThere.containsKey(url) ? MetaCheck.answered("also-there", alsoThere.get(url))
+                        : whoeverIsRouted(url, timeout), () -> CatalogueView.unknown(catalogue), () -> declared, 100, Clock.systemUTC(), Map.of(),
                 dir.resolve(java.util.UUID.randomUUID() + ".jsonl"));
         return new RuleGovernor(inventory, () -> catalogue, () -> RuleTable.load(ENV.resolve("governor-rules.yaml")),
                 (yaml, source) -> sink.apply(yaml, source), Clock.systemUTC());

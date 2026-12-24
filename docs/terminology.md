@@ -210,7 +210,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 15. What a thing is, how it is made, and what it takes
 
-**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). None of what is new is built. **Version** and **instance** mean what they did (section 5).
+**Decided, 24 December 2026,** with [spec 10](specs/10-recipes-instances-and-resources.md). Recipes of steps are built. Recipes of parts, places, platforms and commitments aren't yet. **Version** and **instance** mean what they did (section 5).
 
 | Word | Meaning |
 |---|---|

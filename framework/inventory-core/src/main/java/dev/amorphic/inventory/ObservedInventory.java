@@ -24,11 +24,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Builds the inventory from what it sees: the live address table, the evidence counters, the catalogue, and who answers
- * at each place a version can be reached (/health, then /meta). It looks wherever the table points, and wherever the
- * catalogue says a version can be reached, so a version that has left the table is still found while it runs.
+ * at each place a version can be reached (/health, then /meta). It looks wherever the table points, and wherever an
+ * instance of a version is declared (or its catalogue entry says it can be reached, if none is), so a version that has left the table is still found while it runs.
  *
  * <p>Only what answers, is well and says which version it is counts as available. What was seen is kept in a record
  * ({@link Bindings}), so a version that is lost is still known. It looks each time it is asked, and in between if told
@@ -50,6 +51,7 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     private final Sources.Health health;
     private final Sources.Meta meta;
     private final Sources.Catalogues catalogue;
+    private final Supplier<Instances> declared;
     private final int minEvidence;
     private final Clock clock;
     private final Map<Address, String> knownPlacements;
@@ -73,6 +75,14 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
             Sources.Meta meta, Sources.Catalogues catalogue, int minEvidence, Clock clock,
             Map<Address, String> knownPlacements, Path record) {
+        this(routing, evidence, health, meta, catalogue, () -> Instances.NONE, minEvidence, clock, knownPlacements, record);
+    }
+
+    /** @param declared the instances that were declared, read at each look; each says where it is, by its handle */
+    public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
+            Sources.Meta meta, Sources.Catalogues catalogue, Supplier<Instances> declared, int minEvidence, Clock clock,
+            Map<Address, String> knownPlacements, Path record) {
+        this.declared = declared;
         this.meta = meta;
         this.knownPlacements = Map.copyOf(knownPlacements);
         this.routing = routing;
@@ -100,7 +110,7 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
             String now = null;
             try {
                 if (when.getAsBoolean()) {
-                    see(routing.current(), catalogue.current(), clock.instant().plus(EVERY));
+                    see(routing.current(), catalogue.current(), declared.get(), clock.instant().plus(EVERY));
                 }
             } catch (Exception e) {
                 now = message(e);
@@ -141,6 +151,7 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
         Instant deadline = clock.instant().plus(timeout);
         RoutingView table;
         CatalogueView view;
+        Instances instances;
         try {
             table = routing.current();
         } catch (Exception e) {
@@ -152,8 +163,14 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
             return new Unavailable("cannot read the catalogue: " + message(e));
         }
 
+        try {
+            instances = declared.get();
+        } catch (Exception e) {
+            return new Unavailable("cannot read the declared instances: " + message(e));
+        }
+
         Catalogue cat = view.catalogue();
-        Seen seen = see(table, view, deadline);
+        Seen seen = see(table, view, instances, deadline);
 
         EvidenceView ev;
         try {
@@ -220,7 +237,8 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
 
         return new Observed(new InventorySnapshot(clock.instant(), table.generation(), table.source(),
                 notReady.isEmpty(), notReady, minEvidence, placements, ev, catalogueEntries(cat, table, knownPlacements, view.from()),
-                problems, copy, seen.standings()));
+                problems, copy, seen.standings(),
+                instances.declared().stream().map(InventorySnapshot.Declared::of).toList()));
     }
 
     /**
@@ -239,10 +257,10 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     }
 
     /** Asks at every place a version may be, all at once, and records what is news. */
-    private Seen see(RoutingView table, CatalogueView view, Instant deadline) {
+    private Seen see(RoutingView table, CatalogueView view, Instances instances, Instant deadline) {
         known = view.catalogue();
         Instant asked = clock.instant();
-        Set<String> places = places(table, known, asked);
+        Set<String> places = places(table, known, instances, asked);
         Duration budget = min(MAX_PROBE, Duration.between(asked, deadline));
         Map<String, CompletableFuture<HealthCheck>> healthAsked = askAll(places, budget, health::check);
         Map<String, CompletableFuture<MetaCheck>> metaAsked = askAll(places, budget, meta::ask);
@@ -281,19 +299,18 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     }
 
     /**
-     * Where a version may be: wherever the table points, wherever the catalogue says one can be reached, and wherever one
-     * was still being followed when last seen.
+     * Where a version may be: wherever the table points, wherever one can be reached ({@link Instances#addresses}), and
+     * wherever one was still being followed when last seen.
      */
-    private Set<String> places(RoutingView table, Catalogue cat, Instant now) {
+    private Set<String> places(RoutingView table, Catalogue cat, Instances instances, Instant now) {
         Set<String> out = new LinkedHashSet<>();
         for (RoutingView.Role r : table.roles()) {
             if (!"local".equals(r.bindingType()) && r.url() != null) {
                 out.add(place(r.url()));
             }
         }
-        cat.capabilities().keySet().forEach(c -> cat.versions(c).stream()
-                .filter(v -> v.allows("remote") && !v.isPlanned() && v.service() != null && v.service().url() != null)
-                .forEach(v -> out.add(place(v.service().url()))));
+        cat.capabilities().keySet().forEach(c -> cat.versions(c).stream().filter(v -> !v.isPlanned())
+                .forEach(v -> instances.addresses(v).forEach(url -> out.add(place(url)))));
         bindings.all(now).stream()
                 .filter(b -> b.state() != Binding.State.ENDED && b.state() != Binding.State.FAILED)
                 .forEach(b -> out.add(b.where()));

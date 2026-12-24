@@ -3,6 +3,7 @@ package dev.amorphic.inventory.service;
 import dev.amorphic.inventory.HttpHealthProbe;
 import dev.amorphic.inventory.HttpMetaProbe;
 import dev.amorphic.inventory.HttpSources;
+import dev.amorphic.inventory.Instances;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.ObservedInventory;
 import dev.amorphic.inventory.Sources;
@@ -35,13 +36,20 @@ public class InventoryServiceApplication {
     @Bean
     Inventory inventory(@Value("${amorphic.app.url}") String appUrl,
             @Value("${amorphic.inventory.min-evidence}") int minEvidence,
+            @Value("${amorphic.inventory.instances}") String instances,
             @Value("${amorphic.inventory.record}") String record) {
         Sources.Routing routing = HttpSources.routing(appUrl);
         ObservedInventory inventory = new ObservedInventory(routing, HttpSources.evidence(appUrl), new HttpHealthProbe(),
-                new HttpMetaProbe(), HttpSources.catalogue(appUrl), minEvidence, Clock.systemUTC(),
+                new HttpMetaProbe(), HttpSources.catalogue(appUrl),
+                () -> declared(instances), minEvidence, Clock.systemUTC(),
                 Tooling.defaultPlacements(), Path.of(record));
         inventory.watch(ObservedInventory.EVERY, () -> inUse(routing));
         return inventory;
+    }
+
+    /** The instances declared in the file {@code path}, read afresh each time; none if there is no file to read. */
+    static Instances declared(String path) {
+        return path.isBlank() ? Instances.NONE : Instances.load(Path.of(path));
     }
 
     /** Whether the table sends the inventory's calls to a service: until it does, the app's own is writing the record. */

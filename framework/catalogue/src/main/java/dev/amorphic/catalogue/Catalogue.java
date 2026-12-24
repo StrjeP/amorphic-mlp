@@ -178,6 +178,10 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
         }
     }
 
+    /**
+     * Where a version's one service is. This belongs to an instance, and not to the version (spec 10, section 3): it is
+     * only used for a version with no declared instance, as catalogues were written before.
+     */
     public record Service(String name, String url) {}
 
     /** How a version is reached (spec 02, section 7): {@value #ENVELOPE}, or through an {@value #ADAPTER}. */

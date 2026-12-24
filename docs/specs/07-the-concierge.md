@@ -178,7 +178,7 @@ Each answer is recorded: who asked, for what, and where they were sent. Before a
 | Who really answers at an address | Built: only a version that has answered as itself counts, and the inventory isn't ready while another answers in its place |
 | A binding that follows a deployment | Built, for what runs as a service: the inventory looks every five seconds, keeps the record, and is told what is about to start or stop |
 | How long to wait, and what to do then | Built: the catalogue's templates, and `try-again` with its limit, which the pricing demo's script carries out during a deployment. **Missing:** anything that does so for a running service that is lost |
-| Old versions that still run | Built: the inventory looks wherever the catalogue says a version can be reached |
+| Old versions that still run | Built: the inventory looks wherever an instance of a version is declared, or where its catalogue entry says it can be reached |
 | Choosing by more than the highest version | Built: the Concierge chooses the one serving now, and otherwise the highest |
 | An app that honours the constraints | Built for a caller that asks (`./pricing-demo ask`). `/quote` and the steps of a recipe still go where the address table says |
 
