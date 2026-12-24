@@ -51,7 +51,7 @@ These are ideas, not promises. Nothing depends on them.
 **The framework**
 
 - **An inventory that remembers.** The rule is that [the inventory never forgets](terminology.md): what was available stays on record, marked as not to be used. The catalogue does this today. In the first demo, so does the inventory, for each version that runs as a service. For the rest, the past has to be read from other records: what answered each request, what was decided and what was delivered.
-- **Lenses:** reading something written in an old format as if it were in the new one. The app's own entry in the catalogue waits for this.
+- **Lenses:** seeing one thing with only the details that a task needs, as a doctor and a garage see the same person differently. Reading an old format as a new one is one use, and the app's own entry in the catalogue waits for it. [The spec](specs/08-lenses.md) is agreed, and nothing is built.
 - **Routing by stage:** a version on trial is sent only the traffic its stage allows.
 - **The planner:** choosing between plans by how well their steps share one pass over the data, and reusing groups of steps.
 - **From the early plan:** how addresses are written, a gate that checks which cases were seen as well as how many, and decisions that would stand up to an audit. [The list](history/walking-skeleton-plan.md#what-became-of-the-open-items) says where each stands.

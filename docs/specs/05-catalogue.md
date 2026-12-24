@@ -289,7 +289,7 @@ The same aspect name may have a different schema in different kinds: a capabilit
 
 **Which definition applies.** For each kind, a change is checked against the highest version of that kind's definition in the catalogue at that point in the log. A definition is fixed once given, like a contract: to change one, publish a new version.
 
-**Versions of a definition.** Within a major, a later definition must keep every aspect of the earlier ones, with the same schema and the same fixedness; it may add aspects. So everything written under an earlier definition stays valid under a later one. A new major (a definition that drops or changes an aspect) needs **lenses**, which let an entry written under one version be read under another (the notes). Lenses are not built yet, so a new major of a definition is refused for now.
+**Versions of a definition.** Within a major, a later definition must keep every aspect of the earlier ones, with the same schema and the same fixedness; it may add aspects. So everything written under an earlier definition stays valid under a later one. A new major (a definition that drops or changes an aspect) needs **lenses**, which let an entry written under one version be read under another ([spec 08](08-lenses.md)). Lenses are not built yet, so a new major of a definition is refused for now.
 
 ## 24. The root
 
