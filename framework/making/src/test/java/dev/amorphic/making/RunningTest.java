@@ -213,7 +213,7 @@ class RunningTest {
                 System.getProperty("java.class.path"), Holds.class.getName(), dir.resolve("made.lock").toString()).start();
         try {
             assertThat(other.inputReader().readLine()).isEqualTo("held");
-            assertThat(why(start(Kitchen.LARDER_OVER_REST))).startsWith("something else is being started or stopped here");
+            assertThat(why(start(Kitchen.LARDER_OVER_REST))).startsWith("something else is being done here");
         } finally {
             other.destroyForcibly().waitFor();
         }

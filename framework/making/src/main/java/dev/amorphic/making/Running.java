@@ -10,12 +10,8 @@ import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.Notice;
 import dev.amorphic.records.JsonLines;
 import java.io.IOException;
-import java.nio.channels.FileChannel;
-import java.nio.channels.FileLock;
-import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -24,7 +20,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * What was made from recipes and runs on this computer (docs/history/parts-plan.md, step 4). It starts only what was approved, and
@@ -33,7 +28,6 @@ import java.util.function.Supplier;
  */
 public final class Running {
 
-    private static final Refused BUSY = new Refused("something else is being started or stopped here: try again in a moment");
 
     /**
      * How one version of a front is run as a program of its own.
@@ -109,7 +103,7 @@ public final class Running {
      * @param port     where to put it, or 0 for any that is free
      */
     public Outcome start(Address recipe, String by, String as, Map<String, String> settings, int port) {
-        return alone(() -> startIt(recipe, by, as, settings, port));
+        return new Turn(dir).take(() -> startIt(recipe, by, as, settings, port), Refused::new);
     }
 
     private Outcome startIt(Address recipe, String by, String as, Map<String, String> settings, int port) {
@@ -190,22 +184,7 @@ public final class Running {
 
     /** Stops {@code instance}, for {@code why}. Only for whoever owns it. */
     public Outcome stop(Address instance, String by, String as, String why) {
-        return alone(() -> stopIt(instance, by, as, why));
-    }
-
-    /** Two commands at the same moment could each start one, so only one at a time may start or stop anything. */
-    private Outcome alone(Supplier<Outcome> what) {
-        try {
-            Files.createDirectories(dir);
-            try (FileChannel file = FileChannel.open(dir.resolve("made.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-                    FileLock lock = file.tryLock()) {
-                return lock == null ? BUSY : what.get();
-            }
-        } catch (OverlappingFileLockException e) {
-            return BUSY;
-        } catch (IOException e) {
-            return new Refused("nothing can be recorded in " + dir + ": " + e.getMessage());
-        }
+        return new Turn(dir).take(() -> stopIt(instance, by, as, why), Refused::new);
     }
 
     private Outcome stopIt(Address instance, String by, String as, String why) {

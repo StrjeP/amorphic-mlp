@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Instance;
+import dev.amorphic.approval.Approvals;
 import dev.amorphic.approval.FileDecisions;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.concierge.Concierge;
@@ -29,24 +30,37 @@ import java.util.stream.StreamSupport;
 public final class Main {
 
     static final String HELP = """
-            Starts what was approved for you, on this computer, stops it, and finds what could take its place.
+            Starts what was approved, on this computer, stops it, and finds what could take its place.
 
               list                                  what was started here, and what is newer than it was made from
               propose                               test what could take the place of whatever is out of date, and propose it
+              waiting                               what is proposed, and who still has to agree
+              approve <proposal> --by <name> --as <team>
+              decline <proposal> --by <name> --as <team> --why <reason>
               start <recipe> --by <name> --as <who asked> [--settings <file>] [--port <number>]
                                                     start one, and stop what it takes the place of
               stop <instance> --by <name> --as <who asked> --why <reason>
 
+            <proposal> is its name in the list of what is waiting, such as larder-over-rest-1.0.
             <recipe> is one that was approved, such as pkg:recipe/larder-over-rest@1.0.
             --settings is a file with what the module has to be given, such as  stock: /home/larder/stock.json
             --where <file> says where everything is. Without it, making.yaml.
 
-            It starts only what was approved, and only for whoever asked for it. It never approves anything. What it proposes
-            changes nothing until the people it concerns agree.""";
+            It starts only what was approved, and only for whoever asked for it. What it proposes changes nothing until the
+            people it concerns agree, and it believes whoever says that they are one of them.""";
 
-    private static final Map<String, Set<String>> OPTIONS = Map.of("list", Set.of("where"), "propose", Set.of("where"),
+    private static final Map<String, Set<String>> OPTIONS = Map.of("list", Set.of("where"), "propose", Set.of("where"), "waiting", Set.of("where"),
+            "approve", Set.of("by", "as", "where"), "decline", Set.of("by", "as", "why", "where"),
             "start", Set.of("by", "as", "settings", "port", "where"), "stop", Set.of("by", "as", "why", "where"));
     private static final Duration LOOK = Duration.ofSeconds(5);
+
+    /** Those that aren't about one thing. */
+    private static final Set<String> OF_ALL = Set.of("list", "propose", "waiting");
+
+    /** Held on to, or the setting would be forgotten. */
+    private static final java.util.logging.Logger QUIET = java.util.logging.Logger.getLogger("dev.amorphic");
+
+    private record Here(Making making, Running running, Turn turn) {}
 
     private final Function<String, Inventory> inventories;
     private final Clock clock;
@@ -59,6 +73,8 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        // Whoever runs this wants the answer, and not that the catalogue noticed its own change. Warnings still show.
+        QUIET.setLevel(java.util.logging.Level.WARNING);
         System.exit(new Main(RemoteInventory::new, Clock.systemUTC(), System.out).run(args));
     }
 
@@ -72,21 +88,18 @@ public final class Main {
             if (!OPTIONS.containsKey(args[0])) {
                 throw new IllegalArgumentException("there is no command called '" + args[0] + "'");
             }
-            boolean ofAll = args[0].equals("list") || args[0].equals("propose");
+            boolean ofAll = OF_ALL.contains(args[0]);
             if (!ofAll && (args.length < 2 || args[1].startsWith("--"))) {
                 throw new IllegalArgumentException("say what to " + args[0]);
             }
             Map<String, String> options = options(args, ofAll ? 1 : 2);
-            if (ofAll) {
-                return args[0].equals("list") ? list(running(options)) : propose(running(options));
-            }
-            String by = needed(options, "by");
-            String as = needed(options, "as");
-            Running.Outcome outcome = args[0].equals("start")
-                    ? running(options).start(Address.parse(args[1]), by, as, settings(options.get("settings")), port(options.get("port")))
-                    : running(options).stop(Instance.name(args[1]), by, as, needed(options, "why"));
-            out.println(Listing.of(outcome));
-            return outcome instanceof Running.Refused ? 1 : 0;
+            return switch (args[0]) {
+                case "list" -> list(here(options).running());
+                case "propose" -> propose(here(options));
+                case "waiting" -> waiting(here(options).making());
+                case "approve", "decline" -> answer(args[0], args[1], options);
+                default -> run(args[0], args[1], options);
+            };
         } catch (IllegalArgumentException e) {
             out.println(e.getMessage() + "\nTry: help");
             return 2;
@@ -95,6 +108,47 @@ public final class Main {
             out.println(e.getMessage());
             return 1;
         }
+    }
+
+    /** Starts or stops something. */
+    private int run(String what, String which, Map<String, String> options) {
+        String by = needed(options, "by");
+        String as = needed(options, "as");
+        Running.Outcome outcome = what.equals("start")
+                ? here(options).running().start(Address.parse(which), by, as, settings(options.get("settings")), port(options.get("port")))
+                : here(options).running().stop(Instance.name(which), by, as, needed(options, "why"));
+        out.println(Listing.of(outcome));
+        return outcome instanceof Running.Refused ? 1 : 0;
+    }
+
+    private int waiting(Making making) {
+        List<Making.Open> all = making.proposals();
+        if (all.isEmpty()) {
+            out.println("nothing is waiting for anybody");
+        }
+        all.forEach(o -> out.println(Listing.of(o.proposal(), o.standing()) + (o.standing().complete()
+                ? "\n    everybody has agreed, but it couldn't be written. Agree again once that is put right" : "")));
+        return 0;
+    }
+
+    /** Somebody agrees to a proposal, or turns it down. */
+    private int answer(String what, String id, Map<String, String> options) {
+        String by = needed(options, "by");
+        String as = needed(options, "as");
+        String why = what.equals("decline") ? needed(options, "why") : null;
+        Here here = here(options);
+        Approvals.Answer answer = here.turn().take(() -> why == null ? here.making().approve(id, by, as)
+                : here.making().decline(id, by, as, why), Approvals.Answer.Refused::new);
+        out.println(Listing.of(answer));
+        // It may have been proposed again since they last looked, so this is what they agreed to.
+        if (answer instanceof Approvals.Answer.Waiting) {
+            here.making().proposals().stream().filter(o -> o.proposal().id().equals(id))
+                    .forEach(o -> out.println(Listing.of(o.proposal(), o.standing())));
+        }
+        if (answer instanceof Approvals.Answer.Complete c) {
+            here.making().approved(c.proposal().subject()).ifPresent(a -> out.println(a.owner() + " may start it"));
+        }
+        return answer instanceof Approvals.Answer.Refused ? 1 : 0;
     }
 
     private int list(Running running) {
@@ -111,7 +165,8 @@ public final class Main {
     }
 
     /** Nobody has to say who they are: it is the system that proposes, and whoever runs this only sets it off. */
-    private int propose(Running running) {
+    private int propose(Here here) {
+        Running running = here.running();
         List<Running.OutOfDate> old = running.outOfDate(LOOK);
         if (old.isEmpty()) {
             out.println("nothing that was started here is out of date");
@@ -121,7 +176,7 @@ public final class Main {
         for (Running.OutOfDate o : old) {
             out.println(Listing.of(o));
             if (o.newer().replaceable()) {
-                Making.Again again = running.again(o);
+                Making.Again again = here.turn().take(() -> running.again(o), why -> new Making.Again(null, null, why));
                 out.println(Listing.of(again));
                 all &= again.why() == null;
             }
@@ -130,7 +185,7 @@ public final class Main {
     }
 
     /** What the settings file says: where the catalogue, the inventory, the records and the builds are. */
-    private Running running(Map<String, String> options) {
+    private Here here(Map<String, String> options) {
         Path file = Path.of(options.getOrDefault("where", "making.yaml")).toAbsolutePath();
         JsonNode said = yaml(file);
         for (String name : List.of("catalogue", "address", "inventory", "records", "runs")) {
@@ -152,7 +207,7 @@ public final class Main {
             }
         });
         FileCatalogue catalogue = new FileCatalogue(beside.resolve(said.get("catalogue").asText()),
-                Address.parse(said.get("address").asText()), clock, Runnable::run);
+                Address.parse(said.get("address").asText()), clock, Runnable::run).writers(Set.of(Approvals.GOVERNOR));
         Inventory inventory = inventories.apply(said.get("inventory").asText());
         Concierge concierge = new Concierge(() -> catalogue.listing().catalogue(), () -> catalogue.listing().places(),
                 () -> catalogue.listing().recipesOfParts(), inventory, (version, where) -> false, records.resolve("asked.jsonl"), clock);
@@ -164,7 +219,7 @@ public final class Main {
                 () -> new IllegalArgumentException("there is no " + s + " in the catalogue")).text());
         Making making = new Making(concierge, catalogue, tests, new FileDecisions(records.resolve("decisions.jsonl")),
                 records.resolve("wanted.jsonl"), clock);
-        return new Running(making, catalogue, inventory, fronts, files, records, clock);
+        return new Here(making, new Running(making, catalogue, inventory, fronts, files, records, clock), new Turn(records));
     }
 
     /** The module's own files, so that what is tried is the version that would be started. */
