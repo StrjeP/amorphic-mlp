@@ -1,0 +1,16 @@
+entry: pkg:lens/adviser@1.0
+about: { description: What somebody needs to advise on money }
+owner: { name: advice firm }
+for: { relationship: financial-adviser, purpose: advise-on-money }
+reads: [birth, finances]
+shows:
+  client:
+    schema: pkg:schema/client@1.0
+    details:
+      age: { years-since: birth.date }
+      savings: { copy: finances.savings }
+      owes: { copy: finances.owes }
+    needs: [savings, owes]
+leaves-out:
+  birth.date: the age is enough to plan with
+  birth.place: it has nothing to do with money

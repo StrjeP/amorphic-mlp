@@ -1,0 +1,14 @@
+entry: pkg:lens/family@1.0
+about: { description: What the family sees }
+owner: { name: family friend }
+for: { relationship: nephew, purpose: keep-in-touch }
+reads: [name, birth]
+shows:
+  person:
+    schema: pkg:schema/family-member@1.0
+    details:
+      called: { copy: name.known-as }
+      born-in: { copy: birth.place }
+leaves-out:
+  name.family: they know it
+  birth.date: she would rather not say how old she is
