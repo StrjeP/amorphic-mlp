@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-front@1.0",
+  "title": "That a recipe of parts puts one of its parts in front of another, and how the two together are asked",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["part", "for", "asked"],
+  "properties": {
+    "part": { "type": "string", "minLength": 1, "description": "the part that is in front, by its name in the recipe" },
+    "for": { "type": "string", "minLength": 1, "description": "the part that does the work, which is left open" },
+    "asked": { "enum": ["rest", "envelope"], "description": "how somebody across the network asks it" }
+  }
+}

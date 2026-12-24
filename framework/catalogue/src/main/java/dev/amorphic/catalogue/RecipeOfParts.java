@@ -17,9 +17,19 @@ import java.util.stream.Collectors;
  * @param parts    what it brings together, by the name each part has here
  * @param room     what it takes, besides whatever fills the parts left open
  * @param template how long to wait for one to start (spec 07, section 5), or null if it doesn't say
+ * @param front    which part goes in front of another, or null if none does
  */
 public record RecipeOfParts(Address address, String description, String owner, Map<String, Part> parts, Room room,
-        Address template) {
+        Address template, Front front) {
+
+    /**
+     * One part in front of another, so that the work can be asked for in a different way (spec 09, section 5).
+     *
+     * @param part  the one in front, by its name here
+     * @param work  the one that does the work, which is left open
+     * @param asked how the two together are asked across the network: {@code rest} or {@code envelope}
+     */
+    public record Front(String part, String work, String asked) {}
 
     /** One part: {@code is} says exactly which version it is, or else it is left open, and {@code any} says what may fill it. */
     public record Part(Address is, Map<String, String> any) {

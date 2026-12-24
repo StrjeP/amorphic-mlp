@@ -26,7 +26,7 @@ import java.util.concurrent.Executors;
  *
  * <p><b>It opens a door.</b> Anybody who can reach it can ask, and nothing here checks who is calling.
  */
-public final class RestFront implements AutoCloseable {
+public final class RestFront implements Front {
 
     /** The most that may be sent, in bytes. */
     static final int MOST = 1_000_000;
@@ -77,7 +77,7 @@ public final class RestFront implements AutoCloseable {
         return front;
     }
 
-    /** Where it is asked, on this computer. */
+    @Override
     public URI url() {
         return URI.create("http://localhost:" + server.getAddress().getPort() + path);
     }

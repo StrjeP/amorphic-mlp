@@ -34,6 +34,8 @@ questions:
     refused: true
 ```
 
+If the larder needs to be told anything, such as where its stock list is, the owner keeps a sample of that there too.
+
 Each question is asked twice: once of the larder itself, and once through the layer. Here is a good layer, and one that was broken on purpose:
 
 ```text
@@ -52,7 +54,7 @@ It passes only if every answer is the same, and the larder answered and refused 
 - **Only for a module that looks something up, or works something out.** The test asks everything twice, and programs may repeat a web address without being told to. That is no way to order the fish.
 - **The caller gets the answer, and nothing that came with it.** A reply inside our system can also say who gave it, and what was wrong with the data. The test says what is left out.
 
-It doesn't start by itself yet. That is a later step of [the plan](../../docs/parts-plan.md).
+It doesn't start by itself yet. That is a later step of [the plan](../../docs/parts-plan.md). [`making`](../making/README.md) proposes it to the people it concerns.
 
 ## Where to look
 
@@ -60,9 +62,9 @@ It doesn't start by itself yet. That is a later step of [the plan](../../docs/pa
 |---|---|
 | `RestFront` | The REST layer |
 | `RestForm` | How a request is asked, worked out from its schema |
-| `Questions`, `FrontCheck` | The owner's questions, and whether both answers were the same |
+| `Questions`, `FrontCheck` | The owner's questions and samples, and whether both answers were the same |
 | `Starter`, in [`access`](../access/README.md) | What a module written in Java has, so that any program can start it |
 | [`ReadmeTest`](src/test/java/dev/amorphic/front/ReadmeTest.java) | The examples above, checked each time the tests run |
 
 - **The rules in full:** [spec 02, section 7](../../docs/specs/02-envelope-and-uniform-access.md)
-- **Next:** [the catalogue](../catalogue/README.md), which holds the recipe that puts the two together
+- **Next:** [making](../making/README.md), which finds the recipe that puts the two together, and asks the people it concerns

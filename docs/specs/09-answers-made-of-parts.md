@@ -1,6 +1,6 @@
 # Spec 09: Answers made of parts
 
-**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are listed at the end. The user says that the idea will still grow. **Two steps are built** (section 10): the catalogue can record every way that a version can be called, and a request can say how it will be asked as well as what does the work. Nothing is joined yet.
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user, then settled with the user; the decisions are listed at the end. The user says that the idea will still grow. **Much of it is built** (section 10), up to the moment when somebody starts what was approved. A caller who will accept something new gets a proposal that was tested, and two people decide.
 
 **Sources:** the Composer and Uniform Access articles, and the notes on the catalogue. Follows on from [spec 07](07-the-concierge.md) (the Concierge). Builds on [spec 02](02-envelope-and-uniform-access.md) (how things are called), [spec 05](05-catalogue.md) (the catalogue) and [spec 08](08-lenses.md) (lenses). The example is a hotel.
 
@@ -72,6 +72,8 @@ Each step takes longer, and usually costs more, than the one before it:
 
 So nothing is ever started or built by surprise.
 
+*Built, 24 December 2026, in [`making`](../../framework/making/README.md).* Until something made of parts can run, *single* and *running* give the same answers. *known* says which approved recipe would do, and what it takes to start. *new* covers the fourth step. Asking for a part that nobody has built, the fifth, isn't joined to it yet: the caller is told that nobody has written a recipe.
+
 **A no opens a conversation.** When nothing fits as far as the caller will go, the answer doesn't stop at a refusal. It says what could be done by going further: the parts that would fit, or the one that is missing, what it would cost, and how long it may take. The caller can then say yes, change what it asked for, or leave it. Nothing is built until a person has agreed.
 
 **The answer always says when it is made of parts,** what they are, and what the extra parts cost in time and money.
@@ -106,7 +108,14 @@ A new recipe isn't used at once. Two parts that work well may still be wrong tog
 
 **The test is often easy.** A front must give the same answers as the module behind it. So the two are asked the same questions, as a new version is compared with an old one today.
 
-*Built, 24 December 2026, in [`front`](../../framework/front/README.md).* The module's owner keeps the questions beside the module, in its build. At least one has to be a question that it answers, and at least one that it refuses. The front passes if every answer and every reason is the same, and if the module did what its owner said it would. Each question is asked twice, so the module mustn't change anything when it is asked, and its answers mustn't depend on the time.
+*Built, 24 December 2026, in [`front`](../../framework/front/README.md).* The module's owner keeps the questions beside the module, in its build. At least one has to be a question that it answers, and at least one that it refuses. The front passes if every answer and every reason is the same, and if the module did what its owner said it would. Each question is asked twice, so the module mustn't change anything when it is asked, and its answers mustn't depend on the time. If the module has to be given settings, its owner keeps samples of those there too.
+
+**How the approvals work,** built the same day:
+
+- **Only what passed is proposed.** If it didn't, the caller is told what went wrong, and nobody is asked to agree.
+- **The two have to be different people,** and the system can't be either of them. If the module's own team is asking, it has both reasons, and one person answers for it.
+- **An approval is for what was shown:** the owner, the room, and the time to start. If one of those changes, everybody is asked again.
+- **One that is turned down isn't proposed again,** and whoever asks later is told who turned it down, and why. A new version of the module or of the recipe is a new proposal.
 
 Once it is approved, the recipe is in the catalogue, with an address of its own. Nobody has to work it out again, and the next caller may only have to be given directions. Each further instance needs approving only for its cost, and for what it may be sent.
 
@@ -155,21 +164,21 @@ It isn't a **template**. The catalogue has those already, and each says, for one
 | Joining steps to reach a result | Built: the planner. It knows what data each step needs and gives, but **not how a step is asked for** |
 | Every way that a version can be called | Built: the catalogue can list them, and the Concierge gives them all ([spec 05](05-catalogue.md), section 49). **No demo's catalogue does yet.** The Java pricing service answers over REST too, and nothing says so |
 | Saying what each part must be | Built, for two parts: the address says what does the work, and the request says how it will be asked ([spec 07](07-the-concierge.md), section 3) |
-| Saying what could be put together | Built, for one part in front of a version that is running. It is said, and not yet proposed |
-| How far the caller will go (**accept**) | **Missing.** Until something can be joined, every word would get the same answer |
+| Saying what could be put together | Built, for one part in front of a version that is running. If there is a recipe for it, it is tested and proposed |
+| How far the caller will go (**accept**) | Built: the four words of section 4 |
 | Limits | **Missing.** The planner can put the cheapest first, but can't be told a most |
 | Something in front | Built, for REST: one front works for any module ([spec 02](02-envelope-and-uniform-access.md), section 7), and its answers can be compared with the module's own. **Nothing starts one yet** |
 | Asking for a part nobody has built | Built, in the agent demo: a **demand** |
 | Comparing two answers to the same question | Built |
 | Proposing, and approving by name | Built |
-| A recipe for the front, with an ingredient left open | **Partly.** The catalogue can hold one, and check what fills it ([spec 05](05-catalogue.md), section 51). Nothing is made from one yet |
+| A recipe for the front, with an ingredient left open | **Partly.** The catalogue can hold one, and check what fills it ([spec 05](05-catalogue.md), section 51). It can be approved, and **nothing starts it yet** |
 | Knowing who uses an instance | **Partly.** The Concierge records who it sent where |
 
 **The ways a version can be called came first.** Without them, the system could build something that it doesn't need. A request that says what each part must be came second.
 
-**What is said today is small on purpose.** When a version could do the work but can't be asked in the caller's way, the no names it, where it runs, and what a front would have to do. The version has to be running, the caller has to be allowed to have it, and it can't be withdrawn or on trial. No cost is given, and nothing is looked for in the catalogue that isn't running.
+**What can be proposed is small on purpose.** When a version could do the work but can't be asked in the caller's way, the no names it, and the recipe that would put a front before it. The version has to be running, the caller has to be allowed to have both it and the recipe, and it can't be withdrawn or on trial. No price is given, only how much room it takes and how long it may take to start.
 
-The next step is one real recipe of parts: `positions`, with a REST layer in front. [The plan](../parts-plan.md) has four steps, and the first two are built. It starts with a kitchen: `positions` waits until a newcomer has finished with the first demo.
+The next step is one real recipe of parts: `positions`, with a REST layer in front. [The plan](../parts-plan.md) has four steps, and the first three are built. It starts with a kitchen: `positions` waits until a newcomer has finished with the first demo.
 
 ## 11. Decided
 

@@ -208,6 +208,33 @@ class FrontCheckTest {
                 + " questions.yaml beside it, so nothing can be tested in front of it");
     }
 
+    static final String ASKS = "questions: [{ ask: { shelf: top } }, { ask: {}, refused: true }]\n";
+
+    @Test
+    void theOwnerKeepsSamplesOfWhatTheModuleHasToBeGiven() throws IOException {
+        Questions with = Questions.beside(dev.amorphic.front.samples.Jars.class);
+
+        java.util.Map<String, String> given = with.settings(dir);
+        assertThat(given).containsOnlyKeys("shelves", "stock").containsEntry("shelves", "3");
+        assertThat(Path.of(given.get("stock"))).isEqualTo(dir.resolve("stock.json")).content().isEqualTo("{ \"top\": [\"jam\"] }\n");
+        assertThat(LARDER.settings(dir)).isEmpty();
+    }
+
+    @Test
+    void aSampleIsSomeTextOrAFileBesideTheQuestions() {
+        assertThat(Questions.read(ASKS + "settings: { shelves: \"3\" }").settings().get("shelves").value()).isEqualTo("3");
+        for (String odd : new String[] {"3", "[top]", "{}", "{ file: 3 }", "{ file: a.json, or: b.json }", "{ path: a.json }"}) {
+            assertThatThrownBy(() -> Questions.read(ASKS + "settings: { stock: " + odd + " }"))
+                    .hasMessageStartingWith("the sample stock is ").hasMessageEndingWith("or { file: its name }");
+        }
+        for (String away : new String[] {"../stock.json", "/etc/passwd", "a/b.json", "..", ".hidden"}) {
+            assertThatThrownBy(() -> Questions.read(ASKS + "settings: { stock: { file: " + away + " } }"))
+                    .hasMessage("the sample stock is in '" + away + "', which isn't the name of a file beside the questions");
+        }
+        assertThatThrownBy(() -> Questions.read(ASKS + "settings: { stock: { file: gone.json } }"))
+                .hasMessage("the sample stock is in gone.json, and there is no such file beside the questions");
+    }
+
     /** YAML reads 3 as a number, and in a web address it would become text, so the two wouldn't be asked the same. */
     @Test
     void aQuestionThatCantBeAskedBothWaysIsRefused() throws IOException {

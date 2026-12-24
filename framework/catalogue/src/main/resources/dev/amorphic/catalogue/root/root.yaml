@@ -304,6 +304,19 @@ changes:
       template: { schema: pkg:schema/catalogue-template@1.0 }
       visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
       lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
+  # A recipe may say that one of its parts goes in front of another, and how the two together are asked, so that it can be
+  # found by somebody who asks in that way.
+  - entry: pkg:schema/catalogue-front@1.0
+    content: { file: schemas/catalogue-front-1.0.json }
+  - entry: pkg:definition/recipe@1.1
+    aspects:
+      about: { schema: pkg:schema/catalogue-recipe-about@1.0 }
+      needs: { schema: pkg:schema/catalogue-needs@1.0, fixed: true }
+      fills: { schema: pkg:schema/catalogue-fills@1.0, fixed: true }
+      front: { schema: pkg:schema/catalogue-front@1.0, fixed: true }
+      template: { schema: pkg:schema/catalogue-template@1.0 }
+      visibility: { schema: pkg:schema/catalogue-visibility@1.0 }
+      lifecycle: { schema: pkg:schema/catalogue-lifecycle@1.0 }
   # What a version says so that it can fill a part left open. Only the schema is here, as for a template: a catalogue that
   # needs it names it in a version definition of its own. The version needs an owner too, in the form { name: ... }, which
   # catalogues have schemas of their own for already.

@@ -252,6 +252,69 @@ class CatalogueRecipeOfPartsTest {
         assertThatThrownBy(() -> recipes.filled(LARDER)).hasMessage(LARDER + " isn't a recipe of parts");
     }
 
+    static final String IN_FRONT = "    front: { part: rest-layer, for: module, asked: rest }\n";
+    static final String FRONT = RECIPE + IN_FRONT;
+
+    private static List<RecipesOfParts.InFront> inFront(String log, String asked, String caller) {
+        return recipes(log).inFrontOf(LARDER, asked, caller);
+    }
+
+    @Test
+    void aRecipeForAFrontIsFoundByHowItWouldBeAsked() {
+        assertThat(recipes(KITCHEN + FRONT).recipe(OVER_REST).front())
+                .isEqualTo(new RecipeOfParts.Front("rest-layer", "module", "rest"));
+        assertThat(inFront(KITCHEN + FRONT, "rest", null)).containsExactly(new RecipesOfParts.InFront(OVER_REST, null));
+        assertThat(inFront(KITCHEN + FRONT + FILLED, "rest", null))
+                .containsExactly(new RecipesOfParts.InFront(OVER_REST, LARDER_OVER_REST));
+
+        assertThat(inFront(KITCHEN + FRONT, "envelope", null)).isEmpty();
+        assertThat(inFront(KITCHEN + RECIPE, "rest", null)).isEmpty();
+        assertThat(recipes(KITCHEN + FRONT).inFrontOf(REST_LAYER, "rest", null)).isEmpty();
+        assertThat(inFront(KITCHEN + FRONT + withdrawn(OVER_REST.toString()), "rest", null)).isEmpty();
+        assertThat(inFront(KITCHEN + FRONT + FILLED + withdrawn(LARDER_OVER_REST.toString()), "rest", null))
+                .containsExactly(new RecipesOfParts.InFront(OVER_REST, null));
+        assertThat(RecipesOfParts.none().inFrontOf(LARDER, "rest", null)).isEmpty();
+    }
+
+    @Test
+    void aFilledRecipeOnlyCountsForTheVersionThatFillsIt() {
+        String second = another("pkg:kitchen/larder@1.1?lang=java", IS_A_MODULE + OWNED + ANSWERS);
+
+        assertThat(recipes(KITCHEN + second + FRONT + FILLED).inFrontOf(Address.parse("pkg:kitchen/larder@1.1?lang=java"), "rest",
+                null)).containsExactly(new RecipesOfParts.InFront(OVER_REST, null));
+    }
+
+    @Test
+    void aRecipeIsOnlyOfferedToThoseWhoMayHaveIt() {
+        String only = "    visibility: { stage: private, callers: [waiter] }\n";
+
+        assertThat(inFront(KITCHEN + FRONT + only, "rest", "waiter")).hasSize(1);
+        assertThat(inFront(KITCHEN + FRONT + only, "rest", "guest")).isEmpty();
+        assertThat(inFront(KITCHEN + FRONT + FILLED + only, "rest", "waiter").getFirst().ready()).isEqualTo(LARDER_OVER_REST);
+        assertThat(inFront(KITCHEN + FRONT + FILLED + only, "rest", null).getFirst().ready()).isNull();
+    }
+
+    @Test
+    void whatGoesInFrontIsNamedAndWhatIsBehindIsLeftOpen() {
+        refused(KITCHEN + FRONT.replace("part: rest-layer", "part: door"), "has to say exactly which version its door is");
+        refused(KITCHEN + FRONT.replace("part: rest-layer", "part: module"), "has to say exactly which version its module is");
+        refused(KITCHEN + FRONT.replace("for: module", "for: rest-layer"), "has a front for its rest-layer, so it has to leave");
+        refused(KITCHEN + FRONT.replace("for: module", "for: cook"), "has a front for its cook, so it has to leave");
+        refused(KITCHEN + FRONT.replace("asked: rest", "asked: loudly"), "its front doesn't follow");
+        refused(KITCHEN + FRONT + FILLED + IN_FRONT, "puts in front what pkg:recipe/over-rest@1.0 says");
+        refused(KITCHEN + FRONT + "  - entry: pkg:recipe/over-rest@1.0\n" + IN_FRONT.replace("rest }", "envelope }"),
+                "changes the front of pkg:recipe/over-rest@1.0");
+    }
+
+    @Test
+    void whatFillsWhatCanBeLookedUp() {
+        RecipesOfParts recipes = recipes(KITCHEN + RECIPE + FILLED);
+
+        assertThat(recipes.addresses()).containsExactly(OVER_REST, LARDER_OVER_REST);
+        assertThat(recipes.filling(LARDER_OVER_REST)).contains(new RecipesOfParts.Filling(OVER_REST, Map.of("module", LARDER)));
+        assertThat(recipes.filling(OVER_REST)).isEmpty();
+    }
+
     private static long memory(String written) {
         return recipes(KITCHEN + RECIPE.replace("64 MB", written)).recipe(OVER_REST).room().memory();
     }

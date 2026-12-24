@@ -54,6 +54,8 @@ These are kept out of the address for the same reason: where something runs is n
 
 **There is no word for "legacy".** Which version is the old one changes with every release, so a caller that depends on an old version names it, or a range that contains it.
 
+**How far the system may go** is part of the request too, in one of four words: *single*, *running*, *known* or *new* ([spec 09](09-answers-made-of-parts.md), section 4). The Concierge keeps it with its answer, and says in a no which word would lead to something. It never goes any further itself.
+
 ## 4. Choosing
 
 The Concierge leaves out every version that:
