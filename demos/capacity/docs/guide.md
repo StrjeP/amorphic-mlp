@@ -15,7 +15,7 @@ This guide takes you through a simulated year, one command at a time. You will s
 
 A [second story](#a-second-story-running-short-of-memory) then does the same for memory.
 
-Allow about 20 minutes for the first story, or five for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real,
+Allow about 20 minutes for the first story, or four for the [narrated tours](#the-short-version-two-narrated-tours). Every output below is real,
 captured on 13 December 2026. The orders are made up the same way every time, so your figures will match. For the why
 behind it, read [the deep dive](deep-dive.md) or [the article](article.md).
 
@@ -41,24 +41,22 @@ and no cloud account. Run every command from the top of the repository.
 
 The first command builds the app and starts it, which takes a minute or two the first time.
 
-## The short version: a narrated tour
+## The short version: two narrated tours
 
-Parts 1 to 4 have a short tour of their own, which takes about two minutes:
+Two short tours tell this first story, in about two minutes each. The first covers parts 1 to 4, and the second parts 5 to 7:
 
 ```bash
 ./capacity-demo tour
 ```
 
-This one tells the whole of the first story, in about five:
-
 ```bash
-./capacity-demo tour storage
+./capacity-demo tour ask
 ```
 
-It tells the same story with less to read. You approve each proposal by pressing Enter, and answer one question
+There is less to read in them. You approve each proposal by pressing Enter, and answer one question
 yourself. Every tour starts afresh, and the detail goes to `demos/capacity/run/.run/tour.log`.
 
-Before following the rest of this guide, stop it and clear what it recorded. The next command starts afresh:
+Before following the rest of this guide, stop the last one and clear what it recorded. The next command starts afresh:
 
 ```bash
 ./capacity-demo down
@@ -476,7 +474,7 @@ Done without asking, as approved in advance:
 ## Try it differently
 
 **Answer the question the other way.** In step 6, say `--quick no`. The old exports then move to slower storage, and
-there is nothing to buy. `./capacity-demo tour storage --quick no` shows it too.
+there is nothing to buy. `./capacity-demo tour ask --quick no` shows it too.
 
 **Be asked every time.** Leave out `--always`, and the governor asks for each change. Once the shops open, that is nearly
 every night. You can also take back what you approved:

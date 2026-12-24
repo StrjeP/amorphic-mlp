@@ -99,4 +99,4 @@ echo
 echo "  $DEMO_NAME read working-copies 2026-10-01    ask for a night that was deleted"
 echo "  $DEMO_NAME down                              stop, and clear up"
 echo
-para "To see why each step works, read the deep dive: demos/capacity/docs/deep-dive.md. The disk will fill again. For that, and the rest of the year: $DEMO_NAME tour storage"
+para "To see why each step works, read the deep dive: demos/capacity/docs/deep-dive.md. Next, the shops do well, and the disk fills three times as fast: $DEMO_NAME tour ask"
