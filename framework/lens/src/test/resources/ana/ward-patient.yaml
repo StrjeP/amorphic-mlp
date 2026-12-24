@@ -1,0 +1,21 @@
+entry: pkg:lens/ward-patient@1.0
+about: { description: What a doctor needs to treat somebody on a ward }
+owner: { name: ward records }
+for: { relationship: treating-doctor, purpose: treat }
+reads: [birth, blood, allergies]
+shows:
+  patient:
+    schema: pkg:schema/ward-patient@1.0
+    details:
+      age: { years-since: birth.date }
+      blood-group: { copy: blood.group }
+      rhesus-factor: { copy: blood.rhesus }
+    needs: [age, blood-group, rhesus-factor]
+  allergies:
+    schema: pkg:schema/allergies@1.0
+    details:
+      allergic-to: { copy: allergies.list }
+    needs: [allergic-to]
+leaves-out:
+  birth.date: only the age matters here
+  birth.place: it makes no difference to treating her

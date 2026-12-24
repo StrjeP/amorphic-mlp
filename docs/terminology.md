@@ -186,7 +186,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 
 ## 13. Seeing a thing for a purpose
 
-**Decided, 24 December 2026,** with [spec 08](specs/08-lenses.md). None of it is built.
+**Decided, 24 December 2026,** with [spec 08](specs/08-lenses.md). The first step is built, and nothing uses it yet.
 
 | Word | Meaning |
 |---|---|

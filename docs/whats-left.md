@@ -14,7 +14,7 @@ A review on 22 December 2026. This is the one list of what is left. When a plan 
 | [Making room](../demos/capacity/docs/article.md) | A shortage of disk, then of memory, is seen coming and dealt with in time |
 | [Patched by Friday](../demos/forced-change/docs/article.md) | One change, written once by an AI, is applied to six services and can be audited afterwards |
 
-The framework beneath them (`framework/`) is finished as far as the demos need it. So is the [walking skeleton](history/walking-skeleton-plan.md), the plan it grew from: its status had not been brought up to date.
+The framework beneath them (`framework/`) is finished as far as the demos need it. One part, `lens`, goes further, and no demo uses it yet. So is the [walking skeleton](history/walking-skeleton-plan.md), the plan it grew from: its status had not been brought up to date.
 
 ## Now: make it easy to read
 
@@ -32,6 +32,11 @@ There are about 196,000 words of documents here, and about 80,000 of them are pl
 | 8 | **Short stories.** The tours were still long. Four of the demos are now told in short stories of one or two ideas each, and the first in one short tour. The reasons are in a deep dive beside each page | Done, 24 December 2026 |
 
 The best test of step 4 is a real person: somebody new follows the first demo while you watch where they stop. [One page](newcomer-test.md) says how to do it.
+
+**What the first newcomer said,** 24 December 2026: it is interesting and feels clean, but it is still quite long. Our guess is that they are too busy for its length. The demos are still a useful way to show things, so this is what to do next, after lenses:
+
+- **Say what each demo is about, in its subject and not only its idea,** such as pricing, a nightly report or customer messages. Somebody can then start with the one that interests them.
+- **Link back from the later demos.** Somebody who jumps ahead will meet ideas from the demos before. Each should lead back to a simple explanation of it.
 
 ## Waiting
 
@@ -51,7 +56,7 @@ These are ideas, not promises. Nothing depends on them.
 **The framework**
 
 - **An inventory that remembers.** The rule is that [the inventory never forgets](terminology.md): what was available stays on record, marked as not to be used. The catalogue does this today. In the first demo, so does the inventory, for each version that runs as a service. For the rest, the past has to be read from other records: what answered each request, what was decided and what was delivered.
-- **Lenses:** seeing one thing with only the details that a task needs, as a doctor and a garage see the same person differently. Reading an old format as a new one is one use, and the app's own entry in the catalogue waits for it. [The spec](specs/08-lenses.md) is agreed, and nothing is built.
+- **Lenses:** seeing one thing with only the details that a task needs, as a doctor and a garage see the same person differently. Reading an old format as a new one is one use, and the app's own entry in the catalogue waits for it. [The spec](specs/08-lenses.md) is agreed, and [the first step](../framework/lens/README.md) is built: one invented person, seen by different people for different purposes. The next would be that entry.
 - **Routing by stage:** a version on trial is sent only the traffic its stage allows.
 - **The planner:** choosing between plans by how well their steps share one pass over the data, and reusing groups of steps.
 - **From the early plan:** how addresses are written, a gate that checks which cases were seen as well as how many, and decisions that would stand up to an audit. [The list](history/walking-skeleton-plan.md#what-became-of-the-open-items) says where each stands.

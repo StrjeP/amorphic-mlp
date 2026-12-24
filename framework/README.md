@@ -32,6 +32,7 @@ Start with `addressing`, `catalogue` and `planner`: the others rest on them.
 | [`catalogue`](catalogue/README.md) | Remembers every step, version and recipe, including those that may no longer be used | All but Patched by Friday |
 | [`inventory-core`](inventory-core/README.md) | Finds out what is running now, and what it says it is | Moving the work |
 | [`concierge`](concierge/README.md) | Tells a caller which running version meets its needs, and where it is | Moving the work |
+| [`lens`](lens/README.md) | Shows somebody one thing, for one purpose, with only what that purpose needs | No demo yet |
 
 **Working out what to do, and doing it**
 

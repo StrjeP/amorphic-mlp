@@ -2,7 +2,7 @@
 
 It **never depends on demo code**, and its tests use neutral examples (a greeter, a kitchen, a bakery), never a demo's. It grew from the walking skeleton (`docs/history/walking-skeleton-plan.md`), whose "Decided" section still says why it is as it is.
 
-`README.md` here is the newcomer's page: how the parts fit together. A part's own `README.md` is a short page (about two minutes to read) with one small example from a kitchen, which its `ReadmeTest` checks against the code: `envelope` shares `access`'s page, `records` shares `approval`'s, and `present`'s is checked by `tests/test_readme.py`. The example's output is captured from the code: change the page when the test says so, never the other way round.
+`README.md` here is the newcomer's page: how the parts fit together. A part's own `README.md` is a short page (about two minutes to read) with one small example from a kitchen, which its `ReadmeTest` checks against the code: `envelope` shares `access`'s page, `records` shares `approval`'s, and `present`'s is checked by `tests/test_readme.py`. `lens` uses a person, Ana, because its spec does. The example's output is captured from the code: change the page when the test says so, never the other way round.
 
 Each part has its own `CLAUDE.md`, except the small ones described here.
 
@@ -15,6 +15,7 @@ Each part has its own `CLAUDE.md`, except the small ones described here.
 | `catalogue`, `catalogue-service` | What is known about: versions, recipes, schemas, locations, datasets |
 | `inventory-core`, `inventory-service` | What is actually available |
 | `concierge` | Which running version a caller should use |
+| `lens` | One item seen for one purpose, with only what it needs. No demo uses it yet |
 | `planner` | Works out a recipe from what each step needs and gives back |
 | `governor-core`, `governor-service` | The pricing demo's governor |
 | `approval`, `records` | The shared governor: who approved what, kept as JSON lines |

@@ -1,0 +1,13 @@
+entry: pkg:lens/wake-check@1.0
+about: { description: What a nurse needs to check that somebody is awake }
+owner: { name: ward records }
+for: { relationship: ward-nurse, purpose: check-awake }
+reads: [name]
+shows:
+  patient:
+    schema: pkg:schema/greeting@1.0
+    details:
+      call-them: { copy: name.known-as }
+    needs: [call-them]
+leaves-out:
+  name.family: the first name is enough to wake somebody

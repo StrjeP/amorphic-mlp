@@ -1,0 +1,12 @@
+entry: pkg:lens/repair@1.0
+about: { description: What a garage needs to mend a car }
+owner: { name: Bridge Garage }
+for: { relationship: garage, purpose: mend-car }
+reads: [vehicles]
+shows:
+  car:
+    schema: pkg:schema/car@1.0
+    details:
+      registration: { copy: vehicles.registration }
+      colour: { copy: vehicles.colour }
+    needs: [registration]

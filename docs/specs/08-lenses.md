@@ -1,6 +1,6 @@
 # Spec 08: Lenses
 
-**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user and the notes below, then settled with the user; the decisions are listed at the end. **Nothing is built,** and this doesn't decide whether to build it.
+**Status:** settled, 24 December 2026. Drafted by Claude from a discussion with the user and the notes below, then settled with the user; the decisions are listed at the end. **The first step is built,** the same day: one item with several aspects ([the `lens` part](../../framework/lens/README.md)). Nothing uses it yet, and section 10 says what is missing.
 
 **Sources:** the Metadata, Envelope, Consistent Addressing and Governance articles, and the catalogue notes. Builds on [spec 01](01-consistent-addressing.md) (addresses, and who may have a version), [spec 02](02-envelope-and-uniform-access.md) (aspects) and [spec 05](05-catalogue.md) (the catalogue). The example is a person called Ana, who is invented.
 
@@ -47,26 +47,38 @@ This is a lens for a doctor who is treating Ana on a ward:
 
 ## 4. What a lens states
 
-A lens is an entry in the catalogue, with an address and a version. This is a sketch, not a settled form:
+A lens has an address and a version, and will be an entry in the catalogue. For now it is a file of its own, in this form:
 
 ```yaml
 - entry: pkg:lens/ward-patient@1.0
   about: { description: What a doctor needs to treat somebody on a ward }
-  owner: { name: the ward's records team }
+  owner: { name: ward records }
   for: { relationship: treating-doctor, purpose: treat }
   reads: [birth, blood, allergies]
   shows:
-    patient:   { needs: [age, blood-group, rhesus-factor] }
-    allergies: { needs: [list] }
-  leaves-out: [the date and place of birth]
+    patient:
+      schema: pkg:schema/ward-patient@1.0
+      details:
+        age: { years-since: birth.date }
+        blood-group: { copy: blood.group }
+        rhesus-factor: { copy: blood.rhesus }
+      needs: [age, blood-group, rhesus-factor]
+    allergies:
+      schema: pkg:schema/allergies@1.0
+      details:
+        allergic-to: { copy: allergies.list }
+      needs: [allergic-to]
+  leaves-out:
+    birth.date: only the age matters here
+    birth.place: it makes no difference to treating her
 ```
 
 - **`for`** says who may look through it, and why (section 6).
 - **`reads`** is the most it may touch. It can't read an aspect that it doesn't name.
 - **`shows`** is what it produces. Each aspect has a form of its own, so whatever reads aspects today can read these.
-- **`leaves-out`** says what is lost from the aspects that it does read.
+- **`leaves-out`** says what is lost from the aspects that it does read, and why. A lens is refused if this doesn't agree with what it shows.
 
-**A lens is rules that a person can read,** and holds no program. Working out an age is a rule from a short, fixed list. Anything more waits until something needs it.
+**A lens is rules that a person can read,** and holds no program. Working out an age is a rule from a short, fixed list. There are two so far: `copy` and `years-since`. Anything more waits until something needs it.
 
 **It isn't part of an address.** The address says what the item is, and stays the same through every lens. A request names the item, and the purpose beside it.
 
@@ -103,6 +115,8 @@ The same nurse uses one lens to check that Ana is awake, and another to give her
 
 **Each look is recorded:** who looked, at what, through which lens and for what purpose.
 
+If a look can't be recorded, nothing is shown. A refusal says only that there is no lens, whether or not the item exists, because the difference would tell somebody something. The record has the real reason.
+
 This has a limit. A purpose is what the viewer says it is, and it may not be true. A lens can't prove it, but the record means that it can be questioned later.
 
 ## 7. A combined view is a lens of its own
@@ -128,6 +142,8 @@ The second is the one that is easily forgotten. If changing where Ana was born c
 
 **Whoever gains can't be the only one who approves.** Somebody who speaks for the item has to agree as well: for a person, themselves or somebody trusted to act for them; for an entry in the catalogue, such as a dataset, its owner.
 
+So an agreement is for one lens over one item, and two different people give it. Either can take it back. If the lens is edited, both are asked again.
+
 ## 9. Two kinds that come up often
 
 **Between versions.** An entry written under one version of a definition is read under another. The purpose is to read it in the newer form. It may have to leave something out, and it may need something that was never recorded, so section 5 applies. This is what the catalogue has been waiting for ([spec 05](05-catalogue.md), section 23).
@@ -141,6 +157,8 @@ The second is the one that is easily forgotten. If changing where Ana was born c
 Joining is for later. The form in section 4 should leave room for it.
 
 ## 10. What exists, and what is missing
+
+The `lens` part does what sections 3 to 8 describe, for one item held by the program that uses it. The table is about the rest of the system, which doesn't use it yet. Also missing: lenses kept in the catalogue, a trial beside what is used now, a way to agree to one lens for many items at once, and anything across items.
 
 | Needed | Today |
 |---|---|

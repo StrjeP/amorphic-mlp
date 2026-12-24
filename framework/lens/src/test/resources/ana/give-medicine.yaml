@@ -1,0 +1,14 @@
+entry: pkg:lens/give-medicine@1.0
+about: { description: What a nurse needs to give somebody their medicine }
+owner: { name: ward records }
+for: { relationship: ward-nurse, purpose: give-medicine }
+reads: [name, allergies]
+shows:
+  patient:
+    schema: pkg:schema/medicine-check@1.0
+    details:
+      call-them: { copy: name.known-as }
+      allergic-to: { copy: allergies.list }
+    needs: [call-them, allergic-to]
+leaves-out:
+  name.family: the first name is enough here
