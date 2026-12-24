@@ -8,7 +8,7 @@ import java.util.Map;
 /**
  * The catalogue, or a part of it, as of one change (spec 05): its entries, its policy, and the same read as a typed
  * {@link Catalogue}. The change number is that of the log's last change (section 17). The catalogue holds its whole
- * content as a copy and answers lookups from it; the listing (section 11) is the capability, version, outcome and template entries, at
+ * content as a copy and answers lookups from it; the listing (section 11) is the capability, version, outcome, template and place entries, at
  * the whole catalogue's change number.
  *
  * @param entries          the entries, or null for a copy made in memory from a typed catalogue alone
@@ -42,12 +42,17 @@ public record CatalogueCopy(Address address, String changeNumber, List<Entry> en
         return Answer.of(address, changeNumber, catalogue, byAddress(), lookup);
     }
 
-    /** The capability, version, outcome and template entries, at this copy's change number. */
+    /**
+     * The capability, version, outcome, template and place entries, at this copy's change number, with the kinds of place
+     * that this catalogue adds. The root's kinds are left out: whoever reads this has them already.
+     */
     @Override
     public CatalogueCopy listing() {
         List<Entry> kept = entries == null ? null : entries.stream()
                 .filter(e -> e.kind() == Aspects.Kind.CAPABILITY || e.kind() == Aspects.Kind.VERSION
-                        || e.kind() == Aspects.Kind.OUTCOME || e.kind() == Aspects.Kind.TEMPLATE).toList();
+                        || e.kind() == Aspects.Kind.OUTCOME || e.kind() == Aspects.Kind.TEMPLATE
+                        || e.kind() == Aspects.Kind.PLACE || e.kind() == Aspects.Kind.DEFINITION
+                                && PlaceKind.isFor(e.address()) && !CatalogueLog.ROOT.containsKey(e.address())).toList();
         return new CatalogueCopy(address, changeNumber, kept, acceptUndeclared, Catalogue.listingOf(catalogue), referrals,
                 referred);
     }
@@ -61,6 +66,21 @@ public record CatalogueCopy(Address address, String changeNumber, List<Entry> en
         List<CatalogueCopy> r = new java.util.ArrayList<>(referred);
         r.addAll(others);
         return new CatalogueCopy(address, changeNumber, entries, acceptUndeclared, all, referrals, r);
+    }
+
+    /** The places this copy specifies, and those of the catalogues joined into it, with the root's kinds of place. */
+    public Places places() {
+        List<Entry> all = new java.util.ArrayList<>(CatalogueLog.ROOT.values());
+        gather(all);
+        return Places.of(all);
+    }
+
+    private void gather(List<Entry> into) {
+        // Those read first count, so that another catalogue can't change what this one says of a place.
+        referred.reversed().forEach(r -> r.gather(into));
+        if (entries != null) {
+            into.addAll(entries);
+        }
     }
 
     /** Each catalogue this copy came from, with its change number: this one, then those joined in. */

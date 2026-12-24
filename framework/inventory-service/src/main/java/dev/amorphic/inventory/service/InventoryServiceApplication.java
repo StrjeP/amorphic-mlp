@@ -6,11 +6,13 @@ import dev.amorphic.inventory.HttpSources;
 import dev.amorphic.inventory.Instances;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.ObservedInventory;
+import dev.amorphic.inventory.Platforms;
 import dev.amorphic.inventory.Sources;
 import dev.amorphic.inventory.Tooling;
 import java.nio.file.Path;
 import java.security.Security;
 import java.time.Clock;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -37,14 +39,23 @@ public class InventoryServiceApplication {
     Inventory inventory(@Value("${amorphic.app.url}") String appUrl,
             @Value("${amorphic.inventory.min-evidence}") int minEvidence,
             @Value("${amorphic.inventory.instances}") String instances,
-            @Value("${amorphic.inventory.record}") String record) {
+            @Value("${amorphic.inventory.record}") String record,
+            @Value("${amorphic.inventory.platforms}") String platforms,
+            @Value("${amorphic.inventory.platforms-record}") String platformsRecord,
+            @Value("${amorphic.inventory.platforms-fresh}") Duration fresh) {
         Sources.Routing routing = HttpSources.routing(appUrl);
         ObservedInventory inventory = new ObservedInventory(routing, HttpSources.evidence(appUrl), new HttpHealthProbe(),
                 new HttpMetaProbe(), HttpSources.catalogue(appUrl),
                 () -> declared(instances), minEvidence, Clock.systemUTC(),
-                Tooling.defaultPlacements(), Path.of(record));
+                Tooling.defaultPlacements(), Path.of(record), platforms(platforms, platformsRecord, fresh));
         inventory.watch(ObservedInventory.EVERY, () -> inUse(routing));
         return inventory;
+    }
+
+    /** What the platforms say, from the reports in the folder {@code reports}; null if there is no folder to read. */
+    static Platforms platforms(String reports, String record, Duration fresh) {
+        return reports.isBlank() ? null
+                : new Platforms(() -> Sources.reportsIn(Path.of(reports)), Path.of(record), fresh);
     }
 
     /** The instances declared in the file {@code path}, read afresh each time; none if there is no file to read. */

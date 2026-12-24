@@ -56,6 +56,8 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     private final Clock clock;
     private final Map<Address, String> knownPlacements;
     private final Bindings bindings;
+    /** What the platforms say, or null if this inventory wasn't told of any. */
+    private final Platforms platforms;
     private final ExecutorService probes = Executors.newVirtualThreadPerTaskExecutor();
     /** The catalogue as last read, for the terms of a version that is lost. */
     private volatile Catalogue known;
@@ -82,6 +84,14 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
             Sources.Meta meta, Sources.Catalogues catalogue, Supplier<Instances> declared, int minEvidence, Clock clock,
             Map<Address, String> knownPlacements, Path record) {
+        this(routing, evidence, health, meta, catalogue, declared, minEvidence, clock, knownPlacements, record, null);
+    }
+
+    /** @param platforms what the platforms say is running, and where ({@link Whereabouts}); null if nobody asks them */
+    public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
+            Sources.Meta meta, Sources.Catalogues catalogue, Supplier<Instances> declared, int minEvidence, Clock clock,
+            Map<Address, String> knownPlacements, Path record, Platforms platforms) {
+        this.platforms = platforms;
         this.declared = declared;
         this.meta = meta;
         this.knownPlacements = Map.copyOf(knownPlacements);
@@ -238,7 +248,12 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
         return new Observed(new InventorySnapshot(clock.instant(), table.generation(), table.source(),
                 notReady.isEmpty(), notReady, minEvidence, placements, ev, catalogueEntries(cat, table, knownPlacements, view.from()),
                 problems, copy, seen.standings(),
-                instances.declared().stream().map(InventorySnapshot.Declared::of).toList()));
+                instances.declared().stream().map(InventorySnapshot.Declared::of).toList(), whereabouts(seen, view, instances)));
+    }
+
+    private Whereabouts whereabouts(Seen seen, CatalogueView view, Instances instances) {
+        return platforms == null ? null : platforms.join(seen.said(), new Whereabouts.Known(view.places(), instances,
+                view.catalogue().acceptsUndeclared(), seen.standings()), clock.instant());
     }
 
     /**
@@ -248,8 +263,12 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
      */
     private record Answer(HealthCheck health, MetaCheck who, Address version) {}
 
-    /** One look: what answered at each web address, where every version stands after it, and what couldn't be recorded. */
-    private record Seen(Map<String, Answer> webAddresses, List<InventorySnapshot.Standing> standings, List<String> problems) {
+    /**
+     * One look: what answered at each web address, where every version stands after it, what couldn't be recorded, and what
+     * the platforms say (null if nobody asks them).
+     */
+    private record Seen(Map<String, Answer> webAddresses, List<InventorySnapshot.Standing> standings, List<String> problems,
+            Platforms.Read said) {
 
         Answer at(String url) {
             return webAddresses.get(webAddress(url));
@@ -295,7 +314,7 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
             Answer a = found.get(b.where());
             return InventorySnapshot.Standing.of(b, a != null && b.version().equals(a.version()));
         }).toList();
-        return new Seen(found, standings, problems);
+        return new Seen(found, standings, problems, platforms == null ? null : platforms.read(view.places(), asked));
     }
 
     /**

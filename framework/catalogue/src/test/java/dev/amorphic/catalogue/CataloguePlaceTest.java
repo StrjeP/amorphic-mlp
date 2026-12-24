@@ -273,7 +273,33 @@ class CataloguePlaceTest {
         CatalogueCopy with = read(RESTAURANT);
 
         assertThat(with.catalogue()).isEqualTo(read(KINDS).catalogue());
-        assertThat(with.listing().entries()).noneMatch(e -> e.address().toString().contains("place"));
+        assertThat(with.listing().catalogue()).isEqualTo(read(KINDS).listing().catalogue());
+    }
+
+    @Test
+    void theListingCarriesThePlacesAndTheKindsThisCatalogueAdds() throws IOException {
+        CatalogueCopy whole = read(RESTAURANT);
+        CatalogueCopy listing = CatalogueJson.readListing(CatalogueJson.listing(whole.listing()).toString());
+
+        // Not the root's kinds, such as a region: whoever reads this has them.
+        assertThat(names(listing.entries())).filteredOn(a -> !a.startsWith("pkg:template/")).hasSize(11)
+                .noneMatch(a -> a.contains("definition/place.region"));
+        assertThat(names(listing.places().specified())).containsExactlyInAnyOrderElementsOf(
+                names(whole.places().specified())).hasSize(8);
+        assertThat(listing.places().around(PASTRY_PARIS)).isEqualTo(restaurant().around(PASTRY_PARIS));
+        assertThat(Places.none().specified()).isEmpty();
+        assertThat(Places.none().kind("place.region")).isPresent();
+    }
+
+    @Test
+    void ofTwoCataloguesTheOneReadFirstSaysWhatAPlaceIs() throws IOException {
+        CatalogueCopy own = read(place("pkg:place.region/paris").replace("Somewhere.", "Ours."));
+        CatalogueCopy second = read(place("pkg:place.region/paris") + place("pkg:place.region/rome").replace("Somewhere.", "Second."));
+        CatalogueCopy third = read(place("pkg:place.region/rome").replace("Somewhere.", "Third."));
+        Places places = own.joined(List.of(second, third)).places();
+
+        assertThat(places.specified()).extracting(e -> e.aspects().get("about").body().get("description").asText())
+                .containsExactlyInAnyOrder("Ours.", "Second.");
     }
 
     private static String place(String address) {

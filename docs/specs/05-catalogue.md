@@ -537,7 +537,7 @@ The root has three kinds that belong to no platform: `place.region`, `place.zone
 
 A search with a word that no kind of place uses is refused, because finding nothing would look like an answer.
 
-Places aren't in the listing or in a lookup yet. The inventory will need them there, in the next step.
+**The listing carries them** (section 11), with the kinds that this catalogue adds, because the inventory compares them with what the platforms find. The root's kinds are left out, since every reader has them. Where two joined catalogues describe one place, the one read first counts. A lookup doesn't return places yet.
 
 ## Decisions
 

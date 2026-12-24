@@ -13,6 +13,13 @@ amorphic:
     # What it saw, one JSON line each time that changed. Docker:
     # AMORPHIC_INVENTORY_RECORD=/records/bindings.jsonl, the app's, so that it goes on from there.
     record: build/bindings.jsonl
+    # A folder with the latest report from each platform, such as Docker, of what it runs and where. Each is written by a
+    # reader of its own: the inventory never asks a platform itself. Docker: AMORPHIC_INVENTORY_PLATFORMS.
+    platforms: ""
+    # What those reports said, one JSON line each time that changed, so that what has gone is still known.
+    platforms-record: build/platforms.jsonl
+    # How old a report may be before the inventory says that it doesn't know where things are now.
+    platforms-fresh: PT10M
   # The address this instance was declared with (instances.yaml), pkg:instance/<name>. Docker: AMORPHIC_INSTANCE.
   instance: ""
 spring:
