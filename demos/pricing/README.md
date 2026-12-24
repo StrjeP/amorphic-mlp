@@ -1,12 +1,11 @@
 # Pricing demo: moving the work
 
-**About:** an app that tells customers what their money is worth in another currency.
+Shows how logic can safely migrate between programming languages, from Python to Java, and then from a REST service to running in process. Leads to the system proposing a way to improve the application's performance itself.
 
-It shows how a system can change its shape safely. Its shape is which program does each job, and where it runs. The later demos use the same idea.
+The example is an app that quotes currency prices to customers.
 
 ## What it shows
 
-- **Work can move.** Pricing goes from a Python service, to a Java service, to inside the app.
 - **The app's own code never changes.** It asks for a price in the same way throughout.
 - **No customer gets a wrong price.** Every answer is checked, all the way through.
 - **The system proposes, you decide.** It shows its evidence, and waits for your yes.

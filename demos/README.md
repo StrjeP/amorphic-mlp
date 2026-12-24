@@ -1,18 +1,16 @@
 # The demos
 
-There are five. Each has a subject of its own, so start with the one that interests you. The later ones use ideas from the earlier ones, and link back to where each is explained.
+Each demo is a working system that you can run on your own machine, and watch it change shape. Start with the one that interests you: the later ones link back to anything they use from an earlier one. If none stands out, start with the first.
 
-If none stands out, start with the first. It is the simplest idea, and takes ten minutes. The shortest is the pipeline's first story, which takes about a minute.
+| Demo | Why run it | Run it | Time |
+|---|---|---|---|
+| **[Moving the work](pricing/README.md)**<br>currency prices | Shows how logic can safely migrate between programming languages, from Python to Java, and then from a REST service to running in process. No customer is given a wrong price on the way. Leads to the system proposing a way to improve the application's performance itself, taking one job from 19 calls to 3. | `./pricing-demo tour` | 10 min |
+| **[Reshaping the pipeline](pipeline/README.md)**<br>a nightly sales report | Shows how a data pipeline can be optimised across the teams that share it. The system finds the checks that are repeated and the steps that can be merged, then proves that the report is unchanged. Leads to four teams' pipeline reading its data twice instead of eight times, and to pipelines that depend on outside companies. | `./pipeline-demo tour simple` | 1 min |
+| **[Judging the answer](agent/README.md)**<br>customer messages | Shows how an agentic AI workflow can be improved safely, when no two good answers are worded the same. An AI rewrites the prompts, and a change that would do a customer serious harm is held back, even when the overall score goes up. Leads to the system asking for a guardrail that nobody had built, and to better answers at about half the cost. | `./agent-demo tour` | 2 min |
+| **[Making room](capacity/README.md)**<br>a disk filling up | Shows how a system can predict that it will run out of disk three weeks ahead, and fix it before anything fails. It deletes or moves only what the data's owners allow, and buys more only as a last resort. Leads to a program that needed 125 MB of memory being replaced by one that uses 4. | `./capacity-demo tour` | 2 min |
+| **[Patched by Friday](forced-change/README.md)**<br>an urgent security fix | Shows how AI can help to patch a vulnerable library across many services, without a separate AI change to review for each. The AI writes the change once, as rules short enough to read, and ordinary software applies them. Each patched service is proved beside the old one first. Leads to an audit that makes every change again, and gets the same result. | `./forced-change-demo tour` | 2 min |
 
-| | Demo | What it is about | What it shows | Run it, from the top of the repository |
-|---|---|---|---|---|
-| 1 | [Moving the work](pricing/README.md) | **Currency prices** given to customers | A job moves from a Python service to Java, and then inside the app, and no customer is given a wrong price | `./pricing-demo tour` |
-| 2 | [Reshaping the pipeline](pipeline/README.md) | **A nightly sales report** from six shops | Work that nobody needs is found and removed | `./pipeline-demo tour simple` |
-| 3 | [Judging the answer](agent/README.md) | **Customer messages** answered by an AI | AI steps are tested and approved before a customer sees what they say | `./agent-demo tour` |
-| 4 | [Making room](capacity/README.md) | **A disk filling up** | A shortage is seen coming and dealt with in time | `./capacity-demo tour` |
-| 5 | [Patched by Friday](forced-change/README.md) | **An urgent security fix** | An AI writes a change once, a person reads it, and it patches every service it can | `./forced-change-demo tour` |
-
-The first needs Docker. The other four need Java 21, and each has more stories on its page.
+Run the commands from the top of the repository. The time is for the first tour. All but the first demo go on with more stories, of about two minutes each, on their own pages. The first needs Docker, and the others Java 21.
 
 Each demo has one folder here, all with the same shape:
 
