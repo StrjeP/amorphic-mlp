@@ -1,6 +1,8 @@
 # Pricing demo: moving the work
 
-This demo lays the foundation for the others: how a system can change its shape safely. Its shape is which program does each job, and where it runs.
+**About:** an app that tells customers what their money is worth in another currency.
+
+It shows how a system can change its shape safely. Its shape is which program does each job, and where it runs. The later demos use the same idea.
 
 ## What it shows
 

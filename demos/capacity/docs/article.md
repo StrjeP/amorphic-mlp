@@ -77,7 +77,7 @@ When I worked in manufacturing, a machinist whose parts passed inspection again 
 
 In January twelve more shops open, and three times as many orders arrive each night. Within three weeks the governor speaks up again. The orders must be kept for seven years, so they cannot be deleted, but after 90 days they need not be quick to read. It proposes moving the oldest 46 nights to slower storage, for 5 pence more a month.
 
-Data is asked for by a fixed name, its address, and never by the folder it is in, so whoever asks for an old night still gets it by the same name, with the same contents, only more slowly. This is the first demo's idea applied to data: the address stays the same while the place behind it changes.
+Data is asked for by a fixed name, its address, and never by the folder it is in, so whoever asks for an old night still gets it by the same name, with the same contents, only more slowly. This is [the first demo's idea](../../pricing/docs/deep-dive.md#how-the-app-stays-the-same) applied to data: the address stays the same while the place behind it changes.
 
 A move takes four steps: copy the file, check the copy, point the name at it, and remove the original. Nobody wrote that order down. Each step says in the catalogue what must be true before it runs, and the **planner**, the part of the system that works out how to get something done, finds the order from that.
 
@@ -110,7 +110,7 @@ The memory tour is a run of its own, through the same year. In February marketin
 
 The governor has seen this kind of line before. After 8 March it says that less than a tenth of the memory will be free on 29 March, and that soon after that the program will run out. Left alone, the program fails on 12 April.
 
-A disk can be made bigger where it stands. Memory cannot be added to a program that is already running, so the program has to be replaced, and that brings back the approach of the first demo. The cheapest way out goes first again. The catalogue holds another version of the program, which reads one order at a time and should make the same report with far less memory. That is only a claim, so it runs beside the one in use for seven nights, while marketing still gets the report it knows. All seven reports match, and the new program holds 4.2 MB at most against 125.0 MB. You approve, and it takes over. On 12 April the report arrives as usual.
+A disk can be made bigger where it stands. Memory cannot be added to a program that is already running, so the program has to be replaced, and that brings back the approach of [the first demo](../../pricing/README.md#the-story). The cheapest way out goes first again. The catalogue holds another version of the program, which reads one order at a time and should make the same report with far less memory. That is only a claim, so it runs beside the one in use for seven nights, while marketing still gets the report it knows. All seven reports match, and the new program holds 4.2 MB at most against 125.0 MB. You approve, and it takes over. On 12 April the report arrives as usual.
 
 Had you said no, the governor would have offered the same program with 200 MB, for £2 more a month, on the same seven-night trial. Both endings deliver every report. The shortage looked like a need for more memory, and the cheaper answer was a different shape.
 

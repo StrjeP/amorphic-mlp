@@ -1,8 +1,12 @@
 # Pipeline demo: doing less work
 
-The pricing demo moved a job without changing it. This one changes the steps themselves: it finds the work nobody needs, and removes it safely.
+**About:** the sales report that six shops' orders become each night.
 
-It is told in short stories about the same six shops. Each adds an idea or two to the one before, so take them in order.
+The system finds work that nobody needs, and removes it safely.
+
+**If you start here:** a new way of doing a job first runs beside the old one. Their answers are compared, and a person approves it. [The pricing demo](../pricing/README.md#the-story) shows this with a single job.
+
+The stories are best read in order, but each tour runs by itself.
 
 ## 1. One check too many
 
@@ -80,8 +84,8 @@ Stories 2 to 6 take about two minutes each.
 
 ## Go further
 
-- [The stories in full](docs/stories.md): what each one shows, the set-up, and what happens
-- [The deep dive](docs/deep-dive.md): why each step works, and what each part is called
+- [The stories in full](docs/stories.md)
+- [The deep dive](docs/deep-dive.md): why each step works
 - **The larger ideas:** the articles on [reshaping the pipeline](docs/article.md) (stories 2 and 3), [work you don't run](docs/article-work-you-dont-run.md) (stories 4 and 5) and [one late file](docs/article-one-late-file.md)
 - **Do each step yourself:** the guides to [reshaping the pipeline](docs/guide.md), [work you don't run](docs/guide-work-you-dont-run.md) and [one late file](docs/guide-one-late-file.md)
 - [The details](docs/details.md): every command, setting and record

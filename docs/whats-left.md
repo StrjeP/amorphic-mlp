@@ -33,10 +33,12 @@ There are about 196,000 words of documents here, and about 80,000 of them are pl
 
 The best test of step 4 is a real person: somebody new follows the first demo while you watch where they stop. [One page](newcomer-test.md) says how to do it.
 
-**What the first newcomer said,** 24 December 2026: it is interesting and feels clean, but it is still quite long. Our guess is that they are too busy for its length. The demos are still a useful way to show things, so this is what to do next, after lenses:
+**What the first newcomer said,** 24 December 2026: it is interesting and feels clean, but it is still quite long. Our guess is that they are too busy for its length. The demos are still a useful way to show things, so this came next, and was done the same day:
 
-- **Say what each demo is about, in its subject and not only its idea,** such as pricing, a nightly report or customer messages. Somebody can then start with the one that interests them.
-- **Link back from the later demos.** Somebody who jumps ahead will meet ideas from the demos before. Each should lead back to a simple explanation of it.
+- **Each demo says what it is about,** in its subject and not only its idea: currency prices, a nightly sales report, customer messages, a disk filling up, an urgent security fix. Somebody can start with the one that interests them.
+- **The later demos link back.** Each page says in a few lines what it uses from the ones before, with a link to a simple explanation, for somebody who jumps ahead.
+
+The pages haven't been cut any shorter. The hope is that a busy reader can now take one demo and stop. The next newcomer will show whether that is enough.
 
 ## Waiting
 

@@ -1,12 +1,16 @@
 # Capacity demo: making room
 
-In the demos so far, a change begins because something better has come along. This one begins with a system that works, and is slowly running out of room.
+**About:** a disk that is slowly filling up, and the sales report that depends on it.
+
+Nothing is broken yet, and nobody is looking.
 
 The usual answer is an alarm when the disk is nearly full, and then a bigger disk. You want to hear sooner, lose nothing that somebody needs, and pay for no more than you must.
 
 The shops and prices are invented. The files are real, on a disk kept small on purpose.
 
-It is told in three short stories about one year, so take them in order.
+**If you start here:** the system proposes each change, shows its evidence, and waits for a person. [The pricing demo](../pricing/README.md#the-story) shows this in its simplest form.
+
+The three stories cover one year. They are best read in order, but each tour runs by itself.
 
 ## 1. Full by Christmas
 
@@ -56,8 +60,8 @@ The sales report arrives 365 times out of 365, and you are asked four times abou
 
 ## Go further
 
-- [The stories in full](docs/stories.md): what each one shows, the set-up, and what happens
-- [The deep dive](docs/deep-dive.md): why each step works, and what each part is called
+- [The stories in full](docs/stories.md)
+- [The deep dive](docs/deep-dive.md): why each step works
 - **The larger ideas:** [the article](docs/article.md)
 - **Do each step yourself:** [the guide](docs/guide.md), about 20 minutes for the first two stories
 - [The details](docs/details.md): every command and file

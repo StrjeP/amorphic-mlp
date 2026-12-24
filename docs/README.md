@@ -1,10 +1,10 @@
 # Which document do I need?
 
-**New here?** Read the [front page](../README.md), then run a tour. You don't need anything else on this page to follow one.
+**New here?** Read the [front page](../README.md), then run a tour of [the demo that interests you](../demos/README.md). You don't need anything else on this page to follow one.
 
 ## To understand a demo
 
-Each demo can be met in three ways. The **tour** tells the story in your terminal. The **article** explains what it shows and why. The **guide** walks through it one command at a time. Start with *Moving the work*: the others build on it.
+Each demo can be met in three ways. The **tour** tells the story in your terminal. The **article** explains what it shows and why. The **guide** walks through it one command at a time. [The demos page](../demos/README.md) says what each is about, so start with the one that interests you. *Moving the work* is the simplest idea, and the others link back to it.
 
 | Demo | Tour | Article | Guide |
 |---|---|---|---|

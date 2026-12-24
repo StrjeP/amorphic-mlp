@@ -1,14 +1,18 @@
 # The demos
 
-There are five, and each builds on the one before. Start with the first.
+There are five. Each has a subject of its own, so start with the one that interests you. The later ones use ideas from the earlier ones, and link back to where each is explained.
 
-| | Demo | What it shows | Run it, from the top of the repository |
-|---|---|---|---|
-| 1 | [Moving the work](pricing/README.md) | Pricing moves from a Python service to Java, and then inside the app, with no customer given a wrong price | `./pricing-demo tour` |
-| 2 | [Reshaping the pipeline](pipeline/README.md) | A nightly report gets a cheaper recipe | `./pipeline-demo tour simple`, then `./pipeline-demo tour` |
-| 3 | [Judging the answer](agent/README.md) | AI steps are tested and approved before a customer sees what they say | `./agent-demo tour`. Three later stories are on [its page](agent/README.md) |
-| 4 | [Making room](capacity/README.md) | A shortage is seen coming and dealt with in time | `./capacity-demo tour`. Two later stories are on [its page](capacity/README.md) |
-| 5 | [Patched by Friday](forced-change/README.md) | An AI writes a change once, a person reads it, and it patches every service it can | `./forced-change-demo tour`. Three later stories are on [its page](forced-change/README.md) |
+If none stands out, start with the first. It is the simplest idea, and takes ten minutes. The shortest is the pipeline's first story, which takes about a minute.
+
+| | Demo | What it is about | What it shows | Run it, from the top of the repository |
+|---|---|---|---|---|
+| 1 | [Moving the work](pricing/README.md) | **Currency prices** given to customers | A job moves from a Python service to Java, and then inside the app, and no customer is given a wrong price | `./pricing-demo tour` |
+| 2 | [Reshaping the pipeline](pipeline/README.md) | **A nightly sales report** from six shops | Work that nobody needs is found and removed | `./pipeline-demo tour simple` |
+| 3 | [Judging the answer](agent/README.md) | **Customer messages** answered by an AI | AI steps are tested and approved before a customer sees what they say | `./agent-demo tour` |
+| 4 | [Making room](capacity/README.md) | **A disk filling up** | A shortage is seen coming and dealt with in time | `./capacity-demo tour` |
+| 5 | [Patched by Friday](forced-change/README.md) | **An urgent security fix** | An AI writes a change once, a person reads it, and it patches every service it can | `./forced-change-demo tour` |
+
+The first needs Docker. The other four need Java 21, and each has more stories on its page.
 
 Each demo has one folder here, all with the same shape:
 
