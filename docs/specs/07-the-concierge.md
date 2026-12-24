@@ -194,7 +194,7 @@ All three are built. The plans say how: [the inventory's](../history/inventory-b
 
 The tour stays as it is.
 
-**Left for later:** other preferences (nearest, cheapest, quickest), several choices to pick from, passing a request on to another Concierge, signed directions, and using it for the steps of a recipe. Also where something is, as a qualifier in the catalogue, so that the nearest can be found; and proposing a combination when no single version meets the request ([what is left](../whats-left.md#waiting) says more). For the inventory: being told by events, with an occasional look to catch what they missed; and a strategy from the governor for each loss, such as a move to a new namespace.
+**Left for later:** other preferences (nearest, cheapest, quickest), several choices to pick from, passing a request on to another Concierge, signed directions, and using it for the steps of a recipe. Also where something is, so that the nearest can be found (this belongs to the instance, and not to the version: [spec 10](10-recipes-instances-and-resources.md)); and proposing several parts when no single version meets the request ([what is left](../whats-left.md#waiting) says more). For the inventory: being told by events, with an occasional look to catch what they missed; and a strategy from the governor for each loss, such as a move to a new namespace.
 
 ## 11. Decisions
 

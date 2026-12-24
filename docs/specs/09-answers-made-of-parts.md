@@ -20,12 +20,12 @@ These are in [the glossary](../terminology.md) too.
 
 | Term | Meaning |
 |---|---|
-| **Part** | One of the things a combination is made of |
-| **Combination** | Several parts joined to meet one request. It is kept as a **recipe**, like any other here |
+| **Part** | One of the things a recipe of parts brings together |
+| **Recipe of parts** | How several parts are joined to make something that stays, such as a service ([spec 10](10-recipes-instances-and-resources.md)) |
 | **Front** | A part that changes how something is asked for, such as a REST layer over a module |
 | **Limit** | The most a caller will allow, such as a cost or a response time |
 | **Accept** | How far the caller will let the system go to find an answer |
-| **Copy** | One running deployment of a combination |
+| **Instance** | One that exists: here, one running deployment of a recipe of parts |
 
 **Constraint** and **preference** mean what they do in spec 07.
 
@@ -56,9 +56,9 @@ So nobody has to say what the front is written in. It has to be able to use a Ja
 Each step takes longer, and usually costs more, than the one before it:
 
 1. **One thing that fits,** and is running. This is what the Concierge does today.
-2. **A combination that is running,** and that this caller may share.
-3. **A combination that is known, but isn't running.** It was approved before, so it only has to be started.
-4. **A new combination,** which has to be proposed, tested and approved.
+2. **Several parts joined,** already running, and that this caller may share.
+3. **A recipe of parts that is known, but isn't running.** It was approved before, so it only has to be started.
+4. **A new recipe of parts,** which has to be proposed, tested and approved.
 5. **A part that nobody has built.** The system asks for it, and says exactly what it must do.
 
 **Accept says how far down this list to go,** in one word:
@@ -67,14 +67,14 @@ Each step takes longer, and usually costs more, than the one before it:
 |---|---|---|
 | **single** | 1 | A caller that wants nothing in between |
 | **running** | 2 | A caller in a hurry. This is what a caller that says nothing gets |
-| **known** | 3 | One that can wait for a copy to start |
+| **known** | 3 | One that can wait for an instance to start |
 | **new** | 4 and 5 | One that is planning next year's work |
 
 So nothing is ever started or built by surprise.
 
 **A no opens a conversation.** When nothing fits as far as the caller will go, the answer doesn't stop at a refusal. It says what could be done by going further: the parts that would fit, or the one that is missing, what it would cost, and how long it may take. The caller can then say yes, change what it asked for, or leave it. Nothing is built until a person has agreed.
 
-**The answer always says when it is a combination,** what it is made of, and what the extra parts cost in time and money.
+**The answer always says when it is made of parts,** what they are, and what the extra parts cost in time and money.
 
 ## 5. What a front can and can't change
 
@@ -85,30 +85,30 @@ Some wishes can be met by adding a part, and some can't:
 | **How it is asked for** | REST, a file format, an older form of the request | Yes: that is a front |
 | **What does the work** | Which module, what it is written in | No. A Java front over the Python service is still priced by Python |
 
-**A front is sometimes a lens.** If it changes only how you ask, it is an adapter. If it also changes what you see, it is a lens, and has to follow the rules for lenses. It can't be a way around them: a caller may have a combination only if it may have every part of it, or an approved lens stands in front of the parts it may not see.
+**A front is sometimes a lens.** If it changes only how you ask, it is an adapter. If it also changes what you see, it is a lens, and has to follow the rules for lenses. It can't be a way around them: a caller may have the whole only if it may have every part of it, or an approved lens stands in front of the parts it may not see.
 
 ## 6. Proposing, testing and approving
 
-A new combination isn't used at once. Two parts that work well may still be wrong together.
+A new recipe isn't used at once. Two parts that work well may still be wrong together.
 
 | Who | Does |
 |---|---|
 | **The Concierge** | Notices that nothing fits, and why |
 | **The planner** | Finds parts that would fit together |
-| **The governor** | Proposes the combination, with its cost |
+| **The governor** | Proposes the recipe, with its cost |
 | **A testing team** | Checks that it works |
-| **The requestor** | Approves the cost, and the running copy |
+| **The requestor** | Approves the cost, and the running instance |
 | **The module's owner** | Approves the new way of reaching it |
 
-**Two people approve, for two reasons.** The requestor will own the copy and pay for it. The module's owner has to agree because a module that was only used inside one program would now be open to others.
+**Two people approve, for two reasons.** The requestor will own the instance and pay for it. The module's owner has to agree because a module that was only used inside one program would now be open to others.
 
-**Whoever proposes a combination can't be the one who passes it.** The testing team may be people or AI.
+**Whoever proposes a recipe can't be the one who passes it.** The testing team may be people or AI.
 
 **The test is often easy.** A front must give the same answers as the module behind it. So the two are asked the same questions, as a new version is compared with an old one today.
 
-Once it is approved, the recipe is in the catalogue, with an address of its own. Nobody has to work it out again, and the next caller may only have to be given directions. Each further copy needs approving only for its cost, and for what it may be sent.
+Once it is approved, the recipe is in the catalogue, with an address of its own. Nobody has to work it out again, and the next caller may only have to be given directions. Each further instance needs approving only for its cost, and for what it may be sent.
 
-**When a part changes version, the combination is tested again** with the new one. It moves only when it passes, as a patched service does in the forced change demo.
+**When a part changes version, the whole is tested again** with the new one. It moves only when it passes, as a patched service does in the forced change demo.
 
 ## 7. Who owns what
 
@@ -117,31 +117,31 @@ Each part keeps the owner it has:
 | | Owned by |
 |---|---|
 | **The module** | Its own person or team |
-| **The front's template** (section 8) | Whoever keeps the template |
-| **The running copy** | The requestor, or their team. They pay for it too |
+| **The front's recipe** (section 8) | Whoever wrote it |
+| **The running instance** | The requestor, or their team. They pay for it too |
 | **The recipe that joins them** | Looked after by the system |
 
-So it is clear who is told when something is wrong. A wrong price goes to the pricing team. A copy that has stopped goes to the requestor. A fault in every REST layer goes to the template's owner.
+So it is clear who is told when something is wrong. A wrong price goes to the pricing team. An instance that has stopped goes to the requestor. A fault in every REST layer goes to the owner of the front's recipe.
 
 **The system looks after the recipe,** which means that it keeps it, watches it and proposes changes to it. It can't approve them.
 
-## 8. The front comes from a template
+## 8. The front has a recipe of its own
 
-Nobody should write a REST layer each time one is needed. It is written once, as a **template**, and used with many modules.
+Nobody should write a REST layer each time one is needed. It is written once, as a recipe with one ingredient **left open**: any Java module. It can then be used with many modules ([spec 10](10-recipes-instances-and-resources.md), section 6).
 
-If a template has a fault, it is corrected once, and every copy made from it is made again. [The forced change demo](../../demos/forced-change/README.md) shows this for a set of rules.
+If that recipe has a fault, it is corrected once, and every instance made from it is made again. [The forced change demo](../../demos/forced-change/README.md) shows this for a set of rules.
 
-The catalogue has templates already. Each says, for one technology, how long to wait for something to start and what to do if it stops. This adds how to make it.
+It isn't a **template**. The catalogue has those already, and each says, for one technology, how long to wait for something to start and what to do if it stops (spec 07).
 
-## 9. Sharing a copy, and giving it up
+## 9. Sharing an instance, and giving it up
 
-**Sharing needs the owner's agreement.** A second team's calls add traffic, and may carry more private details than the copy was approved for. If the owner says no, the second team gets a copy of its own, from the same recipe.
+**Sharing needs the owner's agreement.** A second team's calls add traffic, and may carry more private details than the instance was approved for. If the owner says no, the second team gets one of its own, from the same recipe.
 
-**Whoever uses a copy is recorded** as an interested party. When the owner no longer needs it, others may:
+**Whoever uses an instance is recorded** as an interested party. When the owner no longer needs it, others may:
 
 - If somebody else still uses it, the system asks them to take it over, and to pay for it.
 - If nobody will, its owner keeps it until a date, and everybody using it is told. An accepted risk works in the same way today.
-- If nobody uses it, the system proposes taking the copy down. The recipe stays in the catalogue, so it can be started again.
+- If nobody uses it, the system proposes taking the instance down. The recipe stays in the catalogue, so it can be started again.
 
 **The cost goes to whoever asked for it.** Sharing that cost, or giving credit when others use it, is left for later. Recording who asked and who uses it, from the beginning, means that it can still be worked out.
 
@@ -160,16 +160,18 @@ The catalogue has templates already. Each says, for one technology, how long to 
 | Asking for a part nobody has built | Built, in the agent demo: a **demand** |
 | Comparing two answers to the same question | Built |
 | Proposing, and approving by name | Built |
-| A template that says how to make something | **Missing.** Today's say only how it starts and comes back |
-| Knowing who uses a copy | **Partly.** The Concierge records who it sent where |
+| A recipe for the front, with an ingredient left open | **Missing** (spec 10, section 6) |
+| Knowing who uses an instance | **Partly.** The Concierge records who it sent where |
 
-**The ways a version can be called came first.** Without them, the system could build a combination that it doesn't need. A request that says what each part must be came second.
+**The ways a version can be called came first.** Without them, the system could build something that it doesn't need. A request that says what each part must be came second.
 
 **What is said today is small on purpose.** When a version could do the work but can't be asked in the caller's way, the no names it, where it runs, and what a front would have to do. The version has to be running, the caller has to be allowed to have it, and it can't be withdrawn or on trial. No cost is given, and nothing is looked for in the catalogue that isn't running.
 
-The next step is one real combination: `positions`, with a REST layer in front.
+The next step is one real recipe of parts: `positions`, with a REST layer in front.
 
 ## 11. Decided
+
+*The words here are the ones used when each was decided. Since then, a **combination** is called a recipe of parts, a **copy** is an instance, and the front's **template** is a recipe with an ingredient left open.*
 
 24 December 2026, by the user:
 
