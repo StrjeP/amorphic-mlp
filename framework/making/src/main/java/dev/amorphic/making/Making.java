@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Turns a no into a proposal (spec 09, sections 4 and 6). It asks the Concierge. If nothing running suits, and the caller
@@ -94,18 +95,23 @@ public final class Making {
         if (accept.reaches(Accept.NEW)) {
             return propose(no);
         }
-        List<String> next = new ArrayList<>();
+        List<String> next = new ArrayList<>(theirs(no));
         no.couldBe().forEach(s -> next.add("it could be " + s.inWords()));
         no.further().ifPresent(f -> next.add("to have that, ask again and accept " + f.word()));
         return new Reply.No(no, next);
+    }
+
+    /** What would suit, but belongs to somebody else. */
+    private static List<String> theirs(Answer.NoMatch no) {
+        return no.others().stream().filter(o -> o.reason() == Answer.Reason.SOMEBODY_ELSES).map(o -> o.version() + " " + o.why()).toList();
     }
 
     /** The first thing that could be made and passes its test, or why nothing does. */
     private Reply propose(Answer.NoMatch no) {
         List<Answer.Suggestion> possible = no.couldBe().stream().filter(s -> s.recipe() != null).toList();
         if (possible.isEmpty()) {
-            return new Reply.No(no, no.couldBe().stream().map(s -> "it could be " + s.inWords()
-                    + ", but nobody has written a recipe for that").toList());
+            return new Reply.No(no, Stream.concat(theirs(no).stream(), no.couldBe().stream().map(s -> "it could be " + s.inWords()
+                    + ", but nobody has written a recipe for that")).toList());
         }
         String by = no.request().caller();
         if (by == null || by.isBlank() || isTheSystem(by)) {
@@ -317,6 +323,22 @@ public final class Making {
         };
     }
 
+    /**
+     * What is made from {@code recipe} is {@code to}'s from now on, and so is whatever was wanted in its place. If somebody has
+     * agreed to that and it isn't approved yet, everybody is asked again.
+     */
+    synchronized void handOver(Address recipe, String to) {
+        CatalogueCopy now = catalogue.listing();
+        for (Wanted w : latest()) {
+            if (recipe.toString().equals(w.name()) || recipe.toString().equals(w.instead())) {
+                if (proposal(w, now).isPresent()) {
+                    askAgain(w);
+                }
+                JsonLines.append(wanted, w.wantedBy(to));
+            }
+        }
+    }
+
     /** Everything that is proposed now, oldest first. One whose module was withdrawn, or whose terms changed, isn't. */
     public synchronized List<Open> proposals() {
         CatalogueCopy now = catalogue.listing();
@@ -391,7 +413,7 @@ public final class Making {
         return proposals().stream().filter(o -> o.proposal().id().equals(id)).findFirst();
     }
 
-    private static Optional<Approvals.Answer.Refused> notAPerson(String by, String doing) {
+    static Optional<Approvals.Answer.Refused> notAPerson(String by, String doing) {
         if (by == null || by.isBlank()) {
             return Optional.of(new Approvals.Answer.Refused("say who you are, to " + doing + " something"));
         }

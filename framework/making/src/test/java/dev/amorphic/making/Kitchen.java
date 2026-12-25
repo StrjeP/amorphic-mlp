@@ -108,6 +108,8 @@ final class Kitchen {
     /** What the layer does to the module's answers. A good one does nothing. */
     UnaryOperator<Handler> layer = UnaryOperator.identity();
     int tests;
+    /** What day it is. */
+    Clock clock = CLOCK;
 
     Kitchen(Path dir, String... entries) throws IOException {
         this.dir = dir;
@@ -164,8 +166,8 @@ final class Kitchen {
 
     Making making(Tests tests) {
         Concierge concierge = new Concierge(() -> now().catalogue(), () -> now().places(), () -> now().recipesOfParts(),
-                inventory, (version, where) -> false, dir.resolve("asked.jsonl"), CLOCK);
-        return new Making(concierge, catalogue, tests, decisions, dir.resolve("wanted.jsonl"), CLOCK);
+                inventory, (version, where) -> false, dir.resolve("asked.jsonl"), clock, new Shares(dir, clock));
+        return new Making(concierge, catalogue, tests, decisions, dir.resolve("wanted.jsonl"), clock);
     }
 
     /** What can be run on this computer: both versions of the front, and the larder. All of it is in this test's own files. */
@@ -179,7 +181,20 @@ final class Kitchen {
 
     Running running(Map<Address, Running.Program> fronts) {
         return new Running(making(), catalogue, inventory, fronts, version -> version.name().equals("larder") ? FILES : List.of(),
-                dir, CLOCK);
+                dir, clock);
+    }
+
+    Owners owners() {
+        return new Owners(making(), catalogue, decisions, dir, clock);
+    }
+
+    /** The chef's team asks to share it, and the head waiter's agrees. */
+    void shared(Made made) {
+        owners().share(Address.parse(made.instance()), "Carl", "chef", "to plan the menus");
+        if (!(owners().approve("share-" + Address.parse(made.instance()).name() + "-with-chef", "Ana", made.owner())
+                instanceof dev.amorphic.approval.Approvals.Answer.Complete)) {
+            throw new IllegalStateException(made.instance() + " isn't shared");
+        }
     }
 
     /** The stock list that the head waiter's larder works from, which isn't the sample that it is tested with. */
@@ -204,6 +219,9 @@ final class Kitchen {
 
     /** Nothing a test started is left running. */
     void close() {
+        Shares shares = new Shares(dir, clock);
+        running().all().forEach(m -> shares.users(m).forEach(u -> owners().giveUp(Address.parse(m.instance()), "Carl", u, "the test is over",
+                null)));
         running().all().forEach(m -> running().stop(Address.parse(m.instance()), "Ana", m.owner(), "the test is over"));
         inventory.close();
     }

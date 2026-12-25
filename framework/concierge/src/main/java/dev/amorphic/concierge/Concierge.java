@@ -25,6 +25,7 @@ public final class Concierge {
     private final Inventory inventory;
     private final History history;
     private final Path record;
+    private final Sharing sharing;
     private final Clock clock;
 
     /** One that can't tell where anything is, since nobody has described any places to it. */
@@ -46,6 +47,12 @@ public final class Concierge {
      */
     public Concierge(Supplier<Catalogue> catalogue, Supplier<Places> places, Supplier<RecipesOfParts> recipes,
             Inventory inventory, History history, Path record, Clock clock) {
+        this(catalogue, places, recipes, inventory, history, record, clock, Sharing.withEverybody());
+    }
+
+    /** @param sharing whose each thing is that was made from a recipe, and who else may use it */
+    public Concierge(Supplier<Catalogue> catalogue, Supplier<Places> places, Supplier<RecipesOfParts> recipes,
+            Inventory inventory, History history, Path record, Clock clock, Sharing sharing) {
         this.catalogue = Objects.requireNonNull(catalogue);
         this.places = Objects.requireNonNull(places);
         this.recipes = Objects.requireNonNull(recipes);
@@ -53,6 +60,7 @@ public final class Concierge {
         this.history = Objects.requireNonNull(history);
         this.record = Objects.requireNonNull(record);
         this.clock = Objects.requireNonNull(clock);
+        this.sharing = Objects.requireNonNull(sharing);
     }
 
     /** Looks at what is running now, and answers. An answer that can't be recorded is still given, with a warning. */
@@ -88,7 +96,7 @@ public final class Concierge {
             return new Answer.CannotTell(request, "the catalogue can't be read: " + e.getMessage(), List.of());
         }
         return switch (inventory.observe(timeout)) {
-            case Inventory.Observed o -> new Choice(request, known, described, written, o.snapshot(), history).make();
+            case Inventory.Observed o -> new Choice(request, known, described, written, o.snapshot(), history, sharing).make();
             case Inventory.Unavailable u -> new Answer.CannotTell(request,
                     "the inventory can't say what is running: " + u.reason(), List.of());
         };

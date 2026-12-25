@@ -367,6 +367,55 @@ class ConciergeTest {
         return withARecipe().says(FILLED + access).runsAs(THROUGH.toString(), HATCH, "pkg:instance/hatch-1");
     }
 
+    /** The hatch belongs to the waiter, who has given it up. */
+    private static final Sharing THE_WAITERS = new Sharing() {
+        @Override
+        public java.util.Optional<String> kept(String instance, String caller) {
+            return "waiter".equals(caller) ? java.util.Optional.empty() : java.util.Optional.of("is the waiter's");
+        }
+
+        @Override
+        public java.util.Optional<String> notice(String instance) {
+            return java.util.Optional.of(instance + " won't be there for long");
+        }
+    };
+
+    private Answer asks(String caller, String speaks) {
+        return kitchen.concierge().ask(new Request(Address.parse(BAKE), caller, speaks), Duration.ofSeconds(3));
+    }
+
+    @Test
+    void whatWasMadeForSomebodyElseIsKeptForThem() {
+        withAHatch(CALLED).sharing = THE_WAITERS;
+
+        assertThat(directions(asks("waiter", "rest")).warnings()).containsExactly("pkg:instance/hatch-1 won't be there for long");
+        NoMatch no = no(asks("chef", "rest"));
+        assertThat(no.others()).filteredOn(o -> o.reason() == Reason.SOMEBODY_ELSES).singleElement().matches(o -> o.version().toString()
+                .equals(ELECTRIC) && o.failed().equals(java.util.List.of("pkg:instance/hatch-1"))
+                && o.why().equals("runs inside pkg:instance/hatch-1, which is the waiter's"));
+        assertThat(no.couldBe()).noneMatch(s -> s.worker().toString().equals(ELECTRIC));
+        assertThat(kitchen.concierge().asked().getLast().where()).isNull();
+
+        // The oven itself is nobody's, and nothing is said about it.
+        assertThat(directions(asks("chef", "envelope"))).matches(d -> d.where().equals(WALL) && d.warnings().isEmpty());
+    }
+
+    @Test
+    void anotherOneIsUsedIfThatIsShared() {
+        withAHatch(CALLED).runsAs(THROUGH.toString(), "http://other-hatch", "pkg:instance/hatch-2").sharing = new Sharing() {
+            @Override
+            public java.util.Optional<String> kept(String instance, String caller) {
+                return instance.endsWith("hatch-1") ? java.util.Optional.of("is the waiter's") : java.util.Optional.empty();
+            }
+
+            @Override
+            public java.util.Optional<String> notice(String instance) {
+                return java.util.Optional.empty();
+            }
+        };
+        assertThat(directions(asks("chef", "rest")).where()).isEqualTo("http://other-hatch");
+    }
+
     @Test
     void whatWasMadeFromARecipeIsUsedOnceItRuns() {
         Directions to = directions(withAHatch(CALLED).askedWith("rest", BAKE));

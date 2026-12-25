@@ -175,6 +175,7 @@ For a caller asking for `pkg:kitchen/bake?oven=gas`, in words (this shows what i
 
 - **Only if the caller says that it will ask that way,** and accepts more than a *single* thing. One who accepts only that is told that there is something in front of it, and where.
 - **What was approved isn't on trial,** although the table doesn't mention it. Two people agreed to it after a test.
+- **It belongs to whoever asked for it.** Another caller is sent there only once its owner has agreed (spec 09, section 9). Until then the answer is a no, which says whose it is. If its owner has given it up, whoever is sent there is told, and until when it is kept.
 - **Nobody is sent to one whose recipe, front or module was withdrawn.** It is left running for its owner to deal with.
 - **If two could be used, it is the one from the newer recipe,** which matters for the moment when one takes the place of another.
 

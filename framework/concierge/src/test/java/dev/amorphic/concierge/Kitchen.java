@@ -142,6 +142,9 @@ final class Kitchen {
         return this;
     }
 
+    /** Whose what was made is. Everybody may use it, unless a test says otherwise. */
+    Sharing sharing = Sharing.withEverybody();
+
     Concierge concierge() {
         CatalogueCopy known = known();
         InventorySnapshot seen = new InventorySnapshot(NOW, 1, "kitchen.yaml", true, List.of(), 0, table,
@@ -149,7 +152,7 @@ final class Kitchen {
                 declared, things.isEmpty() ? null : new Whereabouts(List.of(), things, List.of(), List.of()));
         Inventory inventory = timeout -> closed ? new Inventory.Unavailable("nobody is in") : new Inventory.Observed(seen);
         return new Concierge(known::catalogue, known::places, known::recipesOfParts, inventory, (version, where) -> served.contains(version + " at " + where), record,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), sharing);
     }
 
     Answer ask(String wanted, String caller) {

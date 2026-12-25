@@ -12,7 +12,8 @@ public final class Listing {
 
     public static String of(Reply reply) {
         return switch (reply) {
-            case Reply.Use u -> "use " + u.directions().version() + at(u.directions()) + "\n    " + u.directions().why();
+            case Reply.Use u -> "use " + u.directions().version() + at(u.directions()) + "\n    " + u.directions().why()
+                    + lines(u.directions().warnings());
             case Reply.CannotTell c -> "can't tell: " + c.answer().why();
             case Reply.No n -> "no: " + n.answer().why() + lines(n.next());
             case Reply.Ready r -> "not running, but " + (r.owner() == null ? "there is " + r.recipe()
@@ -44,8 +45,8 @@ public final class Listing {
         return switch (answer) {
             case Approvals.Answer.Refused r -> "refused: " + r.why();
             case Approvals.Answer.Waiting w -> "recorded, and still waiting for " + String.join(" and ", w.left());
-            case Approvals.Answer.Complete c -> "recorded, and " + c.recorded().changes().getFirst() + " adds "
-                    + c.proposal().subject();
+            case Approvals.Answer.Complete c -> "recorded, and " + c.recorded().changes().getFirst()
+                    + (Making.KIND.equals(c.proposal().kind()) ? " adds " + c.proposal().subject() : "");
             case Approvals.Answer.Declined d -> "turned down by " + d.recorded().approver() + ": " + d.recorded().why();
         };
     }
@@ -57,6 +58,25 @@ public final class Listing {
             case Running.Stopped s -> "stopped: " + s.made().instance() + ", " + s.made().why();
             case Running.Refused r -> "refused: " + r.why();
         };
+    }
+
+    /** What came of asking to share something, or giving it up. */
+    public static String of(Owners.Outcome outcome) {
+        return switch (outcome) {
+            case Owners.Asked a -> "asked, as " + of(a.open().proposal(), a.open().standing());
+            case Owners.Left l -> "recorded: " + l.how().team() + " doesn't use " + l.made().instance() + " any more";
+            case Owners.GivenUp g -> "given up: " + g.made().instance() + (g.asked().isEmpty()
+                    ? "\n    nobody else uses it, so " + g.made().owner() + " can stop it"
+                    : "\n    " + g.made().owner() + " keeps it until " + Shares.day(g.how().until()) + ", unless somebody takes it over"
+                            + g.asked().stream().map(o -> "\nasked, as " + of(o.proposal(), o.standing()))
+                                    .collect(java.util.stream.Collectors.joining()));
+            case Owners.Refused r -> "refused: " + r.why();
+        };
+    }
+
+    /** Who else uses something that runs, and whether it was given up. */
+    public static String also(java.util.List<String> words) {
+        return lines(words);
     }
 
     /** One thing that runs: what it is, where, and whose. */

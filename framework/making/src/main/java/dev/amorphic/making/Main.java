@@ -5,6 +5,7 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Instance;
 import dev.amorphic.approval.Approvals;
+import dev.amorphic.approval.Decisions;
 import dev.amorphic.approval.FileDecisions;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.concierge.Accept;
@@ -20,12 +21,15 @@ import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 /** The command for whoever asked for something: {@code help} says what it can do. */
@@ -44,18 +48,25 @@ public final class Main {
               decline <proposal> --by <name> --as <team> --why <reason>
               start <recipe> --by <name> --as <who asked> [--settings <file>] [--port <number>]
                                                     start one, and stop what it takes the place of
-              stop <instance> --by <name> --as <who asked> --why <reason>
+              stop <instance> --by <name> --as <whose it is> --why <reason>
+              share <instance> --by <name> --as <team> --why <what for>
+                                                    ask its owner whether your team may use it too
+              give-up <instance> --by <name> --as <team> --why <reason> [--until <yyyy-mm-dd>]
+                                                    say that your team doesn't need it any more. If it is yours, whoever
+                                                    shares it is asked to take it over, and you keep it until that day
 
             <what> is what you need, such as pkg:kitchen/larder.
             <proposal> is its name in the list of what is waiting, such as larder-over-rest-1.0.
+            <instance> is what was started, such as larder-over-rest-1.0-1.
             <recipe> is one that was approved, such as pkg:recipe/larder-over-rest@1.0.
             --settings is a file with what the module has to be given, such as  stock: /home/larder/stock.json
             --where <file> says where everything is. Without it, making.yaml.
 
-            It starts only what was approved, and only for whoever asked for it. What it proposes changes nothing until the
+            It starts only what was approved, and only for whoever owns it. What it proposes changes nothing until the
             people it concerns agree, and it believes whoever says that they are one of them.""";
 
     private static final Map<String, Set<String>> OPTIONS = Map.of("list", Set.of("where"), "propose", Set.of("where"), "waiting", Set.of("where"),
+            "share", Set.of("by", "as", "why", "where"), "give-up", Set.of("by", "as", "why", "until", "where"),
             "ask", Set.of("as", "over", "accept", "where"), "approve", Set.of("by", "as", "where"), "decline", Set.of("by", "as", "why", "where"),
             "start", Set.of("by", "as", "settings", "port", "where"), "stop", Set.of("by", "as", "why", "where"));
     private static final Duration LOOK = Duration.ofSeconds(5);
@@ -66,7 +77,7 @@ public final class Main {
     /** Held on to, or the setting would be forgotten. */
     private static final java.util.logging.Logger QUIET = java.util.logging.Logger.getLogger("dev.amorphic");
 
-    private record Here(Making making, Running running, Turn turn) {}
+    private record Here(Making making, Running running, Owners owners, Shares shares, Turn turn) {}
 
     private final Function<String, Inventory> inventories;
     private final Clock clock;
@@ -100,9 +111,10 @@ public final class Main {
             }
             Map<String, String> options = options(args, ofAll ? 1 : 2);
             return switch (args[0]) {
-                case "list" -> list(here(options).running());
+                case "list" -> list(here(options));
                 case "propose" -> propose(here(options));
-                case "waiting" -> waiting(here(options).making());
+                case "waiting" -> waiting(here(options));
+                case "share", "give-up" -> owners(args[0], Instance.name(args[1]), options);
                 case "ask" -> ask(Address.parse(args[1]), options);
                 case "approve", "decline" -> answer(args[0], args[1], options);
                 default -> run(args[0], args[1], options);
@@ -142,8 +154,21 @@ public final class Main {
         return outcome instanceof Running.Refused ? 1 : 0;
     }
 
-    private int waiting(Making making) {
-        List<Making.Open> all = making.proposals();
+    /** Asks to share something, or gives it up. */
+    private int owners(String what, Address instance, Map<String, String> options) {
+        String by = needed(options, "by");
+        String as = needed(options, "as");
+        String why = needed(options, "why");
+        LocalDate until = day(options.get("until"));
+        Here here = here(options);
+        Owners.Outcome outcome = here.turn().take(() -> what.equals("share") ? here.owners().share(instance, by, as, why)
+                : here.owners().giveUp(instance, by, as, why, until), Owners.Refused::new);
+        out.println(Listing.of(outcome));
+        return outcome instanceof Owners.Refused ? 1 : 0;
+    }
+
+    private int waiting(Here here) {
+        List<Making.Open> all = Stream.concat(here.making().proposals().stream(), here.owners().proposals().stream()).toList();
         if (all.isEmpty()) {
             out.println("nothing is waiting for anybody");
         }
@@ -158,8 +183,10 @@ public final class Main {
         String as = needed(options, "as");
         String why = what.equals("decline") ? needed(options, "why") : null;
         Here here = here(options);
-        Approvals.Answer answer = here.turn().take(() -> why == null ? here.making().approve(id, by, as)
-                : here.making().decline(id, by, as, why), Approvals.Answer.Refused::new);
+        Approvals.Answer answer = here.turn().take(() -> here.owners().has(id)
+                ? why == null ? here.owners().approve(id, by, as) : here.owners().decline(id, by, as, why)
+                : why == null ? here.making().approve(id, by, as) : here.making().decline(id, by, as, why),
+                Approvals.Answer.Refused::new);
         out.println(Listing.of(answer));
         // It may have been proposed again since they last looked, so this is what they agreed to.
         if (answer instanceof Approvals.Answer.Waiting) {
@@ -172,7 +199,8 @@ public final class Main {
         return answer instanceof Approvals.Answer.Refused ? 1 : 0;
     }
 
-    private int list(Running running) {
+    private int list(Here here) {
+        Running running = here.running();
         List<Made> all = running.all();
         if (all.isEmpty()) {
             out.println("nothing was started here, or it was all stopped");
@@ -180,8 +208,8 @@ public final class Main {
         }
         Map<Made, Running.OutOfDate> old = new HashMap<>();
         running.outOfDate(LOOK).forEach(o -> old.put(o.made(), o));
-        all.forEach(m -> out.println(old.containsKey(m) ? Listing.of(old.get(m))
-                : Listing.of(m) + (running.isThere(m) ? "" : "\n    it has stopped by itself")));
+        all.forEach(m -> out.println((old.containsKey(m) ? Listing.of(old.get(m))
+                : Listing.of(m) + (running.isThere(m) ? "" : "\n    it has stopped by itself")) + Listing.also(here.shares().inWords(m))));
         return 0;
     }
 
@@ -230,17 +258,21 @@ public final class Main {
         FileCatalogue catalogue = new FileCatalogue(beside.resolve(said.get("catalogue").asText()),
                 Address.parse(said.get("address").asText()), clock, Runnable::run).writers(Set.of(Approvals.GOVERNOR));
         Inventory inventory = inventories.apply(said.get("inventory").asText());
+        Shares shares = new Shares(records, clock);
         Concierge concierge = new Concierge(() -> catalogue.listing().catalogue(), () -> catalogue.listing().places(),
-                () -> catalogue.listing().recipesOfParts(), inventory, (version, where) -> false, records.resolve("asked.jsonl"), clock);
+                () -> catalogue.listing().recipesOfParts(), inventory, (version, where) -> false, records.resolve("asked.jsonl"), clock,
+                shares);
         Function<Address, List<Path>> files = v -> builds.getOrDefault(v, List.of());
         Map<Address, FrontTests.Layer> layers = new HashMap<>();
         fronts.forEach((version, program) -> layers.put(version, Programs.tried(program, files,
                 recipe -> Making.longest(recipe, catalogue.listing()).orElse(Programs.LONGEST))));
         Tests tests = new FrontTests(layers, v -> build(v, files.apply(v)), s -> catalogue.schema(s).chosen().orElseThrow(
                 () -> new IllegalArgumentException("there is no " + s + " in the catalogue")).text());
-        Making making = new Making(concierge, catalogue, tests, new FileDecisions(records.resolve("decisions.jsonl")),
+        Decisions decisions = new FileDecisions(records.resolve("decisions.jsonl"));
+        Making making = new Making(concierge, catalogue, tests, decisions,
                 records.resolve("wanted.jsonl"), clock);
-        return new Here(making, new Running(making, catalogue, inventory, fronts, files, records, clock), new Turn(records));
+        return new Here(making, new Running(making, catalogue, inventory, fronts, files, records, clock),
+                new Owners(making, catalogue, decisions, records, clock), shares, new Turn(records));
     }
 
     /** The module's own files, so that what is tried is the version that would be started. */
@@ -284,6 +316,14 @@ public final class Main {
             throw new IllegalArgumentException(file + " isn't a list of names and values");
         }
         return read;
+    }
+
+    private static LocalDate day(String day) {
+        try {
+            return day == null ? null : LocalDate.parse(day);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("--until is a day, such as 2027-01-31");
+        }
     }
 
     private static int port(String port) {
