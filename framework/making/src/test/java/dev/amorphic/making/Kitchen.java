@@ -167,7 +167,7 @@ final class Kitchen {
     Making making(Tests tests) {
         Concierge concierge = new Concierge(() -> now().catalogue(), () -> now().places(), () -> now().recipesOfParts(),
                 inventory, (version, where) -> false, dir.resolve("asked.jsonl"), clock, new Shares(dir, clock));
-        return new Making(concierge, catalogue, tests, decisions, dir.resolve("wanted.jsonl"), clock);
+        return new Making(concierge, catalogue, tests, decisions, dir.resolve("wanted.jsonl"), new Shares(dir, clock), clock);
     }
 
     /** What can be run on this computer: both versions of the front, and the larder. All of it is in this test's own files. */
@@ -222,7 +222,7 @@ final class Kitchen {
         Shares shares = new Shares(dir, clock);
         running().all().forEach(m -> shares.users(m).forEach(u -> owners().giveUp(Address.parse(m.instance()), "Carl", u, "the test is over",
                 null)));
-        running().all().forEach(m -> running().stop(Address.parse(m.instance()), "Ana", m.owner(), "the test is over"));
+        running().all().forEach(m -> running().stop(Address.parse(m.instance()), "Whoever tidies up", m.owner(), "the test is over"));
         inventory.close();
     }
 

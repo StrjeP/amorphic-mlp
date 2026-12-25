@@ -16,7 +16,8 @@ public final class Listing {
                     + lines(u.directions().warnings());
             case Reply.CannotTell c -> "can't tell: " + c.answer().why();
             case Reply.No n -> "no: " + n.answer().why() + lines(n.next());
-            case Reply.Ready r -> "not running, but " + (r.owner() == null ? "there is " + r.recipe()
+            case Reply.Ready r -> (r.answer().others().stream().anyMatch(o -> o.reason() == Answer.Reason.SOMEBODY_ELSES)
+                    ? "yours isn't running, but " : "not running, but ") + (r.owner() == null ? "there is " + r.recipe()
                     + ", which nobody approved here, so nobody may start it"
                     : r.recipe() + " is approved, and " + r.owner() + " may start it") + "\n    it needs " + r.needs() + "\n    "
                     + r.starts();

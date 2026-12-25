@@ -78,7 +78,7 @@ GET http://localhost:8091/larder?shelf=top
 {"shelf":"top","has":["honey"]}
 ```
 
-It is a program of its own, with the larder inside it. The command starts only what was approved, only for whoever asked for it, and only one of each.
+It is a program of its own, with the larder inside it. The command starts only what was approved, only for a team that it was approved for, and only one for each.
 
 ## Shared, and given up
 
@@ -101,7 +101,7 @@ Ana, as head-waiter, agrees:
 recorded, and chef may use pkg:instance/larder-over-rest-1.0-1 too
 ```
 
-A yes covers the chef's team until they say that they don't need it any more. If it is a no, the chef is told why.
+A yes covers the chef's team until they say that they don't need it any more. If it is a no, the chef is told why, and can ask again with `--accept new` for one of their own. Somebody from the chef's team has to agree to pay for it, and somebody from the larder's team to one more way in.
 
 Later, the head waiter's tablet breaks. Ana can't just stop it, because the chef relies on it. Instead, Ana uses `making give-up`, and says how long it will be kept:
 
@@ -143,7 +143,6 @@ The old one is stopped only when the new one answers, so there is always one to 
 ## Good to know
 
 - **It can only be reached from the same computer.** A real tablet would need it to be opened to the network, which isn't built.
-- **After a no, the chef can't have one of their own yet.** One was approved, and a second would need an approval of its own, which isn't built.
 - **Everybody is trusted.** That is a decision for this first version, and the full one will need people to identify themselves. Nothing checks that Kim is Kim, so anybody who can run the commands could give both names.
 - **The amounts aren't enforced.** Java is told to keep its data within half of the memory, and nothing stops the program from going over the whole.
 

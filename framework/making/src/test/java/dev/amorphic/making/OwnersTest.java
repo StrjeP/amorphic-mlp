@@ -147,7 +147,8 @@ class OwnersTest {
         assertThat(why(kitchen.owners().decline(baker, "Ana", "head-waiter", " "))).startsWith("say why");
         assertThat(kitchen.owners().decline(baker, "Ana", "head-waiter", "it is slow")).isInstanceOf(Approvals.Answer.Declined.class);
         assertThat(proposed()).isEmpty();
-        assertThat(no("baker", Accept.RUNNING)).endsWith("and head-waiter said no to baker: it is slow");
+        assertThat(no("baker", Accept.RUNNING)).endsWith("and head-waiter said no to baker: it is slow; to have one of your own, ask again"
+                + " and accept new");
         assertThat(why(kitchen.owners().share(IT, "Dee", "baker", "please"))).isEqualTo("head-waiter has said no: it is slow");
         assertThat(isSent("chef")).isTrue();
 

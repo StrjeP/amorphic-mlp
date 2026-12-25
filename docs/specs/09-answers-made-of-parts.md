@@ -184,6 +184,12 @@ It isn't a **template**. The catalogue has those already, and each says, for one
 - **From that day its owner may stop it.** Nothing is stopped by the system. When nobody else uses it, it says that it can be stopped, and a person does that.
 - **Whoever takes it over may also start it again,** and is asked about whatever would replace it. What takes its place is shared as it was.
 
+**One of its own.** A team that was refused may have its own, if it accepts *new*. The same is true if nobody is running one that could be shared.
+
+- **The recipe isn't approved again, or tested again.** What is approved is one more instance: for its cost, by somebody from the team that would own it, and for what it opens, by somebody from the module's team.
+- **Each team may have one,** and starts, shares, gives up and replaces its own. A team that has one is sent there, and not to anybody else's.
+- **A new version is approved for each team.** The first is asked first, because that is when the recipe is tested and written down. If that is turned down, no other team can have it either.
+
 **The cost goes to whoever asked for it,** or took it over. Sharing that cost, or giving credit when others use it, is left for later. Recording who asked and who uses it, from the beginning, means that it can still be worked out.
 
 ## 10. What exists, and what is missing
@@ -203,7 +209,7 @@ It isn't a **template**. The catalogue has those already, and each says, for one
 | Proposing, and approving by name | Built |
 | A recipe for the front, with an ingredient left open | Built, for a front and a module: the catalogue checks what fills it ([spec 05](05-catalogue.md), section 51), and it can be approved and started |
 | Finding what was made from an old version, and replacing it | Built (section 6) |
-| Sharing an instance, handing it over and giving it up | Built, by command (section 9). **Missing:** one of its own for a team that was refused |
+| Sharing an instance, handing it over and giving it up | Built, by command (section 9), and one of its own for a team that was refused |
 | Knowing who uses an instance | Built, for what was made from a recipe of parts: its owner agreed to each team. For the rest, the Concierge records who it sent where |
 
 **The ways a version can be called came first.** Without them, the system could build something that it doesn't need. A request that says what each part must be came second.

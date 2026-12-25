@@ -252,7 +252,16 @@ class MainTest {
         run(0, with("share", INSTANCE, "--by", "Carl", "--as", "chef", "--why", "to plan the menus"));
         assertThat(run(0, with("decline", "share-larder-over-rest-1.0-1-with-chef", "--by", "Ana", "--as", "head-waiter", "--why", "it's slow")))
                 .isEqualTo("turned down by head-waiter: it's slow");
-        assertThat(run(1, asks("--as", "chef", "--over", "rest", "--accept", "new"))).endsWith("and head-waiter said no to chef: it's slow");
+        assertThat(run(1, asks("--as", "chef", "--over", "rest"))).contains("and head-waiter said no to chef: it's slow")
+                .endsWith("to have one of your own, ask again and accept new");
+        String another = "another-larder-over-rest-1.0-for-chef";
+        assertThat(run(0, asks("--as", "chef", "--over", "rest", "--accept", "new"))).startsWith("proposed, as " + another + "\n");
+        assertThat(run(0, with("approve", another, "--by", "Carl", "--as", "chef"))).startsWith("recorded, and still waiting for larder-team");
+        assertThat(run(0, with("approve", another, "--by", "Kim", "--as", "larder-team")))
+                .isEqualTo("recorded, and chef may have one of its own from " + RECIPE + "\nchef may start it");
+        run(0, with("start", RECIPE, "--by", "Carl", "--as", "chef", "--settings", dir.resolve("larder.yaml").toString()));
+        assertThat(run(0, with("list"))).contains("larder-over-rest-1.0-1\n", ", for head-waiter\n", "larder-over-rest-1.0-2\n", ", for chef\n");
+        run(0, with("stop", "larder-over-rest-1.0-2", "--by", "Carl", "--as", "chef", "--why", "the end"));
         assertThat(run(0, with("give-up", INSTANCE, "--by", "Ana", "--as", "head-waiter", "--why", "no tablet")))
                 .endsWith("nobody else uses it, so head-waiter can stop it");
         assertThat(run(0, with("list"))).endsWith("head-waiter has given it up, and nobody else uses it, so it can be stopped");

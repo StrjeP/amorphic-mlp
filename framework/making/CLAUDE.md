@@ -20,12 +20,18 @@ Spec 09, sections 4 and 6; plan: `docs/history/parts-plan.md` (finished). It joi
 - Each proposal here is for one team, and one approval settles it, by somebody other than the person who asked. It is worked out from `shared.jsonl` each time, and the decision log only keeps what was decided.
 - `stop` is refused while others use it, until the day its owner named when giving it up. That day can't be brought forward while others rely on it.
 - **Handing over changes two records:** `Making.handOver` writes the new owner in `wanted.jsonl`, for the recipe and for whatever would replace it, so that they may start it again. Anything agreed about a replacement that isn't approved yet is asked again. Then `made.jsonl`, which is what ends the proposal.
-- `Running.start` copies the shares to whatever takes over, before it starts. One that fails to start leaves its name free, so the next try finds them.
-- Not built: another instance for a team that was refused. `start` still allows one for each approved recipe.
+- `Running.start` copies the shares to whatever takes over, once that answers. One that fails to start leaves its name free, and another team may be the next to have it. So nothing is kept under that name, and one that had stopped by itself stays in the list until something has taken over.
+- `Shares.own`: a team that has one from the same recipe can't ask to share another's, isn't asked to take one over, and is always sent to its own (`Sharing.owns`).
+
+**One of its own for another team** (`Another`, in `another.jsonl`)
+
+- `approved(recipe)` lists every team that may have one: the first, from `wanted.jsonl`, and then each with an `approved` line here. `start` allows one for each, and only replaces that team's own.
+- It is proposed on *new* to a team that was refused, or if nobody is running one. A team that hasn't asked to share is told to do that first. Nothing is tested again, and nothing is written in the catalogue.
+- What to have in place of an old one is approved for each team: the first by `larder-over-rest-1.1`, and the others by `another-larder-over-rest-1.1-for-chef`, once the first is approved. If the first is turned down, so is it for everybody.
 
 **What runs** (`Running`, `Made`)
 
-- `start(recipe, by, as, settings, port)` needs the recipe's `made` decision (`Making.approved`), and `as` to be the owner in it. An entry written by hand has none. `governor` is refused as `by`. Nothing checks names, or whoever can run the command: everybody is trusted in this version (spec 09, section 11).
+- `start(recipe, by, as, settings, port)` needs the recipe's `made` decision, and `as` to be one of the owners in `Making.approved`. An entry written by hand has none. `governor` is refused as `by`. Nothing checks names, or whoever can run the command: everybody is trusted in this version (spec 09, section 11).
 - **One at a time:** `Turn` holds `made.lock` while one is started or stopped, and while a command proposes or takes an answer, across programs too. Otherwise two commands could each start one, or two people could agree without either seeing the other. A program that calls `Making` itself doesn't take a turn.
 - **Order matters.** Everything that can be refused is, then the inventory is told (`Notice.STARTING`), then the program starts, then it has to answer `/meta` as itself, then it is recorded, and only then is the one it replaces stopped. One that fails on the way is ended in the inventory too.
 - The program gets a cleared environment, and its settings on standard input. We write them in no record, log or message, but what the module prints goes to `logs/`, and its last line is the reason given when it doesn't start. `-Xmx` is half the agreed room: Java needs the rest, and nothing enforces the whole.
