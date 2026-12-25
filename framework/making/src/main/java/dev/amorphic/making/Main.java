@@ -7,7 +7,9 @@ import dev.amorphic.addressing.Instance;
 import dev.amorphic.approval.Approvals;
 import dev.amorphic.approval.FileDecisions;
 import dev.amorphic.catalogue.FileCatalogue;
+import dev.amorphic.concierge.Accept;
 import dev.amorphic.concierge.Concierge;
+import dev.amorphic.concierge.Request;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.RemoteInventory;
 import java.io.IOException;
@@ -30,8 +32,11 @@ import java.util.stream.StreamSupport;
 public final class Main {
 
     static final String HELP = """
-            Starts what was approved, on this computer, stops it, and finds what could take its place.
+            Finds something that can answer you. If nothing running can, it proposes what could be made, and starts it here once
+            it is approved.
 
+              ask <what> [--as <who asks>] [--over rest|envelope] [--accept single|running|known|new]
+                                                    what to use, or what could be done. Only new tests and proposes anything
               list                                  what was started here, and what is newer than it was made from
               propose                               test what could take the place of whatever is out of date, and propose it
               waiting                               what is proposed, and who still has to agree
@@ -41,6 +46,7 @@ public final class Main {
                                                     start one, and stop what it takes the place of
               stop <instance> --by <name> --as <who asked> --why <reason>
 
+            <what> is what you need, such as pkg:kitchen/larder.
             <proposal> is its name in the list of what is waiting, such as larder-over-rest-1.0.
             <recipe> is one that was approved, such as pkg:recipe/larder-over-rest@1.0.
             --settings is a file with what the module has to be given, such as  stock: /home/larder/stock.json
@@ -50,7 +56,7 @@ public final class Main {
             people it concerns agree, and it believes whoever says that they are one of them.""";
 
     private static final Map<String, Set<String>> OPTIONS = Map.of("list", Set.of("where"), "propose", Set.of("where"), "waiting", Set.of("where"),
-            "approve", Set.of("by", "as", "where"), "decline", Set.of("by", "as", "why", "where"),
+            "ask", Set.of("as", "over", "accept", "where"), "approve", Set.of("by", "as", "where"), "decline", Set.of("by", "as", "why", "where"),
             "start", Set.of("by", "as", "settings", "port", "where"), "stop", Set.of("by", "as", "why", "where"));
     private static final Duration LOOK = Duration.ofSeconds(5);
 
@@ -97,6 +103,7 @@ public final class Main {
                 case "list" -> list(here(options).running());
                 case "propose" -> propose(here(options));
                 case "waiting" -> waiting(here(options).making());
+                case "ask" -> ask(Address.parse(args[1]), options);
                 case "approve", "decline" -> answer(args[0], args[1], options);
                 default -> run(args[0], args[1], options);
             };
@@ -108,6 +115,20 @@ public final class Main {
             out.println(e.getMessage());
             return 1;
         }
+    }
+
+    /** Somebody needs something. They are told what to use, or what could be done if they will go further. */
+    private int ask(Address wanted, Map<String, String> options) {
+        Request request = new Request(wanted, options.get("as"), options.get("over"))
+                .accepting(options.containsKey("accept") ? Accept.of(options.get("accept")) : null);
+        Here here = here(options);
+        // Only that can write anything down as proposed, so nobody else has to wait their turn.
+        Reply reply = request.accept() != Accept.NEW ? here.making().ask(request, LOOK)
+                : here.turn().take(() -> here.making().ask(request, LOOK), why -> {
+                    throw new IllegalStateException(why);
+                });
+        out.println(Listing.of(reply));
+        return reply instanceof Reply.No || reply instanceof Reply.CannotTell ? 1 : 0;
     }
 
     /** Starts or stops something. */
