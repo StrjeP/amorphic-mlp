@@ -41,15 +41,19 @@ public final class Main {
             it is approved.
 
               ask <what> [--as <who asks>] [--over rest|envelope] [--accept single|running|known|new]
+                  [--near <place or instance>] [--only <place>]
                   [--most-memory <amount>] [--most-processors <number>] [--start-within <time>]
                                                     what to use, or what could be done. Only new tests and proposes anything.
-                                                    The last three are the most you will allow for one that has to be started
-                                                    or made, such as "100 MB", 0.5 and 2m
+                                                    Near prefers whatever is closest to you, and only has nothing from anywhere
+                                                    else. The last three are the most you will allow for one that has to be
+                                                    started or made, such as "100 MB", 0.5 and 2m
               list                                  what was started here, and what is newer than it was made from
               propose                               test what could take the place of whatever is out of date, and propose it
               waiting                               what is proposed, and who still has to agree
               approve <proposal> --by <name> --as <team>
               decline <proposal> --by <name> --as <team> --why <reason>
+              take-back <proposal> --by <name> --as <team> --why <reason>
+                                                    undo your team's yes, while somebody else still has to agree
               start <recipe> --by <name> --as <who asked> [--settings <file>] [--port <number>]
                                                     start one, and stop what it takes the place of
               stop <instance> --by <name> --as <whose it is> --why <reason>
@@ -60,6 +64,7 @@ public final class Main {
                                                     shares it is asked to take it over, and you keep it until that day
 
             <what> is what you need, such as pkg:kitchen/larder.
+            <place> is one that the catalogue or a platform knows, such as pkg:place.region/paris.
             <proposal> is its name in the list of what is waiting, such as larder-over-rest-1.0.
             <instance> is what was started, such as larder-over-rest-1.0-1.
             <recipe> is one that was approved, such as pkg:recipe/larder-over-rest@1.0.
@@ -69,10 +74,18 @@ public final class Main {
             It starts only what was approved, and only for whoever owns it. What it proposes changes nothing until the
             people it concerns agree, and it believes whoever says that they are one of them.""";
 
-    private static final Map<String, Set<String>> OPTIONS = Map.of("list", Set.of("where"), "propose", Set.of("where"), "waiting", Set.of("where"),
-            "share", Set.of("by", "as", "why", "where"), "give-up", Set.of("by", "as", "why", "until", "where"),
-            "ask", Set.of("as", "over", "accept", "most-memory", "most-processors", "start-within", "where"), "approve", Set.of("by", "as", "where"), "decline", Set.of("by", "as", "why", "where"),
-            "start", Set.of("by", "as", "settings", "port", "where"), "stop", Set.of("by", "as", "why", "where"));
+    private static final Map<String, Set<String>> OPTIONS = Map.ofEntries(
+            Map.entry("ask", Set.of("as", "over", "accept", "near", "only", "most-memory", "most-processors", "start-within", "where")),
+            Map.entry("list", Set.of("where")),
+            Map.entry("propose", Set.of("where")),
+            Map.entry("waiting", Set.of("where")),
+            Map.entry("approve", Set.of("by", "as", "where")),
+            Map.entry("decline", Set.of("by", "as", "why", "where")),
+            Map.entry("take-back", Set.of("by", "as", "why", "where")),
+            Map.entry("start", Set.of("by", "as", "settings", "port", "where")),
+            Map.entry("stop", Set.of("by", "as", "why", "where")),
+            Map.entry("share", Set.of("by", "as", "why", "where")),
+            Map.entry("give-up", Set.of("by", "as", "why", "until", "where")));
     private static final Duration LOOK = Duration.ofSeconds(5);
 
     /** Those that aren't about one thing. */
@@ -120,7 +133,7 @@ public final class Main {
                 case "waiting" -> waiting(here(options));
                 case "share", "give-up" -> owners(args[0], Instance.name(args[1]), options);
                 case "ask" -> ask(Address.parse(args[1]), options);
-                case "approve", "decline" -> answer(args[0], args[1], options);
+                case "approve", "decline", "take-back" -> answer(args[0], args[1], options);
                 default -> run(args[0], args[1], options);
             };
         } catch (IllegalArgumentException e) {
@@ -135,7 +148,7 @@ public final class Main {
 
     /** Somebody needs something. They are told what to use, or what could be done if they will go further. */
     private int ask(Address wanted, Map<String, String> options) {
-        Request request = new Request(wanted, options.get("as"), options.get("over"))
+        Request request = new Request(wanted, options.get("as"), options.get("over"), place(options.get("near")), place(options.get("only")))
                 .accepting(options.containsKey("accept") ? Accept.of(options.get("accept")) : null)
                 .within(Limits.of(options.get("most-memory"), options.get("most-processors"), options.get("start-within")));
         Here here = here(options);
@@ -182,16 +195,21 @@ public final class Main {
         return 0;
     }
 
-    /** Somebody agrees to a proposal, or turns it down. */
+    /** Somebody agrees to a proposal, turns it down, or takes back that they agreed. */
     private int answer(String what, String id, Map<String, String> options) {
         String by = needed(options, "by");
         String as = needed(options, "as");
-        String why = what.equals("decline") ? needed(options, "why") : null;
+        String why = what.equals("approve") ? null : needed(options, "why");
         Here here = here(options);
-        Approvals.Answer answer = here.turn().take(() -> here.owners().has(id)
-                ? why == null ? here.owners().approve(id, by, as) : here.owners().decline(id, by, as, why)
-                : why == null ? here.making().approve(id, by, as) : here.making().decline(id, by, as, why),
-                Approvals.Answer.Refused::new);
+        Approvals.Answer answer = here.turn().take(() -> {
+            boolean theirs = here.owners().has(id);
+            return switch (what) {
+                case "approve" -> theirs ? here.owners().approve(id, by, as) : here.making().approve(id, by, as);
+                case "decline" -> theirs ? here.owners().decline(id, by, as, why) : here.making().decline(id, by, as, why);
+                default -> theirs ? new Approvals.Answer.Refused("nobody has answered " + id + " yet, so there is nothing to take back")
+                        : here.making().withdraw(id, by, as, why);
+            };
+        }, Approvals.Answer.Refused::new);
         out.println(Listing.of(answer));
         // It may have been proposed again since they last looked, so this is what they agreed to.
         if (answer instanceof Approvals.Answer.Waiting) {
@@ -323,6 +341,10 @@ public final class Main {
             throw new IllegalArgumentException(file + " isn't a list of names and values");
         }
         return read;
+    }
+
+    private static Address place(String place) {
+        return place == null ? null : Address.parse(place);
     }
 
     private static LocalDate day(String day) {

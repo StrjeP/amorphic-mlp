@@ -49,6 +49,8 @@ So nobody has to say what the front is written in. It has to be able to use a Ja
 | **Limits** | At most £5 a month. An answer within 200 ms | Not past the limit |
 | **Preferences** | Cheaper before quicker. One that exists before a new one | Yes. They put the choices in order |
 
+*Built, 25 December 2026: a caller can say the only place that will do, as a constraint.* Something that runs there is found. Nothing new is offered, because what is started runs on the computer where the command is used, and nothing says which place that is.
+
 *Built, 25 December 2026: limits on memory, on processors, and on how long something may take to start.*
 
 - **They are about what has to be made or started.** What runs already takes nothing more, so it isn't compared.
@@ -123,6 +125,7 @@ A new recipe isn't used at once. Two parts that work well may still be wrong tog
 - **Only what passed is proposed.** If it didn't, the caller is told what went wrong, and nobody is asked to agree.
 - **The two have to be different people,** and the system can't be either of them. If the module's own team is asking, it has both reasons, and one person answers for it.
 - **An approval is for what was shown:** the owner, the room, and the time to start. If one of those changes, everybody is asked again.
+- **A team can take its answer back,** with a reason, until everybody has agreed. The proposal then waits for that team again. Once everybody has, the recipe is in the catalogue, and what was made from it can only be stopped.
 - **One that is turned down isn't proposed again,** and whoever asks later is told who turned it down, and why. A new version of the module or of the recipe is a new proposal.
 - **Each answers with a command,** which believes whoever says who they are (section 11).
 

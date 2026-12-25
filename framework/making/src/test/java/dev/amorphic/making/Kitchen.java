@@ -14,8 +14,13 @@ import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.CatalogueView;
 import dev.amorphic.inventory.HttpHealthProbe;
 import dev.amorphic.inventory.HttpMetaProbe;
+import dev.amorphic.inventory.Instances;
 import dev.amorphic.inventory.ObservedInventory;
+import dev.amorphic.inventory.PlatformReport;
+import dev.amorphic.inventory.Platforms;
 import dev.amorphic.inventory.RoutingView;
+import dev.amorphic.inventory.Sources;
+import dev.amorphic.inventory.Whereabouts;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -103,6 +108,8 @@ final class Kitchen {
     final Decisions decisions;
     /** What inside the program serves now. */
     private final List<RoutingView.Role> table = new ArrayList<>();
+    /** What the platforms say is running, and where. */
+    private final List<PlatformReport> reports = new ArrayList<>();
     /** It follows whatever is started, by asking it who it is. */
     final ObservedInventory inventory;
     /** What the layer does to the module's answers. A good one does nothing. */
@@ -123,8 +130,27 @@ final class Kitchen {
         serves(LARDER_1);
         this.inventory = new ObservedInventory(() -> new RoutingView(1, "kitchen.yaml", table),
                 () -> new EvidenceView(1, List.of(), List.of()), new HttpHealthProbe(), new HttpMetaProbe(),
-                () -> new CatalogueView(now().catalogue(), null, Map.of(), now().places(), now().recipesOfParts()), 0, CLOCK, Map.of(),
-                dir.resolve("bindings.jsonl"));
+                () -> new CatalogueView(now().catalogue(), null, Map.of(), now().places(), now().recipesOfParts()),
+                () -> Instances.NONE, 0, CLOCK, Map.of(), dir.resolve("bindings.jsonl"),
+                new Platforms(() -> new Sources.Reports(List.copyOf(reports), List.of()), dir.resolve("platforms.jsonl"), Whereabouts.FRESH));
+    }
+
+    /** Two floors of the restaurant, which are places. */
+    static final String FLOORS = """
+              - entry: pkg:place.region/cellar
+                about: { description: Downstairs. }
+              - entry: pkg:place.region/attic
+                about: { description: Upstairs. }
+              - entry: pkg:place.computer/till
+                about: { description: The computer beside the wine. }
+                inside: { places: [pkg:place.region/cellar] }
+            """;
+
+    /** A platform says that {@code instance} runs on the till, which is in the cellar. */
+    void isOnTheTill(String instance) {
+        reports.add(new PlatformReport(PlatformReport.SCHEMA, "head-office", CLOCK.instant(), "pkg:place.computer/till", "the-till",
+                Map.of(), List.of(), List.of(), List.of(new PlatformReport.Found("larder", "id-1", instance,
+                        new PlatformReport.Image(List.of("sha256:d4a"), null), List.of(), true, Map.of()))));
     }
 
     /** One with the larder and the recipe. */

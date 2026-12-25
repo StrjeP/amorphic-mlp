@@ -205,6 +205,7 @@ class MakingTest {
                 .containsExactly("pkg:recipe/larder-over-rest@1.0 was turned down by larder-team: the stock list isn't for guests");
         assertThat(why(kitchen.making().approve(Kitchen.PROPOSED, "Ana", "head-waiter"))).startsWith("nothing is proposed as");
         assertThat(why(kitchen.making().decline(Kitchen.PROPOSED, "Ana", "head-waiter", "no"))).startsWith("nothing is proposed as");
+        assertThat(why(kitchen.making().withdraw(Kitchen.PROPOSED, "Ana", "head-waiter", "no"))).startsWith("nothing is proposed as");
         assertThat(kitchen.tests).isEqualTo(1);
     }
 
@@ -216,6 +217,29 @@ class MakingTest {
 
         assertThat(kitchen.making().approve(Kitchen.PROPOSED, "Kim", "larder-team")).isInstanceOf(Waiting.class);
         assertThat(kitchen.now().recipesOfParts().addresses()).doesNotContain(Kitchen.LARDER_OVER_REST);
+        assertThat(kitchen.making().proposals().getFirst().standing().left()).containsExactly("head-waiter");
+        assertThat(kitchen.making().approve(Kitchen.PROPOSED, "Ana", "head-waiter")).as("they may think again").isInstanceOf(Complete.class);
+        assertThat(why(kitchen.making().withdraw(Kitchen.PROPOSED, "Ana", "head-waiter", "too dear")))
+                .isEqualTo("everybody agreed to larder-over-rest-1.0, and it is done, so it can't be taken back");
+    }
+
+    @Test
+    void onlyATeamThatAgreedTakesItBackAndSaysWhy() {
+        assertThat(why(kitchen.making().withdraw(Kitchen.PROPOSED, "Ana", "head-waiter", "no")))
+                .isEqualTo("nothing is proposed as larder-over-rest-1.0 now");
+        proposed();
+        assertThat(why(kitchen.making().withdraw(Kitchen.PROPOSED, "Ana", "head-waiter", "no")))
+                .isEqualTo("head-waiter hasn't agreed to larder-over-rest-1.0, so there is nothing to take back");
+        kitchen.making().approve(Kitchen.PROPOSED, "Ana", "head-waiter");
+        assertThat(why(kitchen.making().withdraw(Kitchen.PROPOSED, "Kim", "larder-team", "no"))).startsWith("larder-team hasn't agreed");
+        assertThat(why(kitchen.making().withdraw(Kitchen.PROPOSED, "governor", "head-waiter", "no")))
+                .isEqualTo("the system proposed it, so it can't take back an answer to it as well");
+        assertThat(why(kitchen.making().withdraw(Kitchen.PROPOSED, " ", "head-waiter", "no")))
+                .isEqualTo("say who you are, to take back an answer to something");
+        assertThat(why(kitchen.making().withdraw(Kitchen.PROPOSED, "Ana", "head-waiter", " "))).startsWith("say why");
+        assertThat(kitchen.making().withdraw(Kitchen.PROPOSED, "Bo", "head-waiter", "Ana is away")).as("the team's answer, not Ana's")
+                .isInstanceOf(Waiting.class);
+        assertThat(kitchen.making().proposals().getFirst().standing().given()).isEmpty();
     }
 
     static final String ANOTHER_OWNER = """
