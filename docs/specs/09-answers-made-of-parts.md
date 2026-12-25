@@ -176,7 +176,15 @@ It isn't a **template**. The catalogue has those already, and each says, for one
 - If nobody will, its owner keeps it until a date, and everybody using it is told. An accepted risk works in the same way today.
 - If nobody uses it, the system proposes taking the instance down. The recipe stays in the catalogue, so it can be started again.
 
-**The cost goes to whoever asked for it.** Sharing that cost, or giving credit when others use it, is left for later. Recording who asked and who uses it, from the beginning, means that it can still be worked out.
+**How it works.** Built 24 December 2026, by command:
+
+- **A team asks to share it, and says what for.** One person from the owner's team agrees or says no, and it can't be the person who asked. The yes lasts until that team says that it doesn't need it any more, and a no until somebody else owns it.
+- **Nobody is sent there without that yes.** The Concierge says whose it is instead.
+- **Its owner can't stop it while others use it.** The owner gives it up first, and names a day. Each team that uses it is asked to take it over, and the first to agree owns it. That day can be put off, and not brought forward.
+- **From that day its owner may stop it.** Nothing is stopped by the system. When nobody else uses it, it says that it can be stopped, and a person does that.
+- **Whoever takes it over may also start it again,** and is asked about whatever would replace it. What takes its place is shared as it was.
+
+**The cost goes to whoever asked for it,** or took it over. Sharing that cost, or giving credit when others use it, is left for later. Recording who asked and who uses it, from the beginning, means that it can still be worked out.
 
 ## 10. What exists, and what is missing
 
@@ -195,8 +203,8 @@ It isn't a **template**. The catalogue has those already, and each says, for one
 | Proposing, and approving by name | Built |
 | A recipe for the front, with an ingredient left open | Built, for a front and a module: the catalogue checks what fills it ([spec 05](05-catalogue.md), section 51), and it can be approved and started |
 | Finding what was made from an old version, and replacing it | Built (section 6) |
-| Sharing an instance, handing it over and giving it up | **Missing** (section 9). Today anybody who may have the recipe is sent to what it made, and its owner isn't asked |
-| Knowing who uses an instance | **Partly.** The Concierge records who it sent where |
+| Sharing an instance, handing it over and giving it up | Built, by command (section 9). **Missing:** one of its own for a team that was refused |
+| Knowing who uses an instance | Built, for what was made from a recipe of parts: its owner agreed to each team. For the rest, the Concierge records who it sent where |
 
 **The ways a version can be called came first.** Without them, the system could build something that it doesn't need. A request that says what each part must be came second.
 

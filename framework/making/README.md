@@ -2,7 +2,7 @@
 
 A restaurant has a small program that knows what is in the larder. It can only be asked from inside the program that plans the menus. The head waiter would like to ask it from a tablet, which uses REST, a common way for programs to talk across a network.
 
-[The Concierge](../concierge/README.md) finds what is already running, so it has to say no. But the kitchen has a recipe for exactly this: a REST layer that can be put in front of any small program like the larder's. This part finds the recipe, has it tried, and asks the people it concerns. Once they agree, it can be started, and replaced when it is out of date.
+[The Concierge](../concierge/README.md) finds what is already running, so it has to say no. But the kitchen has a recipe for exactly this: a REST layer that can be put in front of any small program like the larder's. This part finds the recipe, has it tried, and asks the people it concerns. Once they agree, it can be started, shared with others, and replaced when it is out of date.
 
 ## How far will you go?
 
@@ -63,14 +63,14 @@ If the terms change before both have agreed, everybody is asked again. If somebo
 
 ## Started, and found
 
-**The system never starts anything.** Ana does, with a command, and says where today's stock list is. Then anybody who asks for the larder over REST is sent there:
+**The system never starts anything.** Ana does, with a command, and says where today's stock list is. Then the head waiter is sent there:
 
 ```text
 started: pkg:instance/larder-over-rest-1.0-1
     made from pkg:recipe/larder-over-rest@1.0, for head-waiter
     at http://localhost:8091
 
-the chef asks for the larder over REST:
+the head waiter asks for the larder over REST:
 use pkg:kitchen/larder@1.0?lang=java: GET http://localhost:8091/larder
     it is the one serving now, inside what was made from pkg:recipe/larder-over-rest@1.0
 
@@ -79,6 +79,48 @@ GET http://localhost:8091/larder?shelf=top
 ```
 
 It is a program of its own, with the larder inside it. The command starts only what was approved, only for whoever asked for it, and only one of each.
+
+## Shared, and given up
+
+It belongs to the head waiter, who pays for it. So when the chef asks for the same thing, the head waiter decides. The chef's team asks with `making share`:
+
+```text
+the chef asks for the larder over REST:
+no: nothing that can be used now meets pkg:kitchen/larder, asked over REST
+    pkg:kitchen/larder@1.0?lang=java runs inside pkg:instance/larder-over-rest-1.0-1, which belongs to head-waiter, and chef hasn't asked to share it
+
+Carl, as chef, asks to share it:
+asked, as share-larder-over-rest-1.0-1-with-chef
+    chef would like to use pkg:instance/larder-over-rest-1.0-1: to plan the menus
+    nobody else uses it yet
+    waiting for head-waiter
+        owns it, and would go on paying for it
+        more calls would come to it, and they may hold private details that yours don't
+
+Ana, as head-waiter, agrees:
+recorded, and chef may use pkg:instance/larder-over-rest-1.0-1 too
+```
+
+A yes covers the chef's team until they say that they don't need it any more. If it is a no, the chef is told why.
+
+Later, the head waiter's tablet breaks. Ana can't just stop it, because the chef relies on it. Instead, Ana uses `making give-up`, and says how long it will be kept:
+
+```text
+Ana, as head-waiter, gives it up:
+given up: pkg:instance/larder-over-rest-1.0-1
+    head-waiter keeps it until 31 January 2027, unless somebody takes it over
+asked, as hand-over-larder-over-rest-1.0-1-to-chef
+    head-waiter doesn't need pkg:instance/larder-over-rest-1.0-1 any more: the tablet broke
+    it needs 128 MB of memory and 0.35 of a processor
+    if nobody takes it over, it may be stopped from 31 January 2027
+    waiting for chef
+        uses it, and would own it and pay for it
+
+Carl, as chef, agrees:
+recorded, and chef owns pkg:instance/larder-over-rest-1.0-1 now, and pays for it
+```
+
+If nobody takes it over, it may be stopped from that day, and everybody who is sent there is told so. The system never stops it.
 
 ## Made again
 
@@ -96,11 +138,12 @@ started: pkg:instance/larder-over-rest-1.1-1
 stopped: pkg:instance/larder-over-rest-1.0-1, since pkg:instance/larder-over-rest-1.1-1 takes its place
 ```
 
-The old one is stopped only when the new one answers, so there is always one to ask. A new version of the larder is handled in the same way, once it is in use.
+The old one is stopped only when the new one answers, so there is always one to ask. Whoever shared the old one shares the new one. A new version of the larder is handled in the same way, once it is in use.
 
 ## Good to know
 
 - **It can only be reached from the same computer.** A real tablet would need it to be opened to the network, which isn't built.
+- **After a no, the chef can't have one of their own yet.** One was approved, and a second would need an approval of its own, which isn't built.
 - **Everybody is trusted.** That is a decision for this first version, and the full one will need people to identify themselves. Nothing checks that Kim is Kim, so anybody who can run the commands could give both names.
 - **The amounts aren't enforced.** Java is told to keep its data within half of the memory, and nothing stops the program from going over the whole.
 
@@ -110,11 +153,12 @@ The old one is stopped only when the new one answers, so there is always one to 
 |---|---|
 | `Making` | Asking, agreeing, turning it down, and finding what is newer |
 | `Running` | Starting, stopping, and replacing |
+| `Owners`, `Shares` | Sharing, handing over and giving up. The Concierge asks `Shares` before it sends anybody there |
 | `Programs` | How each one is run, whether to use it or only to try it |
 | `Main` | The command, for every step above. `./gradlew :making:installDist` builds it, and `framework/making/build/install/making/bin/making help` says what it can do |
 | `Reply` | What a caller can be told |
 | `Tests`, `FrontTests` | What says whether it passed, kept apart from what proposes it |
 | [`ReadmeTest`](src/test/java/dev/amorphic/making/ReadmeTest.java) | The examples above, checked each time the tests run |
 
-- **The rules in full:** [spec 09, sections 4, 6 and 8](../../docs/specs/09-answers-made-of-parts.md)
+- **The rules in full:** [spec 09, sections 4, 6, 8 and 9](../../docs/specs/09-answers-made-of-parts.md)
 - **Next:** [approval](../approval/README.md), which keeps who agreed and what they saw

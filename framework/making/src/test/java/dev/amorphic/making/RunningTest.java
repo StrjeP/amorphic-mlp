@@ -79,7 +79,7 @@ class RunningTest {
         assertThat(made.instance()).isEqualTo("pkg:instance/larder-over-rest-1.0-1");
         assertThat(made.owner()).isEqualTo("head-waiter");
 
-        for (String caller : List.of("head-waiter", "chef")) {
+        for (String caller : List.of("head-waiter")) {
             Answer.Directions to = sent(caller);
             assertThat(to.version()).isEqualTo(Kitchen.LARDER_1);
             assertThat(to.where()).isEqualTo(made.where());
@@ -325,7 +325,7 @@ class RunningTest {
         Made again = ((Running.Started) start(Kitchen.LARDER_OVER_REST)).made();
         assertThat(again.instance()).isEqualTo("pkg:instance/larder-over-rest-1.0-2");
         assertThat(kitchen.running().all()).containsExactly(again);
-        assertThat(sent("chef").where()).isEqualTo(again.where());
+        assertThat(sent("head-waiter").where()).isEqualTo(again.where());
     }
 
     @Test
@@ -394,7 +394,7 @@ class RunningTest {
         assertThat(again.proposed().standing().left()).containsExactly("head-waiter", "larder-team");
         assertThat(kitchen.tests).isEqualTo(2);
         assertThat(why(start(REPLACEMENT))).contains("hasn't been approved here");
-        assertThat(sent("chef").where()).isEqualTo(old.where());
+        assertThat(sent("head-waiter").where()).isEqualTo(old.where());
 
         kitchen.agreed("larder-over-rest-1.1");
         assertThat(kitchen.running().again(LOOK).values()).containsExactly(new Making.Again(null, REPLACEMENT, null));
@@ -405,8 +405,8 @@ class RunningTest {
         assertThat(started.instead().why()).isEqualTo("pkg:instance/larder-over-rest-1.1-1 takes its place");
         assertThat(kitchen.running().isThere(old)).isFalse();
         assertThat(kitchen.running().all()).containsExactly(started.made());
-        assertThat(sent("chef").where()).isEqualTo(started.made().where());
-        assertThat(sent("chef").through()).isEqualTo(REPLACEMENT);
+        assertThat(sent("head-waiter").where()).isEqualTo(started.made().where());
+        assertThat(sent("head-waiter").through()).isEqualTo(REPLACEMENT);
         assertThat(kitchen.running().outOfDate(LOOK)).isEmpty();
         assertThat(kitchen.tests).isEqualTo(2);
     }
@@ -420,7 +420,7 @@ class RunningTest {
 
         assertThat(kitchen.running().start(REPLACEMENT, "Ana", "head-waiter", Map.of("stock", "nowhere.json"), 0))
                 .isInstanceOf(Running.Refused.class);
-        assertThat(sent("chef").where()).isEqualTo(old.where());
+        assertThat(sent("head-waiter").where()).isEqualTo(old.where());
     }
 
     @Test
@@ -435,7 +435,7 @@ class RunningTest {
             assertThat(a.proposed()).isNull();
             assertThat(a.why()).startsWith("pkg:recipe/over-rest@1.1 with pkg:kitchen/larder@1.0?lang=java was tried, and isn't proposed");
         });
-        assertThat(sent("chef").where()).isEqualTo(old.where());
+        assertThat(sent("head-waiter").where()).isEqualTo(old.where());
     }
 
     @Test
@@ -476,7 +476,7 @@ class RunningTest {
 
         kitchen.agreed("larder-over-rest-1.1");
         assertThat(((Running.Started) start(REPLACEMENT)).instead()).isNotNull();
-        assertThat(sent("chef").version()).isEqualTo(LARDER_1_1);
+        assertThat(sent("head-waiter").version()).isEqualTo(LARDER_1_1);
     }
 
     @Test

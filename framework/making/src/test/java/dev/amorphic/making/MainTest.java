@@ -181,7 +181,7 @@ class MainTest {
         assertThat(run(0, asks("--as", "head-waiter", "--over", "rest", "--accept", "known"))).startsWith("not running, but " + RECIPE
                 + " is approved, and head-waiter may start it");
         run(0, start());
-        assertThat(run(0, asks("--as", "chef", "--over", "rest"))).startsWith("use pkg:kitchen/larder@1.0?lang=java: GET http://localhost:")
+        assertThat(run(0, asks("--as", "head-waiter", "--over", "rest"))).startsWith("use pkg:kitchen/larder@1.0?lang=java: GET http://localhost:")
                 .contains("inside what was made from " + RECIPE);
         assertThat(run(1, asks("--as", "chef", "--over", "rest", "--accept", "single"))).contains("which is running at http://localhost:");
     }
@@ -213,6 +213,51 @@ class MainTest {
     void ifNobodyKnowsWhatIsRunningItSaysSo() {
         inventory.stop(0);
         assertThat(run(1, asks("--as", "chef", "--over", "rest"))).startsWith("can't tell: ");
+    }
+
+    private static final String INSTANCE = "larder-over-rest-1.0-1";
+
+    /** The chef's team asks to share it, agrees to take it over, and stops it. */
+    @Test
+    void itIsSharedHandedOverAndGivenUpWithCommands() throws IOException {
+        started();
+        assertThat(run(1, asks("--as", "chef", "--over", "rest"))).endsWith("which belongs to head-waiter, and chef hasn't asked to share it");
+        assertThat(run(2, with("share", INSTANCE, "--by", "Carl", "--as", "chef"))).startsWith("it needs --why");
+        assertThat(run(0, with("share", INSTANCE, "--by", "Carl", "--as", "chef", "--why", "to plan the menus")))
+                .startsWith("asked, as share-larder-over-rest-1.0-1-with-chef\n");
+        assertThat(run(0, with("waiting"))).startsWith("share-larder-over-rest-1.0-1-with-chef\n").endsWith("that yours don't");
+        assertThat(run(1, with("approve", "share-larder-over-rest-1.0-1-with-chef", "--by", "Carl", "--as", "chef")))
+                .endsWith("is for head-waiter to answer, and not for chef");
+        assertThat(run(0, with("approve", "share-larder-over-rest-1.0-1-with-chef", "--by", "Ana", "--as", "head-waiter")))
+                .isEqualTo("recorded, and chef may use pkg:instance/larder-over-rest-1.0-1 too");
+        assertThat(run(0, asks("--as", "chef", "--over", "rest"))).startsWith("use ");
+        assertThat(run(0, with("list"))).endsWith("shared with chef");
+
+        assertThat(run(1, with("stop", INSTANCE, "--by", "Ana", "--as", "head-waiter", "--why", "no tablet"))).startsWith("refused: chef uses");
+        assertThat(run(2, with("give-up", INSTANCE, "--by", "Ana", "--as", "head-waiter", "--why", "no tablet", "--until", "soon")))
+                .startsWith("--until is a day, such as 2027-01-31");
+        assertThat(run(1, with("give-up", INSTANCE, "--by", "Ana", "--as", "head-waiter", "--why", "no tablet"))).contains("say until when");
+        assertThat(run(0, with("give-up", INSTANCE, "--by", "Ana", "--as", "head-waiter", "--why", "no tablet", "--until", "2027-01-31")))
+                .startsWith("given up: pkg:instance/larder-over-rest-1.0-1\n    head-waiter keeps it until 31 January 2027, unless somebody"
+                        + " takes it over\nasked, as hand-over-larder-over-rest-1.0-1-to-chef\n");
+        assertThat(run(0, asks("--as", "chef", "--over", "rest"))).endsWith("head-waiter has given it up, and keeps it until 31 January 2027");
+        assertThat(run(0, with("approve", "hand-over-larder-over-rest-1.0-1-to-chef", "--by", "Carl", "--as", "chef")))
+                .isEqualTo("recorded, and chef owns pkg:instance/larder-over-rest-1.0-1 now, and pays for it");
+        assertThat(run(0, with("stop", INSTANCE, "--by", "Carl", "--as", "chef", "--why", "the end"))).startsWith("stopped: ");
+    }
+
+    @Test
+    void anOwnerCanSayNoByCommand() throws IOException {
+        started();
+        run(0, with("share", INSTANCE, "--by", "Carl", "--as", "chef", "--why", "to plan the menus"));
+        assertThat(run(0, with("decline", "share-larder-over-rest-1.0-1-with-chef", "--by", "Ana", "--as", "head-waiter", "--why", "it's slow")))
+                .isEqualTo("turned down by head-waiter: it's slow");
+        assertThat(run(1, asks("--as", "chef", "--over", "rest", "--accept", "new"))).endsWith("and head-waiter said no to chef: it's slow");
+        assertThat(run(0, with("give-up", INSTANCE, "--by", "Ana", "--as", "head-waiter", "--why", "no tablet")))
+                .endsWith("nobody else uses it, so head-waiter can stop it");
+        assertThat(run(0, with("list"))).endsWith("head-waiter has given it up, and nobody else uses it, so it can be stopped");
+        String busy = new Turn(dir).take(() -> run(1, with("share", INSTANCE, "--by", "Dee", "--as", "baker", "--why", "bread")), why -> why);
+        assertThat(busy).startsWith("refused: something else is being done here");
     }
 
     private String[] says(String what, String by, String as, String... more) {

@@ -8,7 +8,6 @@ import dev.amorphic.catalogue.FilledRecipe;
 import dev.amorphic.front.Serve;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.Notice;
-import dev.amorphic.records.JsonLines;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,7 +26,6 @@ import java.util.function.Function;
  * running when whatever started it has gone.
  */
 public final class Running {
-
 
     /**
      * How one version of a front is run as a program of its own.
@@ -63,6 +61,7 @@ public final class Running {
     private final Function<Address, List<Path>> builds;
     private final Path dir;
     private final Clock clock;
+    private final Shares shares;
 
     /**
      * @param inventory told before anything starts or stops, so that it knows where to look
@@ -79,13 +78,12 @@ public final class Running {
         this.builds = Objects.requireNonNull(builds);
         this.dir = Objects.requireNonNull(dir);
         this.clock = Objects.requireNonNull(clock);
+        this.shares = new Shares(dir, clock);
     }
 
     /** Everything that was started and that nobody has stopped, oldest first, whether or not it is still there. */
     public List<Made> all() {
-        Map<String, Made> last = new LinkedHashMap<>();
-        lines().forEach(m -> last.put(m.instance(), m));
-        return last.values().stream().filter(m -> Made.STARTED.equals(m.happened())).toList();
+        return Made.all(dir);
     }
 
     /** Whether {@code made} is still running here. */
@@ -147,10 +145,13 @@ public final class Running {
         } catch (IOException | IllegalArgumentException e) {
             return new Refused("it can't be put at port " + port + ": " + e.getMessage());
         }
+        Instance host = new Instance("pkg:instance/" + Instance.partName(recipe) + "-" + (count(recipe) + 1), recipe, null);
+        List<Made> instead = approved.get().instead() == null ? List.of() : of(approved.get().instead());
+        // Whoever shares what this takes over from goes on with this one. If it doesn't start, the next to try has its name.
+        java.util.stream.Stream.concat(before.stream(), instead.stream()).forEach(m -> shares.carry(m, host.address().toString()));
         // One that stopped by itself is finished with, before another takes over from it.
         before.forEach(m -> end(m, by, "it had stopped by itself"));
 
-        Instance host = new Instance("pkg:instance/" + Instance.partName(recipe) + "-" + (count(recipe) + 1), recipe, null);
         String where = Programs.where(at);
         if (inventory.tell(new Notice(Notice.Planned.STARTING, recipe, where, by, null), Programs.ASK) instanceof Inventory.NotNoted n) {
             return new Refused("the inventory can't be told about it, so nobody would be sent there: " + n.reason());
@@ -167,22 +168,20 @@ public final class Running {
         Made made = new Made(Made.SCHEMA, clock.instant(), Made.STARTED, host.address().toString(), recipe.toString(), owner, by,
                 where, process.pid(), process.toHandle().info().startInstant().orElse(null), null);
         try {
-            JsonLines.append(record(), made);
+            Made.add(dir, made);
         } catch (RuntimeException e) {
             Programs.finish(process.toHandle());
             inventory.tell(new Notice(Notice.Planned.STOPPING, recipe, where, by, "it couldn't be recorded"), Programs.ASK);
             return new Refused("it was stopped again, because it couldn't be recorded: " + e.getMessage());
         }
-        Made instead = null;
-        if (approved.get().instead() != null) {
-            for (Made old : of(approved.get().instead())) {
-                instead = end(old, by, made.instance() + " takes its place");
-            }
+        Made ended = null;
+        for (Made old : instead) {
+            ended = end(old, by, made.instance() + " takes its place");
         }
-        return new Started(made, instead);
+        return new Started(made, ended);
     }
 
-    /** Stops {@code instance}, for {@code why}. Only for whoever owns it. */
+    /** Stops {@code instance}, for {@code why}. Only for whoever owns it, and not while others rely on it. */
     public Outcome stop(Address instance, String by, String as, String why) {
         return new Turn(dir).take(() -> stopIt(instance, by, as, why), Refused::new);
     }
@@ -202,7 +201,8 @@ public final class Running {
         if (!found.get().owner().equals(as != null ? as : by)) {
             return new Refused(instance + " belongs to " + found.get().owner() + ", so nobody else can stop it");
         }
-        return new Stopped(end(found.get(), by, why));
+        Optional<String> relied = shares.relied(found.get());
+        return relied.isPresent() ? new Refused(relied.get()) : new Stopped(end(found.get(), by, why));
     }
 
     /** Something running that was made from what isn't the latest any more, or soon won't be. */
@@ -235,20 +235,12 @@ public final class Running {
                 : Optional.empty();
     }
 
-    private Path record() {
-        return dir.resolve("made.jsonl");
-    }
-
-    private List<Made> lines() {
-        return new JsonLines<>(record(), Made.class).all();
-    }
-
     private List<Made> of(Address recipe) {
         return all().stream().filter(m -> Address.parse(m.recipe()).equals(recipe)).toList();
     }
 
     private long count(Address recipe) {
-        return lines().stream().filter(m -> Made.STARTED.equals(m.happened()) && Address.parse(m.recipe()).equals(recipe)).count();
+        return Made.lines(dir).stream().filter(m -> Made.STARTED.equals(m.happened()) && Address.parse(m.recipe()).equals(recipe)).count();
     }
 
     /** The inventory is told first, so that nobody is sent to it while it stops, and its silence isn't taken for a fault. */
@@ -256,7 +248,7 @@ public final class Running {
         inventory.tell(new Notice(Notice.Planned.STOPPING, Address.parse(made.recipe()), made.where(), by, why), Programs.ASK);
         process(made).ifPresent(Programs::finish);
         Made stopped = made.stopped(clock.instant(), by, why);
-        JsonLines.append(record(), stopped);
+        Made.add(dir, stopped);
         return stopped;
     }
 

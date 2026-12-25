@@ -135,7 +135,7 @@ public sealed interface Answer {
      * A version that wasn't chosen, and the first reason why not.
      *
      * @param failed for {@link Reason#ASKED_FOR_SOMETHING_ELSE}, each part of the request it doesn't meet, as written
-     *               there: {@code @1.0}, {@code oven=gas}. For {@link Reason#ASKED_ANOTHER_WAY}, how the caller would
+     *               there: {@code @1.0}, {@code oven=gas}. For {@link Reason#SOMEBODY_ELSES}, the instance. For {@link Reason#ASKED_ANOTHER_WAY}, how the caller would
      *               ask: {@code rest}. For {@link Reason#SOMEWHERE_ELSE}, the place it had to be in. Otherwise empty
      * @param why    in words, to put after the version's name
      */
@@ -167,6 +167,8 @@ public sealed interface Answer {
          * one thing that a part put in front could change.
          */
         ASKED_ANOTHER_WAY,
+        /** It could be asked in that way, but only inside something that belongs to somebody who hasn't agreed to share it. */
+        SOMEBODY_ELSES,
         /** It would do, but another was better. */
         ANOTHER_IS_BETTER
     }

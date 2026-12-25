@@ -56,9 +56,31 @@ class ReadmeTest {
             String answer = java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(
                     java.net.URI.create(started.made().where() + "/larder?shelf=top")).build(),
                     java.net.http.HttpResponse.BodyHandlers.ofString()).body();
-            assertThat(page()).contains("```text\n" + said(Listing.of(started) + "\n\nthe chef asks for the larder over REST:\n"
-                    + Listing.of(kitchen.making().ask(Kitchen.over("rest", "chef", Accept.RUNNING), LOOK))
+            assertThat(page()).contains("```text\n" + said(Listing.of(started) + "\n\nthe head waiter asks for the larder over REST:\n"
+                    + Listing.of(kitchen.making().ask(Kitchen.over("rest", "head-waiter", Accept.RUNNING), LOOK))
                     + "\n\nGET " + started.made().where() + "/larder?shelf=top\n" + answer, started.made()) + "\n```");
+        } finally {
+            kitchen.close();
+        }
+    }
+
+    @Test
+    void thePageShowsItSharedAndGivenUp() throws IOException {
+        Kitchen kitchen = Kitchen.usual(dir);
+        try {
+            kitchen.approved();
+            Made made = ((Running.Started) kitchen.running().start(Kitchen.LARDER_OVER_REST, "Ana", "head-waiter", kitchen.stock(), 0)).made();
+            dev.amorphic.addressing.Address it = dev.amorphic.addressing.Address.parse(made.instance());
+            assertThat(page()).contains("```text\nthe chef asks for the larder over REST:\n"
+                    + Listing.of(kitchen.making().ask(Kitchen.over("rest", "chef", Accept.RUNNING), LOOK))
+                    + "\n\nCarl, as chef, asks to share it:\n"
+                    + Listing.of(kitchen.owners().share(it, "Carl", "chef", "to plan the menus"))
+                    + "\n\nAna, as head-waiter, agrees:\n"
+                    + Listing.of(kitchen.owners().approve("share-larder-over-rest-1.0-1-with-chef", "Ana", "head-waiter")) + "\n```");
+            assertThat(page()).contains("```text\nAna, as head-waiter, gives it up:\n"
+                    + Listing.of(kitchen.owners().giveUp(it, "Ana", "head-waiter", "the tablet broke", java.time.LocalDate.of(2027, 1, 31)))
+                    + "\n\nCarl, as chef, agrees:\n"
+                    + Listing.of(kitchen.owners().approve("hand-over-larder-over-rest-1.0-1-to-chef", "Carl", "chef")) + "\n```");
         } finally {
             kitchen.close();
         }

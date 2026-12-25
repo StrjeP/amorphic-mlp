@@ -72,17 +72,19 @@ final class Choice {
     private final InventorySnapshot running;
     private final History history;
     private final Nearby nearby;
+    private final Sharing sharing;
     /** Where the caller is; empty if it didn't say, or if nobody knows. */
     private Set<Address> caller = Set.of();
 
     Choice(Request request, Catalogue known, Places places, RecipesOfParts recipes, InventorySnapshot running,
-            History history) {
+            History history, Sharing sharing) {
         this.request = request;
         this.known = known;
         this.recipes = recipes;
         this.running = running;
         this.history = history;
         this.nearby = new Nearby(places, running.whereabouts());
+        this.sharing = sharing;
     }
 
     Answer make() {
@@ -122,8 +124,15 @@ final class Choice {
                 usable = there;
             }
             List<Reached> asWanted = usable.stream().filter(p -> suits(v, p)).toList();
+            List<Reached> allowed = asWanted.stream().filter(p -> kept(p).isEmpty()).toList();
+            if (!allowed.isEmpty()) {
+                left.add(new Left(v, nearest(allowed), allowed.stream().anyMatch(Reached::serves)));
+                continue;
+            }
             if (!asWanted.isEmpty()) {
-                left.add(new Left(v, nearest(asWanted), asWanted.stream().anyMatch(Reached::serves)));
+                Reached theirs = nearest(asWanted);
+                out.add(new RuledOut(v.address(), Reason.SOMEBODY_ELSES, List.of(theirs.instance()), "runs inside "
+                        + theirs.instance() + ", which " + kept(theirs).orElseThrow()));
                 continue;
             }
             out.add(askedAnotherWay(v, usable));
@@ -145,11 +154,19 @@ final class Choice {
             warnings.add(best.version().address() + " was withdrawn: " + best.version().withdrawn());
         }
         Made made = best.at().made();
+        if (made != null) {
+            sharing.notice(best.at().instance()).ifPresent(warnings::add);
+        }
         return new Answer.Directions(request, best.version().address(), instance(best), best.at().where(),
                 access(best), made != null ? List.of(made.access()) : best.at().where() == null ? List.of()
                         : best.version().everyWay(), made == null ? null : made.recipe(),
                 why(best, left.size()) + (made == null ? "" : ", inside what was made from " + made.recipe())
                         + howNear(best.at()), out, running.observedAt(), warnings);
+    }
+
+    /** Why this caller may not be sent there, although it would suit. Only what was made for somebody is theirs. */
+    private Optional<String> kept(Reached at) {
+        return at.made() == null ? Optional.empty() : sharing.kept(at.instance(), request.caller());
     }
 
     /** Who does the work there: a part of whatever is around it, if it was made from a recipe. */

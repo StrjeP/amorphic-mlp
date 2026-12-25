@@ -32,6 +32,12 @@ record Wanted(String schema, Instant at, String by, String wanted, String why, S
 
     static final String SCHEMA = "pkg:schema/wanted@1.0";
 
+    /** The same thing, which would be {@code team}'s. */
+    Wanted wantedBy(String team) {
+        return new Wanted(schema, at, team, wanted, why, instead, asked, name, recipe, with, access, called, owner, needs, starts,
+                tested, untold);
+    }
+
     /** Whether it would still be made of the same things, and still cost the same and concern the same people. */
     boolean sameTerms(Terms now) {
         return owner.equals(now.owner()) && needs.equals(now.needs()) && starts.equals(now.starts());
