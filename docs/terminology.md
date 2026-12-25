@@ -203,7 +203,7 @@ The suggestion as it stood: drop **requirement**: the governor proposes a **want
 |---|---|
 | **Part** | One of the things a recipe of parts brings together (section 15) |
 | **Front** | A part that changes how something is asked for, such as a REST layer over a module. If it also changes what is seen, it is a lens. The one for REST works for any module |
-| **Limit** | The most a caller will allow, such as a cost or a response time |
+| **Limit** | The most a caller will allow, such as an amount of memory or a time to start. There isn't one yet for a price or a response time |
 | **Accept** | How far the caller will let the system go to find an answer: **single**, **running**, **known** or **new** |
 | **Requestor** | Whoever asked for something new. They would own what is made, and pay for it, so they are one of the two who have to agree |
 

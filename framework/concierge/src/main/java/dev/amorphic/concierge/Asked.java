@@ -14,6 +14,7 @@ import java.util.Objects;
  * @param near    where they said they were, or null if they didn't
  * @param only    where they said it had to be, or null if they didn't mind
  * @param accept  how far the system could go: known or new, or single; null if they didn't say, which is running
+ * @param limits  the most they would allow, in words; null if they didn't say
  * @param version the version they were sent to, or null if there was none
  * @param where   where it is; null inside the program, or if there was none
  * @param through the recipe of parts that what is there was made from; null if there was none
@@ -21,7 +22,7 @@ import java.util.Objects;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Asked(String schema, Instant at, String caller, String wanted, String speaks, String near, String only,
-        String accept, String version, String where, String through, String why) {
+        String accept, String limits, String version, String where, String through, String why) {
 
     static final String SCHEMA = "pkg:schema/concierge-answer@1.0";
 
@@ -32,11 +33,12 @@ public record Asked(String schema, Instant at, String caller, String wanted, Str
         String near = Objects.toString(answer.request().near(), null);
         String only = Objects.toString(answer.request().only(), null);
         String accept = answer.request().accept() == Accept.RUNNING ? null : answer.request().accept().word();
+        String limits = answer.request().limits().equals(Limits.NONE) ? null : answer.request().limits().inWords();
         return switch (answer) {
-            case Answer.Directions d -> new Asked(SCHEMA, at, caller, wanted, speaks, near, only, accept, d.version().toString(),
+            case Answer.Directions d -> new Asked(SCHEMA, at, caller, wanted, speaks, near, only, accept, limits, d.version().toString(),
                     d.where(), Objects.toString(d.through(), null), d.why());
-            case Answer.NoMatch n -> new Asked(SCHEMA, at, caller, wanted, speaks, near, only, accept, null, null, null, n.why());
-            case Answer.CannotTell c -> new Asked(SCHEMA, at, caller, wanted, speaks, near, only, accept, null, null, null, c.why());
+            case Answer.NoMatch n -> new Asked(SCHEMA, at, caller, wanted, speaks, near, only, accept, limits, null, null, null, n.why());
+            case Answer.CannotTell c -> new Asked(SCHEMA, at, caller, wanted, speaks, near, only, accept, limits, null, null, null, c.why());
         };
     }
 }

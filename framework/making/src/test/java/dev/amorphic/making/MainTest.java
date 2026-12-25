@@ -186,6 +186,24 @@ class MainTest {
         assertThat(run(1, asks("--as", "chef", "--over", "rest", "--accept", "single"))).contains("which is running at http://localhost:");
     }
 
+    /** What is past a limit isn't tried, and what is within it goes on as before. */
+    @Test
+    void aCallerSaysTheMostItWillAllow() throws IOException {
+        String[] ask = {"--as", "head-waiter", "--over", "rest", "--accept", "new", "--most-memory", "100 MB", "--most-processors", "0.3",
+                "--start-within", "2m"};
+        assertThat(run(1, asks(ask))).endsWith("needs 128 MB of memory, and you will allow 100 MB\n"
+                + "    pkg:kitchen/larder@1.0?lang=java, made by following pkg:recipe/over-rest@1.0, needs 0.35 of a processor, and you will"
+                + " allow 0.3\n    pkg:kitchen/larder@1.0?lang=java, made by following pkg:recipe/over-rest@1.0, may take up to 3 minutes to"
+                + " start, and you will allow 2 minutes");
+        assertThat(run(0, with("waiting"))).isEqualTo("nothing is waiting for anybody");
+        ask[7] = "128 MB";
+        ask[9] = "0.35";
+        ask[11] = "3m";
+        assertThat(run(0, asks(ask))).startsWith("proposed, as larder-over-rest-1.0\n");
+        assertThat(run(2, asks("--as", "chef", "--most-memory", "lots"))).contains("'lots' isn't an amount of memory, such as 64 MB");
+        assertThat(run(2, asks("--as", "chef", "--start-within", "soon"))).contains("'soon' isn't a length of time, such as 90s, 2m or 1h");
+    }
+
     @Test
     void somethingNewIsOnlyForSomebody() throws IOException {
         for (String[] nobody : new String[][] {{}, {"--as", "governor"}, {"--as", " "}}) {

@@ -20,8 +20,10 @@ import java.util.Objects;
  * @param only   a place that the answer has to be in, of any kind and size. It is a rule: somewhere else won't do, and nor
  *               will one that nobody knows the place of. Null for one that doesn't mind
  * @param accept how far the system may go to find an answer; {@link Accept#RUNNING} for one that doesn't say
+ * @param limits the most the caller will allow for something that has to be started or made; {@link Limits#NONE} for one that
+ *               doesn't say. The Concierge only sends callers to what runs, so it keeps these for whoever goes further
  */
-public record Request(Address wanted, String caller, String speaks, Address near, Address only, Accept accept) {
+public record Request(Address wanted, String caller, String speaks, Address near, Address only, Accept accept, Limits limits) {
 
     public Request {
         Objects.requireNonNull(wanted, "a request says what is wanted");
@@ -36,6 +38,7 @@ public record Request(Address wanted, String caller, String speaks, Address near
             throw new IllegalArgumentException(only + " isn't a place, so nothing can be in it");
         }
         accept = accept == null ? Accept.RUNNING : accept;
+        limits = limits == null ? Limits.NONE : limits;
     }
 
     private static boolean isPlace(Address address) {
@@ -44,12 +47,17 @@ public record Request(Address wanted, String caller, String speaks, Address near
 
     /** From a caller that doesn't say how far the system may go. */
     public Request(Address wanted, String caller, String speaks, Address near, Address only) {
-        this(wanted, caller, speaks, near, only, null);
+        this(wanted, caller, speaks, near, only, null, null);
     }
 
     /** The same, from a caller that will let the system go as far as {@code accept}. */
     public Request accepting(Accept accept) {
-        return new Request(wanted, caller, speaks, near, only, accept);
+        return new Request(wanted, caller, speaks, near, only, accept, limits);
+    }
+
+    /** The same, from a caller that will allow no more than {@code limits}. */
+    public Request within(Limits limits) {
+        return new Request(wanted, caller, speaks, near, only, accept, limits);
     }
 
     /** From a caller that doesn't mind where it is. */
