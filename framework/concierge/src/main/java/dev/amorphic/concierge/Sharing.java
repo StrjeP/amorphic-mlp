@@ -16,6 +16,9 @@ public interface Sharing {
      */
     Optional<String> kept(String instance, String caller);
 
+    /** Whether {@code instance} is {@code caller}'s own. They are sent there rather than to one that is shared with them. */
+    boolean owns(String instance, String caller);
+
     /** What whoever is sent to {@code instance} should know, such as that it won't be there for long. */
     Optional<String> notice(String instance);
 
@@ -25,6 +28,11 @@ public interface Sharing {
             @Override
             public Optional<String> kept(String instance, String caller) {
                 return Optional.empty();
+            }
+
+            @Override
+            public boolean owns(String instance, String caller) {
+                return false;
             }
 
             @Override

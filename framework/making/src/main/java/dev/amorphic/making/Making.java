@@ -47,27 +47,35 @@ public final class Making {
     /** The kind of proposal this makes. */
     public static final String KIND = "make";
 
+    /** The other kind: one more from a recipe that was approved before, for another team. */
+    public static final String ANOTHER = "another";
+
     private final Concierge concierge;
     private final CatalogueSource catalogue;
     private final Tests tests;
     private final Decisions decisions;
     private final Approvals approvals;
     private final Path wanted;
+    private final Path another;
+    private final Shares shares;
     private final Clock clock;
 
     /**
      * @param concierge one that reads the recipes in {@code catalogue}
      * @param catalogue where a filled recipe is written; it has to take changes from {@link Approvals#GOVERNOR}
      * @param decisions the record of who agreed to what
-     * @param wanted    the file that whatever is proposed is kept in, one line each
+     * @param wanted    the file that whatever is proposed is kept in, one line each; who may have another is kept beside it
+     * @param shares    whose each thing that was started is
      */
-    public Making(Concierge concierge, CatalogueSource catalogue, Tests tests, Decisions decisions, Path wanted, Clock clock) {
+    public Making(Concierge concierge, CatalogueSource catalogue, Tests tests, Decisions decisions, Path wanted, Shares shares, Clock clock) {
         this.concierge = Objects.requireNonNull(concierge);
         this.catalogue = Objects.requireNonNull(catalogue);
         this.tests = Objects.requireNonNull(tests);
         this.decisions = Objects.requireNonNull(decisions);
         this.approvals = new Approvals(decisions, clock, null);
         this.wanted = Objects.requireNonNull(wanted);
+        this.another = wanted.resolveSibling("another.jsonl");
+        this.shares = Objects.requireNonNull(shares);
         this.clock = Objects.requireNonNull(clock);
     }
 
@@ -86,24 +94,129 @@ public final class Making {
     private Reply goOn(Answer.NoMatch no) {
         Accept accept = no.request().accept();
         Optional<Address> ready = no.couldBe().stream().map(Answer.Suggestion::ready).filter(Objects::nonNull).findFirst();
+        String caller = no.request().caller();
         if (ready.isPresent() && accept.reaches(Accept.KNOWN)) {
-            CatalogueCopy now = catalogue.listing();
-            FilledRecipe filled = now.recipesOfParts().filled(ready.get());
-            Wanted.Terms terms = terms(filled, now);
-            return new Reply.Ready(no, ready.get(), approved(ready.get()).map(Approved::owner).orElse(null), terms.needs(), terms.starts());
+            List<String> owners = approved(ready.get()).stream().map(Approved::owner).toList();
+            // Nobody else is running one that could be shared, so this team may have its own.
+            return accept.reaches(Accept.NEW) && isSomebody(caller) && !owners.isEmpty() && !owners.contains(caller)
+                    ? anotherFor(no, ready.get(), "nothing running can answer") : ready(no, ready.get(), owners);
+        }
+        List<String> hints = new ArrayList<>();
+        for (Answer.RuledOut o : kept(no)) {
+            Made made = shares.made(o.failed().getFirst()).orElse(null);
+            if (made == null) {
+                continue;
+            }
+            Address recipe = Address.parse(made.recipe());
+            if (approved(recipe).stream().anyMatch(a -> a.owner().equals(caller))) {
+                if (accept.reaches(Accept.KNOWN)) {
+                    return ready(no, recipe, List.of(caller));
+                }
+                hints.add(caller + " may start one of its own from " + recipe);
+            } else if (isSomebody(caller) && shares.refused(made, caller).isPresent()) {
+                if (accept.reaches(Accept.NEW)) {
+                    return anotherFor(no, recipe, made.owner() + " won't share " + made.instance() + ": "
+                            + shares.refused(made, caller).get());
+                }
+                hints.add("to have one of your own, ask again and accept new");
+            }
         }
         if (accept.reaches(Accept.NEW)) {
             return propose(no);
         }
         List<String> next = new ArrayList<>(theirs(no));
+        next.addAll(hints);
         no.couldBe().forEach(s -> next.add("it could be " + s.inWords()));
         no.further().ifPresent(f -> next.add("to have that, ask again and accept " + f.word()));
         return new Reply.No(no, next);
     }
 
+    private Reply ready(Answer.NoMatch no, Address recipe, List<String> owners) {
+        CatalogueCopy now = catalogue.listing();
+        Wanted.Terms terms = terms(now.recipesOfParts().filled(recipe), now);
+        return new Reply.Ready(no, recipe, owners.contains(no.request().caller()) ? no.request().caller()
+                : owners.isEmpty() ? null : Shares.and(owners), terms.needs(), terms.starts());
+    }
+
+    private Reply anotherFor(Answer.NoMatch no, Address recipe, String because) {
+        String by = no.request().caller();
+        String wanted = no.request().wanted().toString();
+        return switch (another(recipe, by, wanted, by + " asked for " + wanted + ", " + over(no.request().speaks()) + ", and " + because,
+                null)) {
+            case ItCould c -> new Reply.Proposed(c.open().proposal(), c.open().standing());
+            case ItCouldnt c -> new Reply.No(no, Stream.concat(theirs(no).stream(), Stream.of(c.why())).toList());
+        };
+    }
+
+    /**
+     * Proposes that {@code team} has one of its own from {@code recipe}, which was approved for somebody else. That was tested
+     * then, so it isn't again.
+     *
+     * @param instead the filled recipe of what it would take the place of, or null
+     */
+    private Attempt another(Address recipe, String team, String asked, String because, Address instead) {
+        CatalogueCopy now = catalogue.listing();
+        Wanted.Terms terms = terms(now.recipesOfParts().filled(recipe), now);
+        Wanted first = latest().stream().filter(w -> w.name().equals(recipe.toString())).findFirst().orElseThrow();
+        Another line = new Another(Another.SCHEMA, clock.instant(), Another.ASKED, new Wanted(first.schema(), clock.instant(), team, asked,
+                because, instead == null ? null : instead.toString(), first.asked(), first.name(), first.recipe(), first.with(),
+                first.access(), first.called(), terms.owner(), terms.needs(), terms.starts(), first.tested(), first.untold()));
+        Optional<Another> before = others().stream().filter(a -> a.key().equals(line.key())).findFirst();
+        Proposal p = anotherProposal(line);
+        if (approvals.standing(p).declined()) {
+            Decision against = approvals.round(p).stream().filter(d -> Decision.DECLINED.equals(d.how())).findFirst().orElseThrow();
+            return new ItCouldnt(p.id() + " was turned down by " + against.approver() + ": " + against.why());
+        }
+        if (before.isPresent() && isOpen(before.get(), now)) {
+            p = anotherProposal(before.get());
+            return new ItCould(new Open(p, approvals.standing(p)));
+        }
+        // What was agreed before was for other terms, or for one that somebody else has now.
+        if (!approvals.standing(p).given().isEmpty()) {
+            approvals.stopped(p, "it isn't what it was when it was agreed, so everybody is asked again", null);
+        }
+        JsonLines.append(another, line);
+        return new ItCould(new Open(p, approvals.standing(p)));
+    }
+
+    /** The last line for each recipe and team, in the order they were first asked for. */
+    private List<Another> others() {
+        Map<String, Another> last = new LinkedHashMap<>();
+        new JsonLines<>(another, Another.class).all().forEach(a -> last.put(a.key(), a));
+        return List.copyOf(last.values());
+    }
+
+    /** Whether {@code a} waits for somebody, on the terms that they were shown. */
+    private boolean isOpen(Another a, CatalogueCopy now) {
+        try {
+            return Another.ASKED.equals(a.happened())
+                    && a.of().sameTerms(terms(now.recipesOfParts().filled(Address.parse(a.of().name())), now));
+        } catch (IllegalArgumentException cantBeMadeNow) {
+            return false;
+        }
+    }
+
+    private Proposal anotherProposal(Another a) {
+        Wanted w = a.of();
+        Address name = Address.parse(w.name());
+        List<String> evidence = new ArrayList<>(evidence(w));
+        evidence.set(0, w.name() + " was tested before it was approved: " + w.tested());
+        return new Proposal(ANOTHER + "-" + name.name() + "-" + name.version().orElseThrow() + "-for-" + w.by(), ANOTHER, name, w.why(),
+                evidence, Approvers.every(concerned(w, String.join(" and ", w.with().values()), over(w.asked()))), List.of(),
+                JsonNodeFactory.instance.objectNode().put("team", w.by()), false);
+    }
+
+    private static boolean isSomebody(String caller) {
+        return caller != null && !caller.isBlank() && !isTheSystem(caller);
+    }
+
     /** What would suit, but belongs to somebody else. */
+    private static List<Answer.RuledOut> kept(Answer.NoMatch no) {
+        return no.others().stream().filter(o -> o.reason() == Answer.Reason.SOMEBODY_ELSES).toList();
+    }
+
     private static List<String> theirs(Answer.NoMatch no) {
-        return no.others().stream().filter(o -> o.reason() == Answer.Reason.SOMEBODY_ELSES).map(o -> o.version() + " " + o.why()).toList();
+        return kept(no).stream().map(o -> o.version() + " " + o.why()).toList();
     }
 
     /** The first thing that could be made and passes its test, or why nothing does. */
@@ -114,7 +227,7 @@ public final class Making {
                     + ", but nobody has written a recipe for that")).toList());
         }
         String by = no.request().caller();
-        if (by == null || by.isBlank() || isTheSystem(by)) {
+        if (!isSomebody(by)) {
             return new Reply.No(no, List.of("whoever asks for something new would own it, so it has to be somebody, by name"));
         }
         List<String> why = new ArrayList<>();
@@ -201,12 +314,18 @@ public final class Making {
      */
     public record Approved(Address recipe, String owner, Address instead) {}
 
-    /** What was agreed about {@code recipe}; empty if nobody approved it here, even if the catalogue has it. */
-    public synchronized Optional<Approved> approved(Address recipe) {
+    /** Each team that may have one from {@code recipe}; none if nobody approved it here, even if the catalogue has it. */
+    public synchronized List<Approved> approved(Address recipe) {
         boolean made = decisions.all().stream().anyMatch(d -> Decision.MADE.equals(d.how()) && KIND.equals(d.kind())
                 && recipe.equals(d.subject()));
-        return !made ? Optional.empty() : latest().stream().filter(w -> Address.parse(w.name()).equals(recipe)).findFirst()
-                .map(w -> new Approved(recipe, w.by(), w.instead() == null ? null : Address.parse(w.instead())));
+        if (!made) {
+            return List.of();
+        }
+        Map<String, Approved> all = new LinkedHashMap<>();
+        Stream.concat(latest().stream(), others().stream().filter(a -> Another.APPROVED.equals(a.happened())).map(Another::of))
+                .filter(w -> Address.parse(w.name()).equals(recipe)).forEach(w -> all.putIfAbsent(w.by(), new Approved(recipe, w.by(),
+                        w.instead() == null ? null : Address.parse(w.instead()))));
+        return List.copyOf(all.values());
     }
 
     /**
@@ -312,29 +431,52 @@ public final class Making {
         Address work = newer.with().get(front.work());
         Optional<Address> ready = recipes.inFrontOf(work, front.asked(), owner).stream()
                 .filter(r -> r.recipe().equals(newer.recipe())).map(RecipesOfParts.InFront::ready).filter(Objects::nonNull)
-                .filter(r -> approved(r).isPresent()).findFirst();
-        if (ready.isPresent()) {
+                .filter(r -> !approved(r).isEmpty()).findFirst();
+        if (ready.isPresent() && approved(ready.get()).stream().anyMatch(a -> a.owner().equals(owner))) {
             return new Again(null, ready.get(), null);
         }
-        return switch (attempt(newer.recipe(), newer.with(), owner, Address.of(work.kind(), work.name()).toString(),
-                "it would take the place of " + filled + ": " + String.join("; ", newer.why()), filled)) {
+        String asked = Address.of(work.kind(), work.name()).toString();
+        String because = "it would take the place of " + filled + ": " + String.join("; ", newer.why());
+        if (ready.isEmpty()) {
+            CatalogueCopy now = catalogue.listing();
+            Optional<Wanted> first = latest().stream().filter(w -> isFor(w, newer.recipe(), newer.with()) && !w.by().equals(owner)
+                    && declined(w).isEmpty() && proposal(w, now).isPresent()).findFirst();
+            if (first.isPresent()) {
+                return new Again(null, null, first.get().name() + " is proposed for " + first.get().by() + ", and has to be approved"
+                        + " before " + owner + " can have one too");
+            }
+        }
+        return switch (ready.isPresent() ? another(ready.get(), owner, asked, because, filled)
+                : attempt(newer.recipe(), newer.with(), owner, asked, because, filled)) {
             case ItCould c -> new Again(c.open(), null, null);
             case ItCouldnt c -> new Again(null, null, c.why());
         };
     }
 
     /**
-     * What is made from {@code recipe} is {@code to}'s from now on, and so is whatever was wanted in its place. If somebody has
-     * agreed to that and it isn't approved yet, everybody is asked again.
+     * What {@code from} has from {@code recipe} is {@code to}'s from now on, and so is whatever was wanted in its place. If
+     * somebody has agreed to that and it isn't approved yet, everybody is asked again.
      */
-    synchronized void handOver(Address recipe, String to) {
+    synchronized void handOver(Address recipe, String from, String to) {
         CatalogueCopy now = catalogue.listing();
+        boolean first = false;
         for (Wanted w : latest()) {
-            if (recipe.toString().equals(w.name()) || recipe.toString().equals(w.instead())) {
+            boolean itself = recipe.toString().equals(w.name());
+            if (from.equals(w.by()) && (itself || recipe.toString().equals(w.instead()))) {
+                first |= itself;
                 if (proposal(w, now).isPresent()) {
                     askAgain(w);
                 }
                 JsonLines.append(wanted, w.wantedBy(to));
+            }
+        }
+        for (Another a : others()) {
+            boolean itself = recipe.toString().equals(a.of().name());
+            // Only one is handed over, if they may have two.
+            if (from.equals(a.of().by()) && !Another.HANDED_ON.equals(a.happened())
+                    && (itself && !first || recipe.toString().equals(a.of().instead()))) {
+                JsonLines.append(another, new Another(a.schema(), clock.instant(), a.happened(), a.of().wantedBy(to)));
+                JsonLines.append(another, new Another(a.schema(), clock.instant(), Another.HANDED_ON, a.of()));
             }
         }
     }
@@ -342,8 +484,11 @@ public final class Making {
     /** Everything that is proposed now, oldest first. One whose module was withdrawn, or whose terms changed, isn't. */
     public synchronized List<Open> proposals() {
         CatalogueCopy now = catalogue.listing();
-        return latest().stream().filter(w -> declined(w).isEmpty()).flatMap(w -> proposal(w, now).stream())
-                .map(p -> new Open(p, approvals.standing(p))).toList();
+        Stream<Open> first = latest().stream().filter(w -> declined(w).isEmpty()).flatMap(w -> proposal(w, now).stream())
+                .map(p -> new Open(p, approvals.standing(p)));
+        Stream<Open> more = others().stream().filter(a -> isOpen(a, now)).map(this::anotherProposal)
+                .map(p -> new Open(p, approvals.standing(p))).filter(o -> !o.standing().declined());
+        return Stream.concat(first, more).toList();
     }
 
     /**
@@ -372,6 +517,12 @@ public final class Making {
             if (!(answer instanceof Approvals.Answer.Complete)) {
                 return answer;
             }
+        }
+        if (ANOTHER.equals(p.kind())) {
+            Another asked = others().stream().filter(a -> anotherProposal(a).id().equals(id)).findFirst().orElseThrow();
+            JsonLines.append(another, new Another(asked.schema(), clock.instant(), Another.APPROVED, asked.of()));
+            return new Approvals.Answer.Complete(p, approvals.made(p, Approvals.GOVERNOR, "everybody it concerns agreed", null,
+                    List.of(asked.of().by() + " may have one of its own from " + p.subject()), null));
         }
         CatalogueChange change = p.changes().getFirst();
         return switch (catalogue.append(Approvals.GOVERNOR, p.subject(), change.aspects(), change.note())) {
@@ -476,8 +627,6 @@ public final class Making {
         Address name = Address.parse(w.name());
         String work = String.join(" and ", w.with().values());
         String over = over(w.asked());
-        List<String> evidence = new ArrayList<>(List.of("the same questions, asked both ways: " + w.tested(),
-                "it would be asked " + w.called(), "it needs " + w.needs(), w.starts()));
         JsonNodeFactory json = JsonNodeFactory.instance;
         ObjectNode with = json.objectNode();
         w.with().forEach(with::put);
@@ -489,8 +638,13 @@ public final class Making {
                 "Asked for by " + w.by() + "." + (w.instead() == null ? "" : " It takes the place of " + w.instead() + "."), null,
                 "adds " + w.name());
         return new Proposal(name.name() + "-" + name.version().orElseThrow(), KIND, name,
-                w.why(), evidence,
-                Approvers.every(concerned(w, work, over)), List.of(change), json.objectNode().put("recipe", w.recipe()), true);
+                w.why(), evidence(w),
+                Approvers.every(concerned(w, work, over)), List.of(change), json.objectNode().put("recipe", w.recipe()).put("team", w.by()), true);
+    }
+
+    private static List<String> evidence(Wanted w) {
+        return List.of("the same questions, asked both ways: " + w.tested(), "it would be asked " + w.called(), "it needs " + w.needs(),
+                w.starts());
     }
 
     private static String over(String asked) {

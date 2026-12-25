@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * What was made from recipes and runs on this computer (docs/history/parts-plan.md, step 4). It starts only what was approved, and
@@ -53,6 +54,8 @@ public final class Running {
 
     /** Nothing was done, or it was undone, and why. */
     public record Refused(String why) implements Outcome {}
+
+    private static final String GONE = "it had stopped by itself";
 
     private final Making making;
     private final CatalogueSource catalogue;
@@ -109,16 +112,17 @@ public final class Running {
         if (nobody.isPresent()) {
             return nobody.get();
         }
-        Optional<Making.Approved> approved = making.approved(recipe);
-        if (approved.isEmpty()) {
+        List<Making.Approved> all = making.approved(recipe);
+        if (all.isEmpty()) {
             return new Refused(recipe + " hasn't been approved here, and only what was approved can be started");
         }
-        String owner = approved.get().owner();
-        if (!owner.equals(as != null ? as : by)) {
-            return new Refused(recipe + " was approved for " + owner + ", who would own what is made from it, so nobody else can"
-                    + " start it");
+        String owner = as != null ? as : by;
+        Optional<Making.Approved> approved = all.stream().filter(a -> a.owner().equals(owner)).findFirst();
+        if (approved.isEmpty()) {
+            return new Refused(recipe + " was approved for " + Shares.and(all.stream().map(Making.Approved::owner).toList())
+                    + ", who would own what is made from it, so nobody else can start it");
         }
-        List<Made> before = of(recipe);
+        List<Made> before = of(recipe, owner);
         Optional<Made> there = before.stream().filter(this::isThere).findFirst();
         if (there.isPresent()) {
             return new Refused(there.get().instance() + " was made from it already, and runs at " + there.get().where()
@@ -146,11 +150,9 @@ public final class Running {
             return new Refused("it can't be put at port " + port + ": " + e.getMessage());
         }
         Instance host = new Instance("pkg:instance/" + Instance.partName(recipe) + "-" + (count(recipe) + 1), recipe, null);
-        List<Made> instead = approved.get().instead() == null ? List.of() : of(approved.get().instead());
-        // Whoever shares what this takes over from goes on with this one. If it doesn't start, the next to try has its name.
-        java.util.stream.Stream.concat(before.stream(), instead.stream()).forEach(m -> shares.carry(m, host.address().toString()));
+        List<Made> instead = approved.get().instead() == null ? List.of() : of(approved.get().instead(), owner);
         // One that stopped by itself is finished with, before another takes over from it.
-        before.forEach(m -> end(m, by, "it had stopped by itself"));
+        before.forEach(m -> tell(m, by, GONE));
 
         String where = Programs.where(at);
         if (inventory.tell(new Notice(Notice.Planned.STARTING, recipe, where, by, null), Programs.ASK) instanceof Inventory.NotNoted n) {
@@ -168,7 +170,11 @@ public final class Running {
         Made made = new Made(Made.SCHEMA, clock.instant(), Made.STARTED, host.address().toString(), recipe.toString(), owner, by,
                 where, process.pid(), process.toHandle().info().startInstant().orElse(null), null);
         try {
+            // Whoever shares what this takes over from goes on with this one. Nothing is kept if it doesn't start: another team
+            // may be the next to have its name.
+            Stream.concat(before.stream(), instead.stream()).forEach(m -> shares.carry(m, made.instance()));
             Made.add(dir, made);
+            before.forEach(m -> Made.add(dir, m.stopped(clock.instant(), by, GONE)));
         } catch (RuntimeException e) {
             Programs.finish(process.toHandle());
             inventory.tell(new Notice(Notice.Planned.STOPPING, recipe, where, by, "it couldn't be recorded"), Programs.ASK);
@@ -235,8 +241,8 @@ public final class Running {
                 : Optional.empty();
     }
 
-    private List<Made> of(Address recipe) {
-        return all().stream().filter(m -> Address.parse(m.recipe()).equals(recipe)).toList();
+    private List<Made> of(Address recipe, String owner) {
+        return all().stream().filter(m -> m.owner().equals(owner) && Address.parse(m.recipe()).equals(recipe)).toList();
     }
 
     private long count(Address recipe) {
@@ -245,11 +251,15 @@ public final class Running {
 
     /** The inventory is told first, so that nobody is sent to it while it stops, and its silence isn't taken for a fault. */
     private Made end(Made made, String by, String why) {
-        inventory.tell(new Notice(Notice.Planned.STOPPING, Address.parse(made.recipe()), made.where(), by, why), Programs.ASK);
+        tell(made, by, why);
         process(made).ifPresent(Programs::finish);
         Made stopped = made.stopped(clock.instant(), by, why);
         Made.add(dir, stopped);
         return stopped;
+    }
+
+    private void tell(Made made, String by, String why) {
+        inventory.tell(new Notice(Notice.Planned.STOPPING, Address.parse(made.recipe()), made.where(), by, why), Programs.ASK);
     }
 
     /** The program, only if it is surely the one that was started: its number may have been given to another since. */

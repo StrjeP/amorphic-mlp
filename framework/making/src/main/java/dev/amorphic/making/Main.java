@@ -194,7 +194,9 @@ public final class Main {
                     .forEach(o -> out.println(Listing.of(o.proposal(), o.standing())));
         }
         if (answer instanceof Approvals.Answer.Complete c) {
-            here.making().approved(c.proposal().subject()).ifPresent(a -> out.println(a.owner() + " may start it"));
+            if (Set.of(Making.KIND, Making.ANOTHER).contains(c.proposal().kind())) {
+                out.println(c.proposal().details().get("team").asText() + " may start it");
+            }
         }
         return answer instanceof Approvals.Answer.Refused ? 1 : 0;
     }
@@ -270,7 +272,7 @@ public final class Main {
                 () -> new IllegalArgumentException("there is no " + s + " in the catalogue")).text());
         Decisions decisions = new FileDecisions(records.resolve("decisions.jsonl"));
         Making making = new Making(concierge, catalogue, tests, decisions,
-                records.resolve("wanted.jsonl"), clock);
+                records.resolve("wanted.jsonl"), shares, clock);
         return new Here(making, new Running(making, catalogue, inventory, fronts, files, records, clock),
                 new Owners(making, catalogue, decisions, records, clock), shares, new Turn(records));
     }

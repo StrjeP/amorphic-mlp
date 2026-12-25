@@ -70,6 +70,10 @@ public final class Owners {
             if (made.owner().equals(as)) {
                 return new Refused(as + " owns it already");
             }
+            Optional<Made> own = shares.own(made, as);
+            if (own.isPresent()) {
+                return new Refused(as + " has one of its own already, " + own.get().instance());
+            }
             Optional<Share> before = shares.standing(made, as);
             if (before.isPresent()) {
                 switch (before.get().happened()) {
@@ -79,14 +83,13 @@ public final class Owners {
                     case Share.ASKED -> {
                         return new Refused(as + " has asked already, and " + made.owner() + " hasn't answered yet");
                     }
-                    // Somebody else may think differently, once it is theirs.
-                    case Share.REFUSED -> {
-                        if (made.owner().equals(before.get().as())) {
-                            return new Refused(made.owner() + " has said no: " + before.get().why());
-                        }
-                    }
                     default -> { }
                 }
+            }
+            // Somebody else may think differently, once it is theirs.
+            Optional<String> no = shares.refused(made, as);
+            if (no.isPresent()) {
+                return new Refused(made.owner() + " has said no: " + no.get());
             }
             Share asked = line(Share.ASKED, made, as, by, as, why, null);
             shares.add(asked);
@@ -156,7 +159,7 @@ public final class Owners {
                 shares.add(line(Share.SHARED, made, team, by, as, p.why(), null));
                 return List.of(team + " may use " + made.instance() + " too");
             }
-            making.handOver(Address.parse(made.recipe()), as);
+            making.handOver(Address.parse(made.recipe()), made.owner(), as);
             Made.add(dir, made.handedTo(as, by, clock.instant()));
             shares.add(line(Share.LEFT, made, as, by, as, "it is theirs now", null));
             return List.of(as + " owns " + made.instance() + " now, and pays for it");

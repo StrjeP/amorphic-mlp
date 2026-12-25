@@ -126,7 +126,8 @@ final class Choice {
             List<Reached> asWanted = usable.stream().filter(p -> suits(v, p)).toList();
             List<Reached> allowed = asWanted.stream().filter(p -> kept(p).isEmpty()).toList();
             if (!allowed.isEmpty()) {
-                left.add(new Left(v, nearest(allowed), allowed.stream().anyMatch(Reached::serves)));
+                List<Reached> own = allowed.stream().filter(p -> p.made() != null && sharing.owns(p.instance(), request.caller())).toList();
+                left.add(new Left(v, nearest(own.isEmpty() ? allowed : own), allowed.stream().anyMatch(Reached::serves)));
                 continue;
             }
             if (!asWanted.isEmpty()) {

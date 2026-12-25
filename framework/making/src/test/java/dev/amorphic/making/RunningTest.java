@@ -124,7 +124,9 @@ class RunningTest {
                 """);
         assertThat(why(start(Address.parse("pkg:recipe/larder-over-rest@2.0")))).contains("hasn't been approved here");
         assertThat(((Reply.Ready) kitchen.asks(Accept.KNOWN)).owner()).isNull();
-        assertThat(Listing.of(kitchen.asks(Accept.KNOWN))).contains("which nobody approved here, so nobody may start it");
+        for (Accept accept : List.of(Accept.KNOWN, Accept.NEW)) {
+            assertThat(Listing.of(kitchen.asks(accept))).contains("which nobody approved here, so nobody may start it");
+        }
         assertThat(kitchen.running().all()).isEmpty();
         assertThat(standings()).isEmpty();
     }

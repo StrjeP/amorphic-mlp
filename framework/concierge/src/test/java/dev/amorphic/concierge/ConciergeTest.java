@@ -375,6 +375,11 @@ class ConciergeTest {
         }
 
         @Override
+        public boolean owns(String instance, String caller) {
+            return false;
+        }
+
+        @Override
         public java.util.Optional<String> notice(String instance) {
             return java.util.Optional.of(instance + " won't be there for long");
         }
@@ -409,11 +414,38 @@ class ConciergeTest {
             }
 
             @Override
+            public boolean owns(String instance, String caller) {
+                return false;
+            }
+
+            @Override
             public java.util.Optional<String> notice(String instance) {
                 return java.util.Optional.empty();
             }
         };
         assertThat(directions(asks("chef", "rest")).where()).isEqualTo("http://other-hatch");
+    }
+
+    @Test
+    void aCallersOwnComesBeforeOneThatIsShared() {
+        withAHatch(CALLED).runsAs(THROUGH.toString(), "http://other-hatch", "pkg:instance/hatch-2").sharing = new Sharing() {
+            @Override
+            public java.util.Optional<String> kept(String instance, String caller) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public boolean owns(String instance, String caller) {
+                return instance.endsWith("chef".equals(caller) ? "hatch-2" : "hatch-1");
+            }
+
+            @Override
+            public java.util.Optional<String> notice(String instance) {
+                return java.util.Optional.empty();
+            }
+        };
+        assertThat(directions(asks("chef", "rest")).where()).isEqualTo("http://other-hatch");
+        assertThat(directions(asks("waiter", "rest")).where()).isEqualTo(HATCH);
     }
 
     @Test

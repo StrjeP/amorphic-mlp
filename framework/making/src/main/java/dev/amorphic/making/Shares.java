@@ -67,7 +67,7 @@ public final class Shares implements Sharing {
                 .filter(s -> s.team().equals(made.owner()));
     }
 
-    /** Those that use it, and haven't said that they won't take it over since it was given up. */
+    /** Those that use it, have none of their own, and haven't said since it was given up that they won't take it over. */
     List<String> couldTakeOver(Made made) {
         List<String> wont = new ArrayList<>();
         for (Share s : about(made.instance())) {
@@ -77,7 +77,17 @@ public final class Shares implements Sharing {
                 wont.add(s.team());
             }
         }
-        return givenUp(made).isEmpty() ? List.of() : users(made).stream().filter(u -> !wont.contains(u)).toList();
+        return givenUp(made).isEmpty() ? List.of() : users(made).stream().filter(u -> !wont.contains(u) && own(made, u).isEmpty()).toList();
+    }
+
+    /** Why {@code made}'s owner won't share it with {@code team}, if they said so. Somebody who owned it before doesn't count. */
+    Optional<String> refused(Made made, String team) {
+        return standing(made, team).filter(s -> Share.REFUSED.equals(s.happened()) && made.owner().equals(s.as())).map(Share::why);
+    }
+
+    /** What {@code team} has of its own that was made from the same recipe as {@code made}. */
+    Optional<Made> own(Made made, String team) {
+        return all().stream().filter(m -> m.recipe().equals(made.recipe()) && m.owner().equals(team)).findFirst();
     }
 
     /** Why its owner can't stop {@code made} now, if others rely on it. */
@@ -118,12 +128,16 @@ public final class Shares implements Sharing {
             return Optional.empty();
         }
         String owner = found.get().owner();
-        String why = caller == null ? "the caller didn't say who they are" : standing(found.get(), caller).map(s -> switch (s.happened()) {
-            case Share.ASKED -> owner + " hasn't answered " + caller + " yet";
-            case Share.REFUSED -> s.as().equals(owner) ? owner + " said no to " + caller + ": " + s.why() : null;
-            default -> null;
-        }).orElse(caller + " hasn't asked to share it");
+        String why = caller == null ? "the caller didn't say who they are"
+                : asked(found.get()).stream().anyMatch(s -> s.team().equals(caller)) ? owner + " hasn't answered " + caller + " yet"
+                : refused(found.get(), caller).map(w -> owner + " said no to " + caller + ": " + w)
+                        .orElse(caller + " hasn't asked to share it");
         return Optional.of("belongs to " + owner + ", and " + why);
+    }
+
+    @Override
+    public boolean owns(String instance, String caller) {
+        return made(instance).filter(m -> m.owner().equals(caller)).isPresent();
     }
 
     @Override
