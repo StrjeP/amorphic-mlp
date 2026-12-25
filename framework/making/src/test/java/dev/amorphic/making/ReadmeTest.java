@@ -27,6 +27,12 @@ class ReadmeTest {
     }
 
     @Test
+    void thePageShowsWhatIsPastALimit() throws IOException {
+        assertThat(page()).contains("```text\n" + Listing.of(Kitchen.usual(dir).making().ask(Kitchen.over("rest", "head-waiter", Accept.NEW)
+                .within(dev.amorphic.concierge.Limits.of("100 MB", null, null)), LOOK)) + "\n```");
+    }
+
+    @Test
     void thePageShowsWhoCanAgree() throws IOException {
         Kitchen kitchen = Kitchen.usual(dir);
         kitchen.asks(Accept.NEW);

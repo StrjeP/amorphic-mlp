@@ -41,6 +41,13 @@ proposed, as larder-over-rest-1.0
 - **It was tried before anybody was asked.** The larder's owner keeps questions for it. They were put to the larder itself, and through [the REST layer](../front/README.md). If one answer had differed, nothing would have been proposed.
 - **Two people are asked, for two reasons.** The head waiter would own what is made, and pay for it. The larder's team has to agree because more people could ask their program.
 
+A caller can also say the most it will allow. With `--accept new --most-memory "100 MB"`, the head waiter would have been told this instead, and nothing would have been tried:
+
+```text
+no: nothing that can be used now meets pkg:kitchen/larder, asked over REST
+    pkg:kitchen/larder@1.0?lang=java, made by following pkg:recipe/over-rest@1.0, needs 128 MB of memory, and you will allow 100 MB
+```
+
 ## Who can agree
 
 Each of the two answers with a command, `making approve` or `making decline`. `making waiting` shows them what is proposed, as above.

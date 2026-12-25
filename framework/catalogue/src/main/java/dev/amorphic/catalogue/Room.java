@@ -28,10 +28,11 @@ public record Room(long memory, BigDecimal processors) {
     }
 
     static Room of(JsonNode room) {
-        return new Room(bytes(room.path("memory").asText()), new BigDecimal(room.path("processors").asText()));
+        return new Room(memory(room.path("memory").asText()), new BigDecimal(room.path("processors").asText()));
     }
 
-    private static long bytes(String memory) {
+    /** How many bytes {@code 64 MB} is, as a person writes it. */
+    public static long memory(String memory) {
         Matcher m = MEMORY.matcher(memory);
         if (!m.matches()) {
             throw new IllegalArgumentException("'" + memory + "' isn't an amount of memory, such as 64 MB");
@@ -50,8 +51,13 @@ public record Room(long memory, BigDecimal processors) {
 
     /** {@code 128 MB of memory and 0.2 of a processor}; the memory is rounded up to a whole megabyte. */
     public String inWords() {
+        return Math.ceilDiv(memory, 1_000_000L) + " MB of memory and " + processors(processors);
+    }
+
+    /** {@code 0.2 of a processor}, {@code 1 processor} or {@code 2 processors}. */
+    public static String processors(BigDecimal processors) {
         String of = processors.compareTo(BigDecimal.ONE) < 0 ? " of a processor"
                 : processors.compareTo(BigDecimal.ONE) == 0 ? " processor" : " processors";
-        return Math.ceilDiv(memory, 1_000_000L) + " MB of memory and " + processors.toPlainString() + of;
+        return processors.stripTrailingZeros().toPlainString() + of;
     }
 }

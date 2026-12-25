@@ -21,6 +21,7 @@ import dev.amorphic.catalogue.RecipesOfParts;
 import dev.amorphic.concierge.Accept;
 import dev.amorphic.concierge.Answer;
 import dev.amorphic.concierge.Concierge;
+import dev.amorphic.concierge.Limits;
 import dev.amorphic.concierge.Request;
 import dev.amorphic.front.RestForm;
 import dev.amorphic.records.JsonLines;
@@ -93,13 +94,21 @@ public final class Making {
 
     private Reply goOn(Answer.NoMatch no) {
         Accept accept = no.request().accept();
-        Optional<Address> ready = no.couldBe().stream().map(Answer.Suggestion::ready).filter(Objects::nonNull).findFirst();
         String caller = no.request().caller();
-        if (ready.isPresent() && accept.reaches(Accept.KNOWN)) {
-            List<String> owners = approved(ready.get()).stream().map(Approved::owner).toList();
+        // What would do, and is past one of the caller's limits.
+        List<String> beyond = new ArrayList<>();
+        for (Answer.Suggestion s : accept.reaches(Accept.KNOWN) ? no.couldBe() : List.<Answer.Suggestion>of()) {
+            if (s.ready() == null) {
+                continue;
+            }
+            List<String> owners = approved(s.ready()).stream().map(Approved::owner).toList();
             // Nobody else is running one that could be shared, so this team may have its own.
-            return accept.reaches(Accept.NEW) && isSomebody(caller) && !owners.isEmpty() && !owners.contains(caller)
-                    ? anotherFor(no, ready.get(), "nothing running can answer") : ready(no, ready.get(), owners);
+            boolean another = accept.reaches(Accept.NEW) && isSomebody(caller) && !owners.isEmpty() && !owners.contains(caller);
+            List<String> over = over(no.request(), s.ready(), another || owners.contains(caller));
+            if (over.isEmpty()) {
+                return another ? anotherFor(no, s.ready(), "nothing running can answer") : ready(no, s.ready(), owners);
+            }
+            over.forEach(o -> beyond.add(s.ready() + " " + o));
         }
         List<String> hints = new ArrayList<>();
         for (Answer.RuledOut o : kept(no)) {
@@ -108,12 +117,19 @@ public final class Making {
                 continue;
             }
             Address recipe = Address.parse(made.recipe());
-            if (approved(recipe).stream().anyMatch(a -> a.owner().equals(caller))) {
+            boolean may = approved(recipe).stream().anyMatch(a -> a.owner().equals(caller));
+            if (!may && (!isSomebody(caller) || shares.refused(made, caller).isEmpty())) {
+                continue;
+            }
+            List<String> over = over(no.request(), recipe, true);
+            if (!over.isEmpty()) {
+                over.forEach(w -> hints.add("one of your own " + w));
+            } else if (may) {
                 if (accept.reaches(Accept.KNOWN)) {
                     return ready(no, recipe, List.of(caller));
                 }
                 hints.add(caller + " may start one of its own from " + recipe);
-            } else if (isSomebody(caller) && shares.refused(made, caller).isPresent()) {
+            } else {
                 if (accept.reaches(Accept.NEW)) {
                     return anotherFor(no, recipe, made.owner() + " won't share " + made.instance() + ": "
                             + shares.refused(made, caller).get());
@@ -121,14 +137,47 @@ public final class Making {
                 hints.add("to have one of your own, ask again and accept new");
             }
         }
+        beyond.addAll(hints);
         if (accept.reaches(Accept.NEW)) {
-            return propose(no);
+            return propose(no, beyond);
         }
         List<String> next = new ArrayList<>(theirs(no));
         next.addAll(hints);
-        no.couldBe().forEach(s -> next.add("it could be " + s.inWords()));
-        no.further().ifPresent(f -> next.add("to have that, ask again and accept " + f.word()));
+        List<Answer.Suggestion> within = new ArrayList<>();
+        for (Answer.Suggestion s : no.couldBe()) {
+            next.add("it could be " + s.inWords());
+            List<String> over = over(no.request(), s);
+            over.forEach(o -> next.add("that " + o));
+            if (over.isEmpty()) {
+                within.add(s);
+            }
+        }
+        new Answer.NoMatch(no.request(), no.why(), no.others(), within, no.lookedAt(), no.warnings()).further()
+                .ifPresent(f -> next.add("to have that, ask again and accept " + f.word()));
         return new Reply.No(no, next);
+    }
+
+    /** What about {@code recipe} is past the caller's limits. If it would be somebody else's, only how long it takes counts. */
+    private List<String> over(Request request, Address recipe, boolean theirOwn) {
+        CatalogueCopy now = catalogue.listing();
+        return over(request, now.recipesOfParts().filled(recipe), theirOwn, now);
+    }
+
+    /** What about making {@code s} is past the caller's limits. One that runs already takes nothing more. */
+    private List<String> over(Request request, Answer.Suggestion s) {
+        if (s.recipe() == null || s.ready() != null && s.where() != null) {
+            return List.of();
+        }
+        if (s.ready() != null) {
+            return over(request, s.ready(), approved(s.ready()).stream().anyMatch(a -> a.owner().equals(request.caller())));
+        }
+        CatalogueCopy now = catalogue.listing();
+        RecipesOfParts recipes = now.recipesOfParts();
+        return over(request, recipes.fill(s.recipe(), Map.of(recipes.recipe(s.recipe()).front().work(), s.worker())), true, now);
+    }
+
+    private static List<String> over(Request request, FilledRecipe filled, boolean theirOwn, CatalogueCopy now) {
+        return (theirOwn ? request.limits() : request.limits().ofWaiting()).over(filled.room(), longest(filled, now));
     }
 
     private Reply ready(Answer.NoMatch no, Address recipe, List<String> owners) {
@@ -219,19 +268,29 @@ public final class Making {
         return kept(no).stream().map(o -> o.version() + " " + o.why()).toList();
     }
 
-    /** The first thing that could be made and passes its test, or why nothing does. */
-    private Reply propose(Answer.NoMatch no) {
-        List<Answer.Suggestion> possible = no.couldBe().stream().filter(s -> s.recipe() != null).toList();
+    /**
+     * The first thing that could be made, is within the caller's limits and passes its test; or why nothing does.
+     *
+     * @param beyond what would have done, and is past a limit
+     */
+    private Reply propose(Answer.NoMatch no, List<String> beyond) {
+        List<Answer.Suggestion> possible = no.couldBe().stream().filter(s -> s.recipe() != null && s.ready() == null).toList();
         if (possible.isEmpty()) {
-            return new Reply.No(no, Stream.concat(theirs(no).stream(), no.couldBe().stream().map(s -> "it could be " + s.inWords()
-                    + ", but nobody has written a recipe for that")).toList());
+            return new Reply.No(no, Stream.of(theirs(no).stream(), beyond.stream(), no.couldBe().stream().filter(s -> s.recipe() == null)
+                    .map(s -> "it could be " + s.inWords() + ", but nobody has written a recipe for that")).flatMap(s -> s).toList());
         }
         String by = no.request().caller();
         if (!isSomebody(by)) {
             return new Reply.No(no, List.of("whoever asks for something new would own it, so it has to be somebody, by name"));
         }
-        List<String> why = new ArrayList<>();
+        List<String> why = new ArrayList<>(beyond);
         for (Answer.Suggestion s : possible) {
+            List<String> over = over(no.request(), s);
+            if (!over.isEmpty()) {
+                // It isn't tried either, since they wouldn't have it.
+                over.forEach(o -> why.add(s.worker() + ", made by following " + s.recipe() + ", " + o));
+                continue;
+            }
             RecipesOfParts recipes = catalogue.listing().recipesOfParts();
             Map<String, Address> with = Map.of(recipes.recipe(s.recipe()).front().work(), s.worker());
             switch (attempt(s.recipe(), with, by, no.request().wanted().toString(), by + " asked for " + no.request().wanted()
@@ -673,17 +732,7 @@ public final class Making {
     }
 
     private static String upTo(Duration d) {
-        List<String> words = new ArrayList<>();
-        count(d.toHours(), "hour", words);
-        count(d.toMinutesPart(), "minute", words);
-        count(d.toSecondsPart(), "second", words);
-        return "it may take up to " + String.join(" and ", words) + " to start";
-    }
-
-    private static void count(long how, String many, List<String> into) {
-        if (how > 0) {
-            into.add(how + " " + many + (how == 1 ? "" : "s"));
-        }
+        return "it may take up to " + Limits.inWords(d) + " to start";
     }
 
     private static Map<String, String> text(Map<String, Address> with) {

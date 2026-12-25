@@ -22,6 +22,7 @@ Spec: `docs/specs/07-the-concierge.md`; plan: `docs/history/concierge-plan.md` (
 - With `ready`, a `Suggestion`'s `where` is where that runs already, for a caller who said *single*; then `further()` is *running*.
 - `look` is `ask` without the line in the record, for `../making`, which asks on nobody's behalf.
 - `Request.accept` is kept in the record (null for *running*, so older lines read the same) and changes an answer only for *single*, as above. The recipes come from a supplier of their own; the older constructors have none.
+- `Request.limits` is only kept, in the request and in the record (in words, null for none). It never changes the Concierge's answer, because what runs already takes nothing more. `../making` compares it with what would be made.
 - An inventory that isn't *ready* is no reason to refuse: that is about evidence for moving work.
 - Every answer is one line in the record (`Asked`). If it can't be written, the answer is still given, with a warning.
 - `Kitchen` in the tests says what is in the book, what runs and who serves.

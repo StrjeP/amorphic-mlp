@@ -10,6 +10,7 @@ import dev.amorphic.approval.FileDecisions;
 import dev.amorphic.catalogue.FileCatalogue;
 import dev.amorphic.concierge.Accept;
 import dev.amorphic.concierge.Concierge;
+import dev.amorphic.concierge.Limits;
 import dev.amorphic.concierge.Request;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.RemoteInventory;
@@ -40,7 +41,10 @@ public final class Main {
             it is approved.
 
               ask <what> [--as <who asks>] [--over rest|envelope] [--accept single|running|known|new]
-                                                    what to use, or what could be done. Only new tests and proposes anything
+                  [--most-memory <amount>] [--most-processors <number>] [--start-within <time>]
+                                                    what to use, or what could be done. Only new tests and proposes anything.
+                                                    The last three are the most you will allow for one that has to be started
+                                                    or made, such as "100 MB", 0.5 and 2m
               list                                  what was started here, and what is newer than it was made from
               propose                               test what could take the place of whatever is out of date, and propose it
               waiting                               what is proposed, and who still has to agree
@@ -67,7 +71,7 @@ public final class Main {
 
     private static final Map<String, Set<String>> OPTIONS = Map.of("list", Set.of("where"), "propose", Set.of("where"), "waiting", Set.of("where"),
             "share", Set.of("by", "as", "why", "where"), "give-up", Set.of("by", "as", "why", "until", "where"),
-            "ask", Set.of("as", "over", "accept", "where"), "approve", Set.of("by", "as", "where"), "decline", Set.of("by", "as", "why", "where"),
+            "ask", Set.of("as", "over", "accept", "most-memory", "most-processors", "start-within", "where"), "approve", Set.of("by", "as", "where"), "decline", Set.of("by", "as", "why", "where"),
             "start", Set.of("by", "as", "settings", "port", "where"), "stop", Set.of("by", "as", "why", "where"));
     private static final Duration LOOK = Duration.ofSeconds(5);
 
@@ -132,7 +136,8 @@ public final class Main {
     /** Somebody needs something. They are told what to use, or what could be done if they will go further. */
     private int ask(Address wanted, Map<String, String> options) {
         Request request = new Request(wanted, options.get("as"), options.get("over"))
-                .accepting(options.containsKey("accept") ? Accept.of(options.get("accept")) : null);
+                .accepting(options.containsKey("accept") ? Accept.of(options.get("accept")) : null)
+                .within(Limits.of(options.get("most-memory"), options.get("most-processors"), options.get("start-within")));
         Here here = here(options);
         // Only that can write anything down as proposed, so nobody else has to wait their turn.
         Reply reply = request.accept() != Accept.NEW ? here.making().ask(request, LOOK)

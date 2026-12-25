@@ -49,6 +49,14 @@ So nobody has to say what the front is written in. It has to be able to use a Ja
 | **Limits** | At most £5 a month. An answer within 200 ms | Not past the limit |
 | **Preferences** | Cheaper before quicker. One that exists before a new one | Yes. They put the choices in order |
 
+*Built, 25 December 2026: limits on memory, on processors, and on how long something may take to start.*
+
+- **They are about what has to be made or started.** What runs already takes nothing more, so it isn't compared.
+- **What is past a limit isn't tested or proposed.** The caller is told what it would take, and what they said they would allow.
+- **The room counts only for whoever would own it,** since they pay for it. The wait counts for everybody.
+- **What nobody has recorded isn't within a limit.** If nobody has said how long something takes to start, a caller with a limit on that is told so.
+- **There is no limit yet on a price, or on how quickly something answers.** Nobody records either, so there is nothing to compare.
+
 **Who is asking counts too.** What they are allowed to have, and to spend, adds constraints and limits of its own. The same request from two callers may get different answers.
 
 ## 4. The order of looking
@@ -202,7 +210,7 @@ It isn't a **template**. The catalogue has those already, and each says, for one
 | Saying what each part must be | Built, for two parts: the address says what does the work, and the request says how it will be asked ([spec 07](07-the-concierge.md), section 3) |
 | Saying what could be put together | Built, for one part in front of a version that is running. If there is a recipe for it, it is tested and proposed |
 | How far the caller will go (**accept**) | Built: the four words of section 4 |
-| Limits | **Missing.** The planner can put the cheapest first, but can't be told a most |
+| Limits | Built, for memory, processors and the time to start (section 3). **Missing:** a price, and how quickly something answers, because nobody records either. The planner can put the cheapest first, but can't be told a most |
 | Something in front | Built, for REST: one front works for any module ([spec 02](02-envelope-and-uniform-access.md), section 7), and its answers can be compared with the module's own. It can be started, on the same computer |
 | Asking for a part nobody has built | Built, in the agent demo: a **demand** |
 | Comparing two answers to the same question | Built |
