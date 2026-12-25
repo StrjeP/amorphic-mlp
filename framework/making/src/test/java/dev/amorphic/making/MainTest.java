@@ -186,6 +186,39 @@ class MainTest {
         assertThat(run(1, asks("--as", "chef", "--over", "rest", "--accept", "single"))).contains("which is running at http://localhost:");
     }
 
+    @Test
+    void anOwnerTakesAYesBackByCommand() throws IOException {
+        run(0, asks("--as", "head-waiter", "--over", "rest", "--accept", "new"));
+        run(0, says("approve", "Ana", "head-waiter"));
+        assertThat(run(2, says("take-back", "Ana", "head-waiter"))).startsWith("it needs --why");
+        assertThat(run(0, with("take-back", "larder-over-rest-1.0", "--by", "Ana", "--as", "head-waiter", "--why", "too dear")))
+                .startsWith("recorded, and still waiting for head-waiter and larder-team\nlarder-over-rest-1.0\n")
+                .contains("waiting for head-waiter\n").doesNotContain("agreed by");
+        run(0, says("approve", "Ana", "head-waiter"));
+        run(0, says("approve", "Kim", "larder-team"));
+        assertThat(run(1, with("take-back", "larder-over-rest-1.0", "--by", "Ana", "--as", "head-waiter", "--why", "too dear")))
+                .startsWith("refused: everybody agreed to larder-over-rest-1.0, and it is done");
+
+        run(0, start());
+        run(0, with("share", "larder-over-rest-1.0-1", "--by", "Carl", "--as", "chef", "--why", "menus"));
+        assertThat(run(1, with("take-back", "share-larder-over-rest-1.0-1-with-chef", "--by", "Ana", "--as", "head-waiter", "--why", "no")))
+                .isEqualTo("refused: nobody has answered share-larder-over-rest-1.0-1-with-chef yet, so there is nothing to take back");
+    }
+
+    @Test
+    void aCallerSaysWhereByCommand() throws IOException {
+        kitchen.write(Kitchen.FLOORS);
+        kitchen.approved();
+        run(0, start());
+        kitchen.isOnTheTill("pkg:instance/larder-over-rest-1.0-1");
+        assertThat(run(0, asks("--as", "head-waiter", "--over", "rest", "--near", "pkg:place.region/cellar")))
+                .endsWith(", and it is near, in pkg:place.region/cellar");
+        assertThat(run(1, asks("--as", "head-waiter", "--over", "rest", "--only", "pkg:place.region/attic")))
+                .endsWith("but nobody knows whether it is in pkg:place.region/attic");
+        assertThat(run(2, asks("--only", "pkg:kitchen/larder"))).startsWith("pkg:kitchen/larder isn't a place");
+        assertThat(run(2, asks("--near", "upstairs"))).contains("'upstairs' is not a valid address");
+    }
+
     /** What is past a limit isn't tried, and what is within it goes on as before. */
     @Test
     void aCallerSaysTheMostItWillAllow() throws IOException {

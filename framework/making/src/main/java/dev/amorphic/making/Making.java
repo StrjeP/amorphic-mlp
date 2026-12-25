@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.approval.Approvals;
 import dev.amorphic.approval.Approvers;
+import dev.amorphic.approval.Decision;
 import dev.amorphic.approval.CatalogueChange;
 import dev.amorphic.approval.Decision;
 import dev.amorphic.approval.Decisions;
@@ -94,6 +95,9 @@ public final class Making {
 
     private Reply goOn(Answer.NoMatch no) {
         Accept accept = no.request().accept();
+        if (no.request().only() != null) {
+            return new Reply.No(no, onlyThere(no));
+        }
         String caller = no.request().caller();
         // What would do, and is past one of the caller's limits.
         List<String> beyond = new ArrayList<>();
@@ -155,6 +159,20 @@ public final class Making {
         new Answer.NoMatch(no.request(), no.why(), no.others(), within, no.lookedAt(), no.warnings()).further()
                 .ifPresent(f -> next.add("to have that, ask again and accept " + f.word()));
         return new Reply.No(no, next);
+    }
+
+    /**
+     * Why nothing will do, for a caller that will only have it in one place. What is started runs on this computer, and nobody
+     * says where that is. So nothing is offered: it might not be there, and then they couldn't be sent to it.
+     */
+    static List<String> onlyThere(Answer.NoMatch no) {
+        List<String> next = new ArrayList<>(no.others().stream()
+                .filter(o -> o.reason() == Answer.Reason.SOMEWHERE_ELSE || o.reason() == Answer.Reason.SOMEBODY_ELSES)
+                .map(o -> o.version() + " " + o.why()).toList());
+        if (!no.couldBe().isEmpty() || !no.others().isEmpty() && no.request().accept().reaches(Accept.KNOWN)) {
+            next.add("anything new would run on this computer, and nobody can say whether that is in " + no.request().only());
+        }
+        return next;
     }
 
     /** What about {@code recipe} is past the caller's limits. If it would be somebody else's, only how long it takes counts. */
@@ -592,9 +610,29 @@ public final class Making {
         };
     }
 
-    /** Takes back an approval of {@code id}, while somebody else still has to agree. */
+    /**
+     * Takes back an approval of {@code id}, while somebody else still has to agree. Anybody who answers for the same team may, and
+     * the proposal goes on waiting for that team.
+     */
     public synchronized Approvals.Answer withdraw(String id, String by, String as, String why) {
-        return approvals.withdraw(id, proposals().stream().map(Open::proposal).toList(), by, as, why, null);
+        Optional<Approvals.Answer.Refused> nobody = notAPerson(by, "take back an answer to");
+        if (nobody.isPresent()) {
+            return nobody.get();
+        }
+        if (why == null || why.isBlank()) {
+            return new Approvals.Answer.Refused("say why, since it is kept with the answer");
+        }
+        Optional<Open> found = find(id);
+        if (found.isEmpty()) {
+            return new Approvals.Answer.Refused(decisions.all().stream().anyMatch(d -> id.equals(d.proposal()) && Decision.MADE.equals(d.how()))
+                    ? "everybody agreed to " + id + ", and it is done, so it can't be taken back"
+                    : "nothing is proposed as " + id + " now");
+        }
+        String team = as != null ? as : by;
+        if (found.get().standing().given().stream().noneMatch(g -> team.equals(g.as() != null ? g.as() : g.by()))) {
+            return new Approvals.Answer.Refused(team + " hasn't agreed to " + id + ", so there is nothing to take back");
+        }
+        return approvals.withdraw(id, List.of(found.get().proposal()), by, as, why, null);
     }
 
     /** Turns {@code id} down, for {@code why}. Anybody who would have to agree may, and it isn't proposed again. */

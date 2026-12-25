@@ -66,7 +66,7 @@ not running, but pkg:recipe/larder-over-rest@1.0 is approved, and head-waiter ma
 
 Now the recipe is in [the catalogue](../catalogue/README.md), and nobody has to work it out again.
 
-If the terms change before both have agreed, everybody is asked again. If somebody says no, it isn't proposed again, and whoever asks later is told why.
+Until both have agreed, either can take their answer back with `making take-back`. If the terms change before then, everybody is asked again. If somebody says no, it isn't proposed again, and whoever asks later is told why.
 
 ## Started, and found
 
@@ -149,6 +149,7 @@ The old one is stopped only when the new one answers, so there is always one to 
 
 ## Good to know
 
+- **It runs on the computer where the command is used.** A caller can say where it is, with `--near`, or the only place that will do, with `--only`. Nothing says which place this computer is in, so nothing new is offered to a caller who uses `--only`.
 - **It can only be reached from the same computer.** A real tablet would need it to be opened to the network, which isn't built.
 - **Everybody is trusted.** That is a decision for this first version, and the full one will need people to identify themselves. Nothing checks that Kim is Kim, so anybody who can run the commands could give both names.
 - **The amounts aren't enforced.** Java is told to keep its data within half of the memory, and nothing stops the program from going over the whole.
