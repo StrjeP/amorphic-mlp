@@ -161,6 +161,60 @@ class MainTest {
         assertThat(run(0, with("propose"))).isEqualTo("nothing that was started here is out of date");
     }
 
+    private String[] asks(String... more) {
+        return with(java.util.stream.Stream.concat(java.util.stream.Stream.of("ask", "pkg:kitchen/larder"),
+                java.util.Arrays.stream(more)).toArray(String[]::new));
+    }
+
+    /** From the first question to the answer, with nothing but the command. */
+    @Test
+    void theWholeStoryIsToldWithCommands() throws IOException {
+        assertThat(run(1, asks("--as", "head-waiter", "--over", "rest"))).startsWith("no: nothing that can be used now meets")
+                .endsWith("to have that, ask again and accept new");
+        assertThat(run(1, asks("--as", "head-waiter", "--over", "rest", "--accept", "known"))).endsWith("accept new");
+        assertThat(run(0, with("waiting"))).isEqualTo("nothing is waiting for anybody");
+
+        assertThat(run(0, asks("--as", "head-waiter", "--over", "rest", "--accept", "new"))).startsWith("proposed, as larder-over-rest-1.0\n")
+                .contains("asked both ways: 3 of 3 the same", "waiting for larder-team");
+        run(0, says("approve", "Ana", "head-waiter"));
+        run(0, says("approve", "Kim", "larder-team"));
+        assertThat(run(0, asks("--as", "head-waiter", "--over", "rest", "--accept", "known"))).startsWith("not running, but " + RECIPE
+                + " is approved, and head-waiter may start it");
+        run(0, start());
+        assertThat(run(0, asks("--as", "chef", "--over", "rest"))).startsWith("use pkg:kitchen/larder@1.0?lang=java: GET http://localhost:")
+                .contains("inside what was made from " + RECIPE);
+        assertThat(run(1, asks("--as", "chef", "--over", "rest", "--accept", "single"))).contains("which is running at http://localhost:");
+    }
+
+    @Test
+    void somethingNewIsOnlyForSomebody() throws IOException {
+        for (String[] nobody : new String[][] {{}, {"--as", "governor"}, {"--as", " "}}) {
+            String[] more = java.util.stream.Stream.concat(java.util.Arrays.stream(nobody),
+                    java.util.stream.Stream.of("--over", "rest", "--accept", "new")).toArray(String[]::new);
+            assertThat(run(1, asks(more))).endsWith("whoever asks for something new would own it, so it has to be somebody, by name");
+        }
+        // Whoever only wants to know may ask without saying who they are, or how they will ask.
+        assertThat(run(0, asks())).startsWith("use pkg:kitchen/larder@1.0?lang=java\n");
+    }
+
+    @Test
+    void askingWaitsForNobodyUnlessItProposes() {
+        new Turn(dir).take(() -> {
+            assertThat(run(0, asks())).startsWith("use ");
+            assertThat(run(1, asks("--as", "head-waiter", "--over", "rest", "--accept", "new"))).isEqualTo("something else is being done"
+                    + " here: try again in a moment");
+            return null;
+        }, why -> {
+            throw new AssertionError(why);
+        });
+    }
+
+    @Test
+    void ifNobodyKnowsWhatIsRunningItSaysSo() {
+        inventory.stop(0);
+        assertThat(run(1, asks("--as", "chef", "--over", "rest"))).startsWith("can't tell: ");
+    }
+
     private String[] says(String what, String by, String as, String... more) {
         return with(java.util.stream.Stream.concat(java.util.stream.Stream.of(what, "larder-over-rest-1.0", "--by", by, "--as", as),
                 java.util.Arrays.stream(more)).toArray(String[]::new));
@@ -307,6 +361,11 @@ class MainTest {
         assertThat(run(2, with("approve", "larder-over-rest-1.0", "--by", "Ana", "--why", "yes"))).startsWith("approve doesn't take '--why'");
         assertThat(run(2, with("propose", "--by", "Ana"))).startsWith("propose doesn't take '--by'");
         assertThat(run(2, "start")).startsWith("say what to start");
+        assertThat(run(2, "ask")).startsWith("say what to ask");
+        assertThat(run(2, with("ask", "the larder"))).contains("'the larder' is not a valid address").endsWith("Try: help");
+        assertThat(run(2, with("ask", "pkg:kitchen/larder", "--over", "phone"))).startsWith("a caller asks with rest or envelope");
+        assertThat(run(2, with("ask", "pkg:kitchen/larder", "--accept", "anything"))).startsWith("a caller accepts single, running,");
+        assertThat(run(2, with("ask", "pkg:kitchen/larder", "--by", "Ana"))).startsWith("ask doesn't take '--by'");
         assertThat(run(2, with("start", RECIPE, "--as", "head-waiter"))).startsWith("it needs --by");
         assertThat(run(2, with("start", RECIPE, "--by", "Ana"))).startsWith("it needs --as");
         assertThat(run(2, with("stop", "pkg:instance/x", "--by", "Ana", "--as", "head-waiter"))).startsWith("it needs --why");

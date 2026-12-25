@@ -15,7 +15,7 @@ A caller can say how far the system may go to find an answer, in one word:
 | **known** | Something that was approved before, and has to be started |
 | **new** | Something that has to be made, tested and approved first |
 
-The head waiter doesn't say. So nothing is done, but the no isn't the end of it:
+With the command, that is `making ask pkg:kitchen/larder --as head-waiter --over rest`. The head waiter doesn't say how far to go. So nothing is done, but the no isn't the end of it:
 
 ```text
 no: nothing that can be used now meets pkg:kitchen/larder, asked over REST
@@ -23,7 +23,7 @@ no: nothing that can be used now meets pkg:kitchen/larder, asked over REST
     to have that, ask again and accept new
 ```
 
-The head waiter asks again, and accepts something new:
+The head waiter asks again, with `--accept new`:
 
 ```text
 proposed, as larder-over-rest-1.0
@@ -101,7 +101,6 @@ The old one is stopped only when the new one answers, so there is always one to 
 ## Good to know
 
 - **It can only be reached from the same computer.** A real tablet would need it to be opened to the network, which isn't built.
-- **Asking has no command yet.** The head waiter's first question comes from a program. Everything after it can be done with commands.
 - **Everybody is trusted.** That is a decision for this first version, and the full one will need people to identify themselves. Nothing checks that Kim is Kim, so anybody who can run the commands could give both names.
 - **The amounts aren't enforced.** Java is told to keep its data within half of the memory, and nothing stops the program from going over the whole.
 
@@ -112,7 +111,7 @@ The old one is stopped only when the new one answers, so there is always one to 
 | `Making` | Asking, agreeing, turning it down, and finding what is newer |
 | `Running` | Starting, stopping, and replacing |
 | `Programs` | How each one is run, whether to use it or only to try it |
-| `Main` | The command. `./gradlew :making:installDist` builds it, and `framework/making/build/install/making/bin/making help` says what it can do |
+| `Main` | The command, for every step above. `./gradlew :making:installDist` builds it, and `framework/making/build/install/making/bin/making help` says what it can do |
 | `Reply` | What a caller can be told |
 | `Tests`, `FrontTests` | What says whether it passed, kept apart from what proposes it |
 | [`ReadmeTest`](src/test/java/dev/amorphic/making/ReadmeTest.java) | The examples above, checked each time the tests run |
