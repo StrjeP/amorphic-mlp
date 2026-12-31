@@ -117,7 +117,7 @@ Memory is measured each night like the disk, and the governor draws the same kin
 
 Nobody can say which night to the day, because Java can't use the very last of its memory. The warning named 29 March. Left alone, the program ran out on 12 April, two weeks later, and has made no report since.
 
-The figures are measured from a real program, so yours may differ by up to 1 MB or so.
+The figures are measured from a real program, so yours may differ by up to 1 MB or so, and the warning may come a night later.
 
 ## Proving the leaner program
 
