@@ -106,7 +106,7 @@ echo "  Noticed by the system:   nothing checked a reply"
 echo "  Built to its order:      one step, held once, then released"
 echo "  Wrong promises:          $promised, down from $promised_before"
 echo "  Right on the tests:      $right of 281, and it was $right_before"
-echo "  Approved by:             you, and finance, whose rules they are"
+echo "  Approved by:             $APPROVERS"
 echo
 echo "  $DEMO_NAME decisions    every approval, with its evidence"
 echo "  $DEMO_NAME down         stop, and clear up"

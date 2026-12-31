@@ -87,6 +87,19 @@ expect() {
   [[ "$1" == "$2" ]] || { red "  That isn't what should have happened: $3 (got $1, not $2). See $LOG"; exit 1; }
 }
 
+# The first story, without a word, up to the approval, and the end of your check: the night you reserved is kept while
+# the others are deleted, and then let go, as in the guide.
+christmas_approved() {
+  run up
+  run until 2026-12-03
+  run reserve working-copies 2026-11-10 "still checking it"
+  run approve delete-working-copies-to-2026-11-26 --always
+  run release working-copies 2026-11-10
+}
+
+# With --no-pause nobody is asked, so what is approved is recorded as the tour's word, and not yours.
+who_approves() { [[ "$PAUSE" == true ]] || export DEMO_APPROVER="${DEMO_APPROVER:-the tour}"; }
+
 # Stops a running demo, removes what it wrote, and begins a new log.
 start_fresh() {
   "$DEMO" down >/dev/null 2>&1 || true
@@ -96,4 +109,5 @@ start_fresh() {
   fi
   mkdir -p "$RUN_DIR"
   : > "$LOG"
+  who_approves
 }

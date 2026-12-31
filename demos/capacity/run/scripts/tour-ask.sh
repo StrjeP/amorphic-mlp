@@ -48,11 +48,10 @@ pause
 
 bold "1. The system speaks up again"
 printf '  Catching up with the first story '
-run up
-run until 2026-12-03
-run approve delete-working-copies-to-2026-11-26 --always
+christmas_approved
 run until 2026-12-31
 echo "... done"
+note "You have finished checking 10 November, so you let that night go. It can now be deleted like the others."
 until_night 2027-02-13
 s="$(get /standing)"
 expect "$(jq -r .fullOn <<<"$s")" 2027-03-19 "the night the disk will be full"

@@ -1,5 +1,6 @@
 package dev.amorphic.agent;
 
+import dev.amorphic.addressing.Address;
 import dev.amorphic.expectation.EvalRunLog;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +14,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code POST /runs?ticket=} answers one ticket; {@code GET /evals} runs the eval set;
+ * {@code POST /runs?ticket=} answers one ticket ({@code &with=policy@1.4}: by that version from the workshop, which no customer
+ * sees); {@code GET /evals} runs the eval set;
  * {@code GET /judge} says how far the judge of replies agrees with a person;
  * {@code GET /candidates} says how each version in the workshop compares with the published one, and what the governor says
  * and proposes; {@code POST /proposals/{id}/approve?by=} approves it ({@code &as=} for an owner), and {@code GET /decisions} lists what was approved.
@@ -39,9 +41,10 @@ class SupportController {
     private final Live live;
     private final Policy policy;
     private final Models models;
+    private final Candidates candidates;
 
     SupportController(Tickets tickets, Support support, Evals evals, Governor governor, Wants wants, Built built, Refiner refiner, Judge judge,
-            EvalRunLog evalRuns, Live live, Policy policy, Models models) {
+            EvalRunLog evalRuns, Live live, Policy policy, Models models, Candidates candidates) {
         this.tickets = tickets;
         this.support = support;
         this.evals = evals;
@@ -54,26 +57,30 @@ class SupportController {
         this.live = live;
         this.policy = policy;
         this.models = models;
+        this.candidates = candidates;
     }
 
     /**
      * @param judged  what the judge says of the reply, or null if the decision is wrong or the judge hasn't read it
      * @param dollars what the models' answers cost
+     * @param with    the version from the workshop that answered in place of today's, or null
      */
-    record OneRun(Ticket ticket, Support.Answered answered, boolean right, Judge.Verdict judged, double dollars) {}
+    record OneRun(Ticket ticket, Support.Answered answered, boolean right, Judge.Verdict judged, double dollars, String with) {}
 
     @PostMapping("/runs")
-    OneRun run(@RequestParam("ticket") String id, @RequestParam(name = "run", defaultValue = "1") int run) {
+    OneRun run(@RequestParam("ticket") String id, @RequestParam(name = "run", defaultValue = "1") int run,
+            @RequestParam(name = "with", required = false) String with) {
         Ticket ticket = tickets.ticket(id)
                 .orElseThrow(() -> new IllegalArgumentException("there is no ticket " + id + "; they are in tickets/eval.yaml"));
         if (run < 1 || run > ticket.runs()) {
             throw new IllegalArgumentException(id + " has " + (ticket.runs() == 1 ? "one run" : ticket.runs() + " runs"));
         }
-        Support.Answered answered = support.answer(ticket, run);
+        Address version = with == null ? null : governor.inWorkshop(with);
+        Support.Answered answered = version == null ? support.answer(ticket, run) : candidates.answer(version, ticket, run);
         boolean right = answered.matches(ticket.answer());
         return new OneRun(ticket, answered, right,
                 right && judge.trusted() ? judge.verdict(ticket, run, answered.given()).orElse(null) : null,
-                models.dollars(answered.steps()));
+                models.dollars(answered.steps()), version == null ? null : version.toString());
     }
 
     @GetMapping("/evals")

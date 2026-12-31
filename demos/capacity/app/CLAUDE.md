@@ -10,6 +10,7 @@
 - `Disk` keeps its count in memory and recounts from the files each night.
 - `Parts` is the router both `Steps` and `MoveSteps` extend.
 - `POST /nights[?until=]`, `GET /nights`, `GET /disk`, `GET /data`, `GET /forecast`; `./capacity-demo run`, `until <night>`, `disk`, `data`, `forecast`, `up`, `down`.
+- The later tours begin with `christmas_approved` (`tour-lib.sh`), which reserves 10 November as the first story does, and releases it once the others are deleted, as the guide does: a night somebody reserved is never deleted by catching up.
 - `./capacity-demo approve <id> [--as <owner>]`, `reserve`/`release <data> <night>`, `read <data> <night>`, `decisions`.
 - Left alone it first warns after 2026-12-03 and fails on the night of 2026-12-24.
 - The sizes in the plan rest on `Shops` and `Steps`: changing what they write changes the story's dates.

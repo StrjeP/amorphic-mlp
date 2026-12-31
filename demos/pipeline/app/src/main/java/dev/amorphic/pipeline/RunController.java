@@ -76,11 +76,11 @@ class RunController {
         return all;
     }
 
-    /** Approves a proposal, as {@code by}. */
+    /** Approves a proposal, as {@code by}; {@code as} is the owner they answer for, if it isn't themselves. */
     @PostMapping("/proposals/{id}/approve")
     ResponseEntity<?> approve(@org.springframework.web.bind.annotation.PathVariable String id,
-            @RequestParam(defaultValue = "you") String by) {
-        Governance.Outcome o = Orders.owns(id) ? expectations.approve(id, by) : governance.approve(id, by);
+            @RequestParam(defaultValue = "you") String by, @RequestParam(required = false) String as) {
+        Governance.Outcome o = Orders.owns(id) ? expectations.approve(id, by) : governance.approve(id, by, as == null ? by : as);
         return o.refused() == null ? ResponseEntity.ok(o.decisions())
                 : ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", o.refused()));
     }

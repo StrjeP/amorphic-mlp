@@ -19,7 +19,9 @@ figures declares where, is checked against what it declares, and corrects the pa
 
 To see it in plain words, run `./demo tour simple` (a small pipeline with one check too many), `./demo tour` (four teams),
 then `./demo tour refunds` (the fix that is meant to change the figures). Enter approves each proposal, and `--no-pause`
-runs straight through. The tours leave out the night a check stops both pipelines and the night the new one is late: the
+runs straight through. With it nobody is asked, so the record says `the tour, for intake, approved` in place of
+`intake approved`. `DEMO_APPROVER="Ann"` in front of a command records who answered for the owners in the same way.
+The tours leave out the night a check stops both pipelines and the night the new one is late: the
 guide has both. To walk through it by hand, follow the [step-by-step guide](guide.md). Each
 section below shows what a slice (a piece of the building work) added.
 

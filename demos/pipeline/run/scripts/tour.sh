@@ -129,7 +129,7 @@ echo "  Orders read each night:  $(times "$newpasses"), not $(times "$passes")"
 echo "  Copies kept:             $newcopies, not $copies"
 echo "  Found by the system:     $extra checks that added nothing, and 3 steps to join"
 echo "  The board's reports:     $(get /deliveries | jq '[.nights[] | select(.live != null)] | length'), every one complete and on time"
-echo "  Approved by:             the teams each change touched, on record with the evidence"
+echo "  Approved by:             ${FOR}the teams each change touched, on record with the evidence"
 echo
 echo "  $DEMO_NAME decisions --short   who approved what"
 echo "  $DEMO_NAME down                stop, and clear up"

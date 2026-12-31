@@ -47,7 +47,7 @@ bold "Agent demo: the same answers for less"
 echo
 para "The replies are now good, and each is checked before it is sent. But every message goes to an AI four times, and a thousand of them cost \$1.72."
 echo
-para "Saving money is a change like any other. Nobody may be harmed by it, and no safeguard may be dropped."
+para "Saving money is a change like any other. Where a mistake would do serious harm, nobody may be worse off. Elsewhere the answers must be as good as before, and no safeguard may be dropped."
 echo
 dim "New here? The first story is $DEMO_NAME tour"
 dim "The shop is made up. The AI's answers are real, and were recorded beforehand: none is asked for now."
@@ -81,7 +81,7 @@ f="$(finding read@1.1)"
 expect "$(jq -r "$WORDS"'.judged | "\(gained | length) \(lost | length)"' <<<"$f")" "6 6" "the customers that the smaller AI gains and loses"
 expect "$(jq -r '.added.calls | "\(.before) \(.after)"' <<<"$f")" "3 2" "the calls to an AI for each message"
 note "Two steps read the same message. A smaller AI, at about half the price, could do both at once."
-note "It isn't better. It gets 6 customers right that are wrong today, and 6 wrong that are right today, none of them where the harm is serious. That is level, and cheaper."
+note "It isn't better. It gets 6 customers right that are wrong today, and 6 wrong that are right today, none of them where the harm is serious. That is level, and cheaper, so it may go on trial."
 note "But there are two conditions. Names and card numbers must be taken out first, and somebody must sign for customers' messages to go to it."
 pause
 

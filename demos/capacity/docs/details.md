@@ -7,7 +7,8 @@ Every night the shops' orders arrive, and a sales report is made by morning. The
 sees it three weeks before it hurts anyone, and makes room with the cheapest thing the data's owners allow: it deletes
 what needn't be kept, moves what needn't be quick to read, asks about what nobody has described, and buys storage last.
 
-Run these from the top of the repository. In each, Enter approves a proposal, and `--no-pause` runs straight through. The
+Run these from the top of the repository. In each, Enter approves a proposal, and `--no-pause` runs straight through.
+With `--no-pause` nobody is asked, so the record says that `the tour` approved it. The
 first part of the story, up to Christmas, takes about two minutes:
 
 ```bash

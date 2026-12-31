@@ -101,7 +101,7 @@ bold "What just happened"
 echo "  Orders read each night:  $(times "$new"), not $(times "$old")"
 echo "  Found by the system:     1 step that added nothing"
 echo "  Checked first:           $((same + 1)) nights, and every report the same"
-echo "  Approved by:             Intake and Reporting, on record with the evidence"
+echo "  Approved by:             ${FOR}Intake and Reporting, on record with the evidence"
 echo
 echo "  $DEMO_NAME decisions --short   who approved what"
 echo "  $DEMO_NAME down                stop, and clear up"

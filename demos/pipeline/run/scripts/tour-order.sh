@@ -91,7 +91,9 @@ note "1. Wait. The shops get the other 80 on Monday 22 February, at no extra cos
 note "2. Buy the other 80 elsewhere. It costs $more more, and Friday stands."
 if [[ -z "$REST" ]]; then
   REST=elsewhere
-  if [[ "$PAUSE" == true ]]; then
+  if [[ "$PAUSE" != true ]]; then
+    dim "  (--no-pause chooses 2)"
+  else
     printf '\n'
     while true; do
       read -r -p "Type 1 to wait, or 2 to buy elsewhere (Enter means 2): " answer

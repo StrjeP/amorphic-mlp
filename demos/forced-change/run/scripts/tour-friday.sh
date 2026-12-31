@@ -142,7 +142,7 @@ if [[ "$first" == accept ]]; then
 fi
 if [[ "$last" == accept ]]; then
   expect "$(still_open)" 1 "how many services in use contain the library"
-  hole="open in labels, and accepted by you until 22 March"
+  hole="open in labels, and accepted by $WHO until 22 March"
 else
   expect "$(still_open)" 0 "how many services in use contain the library"
   note "Nothing in use contains the library any more."
@@ -155,7 +155,7 @@ echo "  Patched by Friday:      4 of 5"
 case "$first" in
   older) echo "  The fifth:              went back to its older version" ;;
   off) echo "  The fifth:              turned off" ;;
-  accept) echo "  The fifth:              left running for a week, with the risk accepted by you"
+  accept) echo "  The fifth:              left running for a week, with the risk accepted by $WHO"
     echo "  When the date passed:   you were asked again" ;;
 esac
 echo "  The hole now:           $hole"

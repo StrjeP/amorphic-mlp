@@ -33,5 +33,6 @@ The framework is in `framework/`; its `CLAUDE.md` lists the parts. The five comm
 - **Write for a newcomer.** Plain words, purpose before mechanism, each term explained where it first matters. Each demo's `README.md` is read in under five minutes; new detail goes in its `docs/details.md`.
 - **Use the words in `docs/terminology.md`.** Say *expectation* (met or not met), never "promise". *Step* is a point in the pricing story; *stage* means only who may see a version.
 - **Specs change with the code.** They are in `docs/specs/`; edit one in the same pull request as the code it governs.
+- **A record never says that somebody approved what they didn't.** With `--no-pause`, a tour records `the tour`.
 - **No demo calls an AI while it runs.** What a model said was recorded beforehand. Changing what a model is sent means recording it again, with the maintainer's key.
 - **Keep the notes where they belong.** New detail goes in the folder's `CLAUDE.md`, not here.

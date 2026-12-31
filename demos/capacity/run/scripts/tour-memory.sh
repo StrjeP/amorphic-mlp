@@ -55,9 +55,7 @@ pause
 
 bold "1. The system speaks up"
 printf '  Catching up with the first two stories '
-run up
-run until 2026-12-03
-run approve delete-working-copies-to-2026-11-26 --always
+christmas_approved
 run until 2027-02-13
 run approve move-orders-to-2026-11-15 --always
 run answer exports-old --owner finance --what "Old exports. Hardly anyone opens them." --keep "1 year" --quick no

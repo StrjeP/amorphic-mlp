@@ -30,7 +30,7 @@
 - Act 1: step 1 by hand (Java 1.0's bug caught), then the governor proposes each move to step 3b (Python retired).
 - Act 2: the module comes inside the app the same way, 4a (redeploy, local shadow) to 4 (service retired).
 - Act 3 is story 2: the account report makes one call per holding; the planner plans `account-value` as positions, batch-convert, sum (3 calls), the governor shadows the recipe beside the published one (checked account reports join the quotes) and then publishes it.
-- Each proposal is approved with Enter (`--no-pause` approves all; `DEMO_APPROVER` defaults to `you`), and it ends with the recorded decisions.
+- Each proposal is approved with Enter (`--no-pause` approves all; `DEMO_APPROVER` defaults to `you`, or to `the tour` with `--no-pause`), and it ends with the recorded decisions.
 - **It is short on purpose** (the user, 23 December 2026): it says what is happening and shows the result. Reasons, terms (shadow, canary, governor, contract, workshop) and further examples belong in `demos/pricing/docs/deep-dive.md`, which its last line names. The demo's `README.md` tells the same story shorter still: what it shows, the set-up, what happens.
 - It says "the system proposes", where the other commands and documents say "the governor".
 

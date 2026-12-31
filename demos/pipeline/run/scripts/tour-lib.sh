@@ -33,11 +33,20 @@ run() {
 
 get() { curl -fsS "$APP_URL$1"; }
 
+# With --no-pause nobody is asked, so what is approved is recorded as the tour's word, and not yours.
+who_approves() {
+  FOR=""
+  [[ "$PAUSE" == true ]] && return
+  export DEMO_APPROVER="${DEMO_APPROVER:-the tour}"
+  FOR="--no-pause, for "
+}
+
 # Stops a running demo, removes what it wrote, and begins a new log.
 start_fresh() {
   "$DEMO" down >/dev/null 2>&1 || true
   mkdir -p "$RUN_DIR"
   : > "$LOG"
+  who_approves
 }
 
 # Stops the tour when the demo didn't do what the next line is about to say it did.

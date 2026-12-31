@@ -137,10 +137,11 @@ public final class Governance {
     /**
      * A decision, as recorded: when, by whom, its kind, the proposal it is about, its subject, the latest night it was
      * made on, why, the evidence it relied on, the catalogue changes made (each named with its catalogue and change
-     * number), the names moved, and what was rebuilt (nothing; null for an approval, which changes nothing itself).
+     * number), the names moved, what was rebuilt (nothing; null for an approval, which changes nothing itself), and the
+     * owner it was made for, where somebody else answered for them (null: they answered for themselves).
      */
     public record Decision(Instant at, String by, String kind, String proposal, String subject, String night,
-            String why, List<String> evidence, List<String> changes, List<Move> moves, String rebuilt) {}
+            String why, List<String> evidence, List<String> changes, List<Move> moves, String rebuilt, String as) {}
 
     /** What approving did: the decisions recorded, or why it was refused. */
     public record Outcome(List<Decision> decisions, String refused) {
@@ -487,7 +488,8 @@ public final class Governance {
             rebuilt = d.details().path("rebuilt").asText(null);
         }
         return new Decision(d.at(), d.by(), kind, d.proposal(), d.subject() == null ? null : d.subject().toString(),
-                d.on(), d.why(), d.evidence(), d.changes(), moves, rebuilt);
+                d.on(), d.why(), d.evidence(), d.changes(), moves, rebuilt,
+                d.by().equals(d.as()) ? null : d.as());
     }
 
     /** A decision written before the shared shape, in it: approvals are each owner's, for themselves. */
@@ -540,6 +542,11 @@ public final class Governance {
      * night. One without owners is made on this approval. Refused if the governor no longer proposes it.
      */
     public synchronized Outcome approve(String id, String by) {
+        return approve(id, by, by);
+    }
+
+    /** As {@link #approve(String, String)}, where {@code by} answers for the owner {@code as}: the record names both. */
+    public synchronized Outcome approve(String id, String by, String as) {
         Optional<Proposal> found = proposals().stream().filter(x -> x.id().equals(id)).findFirst();
         if (found.isEmpty()) {
             return Outcome.refused("nothing proposed as " + id + " now; ./demo propose says what is");
@@ -549,21 +556,21 @@ public final class Governance {
         if (p.owners().isEmpty()) {
             return apply(p, by, by, night, p.why(), p.evidence());
         }
-        Optional<Owner> owner = p.owners().stream().filter(o -> o.owner().equals(by)).findFirst();
+        Optional<Owner> owner = p.owners().stream().filter(o -> o.owner().equals(as)).findFirst();
         if (owner.isEmpty()) {
             return Outcome.refused(id + " is approved by the owners it concerns, " + and(names(p.owners()))
                     + ": approve as one of them (./demo approve " + id + " --as <owner>)");
         }
         if (owner.get().approved() != null) {
-            return Outcome.refused(by + " has already approved " + id);
+            return Outcome.refused(as + " has already approved " + id);
         }
-        List<String> left = p.owners().stream().filter(o -> o.approved() == null && !o.owner().equals(by))
+        List<String> left = p.owners().stream().filter(o -> o.approved() == null && !o.owner().equals(as))
                 .map(Owner::owner).toList();
         String why = "It owns " + and(owner.get().concerns()) + "."
                 + (left.isEmpty() && p.kind().equals(PUBLISH) ? " Every owner has approved, so it takes over after the"
                         + " next night's run, if that run meets its expectation."
                         : left.isEmpty() ? "" : " Still to approve: " + and(left) + ".");
-        Approvals.Answer answer = approvals.on(night).approve(id, List.of(shared(p)), by, by, why);
+        Approvals.Answer answer = approvals.on(night).approve(id, List.of(shared(p)), by, as, why);
         if (answer instanceof Approvals.Answer.Refused refused) {
             return Outcome.refused(refused.why());
         }
@@ -576,13 +583,24 @@ public final class Governance {
             return new Outcome(List.of(approval), null);
         }
         List<Map<String, Object>> cases = p.kind().equals(SIGN_OFF) || p.kind().equals(CORRECT) ? cases(p) : List.of();
-        Outcome made = apply(p, GOVERNOR, and(names(p.owners())), night, p.why(), p.evidence());
+        Outcome made = apply(p, GOVERNOR, approvers(p), night, p.why(), p.evidence());
         if (made.refused() == null) {
             regressions(cases);
         }
         List<Decision> both = new ArrayList<>(List.of(approval));
         both.addAll(made.decisions());
         return new Outcome(both, made.refused());
+    }
+
+    /** The owners who approve {@code p}, and who answered for them if they didn't themselves. */
+    private String approvers(Proposal p) {
+        return and(names(p.owners())) + answeredFor(p);
+    }
+
+    private String answeredFor(Proposal p) {
+        List<String> others = approvals.standing(shared(p)).given().stream()
+                .filter(g -> g.as() != null && !g.as().equals(g.by())).map(Approvals.Given::by).distinct().toList();
+        return others.isEmpty() ? "" : " (" + and(others) + " answered for them)";
     }
 
     /**
@@ -628,13 +646,13 @@ public final class Governance {
             return List.of();
         }
         Deliveries.Side shadow = n.get().shadow();
-        String owners = and(names(p.owners()));
+        String owners = approvers(p);
         if ("met".equals(shadow.state())) {
             List<String> evidence = new ArrayList<>();
             Map<String, List<String>> byNight = new java.util.TreeMap<>();
             p.owners().forEach(o -> byNight.computeIfAbsent(o.night(), k -> new ArrayList<>()).add(o.owner()));
             evidence.add("approved by " + and(byNight.entrySet().stream().map(e -> and(e.getValue())
-                    + " on the evidence up to " + e.getKey()).toList()));
+                    + " on the evidence up to " + e.getKey()).toList()) + answeredFor(p));
             evidence.add("on " + night + ", the night after the last approval, it made " + shadow.dataset()
                     + ": " + (n.get().match() == null || n.get().match().sameReport()
                             ? "exactly the same report as the live one"

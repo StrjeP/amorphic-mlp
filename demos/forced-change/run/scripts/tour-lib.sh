@@ -96,6 +96,12 @@ friday() {
   run choose labels older
 }
 
+# With --no-pause nobody is asked, so what is approved is recorded as the tour's word, and not yours.
+who_approves() {
+  [[ "$PAUSE" == true ]] || export DEMO_APPROVER="${DEMO_APPROVER:-the tour}"
+  WHO="${DEMO_APPROVER:-you}"
+}
+
 # Starts from nothing: stops a running demo, and removes what it wrote.
 start_fresh() {
   "$DEMO" down >/dev/null 2>&1 || true
@@ -105,4 +111,5 @@ start_fresh() {
   fi
   mkdir -p "$RUN_DIR"
   : > "$LOG"
+  who_approves
 }

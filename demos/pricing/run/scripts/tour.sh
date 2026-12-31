@@ -212,7 +212,8 @@ if [[ -d "$RUN_DIR" ]]; then
 fi
 mkdir -p "$RUN_DIR"
 : > "$LOG"
-export DEMO_APPROVER="${DEMO_APPROVER:-you}"
+# With --no-pause nobody is asked, so what is approved is recorded as the tour's word, and not yours.
+export DEMO_APPROVER="${DEMO_APPROVER:-$([[ "$PAUSE" == true ]] && echo you || echo "the tour")}"
 
 clear 2>/dev/null || true
 bold "Pricing demo: moving the work"
@@ -353,7 +354,7 @@ echo "  The pricing moved:   Python service -> Java service -> inside the app"
 awk '{ n[$1]++ } END { printf "  Customers got:       %d quotes and %d account reports, %d wrong\n", n["right"] + n["wrong"], n["report-right"] + n["report-wrong"], n["wrong"] + n["report-wrong"] }' "$COUNTS"
 echo "  Caught in time:      $bad wrong prices from Java 1.0"
 echo "  Found by the system: 3 calls to value the pension fund, not $calls"
-echo "  Approved by you:     $(grep -c '^  20.* approved ' "$RUN_DIR/decisions.txt") moves, each on record with its evidence"
+echo "  Approved by:         $DEMO_APPROVER, $(grep -c '^  20.* approved ' "$RUN_DIR/decisions.txt") moves, each on record with its evidence"
 echo
 printf '  %-28s %s\n' "$DEMO_NAME decisions" "every decision, and why" "$DEMO_NAME picture" "how the system changed shape" "$DEMO_NAME down" "stop, and clear up"
 echo

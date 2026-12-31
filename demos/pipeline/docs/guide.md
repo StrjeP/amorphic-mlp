@@ -25,7 +25,7 @@ Two more stories about the same shops have guides of their own: [Work you don't 
 depending on people outside, and [One late file](guide-one-late-file.md).
 
 Allow about 30 minutes, or five for the [narrated tours](#the-short-version-a-narrated-tour). Every output below is
-real, captured from a fresh clone on 2026-12-22 (the tour's, on 2026-12-23). The sample data is the same on every machine, so the figures you see
+real, captured from a fresh clone on 2026-12-22 (the tour's, on 2026-12-31). The sample data is the same on every machine, so the figures you see
 will match. Only the times that say when you ran something will differ. Nights are simulated: each one runs as if at
 02:00 the morning after, and the report is due by 06:00.
 
@@ -114,7 +114,7 @@ What just happened
   Copies kept:             1, not 3
   Found by the system:     4 checks that added nothing, and 3 steps to join
   The board's reports:     21, every one complete and on time
-  Approved by:             the teams each change touched, on record with the evidence
+  Approved by:             --no-pause, for the teams each change touched, on record with the evidence
 ```
 
 Run `./demo down` before following the rest of this guide, so you start fresh.

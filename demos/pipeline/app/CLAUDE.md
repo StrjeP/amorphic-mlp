@@ -77,6 +77,7 @@ Six stories, each adding an idea or two to the one before: "One check too many" 
 - `Fixes` (`POST /fixes/refunds`, `./demo fix`; both catalogues take `reporting` as a writer) publishes it and adds the report's next minor to the workshop: the serving recipe with its sum at `@1.1`, shadow, `differs` (sales, `refund = true`) and an expectation with `match: { runs: 3 }`.
 - `Deliveries.match` classifies when the newer recipe has `differs`, the rule's account read from Intake's staged orders and the customers' regions (each refund moves its region's sales by twice its amount); a night with rows to sign off is `held`, one with unexplained rows breached.
 - `Governance` proposes `sign-off-<v>-<night>` (to the location's owner: appends `differs.validated` where the recipe is) and, once a recipe with `differs` serves, `correct-<from>-to-<to>` (moves each earlier night's live name to its shadow report from that recipe, nothing rebuilt); both add the nights' differing rows to `records/regressions.jsonl` (`GET /regressions`, each row once).
+- An approval records who answered (`by`) and, where that isn't the owner, for whom (`as`): `POST /proposals/{id}/approve?by=&as=`. `./demo approve` sends both when `DEMO_APPROVER` is set, which `--no-pause` tours do.
 - `NightlyRuns.replay(night)` (`POST /replays`, `./demo replay <from> <to>`) runs the serving recipe for a past night into shadow, no fallback.
 - `./demo month` runs December's story quietly (every proposal approved), `./demo regressions`.
 
