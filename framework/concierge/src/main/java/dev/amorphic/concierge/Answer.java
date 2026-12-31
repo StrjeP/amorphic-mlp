@@ -135,8 +135,9 @@ public sealed interface Answer {
      * A version that wasn't chosen, and the first reason why not.
      *
      * @param failed for {@link Reason#ASKED_FOR_SOMETHING_ELSE}, each part of the request it doesn't meet, as written
-     *               there: {@code @1.0}, {@code oven=gas}. For {@link Reason#SOMEBODY_ELSES}, the instance. For {@link Reason#ASKED_ANOTHER_WAY}, how the caller would
-     *               ask: {@code rest}. For {@link Reason#SOMEWHERE_ELSE}, the place it had to be in. Otherwise empty
+     *               there: {@code @1.0}, {@code oven=gas}. For {@link Reason#SOMEBODY_ELSES}, each instance that would do, the
+     *               one {@code why} is about first. For {@link Reason#ASKED_ANOTHER_WAY}, how the caller would ask: {@code rest}.
+     *               For {@link Reason#SOMEWHERE_ELSE}, the place it had to be in. Otherwise empty
      * @param why    in words, to put after the version's name
      */
     record RuledOut(Address version, Reason reason, List<String> failed, String why) {
