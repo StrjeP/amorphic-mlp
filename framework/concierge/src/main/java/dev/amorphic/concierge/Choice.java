@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * One choice (spec 07, section 4): every version by that name either is left, with where it would be used, or is
@@ -132,7 +133,8 @@ final class Choice {
             }
             if (!asWanted.isEmpty()) {
                 Reached theirs = nearest(asWanted);
-                out.add(new RuledOut(v.address(), Reason.SOMEBODY_ELSES, List.of(theirs.instance()), "runs inside "
+                out.add(new RuledOut(v.address(), Reason.SOMEBODY_ELSES, Stream.concat(Stream.of(theirs), asWanted.stream())
+                        .map(Reached::instance).distinct().toList(), "runs inside "
                         + theirs.instance() + ", which " + kept(theirs).orElseThrow()));
                 continue;
             }

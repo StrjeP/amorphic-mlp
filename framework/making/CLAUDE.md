@@ -26,7 +26,7 @@ Spec 09, sections 4 and 6; plan: `docs/history/parts-plan.md` (finished). It joi
 **One of its own for another team** (`Another`, in `another.jsonl`)
 
 - `approved(recipe)` lists every team that may have one: the first, from `wanted.jsonl`, and then each with an `approved` line here. `start` allows one for each, and only replaces that team's own.
-- It is proposed on *new* to a team that was refused, or if nobody is running one. A team that hasn't asked to share is told to do that first. Nothing is tested again, and nothing is written in the catalogue.
+- It is proposed on *new* to a team that was refused, or if nobody is running one. A team that hasn't asked to share is told to do that first. If several teams run one from that recipe, one refusal is enough, whichever is listed first (`Making.keptFrom`): that order comes from their ports. Nothing is tested again, and nothing is written in the catalogue.
 - What to have in place of an old one is approved for each team: the first by `larder-over-rest-1.1`, and the others by `another-larder-over-rest-1.1-for-chef`, once the first is approved. If the first is turned down, so is it for everybody.
 
 **What runs** (`Running`, `Made`)

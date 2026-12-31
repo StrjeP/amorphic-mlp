@@ -69,7 +69,8 @@ pause
 bold "3. The fix helps 19 customers, and harms 3"
 f="$(finding policy@1.4)"
 run candidates policy@1.4
-run run T-0645
+run run T-0645 --with policy@1.4
+expect "$(curl -fsS -X POST "$APP_URL/runs?ticket=T-0645&with=policy@1.4" | jq -r '"\(.right) \(.answered.decision)"')" "false refund" "what the first fix would say to them"
 expect "$(helped "$f") $(harmed "$f") $(held "$f")" "19 3 true" "who the first fix helps and harms"
 expect "$(jq -r "$WORDS"'.judged | lost | index("T-0645") != null' <<<"$f")" true "T-0645 among the three"
 note "It is tested first where a mistake does most harm: refunds asked for too late, and messages a person must decide."
@@ -105,10 +106,11 @@ pause
 bold "What just happened"
 echo "  First try:     $(jq -r "$WORDS"'.judged | "\(gained | length) helped, \(lost | length) harmed"' <<<"$(finding policy@1.4)"). Held: the harm was serious"
 echo "  Second try:    $(jq -r "$WORDS"'.judged | "\(gained | length) helped, \(lost | length) harmed"' <<<"$(finding policy-1.5-and-draft-1.2)"). Held: too many ordinary refunds went wrong"
-echo "  Third try:     $(helped "$f") helped, $(harmed "$f") harmed. On trial, because you agreed"
+echo "  Third try:     $(helped "$f") helped, $(harmed "$f") harmed. On trial, because $AGREED"
 echo "  For customers: nothing has changed yet"
 echo
-echo "  $DEMO_NAME run T-0645    the customer who wants £303 back"
-echo "  $DEMO_NAME down          stop, and clear up"
+echo "  $DEMO_NAME run T-0645 --with policy@1.4    the £303 the first try would have promised"
+echo "  $DEMO_NAME run T-0645                      what that customer is told today"
+echo "  $DEMO_NAME down                            stop, and clear up"
 echo
 para "To see why each step works, read the deep dive: demos/agent/docs/deep-dive.md. Next, new messages arrive, and nobody knows the right answers: $DEMO_NAME tour judge"

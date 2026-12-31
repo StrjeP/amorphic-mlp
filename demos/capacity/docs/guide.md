@@ -646,6 +646,10 @@ Each night the oldest of the 90 days drops out and a new one comes in, with thre
 the night when too little is left to be safe. The program fails some nights after that, and nobody can say which to the
 day, because Java can't use the very last of its memory.
 
+The memory is measured from a real program, so your figures may differ a little, and yours may name 30 March. That is still
+22 nights away, and the governor speaks up at 21, so it proposes nothing yet. Run one more night (`./capacity-demo until
+2027-03-09`), and end the trial a day later too, on 16 March.
+
 ### 10. Try the cheapest way out beside it
 
 There is another version of the program, which reads one order at a time. It should make the same report with far less

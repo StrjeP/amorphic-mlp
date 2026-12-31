@@ -14,7 +14,7 @@ There are five parts:
 4. **[Try it yourself](#part-4-try-it-yourself).** A few experiments.
 5. **[A cheaper way to value an account](#part-5-story-2-a-cheaper-way-to-value-an-account).** The system finds a shorter path, and it earns its place the same way.
 
-Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real, captured from a fresh clone on 2026-12-22 (the tour's, on 2026-12-23). `...` marks lines left out. Request IDs, timings and exact counts change on every run, because the traffic is random.
+Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real, captured from a fresh clone on 2026-12-22 (the tour's, and the decisions in Part 2, on 2026-12-31). `...` marks lines left out. Request IDs, timings and exact counts change on every run, because the traffic is random.
 
 For why each step works, with no commands, read [the deep dive](deep-dive.md) first. For the full reference, see [the demo in detail](details.md).
 
@@ -87,22 +87,22 @@ The team has written the pricing again in Java. You don't trust it yet, so it is
 compared: both are asked for every price, and customers get Python's answer.
   Sending 1200 quotes ... done
   Answered by: Python 1.0 (100%)
-  Java got 795 prices wrong, and no customer saw them. Take 732.98 GBP:
+  Java got 798 prices wrong, and no customer saw them. Take 732.98 GBP:
     Python says 916.22   Java says 916.23
   Java rounds half a penny the wrong way. It had passed all its own tests.
-  Customers so far: 1621 quotes, 0 wrong
+  Customers so far: 1517 quotes, 0 wrong
 ```
 
 From there the system proposes each move. The part that does this is called the governor:
 
 ```text
   The system proposes: let Java answer 1 customer in 10, and keep checking it against Python
-  Evidence: 2539 answers in a row matched, and none differed (1000 are needed)
+  Evidence: 2569 answers in a row matched, and none differed (1000 are needed)
   Approved (by --no-pause).
   Sending 1500 quotes ... done
-  Answered by: Python 1.0 (89%), Java 1.1 service (11%)
-  Compared: 320 answers, none differed
-  Customers so far: 4944 quotes, 0 wrong
+  Answered by: Python 1.0 (90%), Java 1.1 service (10%)
+  Compared: 300 answers, none differed
+  Customers so far: 4890 quotes, 0 wrong
 ```
 
 In act 3 the system works out a shorter way, and that has to earn its place too:
@@ -114,9 +114,9 @@ In act 3 the system works out a shorter way, and that has to earn its place too:
   The system proposes: compare the new way with the one in use, on every report
   Approved (by --no-pause).
   Valuing accounts, 75 times each ... done
-  Compared: 194 reports, none differed
+  Compared: 184 reports, none differed
   Calls per report, on average: 11.5 the old way, 3.0 the new way
-  Customers so far: 17702 quotes and 103 account reports, 0 wrong
+  Customers so far: 18416 quotes and 99 account reports, 0 wrong
 ```
 
 It ends with a summary:
@@ -124,10 +124,10 @@ It ends with a summary:
 ```text
 What just happened
   The pricing moved:   Python service -> Java service -> inside the app
-  Customers got:       17877 quotes and 138 account reports, 0 wrong
-  Caught in time:      795 wrong prices from Java 1.0
+  Customers got:       18681 quotes and 135 account reports, 0 wrong
+  Caught in time:      798 wrong prices from Java 1.0
   Found by the system: 3 calls to value the pension fund, not 19
-  Approved by you:     12 moves, each on record with its evidence
+  Approved by:         the tour, 12 moves, each on record with its evidence
 ```
 
 To see how the system changed shape, draw it from what the tour recorded:
@@ -730,30 +730,30 @@ Every approval was recorded, with who approved it, the rule, the reason and the 
 ./demo decisions
 ```
 
-Here is the tour's run, which started from step 0:
+Here is the run from [the short version](#the-short-version-a-narrated-tour), which started from step 0. With `--no-pause` nobody was asked, so it says `the tour` where yours will have a name:
 
 ```text
-  2026-12-22 20:31:57  you applied stage-0.yaml by hand, deploying the app
+  2026-12-31 14:08:11  the tour applied stage-0.yaml by hand, deploying the app
       result:    step 0 (address table 1)
-  2026-12-22 20:32:03  you applied stage-1.yaml by hand
+  2026-12-31 14:08:18  the tour applied stage-1.yaml by hand
       result:    step 1 (address table 2)
-  2026-12-22 20:32:31  you approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
+  2026-12-31 14:08:48  the tour approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
       why:       A person withdrew the version being compared, so it may not be used. Compare the newest version instead.
       result:    step 1b (address table 3)
   ...
-  2026-12-22 20:34:34  you approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
+  2026-12-31 14:10:15  the tour approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
       why:       One version answers everyone, there is nothing newer, and it may run inside the app. Restart the app with it inside, and compare it with the service before it answers anyone.
       result:    step 4a, once the app is redeployed
-  2026-12-22 20:34:39  the app was redeployed for g7-shadow-in-process, as you approved
+  2026-12-31 14:10:28  the app was redeployed for g7-shadow-in-process, as the tour approved
       result:    step 4a (address table 1)
-  2026-12-22 20:35:02  you approved g1-in-process-to-canary (rule in-process-to-canary)
+  2026-12-31 14:10:49  the tour approved g1-in-process-to-canary (rule in-process-to-canary)
       why:       The module inside the app has given the same answer as the service enough times in a row. Let it answer a few customers.
-      evidence:  2525 answers in a row matched, and none differed (1000 are needed)
+      evidence:  2549 answers in a row matched, and none differed (1000 are needed)
       result:    step 4b (address table 2)
   ...
-  2026-12-22 20:36:28  you approved g4-retire-service (rule retire-service)
+  2026-12-31 14:11:44  the tour approved g4-retire-service (rule retire-service)
       why:       The module inside the app answers everyone, and the service still agrees every time. Switch the service off.
-      evidence:  2567 answers in a row matched, and none differed (1000 are needed)
+      evidence:  2678 answers in a row matched, and none differed (1000 are needed)
       result:    step 4 (address table 5)
 ```
 

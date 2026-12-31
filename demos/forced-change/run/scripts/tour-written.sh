@@ -98,7 +98,7 @@ bold "What just happened"
 echo "  Changes to read:        1, with two rules"
 echo "  Services patched:       2 of 5, by Wednesday"
 echo "  Requests compared:      240, and none answered differently"
-echo "  Approved by you:        the rules, and then each service"
+echo "$(printf '  %-24s%s' "Approved by $WHO:" "the rules, and then each service")"
 echo
 echo "  $DEMO_NAME hole     try the hole itself, on the services in use now"
 echo "  $DEMO_NAME down     stop, and clear up"

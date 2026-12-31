@@ -6,6 +6,9 @@ import dev.amorphic.addressing.Address;
 import dev.amorphic.approval.Approvals;
 import dev.amorphic.concierge.Accept;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -15,6 +18,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** The head waiter won't share their REST layer, so the chef's team has one of its own from the same recipe. */
 class AnotherTest {
@@ -45,6 +50,17 @@ class AnotherTest {
 
     private Running.Outcome starts(Address recipe, String by, String as) throws IOException {
         return kitchen.running().start(recipe, by, as, kitchen.stock(), 0);
+    }
+
+    /** A free port just before or after the head waiter's, so that the chef's is listed on that side of theirs. */
+    private int beside(int step) {
+        for (int port = URI.create(theirs.where()).getPort() + step;; port += step) {
+            try (ServerSocket free = new ServerSocket(port, 1, InetAddress.getLoopbackAddress())) {
+                return free.getLocalPort();
+            } catch (IOException e) {
+                // Somebody has it: try the next.
+            }
+        }
     }
 
     private Made start(Address recipe, String by, String as) throws IOException {
@@ -78,10 +94,14 @@ class AnotherTest {
     }
 
     private Made ours() throws IOException {
+        return ours(0);
+    }
+
+    private Made ours(int port) throws IOException {
         refused();
         asks("chef", Accept.NEW);
         agreed();
-        return start(Kitchen.LARDER_OVER_REST, "Carl", "chef");
+        return ((Running.Started) kitchen.running().start(Kitchen.LARDER_OVER_REST, "Carl", "chef", kitchen.stock(), port)).made();
     }
 
     @Test
@@ -218,9 +238,11 @@ class AnotherTest {
         assertThat(sentTo("chef")).isEqualTo(newer.made().where());
     }
 
-    @Test
-    void itIsHandedOverByItself() throws IOException {
-        ours();
+    /** Whichever of the two is listed first, which is by their ports. */
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 1})
+    void itIsHandedOverByItself(int side) throws IOException {
+        ours(beside(side));
         kitchen.owners().share(OURS, "Dee", "baker", "for the bread");
         kitchen.owners().approve("share-larder-over-rest-1.0-2-with-baker", "Carl", "chef");
         kitchen.owners().giveUp(OURS, "Carl", "chef", "the menus are done", JANUARY);

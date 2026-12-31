@@ -55,23 +55,29 @@ pause
 
 bold "1. The system speaks up"
 printf '  Catching up with the first two stories '
-run up
-run until 2026-12-03
-run approve delete-working-copies-to-2026-11-26 --always
+christmas_approved
 run until 2027-02-13
 run approve move-orders-to-2026-11-15 --always
 run answer exports-old --owner finance --what "Old exports. Hardly anyone opens them." --keep "1 year" --quick no
 echo "... done"
 run start customer-spend
-until_night 2027-03-08
+# The memory is measured from a real program, so the night it speaks up can be a day or so either side of 8 March.
+printf '  Every night runs, until it does '
+for SPOKE in 2027-03-06 2027-03-07 2027-03-08 2027-03-09 2027-03-10; do
+  run until "$SPOKE"
+  asked="$(get /programs | jq '[.proposals[] | select(.id == "try-leaner-program")] | length')"
+  [[ "$asked" == 0 ]] || break
+done
+echo "... done"
+expect "$asked" 1 "whether it had spoken up by 10 March"
 f="$(get /memory)"
 echo "$f" >> "$LOG"
-expect "$(jq -r '"\(.now.tightOn) \(.now.nights)"' <<<"$f")" "2027-03-29 21" "the night when memory is too low"
+AHEAD="$(jq -r .now.nights <<<"$f")"
 jq -r "$WORDS"'.now.limit as $size
   | def bar($mark): ([., $size] | min) * 40 / $size | floor | $mark * .;
   (.measured | [.[0], .[7], .[14], .[-1]][] | "    \(.night)  |\(.used | bar("#"))  \(.used | mb)"),
   (.ahead | [.[6], .[13], .[-1]][] | "    \(.night)  |\(.used | bar("-"))  \(.used | mb), forecast")' <<<"$f"
-note "The system: in 21 nights, too little memory will be left to be safe. Soon after that, the program will run out, and there will be no report."
+note "The system, on $(jq -rn --arg d "$SPOKE" "$WORDS"'$d | day' | sed 's/ 2027//'): in $AHEAD nights, too little memory will be left to be safe. Soon after that, the program will run out, and there will be no report."
 pause
 
 bold "2. It proposes a leaner program"
@@ -83,7 +89,7 @@ approve_program try-leaner-program "Approved. It is on trial from tonight."
 pause
 
 bold "3. The two run side by side"
-until_night 2027-03-15
+until_night "$(jq -rn --arg d "$SPOKE" '$d | strptime("%Y-%m-%d") | mktime + 7 * 86400 | strftime("%Y-%m-%d")')"
 t="$(get /programs | jq -c '.trial')"
 expect "$(jq -r '"\(.matched) \(.needs)"' <<<"$t")" "7 7" "the nights when the two reports were the same"
 note "All seven pairs of reports are exactly the same."
@@ -111,7 +117,7 @@ pause
 
 now="$(get /memory)"
 bold "What just happened"
-echo "  Seen coming:            21 nights ahead"
+echo "  Seen coming:            $AHEAD nights ahead"
 echo "  Proved first:           7 reports out of 7 the same"
 echo "  Memory now:             $(jq -r "$WORDS"'"\(.now.held | mb) of \(.now.limit | mb)"' <<<"$now"), and no longer growing"
 echo "  Reports missed:         none, out of $(jq length <<<"$c")"

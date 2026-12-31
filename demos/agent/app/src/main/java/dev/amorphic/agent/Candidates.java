@@ -169,6 +169,14 @@ public final class Candidates {
                 j.compared(), j.state(), j.gate(), j.slices(), j.wording(), j.cost()), wrongPromises(before.report()), wrongPromises(now.report()));
     }
 
+    /** {@code ticket} answered with {@code candidate} in place of the step it would replace. No customer sees it. */
+    Support.Answered answer(Address candidate, Ticket ticket, int run) {
+        Recipe recipe = serving();
+        Recipe.Step step = find(recipe, candidate).orElseThrow(() -> new IllegalArgumentException(
+                "today's recipe has no step that " + candidate.name() + "@" + candidate.version().orElseThrow() + " could replace"));
+        return pipelines.apply(with(recipe, step, candidate)).answer(ticket, run);
+    }
+
     private Judged costed(Judged j, Tried before, Tried now) {
         Set<String> both = ids(before.run());
         both.retainAll(ids(now.run()));

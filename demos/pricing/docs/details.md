@@ -607,7 +607,7 @@ Every decision is on record (`./demo decisions`, or `GET /decisions` for the JSO
       result:    step 4b (address table 2)
 ```
 
-The name comes from `DEMO_APPROVER` (the tour sets it to `you`), or your login name. A table the app is deployed with, rather than sent, is recorded by the app once it is up: by hand (`./demo step 4a`, or the first step after `./demo down`), or as the outcome of an approval that needed the redeploy.
+The name comes from `DEMO_APPROVER` (the tour sets it to `you`, or to `the tour` with `--no-pause`, when nobody is asked), or your login name. A table the app is deployed with, rather than sent, is recorded by the app once it is up: by hand (`./demo step 4a`, or the first step after `./demo down`), or as the outcome of an approval that needed the redeploy.
 
 After step 4:
 

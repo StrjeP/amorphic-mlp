@@ -9,7 +9,8 @@ same code always gives the same result, so the change can be read, corrected onc
 afterwards. Each patched build still has to earn its place beside the old one.
 
 Run these from the top of the repository. In each, Enter approves the rules and each patched service, and `--no-pause`
-runs straight through. The first part of the story, up to Wednesday, takes about two minutes:
+runs straight through. With `--no-pause` nobody is asked, so the record says that `the tour` approved it.
+The first part of the story, up to Wednesday, takes about two minutes:
 
 ```bash
 ./forced-change-demo tour

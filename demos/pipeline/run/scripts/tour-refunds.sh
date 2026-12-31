@@ -116,7 +116,7 @@ echo "  Sales were too high by:  $(jq -r "$MONEY"'"\((map(.was.sales) | total) -
 echo "  Every check:             passed, on every one of those nights"
 echo "  The fix changed:         $(jq length <<<"$g") figures: $(jq '[.[] | select(.explained == "expected")] | length' <<<"$g") it had explained, and $(jq '[.[] | select(.explained != "expected")] | length' <<<"$g") a person checked"
 echo "  Past reports:            corrected, each compared with the old one first"
-echo "  Approved by:             the teams each change touched, on record with the evidence"
+echo "  Approved by:             ${FOR}the teams each change touched, on record with the evidence"
 echo
 echo "  $DEMO_NAME decisions --short   who approved what"
 echo "  $DEMO_NAME down                stop, and clear up"

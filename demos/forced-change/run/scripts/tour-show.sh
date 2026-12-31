@@ -76,8 +76,8 @@ echo
 show took | sed -n '/^  *checkout  /,/^$/p' | grep -E ' (patched on|went back) '
 echo
 check
-expect "$(jq -r '[.uses[] | .rewrite[-3:] + " " + .state + " " + .allowed.by] | unique | join(", ")' <<<"$AUDIT")" "1.0 withdrawn you, 1.1 approved you" "who approved each version of the rules"
-note "You approved the rules too, on Monday 1 March. They were withdrawn on Thursday, because a return that should have been allowed was refused. You approved the corrected ones the same day."
+expect "$(jq -r '[.uses[] | .rewrite[-3:] + " " + .state + " " + .allowed.by] | unique | join(", ")' <<<"$AUDIT")" "1.0 withdrawn $WHO, 1.1 approved $WHO" "who approved each version of the rules"
+note "The rules were approved too, by $WHO, on Monday 1 March. They were withdrawn on Thursday, because a return that should have been allowed was refused. The corrected ones were approved the same day."
 pause
 
 bold "2. Every change is made again"

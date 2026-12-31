@@ -116,7 +116,7 @@ public final class Making {
         }
         List<String> hints = new ArrayList<>();
         for (Answer.RuledOut o : kept(no)) {
-            Made made = shares.made(o.failed().getFirst()).orElse(null);
+            Made made = keptFrom(o, caller).orElse(null);
             if (made == null) {
                 continue;
             }
@@ -280,6 +280,16 @@ public final class Making {
     /** What would suit, but belongs to somebody else. */
     private static List<Answer.RuledOut> kept(Answer.NoMatch no) {
         return no.others().stream().filter(o -> o.reason() == Answer.Reason.SOMEBODY_ELSES).toList();
+    }
+
+    /**
+     * The instance to answer {@code caller} about: one whose owner refused them, if there is one, whichever was named first.
+     * Only those from the recipe of the one named first count, so nobody is offered an older recipe than there is.
+     */
+    private Optional<Made> keptFrom(Answer.RuledOut o, String caller) {
+        List<Made> all = o.failed().stream().flatMap(i -> shares.made(i).stream()).toList();
+        return all.stream().filter(m -> m.recipe().equals(all.getFirst().recipe()) && shares.refused(m, caller).isPresent()).findFirst()
+                .or(() -> all.stream().findFirst());
     }
 
     private static List<String> theirs(Answer.NoMatch no) {

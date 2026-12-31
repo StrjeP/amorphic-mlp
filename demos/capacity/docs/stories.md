@@ -78,7 +78,7 @@ But twelve more shops have opened. Each night a small old day drops out, and a d
 
 ### What happens
 
-1. **On 8 March, the system speaks up.** In three weeks, too little memory will be left to be safe. Soon after that, the report will stop.
+1. **On 8 March, or a night later, the system speaks up.** In three weeks, too little memory will be left to be safe. Soon after that, the report will stop.
 2. **It proposes a leaner program.** This one reads one order at a time, and keeps only each customer's total. It should make the same report in far less memory.
 3. **The two run side by side for a week.** Marketing still gets the report from the program they know. All seven pairs are exactly the same. One program needed about 125 MB, and the other 4.
 4. **You approve, and the leaner one takes over.** It costs nothing more.

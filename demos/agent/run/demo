@@ -65,12 +65,19 @@ JQ_WORDS='def said(d; c): if d == null then "nothing" else d + (if c == null the
   def money(d): d * 100000 | round | "$" + "\(. / 100000 | floor)." + (. % 100000 | tostring | ("00000" + .)[-5:]);
   def right(a): if a.clause == null then a.decision else said(a.decision; a.clause) end;'
 
-# Answers one ticket, showing each step, the reply and the right answer.
+# Answers one ticket, showing each step, the reply and the right answer. With --with, by a version from the workshop.
 cmd_run() {
   need jq
-  local ticket="${1:-$DEFAULT_TICKET}" run="${2:-1}" out
+  local ticket="" run="" with="" out
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --with) [[ -n "${2:-}" ]] || die "say which version: --with policy@1.4"; with="$2"; shift 2 ;;
+      *) if [[ -z "$ticket" ]]; then ticket="$1"; else run="$1"; fi; shift ;;
+    esac
+  done
+  ticket="${ticket:-$DEFAULT_TICKET}" run="${run:-1}"
   app_up || cmd_up
-  out="$(ask -X POST "$APP_URL/runs?ticket=$ticket&run=$run")"
+  out="$(ask -X POST "$APP_URL/runs?ticket=$ticket&run=$run${with:+&with=$with}")"
   say "Ticket $(jq -r '.ticket.id + ", " + .ticket.received' <<<"$out")"
   jq -r '.ticket.message' <<<"$out" | sed 's/^/  /'
   jq -r '.ticket.order // empty | "The shop'\''s record: \(.ref), " + (if .delivered then "delivered \(.delivered)" else "due \(.promised)" end)
@@ -82,6 +89,7 @@ cmd_run() {
   fi
   say "The steps, one after another"
   echo "By the recipe $(jq -r '.answered.outcome' <<<"$out" | plain_names). Each prompt's answer was recorded; no model is called."
+  jq -r '.with // empty | "But with \(.) in place of today'\''s version. No customer gets this answer."' <<<"$out" | plain_names
   echo
   jq -r "$JQ_WORDS"'
     def wants: "wants " + .asks + (if (.items | length) > 0 then " for " + (.items | join(", ")) else "" end);
@@ -109,7 +117,7 @@ cmd_run() {
   echo
   jq -r "$JQ_WORDS"'if .right then "Right: the policy says \(right(.ticket.answer))."
     elif .answered.steps[-1].answer.stopped then "A wrong promise was stopped, so a person answers instead. The policy says \(right(.ticket.answer))."
-    else "Wrong: the policy says \(right(.ticket.answer)). The shop said \(said(.answered.decision; .answered.clause))." end' <<<"$out"
+    else "Wrong: the policy says \(right(.ticket.answer)). \(if .with then "This version" else "The shop" end) said \(said(.answered.decision; .answered.clause))." end' <<<"$out"
   jq -r "$JQ_WORDS"'select(.dollars > 0) | "It cost \(money(.dollars)) at list prices: \([.answered.steps[].tokens // empty | .input + .output + .thinking] | add) tokens."' <<<"$out"
   jq -r '.judged // empty | if .problem == null then "The judge would send this reply."
     else "The judge would not send this reply (\(.problem)): \(.finding)" end' <<<"$out" | fold -s -w 110
@@ -493,8 +501,10 @@ its customers are invented. The model's answers are real, and were recorded: no 
   tour missing [--no-pause]  the system asks for a check that nobody has built, and tests what comes (about two minutes)
   tour less [--no-pause]  the same answers for half the price, with every safeguard kept (about two minutes)
   up                    build the app and start it (port $APP_PORT; APP_PORT moves it)
-  run [ticket] [run]    answer one ticket, showing each step, the reply and the right answer (default $DEFAULT_TICKET);
-                        an unsteady ticket has three runs
+  run [ticket] [run] [--with <version>]
+                        answer one ticket, showing each step, the reply and the right answer (default $DEFAULT_TICKET);
+                        an unsteady ticket has three runs; --with policy@1.4 shows how a version in the workshop would
+                        answer it, held or not
   evals [kind]          answer the 281 test tickets, and count what is right, wrong and unsteady for each kind of ticket;
                         with a kind, such as "refund outside window", list its mistakes
   candidates [version]  compare each new version in the workshop with the published one: the customers lost and gained,

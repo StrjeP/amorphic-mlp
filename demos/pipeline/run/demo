@@ -20,7 +20,7 @@ WORDS='
   def list: if length < 2 then join("") else (.[:-1] | join(", ")) + " and " + .[-1] end;
   def part: {"about": "its description", "visibility": "who may see it", "expectation": "what is expected of it",
     "lifecycle": "whether it may be used", "differs": "where it may differ"}[.] // "its \(.)";
-  def who: if .by == "governor" then "the governor" else .by end;
+  def who: if .by == "governor" then "the governor" elif .as then "\(.by), for \(.as)," else .by end;
   def proposed: {"publish": "put \(.subject | name) into use", "withdraw": "withdraw \(.subject | name)",
     "retire": "retire \(.subject | name)", "sign-off": "sign off figures changed by \(.subject | name)",
     "correct": "correct past nights, with \(.subject | name)", "order": "order more copies of a book",
@@ -414,7 +414,7 @@ show_decision() {
 }
 
 # Approves a proposal: as one owner (--as), or as each owner still to approve, in turn. A proposal no owner is named
-# for is approved by DEMO_APPROVER (default: you).
+# for is approved by DEMO_APPROVER (default: you). Where it is set, an owner's approval is recorded as theirs, for the owner.
 cmd_approve() {
   need jq
   local id="${1:-}" as=""
@@ -424,20 +424,24 @@ cmd_approve() {
     as="$3"
   fi
   app_up || cmd_up
-  local proposal who out
+  local proposal who out owned=true by=()
   proposal="$(curl -sS "$APP_URL/proposals" | jq --arg id "$id" '.[] | select(.id == $id)')" || die "the app didn't answer"
   [[ -n "$proposal" ]] || die "nothing proposed as $id now; ./demo propose says what is"
   if [[ -n "$as" ]]; then
     who="$as"
   elif [[ "$(jq '.owners | length' <<<"$proposal")" == "0" ]]; then
+    owned=false
     who="${DEMO_APPROVER:-you}"
   else
     who="$(jq -r '.owners[] | select(.approved == null) | .owner' <<<"$proposal")"
   fi
   say "Approving $id"
   local one
-  for one in $who; do
-    out="$(curl -sS -X POST -G "$APP_URL/proposals/$id/approve" --data-urlencode "by=$one")" || die "the app didn't answer"
+  while IFS= read -r one; do
+    [[ -n "$one" ]] || continue
+    by=(--data-urlencode "by=$one")
+    [[ "$owned" == false || -z "${DEMO_APPROVER:-}" ]] || by=(--data-urlencode "by=$DEMO_APPROVER" --data-urlencode "as=$one")
+    out="$(curl -sS -X POST -G "$APP_URL/proposals/$id/approve" "${by[@]}")" || die "the app didn't answer"
     if jq -e 'type == "object" and .error' <<<"$out" >/dev/null; then
       die "$(jq -r '.error' <<<"$out")"
     fi
@@ -445,7 +449,7 @@ cmd_approve() {
       echo
       show_decision <<<"$d"
     done
-  done
+  done <<<"$who"
 }
 
 # Withdraws an owner's approval, with its cause: a wait in progress stops.
@@ -735,7 +739,7 @@ cmd_popularity() {
   app_up || cmd_up
   local out
   if [[ "${1:-}" == "agree" ]]; then
-    out="$(curl -sS -X POST "$APP_URL/popularity?by=${DEMO_APPROVER:-you}")" || die "the app didn't answer"
+    out="$(curl -sS -X POST -G "$APP_URL/popularity" --data-urlencode "by=${DEMO_APPROVER:-you}")" || die "the app didn't answer"
   else
     out="$(curl -sS "$APP_URL/popularity")" || die "the app didn't answer"
   fi
@@ -1086,7 +1090,8 @@ Usage: ${DEMO_NAME:-./demo} <command>
   propose       what the governor proposes now, such as using a recipe that met its expectation, or retiring one
                 nothing needs; with the evidence, who has to approve, and what approving it changes
   approve <id> [--as <owner>]  approve a proposal as one owner, or as each owner still to approve in turn;
-                one that anybody may approve, as DEMO_APPROVER (default you)
+                one that anybody may approve, as DEMO_APPROVER (default you). DEMO_APPROVER also says who answered
+                for an owner
   withdraw-approval <id> --as <owner> [why]  take an owner's approval back, saying why
   fallback [why]  go back to the older recipe kept in shadow, at once; no proposal needed
   month         the December story quietly: the trial, December's nights, every proposal approved as it comes

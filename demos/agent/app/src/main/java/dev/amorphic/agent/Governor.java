@@ -160,6 +160,13 @@ public final class Governor {
         return versions(published.current()).anyMatch(p -> p.address().equals(version));
     }
 
+    /** The version in the workshop that somebody calls {@code name}, such as {@code policy@1.4}, held or not. */
+    Address inWorkshop(String name) {
+        return versions(workshop.current()).filter(v -> !v.isPlanned()).map(Catalogue.Version::address)
+                .filter(a -> name.equals(a.name() + "@" + a.version().orElseThrow())).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("the workshop has no version called " + name));
+    }
+
     /** The latest recipe in the workshop with all of {@code t}'s versions in it, stopped or not; none before they are tried. */
     private Optional<Recipe> made(Together t) {
         return workshop.current().catalogue().outcomes().stream()

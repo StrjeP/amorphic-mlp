@@ -130,6 +130,14 @@ expect() {
   [[ "$1" == "$2" ]] || { red "  That isn't what should have happened: $3 (got $1, not $2). See $LOG"; exit 1; }
 }
 
+# With --no-pause nobody is asked, so what is approved is recorded as the tour's word, and not yours.
+who_approves() {
+  AGREED="you agreed" APPROVERS="you, and finance, whose rules they are"
+  [[ "$PAUSE" == true ]] && return
+  export DEMO_APPROVER="${DEMO_APPROVER:-the tour}"
+  AGREED="--no-pause approved it" APPROVERS="nobody: --no-pause did, for you and for finance"
+}
+
 # Stops a running demo, removes what it wrote, and begins a new log. Asks first if somebody approved things in it.
 start_fresh() {
   if [[ "$PAUSE" == true && -s "$RUN_DIR/records/decisions.jsonl" ]]; then
@@ -144,6 +152,7 @@ start_fresh() {
   mkdir -p "$RUN_DIR"
   : > "$LOG"
   clear 2>/dev/null || true
+  who_approves
 }
 
 # The first story, without a word: three prompts from the refiner, and the last of them on trial.

@@ -94,7 +94,7 @@ It takes about two minutes. You give four approvals, two of them for finance.
 
 ## 4. The same answers for less
 
-*Saving money is a change like any other: nobody may be harmed by it, and no safeguard may be dropped.*
+*Saving money is a change like any other: nobody may be seriously harmed by it, and no safeguard may be dropped.*
 
 ### What it shows
 

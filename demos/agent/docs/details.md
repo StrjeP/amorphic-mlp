@@ -47,7 +47,8 @@ them from the top of the repository:
 | `./agent-demo tour missing` | A check that nobody had built |
 | `./agent-demo tour less` | The same answers for less |
 
-Each starts afresh, so it removes what you approved before.
+Each starts afresh, so it removes what you approved before. With `--no-pause` nobody is asked, so the record says that
+`the tour` approved it.
 
 To do the same by hand, one command at a time, follow [the guide](guide.md). The rest of this page is the
 reference. To answer one ticket:
@@ -62,6 +63,14 @@ reply, and what the policy says the answer should be. This one goes wrong:
 ```bash
 ./agent-demo run T-0219
 ```
+
+To see how a version in the workshop would answer, held or not, name it. No customer gets this answer:
+
+```bash
+./agent-demo run T-0645 --with policy@1.4
+```
+
+That version is there once the refiner has proposed it (`./agent-demo refine`, or the first tour).
 
 To score the whole pipeline against the tickets with known answers, then list the mistakes in one kind of ticket:
 
