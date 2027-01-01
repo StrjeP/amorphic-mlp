@@ -1,21 +1,31 @@
 # Amorphic Systems
 
-Amorphic systems are built to change shape safely and this project is where I am trying to build working examples in the open, whilst refining the ideas through experimentation.
+Amorphic systems are built to change shape safely. Whilst exploring how to realise that, it became apparent that something more was emerging: a way for a system to look after itself, by proving its changes and earning the trust of the people responsible for it.
 
-The ideas that underpin this approach have evolved over the years, I've worked with AI Assistant to try turn my sometimes chaotic tumbling thoughts into a collection of articles. These articles are part of a digital garden with changes appearing when I get a chance and learn what is practical. Start with [the map of the series](https://medium.com/@stephen.james.price/amorphic-systems-a-map-of-the-series-and-why-its-one-idea-not-fourteen-5aad6932a998).
+This project is where I am trying to build working examples in the open, and refine the ideas through experimentation. The thinking behind it is in a collection of articles, written with the help of an AI assistant, which change as I learn what is practical. Start with [the map of the series](https://medium.com/@stephen.james.price/amorphic-systems-a-map-of-the-series-and-why-its-one-idea-not-fourteen-5aad6932a998).
 
 ## The idea in a minute
 
-Most systems are hard to change. A part that works is left alone, because nobody can say what would break if it moved.
+Most systems need people to look after them. Somebody has to notice that a disk is filling up, that a job is done twice, or that a library has a security hole. Then somebody has to make the change, and a part that works is often left alone, because nobody can say what would break if it moved.
 
-Here, a system may change its own shape: which program does a job, where it runs, and in what order the work is done. What keeps that safe is that a new way of doing a job has to earn its place:
+Here the system does more of that work itself. Trust is earned in two ways.
+
+**A change earns its place:**
 
 1. **Propose.** The system sees something that could be better, and proposes a change.
 2. **Compare.** The new way does the same work beside the old one. Its answers are checked, and nobody is given them.
 3. **Approve.** A person sees the evidence and decides.
 4. **Switch, a little at a time where it can.** The old way stays ready until the new one has proved itself.
 
-A change with nothing to compare it with, such as deleting old data, still waits for a person who can see what it rests on.
+Some changes have nothing to compare with, such as deleting old data. A person is shown what those rest on instead.
+
+**The system earns its freedom.** To begin with, it asks about every change. Once you have seen enough, you can approve several steps together, or say yes to one kind of change from now on. The same checks are still made each time, and you can take your approval back. In [Making room](demos/capacity/README.md), which plays out a year in a few minutes, you are asked four times. Another 475 changes are made without asking, because you had said yes to their kind.
+
+Every change is on record, with its evidence and who approved it.
+
+Changing shape is what makes this possible. Which program does a job, where it runs, and the order the work is done in can all change, so a better way can be tried beside the one in use.
+
+**There is more to do.** Going back to the old way is still left to a person, and the system cannot yet tell you when its record is good enough to trust it with more. Both are ideas I would like to explore.
 
 Each demo tells this with a small invented business: a price, a nightly report, a customer's complaint, a disk that is filling up, a library with a hole in it.
 
@@ -40,7 +50,7 @@ These words come up often:
 
 ## Where this stands
 
-The demos below are finished, and somebody new is reading them. New ideas are being picked up again: see [what is finished, and what is left](docs/whats-left.md).
+The demos below are finished. New ideas are being picked up again: see [what is finished, and what is left](docs/whats-left.md).
 
 The intention is to realise a working Minimum Loveable Product by building demonstrations of capabilities. Each builds on the others, so the whole set of ideas never arrives at once. The demonstrations also aim to show how the approach travels: it isn't just applications.
 

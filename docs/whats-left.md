@@ -2,7 +2,7 @@
 
 A review on 22 December 2026. This is the one list of what is left. When a plan and this page disagree, this page is right.
 
-**The five demos are finished, and nothing is half built.** From 22 to 24 December no features were added, so that what is here could be made easy to read. New features are open again, while a newcomer takes a few days to review the demos. Until they have finished, the demos stay as they are.
+**The five demos are finished, and nothing is half built.** From 22 to 24 December no features were added, so that what is here could be made easy to read. New features are open again.
 
 ## Finished
 
