@@ -43,8 +43,24 @@ class GovernorController {
 
     @PostMapping("/governor/proposals/{id}/approve")
     ResponseEntity<Map<String, Object>> approve(@PathVariable String id,
-            @RequestParam(required = false) Long timeoutMs, @RequestParam(required = false) String by) {
-        return reply(GovernorHttp.approve(governor.approve(id, by, timeout(timeoutMs))));
+            @RequestParam(required = false) Long timeoutMs, @RequestParam(required = false) String by,
+            @RequestParam(defaultValue = "false") boolean wholeMove) {
+        Duration timeout = timeout(timeoutMs);
+        return reply(GovernorHttp.approve(wholeMove ? governor.approveWholeMove(id, by, timeout)
+                : governor.approve(id, by, timeout)));
+    }
+
+    /** Makes the next step of a whole move that somebody approved, if its evidence is in. Does nothing otherwise. */
+    @PostMapping("/governor/carry-on")
+    ResponseEntity<Map<String, Object>> carryOn(@RequestParam(required = false) Long timeoutMs) {
+        return reply(GovernorHttp.carriedOn(governor.carryOn(timeout(timeoutMs))));
+    }
+
+    /** A human takes back the approval of a whole move. */
+    @PostMapping("/governor/take-back")
+    ResponseEntity<Map<String, Object>> takeBack(@RequestParam(required = false) Long timeoutMs,
+            @RequestParam(required = false) String by) {
+        return reply(GovernorHttp.carriedOn(governor.takeBack(by, timeout(timeoutMs))));
     }
 
     @GetMapping("/health")

@@ -38,7 +38,7 @@ Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 U
 
 | Command | What it does |
 |---|---|
-| `./demo tour [--no-pause]` | The whole story in about ten minutes, in three acts: from Python to Java, into the app, and a shortcut the system finds. Checked quotes run throughout. You approve each proposal with Enter (`--no-pause` approves them all). It always starts afresh, clearing away any earlier run. The full output goes to `.run/tour.log`, and [the deep dive](deep-dive.md) explains each step. |
+| `./demo tour [--no-pause]` | The whole story in about ten minutes, in three acts: from Python to Java, into the app, and a shortcut the system finds. Checked quotes run throughout. You approve each proposal with Enter (`--no-pause` approves them all). In act 2, one approval covers a whole move. It always starts afresh, clearing away any earlier run. The full output goes to `.run/tour.log`, and [the deep dive](deep-dive.md) explains each step. |
 | `./demo step <id> [--weight N]` | Bring up a step of the story: start the services it routes to and wait for their `/health` and for `/meta` to report the identity they were deployed with, print the address-table change, switch the app's routing **without a restart**, then stop services the new routing no longer uses. Only folding core in (steps 4a to 4) or out rebuilds the app. Every applied table starts a new evidence generation. |
 | `./demo apply <file>` | Push any address table to the running app. Routing only: it doesn't start or stop containers. A table the app can't honour is rejected and the current routing stays live. |
 | `./demo diff <from> <to>` | Show what the governor changes between two steps. |
@@ -51,9 +51,10 @@ Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 U
 | `./demo plan <problem>` | Ask the planner for a plan for a problem in `problems.yaml`, and add the recipe it makes to the workshop (see [The catalogue](#the-catalogue)). |
 | `./demo widen <outcome@v> <step>` | Widen a workshop recipe by hand (the governor proposes this itself once nothing else needs moving). |
 | `./demo propose` | Ask the governor for the next address table, with the rule and evidence behind it (see [Governor](#governor)). |
-| `./demo approve [id]` | A human approves a proposal: start what it needs, then apply it live (or redeploy the app, when the proposal brings the module in-process). Who approved is recorded (`DEMO_APPROVER`, default your login name). |
+| `./demo approve [id] [--whole-move]` | A human approves a proposal: start what it needs, then apply it live (or redeploy the app, when the proposal brings the module in-process). With `--whole-move`, the governor makes the rest of the move's steps too, as each earns its evidence. Who approved is recorded (`DEMO_APPROVER`, default your login name). |
+| `./demo take-back` | Take back the approval of a whole move. Where calls go stays as it is, and each step is asked for again. |
 | `./demo picture [--list]` | Draw the shapes the system really had, from the run's records (`.run/records/topology.jsonl` and `decisions.jsonl`): one picture for each change to the routing, with who answered and what share, what changed and who decided; then the account report, each recipe drawn as its steps with the calls a report took. Writes `.run/picture.html` and opens it. Before any run it draws the tour kept in `pictures/` (`scripts/picture.py`, plain Python; `docs/history/topology-picture-plan.md`). |
-| `./demo decisions` | Every decision recorded so far: each approval (who, the rule, why, the evidence, the result) and each table applied by hand. |
+| `./demo decisions` | Every decision recorded so far: each approval (who, the rule, why, the evidence, the result), each step the governor made under the approval of a whole move, and each table applied by hand. |
 | `./demo tooling <local\|remote> [catalogue\|inventory\|governor]` | Move the tooling in-process or to its own services; with no name, all three (see [Where the tooling runs](#where-the-tooling-runs)). Only a human does this. Step changes keep the tooling where it is. |
 | `./demo gate [N]` | Is there enough evidence? It passes only if the last N answers compared matched (default 1000) and none has differed. |
 | `./demo status` / `logs` / `down` | Show the active step, follow logs, or stop everything. |
@@ -484,7 +485,7 @@ This call isn't counted as evidence.
 
 ## Governor
 
-The governor looks at what the inventory observes, applies the rule table in [`governor-rules.yaml`](../run/governor-rules.yaml), and proposes the next address table, with the rule and the evidence behind it. **It never applies anything on its own.** A human approves each proposal.
+The governor looks at what the inventory observes, applies the rule table in [`governor-rules.yaml`](../run/governor-rules.yaml), and proposes the next address table, with the rule and the evidence behind it. **It applies nothing that a human hasn't approved:** each proposal on its own, or [a whole move](#approving-a-whole-move) at once.
 
 - `./demo propose` asks for a proposal. The answer is one of four:
   - **a proposal**, with its rule, the reason, the evidence, which step it is, and the diff;
@@ -509,6 +510,24 @@ The rules are tried in order and the first match wins. Each rule names a *situat
 | `retire-service` | the module inside the app serves, the service shadows it | 1000 | stop the service |
 
 `raise-canary` and `promote` also carry the module in-process from 10% to serving (step 4c). The bar for raising the canary is 100, not 1000, because at 10% only about one call in ten is compared.
+
+### Approving a whole move
+
+A proposal that starts a version answering customers, or gives it more of them, is one step of a longer move: a canary at 10%, at 50%, then serving. `./demo propose` says what the whole move would be, and `./demo approve --whole-move` approves all of it. From then on the app asks the governor every second to carry on (`CarryingOn`, `POST /governor/carry-on`). The governor makes the next step when its rule matches and its gate is met, exactly as if it were proposing it.
+
+It is an approval in advance, kept in the record of decisions, so a restart of the governor doesn't lose it. It rests on the version, where it runs, the rules (those that make the steps, and those that hold), and the table that the last step led to. The governor ends it:
+
+| When | Why |
+|---|---|
+| the version serves everyone | the move is finished |
+| one answer differs, whatever the rules say about it | the evidence no longer supports it |
+| the version is withdrawn in the catalogue | it may not be used |
+| `governor-rules.yaml` is edited in a way that matters | it isn't what was approved |
+| a table is applied any other way: by hand, by a restart, or by approving a step on its own | it isn't the same move any more |
+
+A person ends it with `./demo take-back`. However it ends, where calls go stays as it is. A canary that disagrees goes on answering its share until a person changes that, as it always has.
+
+Only one whole move is approved at a time. These are never part of one: bringing the module in (it needs the app redeployed), switching a service off, starting a shadow, and anything about a recipe.
 
 Two things only a human does:
 
@@ -565,17 +584,17 @@ The approval brought Java up as `amorphic/pricing-calc-java:v1.1` before switchi
 
 | From | Proposal | Evidence behind it | Approved to |
 |---|---|---|---|
-| 1b | `g3-shadow-to-canary` | 2547 answers in a row matched (1000 needed) | step 2, canary 10% |
-| 2 at 10% | `g4-raise-canary` | 313 answers in a row matched (100 needed) | step 2, canary 50% |
-| 2 at 50% | `g5-promote` | 2573 answers in a row matched (1000 needed) | step 3 |
-| 3 | `g6-deprecate` | 2543 answers in a row matched (1000 needed) | step 3b; Python stopped |
+| 1b | `g3-shadow-to-canary` | 2538 answers in a row matched (1000 needed) | step 2, canary 10% |
+| 2 at 10% | `g4-raise-canary` | 329 answers in a row matched (100 needed) | step 2, canary 50% |
+| 2 at 50% | `g5-promote` | 2621 answers in a row matched (1000 needed) | step 3 |
+| 3 | `g6-deprecate` | 2544 answers in a row matched (1000 needed) | step 3b; Python stopped |
 | 3b | `g7-shadow-in-process` | serving alone, nothing newer, may run local | step 4a, app redeployed |
-| 4a | `g1-in-process-to-canary` | 2525 answers in a row matched (1000 needed) | step 4b, the module serves 10% |
-| 4b at 10% | `g2-raise-canary` | 294 answers in a row matched (100 needed) | step 4b at 50% |
-| 4b at 50% | `g3-promote` | 2598 answers in a row matched (1000 needed) | step 4c |
-| 4c | `g4-retire-service` | 2567 answers in a row matched (1000 needed) | step 4; the Java service stopped |
+| 4a | `g1-in-process-to-canary` | 2521 answers in a row matched (1000 needed) | step 4b, the module serves 10% |
+| 4b at 10% | `g2-raise-canary` | 101 answers in a row matched (100 needed) | step 4b at 50% |
+| 4b at 50% | `g3-promote` | 1018 answers in a row matched (1000 needed) | step 4c |
+| 4c | `g4-retire-service` | 2701 answers in a row matched (1000 needed) | step 4; the Java service stopped |
 
-(From the tour's run, where a steady stream of quotes runs alongside. The table's number starts again at 1 when the app is restarted.)
+(From the tour's run, where a steady stream of quotes runs alongside. There the three steps from 4a to 4c were made under one approval, of the whole move. The table's number starts again at 1 when the app is restarted.)
 
 **A stale approval is refused.** A proposal was made, a table was then applied by hand, and the old proposal was approved:
 
@@ -596,14 +615,16 @@ Step 4a is up. Running: app java-pricing
 Every decision is on record (`./demo decisions`, or `GET /decisions` for the JSON lines in `.run/records/decisions.jsonl`), oldest first:
 
 ```text
-  2026-12-22 20:34:34  you approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
+  2027-01-01 15:10:33  you approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
       why:       One version answers everyone, there is nothing newer, and it may run inside the app. Restart the app with it inside, and compare it with the service before it answers anyone.
       result:    step 4a, once the app is redeployed
-  2026-12-22 20:34:39  the app was redeployed for g7-shadow-in-process, as you approved
+  2027-01-01 15:10:39  the app was redeployed for g7-shadow-in-process, as you approved
       result:    step 4a (address table 1)
-  2026-12-22 20:35:02  you approved g1-in-process-to-canary (rule in-process-to-canary)
+  2027-01-01 15:11:06  you approved a whole move
+      what:      Let Java 1.1 inside the app answer 10% of calls, then 50%, then every call. Each step needs its own evidence first, and one answer that differs ends the approval.
+  2027-01-01 15:11:06  the system made g1-in-process-to-canary, as you approved in advance (rule in-process-to-canary)
       why:       The module inside the app has given the same answer as the service enough times in a row. Let it answer a few customers.
-      evidence:  2525 answers in a row matched, and none differed (1000 are needed)
+      evidence:  2507 answers in a row matched, and none differed (1000 are needed)
       result:    step 4b (address table 2)
 ```
 
@@ -622,7 +643,9 @@ No proposal
 |---|---|
 | `POST /governor/proposals` | Look at the system now and propose. Returns `status`: `proposed`, `waiting`, `holding` or `no-change` (503 `unavailable` if it can't look). |
 | `GET /governor/proposals/{id}` | A pending proposal, or 404. |
-| `POST /governor/proposals/{id}/approve` | Apply it live (`applied`, with the new generation), or 409 with `needs-rebuild` (and how) or `rejected` (and why). |
+| `POST /governor/proposals/{id}/approve` | Apply it live (`applied`, with the new generation), or 409 with `needs-rebuild` (and how) or `rejected` (and why). `?wholeMove=true` approves the rest of its move too, if the proposal has a `wholeMove`. |
+| `POST /governor/carry-on` | Make the next step of the whole move that is approved, if its evidence is in. Returns `status`: `nothing-approved`, `waiting`, `moved` or `ended`. |
+| `POST /governor/take-back` | Take back the approval of a whole move (`ended`, or `nothing-approved`). |
 
 ## Where the tooling runs
 

@@ -7,11 +7,20 @@
 - `:governor-core` (`framework/governor-core`), plain Java.
 - `RuleGovernor` applies `demos/pricing/run/governor-rules.yaml` (first match wins) to the inventory, only when it is ready, and proposes a table rendered in the exact stage-file layout (`Tables.render`; tests assert each proposal equals the next step file).
 - Holds and proposals (`Proposal.seen`) name the mismatching instances, the topology and any outcome whose shadow result differed.
-- A human approves (`/governor/proposals/{id}/approve`, `./demo approve`); approval is refused if the table generation changed, and bringing the module in-process returns `NeedsRebuild`.
+- A human approves (`/governor/proposals/{id}/approve`, `./demo approve`), one proposal or a whole move (below); approval is refused if the table generation changed, and bringing the module in-process returns `NeedsRebuild`.
 - `Tables.guardHumanOnly` stops it changing the governor/inventory entries.
 - Step 1 stays manual (Java 1.0 withdrawn).
 - Folding in takes four moves: `shadow-in-process` (situation `serving-alone-remote`; redeploys the app with the module as a local shadow, step 4a; `RuleTable.NEEDS_REBUILD`), `in-process-to-canary` (situation `in-process-shadow`, 4b), `raise-canary` and `promote` (4c), `retire-service` (situation `service-shadow`, step 4).
 - `GovernorHttp` defines the HTTP shapes the app, the service and `RemoteGovernor` share.
+
+## Approving a whole move
+
+- `Proposal.wholeMove` says in words what is left of the move (canary, then promote; `RuleTable.sharesFrom`), or null: the last step, a withdrawn version, or a change on its own. `approveWholeMove` applies the first step and records the approval through `InAdvance` (kind `take-over`, subject the version).
+- `carryOn` makes the next step, or ends the approval. Nothing here calls it: the pricing app does, every second (`CarryingOn`), through whichever governor the table routes to. So there is one caller, and the governor service has no timer of its own.
+- What it rests on (`needs`): where the version runs, and the rules for taking over and for holding, as they were when it was *proposed*. The last step's table and generation have to be the live ones, which is how a table applied by hand, a restart or a step approved on its own ends it.
+- One mismatch ends it even if no rule holds on a mismatch. It never moves customers back: a canary that disagrees keeps its share until a person acts.
+- In the record: `approved in advance` (change `move`), `as approved in advance` for each step (`by` is who approved the move), `ended` (`by` the governor or a person). `DecisionLog.lastStep` reads the last one.
+- The word is *step*, and not *stage* (`docs/terminology.md`, section 2).
 
 ## Recording decisions
 

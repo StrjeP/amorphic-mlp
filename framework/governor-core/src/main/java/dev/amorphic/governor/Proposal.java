@@ -1,5 +1,6 @@
 package dev.amorphic.governor;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.amorphic.approval.CatalogueChange;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.RoutingView;
@@ -19,6 +20,8 @@ import java.util.List;
  * @param change            for a proposal about a recipe (spec 05, section 41), the catalogue change it makes; null for
  *                          a proposed address table. A change leaves the table as it is: {@code fromTable} and
  *                          {@code toTable} are the live table, and {@code toRoles} its roles.
+ * @param wholeMove         the rest of the move this is a step of, in words, if all of it can be approved at once
+ *                          ({@link Governor#approveWholeMove}); null if this is its last step, or a change on its own
  */
 public record Proposal(
         String id,
@@ -34,7 +37,8 @@ public record Proposal(
         List<RoutingView.Role> toRoles,
         boolean needsRebuild,
         List<String> seen,
-        CatalogueChange change) {
+        CatalogueChange change,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String wholeMove) {
 
     public Proposal {
         toRoles = List.copyOf(toRoles);
@@ -45,13 +49,13 @@ public record Proposal(
             String gate, EvidenceView evidence, String fromTable, String toTable, List<RoutingView.Role> toRoles,
             boolean needsRebuild) {
         this(id, createdAt, basedOnGeneration, capability, rule, why, gate, evidence, fromTable, toTable, toRoles,
-                needsRebuild, List.of(), null);
+                needsRebuild, List.of(), null, null);
     }
 
     public Proposal(String id, Instant createdAt, long basedOnGeneration, String capability, String rule, String why,
             String gate, EvidenceView evidence, String fromTable, String toTable, List<RoutingView.Role> toRoles,
             boolean needsRebuild, List<String> seen) {
         this(id, createdAt, basedOnGeneration, capability, rule, why, gate, evidence, fromTable, toTable, toRoles,
-                needsRebuild, seen, null);
+                needsRebuild, seen, null, null);
     }
 }

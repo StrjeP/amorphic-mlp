@@ -36,14 +36,46 @@ public final class RemoteGovernor implements Governor {
 
     @Override
     public ApproveResult approve(String proposalId, String by, Duration timeout) {
+        return approve(proposalId, by, "", timeout);
+    }
+
+    @Override
+    public ApproveResult approveWholeMove(String proposalId, String by, Duration timeout) {
+        return approve(proposalId, by, "&wholeMove=true", timeout);
+    }
+
+    private ApproveResult approve(String proposalId, String by, String how, Duration timeout) {
         try {
-            String who = by == null ? "" : "&by=" + java.net.URLEncoder.encode(by, java.nio.charset.StandardCharsets.UTF_8);
             Http.Response r = Http.post(url + "/governor/proposals/" + proposalId + "/approve?timeoutMs="
-                    + Http.budgetMillis(timeout) + who, "", "application/json", timeout);
+                    + Http.budgetMillis(timeout) + how + who(by), "", "application/json", timeout);
             return GovernorHttp.readApprove(r.body());
         } catch (Exception e) {
             return new Rejected("governor at " + url + ": " + Http.why(e, timeout));
         }
+    }
+
+    @Override
+    public CarriedOn carryOn(Duration timeout) {
+        return move("/governor/carry-on", "", timeout);
+    }
+
+    @Override
+    public CarriedOn takeBack(String by, Duration timeout) {
+        return move("/governor/take-back", who(by), timeout);
+    }
+
+    private CarriedOn move(String path, String who, Duration timeout) {
+        try {
+            Http.Response r = Http.post(url + path + "?timeoutMs=" + Http.budgetMillis(timeout) + who, "",
+                    "application/json", timeout);
+            return GovernorHttp.readCarriedOn(r.body());
+        } catch (Exception e) {
+            return new StillWaiting(java.util.List.of("governor at " + url + ": " + Http.why(e, timeout)));
+        }
+    }
+
+    private static String who(String by) {
+        return by == null ? "" : "&by=" + java.net.URLEncoder.encode(by, java.nio.charset.StandardCharsets.UTF_8);
     }
 
     @Override

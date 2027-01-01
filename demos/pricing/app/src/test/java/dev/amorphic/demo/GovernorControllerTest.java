@@ -40,6 +40,17 @@ class GovernorControllerTest {
             mvc.perform(post("/governor/proposals/g1-nothing/approve"))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.status").value("rejected"));
+            mvc.perform(post("/governor/proposals/g1-nothing/approve?wholeMove=true"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.status").value("rejected"));
+        }
+
+        @Test
+        void withNoWholeMoveApprovedThereIsNothingToCarryOnOrTakeBack() throws Exception {
+            mvc.perform(post("/governor/carry-on")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("nothing-approved"));
+            mvc.perform(post("/governor/take-back?by=sam")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("nothing-approved"));
         }
     }
 

@@ -8,6 +8,8 @@ What every demo's governor records through. The plan was `docs/history/shared-go
 - `Approvals.on(day)` records on a given day, `byHand` a change nobody proposed, and `Decisions.inMemory()` keeps a log for tests.
 - `carryOut` is for a proposal that one approval settles: it checks, makes the change and records one `made` decision, or nothing if the change fails.
 
+- `InAdvance` keeps approvals given ahead: one kind of change to one subject. In the capacity demo it goes on until taken back; in `:governor-core` it covers one move, and the governor ends it.
+
 ## Who uses it
 
 - Every demo's governor now records through `:approval`; what each looks for, what its moves do and its wording stay in the demo.

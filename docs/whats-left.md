@@ -50,6 +50,8 @@ These are ideas, not promises. Nothing depends on them.
 
 - **Bringing pricing inside the app with no restart that anybody notices.** Today that move rebuilds and restarts the app. The new build could run beside the old one and take over once it has proved itself.
 
+- **Going back without being asked.** A person can approve a whole move at once, and one answer that differs stops it. But the version goes on answering the share of customers it has reached until a person moves them back. An approval could say that it may go back by itself.
+
 **The shared governor** ([follow-ups](history/shared-governor-plan.md#follow-ups)). The governor is the part that proposes changes.
 
 - The pricing demo's proposals take the same shape as the other demos'.

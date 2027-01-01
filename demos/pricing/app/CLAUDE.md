@@ -18,6 +18,8 @@
 - In the app, `Bindings` builds an `Invoker` from the table binding plus the catalogue; each pricing step is one envelope (`PricingEnvelopes`), which the composer sends along its route to the served leg and the compared one; evidence lines carry `served_ms`/`served_service_ms` (and shadow).
 - The app sets JVM DNS caching to 5s/1s so restarted containers are seen quickly.
 
+- `CarryingOn` asks the governor every second to make the next step of a whole move that was approved (`amorphic.governor.carry-on-every`).
+
 ## Instances, the handshake and evidence
 
 - Instances are declared ahead in `demos/pricing/run/instances.yaml` (`Instances`); the catalogue's `accept-undeclared` is false.

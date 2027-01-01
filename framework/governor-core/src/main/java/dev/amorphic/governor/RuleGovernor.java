@@ -3,7 +3,9 @@ package dev.amorphic.governor;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.Version;
 import dev.amorphic.addressing.Visibility;
+import dev.amorphic.approval.Approvals;
 import dev.amorphic.approval.CatalogueChange;
+import dev.amorphic.approval.InAdvance;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.catalogue.PlannedRecipes;
 import dev.amorphic.composer.Recipe;
@@ -28,8 +30,16 @@ import java.util.function.Supplier;
  * Applies the rule table to what the inventory observes and proposes the next address table. Once no version needs
  * moving, it looks at the recipes the planner made in the workshop and proposes widening one to shadow, or publishing
  * it (spec 05, section 41). Proposals are held in memory until a human approves one; nothing is persisted.
+ *
+ * <p>A human may approve a whole move at once: a version answering some customers, then more, then everyone. It is an
+ * approval in advance ({@link InAdvance}), kept in the record of decisions, for that version in that place, by the rules
+ * as they were. {@link #carryOn} makes each step when its evidence is in, and ends the approval as soon as anything
+ * isn't as it was when it was given.
  */
 public final class RuleGovernor implements Governor {
+
+    /** The kind of an approval in advance, in the record: a version taking over, all the way. */
+    private static final String TAKE_OVER = "take-over";
 
     private final Inventory inventory;
     private final Supplier<CatalogueView> catalogue;
@@ -39,6 +49,8 @@ public final class RuleGovernor implements Governor {
     private volatile DecisionLog decisions;
     private final Clock clock;
     private final Map<String, Proposal> pending = new ConcurrentHashMap<>();
+    /** What each pending proposal of a whole move rests on, as it was when a human was shown it. */
+    private final Map<String, String> needed = new ConcurrentHashMap<>();
 
     /** A governor of versions only: it knows nothing of where catalogue entries came from, and writes no catalogue. */
     public RuleGovernor(Inventory inventory, Supplier<Catalogue> catalogue, Supplier<RuleTable> rules, TableSink sink,
@@ -84,6 +96,7 @@ public final class RuleGovernor implements Governor {
             return new Unavailable(e.getMessage());
         }
         pending.values().removeIf(p -> p.basedOnGeneration() != snapshot.generation());
+        needed.keySet().retainAll(pending.keySet());
 
         List<RoutingView.Role> current = roles(snapshot);
         Set<String> capabilities = new LinkedHashSet<>();
@@ -114,8 +127,12 @@ public final class RuleGovernor implements Governor {
                 Proposal p = new Proposal("g" + snapshot.generation() + "-" + rule.id(), clock.instant(),
                         snapshot.generation(), capability, rule.id(), rule.why(), s.gateText(rule),
                         snapshot.evidence(), Tables.render(current), Tables.render(next.get()), next.get(),
-                        RuleTable.NEEDS_REBUILD.contains(rule.propose()), s.mismatchDetails());
+                        RuleTable.NEEDS_REBUILD.contains(rule.propose()), s.mismatchDetails(), null,
+                        wholeMove(table, rule, cat, capability, next.get()));
                 pending.put(p.id(), p);
+                if (p.wholeMove() != null) {
+                    needed.put(p.id(), needs(table, canary(next.get(), capability).orElseThrow()));
+                }
                 return new Proposed(p);
             }
             looked.add(capability + ": " + s.describe());
@@ -166,7 +183,7 @@ public final class RuleGovernor implements Governor {
                 String table1 = Tables.render(current);
                 Proposal p = new Proposal(id, clock.instant(), snapshot.generation(), r.address().toString(), rule.id(),
                         rule.why(), rs.gateText(rule), snapshot.evidence(), table1, table1, current, false,
-                        rs.details(), change.get());
+                        rs.details(), change.get(), null);
                 pending.put(p.id(), p);
                 return Optional.of(new Proposed(p));
             }
@@ -274,13 +291,162 @@ public final class RuleGovernor implements Governor {
     }
 
     @Override
-    public ApproveResult approve(String proposalId, String by, Duration timeout) {
+    public synchronized ApproveResult approve(String proposalId, String by, Duration timeout) {
         Proposal p = pending.get(proposalId);
         ApproveResult result = approveNow(proposalId, timeout);
         if (decisions != null && p != null && !(result instanceof Rejected)) {
             decisions.record(Decision.approved(clock.instant(), by, p, result));
         }
         return result;
+    }
+
+    @Override
+    public synchronized ApproveResult approveWholeMove(String proposalId, String by, Duration timeout) {
+        if (decisions == null) {
+            return new Rejected("this governor keeps no record of decisions, so it can't be given a whole move");
+        }
+        Proposal p = pending.get(proposalId);
+        if (p != null && p.wholeMove() == null) {
+            return new Rejected(proposalId + " isn't the start of a longer move. Approve it on its own.");
+        }
+        if (approved().isPresent()) {
+            return new Rejected("a whole move is approved already. Take that back first (./demo take-back).");
+        }
+        String needs = needed.get(proposalId);
+        ApproveResult result = approveNow(proposalId, timeout);
+        if (result instanceof Applied a) {
+            RoutingView.Role taking = canary(a.proposal().toRoles(), a.proposal().capability()).orElseThrow();
+            decisions.inAdvance(clock).give(TAKE_OVER, taking.parsedAddress(), by, null, needs, a.proposal().wholeMove());
+            decisions.record(Decision.step(clock.instant(), by, a.proposal(), a.generation()));
+        }
+        return result;
+    }
+
+    @Override
+    public synchronized CarriedOn carryOn(Duration timeout) {
+        Optional<InAdvance.Given> approved = approved();
+        if (approved.isEmpty()) {
+            return new NothingApproved();
+        }
+        InAdvance.Given given = approved.get();
+        InventorySnapshot snapshot;
+        switch (inventory.observe(timeout)) {
+            case Inventory.Unavailable u -> {
+                return new StillWaiting(List.of("inventory unavailable: " + u.reason()));
+            }
+            case Inventory.Observed o -> snapshot = o.snapshot();
+        }
+        List<RoutingView.Role> current = roles(snapshot);
+        Optional<RoutingView.Role> taking = taking(current, given);
+        Decision last = decisions.lastStep().orElse(null);
+        if (last == null || last.generation() != snapshot.generation() || !Tables.render(current).equals(last.table())
+                || taking.isEmpty()) {
+            return end(given, "Where calls go was changed in some other way, so this is no longer the move that was"
+                    + " approved.");
+        }
+        RuleTable table;
+        Catalogue cat;
+        try {
+            table = rules.get();
+            cat = catalogue.get().catalogue();
+        } catch (Exception e) {
+            return new StillWaiting(List.of(e.getMessage()));
+        }
+        if (!needs(table, taking.get()).equals(given.needs())) {
+            return end(given, "The rules it was approved under have changed.");
+        }
+        if (withdrawn(cat, taking.get().capability(), given.subject())) {
+            return end(given, given.subject() + " has been withdrawn from the catalogue.");
+        }
+        // Whatever the rules say about it: one answer that differs is enough.
+        State state = new State(taking.get().capability(), current, cat, snapshot);
+        if (snapshot.evidence().comparisons().stream().anyMatch(c -> c.mismatches() > 0)) {
+            return end(given, "The versions disagree: " + String.join("; ", state.mismatchDetails()) + ".");
+        }
+        return switch (propose(timeout)) {
+            case Proposed p when p.proposal().capability().equals(taking.get().capability())
+                    && table.takingOver(p.proposal().rule()) -> step(given, p.proposal(), timeout);
+            case Proposed p -> new StillWaiting(List.of("something else is proposed first: " + p.proposal().id()));
+            case Holding h -> end(given, h.why() + " " + String.join("; ", h.details()));
+            case Waiting w -> new StillWaiting(w.reasons());
+            case NoChange n -> new StillWaiting(List.of(n.reason()));
+            case Unavailable u -> new StillWaiting(List.of(u.reason()));
+        };
+    }
+
+    private CarriedOn step(InAdvance.Given given, Proposal p, Duration timeout) {
+        return switch (approveNow(p.id(), timeout)) {
+            case Applied a -> {
+                decisions.record(Decision.step(clock.instant(), given.by(), p, a.generation()));
+                boolean finished = taking(p.toRoles(), given).isEmpty();
+                if (finished) {
+                    end(given, given.subject() + " answers everyone, so the move is finished.");
+                }
+                yield new Moved(a.generation(), p, finished);
+            }
+            case Rejected r -> new StillWaiting(List.of(r.reason()));
+            case NeedsRebuild r -> new StillWaiting(List.of(r.how()));
+            case Changed c -> throw new IllegalStateException("a step of a move changes where calls go, not a catalogue");
+        };
+    }
+
+    @Override
+    public synchronized CarriedOn takeBack(String by, Duration timeout) {
+        Optional<InAdvance.Given> approved = approved();
+        if (approved.isEmpty()) {
+            return new NothingApproved();
+        }
+        String why = "Taken back, so each step is asked for again.";
+        decisions.inAdvance(clock).takeBack(TAKE_OVER, approved.get().subject(), by, why);
+        return new Ended(why);
+    }
+
+    /** The whole move that is approved now, if one is. There is never more than one. */
+    private Optional<InAdvance.Given> approved() {
+        return decisions == null ? Optional.empty() : decisions.inAdvance(clock).held().stream()
+                .filter(g -> g.kind().equals(TAKE_OVER)).findFirst();
+    }
+
+    private Ended end(InAdvance.Given given, String why) {
+        decisions.inAdvance(clock).takeBack(TAKE_OVER, given.subject(), Approvals.GOVERNOR, why);
+        return new Ended(why);
+    }
+
+    /** What an approval of a whole move rests on: where the version runs, and the rules. */
+    private static String needs(RuleTable rules, RoutingView.Role taking) {
+        return taking.capability() + " " + ("local".equals(taking.bindingType()) ? "inside the app" : "at " + taking.url())
+                + "; " + rules.rulesForTakingOver();
+    }
+
+    /** The version of {@code capability} that answers some of the customers, if there is one. */
+    private static Optional<RoutingView.Role> canary(List<RoutingView.Role> roles, String capability) {
+        return roles.stream().filter(r -> r.role().equals("canary") && r.capability().equals(capability)).findFirst();
+    }
+
+    /** Where the version whose move was approved answers some of the customers, if it does. */
+    private static Optional<RoutingView.Role> taking(List<RoutingView.Role> roles, InAdvance.Given given) {
+        return roles.stream().filter(r -> r.role().equals("canary") && r.parsedAddress().equals(given.subject())).findFirst();
+    }
+
+    /** Whether a version may not be used any more: withdrawn, or not in the catalogue at all. */
+    private static boolean withdrawn(Catalogue cat, String capability, Address version) {
+        return cat.find(capability, version).map(Catalogue.Version::isWithdrawn).orElse(true);
+    }
+
+    /** What is left of the move that {@code rule} starts, in words, or null if that is its last step or it starts none. */
+    private static String wholeMove(RuleTable table, RuleTable.Rule rule, Catalogue cat,
+            String capability, List<RoutingView.Role> next) {
+        List<Integer> shares = table.sharesFrom(rule);
+        if (shares.size() < 2) {
+            return null;
+        }
+        RoutingView.Role taking = canary(next, capability).orElseThrow();
+        if (withdrawn(cat, capability, taking.parsedAddress())) {
+            return null;
+        }
+        return "Let " + taking.address() + ("local".equals(taking.bindingType()) ? " inside the app" : " as a service")
+                + " answer " + shares.getFirst() + "% of calls, then " + String.join(", then ", shares.stream().skip(1)
+                        .map(s -> s == 100 ? "every call" : s + "%").toList()) + ". Each step needs its own evidence first, and one answer that differs ends the approval.";
     }
 
     private ApproveResult approveNow(String proposalId, Duration timeout) {

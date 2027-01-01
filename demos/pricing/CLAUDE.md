@@ -18,6 +18,11 @@
 - The number of the live table is `generation` in JSON and in the code, and "address table N" in what is printed.
 - The governor's sentences come from `RuleGovernor`, the inventory's from `ObservedInventory`. The tour shows the governor's evidence up to ", comparing", says "totals matched" for a recipe, and leaves the reason to `./demo decisions`.
 
+## A whole move
+
+- `./demo approve --whole-move` and `./demo take-back`; how it works is in `framework/governor-core/CLAUDE.md`.
+- The system then changes the table without `./demo`, so `catch_up` brings `.run/addresses.yaml` and `.run/stage` up to date before any command that reads them. A new command that reads either has to be in its list in `main`.
+
 ## Asking for a version
 
 - `./demo ask` (`cmd_ask`) turns plain words into an address and calls the app's `GET /ask`. Its table of answers for each step is in `docs/details.md`; check it in the running demo when a rule in `:concierge` changes.
@@ -28,7 +33,7 @@
 - `./demo tour` (`scripts/tour.sh`) tells the story in plain words from the reader's side: they have just taken charge of an app whose pricing runs in a separate Python service, and want one Java app (less to run, fewer calls, less time and CPU) with no customer getting a wrong price, shown by evidence, and no big-bang release (story 1, `demos/pricing/docs/deep-dive.md`).
 - A steady stream of checked quotes runs throughout.
 - Act 1: step 1 by hand (Java 1.0's bug caught), then the governor proposes each move to step 3b (Python retired).
-- Act 2: the module comes inside the app the same way, 4a (redeploy, local shadow) to 4 (service retired).
+- Act 2: the module comes inside the app the same way, 4a (redeploy, local shadow) to 4 (service retired), in three approvals: the restart, the whole move (4b, 4b at 50%, 4c; `watch_move` sends quotes until the governor has finished it, and fails the tour if it ends any other way), and switching the service off. A blank reader found act 2 repeated act 1; one approval for the whole move is what it now adds (1 January 2027).
 - Act 3 is story 2: the account report makes one call per holding; the planner plans `account-value` as positions, batch-convert, sum (3 calls), the governor shadows the recipe beside the published one (checked account reports join the quotes) and then publishes it.
 - Each proposal is approved with Enter (`--no-pause` approves all; `DEMO_APPROVER` defaults to `you`, or to `the tour` with `--no-pause`), and it ends with the recorded decisions.
 - **It is short on purpose** (the user, 23 December 2026): it says what is happening and shows the result. Reasons, terms (shadow, canary, governor, contract, workshop) and further examples belong in `demos/pricing/docs/deep-dive.md`, which its last line names. The demo's `README.md` tells the same story shorter still: what it shows, the set-up, what happens.
