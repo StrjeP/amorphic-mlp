@@ -2,7 +2,7 @@
 # tour.sh: stories 1 and 2 in one run, narrated in plain words. The reader has taken charge of an
 # app whose pricing runs in a Python service, and wants one Java app without a customer ever getting
 # a wrong price. Act 1 proves a Java version and moves the work to it; act 2 brings it inside the
-# app the same way (story 1). Act 3 has the planner find a cheaper way to value an account, proved
+# app the same way, with one approval for most of it (story 1). Act 3 has the planner find a cheaper way to value an account, proved
 # beside the published one and then published (story 2). The governor proposes each move from the
 # evidence, the reader approves it, and a steady stream of checked quotes runs throughout, joined by
 # checked account reports in act 3. It says what is happening and shows the result: the reasons are in
@@ -24,8 +24,8 @@ Usage: ./demo tour [--no-pause]
 Tells the whole story in about ten minutes (longer the first time, while Docker builds).
 You are in charge: act 1 moves the pricing from Python to Java, act 2 brings it inside the app, and
 in act 3 the system finds a cheaper way to value an account. The system proposes each move from the
-evidence, and you approve it by pressing Enter. --no-pause
-runs straight through, approving every proposal.
+evidence, and you approve it by pressing Enter. In act 2, one approval covers several steps.
+--no-pause runs straight through, approving every proposal.
 It always starts afresh, clearing away any earlier run. The full output of each step goes to .run/tour.log.
 EOF
 }
@@ -176,7 +176,8 @@ recipe_checks() {
 
 
 # --- Proposals, in both acts -------------------------------------------------------------
-# Asks the governor, says what it proposes in words, and approves it when the reader says so.
+# Asks the governor, says what it proposes in words, and approves it when the reader says so. $2 is "redeploy" if the
+# app restarts for it, or "whole" to approve the rest of its move as well.
 propose_and_approve() {
   local plain="$1" raw id
   printf '\n$ ./demo propose\n' >> "$LOG"
@@ -191,18 +192,49 @@ propose_and_approve() {
   # The evidence, without the instances and addresses compared (they are in the log, with the reason).
   jq -r '.proposal.gate // empty' <<< "$raw" | sed -e 's/, comparing .*//' -e 's/ results from .* matched .*, and none/ totals matched, and none/' -e 's/;.*//' \
     | while read -r g; do note "Evidence: $g"; done
+  if [[ "${2:-}" == whole ]]; then
+    echo
+    note "This time you can approve the whole move at once. The system makes each step itself, when it has the evidence for it. If one answer differs, your approval ends and it has to ask again."
+  fi
   if [[ "$PAUSE" == true ]]; then
-    pause "Press Enter to approve"
+    pause "Press Enter to approve$([[ "${2:-}" != whole ]] || echo " the whole move")"
   fi
   if [[ "${2:-}" == redeploy ]]; then
     stop_flow
     note "Quotes pause while the app restarts. This is the only time."
     run approve "$id"
     start_flow
+  elif [[ "${2:-}" == whole ]]; then
+    run approve "$id" --whole-move
   else
     run approve "$id"
   fi
   green "  Approved$([[ "$PAUSE" == true ]] || echo " (by --no-pause)")."
+}
+
+# Sends quotes until the system has made every step of the move that was approved, and says each step as it is made.
+watch_move() {
+  local all made=0 n i why
+  echo
+  printf '\n$ ./demo traffic, until the move is finished\n' >> "$LOG"
+  for ((i = 0; i < 40; i++)); do
+    all="$(curl -fsS "$APP_URL/decisions" | jq -c '(map(.how == "approved in advance") | rindex(true)) as $from | .[$from + 1:]')"
+    n="$(jq '[.[] | select(.how == "as approved in advance")] | length' <<< "$all")"
+    while (( made < n )); do
+      jq -r --argjson i "$made" '[.[] | select(.how == "as approved in advance")][$i]
+        | ((.table | capture("weight: (?<w>[0-9]+)").w) // "100") as $w
+        | "  The system lets it answer " + ({"10": "1 customer in 10", "50": "half", "100": "everyone"}[$w] // "\($w)%")
+          + ", after " + (.evidence | sub(" answers in a row matched.*"; "")) + " matching answers in a row"' <<< "$all"
+      made=$((made + 1))
+    done
+    if [[ "$(jq 'any(.how == "ended")' <<< "$all")" == true ]]; then
+      why="$(jq -r 'map(select(.how == "ended"))[0].why' <<< "$all")"
+      [[ "$why" == *"the move is finished"* ]] && return
+      red "  The system stopped the move: $why"; exit 1
+    fi
+    "$ENV_DIR/scripts/traffic.sh" --requests 200 >> "$LOG" 2>&1 || { red "  Some quotes failed. See $LOG"; exit 1; }
+  done
+  red "  The move wasn't finished after 8000 quotes. See $LOG"; exit 1
 }
 
 # It always starts afresh: with an earlier run's records, act 3's recipe would already be in use.
@@ -287,19 +319,8 @@ served
 checks
 tally
 
-propose_and_approve "let the code inside the app answer 1 customer in 10"
-traffic 1500
-served
-checks
-tally
-
-propose_and_approve "let it answer half"
-traffic 2500
-served
-checks
-tally
-
-propose_and_approve "let it answer everyone, and keep checking it against the service"
+propose_and_approve "let the code inside the app answer 1 customer in 10, then half, then everyone" whole
+watch_move
 traffic 1200
 served
 checks
@@ -354,7 +375,10 @@ echo "  The pricing moved:   Python service -> Java service -> inside the app"
 awk '{ n[$1]++ } END { printf "  Customers got:       %d quotes and %d account reports, %d wrong\n", n["right"] + n["wrong"], n["report-right"] + n["report-wrong"], n["wrong"] + n["report-wrong"] }' "$COUNTS"
 echo "  Caught in time:      $bad wrong prices from Java 1.0"
 echo "  Found by the system: 3 calls to value the pension fund, not $calls"
-echo "  Approved by:         $DEMO_APPROVER, $(grep -c '^  20.* approved ' "$RUN_DIR/decisions.txt") moves, each on record with its evidence"
+curl -fsS "$APP_URL/decisions" | jq -r --arg by "$DEMO_APPROVER" '
+  def n(f): map(select(.how | f)) | length;
+  "  Approved by:         \($by), \(n(startswith("approved"))) times, once for a whole move of \(n(. == "as approved in advance")) steps",
+  "                       Every step is on record, with its evidence"'
 echo
 printf '  %-28s %s\n' "$DEMO_NAME decisions" "every decision, and why" "$DEMO_NAME picture" "how the system changed shape" "$DEMO_NAME down" "stop, and clear up"
 echo

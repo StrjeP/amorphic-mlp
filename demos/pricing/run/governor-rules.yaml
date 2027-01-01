@@ -2,7 +2,9 @@
 #
 # The governor looks at each routed capability, works out its situation, and takes the FIRST
 # rule below whose situation matches. It proposes only when the inventory is ready, and it
-# never applies anything itself: a human approves every proposal.
+# applies nothing that a human hasn't approved: each proposal on its own, or a whole move at once
+# (./demo approve --whole-move). A whole move is the steps that propose canary and then promote, for
+# one version. Each still has to match its rule here, and editing these rules ends the approval.
 #
 #   when     the situation (see list below)
 #   gate     minimum consecutive matches, with zero mismatches, in the current evidence (for recipe-shadow:

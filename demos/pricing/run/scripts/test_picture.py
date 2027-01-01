@@ -164,6 +164,21 @@ class PictureTest(unittest.TestCase):
 
         self.assertEqual(before, picture.read(self.records.write()))
 
+    def test_a_step_approved_in_advance_says_so_and_the_approval_itself_cuts_nothing(self):
+        before = picture.read(self.records.write())
+        self.records.decisions = [{"schema": "pkg:schema/decision@1.0", "at": d["at"], "by": d["by"], "how": "made",
+                                   "details": d} for d in self.records.decisions]
+        step = next(d["details"] for d in self.records.decisions if d["details"]["how"] == "approved")
+        step["how"] = "as approved in advance"
+        self.records.decisions.append({"schema": "pkg:schema/decision@1.0", "at": step["at"], "by": "Ann",
+                                       "how": "in-advance", "kind": "take-over", "why": "Let it answer everyone.",
+                                       "details": {"needs": "the rules", "held": True}})
+        run = picture.read(self.records.write())
+
+        self.assertEqual([p["requests"] for p in before["periods"]], [p["requests"] for p in run["periods"]])
+        self.assertIn("Made by the system, as Ann approved in advance. The governor said: ",
+                      " ".join(p["decided"] for p in run["periods"]))
+
     def test_a_canary_is_one_period_with_the_share_each_answered(self):
         canary = picture.read(self.records.write())["periods"][2]
 

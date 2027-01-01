@@ -51,6 +51,7 @@ A newer oven is known
 ```
 
 - **It moves one step at a time,** and each step has to earn the next.
+- **You can approve the whole move at once:** a few customers, then more, then everyone. The governor then makes each step itself, when that step has earned it. The approval ends when the move is finished, when one answer differs, or when you take it back.
 - **One difference is enough to stop it,** however many matched. That is why the rule about disagreeing comes first.
 - **It says why, every time,** including when it is only waiting.
 
@@ -61,9 +62,10 @@ If the system has changed since a proposal was made, approving it is refused: th
 | | |
 |---|---|
 | `RuleTable` | Reads the rules |
-| `RuleGovernor` | Finds the rule that fits, and proposes |
+| `RuleGovernor` | Finds the rule that fits, and proposes. Makes the steps of a whole move that was approved |
 | `Proposal`, `DecisionLog` | What is proposed, and the record of what was decided |
 | `RemoteGovernor` | Asking a governor that runs as a [service of its own](../governor-service) |
+| [`WholeMoveTest`](src/test/java/dev/amorphic/governor/WholeMoveTest.java) | One approval for a whole move, and everything that ends it |
 | [`ReadmeTest`](src/test/java/dev/amorphic/governor/ReadmeTest.java) | The example above, checked each time the tests run |
 
 - **The real rules:** [the first demo's](../../demos/pricing/run/governor-rules.yaml), with a comment on each situation

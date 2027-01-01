@@ -41,6 +41,28 @@ public final class GovernorHttp {
         };
     }
 
+    public static Reply carriedOn(Governor.CarriedOn result) {
+        return switch (result) {
+            case Governor.NothingApproved n -> new Reply(200, body("nothing-approved"));
+            case Governor.StillWaiting w -> new Reply(200, body("waiting", "reasons", w.reasons()));
+            case Governor.Moved m -> new Reply(200, body("moved", "generation", m.generation(), "finished", m.finished(),
+                    "proposal", m.proposal()));
+            case Governor.Ended e -> new Reply(200, body("ended", "why", e.why()));
+        };
+    }
+
+    static Governor.CarriedOn readCarriedOn(String json) throws Exception {
+        JsonNode n = Json.MAPPER.readTree(json);
+        return switch (n.path("status").asText()) {
+            case "nothing-approved" -> new Governor.NothingApproved();
+            case "waiting" -> new Governor.StillWaiting(strings(n.get("reasons")));
+            case "moved" -> new Governor.Moved(n.get("generation").asLong(), proposal(n.get("proposal")),
+                    n.path("finished").asBoolean());
+            case "ended" -> new Governor.Ended(n.path("why").asText());
+            default -> throw new IllegalArgumentException("unknown status '" + n.path("status").asText() + "'");
+        };
+    }
+
     public static Reply notFound(String id) {
         return new Reply(404, body("not-found", "reason", "no pending proposal '" + id + "'"));
     }

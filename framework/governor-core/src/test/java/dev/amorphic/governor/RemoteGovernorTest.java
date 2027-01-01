@@ -70,6 +70,34 @@ class RemoteGovernorTest {
     }
 
     @Test
+    void approvingAWholeMoveSaysSoAndWho() throws Exception {
+        var result = new Governor.Applied(4, P);
+        try (Stub s = serving(req -> GovernorHttp.approve(result))) {
+            assertThat(new RemoteGovernor(s.url).approveWholeMove(P.id(), "the tour", T)).isEqualTo(result);
+            assertThat(s.last.path()).isEqualTo("/governor/proposals/" + P.id() + "/approve");
+            assertThat(s.last.query()).isEqualTo("timeoutMs=1500&wholeMove=true&by=the+tour");
+        }
+    }
+
+    @Test
+    void everyResultOfCarryingOnSurvivesTheTrip() throws Exception {
+        List<Governor.CarriedOn> results = List.of(
+                new Governor.NothingApproved(),
+                new Governor.StillWaiting(List.of("only 5 answers")),
+                new Governor.Moved(5, P, true),
+                new Governor.Ended("the versions disagree"));
+        for (Governor.CarriedOn result : results) {
+            try (Stub s = serving(req -> GovernorHttp.carriedOn(result))) {
+                assertThat(new RemoteGovernor(s.url).carryOn(T)).isEqualTo(result);
+                assertThat(s.last.path()).isEqualTo("/governor/carry-on");
+                assertThat(new RemoteGovernor(s.url).takeBack("sam", T)).isEqualTo(result);
+                assertThat(s.last.path()).isEqualTo("/governor/take-back");
+                assertThat(s.last.query()).isEqualTo("timeoutMs=1500&by=sam");
+            }
+        }
+    }
+
+    @Test
     void looksUpAProposalOrFindsNone() throws Exception {
         try (Stub s = new Stub(req -> req.path().endsWith(P.id())
                 ? new Stub.Reply(200, write(P)) : new Stub.Reply(404, write(GovernorHttp.notFound("x").body())))) {

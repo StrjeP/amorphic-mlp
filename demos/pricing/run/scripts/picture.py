@@ -72,13 +72,17 @@ def decided(decision):
     if how.startswith("by hand"):
         what = f"step {step.group(1)}, set by hand" if step else "set by hand"
         return f"{decision['by']}: {what}" + (", with the app deployed" if "deploying" in how else "") + "."
+    if how == "as approved in advance":
+        return f"Made by the system, as {decision['by']} approved in advance. The governor said: {decision['why']}"
     return f"Approved by {decision['by']}. The governor said: {decision['why']}"
 
 
 def decision(line):
     """A decision as the pricing governor made it. From pkg:schema/decision@1.0 on, each line is in the shape every
     governor shares, with the pricing governor's own record kept whole in its details; lines from before are that
-    record itself."""
+    record itself. An approval of a whole move, given or ended, moves nothing: the steps made under it do."""
+    if line.get("how") == "in-advance":
+        return {"at": line["at"], "by": line.get("by"), "how": line["how"], "change": "move", "why": line.get("why")}
     return line["details"] if line.get("schema") == "pkg:schema/decision@1.0" else line
 
 

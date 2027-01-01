@@ -49,6 +49,21 @@ final class RoutedGovernor implements Governor {
     }
 
     @Override
+    public ApproveResult approveWholeMove(String proposalId, String by, Duration timeout) {
+        return target().approveWholeMove(proposalId, by, timeout);
+    }
+
+    @Override
+    public CarriedOn carryOn(Duration timeout) {
+        return target().carryOn(timeout);
+    }
+
+    @Override
+    public CarriedOn takeBack(String by, Duration timeout) {
+        return target().takeBack(by, timeout);
+    }
+
+    @Override
     public Optional<Proposal> proposal(String proposalId) {
         return target().proposal(proposalId);
     }

@@ -7,7 +7,8 @@ import java.util.Optional;
 /**
  * The governor, seen from its callers. Presumed remote: every call has a deadline and returns a
  * value; failures are results, not exceptions. The same interface is served in-process or by a
- * separate governor service. It proposes; a human approves. It never applies anything on its own.
+ * separate governor service. It proposes; a human approves. It makes a change only when a human has approved it: that
+ * one change, or a whole move whose steps it then makes as each earns its evidence ({@link #approveWholeMove}).
  */
 public interface Governor {
 
@@ -25,6 +26,23 @@ public interface Governor {
     }
 
     Optional<Proposal> proposal(String proposalId);
+
+    /**
+     * Applies a proposal as {@link #approve} does, and approves the rest of its move in advance
+     * ({@link Proposal#wholeMove}): a version answering a few customers, then more, then everyone. Refused for a
+     * proposal that isn't part of one, and while another whole move is approved.
+     */
+    ApproveResult approveWholeMove(String proposalId, String by, Duration timeout);
+
+    /**
+     * Makes the next step of the whole move that is approved, if its evidence is in. Whoever runs the governor calls this
+     * again and again; with nothing approved it does nothing. The approval ends when the move is finished, when one
+     * answer differs, when a person withdraws the version, or when the rules or the routing change under it.
+     */
+    CarriedOn carryOn(Duration timeout);
+
+    /** Takes back the approval of a whole move: where calls go stays as it is, and each step is asked for again. */
+    CarriedOn takeBack(String by, Duration timeout);
 
     sealed interface ProposeResult permits Proposed, Waiting, Holding, NoChange, Unavailable {}
 
@@ -56,4 +74,18 @@ public interface Governor {
 
     /** Not applied, and why (unknown proposal, the table moved on, or the app refused it). */
     record Rejected(String reason) implements ApproveResult {}
+
+    sealed interface CarriedOn permits NothingApproved, StillWaiting, Moved, Ended {}
+
+    /** No whole move is approved. */
+    record NothingApproved() implements CarriedOn {}
+
+    /** A whole move is approved, and its next step isn't made yet, and why. */
+    record StillWaiting(List<String> reasons) implements CarriedOn {}
+
+    /** The next step is made: the table is live at the given generation. {@code finished} if it was the last. */
+    record Moved(long generation, Proposal proposal, boolean finished) implements CarriedOn {}
+
+    /** The approval has ended before the move was finished, and why. Nothing else was changed. */
+    record Ended(String why) implements CarriedOn {}
 }

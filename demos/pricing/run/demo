@@ -509,6 +509,11 @@ cmd_propose() {
       fi
       echo
       echo "Nothing changes until a human approves it:  ./demo approve $id"
+      if [[ "$(jq -r '.proposal.wholeMove != null' <<< "$raw")" == true ]]; then
+        echo
+        echo "Or approve the whole move at once:  ./demo approve $id --whole-move"
+        jq -r '"  " + .proposal.wholeMove' <<< "$raw" | plain_names
+      fi
       ;;
     waiting)
       say "Waiting: the governor won't propose yet"
@@ -527,9 +532,16 @@ cmd_propose() {
 
 cmd_approve() {
   mkdir -p "$RUN_DIR"
-  local id="${1:-}"
+  local id="" whole=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --whole-move) whole="&wholeMove=true"; shift ;;
+      -*) die "unknown option '$1'" ;;
+      *) id="$1"; shift ;;
+    esac
+  done
   if [[ -z "$id" ]]; then
-    [[ -f "$RUN_DIR/last-proposal" ]] || die "usage: ./demo approve <proposal-id> (see ./demo propose)"
+    [[ -f "$RUN_DIR/last-proposal" ]] || die "usage: ./demo approve <proposal-id> [--whole-move] (see ./demo propose)"
     id="$(cat "$RUN_DIR/last-proposal")"
   fi
   local raw code
@@ -537,6 +549,9 @@ cmd_approve() {
   code="${raw##*$'\n'}"
   raw="${raw%$'\n'*}"
   [[ "$code" == 200 ]] || die "no pending proposal '$id'. Ask for a new one: ./demo propose"
+  if [[ -n "$whole" && "$(jq -r '.wholeMove != null' <<< "$raw")" != true ]]; then
+    die "$id isn't the start of a longer move. Approve it on its own: ./demo approve $id"
+  fi
   if [[ "$(jq -r '.change != null' <<< "$raw")" == true ]]; then
     # A catalogue change: the governor appends it, as itself, once it has checked the recipe hasn't moved on.
     say "Approving $id"
@@ -590,8 +605,8 @@ cmd_approve() {
   if [[ "$fold" == true ]]; then export APP_VARIANT=foldin APP_FOLD_IN=true; else export APP_VARIANT=remote APP_FOLD_IN=false; fi
   start_services "$services"
 
-  say "Approving $id"
-  code="$(curl -sS -o "$RUN_DIR/approve.json" -w '%{http_code}' -X POST "$APP_URL/governor/proposals/$id/approve?by=$(jq -rn --arg v "$APPROVER" '$v|@uri')")" \
+  say "Approving $id${whole:+ and the rest of its move}"
+  code="$(curl -sS -o "$RUN_DIR/approve.json" -w '%{http_code}' -X POST "$APP_URL/governor/proposals/$id/approve?by=$(jq -rn --arg v "$APPROVER" '$v|@uri')$whole")" \
     || die "cannot reach the app at $APP_URL"
   if [[ "$code" != 200 ]]; then
     echo "Not applied: $(jq -r '.reason // .how // .' "$RUN_DIR/approve.json" | plain_names)" >&2
@@ -604,6 +619,36 @@ cmd_approve() {
   local tooling
   tooling="$(remote_tooling "$RUN_DIR/addresses.yaml")"
   say "Now running: app${services:+ $services}${tooling:+ $tooling}${matched:+  (step ${matched/ --weight / at weight })}"
+  if [[ -n "$whole" ]]; then
+    echo "The system makes the next steps itself, as calls come in and each step's evidence is complete."
+    echo "See what it has done:  ./demo decisions    Stop it:  ./demo take-back"
+  fi
+}
+
+# Takes back the approval of a whole move. Where calls go stays as it is.
+cmd_take_back() {
+  local raw
+  raw="$(curl -sS -X POST "$APP_URL/governor/take-back?by=$(jq -rn --arg v "$APPROVER" '$v|@uri')")" \
+    || die "cannot reach the app at $APP_URL"
+  case "$(jq -r '.status // "error"' <<< "$raw")" in
+    ended) echo "Taken back. Where calls go stays as it is now, and the system asks before each step again." ;;
+    nothing-approved) echo "No whole move is approved, so there is nothing to take back." ;;
+    *) echo "Not taken back: $(jq -r '(.reasons // []) | join("; ")' <<< "$raw")" >&2; return 1 ;;
+  esac
+}
+
+# After a whole move is approved, the system changes the address table itself. This brings the files in .run up to
+# date with it: the table, and the step it is. Does nothing if the last change was made by a command here.
+catch_up() {
+  [[ -f "$RUN_DIR/addresses.yaml" ]] || return 0
+  local live made matched
+  live="$(curl -fsS -m 5 "$APP_URL/admin/address-table" 2>/dev/null | jq -r '.generation' 2>/dev/null)" || return 0
+  made="$(curl -fsS -m 5 "$APP_URL/decisions" 2>/dev/null \
+    | jq -c '[.[] | select(.generation != null)] | last // empty | select(.how == "as approved in advance")' 2>/dev/null)" || return 0
+  [[ -n "$made" && "$(jq -r .generation <<< "$made")" == "$live" ]] || return 0
+  jq -j .table <<< "$made" > "$RUN_DIR/addresses.yaml"
+  matched="$(match_stage "$RUN_DIR/addresses.yaml")"
+  if [[ -n "$matched" ]]; then echo "${matched%% *}"; else echo "custom:governor $(jq -r .proposal <<< "$made")"; fi > "$RUN_DIR/stage"
 }
 
 # The record of decisions, oldest first: each approval of a governor proposal and each table applied by hand, with
@@ -630,6 +675,14 @@ cmd_decisions() {
         then "  \($at)  \($by) applied \(.why) by hand, deploying the app"
         elif .how == "redeployed for an approval"
         then "  \($at)  the app was redeployed for \(.proposal), as \($by) approved"
+        elif .how == "approved in advance"
+        then "  \($at)  \($by) approved a whole move\n      what:      \(.why)"
+        elif .how == "as approved in advance"
+        then "  \($at)  the system made \(.proposal), as \($by) approved in advance (rule \(.rule))"
+             + "\n      why:       \(.why)"
+             + (if .evidence then "\n      evidence:  \(.evidence | sub(", comparing .*"; ""))" else "" end)
+        elif .how == "ended"
+        then "  \($at)  \(if $by == "governor" then "the system" else $by end) ended the approval of the whole move\n      why:       \(.why | gsub(", (last seen )?on pkg:topology/[a-z-]+\\?hash=[0-9a-f]+"; ""))"
         else "  \($at)  \($by) approved \(.proposal) (rule \(.rule))"
              + (if .how != "approved" then ", which \(.how | sub("approved, "; ""))" else "" end)
              + "\n      why:       \(.why)"
@@ -810,6 +863,11 @@ cmd_status() {
       curl -fsS "$APP_URL/admin/address-table" > "$RUN_DIR/apply.json"
       jq -r '"Address table \(.generation), from \(.source), since \(.appliedAt):"' "$RUN_DIR/apply.json"
       jq -r .routing "$RUN_DIR/apply.json" | say_routing
+      # The whole move that is approved now, if one is: the last thing said about one was its approval.
+      curl -fsS "$APP_URL/decisions" | jq -r '[.[] | select(.change == "move")] | last // empty
+        | select(.how == "approved in advance")
+        | "\(.by // "someone") approved a whole move, so the system makes its next steps itself (./demo take-back ends that):\n  \(.why)"' \
+        | plain_names
     fi
   else
     echo "No step started yet. Start with: ./demo step 0"
@@ -894,9 +952,13 @@ Usage: ${DEMO_NAME:-./demo} <command> [args]
   widen <outcome@v> <stage> Let more callers see a workshop recipe, by hand (shadow: run it beside the one in use).
   picture [--list]          Draw the shapes the system really had, from the records of your run (a page that opens in
                             your browser). Before any run, it draws the tour kept in pictures/.
-  decisions                 The record of decisions: every approval and every table applied by hand, with its evidence.
+  decisions                 The record of decisions: every approval, every step made under one, and every table applied
+                            by hand, with its evidence.
   propose                   Ask the governor for the next move, with the reason and the evidence for it.
-  approve [id]              Approve a proposal (default: the last one). Starts what it needs, then makes the change.
+  approve [id] [--whole-move]
+                            Approve a proposal (default: the last one). Starts what it needs, then makes the change.
+                            With --whole-move, the system makes the rest of the steps too, as each earns its evidence.
+  take-back                 Take back the approval of a whole move, so each step is asked for again.
   tooling <local|remote> [catalogue|inventory|governor]
                             Run the parts that look after the system inside the app (local) or as services
                             (remote); with no name, all three. Only a person does this. Steps leave them alone.
@@ -912,6 +974,7 @@ EOF
 main() {
   local cmd="${1:-help}"
   [[ $# -gt 0 ]] && shift
+  case "$cmd" in step|stage|apply|approve|tooling|status) catch_up ;; esac
   case "$cmd" in
     step|stage) cmd_stage "$@" ;;
     apply)    cmd_apply "$@" ;;
@@ -929,6 +992,7 @@ main() {
     inventory) cmd_inventory "$@" ;;
     propose)  cmd_propose ;;
     approve)  cmd_approve "$@" ;;
+    take-back) cmd_take_back ;;
     tooling)  cmd_tooling "$@" ;;
     gate)     exec "$ENV_DIR/scripts/gate.sh" "$@" ;;
     status)   cmd_status ;;

@@ -26,6 +26,18 @@ These are the rules' limits. A single answer that differs stops everything until
 
 Each count starts again after every move.
 
+You can approve one change, or a **whole move** at once. A whole move is a version taking over: a few customers, then half, then everyone. Approving it changes who is asked, and not what is checked. The governor makes each step itself, and only when that step has the evidence in the table. In the tour, you approve act 1 a step at a time, and act 2 as a whole.
+
+Your approval is for that version, in that place, by the rules as they were when you were shown them. It is over when the move is finished. It also ends early, and you are asked again, if:
+
+- one answer differs
+- somebody withdraws the version
+- the rules are edited
+- anybody changes where requests go in some other way
+- you take it back, with `take-back`
+
+It stops there, and doesn't go back. If a version that answers half the customers starts to disagree, it goes on answering half until a person moves them. Going back is still your decision.
+
 ## Act 1: from Python to Java
 
 ### Step 0: The starting point
@@ -68,11 +80,11 @@ It needn't stop the app at all. The rebuilt app could be treated as a new versio
 
 ### Step 4b: The module answers a share
 
-The module inside the app starts serving, first 1 customer in 10 and then half, with the service still checking every answer it gives.
+The module inside the app starts serving, first 1 customer in 10 and then half, with the service still checking every answer it gives. In act 1 you approved each of these steps. Here, one approval covers this step and the next, because you have already seen how each one is earned. The system goes on as soon as the evidence is in.
 
 ### Step 4c: The module answers everyone
 
-The roles flip again. The module inside the app answers everyone, and the Java service checks it.
+The roles flip again. The module inside the app answers everyone, and the Java service checks it. The whole move is finished, so your approval of it is over. Switching the service off is a separate question, and the system asks it.
 
 ### Step 4: The service is switched off
 
@@ -104,7 +116,7 @@ The time each run took is recorded too, but it isn't the measure here. Every cal
 - **Trust is earned in order.** Java's answers are only compared at first (shadow). Then it answers a share of customers (canary), then all of them (serving). Bringing it inside the app repeats the same order, and only then is the service switched off. Each step relies on evidence from the one before.
 - **The planted bug is the point.** When step 1 fails, the demo is working. The process catches a small, plausible difference that code review would likely miss, and the fix comes with a test so the lesson stays learned.
 - **The tooling follows the same rule.** The parts that watch over the system can move in the same way, between running inside the app and running as services. Only a person moves them.
-- **A person decides and the evidence informs.** Nothing advances automatically. The governor proposes each move by written rules, and you approve every one. Each approval is recorded with who made it, why, and the evidence, which keeps responsibility visible.
+- **A person decides and the evidence informs.** Nothing changes that you haven't approved. The governor proposes each move by written rules, and you approve one step of it or all of it. The record keeps the two apart: what you approved, with your name, and each step that the system then made because you had, with its evidence. So it is always clear who is responsible.
 - **After the move, the system improves itself.** A planner works out a recipe of its own from the contracts in the catalogue. The governor proposes comparing it and then putting it into use, each on your approval. It is worth using only if it gives the same results for less: in act 3, the same totals in 3 calls instead of one per holding.
 
 ## Where next

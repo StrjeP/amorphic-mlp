@@ -24,7 +24,7 @@ Writing the pricing again in Java is fairly easy. Switching to it safely is the 
 1. **Java is compared with Python.** Both are asked for every price, but customers only get Python's. Java passed all its own tests, but it gets hundreds wrong: it rounds half a penny the wrong way.
 2. **Java is fixed.** Now every answer matches.
 3. **Java takes over.** It answers one customer in ten, then half, then everyone. Python is switched off.
-4. **Java moves into the app.** This takes the only restart. It earns its place in the same way, and the separate service is switched off. One app is left.
+4. **Java moves into the app.** This takes the only restart. It earns its place in the same way, but this time you approve the whole move at once. The system makes each step when it has the evidence, and one answer that differs would stop it. Then the separate service is switched off, and one app is left.
 5. **The system finds a shortcut.** Working out what an account is worth took up to 19 calls. It finds a way to do it in 3, and proves that the totals are the same.
 
 ## See it happen

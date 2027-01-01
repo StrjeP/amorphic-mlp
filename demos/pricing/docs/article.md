@@ -44,7 +44,7 @@ We don't dictate the shape. Demand creates the shape.
 
 ## Storyboard
 
-Each picture shows one step: what the app calls, which version answers customers, and which is only compared. Blue marks the one that answers, which is called **serving**. A dashed line marks one that is only compared, or gone. The first comparison is started by hand. From step 1b the governor proposes each move, and a person approves it.
+Each picture shows one step: what the app calls, which version answers customers, and which is only compared. Blue marks the one that answers, which is called **serving**. A dashed line marks one that is only compared, or gone. The first comparison is started by hand. From step 1b the governor proposes each move, and a person approves it: one step at a time in act 1, and most of act 2 at once.
 
 The long names in the pictures, starting `pkg:`, are **addresses**. An address names one version of a job, such as version 1.1 of the pricing, written in Java.
 
@@ -90,7 +90,7 @@ The app is rebuilt and restarted with the Java pricing inside it. This is the on
 
 #### Steps 4b and 4c · Canary, then serving
 
-The module inside the app serves a share of customers, first one in ten and then half, with the service checking every answer it gives. Then the roles flip: the module serves everyone, and the service checks it.
+The module inside the app serves a share of customers, first one in ten and then half, with the service checking every answer it gives. Then the roles flip: the module serves everyone, and the service checks it. This time one approval covers all three steps. The governor makes each one when its evidence is in, and a single answer that differed would end the approval.
 
 #### Step 4 · The service is switched off
 

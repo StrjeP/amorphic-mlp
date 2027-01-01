@@ -2,6 +2,7 @@ package dev.amorphic.governor;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import dev.amorphic.approval.InAdvance;
 import java.time.Instant;
 import java.util.List;
 
@@ -11,8 +12,10 @@ import java.util.List;
  * afterwards. Fields that don't apply are null.
  *
  * @param how        "approved" (a governor proposal), "approved, needs the app redeployed", "by hand",
- *                   "by hand, deploying the app" or "redeployed for an approval" (the app started with the table)
- * @param change     "table" (routing) or "catalogue"
+ *                   "by hand, deploying the app" or "redeployed for an approval" (the app started with the table);
+ *                   for a whole move, {@link #IN_ADVANCE} when it is approved, {@link #AS_APPROVED} for each step the
+ *                   governor then makes, and {@link #ENDED} when the approval is over
+ * @param change     "table" (routing), "catalogue", or "move" (an approval of a whole move, given or ended)
  * @param generation the address table's generation once applied (tables only)
  * @param table      the table now applied, or to be applied after a redeploy
  * @param catalogueChangeNumber the catalogue's change number afterwards (written as catalogueVersion until 22 December 2026)
@@ -22,6 +25,25 @@ import java.util.List;
 public record Decision(Instant at, String by, String how, String change, String proposal, String rule, String why,
         String evidence, List<String> seen, Long generation, String table, String catalogue,
         @JsonAlias("catalogueVersion") String catalogueChangeNumber, String deploy) {
+
+    /** A whole move, approved by a person. {@code why} says what it lets the governor do. */
+    public static final String IN_ADVANCE = "approved in advance";
+    /** One step of it, made by the governor: {@code by} is who approved the move. */
+    public static final String AS_APPROVED = "as approved in advance";
+    /** The approval is over: {@code by} is who ended it, the governor or a person. */
+    public static final String ENDED = "ended";
+
+    /** A step of a whole move that {@code by} approved. */
+    static Decision step(Instant at, String by, Proposal p, long generation) {
+        return new Decision(at, by, AS_APPROVED, "table", p.id(), p.rule(), p.why(), p.gate(), p.seen(), generation,
+                p.toTable(), null, null, null);
+    }
+
+    /** The approval of a whole move, given or ended, as the shared governor keeps it. */
+    static Decision move(dev.amorphic.approval.Decision d) {
+        return new Decision(d.at(), d.by(), InAdvance.given(d).held() ? IN_ADVANCE : ENDED, "move", null, null, d.why(),
+                null, null, null, null, null, null, null);
+    }
 
     static Decision approved(Instant at, String by, Proposal p, Governor.ApproveResult result) {
         return switch (result) {

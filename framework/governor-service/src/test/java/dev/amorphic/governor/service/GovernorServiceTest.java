@@ -41,6 +41,14 @@ class GovernorServiceTest {
     }
 
     @Test
+    void withNoWholeMoveApprovedThereIsNothingToCarryOnOrTakeBack() throws Exception {
+        mvc.perform(post("/governor/carry-on")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("nothing-approved"));
+        mvc.perform(post("/governor/take-back?by=sam")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("nothing-approved"));
+    }
+
+    @Test
     void unknownProposalsCannotBeApproved() throws Exception {
         mvc.perform(get("/governor/proposals/g1-x")).andExpect(status().isNotFound());
         mvc.perform(post("/governor/proposals/g1-x/approve"))

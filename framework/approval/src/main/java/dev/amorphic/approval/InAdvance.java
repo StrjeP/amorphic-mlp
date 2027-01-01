@@ -15,7 +15,8 @@ import java.util.function.Supplier;
 /**
  * Approvals given in advance: one kind of change to one subject, from then on. Whoever would approve each change gives
  * it, so it changes who is asked and nothing else. It approves what the subject's specification said when it was given,
- * so it no longer holds once that changes, or once somebody else would have to approve.
+ * so it no longer holds once that changes, or once somebody else would have to approve. Where what was approved has an
+ * end, the governor takes it back itself when that is reached.
  *
  * <p>Each is a decision in the demo's log, {@link Decision#IN_ADVANCE}, and where they stand is read back from the log.
  */
