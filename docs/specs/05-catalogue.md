@@ -209,6 +209,7 @@ What kind of entry an address is follows from the address:
 |---|---|---|
 | capability | a name, no version: `pkg:amorphic/pricing-calc` | `about` (kind: capability or tooling, description) |
 | version | a version, and qualifiers: `pkg:amorphic/pricing-calc@2.1?lang=java` | `placement` (locations, and in older entries a service), `access`, `contract`, `visibility`, `lifecycle` (withdrawn, planned) |
+| spec (added 2 January 2027, section 52) | a version with no qualifiers, and the aspect `spec`: `pkg:amorphic/pricing-calc@2.1` | `spec` (description), `contract` |
 | outcome | `pkg:outcome/<name>@<version>` | `about` (description), `recipe` (input, steps), `visibility` |
 | schema | `pkg:schema/<name>@<version>` | `content` (the schema's file, and its text when served) |
 | location (added 10 December 2026) | a name: `pkg:location/<name>` | `about` (description, owner, environments), `lifecycle`, and `storage` (added 13 December 2026: size, delay for each file, price, and `step`, how much more can be had at a time) |
@@ -591,7 +592,43 @@ A search with a word that no kind of place uses is refused, because finding noth
 
 **The listing carries them** (section 11). As for places, a lookup doesn't return them yet, and a recipe in one catalogue can be filled from another that is joined to it. A recipe that is *added* can only name what is in its own catalogue.
 
+## 52. What a version has to do
+
+*Added 2 January 2027, with the user.*
+
+A version names what something does, and a build is one way of doing it. Until now only builds had entries, so each carried a copy of the contract, and nothing said what the version itself was. When a contract turned out to leave something out, there was nowhere to show that it had been put right.
+
+So a version may have an entry of its own, its **spec**:
+
+```yaml
+- entry: pkg:kitchen/bake@1.1
+  spec: { description: "Dough in, bread out: baked, and golden." }
+  contract:
+    request: pkg:schema/bake-request@1.0
+    requires: { dough: pkg:schema/dough@1.0 }
+    ensures: { bread: "pkg:schema/bread@1.0 is baked, golden" }
+
+- entry: pkg:kitchen/bake@1.1?oven=wood
+  placement: { locations: [local] }
+```
+
+**The `spec` aspect is what makes it one.** The address alone can't, because a version that runs may have no qualifiers either. An entry is a spec from its first change or not at all. Its address has no qualifiers, since it is for every build of the version.
+
+**A spec is never run.** Its definition has no placement and no access, so giving it one is refused. Nothing that is asked for resolves to it: a request for any `1.*` finds the newest version that somebody has built. The planner never plans with it.
+
+**A build that gives no contract has its spec's.** The wood oven above ensures bread that is `baked, golden`. This also holds where the build is in one catalogue and the spec in another that is joined to it. A build may still give a contract of its own, which may ensure more than its spec and never less. So a catalogue with no specs reads as it always did.
+
+**Both aspects are fixed once given.** A spec with a gap in it isn't edited. A later version closes the gap, and within a major it has to keep everything that the earlier one ensured.
+
+**A lookup brings the spec with each build that it finds,** however few aspects were asked for, and a spec's own address finds it too. The listing carries them. When a spec is added, readers hear about each build of its version.
+
+What a build says isn't evidence that it does it. Showing which versions a build meets, and marking a spec that has a known problem, are the next steps in the [plan](../spec-versions-plan.md).
+
 ## Decisions
+
+2 January 2027, with the user:
+
+- **A spec has versions of its own, apart from the builds.** A build may meet several of them. This takes up the note in [spec 01](01-consistent-addressing.md), section 5.
 
 5 December 2026, with the user:
 

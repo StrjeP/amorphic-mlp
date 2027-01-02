@@ -68,6 +68,7 @@ The suggestion as it stood: **gate** is the governor's threshold. A step that st
 
 | Meaning today | Where |
 |---|---|
+| **Spec** (2 January 2027)**:** what a version has to do, with an entry of its own in the catalogue, whoever builds it (`pricing-calc@1.1`). It is never run | Spec 05 §52 |
 | **Implementation:** the lowest logical rung, a version plus qualifiers (`pricing-calc@1.1?lang=java`), in the catalogue | Spec 01 §3 |
 | **Instance / manifestation:** a specific thing that exists, with an identity for life: a running service, a bean, or a built artefact known by its hash. In the inventory; it `realises` an implementation | Spec 01 §8, spec 03 §5, `Instance` |
 | **Instance:** "the actual prompt on a model", in the inventory | Agent plan, decision 8 |

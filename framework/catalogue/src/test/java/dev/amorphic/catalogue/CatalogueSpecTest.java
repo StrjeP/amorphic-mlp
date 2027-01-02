@@ -1,0 +1,161 @@
+package dev.amorphic.catalogue;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import dev.amorphic.addressing.Address;
+import dev.amorphic.addressing.Resolution;
+import dev.amorphic.planner.Action;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** What a version has to do, apart from anything that does it (spec 05, section 52). Neutral examples only. */
+class CatalogueSpecTest {
+
+    static final Address HERE = Address.parse("pkg:catalogue/kitchen");
+    static final Address SPEC_1_0 = Address.parse("pkg:kitchen/bake@1.0");
+    static final Address SPEC_1_1 = Address.parse("pkg:kitchen/bake@1.1");
+    static final Address GAS_1_0 = Address.parse("pkg:kitchen/bake@1.0?oven=gas");
+    static final Address WOOD_1_1 = Address.parse("pkg:kitchen/bake@1.1?oven=wood");
+
+    /** Two versions of what baking is, and an oven for each that gives no contract of its own. */
+    static final String BASE = "changes:\n" + """
+              - entry: pkg:kitchen/bake
+                about: { kind: capability, description: Bakes dough into bread. }
+            """ + spec("1.0", "baked") + spec("1.1", "baked, golden") + oven("1.0", "gas") + oven("1.1", "wood");
+
+    @TempDir
+    Path dir;
+
+    static String spec(String version, String how) {
+        return "  - entry: pkg:kitchen/bake@" + version + "\n"
+                + "    spec: { description: \"Dough in, bread out: " + how + ".\" }\n" + contract(how);
+    }
+
+    static String contract(String how) {
+        return "    contract:\n"
+                + "      request: pkg:schema/bake-request@1.0\n"
+                + "      requires: { dough: pkg:schema/dough@1.0 }\n"
+                + "      ensures: { bread: \"pkg:schema/bread@1.0 is " + how + "\" }\n";
+    }
+
+    static String oven(String version, String oven) {
+        return "  - entry: pkg:kitchen/bake@" + version + "?oven=" + oven + "\n"
+                + "    placement: { locations: [local] }\n";
+    }
+
+    private CatalogueCopy read(String log) {
+        return CatalogueLog.parse(log, dir, "test").fold(HERE);
+    }
+
+    private static List<String> ensures(Catalogue c, Address version) {
+        return c.find("bake", version).orElseThrow().contract().ensures().values().stream()
+                .flatMap(clause -> clause.conditions().stream()).toList();
+    }
+
+    @Test
+    void aBuildHasTheContractOfItsVersion() {
+        Catalogue c = read(BASE).catalogue();
+        assertThat(ensures(c, GAS_1_0)).containsExactly("baked");
+        assertThat(ensures(c, WOOD_1_1)).containsExactly("baked", "golden");
+        assertThat(c.capabilities().get("bake").specs()).extracting(Catalogue.Spec::description)
+                .containsExactly("Dough in, bread out: baked.", "Dough in, bread out: baked, golden.");
+    }
+
+    @Test
+    void aSpecificationIsNeverChosenOrPlannedWith() {
+        CatalogueCopy copy = read(BASE + spec("1.2", "baked, golden, crisp"));
+        // 1.2 is the newest, but nobody has built it.
+        for (String request : List.of("pkg:kitchen/bake@1.*", "pkg:kitchen/bake", "pkg:kitchen/bake@1.1")) {
+            assertThat(copy.lookup(Lookup.of(Address.parse(request))).chosen()).as(request).isEqualTo(WOOD_1_1);
+            assertThat(copy.catalogue().resolve(Address.parse(request))).as(request)
+                    .isInstanceOfSatisfying(Resolution.Resolved.class,
+                            r -> assertThat(r.candidate().address()).isEqualTo(WOOD_1_1));
+        }
+        Answer unbuilt = copy.lookup(Lookup.of(Address.parse("pkg:kitchen/bake@1.2")));
+        assertThat(unbuilt.chosen()).isNull();
+        assertThat(unbuilt.noMatch()).contains("nothing matches pkg:kitchen/bake@1.2");
+        assertThat(copy.catalogue().actions()).extracting(Action::address).containsExactly(GAS_1_0, WOOD_1_1);
+        assertThat(copy.catalogue().versions("bake")).extracting(Catalogue.Version::address)
+                .containsExactly(GAS_1_0, WOOD_1_1);
+    }
+
+    @Test
+    void aSpecificationSaysNothingAboutWhereItRuns() {
+        assertThatThrownBy(() -> read(BASE + "  - entry: pkg:kitchen/bake@1.1\n"
+                + "    placement: { locations: [local] }\n")).hasMessageContaining("a spec has no aspect 'placement'");
+        assertThatThrownBy(() -> read(BASE + "  - entry: pkg:kitchen/bake@1.2?oven=gas\n"
+                + "    spec: { description: Crisp. }\n")).hasMessageContaining("its address is pkg:kitchen/bake@1.2");
+        assertThatThrownBy(() -> read(BASE + """
+                  - entry: pkg:kitchen/bake@1.2
+                    placement: { locations: [local] }
+                  - entry: pkg:kitchen/bake@1.2
+                    spec: { description: Crisp. }
+                """)).hasMessageContaining("already here as something that runs");
+    }
+
+    @Test
+    void whatItSaysNeverChangesAndALaterVersionKeepsIt() {
+        assertThatThrownBy(() -> read(BASE + spec("1.1", "baked, golden, crisp")))
+                .hasMessageContaining("publish a new version");
+        assertThatThrownBy(() -> read(BASE + spec("1.2", "baked"))).hasMessageContaining(
+                "pkg:kitchen/bake@1.2 cannot stand in for pkg:kitchen/bake@1.1").hasMessageContaining("golden");
+    }
+
+    @Test
+    void aBuildWithAContractOfItsOwnIsHeldToItsVersions() {
+        assertThat(ensures(read(BASE + oven("1.1", "gas") + contract("baked, golden, quick")).catalogue(),
+                Address.parse("pkg:kitchen/bake@1.1?oven=gas"))).containsExactly("baked", "golden", "quick");
+        assertThatThrownBy(() -> read(BASE + oven("1.1", "gas") + contract("baked"))).hasMessageContaining(
+                "pkg:kitchen/bake@1.1?oven=gas cannot stand in for pkg:kitchen/bake@1.1").hasMessageContaining("golden");
+    }
+
+    @Test
+    void anAnswerBringsTheSpecificationHoweverLittleWasAsked() {
+        CatalogueCopy copy = read(BASE);
+        Answer whole = sent(copy.lookup(Lookup.of(WOOD_1_1)));
+        assertThat(whole.wire()).extracting(Entry::address).containsExactlyInAnyOrder(
+                Address.parse("pkg:kitchen/bake"), SPEC_1_1, WOOD_1_1);
+        assertThat(ensures(whole.entries(), WOOD_1_1)).containsExactly("baked", "golden");
+
+        Answer little = sent(copy.lookup(Lookup.of(Address.parse("pkg:kitchen/bake@1.*")).only(Aspects.PLACEMENT)));
+        assertThat(little.chosen()).isEqualTo(WOOD_1_1);
+        assertThat(little.entries().versions("bake")).extracting(Catalogue.Version::address)
+                .containsExactly(GAS_1_0, WOOD_1_1);
+
+        Answer byName = sent(copy.lookup(Lookup.tooling(SPEC_1_0)));
+        assertThat(byName.wire()).extracting(Entry::address).contains(SPEC_1_0, GAS_1_0);
+        assertThat(ensures(copy.listing().catalogue(), GAS_1_0)).containsExactly("baked");
+        assertThat(copy.listing().entries()).extracting(Entry::address).contains(SPEC_1_0, SPEC_1_1);
+    }
+
+    /** As a reader of another catalogue gets it. */
+    private static Answer sent(Answer a) {
+        return CatalogueJson.readAnswer(CatalogueJson.answer(a).toString());
+    }
+
+    @Test
+    void aBuildInAnotherCatalogueHasTheSpecificationToo() {
+        Catalogue workshop = read("""
+                changes:
+                  - entry: pkg:kitchen/bake
+                    about: { kind: capability, description: Bakes dough into bread. }
+                """ + oven("1.1", "solar")).catalogue();
+        Address solar = Address.parse("pkg:kitchen/bake@1.1?oven=solar");
+        assertThat(workshop.find("bake", solar).orElseThrow().contract()).isNull();
+        assertThat(ensures(Catalogue.join(read(BASE).catalogue(), workshop), solar)).containsExactly("baked", "golden");
+    }
+
+    @Test
+    void readersHearAboutEachBuildWhenASpecificationArrives() throws IOException {
+        Path store = dir.resolve("catalogue.yaml");
+        String before = "changes:\n  - entry: pkg:kitchen/bake\n    about: { kind: capability }\n" + oven("1.0", "gas");
+        Files.writeString(store, before + spec("1.0", "baked"));
+        CatalogueLog log = CatalogueLog.read(store);
+        assertThat(log.changedAfter(2, log.fold(HERE))).containsExactly(SPEC_1_0, GAS_1_0);
+    }
+}

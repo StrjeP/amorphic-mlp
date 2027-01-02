@@ -20,6 +20,14 @@ Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes nam
 - Only the kind-from-address rule stays in code (`Aspects.Kind`, now with `DEFINITION`). (Definitions were called models until 11 December 2026; `pkg:model/` is now free for language models, which are catalogue entries of their own: `docs/terminology.md`.)
 - The root has `pkg:definition/outcome@1.2` (adds `expectation`, `delivers`) and `@1.3` (adds `lifecycle`: an outcome version can be withdrawn, `Recipe.withdrawn`, skipped by the resolver) and `@1.4` (adds `differs`, schema `catalogue-differs@1.0`) and `@1.7` (adds `asked`: who an outcome is asked of, how often, and what it is for) and `@1.8` (adds `rests`: which outcomes it rests on, for which cycles, and how long it needs) and `@1.6` (adds `wants`, clauses its result must satisfy whichever recipe gives it; the root also has the schema `catalogue-demand@1.0`, whose aspect a catalogue adds to its own version definition, as for `cost`) and a `LOCATION` kind (`pkg:location/<name>`, definition `pkg:definition/location@1.0`: `about` with owner and environments; `@1.1` adds `lifecycle`, so a location can be retired).
 
+## Specs
+
+- Spec 05, section 52. A `SPEC` kind: a version's address with no qualifiers, and the aspect `spec` (`description`). It is the one kind that the address can't tell by itself, since many examples have versions with no qualifiers that do run. So `Entry.kind()` is right and `Aspects.Kind.of(address)` says `VERSION` for both.
+- `pkg:definition/spec@1.0` has `spec` and `contract`, both fixed. With no `placement` or `access` there, a spec can't be made runnable.
+- **They are in `Capability.specs()`, never in `versions()`,** so the resolver, planner, inventory and governor don't meet them. Keep it that way.
+- A version with no contract gets its spec's when the typed catalogue is made (`Catalogue.fromSpecs`), and again when two are joined. The entry itself isn't changed, so what reads raw entries has to look (`RecipesOfParts.contract`).
+- `Entry.only` always keeps the `spec` aspect, or a cut answer would read as something that runs.
+
 ## Ways to call a version
 
 - `access` is the usual way, and the only one that routing reads. `other-ways` (spec 05, section 49) lists the rest, each in the same form. The root has only its schema (`catalogue-other-ways@1.0`), as for `cost`.
@@ -63,7 +71,7 @@ Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes nam
 - Readers ask, they don't copy: `Lookups` is `lookup(Lookup)` -> `Answer`, `listing()` and `policy()`.
 - A `Lookup` is an address at any rung plus a caller and a use (serve, canary, shadow), or `Lookup.tooling` (sees every entry, chooses nothing), and optionally the aspects wanted (`only(...)`, `&aspects=`); matching, visibility and the choice use whole entries.
 - An `Answer` carries the change number (`version`), `entries` (typed, cut to the aspects asked), `wire` (the entries, each version with its capability entry), `chosen` with `warnings`, or `noMatch`.
-- The listing (capability, version, outcome, template, place and recipe entries) is for the inventory, governor and planner; the policy is `accept-undeclared`.
+- The listing (capability, version, spec, outcome, template, place and recipe entries) is for the inventory, governor and planner; the policy is `accept-undeclared`.
 - Wire forms (`CatalogueJson`): an entry is `{address, aspects: {name: {schema, body}}}`; answers and the listing carry entries lists.
 - `CatalogueSource` (`Lookups` plus subscribe) has `FileCatalogue` (in-process over `catalogue.yaml`: checks it every second; refuses an edit that alters or removes an earlier change, sets an aspect its definition doesn't name or a body its schema refuses, sets a fixed aspect differently, edits a schema file in place, or can't be read, keeping the old version; events name what changed, 15s lease) and `RemoteCatalogue` (`GET /lookup?address=&caller=&use=` or `&tooling=true`, plus `&aspects=`, `/listing`, `/policy`, `POST /subscriptions`).
 - `CatalogueCache` is a reader's cache of answers: an event marks the answers whose request matches a changed address (asked again when next wanted), a renewal at an unknown version marks all, an unreachable catalogue leaves held answers served and the cache stale (a lookup never given fails), and moving re-asks the held lookups at the new place.

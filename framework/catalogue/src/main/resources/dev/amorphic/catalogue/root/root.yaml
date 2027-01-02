@@ -334,3 +334,11 @@ changes:
   # catalogues have schemas of their own for already.
   - entry: pkg:schema/catalogue-module@1.0
     content: { file: schemas/catalogue-module-1.0.json }
+  # What a version has to do, apart from anything that does it (spec 05, section 52). Its address is the version's, with
+  # nothing that says what it is made with. Nothing here says where it runs, because a specification doesn't.
+  - entry: pkg:schema/catalogue-spec@1.0
+    content: { file: schemas/catalogue-spec-1.0.json }
+  - entry: pkg:definition/spec@1.0
+    aspects:
+      spec: { schema: pkg:schema/catalogue-spec@1.0, fixed: true }
+      contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }

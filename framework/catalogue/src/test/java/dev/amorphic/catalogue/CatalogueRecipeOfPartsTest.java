@@ -125,6 +125,16 @@ class CatalogueRecipeOfPartsTest {
     }
 
     @Test
+    void aModuleMayLeaveWhatItAnswersToItsSpecification() {
+        String later = "pkg:kitchen/larder@1.1?lang=java";
+        String spec = "  - entry: pkg:kitchen/larder@1.1\n    spec: { description: Says what is on the shelves. }\n" + ANSWERS;
+        FilledRecipe filled = recipes(KITCHEN + RECIPE + spec + another(later, IS_A_MODULE + OWNED))
+                .fill(OVER_REST, Map.of("module", Address.parse(later)));
+
+        assertThat(filled.filled().get("module").answers()).isEqualTo(Address.parse("pkg:schema/larder-request@1.0"));
+    }
+
+    @Test
     void aFilledRecipeHasANameOfItsOwn() {
         RecipesOfParts recipes = recipes(KITCHEN + RECIPE + FILLED);
 

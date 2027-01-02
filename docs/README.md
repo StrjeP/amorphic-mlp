@@ -27,6 +27,7 @@ Each demo has a deep dive, which explains why each step works, with nothing to r
 ## To work on the framework
 
 - [The parts of the framework](../framework/README.md): what each one is for, and how they fit together. The `CLAUDE.md` in each folder has notes for AI assistants: dense, but the most detailed account of the code
+- [Versions of the spec](spec-versions-plan.md): a plan, agreed in outline. Its first step is built
 - [Terminology](terminology.md): what each word means here, and why it was chosen
 - The specs: [addressing](specs/01-consistent-addressing.md), [the envelope and access](specs/02-envelope-and-uniform-access.md), [topology](specs/03-topology.md), [composition](specs/04-composition.md), [the catalogue](specs/05-catalogue.md) and [judging AI answers](specs/06-eval-runs-and-the-gate.md). [The Concierge](specs/07-the-concierge.md) is built. [Lenses](specs/08-lenses.md) has its first step built. [Answers made of parts](specs/09-answers-made-of-parts.md) is agreed, and one kind is built: a part put in front of a module, from the first no to something that runs. [Recipes, instances and resources](specs/10-recipes-instances-and-resources.md) is agreed, and its four steps are built in the framework.
 

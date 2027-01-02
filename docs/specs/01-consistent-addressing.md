@@ -167,7 +167,7 @@ In my mind the system would propose a shape, this would be resolved to ensure it
 - Caller preferences beyond the highest matching version (nearest, cheapest, quickest).
 - Realms other than `pkg`.
 - A written form other than PURL, if PURL starts to get in the way.
-- Versions naming the behaviour spec rather than the code, with evidence that an implementation meets a spec version.
+- Evidence that an implementation meets a version of the behaviour spec. (A version's spec has an entry of its own since 2 January 2027: [spec 05](05-catalogue.md), section 52.)
 - A host that is a pool (a logical host, such as a DNS name fronting a load balancer), rather than one instance.
 
 ### When realms touch

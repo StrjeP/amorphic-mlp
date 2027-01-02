@@ -63,6 +63,13 @@ public record Answer(Address catalogue, String changeNumber, Lookup asked, Catal
                         seen.add(c.address());
                     }
                 });
+        Set<Address> specs = new HashSet<>();
+        whole.capabilities().values().stream().flatMap(c -> c.specs().stream()).map(Catalogue.Spec::address)
+                // What a version has to do comes back with each build of it, and by itself to whoever names it. Nobody can
+                // be sent to it, so it isn't among what the request may resolve to.
+                .filter(s -> request.matches(s) || seen.stream().anyMatch(v -> v.version().isPresent()
+                        && v.kind().equals(s.kind()) && v.name().equals(s.name()) && CatalogueLog.bare(v).equals(s)))
+                .forEach(specs::add);
         if (all != null) {
             // Definitions are entries like any other (spec 05, section 24), though the typed view doesn't hold them.
             all.values().stream().filter(e -> e.kind() == Aspects.Kind.DEFINITION)
@@ -77,8 +84,8 @@ public record Answer(Address catalogue, String changeNumber, Lookup asked, Catal
         Catalogue entries;
         List<Entry> wire = null;
         if (all != null) {
-            Set<Address> parents = new HashSet<>();
-            seen.forEach(a -> {
+            Set<Address> parents = new HashSet<>(specs);
+            Stream.concat(seen.stream(), specs.stream()).forEach(a -> {
                 if (Aspects.Kind.of(a) == Aspects.Kind.VERSION) {
                     parents.add(Address.of(a.kind(), a.name()));
                 }
@@ -91,7 +98,7 @@ public record Answer(Address catalogue, String changeNumber, Lookup asked, Catal
             }
             entries = Entries.catalogue(wire, null, "the answer to " + lookup);
         } else {
-            entries = typed(whole, seen);
+            entries = typed(whole, seen, specs);
         }
 
         Address chosen = null;
@@ -162,13 +169,14 @@ public record Answer(Address catalogue, String changeNumber, Lookup asked, Catal
         return lookup.tooling() || c.visibility().allows(lookup.caller(), lookup.use());
     }
 
-    private static Catalogue typed(Catalogue whole, Set<Address> seen) {
+    private static Catalogue typed(Catalogue whole, Set<Address> seen, Set<Address> specs) {
         Map<String, Catalogue.Capability> caps = new LinkedHashMap<>();
         whole.capabilities().forEach((name, c) -> {
             List<Catalogue.Version> kept = c.versions() == null ? List.of()
                     : c.versions().stream().filter(v -> seen.contains(v.address())).toList();
-            if (!kept.isEmpty()) {
-                caps.put(name, new Catalogue.Capability(c.kind(), c.description(), kept));
+            List<Catalogue.Spec> said = c.specs().stream().filter(s -> specs.contains(s.address())).toList();
+            if (!kept.isEmpty() || !said.isEmpty()) {
+                caps.put(name, new Catalogue.Capability(c.kind(), c.description(), kept, said));
             }
         });
         return new Catalogue(caps, whole.outcomes().stream().filter(o -> seen.contains(o.address())).toList(),

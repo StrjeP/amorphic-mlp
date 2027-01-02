@@ -284,7 +284,7 @@ public final class RecipesOfParts {
         if (!has(e, Aspects.MODULE)) {
             why.add(version + " isn't a module: nothing says how to use it in another program");
         }
-        if (!has(e, Aspects.CONTRACT)) {
+        if (contract(e).isMissingNode()) {
             why.add(version + " doesn't say what it answers");
         }
         if (owner(e).isEmpty()) {
@@ -338,12 +338,19 @@ public final class RecipesOfParts {
                 Room.of(needs.path("room")), template(e), front(e));
     }
 
-    private static FilledRecipe.Module module(Entry e) {
+    /** What a module answers: its own contract, or its specification's. */
+    private JsonNode contract(Entry e) {
+        Entry spec = entries.get(CatalogueLog.bare(e.address()));
+        return body(has(e, Aspects.CONTRACT) || spec == null || spec.kind() != Aspects.Kind.SPEC ? e : spec,
+                Aspects.CONTRACT);
+    }
+
+    private FilledRecipe.Module module(Entry e) {
         JsonNode module = body(e, Aspects.MODULE);
         Map<String, String> settings = new LinkedHashMap<>();
         module.path("settings").properties().forEach(s -> settings.put(s.getKey(), s.getValue().asText()));
         return new FilledRecipe.Module(e.address(), owner(e).orElseThrow(),
-                Address.parse(body(e, Aspects.CONTRACT).path("request").asText()), module.path("starts").asText(), settings,
+                Address.parse(contract(e).path("request").asText()), module.path("starts").asText(), settings,
                 Room.of(module.path("room")));
     }
 

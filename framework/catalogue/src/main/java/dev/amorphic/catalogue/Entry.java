@@ -9,7 +9,7 @@ import java.util.Set;
 
 /**
  * An entry in the catalogue (spec 05, section 16): an address and its named aspects. What kind of entry it is follows
- * from the address ({@link Aspects.Kind#of}).
+ * from the address ({@link Aspects.Kind#of}), except that a version's entry may be its specification.
  */
 public record Entry(Address address, Map<String, Aspect> aspects) {
 
@@ -19,17 +19,20 @@ public record Entry(Address address, Map<String, Aspect> aspects) {
     }
 
     public Aspects.Kind kind() {
-        return Aspects.Kind.of(address);
+        return Aspects.Kind.of(address, aspects.keySet());
     }
 
-    /** This entry with only the aspects named; all of them when {@code names} is empty. */
+    /**
+     * This entry with only the aspects named; all of them when {@code names} is empty. A specification always says that it
+     * is one, or whoever reads what is left would take it for something that runs.
+     */
     public Entry only(Set<String> names) {
         if (names.isEmpty()) {
             return this;
         }
         Map<String, Aspect> kept = new LinkedHashMap<>();
         aspects.forEach((name, a) -> {
-            if (names.contains(name)) {
+            if (names.contains(name) || name.equals(Aspects.SPEC)) {
                 kept.put(name, a);
             }
         });

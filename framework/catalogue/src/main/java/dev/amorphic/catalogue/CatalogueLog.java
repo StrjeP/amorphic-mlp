@@ -280,9 +280,12 @@ public final class CatalogueLog {
                 acceptUndeclared = c.acceptUndeclared();
                 return;
             }
-            Aspects.Kind kind = Aspects.Kind.of(c.entry());
             Entry was = entries.get(c.entry());
-            if (was == null && kind == Aspects.Kind.VERSION
+            Aspects.Kind kind = was != null ? was.kind() : Aspects.Kind.of(c.entry(), c.set().keySet());
+            if (checked && c.set().containsKey(Aspects.SPEC)) {
+                checkSpec(c.entry(), kind, at);
+            }
+            if (was == null && (kind == Aspects.Kind.VERSION || kind == Aspects.Kind.SPEC)
                     && !entries.containsKey(Address.of(c.entry().kind(), c.entry().name()))) {
                 throw new IllegalArgumentException(at + ": add the capability " + Address.of(c.entry().kind(),
                         c.entry().name()) + " before its versions");
@@ -354,6 +357,18 @@ public final class CatalogueLog {
                 use(m);
             } else {
                 entries.put(c.entry(), next);
+            }
+        }
+
+        /** A specification is for whoever builds the version, and an entry is one from its first change or not at all. */
+        private static void checkSpec(Address entry, Aspects.Kind kind, String at) {
+            if (kind == Aspects.Kind.VERSION) {
+                throw new IllegalArgumentException(at + ": " + entry + " is already here as something that runs, so it"
+                        + " can't become the specification of its version");
+            }
+            if (kind == Aspects.Kind.SPEC && !entry.qualifiers().isEmpty()) {
+                throw new IllegalArgumentException(at + ": a specification is for every build of a version, so its address"
+                        + " is " + bare(entry) + ", with nothing after the version; got " + entry);
             }
         }
 
@@ -446,6 +461,11 @@ public final class CatalogueLog {
         }
     }
 
+    /** The address of a version's specification: the version's own, with nothing that says what it is made with. */
+    static Address bare(Address version) {
+        return version.qualifiers().isEmpty() ? version : version.broaden().orElseThrow();
+    }
+
     /** What {@code body} breaks of the JSON Schema {@code schema}, or nothing. */
     static List<String> validate(String schema, JsonNode body) {
         JsonSchema s = COMPILED.computeIfAbsent(schema, SCHEMAS::getSchema);
@@ -468,7 +488,8 @@ public final class CatalogueLog {
 
     /**
      * The addresses changed after change {@code position} (spec 05, section 19): each entry a later change sets (a
-     * capability's change names each of its versions too) and the catalogue's own address if the policy was set.
+     * capability's change names each of its versions too, and a specification's each build of its version) and the
+     * catalogue's own address if the policy was set.
      */
     public Set<Address> changedAfter(int position, CatalogueCopy now) {
         Set<Address> out = new LinkedHashSet<>();
@@ -482,6 +503,10 @@ public final class CatalogueLog {
                             .filter(e -> e.kind() == Aspects.Kind.VERSION && e.address().kind().equals(c.entry().kind())
                                     && e.address().name().equals(c.entry().name()))
                             .forEach(e -> out.add(e.address()));
+                } else if (now.entries().stream().anyMatch(e -> e.kind() == Aspects.Kind.SPEC
+                        && e.address().equals(c.entry()))) {
+                    now.entries().stream().filter(e -> e.kind() == Aspects.Kind.VERSION
+                            && bare(e.address()).equals(c.entry())).forEach(e -> out.add(e.address()));
                 }
             }
         }
