@@ -6,7 +6,7 @@ The example is a disk that a nightly sales report depends on. The usual answer i
 
 The shops and prices are invented. The files are real, on a disk kept small on purpose.
 
-**If you start here:** the system proposes each change, shows its evidence, and waits for a person. [The pricing demo](../pricing/README.md#the-story) shows this in its simplest form.
+**If you start here:** the system proposes each change, shows its evidence, and waits for a person. [The pricing demo](../pricing/README.md#1-moving-the-work) shows this in its simplest form.
 
 The three stories cover one year. They are best read in order, but each tour runs by itself.
 

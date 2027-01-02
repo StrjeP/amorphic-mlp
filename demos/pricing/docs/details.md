@@ -75,7 +75,8 @@ What a version was built for and what it does can differ. So each spec has **tes
 
 | Command | What it does |
 |---|---|
-| `./demo tour [--no-pause]` | The whole story in about ten minutes, in three acts: from Python to Java, into the app, and a shortcut the system finds. Checked quotes run throughout. You approve each proposal with Enter (`--no-pause` approves them all). In act 2, one approval covers a whole move. It always starts afresh, clearing away any earlier run. The full output goes to `.run/tour.log`, and [the deep dive](deep-dive.md) explains each step. |
+| `./demo tour [--no-pause]` | The first story in about eight minutes, in two acts: from Python to Java, and into the app. Checked quotes run throughout. You approve each proposal with Enter (`--no-pause` approves them all). In act 2, one approval covers a whole move. It always starts afresh, clearing away any earlier run. The full output goes to `.run/tour.log`, and [the deep dive](deep-dive.md) explains each step. |
+| `./demo tour shortcut [--no-pause]` | The second story in about two minutes, from step 4: the system finds a cheaper way to value an account. Checked quotes and account reports run throughout. It starts afresh too. |
 | `./demo step <id> [--weight N]` | Bring up a step of the story: start the services it routes to and wait for their `/health` and for `/meta` to report the identity they were deployed with, print the address-table change, switch the app's routing **without a restart**, then stop services the new routing no longer uses. Only folding core in (steps 4a to 4) or out rebuilds the app. Every applied table starts a new evidence generation. |
 | `./demo apply <file>` | Push any address table to the running app. Routing only: it doesn't start or stop containers. A table the app can't honour is rejected and the current routing stays live. |
 | `./demo diff <from> <to>` | Show what the governor changes between two steps. |
@@ -637,15 +638,15 @@ The approval brought Java up as `amorphic/pricing-calc-java:v1.1` before switchi
 
 | From | Proposal | Evidence behind it | Approved to |
 |---|---|---|---|
-| 1b | `g3-shadow-to-canary` | 2634 answers in a row matched (1000 needed) | step 2, canary 10% |
+| 1b | `g3-shadow-to-canary` | 2633 answers in a row matched (1000 needed) | step 2, canary 10% |
 | 2 at 10% | `g4-raise-canary` | 333 answers in a row matched (100 needed) | step 2, canary 50% |
-| 2 at 50% | `g5-promote` | 2612 answers in a row matched (1000 needed) | step 3 |
-| 3 | `g6-retire-shadow` | 2637 answers in a row matched (1000 needed) | step 3b; Python stopped |
+| 2 at 50% | `g5-promote` | 2645 answers in a row matched (1000 needed) | step 3 |
+| 3 | `g6-retire-shadow` | 2638 answers in a row matched (1000 needed) | step 3b; Python stopped |
 | 3b | `g7-shadow-in-process` | serving alone, nothing newer, may run local | step 4a, app redeployed |
-| 4a | `g1-in-process-to-canary` | 2597 answers in a row matched (1000 needed) | step 4b, the module serves 10% |
-| 4b at 10% | `g2-raise-canary` | 123 answers in a row matched (100 needed) | step 4b at 50% |
-| 4b at 50% | `g3-promote` | 1050 answers in a row matched (1000 needed) | step 4c |
-| 4c | `g4-retire-service` | 3045 answers in a row matched (1000 needed) | step 4; the Java service stopped |
+| 4a | `g1-in-process-to-canary` | 2596 answers in a row matched (1000 needed) | step 4b, the module serves 10% |
+| 4b at 10% | `g2-raise-canary` | 113 answers in a row matched (100 needed) | step 4b at 50% |
+| 4b at 50% | `g3-promote` | 1005 answers in a row matched (1000 needed) | step 4c |
+| 4c | `g4-retire-service` | 2708 answers in a row matched (1000 needed) | step 4; the Java service stopped |
 
 (From the tour's run, where a steady stream of quotes runs alongside. There the three steps from 4a to 4c were made under one approval, of the whole move. The table's number starts again at 1 when the app is restarted.)
 
@@ -668,16 +669,16 @@ Step 4a is up. Running: app java-pricing
 Every decision is on record (`./demo decisions`, or `GET /decisions` for the JSON lines in `.run/records/decisions.jsonl`), oldest first:
 
 ```text
-  2027-01-02 16:43:03  the tour approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
+  2027-01-02 16:53:34  the tour approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
       why:       One version answers everyone, there is nothing newer, and it may run inside the app. Restart the app with it inside, and compare it with the service before it answers anyone.
       result:    step 4a, once the app is redeployed
-  2027-01-02 16:43:10  the app was redeployed for g7-shadow-in-process, as the tour approved
+  2027-01-02 16:53:42  the app was redeployed for g7-shadow-in-process, as the tour approved
       result:    step 4a (address table 1)
-  2027-01-02 16:43:26  the tour approved a whole move
+  2027-01-02 16:53:57  the tour approved a whole move
       what:      Let Java 1.1 inside the app answer 10% of calls, then 50%, then every call. Each step needs its own evidence first, and one answer that differs ends the approval.
-  2027-01-02 16:43:26  the system made g1-in-process-to-canary, as the tour approved in advance (rule in-process-to-canary)
+  2027-01-02 16:53:57  the system made g1-in-process-to-canary, as the tour approved in advance (rule in-process-to-canary)
       why:       The module inside the app has given the same answer as the service enough times in a row. Let it answer a few customers.
-      evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 2597 answers in a row matched, and none differed (1000 are needed)
+      evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 2596 answers in a row matched, and none differed (1000 are needed)
       result:    step 4b (address table 2)
 ```
 
@@ -1109,7 +1110,7 @@ $ curl -s --get localhost:8080/topology --data-urlencode "address=$T" | jq -c '.
 {"step":"total","role":"serve","instance":"demo-app-remote/sum"}
 ```
 
-Its calls, with envelope ids cut short. The tour's act 2 report (from step 1) and this one ran on the same topology. Each wrote six records: the outcome request (caused by the caller's request id), then positions, two conversions, the total, and the total again on the shadow's answers, each caused by the outcome request:
+Its calls, with envelope ids cut short. The tour's report at step 1 and this one ran on the same topology. Each wrote six records: the outcome request (caused by the caller's request id), then positions, two conversions, the total, and the total again on the shadow's answers, each caused by the outcome request:
 
 ```console
 $ curl -s --get localhost:8080/topology/calls --data-urlencode "address=$T" | jq -c '.[] | {envelope: .envelope[0:14], causedBy: [.causedBy[] | .[0:14]]}'
@@ -1247,5 +1248,5 @@ What is in `run/`:
 | `cases/` | The test cases of each version of the spec: what to send, and the right answers. Named in the catalogue, sent to what is running, and used by the services' own tests. |
 | `traffic/edge-inputs.txt` | Half-penny inputs where HALF_UP and HALF_EVEN disagree. |
 | `schemas/` | The schemas the envelopes' primary aspects follow, listed in the catalogue. |
-| `scripts/traffic.sh`, `scripts/gate.sh`, `scripts/tour.sh` | The load generator, the evidence gate and the narrated tour. |
+| `scripts/traffic.sh`, `scripts/gate.sh`, `scripts/tour.sh`, `scripts/tour-shortcut.sh` | The load generator, the evidence gate and the two narrated tours (`scripts/tour-lib.sh` is what the tours share). |
 | `.run/` | The active step, its rendered address table, the tooling entries `./demo` adds to every table (`tooling.yaml`), the topology log (`records/topology.jsonl`), what the inventory saw (`records/bindings.jsonl`), how each version did on the test cases (`records/eval-runs.jsonl`) and what the Concierge answered (`records/concierge.jsonl`). Gitignored; `./demo down` removes it. |

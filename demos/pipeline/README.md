@@ -4,7 +4,7 @@ Shows how a data pipeline can be optimised across the teams that share it. The s
 
 The example is a nightly sales report, made from six shops' orders.
 
-**If you start here:** a new way of doing a job first runs beside the old one. Their answers are compared, and a person approves it. [The pricing demo](../pricing/README.md#the-story) shows this with a single job.
+**If you start here:** a new way of doing a job first runs beside the old one. Their answers are compared, and a person approves it. [The pricing demo](../pricing/README.md#1-moving-the-work) shows this with a single job.
 
 The stories are best read in order, but each tour runs by itself.
 

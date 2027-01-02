@@ -83,6 +83,7 @@ Specs 01, 03 and 05 change with the steps that touch them, and the glossary gain
 
 ## Not in this plan
 
-- **Splitting the tour and its pages in two,** and **the system noticing a new part by itself,** which is story 2. Both come after this.
+- **Splitting the tour and its pages in two.** *Done after this, 2 January 2027:* `./pricing-demo tour` and `./pricing-demo tour shortcut`.
+- **The system noticing a new part by itself,** which is for story 2. It comes after this.
 - **Patched builds.** A build patched with a new library should show again what it meets. That needs each build to be known by its hash.
 - **Sending a request to any build that meets the version asked for,** whatever it is called.

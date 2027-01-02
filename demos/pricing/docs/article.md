@@ -14,7 +14,7 @@ What you will see:
 - **You decide.** The part of the system called the **governor** reads the evidence and proposes each move. A person approves it, and every decision is recorded with what it relied on.
 - **A cheaper way, found by the system.** Each step says what it needs and what it gives, which is called its **contract**. A **planner** reads those and finds a cheaper way to value an account. That is compared with the old way before anybody is given its answer.
 
-To see it, run `./pricing-demo tour` from the top of the repository. It takes about ten minutes, and needs Docker, curl and jq. The second demo, [Reshaping the pipeline](../../pipeline/docs/article.md), builds on this one: there the planner redraws a whole nightly report.
+There are two stories. In the first you ask for the work to be moved, and in the second the system finds a better way to do some of it. To see them, run `./pricing-demo tour` and then `./pricing-demo tour shortcut` from the top of the repository. They take about eight minutes and two, and need Docker, curl and jq. The second demo, [Reshaping the pipeline](../../pipeline/docs/article.md), builds on this one: there the planner redraws a whole nightly report.
 
 ## Isomorphic, polymorphic, amorphic
 
@@ -24,7 +24,7 @@ Replacing the implementation behind that service is not a leap. A Java service t
 
 This demo takes one more step. Once the Java version has shown that it is correct, it comes inside the application, earning its place there the same way, and the separate service is switched off. The app asks the same question at the same address, but the shape is different. This is **amorphic**.
 
-The demo tells this as three goals, one after another, and the tour runs all three.
+The demo has three goals, one after another. The first two make up the first story, and the third is the second story.
 
 1. **Replace the Python service with a Java one, with no downtime and no wrong answers.** Java is checked against Python on live traffic before it serves anyone. It is caught disagreeing on a rounding edge case and isn't allowed further until it is fixed. Then it serves a share of customers, then everyone, and Python is retired. Every step only changes where the running app sends its requests. Nothing restarts, and every answer Java gives is compared with Python's until Python has gone.
 2. **Bring the Java pricing into the app, for speed.** The pricing was written as a module, a piece of code that can run as a service or inside the app. The same steps again: the module inside the app is checked against the service, serves a share, then everyone, and the service is switched off. There is no call over the network any more, and one app to run. This is the one move that restarts the app.
@@ -48,7 +48,7 @@ Each picture shows one step: what the app calls, which version answers customers
 
 The long names in the pictures, starting `pkg:`, are **addresses**. An address names one version of a job, such as version 1.1 of the pricing, written in Java.
 
-### Act 1 · Replace Python with Java: no downtime, no wrong answers
+### Story 1, act 1 · Replace Python with Java: no downtime, no wrong answers
 
 #### Step 0 · The starting point
 
@@ -80,7 +80,7 @@ Java now answers a share of the calls, one in ten and then half. Every answer it
 
 Java answers everyone, with Python still asked in shadow to check it, and then Python is stopped. The app has not been restarted once. Most migrations stop here.
 
-### Act 2 · Bring Java into the app: speed
+### Story 1, act 2 · Bring Java into the app: speed
 
 #### Step 4a · The module comes inside, as a shadow
 
@@ -98,7 +98,7 @@ The module inside the app serves a share of customers, first one in ten and then
 
 With enough matching answers behind the module, the Java service is switched off. The app still asks the same question at the same address, but nothing crosses the network: asking for a price is now an ordinary call from one part of the program to another.
 
-### Act 3 · A shorter path, devised not designed: cost
+### Story 2 · A shorter path, devised not designed: cost
 
 #### The loop and the batch
 
@@ -116,7 +116,7 @@ The plan becomes a recipe in the workshop, a private catalogue where new work is
 
 #### Compared, then put into use
 
-![Act 3: the planner's recipe runs beside the published one](images/act-3-recipe-shadow.svg)
+![Story 2: the planner's recipe runs beside the published one](images/act-3-recipe-shadow.svg)
 
 The governor proposes running the planner's recipe beside the published one, which is the one in use. Every report is valued twice: the customer gets the published total, and the evidence counts whether the planner's total matched and how many calls each made. In the recorded tour, all 186 reports matched, at 3 calls a report against 11.5 on average. The governor would hold a recipe whose totals differed, or one that made more calls, however well it matched. With enough matching totals, it proposes publishing the recipe, and from then on it values every account.
 

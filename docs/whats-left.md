@@ -48,8 +48,7 @@ These are ideas, not promises. Nothing depends on them.
 
 **The first demo**
 
-- **Two stories.** The first demo's story now ends with a better spec than it began with ([the plan](spec-versions-plan.md), all built). Still to do is to split the tour and its pages in two: that story, and the one where the system makes use of something new.
-- **Noticing a new part.** In the second story you ask the system for a better way. It could notice by itself that something new would help.
+- **Noticing a new part.** In the second story, *A shortcut nobody designed*, you ask the system for a better way. It could notice by itself that something new would help.
 - **Bringing pricing inside the app with no restart that anybody notices.** Today that move rebuilds and restarts the app. The new build could run beside the old one and take over once it has proved itself.
 
 - **Going back without being asked.** A person can approve a whole move at once, and one answer that differs stops it. But the version goes on answering the share of customers it has reached until a person moves them back. An approval could say that it may go back by itself.

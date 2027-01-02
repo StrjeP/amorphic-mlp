@@ -6,7 +6,7 @@ You are in charge of a shop's six small services. They all work, and nobody want
 
 The shop, the library and the notice are invented. The AI's work is real, but was recorded beforehand, so running it costs nothing.
 
-**If you start here:** a patched service first runs beside the old one, and customers get the old one's answers until enough of them match. [The pricing demo](../pricing/README.md#the-story) shows this with a single job.
+**If you start here:** a patched service first runs beside the old one, and customers get the old one's answers until enough of them match. [The pricing demo](../pricing/README.md#1-moving-the-work) shows this with a single job.
 
 The four stories are best read in order, but each tour runs by itself.
 

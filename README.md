@@ -59,7 +59,7 @@ The intention is to realise a working Minimum Loveable Product by building demon
 
 ## Quick start
 
-The best place to begin is the foundation demo, about currency prices. It needs Docker, curl and jq, and takes about ten minutes. If you would rather begin with another subject, [choose a demo](#the-demos).
+The best place to begin is the foundation demo, about currency prices. It needs Docker, curl and jq, and takes about eight minutes. If you would rather begin with another subject, [choose a demo](#the-demos).
 
 ```bash
 ./pricing-demo tour
@@ -67,7 +67,7 @@ The best place to begin is the foundation demo, about currency prices. It needs 
 
 **Fluidity of shape, with safe evidenced change**: `pricing-calc` starts out as a Python service, gets re-implemented in Java, earns trust through shadow and canary traffic, and is then folded into the calling app the same way.
 
-**The system proposes shapes based upon observation**: Then a planner finds a cheaper way to value an account from the contracts in the catalogue, and its recipe is proved in shadow before it is published. 
+**The system proposes shapes based upon observation**: The second story takes about two minutes, with `./pricing-demo tour shortcut`. A planner finds a cheaper way to value an account from the contracts in the catalogue, and its recipe is proved in shadow before it is published.
 
 To see why each step works, read [the deep dive](demos/pricing/docs/deep-dive.md). To run it one command at a time, follow [the guide](demos/pricing/docs/guide.md).
 
@@ -77,13 +77,13 @@ Each demo is a working system that you can run on your own machine, and watch it
 
 | Demo | Why run it | Run it | Time |
 |---|---|---|---|
-| **[Moving the work](demos/pricing/README.md)**<br>currency prices | Shows how logic can safely migrate between programming languages, from Python to Java, and then from a REST service to running in process. No customer is given a wrong price on the way. Leads to the system proposing a way to improve the application's performance itself, taking one job from 19 calls to 3. | `./pricing-demo tour` | 10 min |
+| **[Moving the work](demos/pricing/README.md)**<br>currency prices | Shows how logic can safely migrate between programming languages, from Python to Java, and then from a REST service to running in process. No customer is given a wrong price on the way. Leads to the system proposing a way to improve the application's performance itself, taking one job from 19 calls to 3. | `./pricing-demo tour` | 8 min |
 | **[Reshaping the pipeline](demos/pipeline/README.md)**<br>a nightly sales report | Shows how a data pipeline can be optimised across the teams that share it. The system finds the checks that are repeated and the steps that can be merged, then proves that the report is unchanged. Leads to four teams' pipeline reading its data twice instead of eight times, and to pipelines that depend on outside companies. | `./pipeline-demo tour simple` | 1 min |
 | **[Judging the answer](demos/agent/README.md)**<br>customer messages | Shows how an agentic AI workflow can be improved safely, when no two good answers are worded the same. An AI rewrites the prompts, and a change that would do a customer serious harm is held back, even when the overall score goes up. Leads to the system asking for a guardrail that nobody had built, and to better answers at about half the cost. | `./agent-demo tour` | 2 min |
 | **[Making room](demos/capacity/README.md)**<br>a disk filling up | Shows how a system can predict that it will run out of disk three weeks ahead, and fix it before anything fails. It deletes or moves only what the data's owners allow, and buys more only as a last resort. Leads to a program that needed 125 MB of memory being replaced by one that uses 4. | `./capacity-demo tour` | 2 min |
 | **[Patched by Friday](demos/forced-change/README.md)**<br>an urgent security fix | Shows how AI can help to patch a vulnerable library across many services, with changes that are deterministic and repeatable. The AI writes the change once, as rules short enough to review. Ordinary software then applies them, so the same rules on the same code always give the same result. Each patched service is proved beside the old one first. Leads to an audit that makes every change again, and gets the same build, byte for byte. | `./forced-change-demo tour` | 2 min |
 
-The time is for the first tour. All but the first demo go on with more stories, of about two minutes each, on their own pages.
+The time is for the first tour. Every demo goes on with more stories, of about two minutes each, on its own page.
 
 Every tour starts from nothing, and waits for you to press Enter. To clean up, use the same command with `down`, such as `./agent-demo down`. The first demo needs Docker, and the others Java 21. All need curl and jq, and the pipeline demo needs python3 too.
 
