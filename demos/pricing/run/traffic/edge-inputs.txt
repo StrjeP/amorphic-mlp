@@ -1,8 +1,8 @@
 # Edge-case inputs for ./demo traffic, one "amount from to" per line.
 # Fill in once the rate table is fixed: pick amounts whose converted value lands
 # exactly on a half penny (.xx5), where HALF_UP and HALF_EVEN disagree.
-# This list is kept apart from golden/vectors.json on purpose: it represents
-# real-world traffic, which may contain cases the golden set doesn't.
+# This list is kept apart from the files in cases/ on purpose: it represents
+# real-world traffic, which may contain cases that nobody wrote down.
 #
 # Each of these converts to exactly half a penny with an even digit before the 5,
 # so HALF_UP rounds up and HALF_EVEN rounds down.

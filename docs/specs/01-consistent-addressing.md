@@ -102,7 +102,7 @@ The notes go further (semver with snapshots, Scala's short versions, git hashes)
 - **No match is an error that names both sides:** what was asked for, and what the catalogue has. For example: "nothing matches `pricing-calc@3.*`; the catalogue has 1.0 and 2.1". Nothing falls back silently.
 - **Withdrawn versions are the resolver's job.** A floating address (`pricing-calc@2.*`) skips withdrawn versions, so it never picks one. A pinned address (`pricing-calc@2.0`) still resolves, with a warning that it is withdrawn: it asked for exactly that version, and replaying a known bug depends on it. Because the rule lives in the resolver, every caller gets it.
 - **Of two that fit equally well, one that may be used comes first.** `pricing-calc@1.0` names every build of that version. If one of them is withdrawn, another is chosen. *(Added 2 January 2027. Until then the order of their names decided, and a withdrawn build could win.)*
-- **A deprecated version is a last choice, and comes with a warning.** It is one whose [spec](05-catalogue.md) has a known problem (section 53 there). A floating address finds it only when nothing else fits, and a pinned one always does. The warning says what is wrong, and which version to use instead. *(Added 2 January 2027.)*
+- **A deprecated version is a last choice, and comes with a warning.** It is one whose [spec](05-catalogue.md) has a known problem (section 53 there). A floating address finds it only when nothing else fits, and a pinned one always does. The warning says what is wrong, and which version to use instead. It doesn't count as deprecated where it is known to meet a spec that isn't (section 54 there). *(Added 2 January 2027.)*
 - **Planned versions are never resolved,** pinned or floating: they aren't built yet. The no-match error still lists them, marked planned.
 - **How to choose belongs to the caller's request, not to the address.** The address says *what* is wanted. The request also says what the caller prefers and will accept, and resolution weighs those. A caller might prefer the cheapest option and so accept a wider range of versions, or avoid a synchronous call, or want the quickest answer. Nearest and cheapest are preferences of this kind. Pass 1 supports one preference, the highest matching version, and the request is where more will go.
 
@@ -169,7 +169,7 @@ In my mind the system would propose a shape, this would be resolved to ensure it
 - Caller preferences beyond the highest matching version (nearest, cheapest, quickest).
 - Realms other than `pkg`.
 - A written form other than PURL, if PURL starts to get in the way.
-- Evidence that an implementation meets a version of the behaviour spec. (A version's spec has an entry of its own since 2 January 2027: [spec 05](05-catalogue.md), section 52.)
+- Sending a request to any implementation that meets the version asked for, whatever version it was built for. (Which ones it meets is recorded since 2 January 2027: [spec 05](05-catalogue.md), section 54.)
 - A host that is a pool (a logical host, such as a DNS name fronting a load balancer), rather than one instance.
 
 ### When realms touch

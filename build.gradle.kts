@@ -24,8 +24,8 @@ subprojects {
 
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
-        // Shared golden vectors for contract tests.
-        systemProperty("golden.vectors", rootProject.file("demos/pricing/run/golden/vectors.json").absolutePath)
+        // The test cases that every build of pricing-calc has to pass, for the builds' own tests.
+        systemProperty("pricing.cases", rootProject.file("demos/pricing/run/cases/pricing-calc-1.1.json").absolutePath)
     }
 }
 

@@ -181,6 +181,19 @@ class ConciergeTest {
                 + " is deprecated: It doesn't say how brown. Use version 1.3 instead.");
     }
 
+    /** What was wrong with the version it was built for isn't wrong with this oven, so there is nothing to warn about. */
+    @Test
+    void oneThatAlsoMeetsTheVersionToUseInsteadIsNotSecondBest() {
+        kitchen.knows(NEW).knows(ELECTRIC).says(TOO_VAGUE).runs(NEW, CELLAR).hasServed(NEW, CELLAR)
+                .meets(NEW, CELLAR, BAKE + "@1.3");
+
+        Directions d = directions(kitchen.ask(BAKE + "@1.2"));
+        assertThat(d.version()).hasToString(NEW);
+        assertThat(d.warnings()).isEmpty();
+        // It is still a 1.2, for somebody who asks for exactly 1.3.
+        no(kitchen.ask(BAKE + "@1.3"));
+    }
+
     @Test
     void aDeprecatedOneThatServesCarriesOn() {
         kitchen.knows(NEW).knows(ELECTRIC).says(TOO_VAGUE).runs(NEW, CELLAR).runs(ELECTRIC, WALL)

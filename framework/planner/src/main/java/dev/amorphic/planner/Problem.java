@@ -82,7 +82,8 @@ public record Problem(String name, Map<String, Clause> have, Set<Clause> want, L
 
     /**
      * Within a major version, each version must keep the contract of every earlier one (Meyer's subcontracting
-     * rule). Withdrawn versions are left out: withdrawing one is how a broken contract is put right.
+     * rule). Withdrawn versions are left out: withdrawing one is how a broken contract is put right. It is about what the
+     * catalogue says of each, so one that was shown to do more doesn't ask more of the others.
      */
     public static List<String> contractFaults(List<Action> catalogued) {
         List<String> faults = new ArrayList<>();
@@ -96,7 +97,7 @@ public record Problem(String name, Map<String, Clause> have, Set<Clause> want, L
                 if (!later.name().equals(earlier.name()) || later.major() != earlier.major()) {
                     continue;
                 }
-                for (String f : later.contract().substitutionFaults(earlier.contract())) {
+                for (String f : later.listed().substitutionFaults(earlier.listed())) {
                     faults.add(later + " cannot stand in for " + earlier + ": " + f);
                 }
             }

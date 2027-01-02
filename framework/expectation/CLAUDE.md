@@ -20,7 +20,8 @@ Say **expectation** (met or not met), never "promise".
 ## Judging AI answers
 
 - Also the agent demo's gate (its decision 15): `EvalRun` (an instance's result on each case: right, wrong or unsteady, by slice) and `EvalGate` (`chance`, `none-lost` slices; `judge(published, candidate)` gives each slice's lost, gained and unsteady cases and whether it is held, a hold by chance only once the slice is complete; tests are greetings), read from the expectation's `evals` (an expectation with one may leave its deadline out)
-  - `EvalRunLog` keeps runs as JSON lines.
+  - `EvalRunLog` keeps runs as JSON lines. `latest()` is the last one of each instance over each set.
+  - `EvalSet` is a set whose answers can be marked by comparing them, as a spec's test cases are (spec 05, section 54): `run` sends each once. If the instance can't be reached it throws, and there is no run.
 - `Comparison` says how two answers of a schema are compared, read from the schema entry's `comparison` aspect (root definition `pkg:definition/schema@1.1`, schema `catalogue-comparison@1.0`): fields `exact`, and one `judged` `by` a pinned judge, asked of one answer at a time whether it is fit (same, different, both fit, lost, gained, neither fit, not judged), whose word counts only while its `Agreement` with a person meets the bar (`agree`, `catch` shares).
 - An eval set is addressed (`pkg:evals/support-tickets@1.0`, in `tickets/eval.yaml`).
 - Spec 06 (draft) is `docs/specs/06-eval-runs-and-the-gate.md`.

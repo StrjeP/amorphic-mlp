@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * Plans from the system as it is: the catalogue says which actions exist and what each promises (their contracts),
- * the inventory says which versions are running. The problem names the catalogue change number it was made from.
+ * the inventory says which versions are running, and what each was shown to do. The problem names the catalogue change number it was made from.
  */
 public final class Planning {
 
@@ -30,7 +30,7 @@ public final class Planning {
      */
     public static Problem problem(String name, CatalogueView catalogue, InventorySnapshot observed,
             Map<String, Clause> have, Set<Clause> want) {
-        return new Problem(name, have, want, catalogue.catalogue().actions(), observed.available(), changeNumber(catalogue));
+        return new Problem(name, have, want, catalogue.catalogue().actions(observed.met()), observed.available(), changeNumber(catalogue));
     }
 
     /** Observes the system now, then plans over what is running. */

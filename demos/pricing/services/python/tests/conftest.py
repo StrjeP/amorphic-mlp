@@ -2,9 +2,10 @@ from pathlib import Path
 
 import pytest
 
-GOLDEN_VECTORS = Path(__file__).resolve().parents[3] / "run" / "golden" / "vectors.json"
+# The newest version's: the system sends the same cases to what is running.
+CASES = Path(__file__).resolve().parents[3] / "run" / "cases" / "pricing-calc-1.1.json"
 
 
 @pytest.fixture(scope="session")
-def golden_vectors_path() -> Path:
-    return GOLDEN_VECTORS
+def cases_path() -> Path:
+    return CASES

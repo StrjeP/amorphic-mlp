@@ -56,6 +56,7 @@ public final class CatalogueLog {
         }
     }
 
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory())
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
 
@@ -313,8 +314,12 @@ public final class CatalogueLog {
             Map<String, Aspect> set = new LinkedHashMap<>();
             for (Map.Entry<String, JsonNode> s : c.set().entrySet()) {
                 String name = s.getKey();
-                JsonNode body = kind == Aspects.Kind.SCHEMA && name.equals(Aspects.CONTENT)
-                        ? content(c, s.getValue(), files, at) : s.getValue();
+                JsonNode body = s.getValue();
+                if (kind == Aspects.Kind.SCHEMA && name.equals(Aspects.CONTENT)) {
+                    body = content(c, body, files, at);
+                } else if (kind == Aspects.Kind.SPEC && name.equals(Aspects.CASES)) {
+                    body = cases(body, files, at);
+                }
                 Definition.Part part = definition == null ? null : definition.aspects().get(name);
                 if (checked) {
                     if (part == null) {
@@ -478,7 +483,7 @@ public final class CatalogueLog {
     }
 
     /** The address of a version's specification: the version's own, with nothing that says what it is made with. */
-    static Address bare(Address version) {
+    public static Address bare(Address version) {
         return version.qualifiers().isEmpty() ? version : version.broaden().orElseThrow();
     }
 
@@ -500,6 +505,22 @@ public final class CatalogueLog {
                     + ", which doesn't exist");
         }
         return filled;
+    }
+
+    /** A specification's test cases, which are either written in the log or in a file that it names. */
+    private static JsonNode cases(JsonNode body, Files files, String at) {
+        if (!body.hasNonNull("file")) {
+            return body;
+        }
+        String file = body.get("file").asText();
+        try {
+            return JSON.readTree(files.read(file));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalArgumentException(at + ": its cases are in " + file + ", which isn't JSON: "
+                    + e.getOriginalMessage(), e);
+        } catch (IOException e) {
+            throw new IllegalArgumentException(at + ": its cases are in " + file + ", which doesn't exist", e);
+        }
     }
 
     /**

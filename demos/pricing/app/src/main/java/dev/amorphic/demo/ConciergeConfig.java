@@ -35,11 +35,16 @@ class ConciergeConfig {
     }
 
     @Bean
-    Asking asking(Concierge concierge, CatalogueCache catalogue, Instance self, MetaReader meta,
+    Reaching reaching(CatalogueCache catalogue, Instance self, MetaReader meta,
             @Value("${amorphic.instances}") String instances) {
         ReloadableRouting.Binder binder = BindingFactory.binder(() -> Instances.load(Path.of(instances)), self, meta);
+        return (version, where) -> binder.bind(version,
+                new AddressTable.Binding(where == null ? "local" : "remote", where), catalogue);
+    }
+
+    @Bean
+    Asking asking(Concierge concierge, Reaching reaching) {
         return new Asking(request -> concierge.ask(request, InventoryController.TIMEOUT),
-                d -> binder.bind(d.version(), new AddressTable.Binding(d.where() == null ? "local" : "remote", d.where()),
-                        catalogue));
+                d -> reaching.reach(d.version(), d.where()));
     }
 }

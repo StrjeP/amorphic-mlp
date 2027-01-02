@@ -12,11 +12,20 @@ import java.util.Optional;
  * one pass with others ({@link Fusion}). {@code deprecated} means that what it was built for has a known problem, so nothing new
  * is planned with it.
  *
+ * <p>{@code contract} is what a plan may rely on. That is more than the catalogue says when the version has been shown to meet
+ * a newer specification than it was built for, and then {@code listed} is the contract in the catalogue. Otherwise the two are
+ * the same.
+ *
  * <p>An action is not a kind of its own: any catalogued version with a contract is one, so a capability such as
  * {@code pkg:amorphic/greeter@1.0?lang=java} is an action as soon as its contract is written down.
  */
 public record Action(Address address, Contract contract, Optional<String> withdrawn, boolean planned, Cost cost,
-        Fusion fusion, boolean deprecated) implements Candidate {
+        Fusion fusion, boolean deprecated, Contract listed) implements Candidate {
+
+    public Action(Address address, Contract contract, Optional<String> withdrawn, boolean planned, Cost cost,
+            Fusion fusion, boolean deprecated) {
+        this(address, contract, withdrawn, planned, cost, fusion, deprecated, contract);
+    }
 
     public Action(Address address, Contract contract, Optional<String> withdrawn, boolean planned, Cost cost,
             Fusion fusion) {
@@ -35,6 +44,7 @@ public record Action(Address address, Contract contract, Optional<String> withdr
         cost = cost == null ? Cost.NONE : cost;
         Objects.requireNonNull(address, "address");
         Objects.requireNonNull(contract, "contract");
+        listed = listed == null ? contract : listed;
         if (!address.isPinned()) {
             throw new IllegalArgumentException(address + ": an action is one catalogued version, so it names its version");
         }
@@ -42,6 +52,11 @@ public record Action(Address address, Contract contract, Optional<String> withdr
 
     public static Action of(String address, Contract contract) {
         return new Action(Address.parse(address), contract, Optional.empty(), false);
+    }
+
+    /** This version, when it has been shown to keep {@code more} than the catalogue says it does. */
+    public Action shownToKeep(Contract more) {
+        return new Action(address, more, withdrawn, planned, cost, fusion, deprecated, listed);
     }
 
     public String name() {

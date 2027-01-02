@@ -96,7 +96,7 @@ public final class Concierge {
             return new Answer.CannotTell(request, "the catalogue can't be read: " + e.getMessage(), List.of());
         }
         return switch (inventory.observe(timeout)) {
-            case Inventory.Observed o -> new Choice(request, known, described, written, o.snapshot(), history, sharing).make();
+            case Inventory.Observed o -> new Choice(request, known.knowing(o.snapshot().met()), described, written, o.snapshot(), history, sharing).make();
             case Inventory.Unavailable u -> new Answer.CannotTell(request,
                     "the inventory can't say what is running: " + u.reason(), List.of());
         };

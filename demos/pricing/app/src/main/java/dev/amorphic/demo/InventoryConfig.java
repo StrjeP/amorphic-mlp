@@ -9,6 +9,7 @@ import dev.amorphic.inventory.CatalogueView;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.HttpHealthProbe;
 import dev.amorphic.inventory.HttpMetaProbe;
+import dev.amorphic.inventory.Instances;
 import dev.amorphic.inventory.Inventory;
 import dev.amorphic.inventory.Json;
 import dev.amorphic.inventory.ObservedInventory;
@@ -33,7 +34,12 @@ import org.springframework.context.annotation.Configuration;
 class InventoryConfig {
 
     @Bean
-    Inventory inventory(ReloadableRouting routing, EvidenceRecorder evidence, CatalogueCache catalogue,
+    CaseRuns caseRuns(@Value("${amorphic.cases.record}") String record) {
+        return new CaseRuns(Path.of(record), Clock.systemUTC().instant());
+    }
+
+    @Bean
+    Inventory inventory(ReloadableRouting routing, EvidenceRecorder evidence, CatalogueCache catalogue, CaseRuns runs,
             @Value("${amorphic.inventory.min-evidence}") int minEvidence,
             @Value("${amorphic.inventory.record}") String record) {
         ObservedInventory local = new ObservedInventory(
@@ -44,13 +50,17 @@ class InventoryConfig {
                 new HttpMetaProbe(),
                 // The app's copy of the catalogue, with its state: stale or a refused edit shows up here.
                 () -> CatalogueView.of(catalogue),
+                () -> Instances.NONE,
                 minEvidence,
                 Clock.systemUTC(),
                 // Where the tooling runs when the address table doesn't route it, and the capabilities that
                 // always run in the app.
                 placements(),
                 // What it saw, one line each time that changed (spec 07, section 5).
-                Path.of(record));
+                Path.of(record),
+                null,
+                // How each running version did on the test cases it was sent (SendingCases).
+                runs::current);
         RoutedInventory routed = new RoutedInventory(() -> routing.current().table(), local);
         // Only while this is the inventory in use: as a service, that one looks for itself.
         local.watch(ObservedInventory.EVERY, routed::here);

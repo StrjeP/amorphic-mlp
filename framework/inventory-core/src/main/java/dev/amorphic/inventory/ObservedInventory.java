@@ -58,6 +58,7 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     private final Bindings bindings;
     /** What the platforms say, or null if this inventory wasn't told of any. */
     private final Platforms platforms;
+    private final Sources.Runs runs;
     private final ExecutorService probes = Executors.newVirtualThreadPerTaskExecutor();
     /** The catalogue as last read, for the terms of a version that is lost. */
     private volatile CatalogueView known;
@@ -91,6 +92,15 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
     public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
             Sources.Meta meta, Sources.Catalogues catalogue, Supplier<Instances> declared, int minEvidence, Clock clock,
             Map<Address, String> knownPlacements, Path record, Platforms platforms) {
+        this(routing, evidence, health, meta, catalogue, declared, minEvidence, clock, knownPlacements, record, platforms,
+                List::of);
+    }
+
+    /** @param runs how each running version did on the test cases it was sent ({@link TestCases}) */
+    public ObservedInventory(Sources.Routing routing, Sources.Evidence evidence, Sources.Health health,
+            Sources.Meta meta, Sources.Catalogues catalogue, Supplier<Instances> declared, int minEvidence, Clock clock,
+            Map<Address, String> knownPlacements, Path record, Platforms platforms, Sources.Runs runs) {
+        this.runs = runs;
         this.platforms = platforms;
         this.declared = declared;
         this.meta = meta;
@@ -245,10 +255,19 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
                     + " address table " + ev.generation() + " went live");
         }
 
+        List<InventorySnapshot.Shown> shown = List.of();
+        try {
+            shown = TestCases.shown(cat, seen.standings(), placements, runs.current());
+        } catch (Exception e) {
+            // Nothing that runs depends on it, so the rest is still worth having.
+            problems.add("can't read how the running versions did on their test cases: " + message(e));
+        }
+        shown.stream().filter(s -> !s.meets() && TestCases.builtFor(s)).map(TestCases::fault).distinct().forEach(problems::add);
+
         return new Observed(new InventorySnapshot(clock.instant(), table.generation(), table.source(),
                 notReady.isEmpty(), notReady, minEvidence, placements, ev, catalogueEntries(cat, table, knownPlacements, view.from()),
                 problems, copy, seen.standings(),
-                instances.declared().stream().map(InventorySnapshot.Declared::of).toList(), whereabouts(seen, view, instances)));
+                instances.declared().stream().map(InventorySnapshot.Declared::of).toList(), whereabouts(seen, view, instances), shown));
     }
 
     private Whereabouts whereabouts(Seen seen, CatalogueView view, Instances instances) {

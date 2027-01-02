@@ -62,7 +62,9 @@ Version 1.1 of the specification closes that gap, and now one of the cases tells
 
 Version 1.0 of the specification is then marked **deprecated**. Python was built for it, and carries on. But nothing new is brought in for it, and the mark says to use 1.1 instead. That is milder than withdrawn, which Java 1.0 is, because that gave wrong prices.
 
-A contract is only what something says it does. Java 1.0 could have said that it followed 1.1, and been wrong. It takes the test and the comparison to show that it's true.
+A contract is only what something says it does. Java 1.0 could have said that it followed 1.1, and been wrong. It takes the tests and the comparison to show that it's true.
+
+So the system doesn't take a version's word for it. It sends each running version the tests of both specifications. Java 1.0 passes all 11 of the first and fails one of the 12 of the second. Python passes them all without a line being changed, because it always rounded the way that 1.1 now asks for. So Python counts as meeting 1.1, though it was built for 1.0.
 
 Java 1.1 is then compared in shadow, as 1.0 was. Thousands of answers now match in a row and the gate passes. The new test runs whenever Java is built, so the bug can't quietly return. Java has shown that it gives the same answers, but it hasn't served a real customer yet.
 

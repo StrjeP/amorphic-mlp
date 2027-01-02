@@ -35,6 +35,12 @@ amorphic:
     # What the inventory saw, one JSON line each time that changed. Docker:
     # AMORPHIC_INVENTORY_RECORD=/records/bindings.jsonl
     record: build/bindings.jsonl
+  cases:
+    # How each running version did on the test cases of each specification, one JSON line a run. Docker:
+    # AMORPHIC_CASES_RECORD=/records/eval-runs.jsonl
+    record: build/eval-runs.jsonl
+    # How often to look for a running version that hasn't been sent them.
+    every: 2s
   concierge:
     # Every answer the Concierge gave: who asked, for what, and where they were sent. Docker:
     # AMORPHIC_CONCIERGE_RECORD=/records/concierge.jsonl

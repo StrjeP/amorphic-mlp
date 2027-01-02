@@ -10,11 +10,11 @@ The job the pricing demo moves: `pricing-calc-core` is the calculation, `pricing
 - Versions name the behaviour, so Python and Java share them: Python 1.0, Java 1.0 (the bug, withdrawn), Java 1.1 (the fix), 1.2 planned in the workshop.
 - The old tags `pricing-calc-java/v2.0` and `v2.1` stay for the Governor article (tag `mlp/102`); nothing current uses them.
 
-## Golden vectors
+## The test cases
 
-- Golden vectors live at `demos/pricing/run/golden/vectors.json`.
-- Java tests get the path from the `golden.vectors` system property (`GoldenVectors` in core's test fixtures); Python tests get it from the `golden_vectors_path` fixture.
-- The golden set deliberately has no even-digit half-penny cases before Java 1.1.
+- They are at `demos/pricing/run/cases/`, a file for each version of the specification. The running system sends them to each build too (`demos/pricing/app/CLAUDE.md`).
+- The builds' own tests use the newest version's. Java's get the path from the `pricing.cases` system property (`GoldenVectors` in core's test fixtures), and Python's from the `cases_path` fixture.
+- Version 1.0's deliberately have no half penny after an even digit, which is how the gap went unnoticed.
 
 ## The service
 

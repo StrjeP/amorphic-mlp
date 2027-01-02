@@ -51,6 +51,7 @@ final class Kitchen {
     private final List<InventorySnapshot.Declared> declared = new ArrayList<>();
     private final List<Whereabouts.Thing> things = new ArrayList<>();
     private final Path record;
+    private final List<InventorySnapshot.Shown> shown = new ArrayList<>();
     boolean closed;
 
     Kitchen(Path record) {
@@ -131,6 +132,13 @@ final class Kitchen {
         return CatalogueLog.parse(book.toString(), Path.of("."), "the kitchen's").fold(Address.parse("pkg:catalogue/kitchen"));
     }
 
+    /** The oven at {@code where} gets every test case of {@code spec} right. */
+    Kitchen meets(String version, String where, String spec) {
+        shown.add(new InventorySnapshot.Shown("pkg:instance/" + ovenAt(where), version, spec, "pkg:evals/bake@1.0", NOW, 3,
+                List.of()));
+        return this;
+    }
+
     Kitchen alwaysInside(String version) {
         always.add(new InventorySnapshot.CatalogueEntry("bake", "capability", version, List.of("local"), null, null,
                 List.of(), "inside the program (always)"));
@@ -149,7 +157,7 @@ final class Kitchen {
         CatalogueCopy known = known();
         InventorySnapshot seen = new InventorySnapshot(NOW, 1, "kitchen.yaml", true, List.of(), 0, table,
                 new EvidenceView(1, List.of(), List.of()), always, List.of(), null, standings,
-                declared, things.isEmpty() ? null : new Whereabouts(List.of(), things, List.of(), List.of()));
+                declared, things.isEmpty() ? null : new Whereabouts(List.of(), things, List.of(), List.of()), shown);
         Inventory inventory = timeout -> closed ? new Inventory.Unavailable("nobody is in") : new Inventory.Observed(seen);
         return new Concierge(known::catalogue, known::places, known::recipesOfParts, inventory, (version, where) -> served.contains(version + " at " + where), record,
                 Clock.fixed(NOW, ZoneOffset.UTC), sharing);

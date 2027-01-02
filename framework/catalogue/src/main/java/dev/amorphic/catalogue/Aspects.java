@@ -73,6 +73,8 @@ public final class Aspects {
      * runs ({@link Kind#SPEC}).
      */
     public static final String SPEC = "spec";
+    /** On a {@link Kind#SPEC}: the test cases that show whether a build meets it, with the right answers (spec 05, section 54). */
+    public static final String CASES = "cases";
     /** Who answers for a version ({@code { name: larder-team }}). It has no schema in the root: catalogues have their own. */
     public static final String OWNER = "owner";
 

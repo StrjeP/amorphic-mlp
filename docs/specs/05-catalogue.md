@@ -622,7 +622,7 @@ So a version may have an entry of its own, its **spec**:
 
 **A lookup brings the spec with each build that it finds,** however few aspects were asked for, and a spec's own address finds it too. The listing carries them. When a spec is added, readers hear about each build of its version.
 
-What a build says isn't evidence that it does it. Showing which versions a build meets is the next step in the [plan](../spec-versions-plan.md).
+What a build says isn't evidence that it does it. Section 54 is how it is shown.
 
 ## 53. When a version has a known problem
 
@@ -654,12 +654,56 @@ A spec can turn out to leave something out. What was built for it still works, a
 - **The inventory** shows the mark beside each build.
 - **A new recipe of parts** can't be made from one. A recipe made earlier can still be followed.
 
-**Nobody sets a date.** Each build still counts as meeting only the version that it was built for. Once builds can show which others they meet, this rule becomes: not chosen if that is the *only* version it meets.
+**Nobody sets a date.** And a build that has been shown to meet a version that isn't deprecated doesn't count as deprecated itself (section 54).
+
+## 54. What a build has shown that it meets
+
+*Added 2 January 2027, with the user.*
+
+What a build was made for and what it does can differ, both ways. One built for 1.0 may always have done what 1.1 asks. Another may have been built for 1.1 and get it wrong. So a spec may say how to find out: its **cases**, which are what to send, each with the right answer.
+
+```yaml
+- entry: pkg:kitchen/bake@1.1
+  cases:
+    address: pkg:evals/bake@1.1
+    asks: pkg:schema/dough@1.0
+    replies: pkg:schema/loaf@1.0
+    cases:
+      - { id: a roll, slice: small, ask: { grams: 50 }, answer: { bread: roll } }
+      - { id: a big loaf, slice: large, ask: { grams: 900 }, answer: { bread: loaf, colour: golden } }
+```
+
+They can be in a file instead, `cases: { file: cases/bake-1.1.json }`. Readers are given what is in the file. The cases have an address and are an eval set ([spec 06](06-eval-runs-and-the-gate.md)). Like the contract, they are fixed once given.
+
+**A build meets a spec if it gets every one of its cases right.** Agreeing with another build isn't proof, since both could be wrong. An answer may have more in it than the case asks for. An error is a wrong answer.
+
+**Every running build is sent the cases of every spec of what it does,** whatever it was built for, and the results are recorded. So the build needs no change, and doesn't have to know that there is a spec. Withdrawn specs are left out.
+
+- **A case must only ask.** It is sent to builds that customers are using, so it may never be something that changes anything.
+- **It isn't evidence about customers' requests.** The answers go to nobody, and aren't counted among those that are compared.
+- **A build that can't be reached has shown nothing.** It is sent them again later.
+
+**What was shown belongs to the instance that showed it.** So a version meets a spec only if every instance of it that is running does. An instance that goes away and comes back shows it again, because something else may be there now.
+
+**What each reader does with it:**
+
+- **The inventory** gives the result for each instance (`shown`). If a build fails the spec that it was built for, that is a problem.
+- **The planner** may rely on the newest spec that a running version has been shown to meet, and not only on the one it was built for. What the catalogue says of it stays as it was, so other versions aren't held to more.
+- **The planner, the governor and the Concierge** don't count a build as deprecated if it meets a spec that isn't.
+
+Only specs of the same major version count for this, since a build of another major is asked for differently.
+
+**A build keeps its name.** One made for 1.0 that meets 1.1 is still a 1.0, and somebody who asks for exactly 1.1 isn't sent to it.
+
+Something patched where it runs, with no stop that anybody saw, isn't asked to show it again. That needs each build to be known by its hash.
+
+The cases are the aspect `cases` (`pkg:schema/catalogue-cases@1.0`, in `pkg:definition/spec@1.2`). `EvalSet` in `:expectation` sends and marks them, and `TestCases` in `:inventory-core` says which are still to be sent. Whoever knows how to call the versions sends them: in the pricing demo, that is the app.
 
 ## Decisions
 
 2 January 2027, with the user:
 
+- **A build shows that it meets a spec by getting its test cases right,** and may meet several. It keeps the name it was built under (section 54).
 - **A spec with a known problem is deprecated.** What is running carries on, and nothing new is brought in for it. It says why, and what to use instead. Nobody sets a date (section 53).
 - **A spec has versions of its own, apart from the builds.** A build may meet several of them. This takes up the note in [spec 01](01-consistent-addressing.md), section 5.
 

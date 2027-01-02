@@ -47,7 +47,8 @@ public class InventoryServiceApplication {
         ObservedInventory inventory = new ObservedInventory(routing, HttpSources.evidence(appUrl), new HttpHealthProbe(),
                 new HttpMetaProbe(), HttpSources.catalogue(appUrl),
                 () -> declared(instances), minEvidence, Clock.systemUTC(),
-                Tooling.defaultPlacements(), Path.of(record), platforms(platforms, platformsRecord, fresh));
+                Tooling.defaultPlacements(), Path.of(record), platforms(platforms, platformsRecord, fresh),
+                HttpSources.runs(appUrl));
         inventory.watch(ObservedInventory.EVERY, () -> inUse(routing));
         return inventory;
     }
