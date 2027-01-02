@@ -34,6 +34,8 @@ Request IDs, timestamps and the exact counts change on every run, because the tr
 
 Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 USD. When the digit before the 5 is even, HALF_EVEN (Python) rounds down to 12.52, while HALF_UP (Java 1.0) rounds up to 12.53. `traffic/edge-inputs.txt` lists such inputs, and `./demo traffic` mixes them in (20% by default). Random amounts hit the case too: about 1 in 8 GBP→USD amounts does.
 
+The rule is a condition in the contracts: `pricing-calc` and `batch-convert` ensure amounts that are `converted, rounded-half-even`, and `sum` requires them. So the planner won't put a converter that doesn't say so before the sum, and a catalogue where a later 1.x drops the condition is refused.
+
 ## Commands
 
 | Command | What it does |
@@ -816,10 +818,10 @@ At step 4:
 $ ./demo plan quote
 Planning quote, from the steps the catalogue lists (change 38) and what is running now:
   starts from:  amount, from (currency (source)), to (currency (target))
-  has to give:  amount (converted)
+  has to give:  amount (converted, rounded-half-even)
   running now:  batch-convert 1.0, catalogue 0.1, governor 0.1, inventory 0.1, positions 1.0, pricing-calc 1.1 (java), sum 1.0
 
-The plan has 1 step (pkg:plan/quote?hash=9f3b5521d0eee19f3e12…):
+The plan has 1 step (pkg:plan/quote?hash=7cd387fd2361bcb1159f…):
   1. pricing-calc 1.1 (java)
 
 Added to the workshop as the recipe quote@1.1 (the workshop is now at change 3). Who may see it: private to planner.
@@ -885,7 +887,7 @@ Done. This is change 39 in the published catalogue:
   put quote@1.1 into use for everyone, in the published catalogue: callers asking for quote@1.* get it instead of quote@1.0
 ```
 
-`.run/records/catalogue.yaml` ended with change 39, `entry: pkg:outcome/quote@1.1` at `visibility: { stage: everyone }` with its plan. The quotes after it were served by the planner's recipe: every call record named `pkg:plan/quote?hash=9f3b5521…` (before, the served calls named no plan and the shadow's did). `./demo propose` then had nothing to do.
+`.run/records/catalogue.yaml` ended with change 39, `entry: pkg:outcome/quote@1.1` at `visibility: { stage: everyone }` with its plan. The quotes after it were served by the planner's recipe: every call record named `pkg:plan/quote?hash=7cd387fd…` (before, the served calls named no plan and the shadow's did). `./demo propose` then had nothing to do.
 
 ### Captured run: the planner's recipe in shadow
 

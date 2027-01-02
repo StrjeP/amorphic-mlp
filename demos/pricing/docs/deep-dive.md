@@ -56,6 +56,10 @@ It would have reached the value of their accounts too. The demo's sample account
 
 The amount that caught the bug becomes a test, with Python's answer as the right one. It joins the set of cases that every version must get right, so that set learns from real requests. Java 1.0 fails the new test, which confirms that it describes the bug. Java's rounding is then corrected, and in Java 1.1 the test passes. Java 1.0 is marked **withdrawn** in the **catalogue**, the list of every version and whether it may be used, so nobody picks it by mistake.
 
+The specification is better for it too. The rule was written down all along, in the description of the pricing and beside the test cases, but nothing could tell when it was broken: every half penny among the cases was one where both ways of rounding agree. Now one of them tells the two apart. The rule is also part of the pricing's **contract** in the catalogue, which says what each version needs and what it gives: an amount that is `converted, rounded-half-even`. A later 1.x that leaves that out is refused.
+
+A contract is only what a version says about itself. Java 1.0 could have said the same, and been wrong. It takes the test and the comparison to show that it's true.
+
 Java 1.1 is then compared in shadow, as 1.0 was. Thousands of answers now match in a row and the gate passes. The new test runs whenever Java is built, so the bug can't quietly return. Java has shown that it gives the same answers, but it hasn't served a real customer yet.
 
 ### Step 2: Canary
@@ -96,11 +100,11 @@ With enough matching answers behind the module, the separate Java service is swi
 
 The account report follows a **recipe**, a list of steps, which was written by hand. The recipe loads what the account holds, converts each holding that isn't already in the report's currency with a call of its own, and adds them up. The sample account holds three things, one of them already in dollars, so that is four calls: one to load, two to convert, one to add up. The pension fund (`A-2002`) holds twenty, seventeen of them not in dollars, so valuing it takes nineteen. The cost grows with the account.
 
-When the module came inside the app, the team added a batch converter beside it: one call converts a whole list, each amount converted and rounded on its own exactly as a single conversion would be, so the totals can't change. No recipe uses it. It is in the catalogue too, and each entry there says what it needs and what it gives, which is called its **contract**.
+When the module came inside the app, the team added a batch converter beside it: one call converts a whole list, each amount converted and rounded on its own exactly as a single conversion would be, so the totals can't change. No recipe uses it. It has a contract in the catalogue too, which says that it rounds the way the pricing does.
 
 ### The planner works out a better way
 
-Nobody rewrites the report. You ask the **planner** for an account's value. It works from the contracts in the catalogue and from what is running now, and finds a plan of three steps: load the holdings, convert them all in one batch, add them up. That is three calls, however many holdings an account has. Asked before act 2 it would have found no plan, because the batch converter only works inside the app.
+Nobody rewrites the report. You ask the **planner** for an account's value. It works from the contracts in the catalogue and from what is running now, and finds a plan of three steps: load the holdings, convert them all in one batch, add them up. That is three calls, however many holdings an account has. The step that adds them up needs amounts that were rounded to the even digit, so a batch converter that didn't say it rounds that way would never be picked, however fast it was. Asked before act 2 it would have found no plan, because the batch converter only works inside the app.
 
 The plan becomes a new recipe in the workshop, a private catalogue where new work is tried. No customer can be given its answer yet.
 

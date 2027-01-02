@@ -201,17 +201,17 @@ changes:
     link: { covers: [pkg:amorphic/pricing-calc, "pkg:outcome/*"], callers: [planner], uses: [shadow] }
 
   - entry: pkg:amorphic/pricing-calc@1.0?lang=python
-    note: "Contracts, so the planner can use pricing-calc: what each version is sent, requires and ensures. Fixed once given."
+    note: "Contracts, so the planner can use pricing-calc: what each version is sent, requires and ensures. How half a penny is rounded is part of it (rounded-half-even: to the even digit), since shadow caught Java 1.0 rounding it up. Fixed once given."
     contract:
       request: pkg:schema/pricing-calc-convert-request@1.0
       requires: { amount: pkg:schema/amount@1.0, from: pkg:schema/currency@1.0 is source, to: pkg:schema/currency@1.0 is target }
-      ensures: { amount: pkg:schema/amount@1.0 is converted, currency: pkg:schema/currency@1.0 is target }
+      ensures: { amount: "pkg:schema/amount@1.0 is converted, rounded-half-even", currency: pkg:schema/currency@1.0 is target }
 
   - entry: pkg:amorphic/pricing-calc@1.1?lang=java
     contract:
       request: pkg:schema/pricing-calc-convert-request@1.0
       requires: { amount: pkg:schema/amount@1.0, from: pkg:schema/currency@1.0 is source, to: pkg:schema/currency@1.0 is target }
-      ensures: { amount: pkg:schema/amount@1.0 is converted, currency: pkg:schema/currency@1.0 is target }
+      ensures: { amount: "pkg:schema/amount@1.0 is converted, rounded-half-even", currency: pkg:schema/currency@1.0 is target }
 
   - entry: pkg:schema/batch-convert-request@1.0
     content: { file: schemas/batch-convert-request-1.0.json }
@@ -230,7 +230,7 @@ changes:
     contract:
       request: pkg:schema/batch-convert-request@1.0
       requires: { amounts: pkg:schema/amounts@1.0, to: pkg:schema/currency@1.0 is target }
-      ensures: { amounts: pkg:schema/amounts@1.0 is converted, currency: pkg:schema/currency@1.0 is target }
+      ensures: { amounts: "pkg:schema/amounts@1.0 is converted, rounded-half-even", currency: pkg:schema/currency@1.0 is target }
 
   - entry: pkg:amorphic/positions@1.0?lang=java
     note: "Contracts for the account report's steps, so the planner can plan it too."
@@ -242,5 +242,5 @@ changes:
   - entry: pkg:amorphic/sum@1.0?lang=java
     contract:
       request: pkg:schema/sum-request@1.0
-      requires: { amounts: pkg:schema/amounts@1.0 is converted, currency: pkg:schema/currency@1.0 is target }
+      requires: { amounts: "pkg:schema/amounts@1.0 is converted, rounded-half-even", currency: pkg:schema/currency@1.0 is target }
       ensures: { amount: pkg:schema/amount@1.0 is total, currency: pkg:schema/currency@1.0 is target }

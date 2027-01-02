@@ -53,6 +53,6 @@
 - A stale cache makes the inventory not ready (`catalogueCache` in the snapshot); a refused edit is a problem.
 - In the demo, `catalogue.yaml` is `pkg:catalogue/published` and links (change 29) to the workshop, `demos/pricing/run/workshop.yaml` (`pkg:catalogue/workshop`, in-process in the app, `pricing-calc@1.2` planned), for the caller `planner` only; `/catalogue` status has `others`, the inventory's `catalogueCache` has `also`.
 - In the app, `POST /planner/plans/{problem}` (`PlannerController`, `./demo plan <problem>`) plans a problem from `demos/pricing/run/problems.yaml` (`Problems`) and adds the recipe.
-- `pricing-calc` 1.0 (Python) and 1.1 (Java) carry contracts (changes 31 and 32; the demo catalogue is at change 38 after story 2's changes 33 to 38).
+- `pricing-calc` 1.0 (Python) and 1.1 (Java) carry contracts (changes 31 and 32; the demo catalogue is at change 38 after story 2's changes 33 to 38). How they round is a condition, `rounded-half-even`, on both, on `batch-convert`, and required by `sum` (`RoundingContractTest`). It was put into those changes in the file on 2 January 2027, and not added as later ones, because a contract is fixed once given; every run starts from the file.
 - The demo runs both stores from copies, `.run/records/workshop.yaml` and `.run/records/catalogue.yaml` plus `schemas/` (`./demo step` makes them, `./demo down` removes them; the app and the catalogue service both read `/records`; tests use temp copies).
 - `./demo widen <outcome@version> <stage>` appends a visibility change to the app's workshop by hand.

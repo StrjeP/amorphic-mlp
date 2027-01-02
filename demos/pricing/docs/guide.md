@@ -227,7 +227,7 @@ git diff pricing-calc-java/v1.0 pricing-calc-java/v1.1 -- pricing-calc-java/pric
 +    static final RoundingMode ROUNDING = RoundingMode.HALF_EVEN;
 ```
 
-The Java 1.0 build passes its own tests, because the test cases it shares with Python don't include an amount like that. They were left out on purpose, because that is how a real rewrite would slip through.
+The Java 1.0 build passes its own tests, because the test cases it shares with Python don't include an amount like that. They were left out on purpose, because that is how a real rewrite would slip through. The fix adds one. How half a penny is rounded is now part of the pricing's **contract** too, the catalogue's record of what a version needs and gives: it gives an amount that is `converted, rounded-half-even`.
 
 ## Part 1: Move the call by hand
 
@@ -1190,7 +1190,7 @@ The first story ends with one Java app. This one starts there: the system finds 
 
 That is 17 conversion calls, plus loading the positions and adding them up: 19 calls for one report, and more as the account grows.
 
-**The planner** is the part of the system that works out a recipe of its own. When the module came inside the app, the team added a batch converter beside it, `batch-convert`: one call converts a whole list, each amount rounded on its own exactly as a single conversion would be. Every step in the catalogue says what it needs and what it gives, which is called its **contract**. This one has a contract too, but no recipe uses it. Ask the planner for an account's value:
+**The planner** is the part of the system that works out a recipe of its own. When the module came inside the app, the team added a batch converter beside it, `batch-convert`: one call converts a whole list, each amount rounded on its own exactly as a single conversion would be. Every step in the catalogue says what it needs and what it gives, which is called its **contract**. This one has a contract too, which says that it rounds as the pricing does (`rounded-half-even`), but no recipe uses it. Ask the planner for an account's value:
 
 ```bash
 ./demo plan account-value

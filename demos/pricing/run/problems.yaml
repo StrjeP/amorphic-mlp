@@ -16,7 +16,7 @@ problems:
       from: pkg:schema/currency@1.0 is source
       to: pkg:schema/currency@1.0 is target
     want:
-      - pkg:schema/amount@1.0 is converted
+      - pkg:schema/amount@1.0 is converted, rounded-half-even
 
   account-value:
     outcome: pkg:outcome/account-value
