@@ -227,7 +227,7 @@ git diff pricing-calc-java/v1.0 pricing-calc-java/v1.1 -- pricing-calc-java/pric
 +    static final RoundingMode ROUNDING = RoundingMode.HALF_EVEN;
 ```
 
-The Java 1.0 build passes its own tests, because the test cases it shares with Python don't include an amount like that. They were left out on purpose, because that is how a real rewrite would slip through. The fix adds one. How half a penny is rounded is now part of the pricing's **contract** too, the catalogue's record of what a version needs and gives: it gives an amount that is `converted, rounded-half-even`.
+The Java 1.0 build passes its own tests, because the test cases it shares with Python don't include an amount like that. They were left out on purpose, because that is how a real rewrite would slip through. The fix adds one. The specification had the same gap: version 1.0 says only that an amount is rounded to 2 decimal places. Version 1.1 says how half a penny is rounded too. It's in the **contract**, the catalogue's record of what a version needs and gives: 1.1 gives an amount that is `converted, rounded-half-even`.
 
 ## Part 1: Move the call by hand
 

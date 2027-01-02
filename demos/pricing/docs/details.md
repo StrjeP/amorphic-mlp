@@ -34,7 +34,16 @@ Request IDs, timestamps and the exact counts change on every run, because the tr
 
 Some amounts convert to exactly half a penny, for example 10.02 GBP → 12.525 USD. When the digit before the 5 is even, HALF_EVEN (Python) rounds down to 12.52, while HALF_UP (Java 1.0) rounds up to 12.53. `traffic/edge-inputs.txt` lists such inputs, and `./demo traffic` mixes them in (20% by default). Random amounts hit the case too: about 1 in 8 GBP→USD amounts does.
 
-The rule is a condition in the contracts: `pricing-calc` and `batch-convert` ensure amounts that are `converted, rounded-half-even`, and `sum` requires them. So the planner won't put a converter that doesn't say so before the sum, and a catalogue where a later 1.x drops the condition is refused.
+What each version of the pricing has to do is its **spec**, an entry in the catalogue apart from anything that does it:
+
+| Spec | Gives an amount that is | Built by |
+|---|---|---|
+| `pkg:amorphic/pricing-calc@1.0` | `converted`, to 2 decimal places | Python 1.0, Java 1.0 |
+| `pkg:amorphic/pricing-calc@1.1` | `converted, rounded-half-even` | Java 1.1 |
+
+A build has the contract of its version's spec, and a spec is never run. `batch-convert` ensures `rounded-half-even` as well, and `sum` requires it. So the planner won't put a converter that doesn't say so before the sum, and a catalogue where a later 1.x drops the condition is refused.
+
+Both problems in `problems.yaml` ask for that rounding too, so the planner finds no plan for a quote until Java 1.1 is running. Python does round that way, but it was built for 1.0, which doesn't say so, and nothing records it yet.
 
 ## Commands
 

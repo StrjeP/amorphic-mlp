@@ -86,12 +86,30 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
     public record Template(Address address, String description, String runs, JsonNode starting,
             @JsonProperty("coming-back") JsonNode comingBack) {}
 
-    /** {@code kind} is "capability" (routed business work) or "tooling" (catalogue, inventory, governor). */
-    public record Capability(String kind, String description, List<Version> versions) {
+    /**
+     * {@code kind} is "capability" (routed business work) or "tooling" (catalogue, inventory, governor). {@code versions}
+     * are those that can run, and {@code specs} say what a version has to do, whoever builds it.
+     */
+    public record Capability(String kind, String description, List<Version> versions, List<Spec> specs) {
+
+        public Capability {
+            specs = specs == null ? List.of() : List.copyOf(specs);
+        }
+
+        public Capability(String kind, String description, List<Version> versions) {
+            this(kind, description, versions, null);
+        }
+
         public boolean isTooling() {
             return "tooling".equals(kind);
         }
     }
+
+    /**
+     * What a version has to do, apart from any build of it: in words, and as a contract. A build that gives no contract of
+     * its own has this one. It isn't a {@link Candidate}, since there is nothing to send a request to.
+     */
+    public record Spec(Address address, String description, Contract contract) {}
 
     /**
      * {@code planned} is set for a version that isn't built yet, saying when it is due. {@code access} says how a
@@ -154,6 +172,11 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
 
         public Version(Address address, List<String> locations, Service service, String withdrawn, String planned) {
             this(address, locations, service, withdrawn, planned, null);
+        }
+
+        private Version withContract(Contract c) {
+            return new Version(address, locations, service, withdrawn, planned, access, c, visibility, cost, fusion,
+                    template, otherWays);
         }
 
         /** This version as the planner sees it, if it has a contract. */
@@ -355,13 +378,19 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                         + " are both for what runs " + t.runs() + "; only one can be, and a version may name the other");
             }
         }
-        List<String> broken = Problem.contractFaults(c.actions());
+        // Specifications first, so that a build with a contract of its own is held to what its version has to do. The rest
+        // have their specification's, which needn't be checked again for each.
+        List<Action> said = new ArrayList<>();
+        c.capabilities().values().forEach(cap -> cap.specs().stream().filter(s -> s.contract() != null)
+                .forEach(s -> said.add(Action.of(s.address().toString(), s.contract()))));
+        said.addAll(c.actions());
+        List<String> broken = Problem.contractFaults(said);
         if (!broken.isEmpty()) {
             throw new IllegalArgumentException("catalogue " + where + ": versions break the contracts of earlier ones"
                     + " (a later version within a major must require no more and ensure no less; withdraw it, or"
                     + " make it a new major): " + String.join("; ", broken));
         }
-        return c;
+        return new Catalogue(fromSpecs(c.capabilities()), c.outcomes(), c.schemas(), c.acceptUndeclared(), c.templates());
     }
 
     /**
@@ -384,11 +413,28 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                 cb.versions().stream().filter(v -> !have.contains(v.address())).forEach(versions::add);
             }
             caps.put(name, new Capability(ca.kind() != null ? ca.kind() : cb.kind(),
-                    ca.description() != null ? ca.description() : cb.description(), versions));
+                    ca.description() != null ? ca.description() : cb.description(), versions,
+                    joinBy(ca.specs(), cb.specs(), Spec::address)));
         });
-        return new Catalogue(caps, joinBy(a.outcomes(), b.outcomes(), Recipe::address),
+        return new Catalogue(fromSpecs(caps), joinBy(a.outcomes(), b.outcomes(), Recipe::address),
                 joinBy(a.schemas(), b.schemas(), Schema::address), a.acceptUndeclared(),
                 joinBy(a.templates(), b.templates(), Template::address));
+    }
+
+    /** Each version that gives no contract has the one its specification gives, if there is one. */
+    private static Map<String, Capability> fromSpecs(Map<String, Capability> caps) {
+        Map<String, Capability> out = new LinkedHashMap<>();
+        caps.forEach((name, c) -> {
+            if (c.specs().isEmpty() || c.versions() == null) {
+                out.put(name, c);
+                return;
+            }
+            Map<Address, Contract> given = new LinkedHashMap<>();
+            c.specs().stream().filter(s -> s.contract() != null).forEach(s -> given.put(s.address(), s.contract()));
+            out.put(name, new Capability(c.kind(), c.description(), c.versions().stream().map(v -> v.contract() != null
+                    ? v : v.withContract(given.get(CatalogueLog.bare(v.address())))).toList(), c.specs()));
+        });
+        return out;
     }
 
     private static <T> List<T> joinBy(List<T> a, List<T> b, java.util.function.Function<T, Address> key) {

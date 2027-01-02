@@ -1,11 +1,13 @@
 package dev.amorphic.demo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.CatalogueLog;
 import dev.amorphic.planner.Action;
 import dev.amorphic.planner.Clause;
 import dev.amorphic.planner.Contract;
@@ -15,6 +17,7 @@ import dev.amorphic.planner.Problem;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,24 +26,32 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * How half a penny is rounded is part of what a converter must do. The contracts say so, and the shared cases can
- * tell a converter that does it from one that doesn't: Java 1.0 passed every case there was, and was wrong.
+ * How half a penny is rounded is part of what a converter must do, since version 1.1. The contracts say so, and the shared
+ * cases can tell a converter that does it from one that doesn't: Java 1.0 passed every case there was, and was wrong.
  */
 class RoundingContractTest {
 
     static final String RULE = "rounded-half-even";
     static final Address BATCH = Address.parse("pkg:amorphic/batch-convert@1.0?lang=java");
     static final Address JAVA = Address.parse("pkg:amorphic/pricing-calc@1.1?lang=java");
-    static final List<Action> ACTIONS = Catalogue.load(Path.of("../run/catalogue.yaml")).actions();
+    static final Address HERE = Address.parse("pkg:catalogue/published");
+    static final Catalogue CATALOGUE = Catalogue.load(Path.of("../run/catalogue.yaml"));
+    static final List<Action> ACTIONS = CATALOGUE.actions();
 
+    /** The first version of the specification had a gap, and the second closed it. Python was built for the first. */
     @Test
-    void everyConverterInUseSaysHowItRounds() {
-        List<Action> converters = ACTIONS.stream().filter(a -> a.withdrawn().isEmpty() && a.contract().ensures()
-                .values().stream().anyMatch(c -> c.conditions().contains("converted"))).toList();
-        assertThat(converters).extracting(a -> a.address().toString()).containsExactlyInAnyOrder(
-                "pkg:amorphic/pricing-calc@1.0?lang=python", JAVA.toString(), BATCH.toString());
-        assertThat(converters).allSatisfy(a -> assertThat(a.contract().ensures().values())
-                .anyMatch(c -> c.conditions().containsAll(Set.of("converted", RULE))));
+    void theRuleArrivesWithVersion1_1() {
+        assertThat(ensured(Address.parse("pkg:amorphic/pricing-calc@1.0?lang=python"))).containsExactly("converted");
+        assertThat(ensured(JAVA)).containsExactly("converted", RULE);
+        assertThat(ensured(BATCH)).containsExactly("converted", RULE);
+        assertThat(CATALOGUE.capabilities().get("pricing-calc").specs()).extracting(s -> s.address().toString())
+                .containsExactly("pkg:amorphic/pricing-calc@1.0", "pkg:amorphic/pricing-calc@1.1");
+    }
+
+    private static List<String> ensured(Address version) {
+        return ACTIONS.stream().filter(a -> a.address().equals(version)).findFirst().orElseThrow().contract().ensures()
+                .entrySet().stream().filter(e -> e.getKey().startsWith("amount"))
+                .flatMap(e -> e.getValue().conditions().stream()).toList();
     }
 
     /** A faster converter that rounds another way would change customers' totals, so it is never planned with. */
@@ -53,12 +64,19 @@ class RoundingContractTest {
                 none -> assertThat(none.missing()).anyMatch(c -> c.conditions().contains(RULE)));
     }
 
-    /** What 1.0 says it does, every later 1.x has to do as well. */
+    /** What 1.1 says it does, every build of it and every later 1.x has to do as well. */
     @Test
-    void aLaterVersionMayNotDropTheRule() {
-        assertThat(Problem.contractFaults(ACTIONS)).isEmpty();
-        assertThat(Problem.contractFaults(silentOnRounding(JAVA))).singleElement().asString()
-                .contains(JAVA.toString()).contains(RULE);
+    void theRuleCanNotBeDroppedAgain() throws IOException {
+        String log = Files.readString(Path.of("../run/catalogue.yaml"));
+        for (String dropped : List.of("pkg:amorphic/pricing-calc@1.1?lang=rust", "pkg:amorphic/pricing-calc@1.2?lang=java")) {
+            String without = log + "\n  - entry: " + dropped + "\n    contract:\n"
+                    + "      request: pkg:schema/pricing-calc-convert-request@1.0\n"
+                    + "      requires: { amount: pkg:schema/amount@1.0, from: pkg:schema/currency@1.0 is source,"
+                    + " to: pkg:schema/currency@1.0 is target }\n"
+                    + "      ensures: { amount: pkg:schema/amount@1.0 is converted, currency: pkg:schema/currency@1.0 is target }\n";
+            assertThatThrownBy(() -> CatalogueLog.parse(without, Path.of("../run"), "test").fold(HERE))
+                    .hasMessageContaining(dropped + " cannot stand in for pkg:amorphic/pricing-calc@1.1").hasMessageContaining(RULE);
+        }
     }
 
     @Test

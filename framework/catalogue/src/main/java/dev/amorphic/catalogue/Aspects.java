@@ -68,6 +68,11 @@ public final class Aspects {
      * catalogue that wants it adds a version definition.
      */
     public static final String MODULE = "module";
+    /**
+     * What a version has to do, in words. An entry with this is the specification of that version, and not something that
+     * runs ({@link Kind#SPEC}).
+     */
+    public static final String SPEC = "spec";
     /** Who answers for a version ({@code { name: larder-team }}). It has no schema in the root: catalogues have their own. */
     public static final String OWNER = "owner";
 
@@ -79,6 +84,11 @@ public final class Aspects {
         CAPABILITY,
         /** A capability's version, with qualifiers: {@code pkg:amorphic/pricing-calc@1.1?lang=java}. */
         VERSION,
+        /**
+         * What a version has to do, whoever builds it: {@code pkg:amorphic/pricing-calc@1.1}, with the aspect
+         * {@link Aspects#SPEC}. It is never run, so nothing asked for ever resolves to it.
+         */
+        SPEC,
         /** {@code pkg:outcome/<name>@<version>}. */
         OUTCOME,
         /** {@code pkg:schema/<name>@<version>}. */
@@ -112,7 +122,16 @@ public final class Aspects {
             return null;
         }
 
-        /** The kind of entry {@code address} names; an address that can't be an entry (a range) fails. */
+        /** The kind of an entry at {@code address} with these aspects: what the address names, or a {@link #SPEC}. */
+        static Kind of(Address address, Set<String> aspects) {
+            Kind kind = of(address);
+            return kind == VERSION && aspects.contains(Aspects.SPEC) ? SPEC : kind;
+        }
+
+        /**
+         * The kind of entry {@code address} names; an address that can't be an entry (a range) fails. A specification's
+         * address is a version's, so only its {@link Entry} can tell the two apart.
+         */
         public static Kind of(Address address) {
             String kind = address.kind();
             if (dev.amorphic.addressing.Instance.KIND.equals(kind)) {

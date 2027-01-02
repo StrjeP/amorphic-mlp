@@ -8,7 +8,7 @@
 
 changes:
   - entry: pkg:amorphic/pricing-calc
-    about: { kind: capability, description: "Converts an amount between currencies, rounded to 2 decimal places (HALF_EVEN)." }
+    about: { kind: capability, description: "Converts an amount between currencies, rounded to 2 decimal places." }
 
   - entry: pkg:amorphic/pricing-calc@1.2?lang=java
     note: Being worked on in the workshop; not built yet.

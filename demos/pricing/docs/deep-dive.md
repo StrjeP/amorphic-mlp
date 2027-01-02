@@ -56,9 +56,11 @@ It would have reached the value of their accounts too. The demo's sample account
 
 The amount that caught the bug becomes a test, with Python's answer as the right one. It joins the set of cases that every version must get right, so that set learns from real requests. Java 1.0 fails the new test, which confirms that it describes the bug. Java's rounding is then corrected, and in Java 1.1 the test passes. Java 1.0 is marked **withdrawn** in the **catalogue**, the list of every version and whether it may be used, so nobody picks it by mistake.
 
-The specification is better for it too. The rule was written down all along, in the description of the pricing and beside the test cases, but nothing could tell when it was broken: every half penny among the cases was one where both ways of rounding agree. Now one of them tells the two apart. The rule is also part of the pricing's **contract** in the catalogue, which says what each version needs and what it gives: an amount that is `converted, rounded-half-even`. A later 1.x that leaves that out is refused.
+The specification gets better too. Version 1.0 of it says only that an amount is rounded to 2 decimal places, and not what to do with exactly half a penny. Nobody had noticed, because every half penny among the cases was one where both ways of rounding agree. So both versions did what 1.0 said, and still gave different prices.
 
-A contract is only what a version says about itself. Java 1.0 could have said the same, and been wrong. It takes the test and the comparison to show that it's true.
+Version 1.1 of the specification closes that gap, and now one of the cases tells the two ways apart. The **catalogue** holds both versions, each with its **contract**, which says what it needs and what it gives. In 1.0 that is an amount that is `converted`. In 1.1 it is `converted, rounded-half-even`, and a later 1.x that leaves that out is refused.
+
+A contract is only what something says it does. Java 1.0 could have said that it followed 1.1, and been wrong. It takes the test and the comparison to show that it's true.
 
 Java 1.1 is then compared in shadow, as 1.0 was. Thousands of answers now match in a row and the gate passes. The new test runs whenever Java is built, so the bug can't quietly return. Java has shown that it gives the same answers, but it hasn't served a real customer yet.
 
