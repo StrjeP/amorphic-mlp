@@ -113,7 +113,8 @@ public final class RuleGovernor implements Governor {
                     continue;
                 }
                 if (rule.propose().equals("hold")) {
-                    return new Holding(rule.id(), rule.why(), s.mismatchDetails());
+                    return new Holding(rule.id(), rule.why(), rule.when().equals("coming-in-deprecated")
+                            ? s.deprecatedComingIn() : s.mismatchDetails());
                 }
                 Optional<String> gateShortfall = s.gateShortfall(rule);
                 if (gateShortfall.isPresent()) {
@@ -578,7 +579,18 @@ public final class RuleGovernor implements Governor {
         }
 
         /**
-         * The newest catalogued version that isn't withdrawn or planned and can run as a service: the catalogue
+         * What is wrong with the version that is on its way to answering everyone, if what it was built for is deprecated.
+         * One that serves already carries on, and so does an older one that is only there to compare with.
+         */
+        List<String> deprecatedComingIn() {
+            RoutingView.Role coming = canary != null ? canary
+                    : shadow != null && version(shadow).isNewerThan(version(serving)) ? shadow : null;
+            return coming == null ? List.of() : cat.find(capability, coming.parsedAddress())
+                    .flatMap(Catalogue.Version::deprecation).map(d -> List.of(coming.address() + " " + d)).orElse(List.of());
+        }
+
+        /**
+         * The newest catalogued version that isn't withdrawn, deprecated or planned and can run as a service: the catalogue
          * resolves the serving version's capability at any version. Where it may run is the governor's own condition.
          */
         Optional<Catalogue.Version> newest() {
@@ -587,7 +599,7 @@ public final class RuleGovernor implements Governor {
             }
             Address c = serving.parsedAddress();
             Address any = Address.of(c.kind(), c.name()).at("*");
-            return cat.resolve(any, v -> v.allows("remote")).chosen();
+            return cat.resolve(any, v -> v.allows("remote") && v.deprecated() == null).chosen();
         }
 
         boolean newerThanServing(Catalogue.Version v) {
@@ -603,6 +615,7 @@ public final class RuleGovernor implements Governor {
             return switch (rule.when()) {
                 case "shadow-withdrawn" -> shadow != null
                         && cat.find(capability, shadow.parsedAddress()).map(Catalogue.Version::isWithdrawn).orElse(false);
+                case "coming-in-deprecated" -> !deprecatedComingIn().isEmpty();
                 case "mismatch" -> evidence.comparisons().stream().anyMatch(c -> c.mismatches() > 0);
                 case "serving-alone-newer" -> alone() && remote(serving)
                         && newest().map(this::newerThanServing).orElse(false);

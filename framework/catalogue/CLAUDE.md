@@ -26,6 +26,9 @@ Spec: `docs/specs/05-catalogue.md`. It was built in passes, which some notes nam
 - `pkg:definition/spec@1.0` has `spec` and `contract`, both fixed. With no `placement` or `access` there, a spec can't be made runnable.
 - **They are in `Capability.specs()`, never in `versions()`,** so the resolver, planner, inventory and governor don't meet them. Keep it that way.
 - A version with no contract gets its spec's when the typed catalogue is made (`Catalogue.fromSpecs`), and again when two are joined. The entry itself isn't changed, so what reads raw entries has to look (`RecipesOfParts.contract`).
+- **Deprecated** (spec 05, section 53): a spec's `lifecycle` (`catalogue-spec-lifecycle@1.0`, from `pkg:definition/spec@1.1`) is `deprecated: { why, use }` or `withdrawn`. `fromSpecs` passes both to each build: `Version.deprecated`, and a `withdrawn` that says so. A build's own `lifecycle` has no `deprecated`, on purpose.
+  - `Version.deprecation()` is the one sentence that every warning uses, after the address. `RecipesOfParts` reads raw entries, so it looks at the spec itself (`specOf`).
+  - `use` is checked when the whole log is folded, so it may name a spec added by a later change.
 - `Entry.only` always keeps the `spec` aspect, or a cut answer would read as something that runs.
 
 ## Ways to call a version

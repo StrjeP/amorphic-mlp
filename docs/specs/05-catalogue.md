@@ -209,7 +209,7 @@ What kind of entry an address is follows from the address:
 |---|---|---|
 | capability | a name, no version: `pkg:amorphic/pricing-calc` | `about` (kind: capability or tooling, description) |
 | version | a version, and qualifiers: `pkg:amorphic/pricing-calc@2.1?lang=java` | `placement` (locations, and in older entries a service), `access`, `contract`, `visibility`, `lifecycle` (withdrawn, planned) |
-| spec (added 2 January 2027, section 52) | a version with no qualifiers, and the aspect `spec`: `pkg:amorphic/pricing-calc@2.1` | `spec` (description), `contract` |
+| spec (added 2 January 2027, section 52) | a version with no qualifiers, and the aspect `spec`: `pkg:amorphic/pricing-calc@2.1` | `spec` (description), `contract`, `lifecycle` (deprecated, withdrawn; section 53) |
 | outcome | `pkg:outcome/<name>@<version>` | `about` (description), `recipe` (input, steps), `visibility` |
 | schema | `pkg:schema/<name>@<version>` | `content` (the schema's file, and its text when served) |
 | location (added 10 December 2026) | a name: `pkg:location/<name>` | `about` (description, owner, environments), `lifecycle`, and `storage` (added 13 December 2026: size, delay for each file, price, and `step`, how much more can be had at a time) |
@@ -622,12 +622,45 @@ So a version may have an entry of its own, its **spec**:
 
 **A lookup brings the spec with each build that it finds,** however few aspects were asked for, and a spec's own address finds it too. The listing carries them. When a spec is added, readers hear about each build of its version.
 
-What a build says isn't evidence that it does it. Showing which versions a build meets, and marking a spec that has a known problem, are the next steps in the [plan](../spec-versions-plan.md).
+What a build says isn't evidence that it does it. Showing which versions a build meets is the next step in the [plan](../spec-versions-plan.md).
+
+## 53. When a version has a known problem
+
+*Added 2 January 2027, with the user.*
+
+A spec can turn out to leave something out. What was built for it still works, and customers may be using it, so withdrawing it would be too much. But nothing new should be built on it. So its spec can be **deprecated**:
+
+```yaml
+- entry: pkg:kitchen/bake@1.0
+  lifecycle: { deprecated: { why: It doesn't say how brown., use: pkg:kitchen/bake@1.1 } }
+```
+
+**It always says why, and what to use instead.** That has to be another spec of the same thing, in the same catalogue. Otherwise the change is refused.
+
+| State of the spec | What is running | Anything new |
+|---|---|---|
+| In use | Carries on | May be chosen |
+| **Deprecated** | Carries on | Isn't chosen, unless somebody asks for exactly that version or nothing else fits. It then comes with a warning |
+| Withdrawn | Has to be replaced | Refused |
+
+**The mark is on the spec, and holds for every build of it.** A build isn't deprecated by itself. If one build has a fault, that build is withdrawn, as before. A spec can be withdrawn too, and then so are all its builds.
+
+**What each reader does about it:**
+
+- **The resolver** prefers any other version that fits ([spec 01](01-consistent-addressing.md), section 7).
+- **The Concierge** sends callers to one that is serving, with the warning. Otherwise it prefers another ([spec 07](07-the-concierge.md), section 4).
+- **The planner** plans nothing new with it, even if it is running. If there would have been a plan with it, it says so.
+- **The governor** doesn't bring one in. One that is on its way in when the mark arrives goes no further. One that answers everyone carries on, and so does an older one that is only there to be compared with.
+- **The inventory** shows the mark beside each build.
+- **A new recipe of parts** can't be made from one. A recipe made earlier can still be followed.
+
+**Nobody sets a date.** Each build still counts as meeting only the version that it was built for. Once builds can show which others they meet, this rule becomes: not chosen if that is the *only* version it meets.
 
 ## Decisions
 
 2 January 2027, with the user:
 
+- **A spec with a known problem is deprecated.** What is running carries on, and nothing new is brought in for it. It says why, and what to use instead. Nobody sets a date (section 53).
 - **A spec has versions of its own, apart from the builds.** A build may meet several of them. This takes up the note in [spec 01](01-consistent-addressing.md), section 5.
 
 5 December 2026, with the user:

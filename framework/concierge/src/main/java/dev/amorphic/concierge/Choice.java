@@ -57,6 +57,7 @@ final class Choice {
 
     private static final Comparator<Left> BEST_FIRST = Comparator.comparing((Left l) -> !l.serves())
             .thenComparing(l -> l.version().isWithdrawn())
+            .thenComparing(l -> l.version().deprecated() != null)
             .thenComparing(l -> l.version().address().version().orElseThrow(), Comparator.reverseOrder())
             .thenComparing(l -> l.version().address().toString());
 
@@ -139,8 +140,9 @@ final class Choice {
                 continue;
             }
             out.add(askedAnotherWay(v, usable));
-            // Nobody should build something new on a version that was withdrawn, or that nobody knows how to call.
-            usable.stream().filter(p -> !v.isWithdrawn() && (p.where() == null || v.access() != null)).findFirst()
+            // Nobody should build something new on a version that was withdrawn or deprecated, or that nobody knows how to call.
+            usable.stream().filter(p -> !v.isWithdrawn() && v.deprecated() == null
+                    && (p.where() == null || v.access() != null)).findFirst()
                     .ifPresent(p -> behindAFront.add(new Left(v, p, p.serves())));
         }
         if (left.isEmpty()) {
@@ -155,6 +157,8 @@ final class Choice {
                 "would do too, but " + best.version().address() + " " + better)));
         if (best.version().isWithdrawn()) {
             warnings.add(best.version().address() + " was withdrawn: " + best.version().withdrawn());
+        } else {
+            best.version().deprecation().ifPresent(d -> warnings.add(best.version().address() + " " + d));
         }
         Made made = best.at().made();
         if (made != null) {

@@ -29,3 +29,4 @@
   - The service's settings are `amorphic.inventory.platforms` (the folder), `platforms-record` and `platforms-fresh`.
   - `SharedLines` is the record that another inventory may take over, used by this and by `Bindings`.
 - The inventory's `CatalogueView.from` and each catalogue entry's `from` name the catalogue a version came from when it isn't the published one.
+- A catalogue entry's `deprecated` (`why`, `use`) comes from its spec. It is never a problem: what runs carries on.

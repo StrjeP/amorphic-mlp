@@ -489,7 +489,8 @@ public final class Making {
 
     /** Every version of the same thing that is higher, highest first. */
     private static List<Address> newerThan(Address version, CatalogueCopy now) {
-        return now.catalogue().versions(version.name()).stream().filter(v -> !v.isPlanned() && !v.isWithdrawn())
+        return now.catalogue().versions(version.name()).stream().filter(v -> !v.isPlanned() && !v.isWithdrawn()
+                        && v.deprecated() == null)
                 .map(Catalogue.Version::address).filter(a -> a.kind().equals(version.kind())
                         && a.qualifiers().equals(version.qualifiers()) && newer(a, version))
                 .sorted(Comparator.comparing((Address a) -> a.version().orElseThrow()).reversed()).toList();

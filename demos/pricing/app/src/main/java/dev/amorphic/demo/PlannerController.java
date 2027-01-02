@@ -81,6 +81,8 @@ class PlannerController {
                 none.missing().stream().map(Clause::toString).sorted().forEach(missing::add);
                 var help = n.putArray("wouldHelp");
                 none.wouldHelp().forEach(a -> help.add(a.toString()));
+                var deprecated = n.putArray("deprecated");
+                none.deprecated().forEach(a -> deprecated.add(a.toString()));
             }
             case PlanResult.Found f -> {
                 var plan = body.putObject("plan");

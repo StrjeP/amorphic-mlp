@@ -150,6 +150,60 @@ class CatalogueSpecTest {
         assertThat(ensures(Catalogue.join(read(BASE).catalogue(), workshop), solar)).containsExactly("baked", "golden");
     }
 
+    /** 1.0 says too little, so 1.1 is the one to use. */
+    static String lifecycle(String version, String body) {
+        return "  - entry: pkg:kitchen/bake@" + version + "\n    lifecycle: " + body + "\n";
+    }
+
+    static final String DEPRECATED = lifecycle("1.0",
+            "{ deprecated: { why: It doesn't say how brown., use: pkg:kitchen/bake@1.1 } }");
+
+    @Test
+    void whatWasBuiltForADeprecatedVersionIsDeprecatedTooAndCanStillBeAskedFor() {
+        CatalogueCopy copy = read(BASE + DEPRECATED);
+        Catalogue.Version gas = copy.catalogue().find("bake", GAS_1_0).orElseThrow();
+        assertThat(gas.isWithdrawn()).isFalse();
+        assertThat(gas.deprecated()).isEqualTo(new Catalogue.Deprecated("It doesn't say how brown.", SPEC_1_1));
+        assertThat(gas.action().orElseThrow().deprecated()).isTrue();
+        assertThat(copy.catalogue().find("bake", WOOD_1_1).orElseThrow().deprecated()).isNull();
+
+        Answer exactly = sent(copy.lookup(Lookup.of(SPEC_1_0)));
+        assertThat(exactly.chosen()).isEqualTo(GAS_1_0);
+        assertThat(exactly.warnings()).containsExactly(GAS_1_0 + " was built for version 1.0, which is deprecated: It doesn't"
+                + " say how brown. Use version 1.1 instead.");
+        assertThat(copy.lookup(Lookup.of(Address.parse("pkg:kitchen/bake@1.*"))).warnings()).isEmpty();
+    }
+
+    @Test
+    void aWithdrawnVersionTakesItsBuildsWithIt() {
+        CatalogueCopy copy = read(BASE + lifecycle("1.0", "{ withdrawn: It burns. }"));
+        assertThat(copy.catalogue().find("bake", GAS_1_0).orElseThrow().withdrawn())
+                .isEqualTo("version 1.0 of it was withdrawn: It burns.");
+        assertThat(copy.lookup(Lookup.of(Address.parse("pkg:kitchen/bake@1.*?oven=gas"))).chosen()).isNull();
+        // Withdrawing is how a mistake is put right, so a later version needn't keep to it.
+        read(BASE + lifecycle("1.1", "{ withdrawn: Nobody wants it golden. }") + spec("1.2", "baked"));
+    }
+
+    @Test
+    void whoeverIsToldNotToUseOneIsToldWhatToUse() {
+        assertThatThrownBy(() -> read(BASE + lifecycle("1.0", "{ deprecated: { why: Too vague. } }")))
+                .hasMessageContaining("use");
+        for (String use : List.of("pkg:kitchen/bake@1.0", "pkg:kitchen/bake@1.7", "pkg:kitchen/bake@1.1?oven=wood",
+                "pkg:kitchen/bake")) {
+            assertThatThrownBy(() -> read(BASE + lifecycle("1.0", "{ deprecated: { why: Too vague., use: \"" + use + "\" } }")))
+                    .as(use).hasMessageContaining("which isn't another specification of the same thing here");
+        }
+        assertThatThrownBy(() -> read(BASE + "  - entry: " + GAS_1_0 + "\n"
+                + "    lifecycle: { deprecated: { why: Too vague., use: pkg:kitchen/bake@1.1 } }\n"))
+                .as("only a specification is deprecated").hasMessageContaining("lifecycle");
+    }
+
+    @Test
+    void readersHearAboutEachBuildWhenASpecificationIsDeprecated() {
+        CatalogueLog log = CatalogueLog.parse(BASE + DEPRECATED, dir, "test");
+        assertThat(log.changedAfter(5, log.fold(HERE))).containsExactly(SPEC_1_0, GAS_1_0);
+    }
+
     @Test
     void readersHearAboutEachBuildWhenASpecificationArrives() throws IOException {
         Path store = dir.resolve("catalogue.yaml");

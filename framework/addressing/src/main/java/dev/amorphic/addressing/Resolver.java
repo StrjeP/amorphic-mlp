@@ -18,7 +18,9 @@ import java.util.stream.Collectors;
  *       resolved, because they aren't built.</li>
  *   <li>A candidate the asking caller may not have for the use asked ({@link Visibility}) is not a match. A plain
  *       request, with no caller and asking to serve, sees only what everyone may have.</li>
- *   <li>Of the matches, the caller's {@link Preference} chooses. Ties go to the first in canonical order.</li>
+ *   <li>Of the matches, one that isn't withdrawn is chosen before one that is, and then one that isn't deprecated before
+ *       one that is, which comes with a warning.</li>
+ *   <li>Among those, the caller's {@link Preference} chooses. Ties go to the first in canonical order.</li>
  *   <li>No match is a {@link Resolution.NoMatch} naming what was asked for and what is available. Nothing
  *       falls back.</li>
  * </ul>
@@ -51,7 +53,9 @@ public final class Resolver {
         }
         Optional<C> chosen = switch (preference) {
             case HIGHEST_VERSION -> usable.stream().max(Comparator
-                    .comparing((C c) -> c.address().version().orElseThrow())
+                    .comparing((C c) -> !c.isWithdrawn())
+                    .thenComparing(c -> c.deprecation().isEmpty())
+                    .thenComparing(c -> c.address().version().orElseThrow())
                     .thenComparing(c -> c.address().toString(), Comparator.reverseOrder()));
         };
         if (chosen.isEmpty()) {
@@ -60,7 +64,7 @@ public final class Resolver {
         }
         List<String> warnings = chosen.get().isWithdrawn()
                 ? List.of(chosen.get().address() + " is withdrawn; resolved because it was asked for exactly")
-                : List.of();
+                : chosen.get().deprecation().map(d -> List.of(chosen.get().address() + " " + d)).orElse(List.of());
         return new Resolution.Resolved<>(chosen.get(), warnings);
     }
 

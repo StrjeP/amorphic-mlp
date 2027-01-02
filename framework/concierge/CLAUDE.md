@@ -3,7 +3,7 @@
 Spec: `docs/specs/07-the-concierge.md`; plan: `docs/history/concierge-plan.md` (finished). The pricing demo uses it: `Asking`, `Served` and `ConciergeConfig` in `demos/pricing/app`.
 
 - `:concierge` (`framework/concierge`), plain Java. `Concierge.ask(Request, timeout)` returns `Directions`, `NoMatch` or `CannotTell`. It never makes the call and changes nothing.
-- `Choice` holds the rules. Each version by the name is ruled out for the first reason that applies (`Answer.Reason`, in that order), or is left. Of those left, the serving one is best, then one that isn't withdrawn, then the highest.
+- `Choice` holds the rules. Each version by the name is ruled out for the first reason that applies (`Answer.Reason`, in that order), or is left. Of those left, the serving one is best, then one that isn't withdrawn, then one that isn't deprecated, then the highest. Nothing is proposed for a deprecated one (`behindAFront`).
 - It doesn't use `Resolver`, which gives one sentence for a refusal and knows nothing about what runs. It shares `Address` and `Visibility` with it.
 - What may be used is a version *where it is reached* (`where`: a URL, or null inside the program): it serves there now, or `History.served` says that it has. So one that runs before the table mentions it isn't offered, and neither is a module on trial while the same version serves elsewhere.
 - `runningAs` in the inventory's catalogue entries (what the program always holds) counts as serving.

@@ -389,7 +389,8 @@ public final class ObservedInventory implements Inventory, AutoCloseable {
                 // Where it runs is only reported for tooling the table doesn't route; routed, the table says.
                 entries.add(new InventorySnapshot.CatalogueEntry(capability, cat.kind(capability), v.address().toString(),
                         v.locations(), v.withdrawn(), v.planned(), roles, roles.isEmpty() ? known.get(v.address()) : null,
-                        from.get(v.address().toString())));
+                        from.get(v.address().toString()), v.deprecated() == null ? null
+                                : new InventorySnapshot.Deprecated(v.deprecated().why(), v.deprecated().use().toString())));
             }
         });
         return entries;

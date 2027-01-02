@@ -68,7 +68,7 @@ The Concierge leaves out every version that:
 6. isn't in the place that the caller said it had to be in, or runs where nobody knows;
 7. can't be asked in the way the caller said, if it said. One inside the program can't be asked across the network at all.
 
-If the version now serving is among those left, it is the best. Otherwise the best is the highest version left.
+If the version now serving is among those left, it is the best. Otherwise the best is the highest version left that isn't **deprecated**, and then the highest of those that are ([spec 05](05-catalogue.md), section 53). One that is deprecated always comes with a warning, which says what to use instead.
 
 **The best is not the newest.** The newest version may still be earning its place. If the Concierge handed it out, callers would reach it before anybody had approved it, and the governor would be bypassed.
 

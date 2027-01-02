@@ -87,38 +87,38 @@ The team has written the pricing again in Java. You don't trust it yet, so it is
 compared: both are asked for every price, and customers get Python's answer.
   Sending 1200 quotes ... done
   Answered by: Python 1.0 (100%)
-  Java got 826 prices wrong, and no customer saw them. Take 732.98 GBP:
+  Java got 835 prices wrong, and no customer saw them. Take 732.98 GBP:
     Python says 916.22   Java says 916.23
   Java rounds half a penny the wrong way. It had passed all its own tests.
-  Customers so far: 1605 quotes, 0 wrong
+  Customers so far: 1645 quotes, 0 wrong
 ```
 
 From there the system proposes each move. The part that does this is called the governor:
 
 ```text
   The system proposes: let Java answer 1 customer in 10, and keep checking it against Python
-  Evidence: 2538 answers in a row matched, and none differed (1000 are needed)
+  Evidence: 2553 answers in a row matched, and none differed (1000 are needed)
   Approved (by --no-pause).
   Sending 1500 quotes ... done
-  Answered by: Python 1.0 (89%), Java 1.1 service (11%)
-  Compared: 318 answers, none differed
-  Customers so far: 4885 quotes, 0 wrong
+  Answered by: Python 1.0 (90%), Java 1.1 service (10%)
+  Compared: 309 answers, none differed
+  Customers so far: 4951 quotes, 0 wrong
 ```
 
 In act 2, the same happens again as the Java code moves inside the app. This time one approval covers three steps, and the system makes each one when its evidence is in:
 
 ```text
   The system proposes: let the code inside the app answer 1 customer in 10, then half, then everyone
-  Evidence: 2521 answers in a row matched, and none differed (1000 are needed)
+  Evidence: 2535 answers in a row matched, and none differed (1000 are needed)
 
   This time you can approve the whole move at once. The system makes each step itself,
   when it has the evidence for it. If one answer differs, your approval ends and it has
   to ask again.
   Approved (by --no-pause).
 
-  The system lets it answer 1 customer in 10, after 2521 matching answers in a row
-  The system lets it answer half, after 101 matching answers in a row
-  The system lets it answer everyone, after 1018 matching answers in a row
+  The system lets it answer 1 customer in 10, after 2535 matching answers in a row
+  The system lets it answer half, after 109 matching answers in a row
+  The system lets it answer everyone, after 1033 matching answers in a row
 ```
 
 In act 3 the system works out a shorter way, and that has to earn its place too:
@@ -130,9 +130,9 @@ In act 3 the system works out a shorter way, and that has to earn its place too:
   The system proposes: compare the new way with the one in use, on every report
   Approved (by --no-pause).
   Valuing accounts, 75 times each ... done
-  Compared: 190 reports, none differed
+  Compared: 187 reports, none differed
   Calls per report, on average: 11.5 the old way, 3.0 the new way
-  Customers so far: 14853 quotes and 101 account reports, 0 wrong
+  Customers so far: 14950 quotes and 97 account reports, 0 wrong
 ```
 
 It ends with a summary:
@@ -140,8 +140,8 @@ It ends with a summary:
 ```text
 What just happened
   The pricing moved:   Python service -> Java service -> inside the app
-  Customers got:       15031 quotes and 136 account reports, 0 wrong
-  Caught in time:      826 wrong prices from Java 1.0
+  Customers got:       15137 quotes and 130 account reports, 0 wrong
+  Caught in time:      835 wrong prices from Java 1.0
   Found by the system: 3 calls to value the pension fund, not 19
   Approved by:         the tour, 10 times, once for a whole move of 3 steps
                        Every step is on record, with its evidence
@@ -718,9 +718,9 @@ Keep going. The canary steps need more traffic, because only canary calls are co
 
 | Traffic | The governor proposes | Evidence in the captured run | Approve, and you're at |
 |---|---|---|---|
-| `./demo traffic --requests 1500` | `raise-canary` | 329 in a row matched (100 needed) | step 2 at 50% |
+| `./demo traffic --requests 1500` | `raise-canary` | 324 in a row matched (100 needed) | step 2 at 50% |
 | `./demo traffic --requests 2500` | `promote` | 2,621 in a row matched (1,000 needed) | step 3 |
-| `./demo traffic` | `deprecate` | 2,544 in a row matched (1,000 needed) | step 3b; Python is stopped |
+| `./demo traffic` | `retire-shadow` | 2,559 in a row matched (1,000 needed) | step 3b; Python is stopped |
 | `./demo traffic --requests 200` | `shadow-in-process` | no gate: there is nothing newer, and 1.1 may run inside the app | step 4a; the app is restarted with the module inside |
 
 (The counts are from the tour's run, where a steady stream of quotes runs alongside the traffic, so yours will be lower.)
@@ -810,7 +810,7 @@ The record keeps what you approved apart from what the system then did because o
 
 | Traffic | The governor proposes | Evidence in the captured run | Approve, and you're at |
 |---|---|---|---|
-| `./demo traffic` | `retire-service` | 2,701 in a row matched (1,000 needed) | step 4; the Java service is stopped |
+| `./demo traffic` | `retire-service` | 2,602 in a row matched (1,000 needed) | step 4; the Java service is stopped |
 
 (That count is from the tour's run too.)
 
@@ -827,31 +827,31 @@ Every approval was recorded, with who approved it, the rule, the reason and the 
 Here is the run from [the short version](#the-short-version-a-narrated-tour), which started from step 0. With `--no-pause` nobody was asked, so it says `the tour` where yours will have a name:
 
 ```text
-  2027-01-01 15:03:20  the tour applied stage-0.yaml by hand, deploying the app
+  2027-01-02 13:37:23  the tour applied stage-0.yaml by hand, deploying the app
       result:    step 0 (address table 1)
-  2027-01-01 15:03:27  the tour applied stage-1.yaml by hand
+  2027-01-02 13:37:30  the tour applied stage-1.yaml by hand
       result:    step 1 (address table 2)
-  2027-01-01 15:03:56  the tour approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
+  2027-01-02 13:37:55  the tour approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
       why:       A person withdrew the version being compared, so it may not be used. Compare the newest version instead.
       result:    step 1b (address table 3)
   ...
-  2027-01-01 15:06:03  the tour approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
+  2027-01-02 13:39:51  the tour approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
       why:       One version answers everyone, there is nothing newer, and it may run inside the app. Restart the app with it inside, and compare it with the service before it answers anyone.
       result:    step 4a, once the app is redeployed
-  2027-01-01 15:06:16  the app was redeployed for g7-shadow-in-process, as the tour approved
+  2027-01-02 13:40:03  the app was redeployed for g7-shadow-in-process, as the tour approved
       result:    step 4a (address table 1)
-  2027-01-01 15:06:41  the tour approved a whole move
+  2027-01-02 13:40:25  the tour approved a whole move
       what:      Let Java 1.1 inside the app answer 10% of calls, then 50%, then every call. Each step needs its own evidence first, and one answer that differs ends the approval.
-  2027-01-01 15:06:41  the system made g1-in-process-to-canary, as the tour approved in advance (rule in-process-to-canary)
+  2027-01-02 13:40:25  the system made g1-in-process-to-canary, as the tour approved in advance (rule in-process-to-canary)
       why:       The module inside the app has given the same answer as the service enough times in a row. Let it answer a few customers.
-      evidence:  2521 answers in a row matched, and none differed (1000 are needed)
+      evidence:  2535 answers in a row matched, and none differed (1000 are needed)
       result:    step 4b (address table 2)
   ...
-  2027-01-01 15:07:04  the system ended the approval of the whole move
+  2027-01-02 13:40:47  the system ended the approval of the whole move
       why:       Java 1.1 answers everyone, so the move is finished.
-  2027-01-01 15:07:24  the tour approved g4-retire-service (rule retire-service)
+  2027-01-02 13:41:05  the tour approved g4-retire-service (rule retire-service)
       why:       The module inside the app answers everyone, and the service still agrees every time. Switch the service off.
-      evidence:  2701 answers in a row matched, and none differed (1000 are needed)
+      evidence:  2602 answers in a row matched, and none differed (1000 are needed)
       result:    step 4 (address table 5)
 ```
 
@@ -1130,6 +1130,7 @@ Java answers everyone now. Suppose one caller still needs Python:
 
 ```text
 Asked for: pkg:amorphic/pricing-calc?lang=python
+  careful: Python 1.0 was built for version 1.0, which is deprecated: It doesn't say how half a penny is rounded. Use version 1.1 instead.
 
 Use Python 1.0 as a service, at http://py-pricing:8000
   why: it is the only one running that meets the request
@@ -1143,7 +1144,7 @@ The app went there itself: 100 GBP is 125.00 USD, from Python 1.0.
 This call isn't counted as evidence.
 ```
 
-The first line is the request, written as an address that says only what matters to the caller. Python can still be had because it has served before and is still running. Java 1.1 at step 2 was different: it was on trial, so asking for Java there gets a no.
+The first line is the request, written as an address that says only what matters to the caller. The second is a warning: version 1.0 of what the pricing has to do left something out, so it is **deprecated**. What was built for it carries on, and nothing new should use it. Python can still be had because it has served before and is still running. Java 1.1 at step 2 was different: it was on trial, so asking for Java there gets a no.
 
 Now switch Python off, and ask again:
 

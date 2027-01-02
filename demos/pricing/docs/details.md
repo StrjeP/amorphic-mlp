@@ -43,6 +43,8 @@ What each version of the pricing has to do is its **spec**, an entry in the cata
 
 A build has the contract of its version's spec, and a spec is never run. `batch-convert` ensures `rounded-half-even` as well, and `sum` requires it. So the planner won't put a converter that doesn't say so before the sum, and a catalogue where a later 1.x drops the condition is refused.
 
+Spec 1.0 is marked **deprecated**, since it has that gap. What was built for it carries on, so Python still answers customers. But nothing new is brought in for it, and whoever asks for 1.0 is told to use 1.1 instead.
+
 Both problems in `problems.yaml` ask for that rounding too, so the planner finds no plan for a quote until Java 1.1 is running. Python does round that way, but it was built for 1.0, which doesn't say so, and nothing records it yet.
 
 ## Commands
@@ -194,7 +196,7 @@ GATE PASSED
 GATE PASSED
 ```
 
-### Step 3b: Deprecate
+### Step 3b: Retire Python
 
 ```bash
 ./demo step 3b
@@ -375,17 +377,17 @@ Step 1, after 1,200 calls. Ready, and it flags Java 1.0 because the catalogue ma
 Inventory: READY  (address table 2, from stage-1.yaml)
 
 Where calls go, and whether each part answers its health check:
-  serve    Python 1.0 as a service: answers (6 ms), as py-pricing-v1.0
-  shadow   Java 1.0 as a service: answers (5 ms), as java-pricing-v1.0
+  serve    Python 1.0 as a service: answers (7 ms), as py-pricing-v1.0
+  shadow   Java 1.0 as a service: answers (2 ms), as java-pricing-v1.0
 
 Where each version stands (a service counts as running only while it answers and says which version it is):
-  Java 1.0 at http://java-pricing:8080: confirmed since 2026-12-23 10:45:27
-  Python 1.0 at http://py-pricing:8000: confirmed since 2026-12-23 10:45:27
+  Python 1.0 at http://py-pricing:8000: confirmed since 2027-01-02 13:36:28
+  Java 1.0 at http://java-pricing:8080: confirmed since 2027-01-02 13:36:31
 
 Evidence since address table 2 went live (100 calls are needed): 1200 answered
-  Python 1.0 compared with Java 1.0 as a service: 1200 answers, 348 differed
+  Python 1.0 compared with Java 1.0 as a service: 1200 answers, 349 differed
     what they ran on: pkg:topology/quote?hash=7328fb06532c7c6d8752ae3062f2078619c0406e9d5d32d95504c3ecb799a685
-  quote@1.0 as a whole: 1200 results, 348 differed
+  quote@1.0 as a whole: 1200 results, 349 differed
 Catalogue: change 38, inside the app, from catalogue.yaml, up to date
   also read, as it points there: the workshop, at change 2
 
@@ -393,7 +395,7 @@ Problems (for you to look at; nothing is done about them):
   - Java 1.0 is routed as shadow but is withdrawn: Rounds HALF_UP; shadow caught it disagreeing with Python 1.0 in stage 1. Replaced by 1.1.
 
 In the catalogue, the work:
-  Python 1.0: in use as serve
+  Python 1.0: in use as serve (version 1.0 is deprecated: use 1.1)
   Java 1.0: WITHDRAWN, but still in use as shadow
   Java 1.1: not in the address table
   Java 1.2: planned, not built yet (after 1.1 has served for a while)  (from the workshop)
@@ -469,11 +471,12 @@ What you get when all the steps are brought up in order:
 | 3b, 4a | Java 1.1, as a service | No: it was stopped on purpose | Java 1.1, as a service |
 | 4 | Java 1.1, inside the app | No: it was stopped on purpose | Java 1.1, inside the app |
 
-At step 3, captured on 23 December 2026:
+At step 3, captured on 2 January 2027:
 
 ```text
 $ ./demo ask python 100
 Asked for: pkg:amorphic/pricing-calc?lang=python
+  careful: Python 1.0 was built for version 1.0, which is deprecated: It doesn't say how half a penny is rounded. Use version 1.1 instead.
 
 Use Python 1.0 as a service, at http://py-pricing:8000
   why: it is the only one running that meets the request
@@ -487,6 +490,7 @@ The app went there itself: 100 GBP is 125.00 USD, from Python 1.0.
 This call isn't counted as evidence.
 ```
 
+- **The line that starts with *careful*** is there because Python was built for version 1.0 of the spec, which is deprecated. It is still the right answer for somebody who needs Python.
 - **On trial or not.** A version may be used once it has served everyone, at the place where it runs. The app reads that from the table in use and the record of decisions. If you go straight to step 3 after `./demo down`, Python has never served as far as the record knows, so it counts as on trial.
 - **If the version has gone by the time of the call,** the app asks once more. If that fails too, it says so. It checks that who answers is who it was sent to.
 - **If a service was stopped without telling anyone,** the answer says that it has stopped answering. If the inventory can't be reached, the answer is that the Concierge can't tell.
@@ -510,12 +514,13 @@ The rules are tried in order and the first match wins. Each rule names a *situat
 | Rule | When | Gate | Proposes |
 |---|---|---|---|
 | `replace-withdrawn-shadow` | the shadow is withdrawn in the catalogue | | shadow the newest version |
+| `hold-on-deprecated` | the version on its way in was built for a spec that is deprecated | | hold |
 | `hold-on-mismatch` | any comparison disagrees | | hold |
 | `start-shadow` | a serving version alone, and a newer version is catalogued | | shadow the newest version |
 | `shadow-to-canary` | the shadow is newer than the serving version | 1000 | canary at 10% |
 | `raise-canary` | a canary below 50% | 100 | canary at 50% |
 | `promote` | a canary at 50% or more | 1000 | canary becomes serving version, old serving version becomes shadow |
-| `deprecate` | the shadow is older than the serving version | 1000 | stop shadowing |
+| `retire-shadow` | the shadow is older than the serving version | 1000 | stop shadowing |
 | `shadow-in-process` | a remote serving version alone, nothing newer, catalogue allows local | | redeploy the app with the module inside, as a local shadow of the service |
 | `in-process-to-canary` | the module inside the app shadows the service, same version | 1000 | the module as canary at 10% |
 | `retire-service` | the module inside the app serves, the service shadows it | 1000 | stop the service |
@@ -595,15 +600,15 @@ The approval brought Java up as `amorphic/pricing-calc-java:v1.1` before switchi
 
 | From | Proposal | Evidence behind it | Approved to |
 |---|---|---|---|
-| 1b | `g3-shadow-to-canary` | 2538 answers in a row matched (1000 needed) | step 2, canary 10% |
-| 2 at 10% | `g4-raise-canary` | 329 answers in a row matched (100 needed) | step 2, canary 50% |
+| 1b | `g3-shadow-to-canary` | 2553 answers in a row matched (1000 needed) | step 2, canary 10% |
+| 2 at 10% | `g4-raise-canary` | 324 answers in a row matched (100 needed) | step 2, canary 50% |
 | 2 at 50% | `g5-promote` | 2621 answers in a row matched (1000 needed) | step 3 |
-| 3 | `g6-deprecate` | 2544 answers in a row matched (1000 needed) | step 3b; Python stopped |
+| 3 | `g6-retire-shadow` | 2559 answers in a row matched (1000 needed) | step 3b; Python stopped |
 | 3b | `g7-shadow-in-process` | serving alone, nothing newer, may run local | step 4a, app redeployed |
-| 4a | `g1-in-process-to-canary` | 2521 answers in a row matched (1000 needed) | step 4b, the module serves 10% |
-| 4b at 10% | `g2-raise-canary` | 101 answers in a row matched (100 needed) | step 4b at 50% |
-| 4b at 50% | `g3-promote` | 1018 answers in a row matched (1000 needed) | step 4c |
-| 4c | `g4-retire-service` | 2701 answers in a row matched (1000 needed) | step 4; the Java service stopped |
+| 4a | `g1-in-process-to-canary` | 2535 answers in a row matched (1000 needed) | step 4b, the module serves 10% |
+| 4b at 10% | `g2-raise-canary` | 109 answers in a row matched (100 needed) | step 4b at 50% |
+| 4b at 50% | `g3-promote` | 1033 answers in a row matched (1000 needed) | step 4c |
+| 4c | `g4-retire-service` | 2602 answers in a row matched (1000 needed) | step 4; the Java service stopped |
 
 (From the tour's run, where a steady stream of quotes runs alongside. There the three steps from 4a to 4c were made under one approval, of the whole move. The table's number starts again at 1 when the app is restarted.)
 

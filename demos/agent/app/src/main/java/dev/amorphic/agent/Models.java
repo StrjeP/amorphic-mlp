@@ -60,7 +60,7 @@ public final class Models {
     Action onTerms(Action action) {
         return of(action.address()).map(model -> new Action(action.address(),
                 permission(model).map(p -> p.on(action.contract())).orElse(action.contract()), action.withdrawn(), action.planned(),
-                action.cost().plus(Cost.of(Map.of(CALLS, 1L))), action.fusion())).orElse(action);
+                action.cost().plus(Cost.of(Map.of(CALLS, 1L))), action.fusion(), action.deprecated())).orElse(action);
     }
 
     /** How many times answering one ticket asks a model. */

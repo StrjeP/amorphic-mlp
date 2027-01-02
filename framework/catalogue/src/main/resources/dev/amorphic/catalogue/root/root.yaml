@@ -342,3 +342,11 @@ changes:
     aspects:
       spec: { schema: pkg:schema/catalogue-spec@1.0, fixed: true }
       contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }
+  # A specification with a known problem is deprecated, and names the one to use instead (spec 05, section 53).
+  - entry: pkg:schema/catalogue-spec-lifecycle@1.0
+    content: { file: schemas/catalogue-spec-lifecycle-1.0.json }
+  - entry: pkg:definition/spec@1.1
+    aspects:
+      spec: { schema: pkg:schema/catalogue-spec@1.0, fixed: true }
+      contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }
+      lifecycle: { schema: pkg:schema/catalogue-spec-lifecycle@1.0 }

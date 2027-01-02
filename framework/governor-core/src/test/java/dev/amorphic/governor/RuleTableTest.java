@@ -13,7 +13,7 @@ class RuleTableTest {
     void theRealRuleTableLoadsInOrder() {
         RuleTable t = RuleTable.load(Path.of("../../demos/pricing/run/governor-rules.yaml"));
         assertThat(t.rules()).extracting(RuleTable.Rule::id).containsExactly("replace-withdrawn-shadow",
-                "hold-on-mismatch", "start-shadow", "shadow-to-canary", "raise-canary", "promote", "deprecate",
+                "hold-on-deprecated", "hold-on-mismatch", "start-shadow", "shadow-to-canary", "raise-canary", "promote", "retire-shadow",
                 "shadow-in-process", "in-process-to-canary", "retire-service", "hold-recipe-on-mismatch",
                 "hold-costlier-recipe", "shadow-new-recipe", "publish-recipe");
     }

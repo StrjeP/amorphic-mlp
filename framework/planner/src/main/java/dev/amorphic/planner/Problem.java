@@ -105,10 +105,6 @@ public record Problem(String name, Map<String, Clause> have, Set<Clause> want, L
     }
 
     /**
-     * The versions the planner may use: per action, major and implementation, the highest that is available, not
-     * withdrawn and built.
-     */
-    /**
      * Whether a plan may rest on {@code found}: a check that found it, with evidence that it passes on such data, or with
      * somewhere for a stopped run to go.
      */
@@ -116,13 +112,27 @@ public record Problem(String name, Map<String, Clause> have, Set<Clause> want, L
         return stopsHandled || passed.stream().anyMatch(p -> p.covers(check, found.before()));
     }
 
+    /**
+     * The versions the planner may use: per action, major and implementation, the highest that is available, not
+     * withdrawn, not deprecated and built.
+     */
     public List<Action> usable() {
-        return chosen(catalogued.stream().filter(a -> available.contains(a.address())).toList());
+        return chosen(current().stream().filter(a -> available.contains(a.address())).toList());
     }
 
-    /** The same, as if everything not withdrawn and built were running: what deploying could make possible. */
+    /** The same, as if everything that may be used were running: what deploying could make possible. */
     List<Action> deployable() {
+        return chosen(current());
+    }
+
+    /** The same again, with the deprecated ones: what there would be if nobody had found anything wrong with them. */
+    List<Action> withDeprecated() {
         return chosen(catalogued);
+    }
+
+    /** A plan is something new, so it doesn't rest on what is deprecated, even if that is still running. */
+    private List<Action> current() {
+        return catalogued.stream().filter(a -> !a.deprecated()).toList();
     }
 
     private static List<Action> chosen(List<Action> candidates) {

@@ -107,9 +107,18 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
 
     /**
      * What a version has to do, apart from any build of it: in words, and as a contract. A build that gives no contract of
-     * its own has this one. It isn't a {@link Candidate}, since there is nothing to send a request to.
+     * its own has this one. It isn't a {@link Candidate}, since there is nothing to send a request to. {@code deprecated}
+     * is set once it has a known problem, and {@code withdrawn} once nothing built for it may be used; both pass to each
+     * build of it.
      */
-    public record Spec(Address address, String description, Contract contract) {}
+    public record Spec(Address address, String description, Contract contract, Deprecated deprecated, String withdrawn) {
+        private boolean isWithdrawn() {
+            return withdrawn != null && !withdrawn.isBlank();
+        }
+    }
+
+    /** What is wrong with a specification, and the one to use instead. */
+    public record Deprecated(String why, Address use) {}
 
     /**
      * {@code planned} is set for a version that isn't built yet, saying when it is due. {@code access} says how a
@@ -120,10 +129,19 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
      * adds those aspects, say what one step costs and how it can share a pass with others ({@link Fusion}).
      * {@code template} names the template it uses, whichever way it runs; null for the one of where it runs.
      * {@code otherWays} are the ways to call it besides {@code access}, which is the usual one ({@link #everyWay}).
+     * {@code deprecated} is its specification's, if that has a known problem.
      */
     public record Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
             Access access, Contract contract, Visibility visibility, Cost cost, Fusion fusion,
-            Address template, @JsonProperty(Aspects.OTHER_WAYS) List<Access> otherWays) implements Candidate {
+            Address template, @JsonProperty(Aspects.OTHER_WAYS) List<Access> otherWays,
+            Deprecated deprecated) implements Candidate {
+
+        public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
+                Access access, Contract contract, Visibility visibility, Cost cost, Fusion fusion, Address template,
+                List<Access> otherWays) {
+            this(address, locations, service, withdrawn, planned, access, contract, visibility, cost, fusion, template,
+                    otherWays, null);
+        }
 
         public Version(Address address, List<String> locations, Service service, String withdrawn, String planned,
                 Access access, Contract contract, Visibility visibility, Cost cost, Fusion fusion, Address template) {
@@ -174,16 +192,26 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
             this(address, locations, service, withdrawn, planned, null);
         }
 
-        private Version withContract(Contract c) {
-            return new Version(address, locations, service, withdrawn, planned, access, c, visibility, cost, fusion,
-                    template, otherWays);
+        /** This version with what its specification says, where it doesn't say so itself. */
+        private Version from(Spec spec) {
+            String gone = isWithdrawn() || !spec.isWithdrawn() ? withdrawn
+                    : "version " + address.version().orElseThrow() + " of it was withdrawn: " + spec.withdrawn();
+            return new Version(address, locations, service, gone, planned, access, contract == null ? spec.contract()
+                    : contract, visibility, cost, fusion, template, otherWays, spec.deprecated());
+        }
+
+        @Override
+        public Optional<String> deprecation() {
+            return deprecated == null ? Optional.empty() : Optional.of("was built for version "
+                    + address.version().orElseThrow() + ", which is deprecated: " + deprecated.why() + " Use version "
+                    + deprecated.use().version().orElseThrow() + " instead.");
         }
 
         /** This version as the planner sees it, if it has a contract. */
         public Optional<Action> action() {
             return contract == null ? Optional.empty()
                     : Optional.of(new Action(address, contract, Optional.ofNullable(isWithdrawn() ? withdrawn : null),
-                            isPlanned(), cost, fusion));
+                            isPlanned(), cost, fusion, deprecated != null));
         }
 
         @Override
@@ -378,19 +406,24 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                         + " are both for what runs " + t.runs() + "; only one can be, and a version may name the other");
             }
         }
+        Catalogue read = new Catalogue(fromSpecs(c.capabilities()), c.outcomes(), c.schemas(), c.acceptUndeclared(),
+                c.templates());
         // Specifications first, so that a build with a contract of its own is held to what its version has to do. The rest
         // have their specification's, which needn't be checked again for each.
         List<Action> said = new ArrayList<>();
-        c.capabilities().values().forEach(cap -> cap.specs().stream().filter(s -> s.contract() != null)
+        c.capabilities().values().forEach(cap -> cap.specs().stream()
+                .filter(s -> s.contract() != null && !s.isWithdrawn())
                 .forEach(s -> said.add(Action.of(s.address().toString(), s.contract()))));
-        said.addAll(c.actions());
+        Set<Address> ownContract = new java.util.HashSet<>();
+        c.actions().forEach(a -> ownContract.add(a.address()));
+        read.actions().stream().filter(a -> ownContract.contains(a.address())).forEach(said::add);
         List<String> broken = Problem.contractFaults(said);
         if (!broken.isEmpty()) {
             throw new IllegalArgumentException("catalogue " + where + ": versions break the contracts of earlier ones"
                     + " (a later version within a major must require no more and ensure no less; withdraw it, or"
                     + " make it a new major): " + String.join("; ", broken));
         }
-        return new Catalogue(fromSpecs(c.capabilities()), c.outcomes(), c.schemas(), c.acceptUndeclared(), c.templates());
+        return read;
     }
 
     /**
@@ -421,7 +454,7 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                 joinBy(a.templates(), b.templates(), Template::address));
     }
 
-    /** Each version that gives no contract has the one its specification gives, if there is one. */
+    /** Each version with what its specification says, if there is one: its contract, and where that is in its life. */
     private static Map<String, Capability> fromSpecs(Map<String, Capability> caps) {
         Map<String, Capability> out = new LinkedHashMap<>();
         caps.forEach((name, c) -> {
@@ -429,10 +462,12 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                 out.put(name, c);
                 return;
             }
-            Map<Address, Contract> given = new LinkedHashMap<>();
-            c.specs().stream().filter(s -> s.contract() != null).forEach(s -> given.put(s.address(), s.contract()));
-            out.put(name, new Capability(c.kind(), c.description(), c.versions().stream().map(v -> v.contract() != null
-                    ? v : v.withContract(given.get(CatalogueLog.bare(v.address())))).toList(), c.specs()));
+            Map<Address, Spec> specs = new LinkedHashMap<>();
+            c.specs().forEach(s -> specs.put(s.address(), s));
+            out.put(name, new Capability(c.kind(), c.description(), c.versions().stream().map(v -> {
+                Spec spec = specs.get(CatalogueLog.bare(v.address()));
+                return spec == null ? v : v.from(spec);
+            }).toList(), c.specs()));
         });
         return out;
     }

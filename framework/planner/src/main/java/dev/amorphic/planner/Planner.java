@@ -149,7 +149,7 @@ public final class Planner {
         Facts reachable = merged(merged);
 
         // Only clauses on the way to a want: work back from the wants through the actions that ensure them.
-        List<Action> every = problem.deployable();
+        List<Action> every = problem.withDeprecated();
         Set<Clause> relevant = new HashSet<>(problem.want());
         Set<Action> leading = new HashSet<>();
         grew = true;
@@ -172,10 +172,14 @@ public final class Planner {
             }
         }
 
-        List<Address> wouldHelp = search(problem, every)
+        List<Address> wouldHelp = search(problem, problem.deployable())
                 .map(steps -> steps.stream().map(Found::action).filter(s -> !usable.contains(s)).distinct()
                         .map(Action::address).toList())
                 .orElse(List.of());
-        return new PlanResult.NoPlan(Set.copyOf(reachable.unsatisfied(problem.want())), missing, wouldHelp);
+        List<Address> deprecated = !wouldHelp.isEmpty() ? List.of() : search(problem, every)
+                .map(steps -> steps.stream().map(Found::action).filter(Action::deprecated).distinct()
+                        .map(Action::address).toList())
+                .orElse(List.of());
+        return new PlanResult.NoPlan(Set.copyOf(reachable.unsatisfied(problem.want())), missing, wouldHelp, deprecated);
     }
 }

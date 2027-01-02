@@ -24,6 +24,8 @@
 #   spec        pkg:amorphic/pricing-calc@1.1: what a version has to do, whoever builds it. It is never run
 #     spec        description: what it does, in words. This is what makes the entry a spec
 #     contract    the same for the planner, as below. Every build of the version has it
+#     lifecycle   deprecated: { why, use }, once it has a known problem: what was built for it carries on, and nothing
+#                 new is brought in for it; withdrawn: nothing built for it may be used, and why
 #   version     pkg:amorphic/pricing-calc@1.1?lang=java: something built, that can run
 #     placement   locations: where it may run: remote (its own service), local (in-process), file; and for
 #                 remote, the compose service and URL it is reachable at
@@ -205,8 +207,9 @@ changes:
     link: { covers: [pkg:amorphic/pricing-calc, "pkg:outcome/*"], callers: [planner], uses: [shadow] }
 
   - entry: pkg:amorphic/pricing-calc@1.0
-    note: "What version 1.0 has to do, whoever builds it, so the planner can use it. It doesn't say what to do with exactly half a penny, which nobody noticed until shadow caught Java 1.0 rounding it up where Python rounds it to the even digit."
+    note: "What version 1.0 has to do, whoever builds it, so the planner can use it. It doesn't say what to do with exactly half a penny, which nobody noticed until shadow caught Java 1.0 rounding it up where Python rounds it to the even digit. So it is deprecated: what was built for it carries on, and nothing new is brought in for it."
     spec: { description: "An amount converted to another currency, rounded to 2 decimal places." }
+    lifecycle: { deprecated: { why: It doesn't say how half a penny is rounded., use: pkg:amorphic/pricing-calc@1.1 } }
     contract:
       request: pkg:schema/pricing-calc-convert-request@1.0
       requires: { amount: pkg:schema/amount@1.0, from: pkg:schema/currency@1.0 is source, to: pkg:schema/currency@1.0 is target }

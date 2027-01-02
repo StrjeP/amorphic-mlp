@@ -161,6 +161,36 @@ class ConciergeTest {
         assertThat(d.warnings()).containsExactly(GAS + " was withdrawn: it burns the crust");
     }
 
+    static final String TOO_VAGUE = """
+            - entry: pkg:kitchen/bake@1.3
+              spec: { description: Golden bread. }
+            - entry: pkg:kitchen/bake@1.2
+              spec: { description: Bread. }
+              lifecycle: { deprecated: { why: It doesn't say how brown., use: pkg:kitchen/bake@1.3 } }
+            """;
+
+    @Test
+    void aDeprecatedOneIsSecondBestAndComesWithAWarning() {
+        kitchen.knows(NEW).knows(ELECTRIC).says(TOO_VAGUE).runs(NEW, CELLAR).runs(ELECTRIC, WALL)
+                .hasServed(NEW, CELLAR).hasServed(ELECTRIC, WALL);
+
+        Directions better = directions(kitchen.ask(BAKE));
+        assertThat(better.version()).hasToString(ELECTRIC);
+        assertThat(better.warnings()).isEmpty();
+        assertThat(directions(kitchen.ask(BAKE + "@1.2")).warnings()).containsExactly(NEW + " was built for version 1.2, which"
+                + " is deprecated: It doesn't say how brown. Use version 1.3 instead.");
+    }
+
+    @Test
+    void aDeprecatedOneThatServesCarriesOn() {
+        kitchen.knows(NEW).knows(ELECTRIC).says(TOO_VAGUE).runs(NEW, CELLAR).runs(ELECTRIC, WALL)
+                .table("serve", NEW, CELLAR).hasServed(ELECTRIC, WALL);
+
+        Directions d = directions(kitchen.ask(BAKE));
+        assertThat(d.version()).hasToString(NEW);
+        assertThat(d.warnings()).hasSize(1);
+    }
+
     @Test
     void aCallerGetsOnlyWhatItMayHave() {
         kitchen.knows(GAS, "visibility: { stage: private, callers: [baker] }").runs(GAS, CELLAR).table("serve", GAS, CELLAR);

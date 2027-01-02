@@ -55,6 +55,7 @@
 - In the app, `POST /planner/plans/{problem}` (`PlannerController`, `./demo plan <problem>`) plans a problem from `demos/pricing/run/problems.yaml` (`Problems`) and adds the recipe.
 - What `pricing-calc` 1.0 and 1.1 have to do is in two specs, `pkg:amorphic/pricing-calc@1.0` and `@1.1` (changes 31 and 32; spec 05, section 52). Python 1.0 and both Java versions give no contract of their own, so each has its spec's. The demo catalogue is at change 38 after story 2's changes 33 to 38.
 - **1.0 doesn't say how half a penny is rounded, and 1.1 does** (the condition `rounded-half-even`, also on `batch-convert`, and required by `sum` and by both problems in `problems.yaml`; `RoundingContractTest`). So while only Python runs, `./demo plan quote` finds no plan, though Python does round that way: nothing has recorded it yet (step 3 of `docs/spec-versions-plan.md`).
+- **1.0 is deprecated** (spec 05, section 53), in change 31 itself, so the change numbers that the pages quote stayed as they were. Step 4 of the plan moves it into the story.
 - Both were put into those changes in the file on 2 January 2027, and not added as later ones, because a contract is fixed once given; every run starts from the file.
 - The demo runs both stores from copies, `.run/records/workshop.yaml` and `.run/records/catalogue.yaml` plus `schemas/` (`./demo step` makes them, `./demo down` removes them; the app and the catalogue service both read `/records`; tests use temp copies).
 - `./demo widen <outcome@version> <stage>` appends a visibility change to the app's workshop by hand.
