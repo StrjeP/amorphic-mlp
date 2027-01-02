@@ -227,13 +227,33 @@ public final class RecipesOfParts {
         }
         if (needs) {
             List<String> faults = new ArrayList<>();
-            read(e).parts().values().stream().filter(p -> !p.open()).forEach(p -> faults.addAll(standing(p.is())));
+            read(e).parts().values().stream().filter(p -> !p.open()).forEach(p -> {
+                faults.addAll(standing(p.is()));
+                faults.addAll(deprecated(p.is()));
+            });
             if (!faults.isEmpty()) {
                 throw new IllegalArgumentException(String.join("; ", faults));
             }
         } else {
             fill(fills(e), with(e));
+            List<String> old = with(e).values().stream().flatMap(v -> deprecated(v).stream()).toList();
+            if (!old.isEmpty()) {
+                throw new IllegalArgumentException(String.join("; ", old));
+            }
         }
+    }
+
+    /** Why nothing new should be made from {@code version}, though what was made from it may carry on. */
+    private List<String> deprecated(Address version) {
+        return specOf(version).map(spec -> body(spec, Aspects.LIFECYCLE).path("deprecated")).filter(d -> !d.isMissingNode())
+                .map(d -> List.of(version + " was built for " + CatalogueLog.bare(version) + ", which is deprecated ("
+                        + d.path("why").asText() + "): use " + d.path("use").asText())).orElse(List.of());
+    }
+
+    /** The specification that {@code version} was built for, if it has an entry. */
+    private Optional<Entry> specOf(Address version) {
+        return version.version().isEmpty() ? Optional.empty()
+                : Optional.ofNullable(entries.get(CatalogueLog.bare(version))).filter(s -> s.kind() == Aspects.Kind.SPEC);
     }
 
     /** Only one with nothing left open can say how it is called, and it has to be in the way that its front is asked. */
@@ -303,12 +323,15 @@ public final class RecipesOfParts {
                 + " and not a version of something");
     }
 
-    private static List<String> gone(Entry e) {
+    private List<String> gone(Entry e) {
         JsonNode lifecycle = body(e, Aspects.LIFECYCLE);
         List<String> why = new ArrayList<>();
         if (!lifecycle.path("withdrawn").asText().isBlank()) {
             why.add(e.address() + " is withdrawn (" + lifecycle.path("withdrawn").asText() + ")");
         }
+        specOf(e.address()).map(spec -> body(spec, Aspects.LIFECYCLE).path("withdrawn").asText()).filter(w -> !w.isBlank())
+                .ifPresent(w -> why.add(e.address() + " was built for " + CatalogueLog.bare(e.address())
+                        + ", which is withdrawn (" + w + ")"));
         if (!lifecycle.path("planned").asText().isBlank()) {
             why.add(e.address() + " isn't built yet (" + lifecycle.path("planned").asText() + ")");
         }

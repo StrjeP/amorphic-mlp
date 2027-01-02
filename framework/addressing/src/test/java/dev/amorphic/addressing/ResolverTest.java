@@ -3,11 +3,20 @@ package dev.amorphic.addressing;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class ResolverTest {
 
-    record Entry(Address address, boolean isWithdrawn, boolean isPlanned) implements Candidate {
+    record Entry(Address address, boolean isWithdrawn, boolean isPlanned, Optional<String> deprecation) implements Candidate {
+        Entry(Address address, boolean isWithdrawn, boolean isPlanned) {
+            this(address, isWithdrawn, isPlanned, Optional.empty());
+        }
+
+        static Entry deprecated(String a) {
+            return new Entry(Address.parse(a), false, false, Optional.of("is deprecated: it mumbles."));
+        }
+
         static Entry of(String a) {
             return new Entry(Address.parse(a), false, false);
         }
@@ -70,6 +79,31 @@ class ResolverTest {
                 + "pkg:amorphic/greeter@1.9?lang=java, pkg:amorphic/greeter@3.0?lang=java (planned)");
         assertThat(((Resolution.NoMatch<Entry>) resolve("pkg:amorphic/unknown@*")).reason())
                 .isEqualTo("nothing matches pkg:amorphic/unknown@*; available: none");
+    }
+
+    private static Resolution.Resolved<Entry> among(String request, Entry... known) {
+        return (Resolution.Resolved<Entry>) Resolver.resolve(Address.parse(request), List.of(known), Preference.HIGHEST_VERSION);
+    }
+
+    @Test
+    void oneThatCanBeUsedComesBeforeAWithdrawnOneOfTheSameVersion() {
+        // Both are exactly what was asked for, and java comes first in canonical order.
+        var r = among("pkg:amorphic/greeter@1.0", Entry.withdrawn("pkg:amorphic/greeter@1.0?lang=java"),
+                Entry.of("pkg:amorphic/greeter@1.0?lang=python"));
+        assertThat(r.candidate().address()).hasToString("pkg:amorphic/greeter@1.0?lang=python");
+        assertThat(r.warnings()).isEmpty();
+    }
+
+    @Test
+    void aDeprecatedOneIsChosenOnlyWhenNothingElseWillDoAndWithAWarning() {
+        Entry old = Entry.deprecated("pkg:amorphic/greeter@1.1");
+        Entry fine = Entry.of("pkg:amorphic/greeter@1.0");
+        assertThat(among("pkg:amorphic/greeter@1.*", old, fine).candidate()).isEqualTo(fine);
+        for (String request : List.of("pkg:amorphic/greeter@1.1", "pkg:amorphic/greeter@*")) {
+            var r = among(request, old);
+            assertThat(r.candidate()).isEqualTo(old);
+            assertThat(r.warnings()).containsExactly("pkg:amorphic/greeter@1.1 is deprecated: it mumbles.");
+        }
     }
 
     @Test

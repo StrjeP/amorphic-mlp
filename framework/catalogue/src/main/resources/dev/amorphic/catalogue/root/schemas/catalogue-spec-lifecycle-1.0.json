@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pkg:schema/catalogue-spec-lifecycle@1.0",
+  "title": "Where a specification is in its life. deprecated: it has a known problem, so what was built for it carries on and nothing new is; withdrawn: nothing built for it may be used",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "deprecated": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "why": {
+          "type": "string",
+          "minLength": 1
+        },
+        "use": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "why",
+        "use"
+      ]
+    },
+    "withdrawn": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

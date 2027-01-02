@@ -60,6 +60,8 @@ The specification gets better too. Version 1.0 of it says only that an amount is
 
 Version 1.1 of the specification closes that gap, and now one of the cases tells the two ways apart. The **catalogue** holds both versions, each with its **contract**, which says what it needs and what it gives. In 1.0 that is an amount that is `converted`. In 1.1 it is `converted, rounded-half-even`, and a later 1.x that leaves that out is refused.
 
+Version 1.0 of the specification is then marked **deprecated**. Python was built for it, and carries on. But nothing new is brought in for it, and the mark says to use 1.1 instead. That is milder than withdrawn, which Java 1.0 is, because that gave wrong prices.
+
 A contract is only what something says it does. Java 1.0 could have said that it followed 1.1, and been wrong. It takes the test and the comparison to show that it's true.
 
 Java 1.1 is then compared in shadow, as 1.0 was. Thousands of answers now match in a row and the gate passes. The new test runs whenever Java is built, so the bug can't quietly return. Java has shown that it gives the same answers, but it hasn't served a real customer yet.

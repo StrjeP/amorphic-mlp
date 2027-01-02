@@ -71,6 +71,13 @@ class CatalogueTest {
     }
 
     @Test
+    void askedForOnePointZeroTheOneThatMayBeUsedIsChosenWithAWarning() {
+        var r = (Resolution.Resolved<Catalogue.Version>) catalogue.resolve(Address.parse("pkg:amorphic/pricing-calc@1.0"));
+        assertThat(r.candidate().address()).hasToString("pkg:amorphic/pricing-calc@1.0?lang=python");
+        assertThat(r.warnings()).singleElement().asString().contains("deprecated").contains("Use version 1.1 instead.");
+    }
+
+    @Test
     void aBadAddressFailsTheLoad(@TempDir Path dir) throws Exception {
         Path bad = dir.resolve("catalogue.yaml");
         Files.writeString(bad, """

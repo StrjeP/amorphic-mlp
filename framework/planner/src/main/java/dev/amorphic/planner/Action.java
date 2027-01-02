@@ -9,13 +9,19 @@ import java.util.Optional;
  * One version of an action, as the catalogue lists it: its address, its contract, its standing and what it costs.
  * {@code withdrawn} holds a human's reason; {@code planned} means not built; {@code cost} is what one step of it
  * costs, as the catalogue says ({@link Cost#NONE} when it doesn't). {@code fusion}, or null, says how it can run inside
- * one pass with others ({@link Fusion}).
+ * one pass with others ({@link Fusion}). {@code deprecated} means that what it was built for has a known problem, so nothing new
+ * is planned with it.
  *
  * <p>An action is not a kind of its own: any catalogued version with a contract is one, so a capability such as
  * {@code pkg:amorphic/greeter@1.0?lang=java} is an action as soon as its contract is written down.
  */
 public record Action(Address address, Contract contract, Optional<String> withdrawn, boolean planned, Cost cost,
-        Fusion fusion) implements Candidate {
+        Fusion fusion, boolean deprecated) implements Candidate {
+
+    public Action(Address address, Contract contract, Optional<String> withdrawn, boolean planned, Cost cost,
+            Fusion fusion) {
+        this(address, contract, withdrawn, planned, cost, fusion, false);
+    }
 
     public Action(Address address, Contract contract, Optional<String> withdrawn, boolean planned, Cost cost) {
         this(address, contract, withdrawn, planned, cost, null);

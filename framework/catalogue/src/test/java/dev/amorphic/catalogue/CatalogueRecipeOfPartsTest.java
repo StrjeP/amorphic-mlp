@@ -222,6 +222,24 @@ class CatalogueRecipeOfPartsTest {
                 OVER_REST + " is withdrawn", LARDER + " is withdrawn");
     }
 
+    private static String larder(String version, String lifecycle) {
+        return "  - entry: pkg:kitchen/larder@" + version + "\n    spec: { description: Says what is on the shelves. }\n"
+                + lifecycle;
+    }
+
+    @Test
+    void nothingNewIsMadeFromWhatIsDeprecatedAndWhatIsThereCarriesOn() {
+        String old = larder("1.1", "") + larder("1.0", "") + "  - entry: pkg:kitchen/larder@1.0\n"
+                + "    lifecycle: { deprecated: { why: It can't count jars., use: pkg:kitchen/larder@1.1 } }\n";
+        refused(KITCHEN + RECIPE + old + FILLED, LARDER + " was built for pkg:kitchen/larder@1.0, which is deprecated"
+                + " (It can't count jars.): use pkg:kitchen/larder@1.1");
+        assertThat(recipes(KITCHEN + RECIPE + FILLED + old).filled(LARDER_OVER_REST).parts()).containsValue(LARDER);
+
+        RecipesOfParts gone = recipes(KITCHEN + RECIPE + FILLED + larder("1.0", "    lifecycle: { withdrawn: It lost the jam. }\n"));
+        assertThatThrownBy(() -> gone.filled(LARDER_OVER_REST)).hasMessageContaining(
+                "was built for pkg:kitchen/larder@1.0, which is withdrawn (It lost the jam.)");
+    }
+
     @Test
     void aRecipeSaysWhatItNeedsOrFillsFromTheStartAndNotBoth() {
         String about = "  - entry: pkg:recipe/over-rest@1.0\n    about: { description: Something., owner: somebody }\n";

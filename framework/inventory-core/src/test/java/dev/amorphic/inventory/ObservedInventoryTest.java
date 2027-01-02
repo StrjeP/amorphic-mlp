@@ -158,6 +158,16 @@ class ObservedInventoryTest {
     }
 
     @Test
+    void saysWhichVersionsWereBuiltForSomethingDeprecated() {
+        var s = observe(new RoutingView(1, "stage-4.yaml", List.of(role("serve", J11, "local", null))), evidence(1, 200), up());
+        var py = s.catalogue().stream().filter(e -> e.address().equals(PY)).findFirst().orElseThrow();
+        assertThat(py.deprecated().use()).isEqualTo("pkg:amorphic/pricing-calc@1.1");
+        assertThat(py.withdrawn()).isNull();
+        assertThat(s.catalogue().stream().filter(e -> e.address().equals(J11))).allMatch(e -> e.deprecated() == null);
+        assertThat(s.problems()).isEmpty();
+    }
+
+    @Test
     void reportsCatalogueProblemsWithoutBlockingReadiness() {
         var table = new RoutingView(2, "custom.yaml", List.of(
                 role("serve", PY, "local", null),                       // python may not run locally

@@ -192,6 +192,47 @@ class RuleGovernorTest {
         });
     }
 
+    /** The demo's catalogue, in which 1.1 turns out to have a fault as well, and a 1.2 that nobody has built puts it right. */
+    void oneOneIsDeprecated() throws Exception {
+        catalogue = dev.amorphic.catalogue.CatalogueLog.parse(Files.readString(ENV.resolve("catalogue.yaml")) + """
+
+                  - entry: pkg:amorphic/pricing-calc@1.2
+                    spec: { description: Says which day's rate. }
+                  - entry: pkg:amorphic/pricing-calc@1.1
+                    lifecycle: { deprecated: { why: It doesn't say which day's rate., use: pkg:amorphic/pricing-calc@1.2 } }
+                """, ENV, "the demo's, later").fold(dev.amorphic.addressing.Address.parse("pkg:catalogue/demo")).catalogue();
+    }
+
+    @Test
+    void nothingIsBroughtInForADeprecatedVersion() throws Exception {
+        oneOneIsDeprecated();
+        table.set(stage(stageFile("0"), 1));
+        evidence.set(servedOnly(1, PY, 200));
+        assertThat(governor().propose(T)).isInstanceOf(Governor.NoChange.class);
+    }
+
+    @Test
+    void oneOnItsWayInGoesNoFurtherOnceWhatItWasBuiltForIsDeprecated() throws Exception {
+        oneOneIsDeprecated();
+        for (String step : List.of("1b", "2")) {
+            table.set(stage(stageFile(step), 3));
+            evidence.set(compared(3, PY, J11, 1200, 0));
+            assertThat(governor().propose(T)).as(step).isInstanceOfSatisfying(Governor.Holding.class, h -> {
+                assertThat(h.rule()).isEqualTo("hold-on-deprecated");
+                assertThat(h.details()).containsExactly(J11 + " was built for version 1.1, which is deprecated: It doesn't say"
+                        + " which day's rate. Use version 1.2 instead.");
+            });
+        }
+    }
+
+    @Test
+    void aDeprecatedOneThatAnswersEveryoneCarriesOn() throws Exception {
+        oneOneIsDeprecated();
+        table.set(stage(stageFile("3"), 6));
+        evidence.set(compared(6, J11, PY, 1200, 0));
+        assertThat(proposed(governor().propose(T)).rule()).isEqualTo("retire-shadow");
+    }
+
     @Test
     void aHoldNamesTheInstancesTheTopologyAndTheOutcomeThatDiffered() throws Exception {
         table.set(stage(stageFile("1b"), 3));
@@ -242,11 +283,11 @@ class RuleGovernorTest {
     }
 
     @Test
-    void stage3DeprecatesTheOldVersionWhichIsStage3b() throws Exception {
+    void stage3RetiresTheOldVersionWhichIsStage3b() throws Exception {
         table.set(stage(stageFile("3"), 6));
         evidence.set(compared(6, J11, PY, 1200, 0));
         Proposal p = proposed(governor().propose(T));
-        assertThat(p.rule()).isEqualTo("deprecate");
+        assertThat(p.rule()).isEqualTo("retire-shadow");
         assertThat(p.toTable()).isEqualTo(stageFile("3b"));
     }
 

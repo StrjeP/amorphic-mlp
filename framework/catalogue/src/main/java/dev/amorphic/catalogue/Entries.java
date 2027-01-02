@@ -69,6 +69,7 @@ public final class Entries {
                     ObjectNode s = F.objectNode().put("address", e.address().toString());
                     copy(body(e, Aspects.SPEC), s, "description");
                     nest(e, Aspects.CONTRACT, s);
+                    flatten(e, Aspects.LIFECYCLE, s);
                     capability(caps, Address.of(e.address().kind(), e.address().name())).withArray("specs").add(s);
                 }
                 case OUTCOME -> {

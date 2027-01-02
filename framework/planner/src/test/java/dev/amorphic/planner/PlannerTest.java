@@ -212,6 +212,29 @@ class PlannerTest {
         assertThat(Problem.contractFaults(actions)).isEmpty();
     }
 
+    private static Action deprecated(String address, Contract c) {
+        return new Action(Address.parse(address), c, Optional.empty(), false, Cost.NONE, null, true);
+    }
+
+    private static PlanResult mixing(Action... actions) {
+        return Planner.plan(new Problem("test", Map.of(), Set.of(Clause.parse("pkg:schema/dough@1.0")), List.of(actions),
+                Set.of(Address.parse("pkg:amorphic/mix@1.1")), "test"));
+    }
+
+    @Test
+    void nothingNewIsPlannedWithWhatIsDeprecatedEvenIfItRuns() {
+        Contract c = contract(fields(), fields("dough", "pkg:schema/dough@1.0"));
+        PlanResult.NoPlan none = (PlanResult.NoPlan) mixing(deprecated("pkg:amorphic/mix@1.1", c));
+        assertThat(none.missing()).isEmpty();
+        assertThat(none.wouldHelp()).isEmpty();
+        assertThat(none.deprecated()).containsExactly(Address.parse("pkg:amorphic/mix@1.1"));
+
+        PlanResult.NoPlan better = (PlanResult.NoPlan) mixing(deprecated("pkg:amorphic/mix@1.1", c),
+                Action.of("pkg:amorphic/mix@1.0", c));
+        assertThat(better.wouldHelp()).containsExactly(Address.parse("pkg:amorphic/mix@1.0"));
+        assertThat(better.deprecated()).isEmpty();
+    }
+
     @Test
     void addressesMustBePinned() {
         assertThatThrownBy(() -> Clause.parse("pkg:schema/flour@1.*")).hasMessageContaining("pkg:schema/flour@1.*");

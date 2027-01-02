@@ -815,7 +815,8 @@ cmd_plan() {
     (if .noPlan then
        "No plan.",
        (if (.noPlan.missing | length) > 0 then "  No step in the catalogue gives: \([.noPlan.missing[] | fact] | join(", "))" else empty end),
-       (if (.noPlan.wouldHelp | length) > 0 then "  In the catalogue but not running, and would make a plan: \(.noPlan.wouldHelp | join(", "))" else empty end)
+       (if (.noPlan.wouldHelp | length) > 0 then "  In the catalogue but not running, and would make a plan: \(.noPlan.wouldHelp | join(", "))" else empty end),
+       (if (.noPlan.deprecated | length) > 0 then "  Would make a plan, but was built for a version that is deprecated: \(.noPlan.deprecated | join(", "))" else empty end)
      else
        "The plan has \(.plan.steps | length) step\(if (.plan.steps | length) == 1 then "" else "s" end) (\(.plan.address[0:40])…):",
        (.plan.steps | to_entries[] | "  \(.key + 1). \(.value)"),
@@ -920,7 +921,8 @@ cmd_inventory() {
       elif .withdrawn then "withdrawn: not to be used"
       elif (.routedAs | length) > 0 then "in use as \(.routedAs | join(", "))"
       elif .runningAs then .runningAs
-      else "not in the address table" end;
+      else "not in the address table" end
+      + (if .deprecated and (.planned or .withdrawn | not) then " (version \(.address | capture("@(?<v>[0-9.]+)").v) is deprecated: use \(.deprecated.use | sub(".*@"; "")))" else "" end);
     "In the catalogue, the work:",
     (.catalogue[] | select(.kind != "tooling") | "  \(.address): \(state)" + (if .from then "  (from \(.from))" else "" end)),
     "",

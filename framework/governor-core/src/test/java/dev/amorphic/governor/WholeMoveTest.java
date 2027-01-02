@@ -2,7 +2,9 @@ package dev.amorphic.governor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.CatalogueLog;
 import dev.amorphic.inventory.CatalogueView;
 import dev.amorphic.inventory.EvidenceView;
 import dev.amorphic.inventory.HealthCheck;
@@ -287,8 +289,11 @@ class WholeMoveTest {
 
     @Test
     void aWithdrawnVersionCannotBeGivenAWholeMove() throws Exception {
-        live(stage4b(10).replace(J11, RuleGovernorTest.J10), 9); // withdrawn in the demo's catalogue
-        evidence = RuleGovernorTest.compared(9, RuleGovernorTest.J10, RuleGovernorTest.J10, 150, 0);
+        catalogue = CatalogueLog.parse(Files.readString(ENV.resolve("catalogue.yaml")) + "\n  - entry: " + J11
+                + "\n    lifecycle: { withdrawn: It rounds down. }\n", ENV, "the demo's, later")
+                .fold(Address.parse("pkg:catalogue/demo")).catalogue();
+        live(stage4b(10), 9);
+        matched(150);
         assertThat(proposed().wholeMove()).isNull();
     }
 

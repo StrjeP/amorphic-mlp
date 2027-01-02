@@ -234,6 +234,7 @@ public final class CatalogueLog {
                     throw new IllegalArgumentException("catalogue " + where + ": " + e.address() + " has "
                             + Aspects.OTHER_WAYS + " to call it, but no " + Aspects.ACCESS + " saying the usual one");
                 });
+        all.stream().filter(e -> e.kind() == Aspects.Kind.SPEC).forEach(e -> checkUse(e, f.entries));
         Places places = Places.of(all);
         places.specified().stream().map(Entry::address).filter(p -> places.reach(p).contains(p)).findFirst().ifPresent(p -> {
             throw new IllegalArgumentException("catalogue " + where + ": a place can't be inside itself, but " + p + " is");
@@ -245,6 +246,21 @@ public final class CatalogueLog {
                     + Recipe.inWords(loop));
         }
         return new CatalogueCopy(catalogue, changeNumber(), all, f.acceptUndeclared, read);
+    }
+
+    /** Whoever is told that a specification is deprecated is told what to use, so that has to be one, and another one. */
+    private void checkUse(Entry spec, Map<Address, Entry> entries) {
+        Aspect lifecycle = spec.aspects().get(Aspects.LIFECYCLE);
+        if (lifecycle == null || !lifecycle.body().has("deprecated")) {
+            return;
+        }
+        Address use = Address.parse(lifecycle.body().path("deprecated").path("use").asText());
+        Entry instead = entries.get(use);
+        if (use.equals(spec.address()) || instead == null || instead.kind() != Aspects.Kind.SPEC
+                || !use.kind().equals(spec.address().kind()) || !use.name().equals(spec.address().name())) {
+            throw new IllegalArgumentException("catalogue " + where + ": " + spec.address() + " is deprecated, and says to use "
+                    + use + ", which isn't another specification of the same thing here");
+        }
     }
 
     /** The entries as changes are applied, with the definition in force for each kind. */

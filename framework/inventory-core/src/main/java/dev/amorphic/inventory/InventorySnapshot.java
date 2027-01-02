@@ -137,16 +137,24 @@ public record InventorySnapshot(
     /**
      * One catalogued version: the roles it plays in the address table, and, for tooling the table doesn't
      * route yet, where it is actually running. {@code from} names the catalogue it came from when that is not the one
-     * read first (the workshop, by referral); null otherwise.
+     * read first (the workshop, by referral); null otherwise. {@code deprecated} is set if what it was built for is.
      */
     public record CatalogueEntry(String capability, String kind, String address, List<String> locations,
-            String withdrawn, String planned, List<String> routedAs, String runningAs, String from) {
+            String withdrawn, String planned, List<String> routedAs, String runningAs, String from, Deprecated deprecated) {
+
+        public CatalogueEntry(String capability, String kind, String address, List<String> locations,
+                String withdrawn, String planned, List<String> routedAs, String runningAs, String from) {
+            this(capability, kind, address, locations, withdrawn, planned, routedAs, runningAs, from, null);
+        }
 
         public CatalogueEntry(String capability, String kind, String address, List<String> locations,
                 String withdrawn, String planned, List<String> routedAs, String runningAs) {
             this(capability, kind, address, locations, withdrawn, planned, routedAs, runningAs, null);
         }
     }
+
+    /** What is wrong with the specification that a version was built for, and the address of the one to use instead. */
+    public record Deprecated(String why, String use) {}
 
     /**
      * The versions running now: what the table routes inside the app, each version that answered as itself wherever

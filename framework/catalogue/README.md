@@ -49,7 +49,7 @@ Some things may never be changed at all. What a version needs and gives back is 
 
 ## What else it holds
 
-- **Specs:** what a version has to do, in words and as a contract, whoever builds it. A gas oven and a wood oven can both be built to the same one. Nobody can be sent to a spec, because there is nothing there to do the work.
+- **Specs:** what a version has to do, in words and as a contract, whoever builds it. A gas oven and a wood oven can both be built to the same one. Nobody can be sent to a spec, because there is nothing there to do the work. One with a known problem can be marked **deprecated**, with the one to use instead. Whatever was built for it carries on, and nothing new is brought in for it.
 - **Recipes:** the steps that make something people want, called an **outcome**. The [planner](../planner/README.md) can add these. A recipe may ask for what another one makes, but never for itself, however far down.
 - **Schemas:** the shape of the data that each step is sent and gives back.
 - **How to call a version.** One that runs as a service may answer in several ways, such as over REST as well as in the framework's own form. The catalogue can list them all, with the usual one first.

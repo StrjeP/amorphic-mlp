@@ -16,6 +16,8 @@
 #
 # Situations:
 #   shadow-withdrawn        the shadow is a version the catalogue marks withdrawn
+#   coming-in-deprecated    the version on its way in (the canary, or a shadow newer than the serving version) was built
+#                           for a spec that the catalogue marks deprecated
 #   mismatch                any comparison has a mismatch
 #   serving-alone-newer     only a serving version is routed, and the catalogue has a newer version
 #   shadow-newer            a shadow is routed and it is newer than the serving version
@@ -50,6 +52,11 @@ rules:
     propose: shadow-newest
     why: A person withdrew the version being compared, so it may not be used. Compare the newest version instead.
 
+  - id: hold-on-deprecated
+    when: coming-in-deprecated
+    propose: hold
+    why: The version on its way in was built for a specification with a known problem. It goes no further, and what answers now carries on.
+
   - id: hold-on-mismatch
     when: mismatch
     propose: hold
@@ -82,7 +89,7 @@ rules:
     propose: promote
     why: It has answered half the customers, and every answer matched. Let it answer them all, and keep the old one to check it.
 
-  - id: deprecate
+  - id: retire-shadow
     when: shadow-older
     gate: 1000
     propose: drop-shadow
