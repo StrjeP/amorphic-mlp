@@ -1,6 +1,7 @@
 package dev.amorphic.inventory;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.amorphic.expectation.EvalRunLog;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +36,16 @@ public final class HttpSources {
     public static Sources.Catalogues catalogue(String appUrl) {
         String target = Http.base(appUrl) + "/catalogue";
         return () -> CatalogueView.read(read(target));
+    }
+
+    /** How each running version did on the test cases it was sent, as the app recorded it ({@code GET /eval-runs}). */
+    public static Sources.Runs runs(String appUrl) {
+        String target = Http.base(appUrl) + "/eval-runs";
+        return () -> {
+            List<EvalRunLog.Entry> out = new ArrayList<>();
+            Json.MAPPER.readTree(read(target)).forEach(n -> out.add(EvalRunLog.Entry.read(n)));
+            return out;
+        };
     }
 
     /** Reads an address table's {@code capabilities} (as JSON) into the roles it routes. */

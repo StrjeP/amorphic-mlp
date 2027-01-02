@@ -3,11 +3,10 @@ package dev.amorphic.demo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.catalogue.Catalogue;
 import dev.amorphic.catalogue.CatalogueLog;
+import dev.amorphic.expectation.EvalSet;
 import dev.amorphic.planner.Action;
 import dev.amorphic.planner.Clause;
 import dev.amorphic.planner.Contract;
@@ -26,7 +25,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * How half a penny is rounded is part of what a converter must do, since version 1.1. The contracts say so, and the shared
+ * How half a penny is rounded is part of what a converter must do, since version 1.1. The contracts say so, and the version's test
  * cases can tell a converter that does it from one that doesn't: Java 1.0 passed every case there was, and was wrong.
  */
 class RoundingContractTest {
@@ -80,14 +79,32 @@ class RoundingContractTest {
     }
 
     @Test
-    void theSharedCasesCanTellTheRuleFromRoundingUp() throws IOException {
-        JsonNode golden = new ObjectMapper().readTree(Path.of(System.getProperty("golden.vectors")).toFile());
-        assertThat(golden.path("rounding").asText()).isEqualTo("HALF_EVEN");
-        assertThat(golden.path("cases")).anyMatch(c -> {
-            BigDecimal exact = new BigDecimal(c.path("amount").asText()).multiply(new BigDecimal(
-                    golden.path("rates").path(c.path("from").asText() + ":" + c.path("to").asText()).asText()));
-            return !exact.setScale(2, RoundingMode.HALF_UP).equals(new BigDecimal(c.path("expected").asText()));
-        });
+    void onlyTheCasesOf1_1CanTellTheRuleFromRoundingUp() {
+        assertThat(wrongWhen(RoundingMode.HALF_UP, "1.0")).isEmpty();
+        assertThat(wrongWhen(RoundingMode.HALF_UP, "1.1")).containsExactly("732.98 GBP to USD");
+        assertThat(wrongWhen(RoundingMode.HALF_EVEN, "1.0")).isEmpty();
+        assertThat(wrongWhen(RoundingMode.HALF_EVEN, "1.1")).isEmpty();
+    }
+
+    /** What was agreed for 1.0 still holds, so whatever meets 1.1 meets 1.0 too. */
+    @Test
+    void everyCaseOf1_0IsACaseOf1_1() {
+        assertThat(cases("1.1").cases()).containsAll(cases("1.0").cases()).hasSize(cases("1.0").cases().size() + 1);
+    }
+
+    private static EvalSet cases(String version) {
+        return EvalSet.read(CATALOGUE.capabilities().get("pricing-calc").specs().stream()
+                .filter(s -> s.address().toString().endsWith("@" + version)).findFirst().orElseThrow().cases());
+    }
+
+    /** The cases of this version that a converter which rounds this way would get wrong. */
+    private static List<String> wrongWhen(RoundingMode rounds, String version) {
+        Map<String, String> rates = Map.of("GBP:USD", "1.25", "EUR:USD", "1.05", "GBP:EUR", "1.19");
+        return cases(version).cases().stream().filter(c -> {
+            BigDecimal exact = new BigDecimal(c.ask().path("amount").asText()).multiply(new BigDecimal(
+                    rates.get(c.ask().path("from").asText() + ":" + c.ask().path("to").asText())));
+            return !exact.setScale(2, rounds).toPlainString().equals(c.answer().path("amount").asText());
+        }).map(EvalSet.Case::id).toList();
     }
 
     /** The catalogue's contracts, but this version's no longer says how it rounds. */

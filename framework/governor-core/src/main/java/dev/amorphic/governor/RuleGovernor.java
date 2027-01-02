@@ -549,7 +549,8 @@ public final class RuleGovernor implements Governor {
         State(String capability, List<RoutingView.Role> all, Catalogue cat, InventorySnapshot snapshot) {
             this.capability = capability;
             this.all = all;
-            this.cat = cat;
+            // A version built for a deprecated specification may have been shown to meet the one to use instead.
+            this.cat = cat.knowing(snapshot.met());
             this.snapshot = snapshot;
             this.evidence = snapshot.evidence();
             this.serving = find("serve");
@@ -579,7 +580,8 @@ public final class RuleGovernor implements Governor {
         }
 
         /**
-         * What is wrong with the version that is on its way to answering everyone, if what it was built for is deprecated.
+         * What is wrong with the version that is on its way to answering everyone, if what it was built for is deprecated
+         * and it hasn't been shown to meet a specification that isn't.
          * One that serves already carries on, and so does an older one that is only there to compare with.
          */
         List<String> deprecatedComingIn() {

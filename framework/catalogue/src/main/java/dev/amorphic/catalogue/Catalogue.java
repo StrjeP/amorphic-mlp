@@ -109,10 +109,12 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
      * What a version has to do, apart from any build of it: in words, and as a contract. A build that gives no contract of
      * its own has this one. It isn't a {@link Candidate}, since there is nothing to send a request to. {@code deprecated}
      * is set once it has a known problem, and {@code withdrawn} once nothing built for it may be used; both pass to each
-     * build of it.
+     * build of it. {@code cases}, where there are any, are the test cases that show whether a build meets it, as the entry
+     * has them.
      */
-    public record Spec(Address address, String description, Contract contract, Deprecated deprecated, String withdrawn) {
-        private boolean isWithdrawn() {
+    public record Spec(Address address, String description, Contract contract, JsonNode cases, Deprecated deprecated,
+            String withdrawn) {
+        public boolean isWithdrawn() {
             return withdrawn != null && !withdrawn.isBlank();
         }
     }
@@ -198,6 +200,15 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
                     : "version " + address.version().orElseThrow() + " of it was withdrawn: " + spec.withdrawn();
             return new Version(address, locations, service, gone, planned, access, contract == null ? spec.contract()
                     : contract, visibility, cost, fusion, template, otherWays, spec.deprecated());
+        }
+
+        /**
+         * This version, when it has been shown to meet a specification that isn't deprecated. What was missing from the one
+         * it was built for isn't missing from this build.
+         */
+        private Version notDeprecated() {
+            return deprecated == null ? this : new Version(address, locations, service, withdrawn, planned, access, contract,
+                    visibility, cost, fusion, template, otherWays, null);
         }
 
         @Override
@@ -484,6 +495,50 @@ public record Catalogue(Map<String, Capability> capabilities, List<Recipe> outco
     public static Catalogue listingOf(Catalogue whole) {
         // Outcomes too, since pass 7: the governor proposes moving recipes as well as versions (section 43).
         return new Catalogue(whole.capabilities(), whole.outcomes(), List.of(), whole.acceptUndeclared(), whole.templates());
+    }
+
+    /**
+     * This catalogue, for somebody who knows which specifications each running version has been shown to meet (spec 05,
+     * section 54). A version built for a deprecated one counts as deprecated only if it meets no other.
+     */
+    public Catalogue knowing(Map<Address, Set<Address>> met) {
+        Map<String, Capability> out = new LinkedHashMap<>();
+        capabilities.forEach((name, c) -> out.put(name, c.versions() == null ? c : new Capability(c.kind(), c.description(),
+                c.versions().stream().map(v -> best(c, v, met).isPresent() ? v.notDeprecated() : v).toList(), c.specs())));
+        return new Catalogue(out, outcomes, schemas, acceptUndeclared, templates);
+    }
+
+    /**
+     * The newest specification that {@code v} has been shown to meet, and that it may be used for. It is one of the same
+     * major version, since that is all that a request for {@code v} may ask for.
+     */
+    private static Optional<Spec> best(Capability c, Version v, Map<Address, Set<Address>> met) {
+        int major = v.address().version().orElseThrow().part(0);
+        return c.specs().stream().filter(s -> met.getOrDefault(v.address(), Set.of()).contains(s.address()))
+                .filter(s -> s.deprecated() == null && !s.isWithdrawn())
+                .filter(s -> s.address().version().orElseThrow().part(0) == major)
+                .max(java.util.Comparator.comparing(s -> s.address().version().orElseThrow()));
+    }
+
+    /**
+     * The actions a plan can be made of, when it is known which specifications each running version has been shown to meet.
+     * One that meets a newer specification than it was built for ensures what the newer one does, which is never less: a
+     * version can't leave out what an earlier one of its major gives.
+     */
+    public List<Action> actions(Map<Address, Set<Address>> met) {
+        List<Action> out = new ArrayList<>();
+        knowing(met).capabilities().values().forEach(c -> {
+            if (c.versions() != null) {
+                c.versions().forEach(v -> v.action().map(a -> best(c, v, met)
+                        .filter(s -> s.contract() != null && newer(s.address(), v.address()))
+                        .map(s -> a.shownToKeep(s.contract())).orElse(a)).ifPresent(out::add));
+            }
+        });
+        return out;
+    }
+
+    private static boolean newer(Address a, Address b) {
+        return a.version().orElseThrow().isNewerThan(b.version().orElseThrow());
     }
 
     /** Every catalogued version with a contract, as the planner sees it: the actions a plan can be made of. */

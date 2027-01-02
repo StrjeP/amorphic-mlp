@@ -99,13 +99,18 @@ class RuleGovernorTest {
         assertThat(proposed(governor().propose(T)).toTable()).isEqualTo(stageFile("1b"));
     }
 
+    /** What the inventory says, before the governor hears it. */
+    java.util.function.UnaryOperator<dev.amorphic.inventory.InventorySnapshot> inventory = s -> s;
+
     RuleGovernor governor() {
-        var inventory = new ObservedInventory(table::get, evidence::get,
+        var observed = new ObservedInventory(table::get, evidence::get,
                 (url, timeout) -> new HealthCheck(HealthCheck.Status.UP, url + "/health", 1L, "200"),
                 (url, timeout) -> alsoThere.containsKey(url) ? MetaCheck.answered("also-there", alsoThere.get(url))
                         : whoeverIsRouted(url, timeout), () -> CatalogueView.unknown(catalogue), () -> declared, 100, Clock.systemUTC(), Map.of(),
                 dir.resolve(java.util.UUID.randomUUID() + ".jsonl"));
-        return new RuleGovernor(inventory, () -> catalogue, () -> RuleTable.load(ENV.resolve("governor-rules.yaml")),
+        dev.amorphic.inventory.Inventory told = t -> observed.observe(t) instanceof dev.amorphic.inventory.Inventory.Observed o
+                ? new dev.amorphic.inventory.Inventory.Observed(inventory.apply(o.snapshot())) : observed.observe(t);
+        return new RuleGovernor(told, () -> catalogue, () -> RuleTable.load(ENV.resolve("governor-rules.yaml")),
                 (yaml, source) -> sink.apply(yaml, source), Clock.systemUTC());
     }
 
@@ -223,6 +228,20 @@ class RuleGovernorTest {
                         + " which day's rate. Use version 1.2 instead.");
             });
         }
+    }
+
+    /** It was built for 1.1, and its answers show that it does what 1.2 says too. */
+    @Test
+    void oneThatAlsoMeetsTheVersionToUseInsteadGoesOn() throws Exception {
+        oneOneIsDeprecated();
+        table.set(stage(stageFile("1b"), 3));
+        evidence.set(compared(3, PY, J11, 1200, 0));
+        inventory = seen -> new dev.amorphic.inventory.InventorySnapshot(seen.observedAt(), seen.generation(), seen.tableSource(),
+                seen.ready(), seen.notReadyBecause(), seen.minEvidence(), seen.placements(), seen.evidence(), seen.catalogue(),
+                seen.problems(), seen.catalogueCache(), seen.standings(), seen.declared(), seen.whereabouts(),
+                List.of(new dev.amorphic.inventory.InventorySnapshot.Shown("pkg:instance/there-1", J11,
+                        "pkg:amorphic/pricing-calc@1.2", "pkg:evals/pricing-calc@1.2", seen.observedAt(), 9, List.of())));
+        assertThat(proposed(governor().propose(T)).toTable()).isEqualTo(stageFile("2"));
     }
 
     @Test

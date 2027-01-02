@@ -26,6 +26,15 @@ public final class Sources {
         CatalogueView current() throws Exception;
     }
 
+    /**
+     * How each running version did on the test cases of the specifications of what it does (spec 05, section 54): the latest
+     * run of each instance over each.
+     */
+    @FunctionalInterface
+    public interface Runs {
+        java.util.List<dev.amorphic.expectation.EvalRunLog.Entry> current() throws Exception;
+    }
+
     /** What the platforms say is running, and where: the latest report from each ({@link PlatformReport}). */
     @FunctionalInterface
     public interface Platforms {

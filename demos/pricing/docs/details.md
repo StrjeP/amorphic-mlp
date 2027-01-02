@@ -45,7 +45,22 @@ A build has the contract of its version's spec, and a spec is never run. `batch-
 
 Spec 1.0 is marked **deprecated**, since it has that gap. What was built for it carries on, so Python still answers customers. But nothing new is brought in for it, and whoever asks for 1.0 is told to use 1.1 instead.
 
-Both problems in `problems.yaml` ask for that rounding too, so the planner finds no plan for a quote until Java 1.1 is running. Python does round that way, but it was built for 1.0, which doesn't say so, and nothing records it yet.
+### What each version has shown that it meets
+
+What a version was built for and what it does can differ. So each spec has **test cases**: 11 for 1.0, and 12 for 1.1, which has the request that caught Java 1.0 as well. Within a few seconds of a version starting, the app sends it the cases of both specs. It **meets** a spec if it gets every one right.
+
+| | 1.0's 11 cases | 1.1's 12 cases | Meets |
+|---|---|---|---|
+| Python 1.0 | all right | all right | 1.0 and 1.1 |
+| Java 1.0 | all right | 732.98 wrong | 1.0 only |
+| Java 1.1 | all right | all right | 1.0 and 1.1 |
+
+- **Nobody had to change Python.** It is only asked for prices.
+- **Java 1.0 is seen to miss 1.1 as soon as it runs.** In the story nobody had written that case yet, and it took the comparison with Python to find the difference. The demo's catalogue has both specs from the start.
+- **What it met counts.** Both problems in `problems.yaml` ask for that rounding, and the planner finds a plan for a quote with only Python running. Python was built for 1.0, which doesn't say how it rounds, but it has shown that it does what 1.1 says. For the same reason it isn't treated as deprecated.
+- **These answers go to nobody.** They aren't counted in `/evidence`, so they never help a version through the gate.
+- **A version that stops and comes back is sent them again,** since something else may be there now.
+- **Each run is on record** in `.run/records/eval-runs.jsonl`, and `GET /eval-runs` gives the latest. `./demo inventory` says what each version meets.
 
 ## Commands
 
@@ -115,7 +130,7 @@ Customers only ever got Python's answers. In the first run, on 2026-11-06, the c
 {"timestamp":"2026-11-06T13:54:43.135433423Z","requestId":"traffic-1793973261-1199","input":{"amount":"732.98","from":"GBP","to":"USD"},"address_served":"pkg:amorphic/pricing-calc@1.0?lang=python","binding_served":"remote","role_served":"serve","address_shadow":"pkg:amorphic/pricing-calc@1.0?lang=java","served_value":"916.22","shadow_value":"916.23","match":false}
 ```
 
-This input became `RoundingRegressionTest` in Java 1.1, and a new case in `golden/vectors.json`.
+This input became `RoundingRegressionTest` in Java 1.1, and a new case in `cases/pricing-calc-1.1.json`.
 
 ### Step 1b: Fix
 
@@ -306,6 +321,8 @@ There is no authentication on these; security is out of scope for the MLP.
 2. **Who is there**: it asks each remote address in that table, and each one the catalogue gives for a version, whether it is well (`/health`) and which version it is (`/meta`).
 3. **`/evidence`**: how many calls have been served and compared under the current table.
 
+It also says which versions of the spec each running version [has shown that it meets](#what-each-version-has-shown-that-it-meets).
+
 It also looks by itself every five seconds, and notes what changed in `.run/records/bindings.jsonl`: which version answered where, and when one stopped answering. So a version that has gone is still on record.
 
 From that record it says where each version that runs as a service stands:
@@ -377,17 +394,21 @@ Step 1, after 1,200 calls. Ready, and it flags Java 1.0 because the catalogue ma
 Inventory: READY  (address table 2, from stage-1.yaml)
 
 Where calls go, and whether each part answers its health check:
-  serve    Python 1.0 as a service: answers (7 ms), as py-pricing-v1.0
+  serve    Python 1.0 as a service: answers (2 ms), as py-pricing-v1.0
   shadow   Java 1.0 as a service: answers (2 ms), as java-pricing-v1.0
 
 Where each version stands (a service counts as running only while it answers and says which version it is):
-  Python 1.0 at http://py-pricing:8000: confirmed since 2027-01-02 13:36:28
-  Java 1.0 at http://java-pricing:8080: confirmed since 2027-01-02 13:36:31
+  Python 1.0 at http://py-pricing:8000: confirmed since 2027-01-02 16:10:47
+  Java 1.0 at http://java-pricing:8080: confirmed since 2027-01-02 16:10:52
+
+Which versions of the specification each one meets, shown by sending it their test cases:
+  Java 1.0: meets 1.0 (11 of 11 right), but not 1.1 (11 of 12 right, wrong: 732.98 GBP to USD)
+  Python 1.0: meets 1.0 (11 of 11 right) and 1.1 (12 of 12 right)
 
 Evidence since address table 2 went live (100 calls are needed): 1200 answered
-  Python 1.0 compared with Java 1.0 as a service: 1200 answers, 349 differed
+  Python 1.0 compared with Java 1.0 as a service: 1200 answers, 358 differed
     what they ran on: pkg:topology/quote?hash=7328fb06532c7c6d8752ae3062f2078619c0406e9d5d32d95504c3ecb799a685
-  quote@1.0 as a whole: 1200 results, 349 differed
+  quote@1.0 as a whole: 1200 results, 358 differed
 Catalogue: change 38, inside the app, from catalogue.yaml, up to date
   also read, as it points there: the workshop, at change 2
 
@@ -395,7 +416,7 @@ Problems (for you to look at; nothing is done about them):
   - Java 1.0 is routed as shadow but is withdrawn: Rounds HALF_UP; shadow caught it disagreeing with Python 1.0 in stage 1. Replaced by 1.1.
 
 In the catalogue, the work:
-  Python 1.0: in use as serve (version 1.0 is deprecated: use 1.1)
+  Python 1.0: in use as serve (version 1.0 is deprecated, but this meets 1.1 too)
   Java 1.0: WITHDRAWN, but still in use as shadow
   Java 1.1: not in the address table
   Java 1.2: planned, not built yet (after 1.1 has served for a while)  (from the workshop)
@@ -451,7 +472,10 @@ Inventory: READY  (address table 1, from /config/addresses.yaml)
 Where calls go, and whether each part answers its health check:
   serve    Java 1.1 inside the app: nothing to ask, it runs with the app
 
-Evidence since address table 1 went live (100 calls are needed): 1257 answered
+Which versions of the specification each one meets, shown by sending it their test cases:
+  Java 1.1: meets 1.0 (11 of 11 right) and 1.1 (12 of 12 right)
+
+Evidence since address table 1 went live (100 calls are needed): 1200 answered
 ```
 
 `./demo inventory --json` (or `GET /inventory`) returns the full snapshot. If the inventory can't observe at all, it returns 503 with the reason.
@@ -476,7 +500,6 @@ At step 3, captured on 2 January 2027:
 ```text
 $ ./demo ask python 100
 Asked for: pkg:amorphic/pricing-calc?lang=python
-  careful: Python 1.0 was built for version 1.0, which is deprecated: It doesn't say how half a penny is rounded. Use version 1.1 instead.
 
 Use Python 1.0 as a service, at http://py-pricing:8000
   why: it is the only one running that meets the request
@@ -490,7 +513,7 @@ The app went there itself: 100 GBP is 125.00 USD, from Python 1.0.
 This call isn't counted as evidence.
 ```
 
-- **The line that starts with *careful*** is there because Python was built for version 1.0 of the spec, which is deprecated. It is still the right answer for somebody who needs Python.
+- **A warning comes with a version whose spec is deprecated,** in a line that starts with *careful*. Python was built for such a spec, but gets no warning, because it [has shown that it meets 1.1 too](#what-each-version-has-shown-that-it-meets).
 - **On trial or not.** A version may be used once it has served everyone, at the place where it runs. The app reads that from the table in use and the record of decisions. If you go straight to step 3 after `./demo down`, Python has never served as far as the record knows, so it counts as on trial.
 - **If the version has gone by the time of the call,** the app asks once more. If that fails too, it says so. It checks that who answers is who it was sent to.
 - **If a service was stopped without telling anyone,** the answer says that it has stopped answering. If the inventory can't be reached, the answer is that the Concierge can't tell.
@@ -514,7 +537,7 @@ The rules are tried in order and the first match wins. Each rule names a *situat
 | Rule | When | Gate | Proposes |
 |---|---|---|---|
 | `replace-withdrawn-shadow` | the shadow is withdrawn in the catalogue | | shadow the newest version |
-| `hold-on-deprecated` | the version on its way in was built for a spec that is deprecated | | hold |
+| `hold-on-deprecated` | the version on its way in was built for a spec that is deprecated, and hasn't shown that it meets a newer one | | hold |
 | `hold-on-mismatch` | any comparison disagrees | | hold |
 | `start-shadow` | a serving version alone, and a newer version is catalogued | | shadow the newest version |
 | `shadow-to-canary` | the shadow is newer than the serving version | 1000 | canary at 10% |
@@ -1206,8 +1229,8 @@ What is in `run/`:
 | `accounts.yaml` | The accounts the positions capability reads: the sample account `A-1001`. |
 | `instances.yaml` | Every instance the system declares before it runs: its identity, what it realises, and its handle. Edited by hand; read whenever a table is applied. |
 | `governor-rules.yaml` | The governor's rule table, tried in order. Edited by hand; read on every proposal. |
-| `golden/vectors.json` | Shared contract test cases (rates, inputs, expected HALF_EVEN results). |
+| `cases/` | The test cases of each version of the spec: what to send, and the right answers. Named in the catalogue, sent to what is running, and used by the services' own tests. |
 | `traffic/edge-inputs.txt` | Half-penny inputs where HALF_UP and HALF_EVEN disagree. |
 | `schemas/` | The schemas the envelopes' primary aspects follow, listed in the catalogue. |
 | `scripts/traffic.sh`, `scripts/gate.sh`, `scripts/tour.sh` | The load generator, the evidence gate and the narrated tour. |
-| `.run/` | The active step, its rendered address table, the tooling entries `./demo` adds to every table (`tooling.yaml`), the topology log (`records/topology.jsonl`), what the inventory saw (`records/bindings.jsonl`) and what the Concierge answered (`records/concierge.jsonl`). Gitignored; `./demo down` removes it. |
+| `.run/` | The active step, its rendered address table, the tooling entries `./demo` adds to every table (`tooling.yaml`), the topology log (`records/topology.jsonl`), what the inventory saw (`records/bindings.jsonl`), how each version did on the test cases (`records/eval-runs.jsonl`) and what the Concierge answered (`records/concierge.jsonl`). Gitignored; `./demo down` removes it. |

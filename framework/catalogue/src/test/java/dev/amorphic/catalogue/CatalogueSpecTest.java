@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -196,6 +198,64 @@ class CatalogueSpecTest {
         assertThatThrownBy(() -> read(BASE + "  - entry: " + GAS_1_0 + "\n"
                 + "    lifecycle: { deprecated: { why: Too vague., use: pkg:kitchen/bake@1.1 } }\n"))
                 .as("only a specification is deprecated").hasMessageContaining("lifecycle");
+    }
+
+    static String cases(String version, String body) {
+        return "  - entry: pkg:kitchen/bake@" + version + "\n    cases: " + body + "\n";
+    }
+
+    static final String ROLL = "{ address: pkg:evals/bake@1.0, asks: pkg:schema/dough@1.0, replies: pkg:schema/bread@1.0,"
+            + " cases: [ { id: a roll, slice: small, ask: { grams: 50 }, answer: { bread: roll } } ] }";
+
+    /** They show whether something meets it, so they are as fixed as what they are about. */
+    @Test
+    void aSpecificationHasItsTestCasesInTheLogOrInAFile() throws IOException {
+        Catalogue.Spec written = read(BASE + cases("1.0", ROLL)).catalogue().capabilities().get("bake").specs().get(0);
+        assertThat(written.cases().path("address").asText()).isEqualTo("pkg:evals/bake@1.0");
+
+        Files.writeString(dir.resolve("roll.json"), written.cases().toString());
+        CatalogueCopy copy = read(BASE + cases("1.0", "{ file: roll.json }"));
+        assertThat(copy.catalogue().capabilities().get("bake").specs().get(0)).isEqualTo(written);
+        assertThat(copy.catalogue().capabilities().get("bake").specs().get(1).cases()).isNull();
+
+        assertThatThrownBy(() -> read(BASE + cases("1.0", ROLL) + cases("1.0", ROLL.replace("50", "60"))))
+                .hasMessageContaining("changes the cases of " + SPEC_1_0);
+        assertThatThrownBy(() -> read(BASE + cases("1.0", "{ file: gone.json }")))
+                .hasMessageContaining("its cases are in gone.json, which doesn't exist");
+        Files.writeString(dir.resolve("roll.json"), "a roll");
+        assertThatThrownBy(() -> read(BASE + cases("1.0", "{ file: roll.json }"))).hasMessageContaining("which isn't JSON");
+        assertThatThrownBy(() -> read(BASE + cases("1.0", ROLL.replace("answer", "maybe")))).hasMessageContaining("answer");
+        assertThatThrownBy(() -> read(BASE + cases("1.0", ROLL.replace("bake@1.0", "bake")))).hasMessageContaining("address");
+    }
+
+    @Test
+    void oneThatIsKnownToMeetTheNewerVersionIsNotDeprecatedAndDoesWhatItSays() {
+        Catalogue c = read(BASE + DEPRECATED).catalogue();
+        Map<Address, Set<Address>> both = Map.of(GAS_1_0, Set.of(SPEC_1_0, SPEC_1_1));
+
+        assertThat(c.knowing(both).find("bake", GAS_1_0).orElseThrow().deprecated()).isNull();
+        Action gas = action(c.actions(both));
+        assertThat(gas.deprecated()).isFalse();
+        assertThat(gas.contract().ensures().get("bread").conditions()).containsExactly("baked", "golden");
+        // What the catalogue says of it hasn't changed, so nothing else is held to what it turned out to do.
+        assertThat(gas.listed()).isEqualTo(action(c.actions()).contract());
+
+        for (Map<Address, Set<Address>> less : List.of(Map.<Address, Set<Address>>of(), Map.of(GAS_1_0, Set.of(SPEC_1_0)))) {
+            assertThat(c.knowing(less).find("bake", GAS_1_0).orElseThrow().deprecated()).isNotNull();
+            assertThat(action(c.actions(less))).isEqualTo(action(c.actions()));
+        }
+    }
+
+    @Test
+    void meetingAnotherDeprecatedVersionOrAnotherMajorChangesNothing() {
+        Catalogue c = read(BASE + DEPRECATED + spec("1.2", "baked, golden") + spec("2.0", "baked")
+                + lifecycle("1.1", "{ deprecated: { why: No., use: pkg:kitchen/bake@1.2 } }")).catalogue();
+        Map<Address, Set<Address>> met = Map.of(GAS_1_0, Set.of(SPEC_1_1, Address.parse("pkg:kitchen/bake@2.0")));
+        assertThat(action(c.actions(met))).isEqualTo(action(c.actions()));
+    }
+
+    private static Action action(List<Action> actions) {
+        return actions.stream().filter(a -> a.address().equals(GAS_1_0)).findFirst().orElseThrow();
     }
 
     @Test

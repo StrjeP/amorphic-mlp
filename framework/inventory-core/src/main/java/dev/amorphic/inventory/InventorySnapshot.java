@@ -4,10 +4,14 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.amorphic.addressing.Address;
 import dev.amorphic.addressing.AddressException;
 import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.expectation.EvalRun;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * One observation of the system. Immutable, and built fresh on every call.
@@ -23,6 +27,8 @@ import java.util.Set;
  * @param declared        every instance that was declared, and where; empty if this inventory wasn't told
  * @param whereabouts     what the platforms say is running, and where (spec 10, section 8), with problems of its own; null if
  *                        this inventory wasn't told of any platform
+ * @param shown           how each running version did on the test cases of each specification of what it does (spec 05,
+ *                        section 54); empty if it hasn't been sent any, or this inventory wasn't told
  */
 public record InventorySnapshot(
         Instant observedAt,
@@ -38,7 +44,56 @@ public record InventorySnapshot(
         CatalogueView.State catalogueCache,
         List<Standing> standings,
         List<Declared> declared,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Whereabouts whereabouts) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) Whereabouts whereabouts,
+        List<Shown> shown) {
+
+    /**
+     * How one running instance did on the test cases of one specification.
+     *
+     * @param instance what answered
+     * @param version  the version it says it is
+     * @param spec     the specification, {@code pkg:amorphic/greeter@1.1}
+     * @param cases    the address of its test cases
+     * @param sent     how many there are, all of which it was sent
+     * @param wrong    the ones it got wrong, by their ids
+     */
+    public record Shown(String instance, String version, String spec, String cases, Instant at, int sent, List<String> wrong) {
+
+        public Shown {
+            wrong = wrong == null ? List.of() : List.copyOf(wrong);
+        }
+
+        /** It meets the specification if it got every case right. */
+        public boolean meets() {
+            return sent > 0 && wrong.isEmpty();
+        }
+    }
+
+    /**
+     * Which specifications each running version has been shown to meet. The evidence belongs to an instance, so a version
+     * meets one only if every instance of it that is running now does.
+     */
+    public Map<Address, Set<Address>> met() {
+        Map<String, Set<String>> running = new LinkedHashMap<>();
+        standings.stream().filter(s -> s.usable() && s.instance() != null)
+                .forEach(s -> running.computeIfAbsent(s.version(), v -> new LinkedHashSet<>()).add(EvalRun.who(s.instance())));
+        placements.stream().filter(p -> "local".equals(p.bindingType()))
+                .forEach(p -> running.computeIfAbsent(p.address(), v -> new LinkedHashSet<>()).add(shown.stream()
+                        .filter(s -> s.version().equals(p.address()) && TestCases.insideTheApp(s.instance()))
+                        .map(Shown::instance).findFirst().orElse("inside the app")));
+        Map<Address, Set<Address>> out = new LinkedHashMap<>();
+        running.forEach((version, instances) -> {
+            Map<String, Set<String>> by = shown.stream().filter(s -> s.meets() && s.version().equals(version))
+                    .collect(Collectors.groupingBy(Shown::spec, LinkedHashMap::new,
+                            Collectors.mapping(Shown::instance, Collectors.toSet())));
+            by.forEach((spec, meeting) -> {
+                if (meeting.containsAll(instances)) {
+                    out.computeIfAbsent(Address.parse(version), v -> new LinkedHashSet<>()).add(Address.parse(spec));
+                }
+            });
+        });
+        return out;
+    }
 
     /**
      * Where one version stands at one web address, or in one host, as the record has it ({@link Binding}).
@@ -94,6 +149,14 @@ public record InventorySnapshot(
     public InventorySnapshot(Instant observedAt, long generation, String tableSource, boolean ready,
             List<String> notReadyBecause, int minEvidence, List<Placement> placements, EvidenceView evidence,
             List<CatalogueEntry> catalogue, List<String> problems, CatalogueView.State catalogueCache,
+            List<Standing> standings, List<Declared> declared, Whereabouts whereabouts) {
+        this(observedAt, generation, tableSource, ready, notReadyBecause, minEvidence, placements, evidence, catalogue,
+                problems, catalogueCache, standings, declared, whereabouts, List.of());
+    }
+
+    public InventorySnapshot(Instant observedAt, long generation, String tableSource, boolean ready,
+            List<String> notReadyBecause, int minEvidence, List<Placement> placements, EvidenceView evidence,
+            List<CatalogueEntry> catalogue, List<String> problems, CatalogueView.State catalogueCache,
             List<Standing> standings, List<Declared> declared) {
         this(observedAt, generation, tableSource, ready, notReadyBecause, minEvidence, placements, evidence, catalogue,
                 problems, catalogueCache, standings, declared, null);
@@ -137,7 +200,8 @@ public record InventorySnapshot(
     /**
      * One catalogued version: the roles it plays in the address table, and, for tooling the table doesn't
      * route yet, where it is actually running. {@code from} names the catalogue it came from when that is not the one
-     * read first (the workshop, by referral); null otherwise. {@code deprecated} is set if what it was built for is.
+     * read first (the workshop, by referral); null otherwise. {@code deprecated} is set if what it was built for is,
+     * whatever else it has been shown to meet ({@link InventorySnapshot#met}).
      */
     public record CatalogueEntry(String capability, String kind, String address, List<String> locations,
             String withdrawn, String planned, List<String> routedAs, String runningAs, String from, Deprecated deprecated) {
@@ -192,5 +256,6 @@ public record InventorySnapshot(
         problems = List.copyOf(problems);
         standings = standings == null ? List.of() : List.copyOf(standings);
         declared = declared == null ? List.of() : List.copyOf(declared);
+        shown = shown == null ? List.of() : List.copyOf(shown);
     }
 }

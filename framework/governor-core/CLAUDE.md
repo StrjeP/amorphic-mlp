@@ -7,7 +7,7 @@
 - `:governor-core` (`framework/governor-core`), plain Java.
 - `RuleGovernor` applies `demos/pricing/run/governor-rules.yaml` (first match wins) to the inventory, only when it is ready, and proposes a table rendered in the exact stage-file layout (`Tables.render`; tests assert each proposal equals the next step file).
 - Holds and proposals (`Proposal.seen`) name the mismatching instances, the topology and any outcome whose shadow result differed.
-- A version built for a deprecated spec isn't brought in (spec 05, section 53): `newest()` leaves it out, and the situation `coming-in-deprecated` holds one on its way in (the canary, or a shadow newer than the serving version), which also ends a whole move. One that serves, or an older shadow, carries on.
+- A version built for a deprecated spec isn't brought in (spec 05, section 53): `newest()` leaves it out, and the situation `coming-in-deprecated` holds one on its way in (the canary, or a shadow newer than the serving version), which also ends a whole move. One that serves, or an older shadow, carries on. One shown to meet a spec that isn't deprecated doesn't count (section 54): `State.cat` is the catalogue `knowing` what was shown.
 - The rule that stops comparing with the old version is `retire-shadow` (`deprecate` until 2 January 2027; older records keep that name).
 - A human approves (`/governor/proposals/{id}/approve`, `./demo approve`), one proposal or a whole move (below); approval is refused if the table generation changed, and bringing the module in-process returns `NeedsRebuild`.
 - `Tables.guardHumanOnly` stops it changing the governor/inventory entries.

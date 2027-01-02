@@ -350,3 +350,12 @@ changes:
       spec: { schema: pkg:schema/catalogue-spec@1.0, fixed: true }
       contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }
       lifecycle: { schema: pkg:schema/catalogue-spec-lifecycle@1.0 }
+  # What to send a build, and the right answers, to find out whether it meets a specification (spec 05, section 54).
+  - entry: pkg:schema/catalogue-cases@1.0
+    content: { file: schemas/catalogue-cases-1.0.json }
+  - entry: pkg:definition/spec@1.2
+    aspects:
+      spec: { schema: pkg:schema/catalogue-spec@1.0, fixed: true }
+      contract: { schema: pkg:schema/catalogue-contract@1.0, fixed: true }
+      cases: { schema: pkg:schema/catalogue-cases@1.0, fixed: true }
+      lifecycle: { schema: pkg:schema/catalogue-spec-lifecycle@1.0 }

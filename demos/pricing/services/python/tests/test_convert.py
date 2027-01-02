@@ -10,12 +10,13 @@ def load_cases(path):
     return json.loads(path.read_text())["cases"]
 
 
-def test_golden_vectors(golden_vectors_path):
-    cases = load_cases(golden_vectors_path)
-    assert cases, "golden vectors file has no cases"
+def test_the_cases_every_build_has_to_pass(cases_path):
+    cases = load_cases(cases_path)
+    assert cases, f"there are no cases in {cases_path}"
     for case in cases:
-        got = convert(Decimal(case["amount"]), case["from"], case["to"])
-        assert str(got) == case["expected"], case
+        ask = case["ask"]
+        got = convert(Decimal(ask["amount"]), ask["from"], ask["to"])
+        assert str(got) == case["answer"]["amount"], case["id"]
 
 
 # The incumbent's own unit tests cover banker's rounding directly, including

@@ -235,6 +235,19 @@ class PlannerTest {
         assertThat(better.deprecated()).isEmpty();
     }
 
+    /** One mixer turns out to knead as well. The others of its version never said that they did. */
+    @Test
+    void whatOneWasShownToDoIsntAskedOfTheOthers() {
+        Contract mixes = contract(fields(), fields("dough", "pkg:schema/dough@1.0"));
+        Contract kneads = contract(fields(), fields("dough", "pkg:schema/dough@1.0 is kneaded"));
+        List<Action> actions = List.of(Action.of("pkg:amorphic/mix@1.1", mixes).shownToKeep(kneads),
+                Action.of("pkg:amorphic/mix@1.1?by=hand", mixes), Action.of("pkg:amorphic/mix@1.2", mixes));
+        assertThat(Problem.contractFaults(actions)).isEmpty();
+        Problem problem = new Problem("test", Map.of(), Set.of(Clause.parse("pkg:schema/dough@1.0 is kneaded")),
+                actions, Set.of(Address.parse("pkg:amorphic/mix@1.1")), "test");
+        assertThat(Planner.plan(problem)).isInstanceOf(PlanResult.Found.class);
+    }
+
     @Test
     void addressesMustBePinned() {
         assertThatThrownBy(() -> Clause.parse("pkg:schema/flour@1.*")).hasMessageContaining("pkg:schema/flour@1.*");

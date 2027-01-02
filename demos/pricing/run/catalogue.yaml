@@ -24,6 +24,8 @@
 #   spec        pkg:amorphic/pricing-calc@1.1: what a version has to do, whoever builds it. It is never run
 #     spec        description: what it does, in words. This is what makes the entry a spec
 #     contract    the same for the planner, as below. Every build of the version has it
+#     cases       what to send a build, and the right answers, to find out whether it meets this spec. They are
+#                 sent to every version that is running, whatever it was built for. Fixed once given
 #     lifecycle   deprecated: { why, use }, once it has a known problem: what was built for it carries on, and nothing
 #                 new is brought in for it; withdrawn: nothing built for it may be used, and why
 #   version     pkg:amorphic/pricing-calc@1.1?lang=java: something built, that can run
@@ -210,6 +212,7 @@ changes:
     note: "What version 1.0 has to do, whoever builds it, so the planner can use it. It doesn't say what to do with exactly half a penny, which nobody noticed until shadow caught Java 1.0 rounding it up where Python rounds it to the even digit. So it is deprecated: what was built for it carries on, and nothing new is brought in for it."
     spec: { description: "An amount converted to another currency, rounded to 2 decimal places." }
     lifecycle: { deprecated: { why: It doesn't say how half a penny is rounded., use: pkg:amorphic/pricing-calc@1.1 } }
+    cases: { file: cases/pricing-calc-1.0.json }
     contract:
       request: pkg:schema/pricing-calc-convert-request@1.0
       requires: { amount: pkg:schema/amount@1.0, from: pkg:schema/currency@1.0 is source, to: pkg:schema/currency@1.0 is target }
@@ -218,6 +221,7 @@ changes:
   - entry: pkg:amorphic/pricing-calc@1.1
     note: "What was missing from 1.0."
     spec: { description: "As 1.0, and exactly half a penny is rounded to the even digit (HALF_EVEN): 916.225 is 916.22." }
+    cases: { file: cases/pricing-calc-1.1.json }
     contract:
       request: pkg:schema/pricing-calc-convert-request@1.0
       requires: { amount: pkg:schema/amount@1.0, from: pkg:schema/currency@1.0 is source, to: pkg:schema/currency@1.0 is target }

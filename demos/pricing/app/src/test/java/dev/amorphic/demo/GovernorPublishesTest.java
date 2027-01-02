@@ -52,10 +52,12 @@ class GovernorPublishesTest {
         workshop = dir.resolve("workshop.yaml");
         Files.copy(env.resolve("catalogue.yaml"), published);
         Files.copy(env.resolve("workshop.yaml"), workshop);
-        Files.createDirectories(dir.resolve("schemas"));
-        try (var files = Files.list(env.resolve("schemas"))) {
-            for (Path f : files.toList()) {
-                Files.copy(f, dir.resolve("schemas").resolve(f.getFileName()));
+        for (String folder : java.util.List.of("schemas", "cases")) {
+            Files.createDirectories(dir.resolve(folder));
+            try (var files = Files.list(env.resolve(folder))) {
+                for (Path f : files.toList()) {
+                    Files.copy(f, dir.resolve(folder).resolve(f.getFileName()));
+                }
             }
         }
         registry.add("amorphic.catalogue", published::toString);

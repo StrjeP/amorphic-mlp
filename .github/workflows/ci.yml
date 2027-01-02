@@ -23,7 +23,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6
-      # Includes the golden-vector contract tests and RoundingRegressionTest.
+      # Includes the tests on the specification's cases and RoundingRegressionTest.
       - run: ./gradlew build
       # Stage 4 needs the fold-in build to keep working too.
       - run: ./gradlew :pricing-app:bootJar -PfoldIn=true

@@ -1,0 +1,19 @@
+{
+  "address": "pkg:evals/pricing-calc@1.0",
+  "description": "What everyone agreed a converter must answer, when version 1.0 was all there was. None has exactly half a penny after an even digit, which is how the gap went unnoticed.",
+  "asks": "pkg:schema/pricing-calc-convert-request@1.0",
+  "replies": "pkg:schema/pricing-calc-convert-reply@1.0",
+  "cases": [
+    { "id": "100.00 GBP to USD", "slice": "whole amount", "ask": { "amount": "100.00", "from": "GBP", "to": "USD" }, "answer": { "amount": "125.00", "currency": "USD" } },
+    { "id": "10.06 GBP to USD", "slice": "half a penny, odd digit", "ask": { "amount": "10.06", "from": "GBP", "to": "USD" }, "answer": { "amount": "12.58", "currency": "USD" } },
+    { "id": "0.01 GBP to USD", "slice": "ordinary rounding", "ask": { "amount": "0.01", "from": "GBP", "to": "USD" }, "answer": { "amount": "0.01", "currency": "USD" } },
+    { "id": "19.99 GBP to USD", "slice": "ordinary rounding", "ask": { "amount": "19.99", "from": "GBP", "to": "USD" }, "answer": { "amount": "24.99", "currency": "USD" } },
+    { "id": "0.00 GBP to USD", "slice": "whole amount", "ask": { "amount": "0.00", "from": "GBP", "to": "USD" }, "answer": { "amount": "0.00", "currency": "USD" } },
+    { "id": "50.00 EUR to USD", "slice": "whole amount", "ask": { "amount": "50.00", "from": "EUR", "to": "USD" }, "answer": { "amount": "52.50", "currency": "USD" } },
+    { "id": "0.30 EUR to USD", "slice": "half a penny, odd digit", "ask": { "amount": "0.30", "from": "EUR", "to": "USD" }, "answer": { "amount": "0.32", "currency": "USD" } },
+    { "id": "12.34 EUR to USD", "slice": "ordinary rounding", "ask": { "amount": "12.34", "from": "EUR", "to": "USD" }, "answer": { "amount": "12.96", "currency": "USD" } },
+    { "id": "10.00 GBP to EUR", "slice": "whole amount", "ask": { "amount": "10.00", "from": "GBP", "to": "EUR" }, "answer": { "amount": "11.90", "currency": "EUR" } },
+    { "id": "7.77 GBP to EUR", "slice": "ordinary rounding", "ask": { "amount": "7.77", "from": "GBP", "to": "EUR" }, "answer": { "amount": "9.25", "currency": "EUR" } },
+    { "id": "0.50 GBP to EUR", "slice": "half a penny, odd digit", "ask": { "amount": "0.50", "from": "GBP", "to": "EUR" }, "answer": { "amount": "0.60", "currency": "EUR" } }
+  ]
+}

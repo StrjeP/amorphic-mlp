@@ -105,12 +105,12 @@ An expectation has a deadline, because an outcome made in cycles can be late (de
 
 - Comparing answers by judgement, and the judge's own evidence: pass 2, section 10.
 - Live requests, and proposals and approvals: pass 3, section 11. Sampling them is still to come.
-- Eval sets as entries in the catalogue. They are addressed, and a run names the address, but nothing looks one up yet.
+- Eval sets as entries of their own in the catalogue. They are addressed, and a run names the address. Since 2 January 2027 a version's spec can carry one, as its test cases ([spec 05](05-catalogue.md), section 54).
 - Cases joining an eval set, and judging what is published again when they do.
 
 ## 9. Where it is built
 
-`:expectation` has `EvalRun`, `EvalRunLog` and `EvalGate`, tested on greetings and farewells. `Expectation.evals` reads the gate from the catalogue's `expectation` aspect (`pkg:schema/catalogue-expectation@1.0`). Running a candidate in the published recipe, and the three states of section 6, are in the agent demo for now (`Candidates`), and move to the framework when a second demo needs them.
+`:expectation` has `EvalRun`, `EvalRunLog` and `EvalGate`, tested on greetings and farewells. `EvalSet` is for cases whose answers can be marked by comparing them: it sends each one and gives the run. `Expectation.evals` reads the gate from the catalogue's `expectation` aspect (`pkg:schema/catalogue-expectation@1.0`). Running a candidate in the published recipe, and the three states of section 6, are in the agent demo for now (`Candidates`), and move to the framework when a second demo needs them.
 
 ## 10. Comparing by judgement (pass 2)
 
