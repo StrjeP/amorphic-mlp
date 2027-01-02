@@ -1,0 +1,15 @@
+# Added to the running demo's catalogue once a person has said how half a penny is rounded (./demo answer), or when a step
+# from 1b on is brought up by hand. Version 1.1 of the specification, with the rule that was missing from 1.0, and 1.0
+# deprecated. Its test cases are 1.0's and the request that the person answered: ./demo writes that file.
+  - entry: pkg:amorphic/pricing-calc@1.1
+    note: "What was missing from 1.0: nobody had noticed that it didn't say, until Java 1.0 was compared with Python."
+    spec: { description: "As 1.0, and exactly half a penny is rounded to the even digit (HALF_EVEN): 916.225 is 916.22." }
+    cases: { file: cases/pricing-calc-1.1.json }
+    contract:
+      request: pkg:schema/pricing-calc-convert-request@1.0
+      requires: { amount: pkg:schema/amount@1.0, from: pkg:schema/currency@1.0 is source, to: pkg:schema/currency@1.0 is target }
+      ensures: { amount: "pkg:schema/amount@1.0 is converted, rounded-half-even", currency: pkg:schema/currency@1.0 is target }
+
+  - entry: pkg:amorphic/pricing-calc@1.0
+    note: "What was built for it carries on, and nothing new is brought in for it."
+    lifecycle: { deprecated: { why: It doesn't say how half a penny is rounded., use: pkg:amorphic/pricing-calc@1.1 } }

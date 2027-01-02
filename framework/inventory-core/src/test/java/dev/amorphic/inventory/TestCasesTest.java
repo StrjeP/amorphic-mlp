@@ -191,6 +191,19 @@ class TestCasesTest {
                 .singleElement().satisfies(s -> assertThat(s.meets()).isTrue());
     }
 
+    /** What the same version did somewhere else says nothing about the one inside. */
+    @Test
+    void whatRunsInsideTheAppIsSentThemThoughTheSameVersionRunsOutsideToo() {
+        InventorySnapshot seen = bake("golden");
+        var inside = new InventorySnapshot.Placement("bake", "shadow", GAS.toString(), "local", null, null,
+                HealthCheck.inProcess());
+        var both = new InventorySnapshot(seen.observedAt(), seen.generation(), seen.tableSource(), seen.ready(),
+                seen.notReadyBecause(), seen.minEvidence(), List.of(inside), seen.evidence(), seen.catalogue(), seen.problems(),
+                seen.catalogueCache(), seen.standings(), seen.declared(), seen.whereabouts(), seen.shown());
+        assertThat(both.met()).isEmpty();
+        assertThat(TestCases.due(KNOWN, both)).hasSize(2).allSatisfy(d -> assertThat(d.where()).isNull());
+    }
+
     @Test
     void theSnapshotIsTheSameToWhoeverReadsItOverHttp() throws Exception {
         InventorySnapshot seen = bake("black");

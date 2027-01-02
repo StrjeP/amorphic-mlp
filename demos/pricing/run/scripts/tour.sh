@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # tour.sh: stories 1 and 2 in one run, narrated in plain words. The reader has taken charge of an
 # app whose pricing runs in a Python service, and wants one Java app without a customer ever getting
-# a wrong price. Act 1 proves a Java version and moves the work to it; act 2 brings it inside the
+# a wrong price. Act 1 finds something that nobody had said about the pricing, has a person say it, proves a Java version
+# that does it and moves the work to it; act 2 brings it inside the
 # app the same way, with one approval for most of it (story 1). Act 3 has the planner find a cheaper way to value an account, proved
 # beside the published one and then published (story 2). The governor proposes each move from the
 # evidence, the reader approves it, and a steady stream of checked quotes runs throughout, joined by
@@ -176,8 +177,20 @@ recipe_checks() {
 
 
 # --- Proposals, in both acts -------------------------------------------------------------
+# How a version did on the newest test cases, once it has been sent them: "12 of 12 right", or which it got wrong.
+on_newest_cases() {
+  local i said
+  for ((i = 0; i < 30; i++)); do
+    said="$(curl -fsS "$APP_URL/inventory" | jq -r --arg v "$1" '.shown[]? | select(.version == $v and (.spec | endswith("@1.1")))
+      | "\(.sent - (.wrong | length)) of \(.sent) right" + (if .wrong == [] then "" else ". Wrong: \(.wrong | join(", "))" end)')"
+    [[ -n "$said" ]] && { echo "$said"; return; }
+    sleep 1
+  done
+  echo "hasn't been sent them"
+}
+
 # Asks the governor, says what it proposes in words, and approves it when the reader says so. $2 is "redeploy" if the
-# app restarts for it, or "whole" to approve the rest of its move as well.
+# app restarts for it, "whole" to approve the rest of its move as well, or "asked" to quote what the reader asked for.
 propose_and_approve() {
   local plain="$1" raw id
   printf '\n$ ./demo propose\n' >> "$LOG"
@@ -189,8 +202,9 @@ propose_and_approve() {
   id="$(jq -r .proposal.id <<< "$raw")"
   echo
   bold "  The system proposes: $plain"
+  if [[ "${2:-}" == asked ]]; then note "You asked for this: $(jq -r .proposal.asked <<< "$raw" | sed 's/ ([^)]*)$//')"; fi
   # The evidence, without the instances and addresses compared (they are in the log, with the reason).
-  jq -r '.proposal.gate // empty' <<< "$raw" | sed -e 's/, comparing .*//' -e 's/ results from .* matched .*, and none/ totals matched, and none/' -e 's/;.*//' \
+  jq -r '.proposal.gate // empty' <<< "$raw" | sed -e 's/, comparing .*//' -e 's/ results from .* matched .*, and none/ totals matched, and none/' -e 's/^right on \([0-9]*\) of [0-9]* test cases of [^;]*; /all \1 test cases right, and /' -e 's/^what runs now meets .*/what runs now meets version 1.1/' -e 's/;.*//' \
     | while read -r g; do note "Evidence: $g"; done
   if [[ "${2:-}" == whole ]]; then
     echo
@@ -224,7 +238,7 @@ watch_move() {
       jq -r --argjson i "$made" '[.[] | select(.how == "as approved in advance")][$i]
         | ((.table | capture("weight: (?<w>[0-9]+)").w) // "100") as $w
         | "  The system lets it answer " + ({"10": "1 customer in 10", "50": "half", "100": "everyone"}[$w] // "\($w)%")
-          + ", after " + (.evidence | sub(" answers in a row matched.*"; "")) + " matching answers in a row"' <<< "$all"
+          + ", after " + (.evidence | sub(" answers in a row matched.*"; "") | sub("^right on [^;]*; "; "")) + " matching answers in a row"' <<< "$all"
       made=$((made + 1))
     done
     if [[ "$(jq 'any(.how == "ended")' <<< "$all")" == true ]]; then
@@ -260,6 +274,7 @@ dim "The first run takes a few minutes longer, while Docker builds."
 pause
 
 run step 0
+run want java
 : > "$COUNTS"
 start_flow
 printf '\n  Running now: the app and the Python service\n'
@@ -273,13 +288,24 @@ run step 1
 traffic 1200
 bad="$(curl -fsS "$APP_URL/evidence" | jq '[.comparisons[].mismatches] | add // 0')"
 served
-note "Java got $bad prices wrong, and no customer saw them. Take 732.98 GBP:"
-printf '    Python says %s   Java says %s\n' "$(direct http://localhost:8000 732.98)" "$(direct http://localhost:8090 732.98)"
-note "Java rounds half a penny the wrong way. It had passed all its own tests."
+note "Java gave $bad different prices, and no customer saw them. Take 732.98 GBP:"
+python="$(direct http://localhost:8000 732.98)"
+java="$(direct http://localhost:8090 732.98)"
+printf '    Python says %s   Java says %s\n' "$python" "$java"
+note "It comes to exactly half a penny. Java rounds it up, and Python doesn't. Java had passed every test, because nobody had written down which is right."
 tally
 echo
+para "So the system can't tell. Somebody has to say, and that is you. Python being in use doesn't make it right, but it is what your customers and your accounts already have."
+if [[ "$PAUSE" == true ]]; then pause "Press Enter to say that Python's answer is right"; fi
+run answer 732.98 "$python"
+note "Written down, as version 1.1 of what the pricing has to do, with this price as a test. Both are sent the new tests:"
+printf '    Python: %s\n' "$(on_newest_cases "pkg:amorphic/pricing-calc@1.0?lang=python")"
+printf '    Java:   %s\n' "$(on_newest_cases "pkg:amorphic/pricing-calc@1.0?lang=java")"
+note "Python needed no change. Java can go no further until it passes."
+echo
 para "The team fixes it, as Java 1.1. From here the system proposes each move and shows its evidence. Nothing changes until you approve."
-propose_and_approve "compare Java 1.1 instead"
+run release
+propose_and_approve "compare Java 1.1 instead" asked
 traffic 1200
 served
 checks
@@ -331,6 +357,10 @@ traffic 200
 served
 echo "  Running now: only the app"
 tally
+
+on_newest_cases "pkg:amorphic/pricing-calc@1.1?lang=java" > /dev/null
+propose_and_approve "withdraw version 1.0 of what the pricing has to do, the one that didn't say how to round"
+note "Nothing that runs needs it, and now nothing new can be built for it."
 pause "Press Enter for act 3"
 
 # === Act 3: a better way (story 2) =========================================================
@@ -374,6 +404,7 @@ echo; bold "What just happened"
 echo "  The pricing moved:   Python service -> Java service -> inside the app"
 awk '{ n[$1]++ } END { printf "  Customers got:       %d quotes and %d account reports, %d wrong\n", n["right"] + n["wrong"], n["report-right"] + n["report-wrong"], n["wrong"] + n["report-wrong"] }' "$COUNTS"
 echo "  Caught in time:      $bad wrong prices from Java 1.0"
+echo "  Now written down:    how half a penny is rounded, with a test for it"
 echo "  Found by the system: 3 calls to value the pension fund, not $calls"
 curl -fsS "$APP_URL/decisions" | jq -r --arg by "$DEMO_APPROVER" '
   def n(f): map(select(.how | f)) | length;

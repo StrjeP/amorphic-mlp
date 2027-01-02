@@ -34,7 +34,7 @@ class RoundingContractTest {
     static final Address BATCH = Address.parse("pkg:amorphic/batch-convert@1.0?lang=java");
     static final Address JAVA = Address.parse("pkg:amorphic/pricing-calc@1.1?lang=java");
     static final Address HERE = Address.parse("pkg:catalogue/published");
-    static final Catalogue CATALOGUE = Catalogue.load(Path.of("../run/catalogue.yaml"));
+    static final Catalogue CATALOGUE = Catalogue.load(LaterCatalogue.copy());
     static final List<Action> ACTIONS = CATALOGUE.actions();
 
     /** The first version of the specification had a gap, and the second closed it. Python was built for the first. */
@@ -66,7 +66,7 @@ class RoundingContractTest {
     /** What 1.1 says it does, every build of it and every later 1.x has to do as well. */
     @Test
     void theRuleCanNotBeDroppedAgain() throws IOException {
-        String log = Files.readString(Path.of("../run/catalogue.yaml"));
+        String log = Files.readString(LaterCatalogue.copy());
         for (String dropped : List.of("pkg:amorphic/pricing-calc@1.1?lang=rust", "pkg:amorphic/pricing-calc@1.2?lang=java")) {
             String without = log + "\n  - entry: " + dropped + "\n    contract:\n"
                     + "      request: pkg:schema/pricing-calc-convert-request@1.0\n"

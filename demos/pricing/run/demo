@@ -361,6 +361,115 @@ match_stage() {
   done
 }
 
+# What the story adds to the catalogue as it goes (changes/): version 1.1 of the specification, once a person has said how
+# half a penny is rounded (./demo answer), and then Java 1.1 (./demo release).
+has_change() {
+  case "$1" in
+    spec-1.1) grep -q '^  - entry: pkg:amorphic/pricing-calc@1.1$' "$RUN_DIR/records/catalogue.yaml" 2>/dev/null ;;
+    java-1.1) grep -q '^  - entry: pkg:amorphic/pricing-calc@1.1?lang=java$' "$RUN_DIR/records/catalogue.yaml" 2>/dev/null ;;
+  esac
+}
+
+# Adds a file of changes to the catalogue this run uses, and waits until the app, if it is running, has read them.
+add_change() {
+  local i name
+  printf '\n%s\n' "$(grep -v '^#' "$ENV_DIR/changes/$1.yaml")" >> "$RUN_DIR/records/catalogue.yaml"
+  app_running || return 0
+  case "$1" in spec-1.1) name="pricing-calc@1.1" ;; java-1.1) name="pricing-calc@1.1?lang=java" ;; esac
+  for i in $(seq 1 30); do
+    curl -fsS -m 5 "$APP_URL/catalogue" 2>/dev/null | grep -qF "\"pkg:amorphic/$name\"" && return 0
+    sleep 0.5
+  done
+  die "the app hasn't read the change to the catalogue (see .run/records/catalogue.yaml)"
+}
+
+# Records something that a person decided: what they asked for ($1 is instructions) or added (catalogue/added).
+record() {
+  local reply
+  reply="$(curl -sS -m 10 -X POST -H 'Content-Type: application/json' -H "X-Decided-By: $APPROVER" --data-binary "$2" \
+    "$APP_URL/admin/$1")" || die "cannot reach the app at $APP_URL"
+  jq -e '.change' <<< "$reply" >/dev/null 2>&1 || die "not recorded: $(jq -r '.error // .' <<< "$reply" 2>/dev/null || echo "$reply")"
+}
+
+SPEC_ADDED="published version 1.1 of what the pricing has to do, which says how half a penny is rounded"
+JAVA_ADDED="released Java 1.1, with its rounding fixed, and withdrew Java 1.0"
+
+# Says what you want. The system's proposals then work towards it.
+cmd_want() {
+  [[ "${1:-}" == java && $# -eq 1 ]] || die "usage: ./demo want java (in this story, Java is all there is to ask for)"
+  app_running || die "the app isn't running. Start a step first, e.g. ./demo step 0"
+  record instructions '{ "wanted": "pkg:amorphic/pricing-calc?lang=java", "words": "The pricing should be in Java" }'
+  echo "Recorded: \"The pricing should be in Java\" ($APPROVER). Each proposal towards it will quote that."
+}
+
+# Says which answer is right, when the two versions gave different ones and nobody had said. The request becomes a test
+# case of version 1.1 of the specification, which has the rule that was missing.
+cmd_answer() {
+  [[ $# -eq 2 || $# -eq 4 ]] || die "usage: ./demo answer <amount> <right answer> [from] [to], e.g. ./demo answer 732.98 916.22"
+  local amount="$1" right="$2" from="${3:-GBP}" to="${4:-USD}" python java
+  app_running || die "the app isn't running. Start with ./demo step 1"
+  has_change spec-1.1 && die "version 1.1 of the specification is published already, and it says how half a penny is rounded"
+  [[ "$(cat "$RUN_DIR/stage" 2>/dev/null)" == 1 ]] || die "the two versions are compared in step 1: ./demo step 1"
+  ask_directly() { curl -fsS --get "$1/convert" --data-urlencode "amount=$amount" --data-urlencode "from=$from" --data-urlencode "to=$to" 2>/dev/null | jq -r '.amount // empty'; }
+  python="$(ask_directly http://localhost:8000 || true)"
+  java="$(ask_directly http://localhost:8090 || true)"
+  [[ -n "$python" && -n "$java" ]] || die "can't get both answers to $amount $from in $to"
+  [[ "$python" != "$java" ]] || die "Python and Java both say $python for $amount $from in $to, so there is nothing to decide"
+  if [[ "$right" == "$java" ]]; then
+    die "that is Java's answer. It may well be right, but this demo has only the rule for Python's answer ready to publish"
+  fi
+  [[ "$right" == "$python" ]] || die "neither says $right: Python says $python, and Java says $java"
+  # The test cases are 1.0's, and this one.
+  jq --arg amount "$amount" --arg from "$from" --arg to "$to" --arg right "$right" -f "$ENV_DIR/scripts/add-case.jq" \
+    "$RUN_DIR/records/cases/pricing-calc-1.0.json" > "$RUN_DIR/records/cases/pricing-calc-1.1.json"
+  add_change spec-1.1
+  record catalogue/added "$(jq -n --arg what "said that $amount $from is $right $to, and $SPEC_ADDED" '{ what: $what }')"
+  say "Version 1.1 of what the pricing has to do is published"
+  cat <<TEXT
+  What it adds:    exactly half a penny is rounded to the even digit, so $amount $from is $right $to
+  Its test cases:  version 1.0's, and this request
+  Version 1.0:     deprecated. What was built for it carries on, and nothing new is brought in for it.
+TEXT
+  echo "  Python and Java are being sent the new test case now. See how they do: ./demo inventory"
+}
+
+# The team's fix: Java 1.1, built for version 1.1 of the specification.
+cmd_release() {
+  app_running || die "the app isn't running. Start with ./demo step 1"
+  has_change spec-1.1 || die "nobody has said what Java should do yet. Say which answer is right first: ./demo answer 732.98 916.22"
+  has_change java-1.1 && { echo "Java 1.1 is in the catalogue already."; return; }
+  add_change java-1.1
+  record catalogue/added "$(jq -n --arg what "$JAVA_ADDED" '{ what: $what }')"
+  echo "Java 1.1 is in the catalogue, and Java 1.0 is withdrawn. Nothing runs it yet: ./demo propose"
+}
+
+# From step 1 on somebody has asked for Java, and from 1b on Java 1.1 is there. A step brought up without the commands
+# that do those puts them in place and says so, here before the services start...
+before_step() {
+  NOT_RECORDED=""
+  case "$1" in 0|1) return ;; esac
+  if ! has_change spec-1.1; then
+    cp "$ENV_DIR/cases/pricing-calc-1.1.json" "$RUN_DIR/records/cases/"
+    add_change spec-1.1; NOT_RECORDED="spec"
+  fi
+  if ! has_change java-1.1; then add_change java-1.1; NOT_RECORDED+=" java"; fi
+  [[ -z "$NOT_RECORDED" ]] || say "Java 1.1, and the version 1.1 that it was built for, are in the catalogue from here on"
+}
+
+# ...and here once the app is there to record them. Nobody else did any of it, so it goes down as the demo's own doing.
+after_step() {
+  local APPROVER="the demo"
+  [[ "$1" != 0 ]] || return 0
+  case "$NOT_RECORDED" in
+    *spec*) record catalogue/added "$(jq -n --arg step "$1" '{ what: "put version 1.1 of what the pricing has to do, and Java 1.1, in the catalogue, and withdrew Java 1.0, since step \($step) needs that" }')" ;;
+    *java*) record catalogue/added "$(jq -n --arg step "$1" '{ what: "put Java 1.1 in the catalogue, and withdrew Java 1.0, since step \($step) needs that" }')" ;;
+  esac
+  if ! curl -fsS "$APP_URL/decisions" | jq -e 'any(.change == "instruction")' >/dev/null; then
+    cmd_want java
+    echo "To ask for it in your own name: ./demo want java"
+  fi
+}
+
 cmd_stage() {
   [[ $# -ge 1 ]] || die "usage: ./demo step <id> [--weight N]"
   local stage="$1" weight=""
@@ -392,7 +501,9 @@ cmd_stage() {
   [[ -f "$RUN_DIR/records/workshop.yaml" ]] || cp "$ENV_DIR/workshop.yaml" "$RUN_DIR/records/workshop.yaml"
   [[ -f "$RUN_DIR/records/catalogue.yaml" ]] || cp "$ENV_DIR/catalogue.yaml" "$RUN_DIR/records/catalogue.yaml"
   [[ -d "$RUN_DIR/records/schemas" ]] || cp -R "$ENV_DIR/schemas" "$RUN_DIR/records/schemas"
-  [[ -d "$RUN_DIR/records/cases" ]] || cp -R "$ENV_DIR/cases" "$RUN_DIR/records/cases"
+  # Version 1.1's cases aren't there until somebody has said what the right answer is (./demo answer).
+  [[ -d "$RUN_DIR/records/cases" ]] || { mkdir "$RUN_DIR/records/cases"; cp "$ENV_DIR/cases/pricing-calc-1.0.json" "$RUN_DIR/records/cases/"; }
+  before_step "$stage"
   local label="stage-$stage.yaml"
   if [[ -n "$weight" ]]; then
     label="stage-$stage.yaml (weight $weight)"
@@ -439,6 +550,7 @@ cmd_stage() {
     wait_for_app
   fi
   echo "$stage" > "$RUN_DIR/stage"
+  after_step "$stage"
 
   # 3. Stop services the new routing no longer uses.
   stop_unused_services "$SERVICES"
@@ -486,12 +598,13 @@ cmd_propose() {
       jq -j .proposal.toTable <<< "$raw" > "$RUN_DIR/proposal.yaml"
       matched="$(match_stage "$RUN_DIR/proposal.yaml")"
       say "Proposal $id"
-      jq -r '.proposal | "  why:       \(.why)" + (if .gate then "\n  evidence:  \(.gate)" else "" end) + "\n  rule:      \(.rule)"' <<< "$raw" | plain_names
+      jq -r '.proposal | (if .asked then "  asked for: \(.asked)\n" else "" end) + "  why:       \(.why)" + (if .gate then "\n  evidence:  \(.gate)" else "" end) + "\n  rule:      \(.rule)"' <<< "$raw" | plain_names
       jq -r '(.proposal.gate // "") as $gate | .proposal.seen // [] | map(select(inside($gate) | not))
         | if length > 0 then "  seen:", (.[] | "    - \(sub(", (last seen )?on pkg:topology/.*"; ""))") else empty end' \
         <<< "$raw" | plain_names
       if [[ "$(jq -r '.proposal.change != null' <<< "$raw")" == true ]]; then
-        # A change to a catalogue, not to the address table: widening or publishing a recipe the planner made.
+        # A change to a catalogue, not to the address table: widening or publishing a recipe the planner made, or
+        # withdrawing a specification.
         say "Proposed change to $(jq -r .proposal.change.catalogue <<< "$raw" | plain_names):"
         jq -r '.proposal.change | "  \(.describe)", "  It adds one change to the catalogue, setting \(.entry)\u0027s \(.aspects | keys_unsorted | join(", "))."' \
           <<< "$raw" | plain_names
@@ -554,7 +667,7 @@ cmd_approve() {
     die "$id isn't the start of a longer move. Approve it on its own: ./demo approve $id"
   fi
   if [[ "$(jq -r '.change != null' <<< "$raw")" == true ]]; then
-    # A catalogue change: the governor appends it, as itself, once it has checked the recipe hasn't moved on.
+    # A catalogue change: the governor appends it, as itself, once it has checked that it still holds.
     say "Approving $id"
     code="$(curl -sS -o "$RUN_DIR/approve.json" -w '%{http_code}' -X POST "$APP_URL/governor/proposals/$id/approve?by=$(jq -rn --arg v "$APPROVER" '$v|@uri')")" \
       || die "cannot reach the app at $APP_URL"
@@ -670,7 +783,11 @@ cmd_decisions() {
     jq -r --arg stage "${stage/ --weight / at weight }" '
       (.at | sub("\\.[0-9]+Z$"; "Z") | sub("T"; " ") | sub("Z$"; "")) as $at
       | (.by // "someone") as $by
-      | if .how == "by hand"
+      | if .change == "instruction"
+        then "  \($at)  \($by) asked: \"\(.why)\""
+        elif .how == "by hand" and .change == "catalogue"
+        then "  \($at)  \($by) \(.why)"
+        elif .how == "by hand"
         then "  \($at)  \($by) applied \(.why) by hand"
         elif .how == "by hand, deploying the app"
         then "  \($at)  \($by) applied \(.why) by hand, deploying the app"
@@ -963,6 +1080,10 @@ Usage: ${DEMO_NAME:-./demo} <command> [args]
   ask <python|java|any> [version] <amount>
                             Say which kind of pricing you need. See where you are sent and why, then the price.
   report [account] [currency]  Value an account (default A-1001 in USD) by whichever recipe is in use.
+  want java                 Say that the pricing should be in Java. The system's proposals then work towards it.
+  answer <amount> <right answer> [from] [to]
+                            Say which answer is right, when Python and Java differ (step 1). It becomes a test case.
+  release                   Be the team: add Java 1.1, with its rounding fixed, to the catalogue.
   traffic [options]         Send many quotes, to gather evidence (see ./demo traffic --help).
   evidence                  What was served and compared since the address table last changed, as JSON.
   inventory [--json]        What is available now: where calls go, what answers, what was compared, what the catalogue lists.
@@ -1000,6 +1121,9 @@ main() {
     quote)    cmd_quote "$@" ;;
     ask)      cmd_ask "$@" ;;
     report)   cmd_report "$@" ;;
+    want)     cmd_want "$@" ;;
+    answer)   cmd_answer "$@" ;;
+    release)  cmd_release ;;
     picture)  cmd_picture "$@" ;;
     plan)     cmd_plan "$@" ;;
     widen)    cmd_widen "$@" ;;

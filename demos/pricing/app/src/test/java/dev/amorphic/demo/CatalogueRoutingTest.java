@@ -50,6 +50,7 @@ import org.springframework.test.web.servlet.MockMvc;
         "amorphic.inventory.min-evidence=0"})
 @AutoConfigureMockMvc
 @DirtiesContext
+@org.springframework.test.context.ContextConfiguration(initializers = LaterCatalogue.class)
 class CatalogueRoutingTest {
 
     static final MediaType YAML = MediaType.parseMediaType("application/yaml");
@@ -71,7 +72,7 @@ class CatalogueRoutingTest {
 
     @BeforeEach
     void startStub() throws Exception {
-        served = new FileCatalogue(Path.of("../run/catalogue.yaml"), PUBLISHED);
+        served = new FileCatalogue(LaterCatalogue.copy(), PUBLISHED);
         stub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         stub.createContext("/lookup", ex -> {
             Map<String, String> q = new HashMap<>();

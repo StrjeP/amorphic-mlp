@@ -37,7 +37,7 @@ class WholeMoveTest {
 
     RoutingView table;
     EvidenceView evidence;
-    Catalogue catalogue = Catalogue.load(ENV.resolve("catalogue.yaml"));
+    Catalogue catalogue = RuleGovernorTest.later("");
     Path rules;
     DecisionLog log;
     RuleGovernor governor;
@@ -57,7 +57,7 @@ class WholeMoveTest {
                 (url, timeout) -> MetaCheck.answered("java-1", table.roles().getFirst().address()), () -> CatalogueView.unknown(catalogue),
                 () -> Instances.NONE, 100, Clock.systemUTC(), Map.of(),
                 dir.resolve(java.util.UUID.randomUUID() + ".jsonl"));
-        return new RuleGovernor(inventory, () -> catalogue, () -> RuleTable.load(rules), (yaml, source) -> {
+        return new RuleGovernor(Answers.shown(inventory, () -> catalogue, Map.of()), () -> catalogue, () -> RuleTable.load(rules), (yaml, source) -> {
             live(yaml, table.generation() + 1);
             return new TableSink.Accepted(table.generation());
         }, Clock.systemUTC()).recording(log);
@@ -289,9 +289,7 @@ class WholeMoveTest {
 
     @Test
     void aWithdrawnVersionCannotBeGivenAWholeMove() throws Exception {
-        catalogue = CatalogueLog.parse(Files.readString(ENV.resolve("catalogue.yaml")) + "\n  - entry: " + J11
-                + "\n    lifecycle: { withdrawn: It rounds down. }\n", ENV, "the demo's, later")
-                .fold(Address.parse("pkg:catalogue/demo")).catalogue();
+        catalogue = RuleGovernorTest.later("\n  - entry: " + J11 + "\n    lifecycle: { withdrawn: It rounds down. }\n");
         live(stage4b(10), 9);
         matched(150);
         assertThat(proposed().wholeMove()).isNull();

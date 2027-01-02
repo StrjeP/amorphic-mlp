@@ -54,6 +54,8 @@ A newer oven is known
 - **You can approve the whole move at once:** a few customers, then more, then everyone. The governor then makes each step itself, when that step has earned it. The approval ends when the move is finished, when one answer differs, or when you take it back.
 - **One difference is enough to stop it,** however many matched. That is why the rule about disagreeing comes first.
 - **It says why, every time,** including when it is only waiting.
+- **It works towards what you ask for.** "Bake with gas" is kept in the record, and each proposal on the way quotes it. It still needs the evidence, and your approval. Otherwise, a higher number on an oven isn't a reason to change, if today's already does all that the newest recipe card says.
+- **Nothing serves anybody until it passes the newest test cases,** where there are some. If two ovens differ on a loaf that no case asks for, it offers that loaf as one, and you say which is right.
 
 If the system has changed since a proposal was made, approving it is refused: the evidence was about something else. And the governor may not propose moves of itself, the inventory or the catalogue. Only a person can make those.
 
@@ -65,6 +67,7 @@ If the system has changed since a proposal was made, approving it is refused: th
 | `RuleGovernor` | Finds the rule that fits, and proposes. Makes the steps of a whole move that was approved |
 | `Proposal`, `DecisionLog` | What is proposed, and the record of what was decided |
 | `RemoteGovernor` | Asking a governor that runs as a [service of its own](../governor-service) |
+| [`AskedForTest`](src/test/java/dev/amorphic/governor/AskedForTest.java) | Asking for gas, and how what has to be baked gets a better description on the way |
 | [`WholeMoveTest`](src/test/java/dev/amorphic/governor/WholeMoveTest.java) | One approval for a whole move, and everything that ends it |
 | [`ReadmeTest`](src/test/java/dev/amorphic/governor/ReadmeTest.java) | The example above, checked each time the tests run |
 

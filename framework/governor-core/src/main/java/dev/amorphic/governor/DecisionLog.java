@@ -47,6 +47,13 @@ public final class DecisionLog {
         return new InAdvance(log, clock, null);
     }
 
+    /** What a person last asked for from this capability, if anything. */
+    Optional<Decision> askedFor(String capability) {
+        return read().stream().filter(d -> Decision.INSTRUCTION.equals(d.change()))
+                .filter(d -> dev.amorphic.addressing.Address.parse(d.wanted()).name().equals(capability))
+                .reduce((a, b) -> b);
+    }
+
     /** The latest step made since a whole move was last approved, if there is one. */
     Optional<Decision> lastStep() {
         Decision last = null;

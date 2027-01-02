@@ -4,7 +4,7 @@ This guide takes you through the whole demo on your own machine, one step at a t
 
 You have just taken charge of an app that quotes prices. The app is written in Java, but its prices come from a service: a separate program, written in Python, that the app asks over the network. It is separate because the pricing was already written in Python. You want one Java app: less to run and look after, and no network call for every price. No customer may get a wrong price on the way, that has to be shown by evidence, and nothing is switched over all at once.
 
-A Java version of the pricing is caught with a rounding bug before any customer sees it. It is fixed, and takes over from Python in steps. Then the Java pricing moves inside the app in the same way: compared with the separate service first, then answering a share of customers, then everyone, and only then is the service switched off. The app's own code never changes.
+A Java version of the pricing is compared with the Python one, and they turn out to round half a penny differently. No customer sees it. You say which way is right, that is written into what the pricing has to do, and Java is fixed. Then it takes over from Python in steps. Then the Java pricing moves inside the app in the same way: compared with the separate service first, then answering a share of customers, then everyone, and only then is the service switched off. The app's own code never changes.
 
 There are five parts:
 
@@ -14,7 +14,7 @@ There are five parts:
 4. **[Try it yourself](#part-4-try-it-yourself).** A few experiments.
 5. **[A cheaper way to value an account](#part-5-story-2-a-cheaper-way-to-value-an-account).** The system finds a shorter path, and it earns its place the same way.
 
-Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real, captured from a fresh clone on 2026-12-22 (the tour's, and the decisions in Part 2, on 2026-12-31). `...` marks lines left out. Request IDs, timings and exact counts change on every run, because the traffic is random.
+Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real. The tour's, and everything about the specification, the inventory and the proposals, was captured on 2 January 2027, and the rest from a fresh clone on 22 December 2026. `...` marks lines left out. Request IDs, timings and exact counts change on every run, because the traffic is random.
 
 For why each step works, with no commands, read [the deep dive](deep-dive.md) first. For the full reference, see [the demo in detail](details.md).
 
@@ -63,6 +63,7 @@ Each is explained again where it matters. This is the place to look one up.
 | **Shadow** | Asked as well, but only to compare. Its answers are never sent to a customer |
 | **Canary** | Answering a small share of customers, with every answer checked |
 | **Gate** | What must be true before a version may go further: enough matching answers in a row, and none that differ |
+| **Specification** | What the pricing has to do, with test cases that show it. It has versions of its own, and a program can meet more than one |
 | **Address** | The full name of one version, such as `pkg:amorphic/pricing-calc@1.1?lang=java`: the pricing, version 1.1, in Java |
 | **Address table** | The small file that says which version serves, which is the shadow or canary, and where each one is. Each new one gets the next number, and evidence starts again from nothing |
 | **Local** and **remote** | Inside the app, and as a service, over the network |
@@ -79,7 +80,7 @@ If you want to see the whole story before doing it step by step, run the tour. Y
 ./demo tour
 ```
 
-Here is part of a real run, with `--no-pause`, which approves every proposal. It starts with the bug being caught:
+Here is part of a real run, with `--no-pause`, which approves every proposal. It starts with Java and Python disagreeing:
 
 ```text
 Act 1: from Python to Java
@@ -87,38 +88,49 @@ The team has written the pricing again in Java. You don't trust it yet, so it is
 compared: both are asked for every price, and customers get Python's answer.
   Sending 1200 quotes ... done
   Answered by: Python 1.0 (100%)
-  Java got 835 prices wrong, and no customer saw them. Take 732.98 GBP:
+  Java gave 811 different prices, and no customer saw them. Take 732.98 GBP:
     Python says 916.22   Java says 916.23
-  Java rounds half a penny the wrong way. It had passed all its own tests.
-  Customers so far: 1645 quotes, 0 wrong
+  It comes to exactly half a penny. Java rounds it up, and Python doesn't. Java had
+  passed every test, because nobody had written down which is right.
+  Customers so far: 1782 quotes, 0 wrong
+
+So the system can't tell. Somebody has to say, and that is you. Python being in use
+doesn't make it right, but it is what your customers and your accounts already have.
+  Written down, as version 1.1 of what the pricing has to do, with this price as a
+  test. Both are sent the new tests:
+    Python: 12 of 12 right
+    Java:   11 of 12 right. Wrong: 732.98 GBP to USD
+  Python needed no change. Java can go no further until it passes.
 ```
 
 From there the system proposes each move. The part that does this is called the governor:
 
 ```text
   The system proposes: let Java answer 1 customer in 10, and keep checking it against Python
-  Evidence: 2553 answers in a row matched, and none differed (1000 are needed)
+  Evidence: all 12 test cases right, and 2634 answers in a row matched, and none
+  differed (1000 are needed)
   Approved (by --no-pause).
   Sending 1500 quotes ... done
   Answered by: Python 1.0 (90%), Java 1.1 service (10%)
   Compared: 309 answers, none differed
-  Customers so far: 4951 quotes, 0 wrong
+  Customers so far: 5556 quotes, 0 wrong
 ```
 
 In act 2, the same happens again as the Java code moves inside the app. This time one approval covers three steps, and the system makes each one when its evidence is in:
 
 ```text
   The system proposes: let the code inside the app answer 1 customer in 10, then half, then everyone
-  Evidence: 2535 answers in a row matched, and none differed (1000 are needed)
+  Evidence: all 12 test cases right, and 2597 answers in a row matched, and none
+  differed (1000 are needed)
 
   This time you can approve the whole move at once. The system makes each step itself,
   when it has the evidence for it. If one answer differs, your approval ends and it has
   to ask again.
   Approved (by --no-pause).
 
-  The system lets it answer 1 customer in 10, after 2535 matching answers in a row
-  The system lets it answer half, after 109 matching answers in a row
-  The system lets it answer everyone, after 1033 matching answers in a row
+  The system lets it answer 1 customer in 10, after 2597 matching answers in a row
+  The system lets it answer half, after 123 matching answers in a row
+  The system lets it answer everyone, after 1050 matching answers in a row
 ```
 
 In act 3 the system works out a shorter way, and that has to earn its place too:
@@ -130,9 +142,9 @@ In act 3 the system works out a shorter way, and that has to earn its place too:
   The system proposes: compare the new way with the one in use, on every report
   Approved (by --no-pause).
   Valuing accounts, 75 times each ... done
-  Compared: 187 reports, none differed
+  Compared: 184 reports, none differed
   Calls per report, on average: 11.5 the old way, 3.0 the new way
-  Customers so far: 14950 quotes and 97 account reports, 0 wrong
+  Customers so far: 16423 quotes and 100 account reports, 0 wrong
 ```
 
 It ends with a summary:
@@ -140,10 +152,11 @@ It ends with a summary:
 ```text
 What just happened
   The pricing moved:   Python service -> Java service -> inside the app
-  Customers got:       15137 quotes and 130 account reports, 0 wrong
-  Caught in time:      835 wrong prices from Java 1.0
+  Customers got:       16676 quotes and 136 account reports, 0 wrong
+  Caught in time:      811 wrong prices from Java 1.0
+  Now written down:    how half a penny is rounded, with a test for it
   Found by the system: 3 calls to value the pension fund, not 19
-  Approved by:         the tour, 10 times, once for a whole move of 3 steps
+  Approved by:         the tour, 11 times, once for a whole move of 3 steps
                        Every step is on record, with its evidence
 ```
 
@@ -216,7 +229,7 @@ Each step is a different table. `./demo diff` shows what changes between two ste
 +      binding: { type: remote, url: http://java-pricing:8080 }
 ```
 
-**The planted bug.** When an amount lands exactly on half a penny, Java 1.0 always rounds it up. Python rounds it to the nearest even digit. So they agree on almost everything, but not when the digit before the 5 is even. For example, 10.02 GBP × 1.25 is 12.525 USD: Python says 12.52, Java 1.0 says 12.53. The fix in 1.1 is one line:
+**The planted difference.** When an amount lands exactly on half a penny, Java 1.0 always rounds it up. Python rounds it to the nearest even digit. So they agree on almost everything, but not when the digit before the 5 is even. For example, 10.02 GBP × 1.25 is 12.525 USD: Python says 12.52, Java 1.0 says 12.53. The fix in 1.1 is one line:
 
 ```bash
 git diff pricing-calc-java/v1.0 pricing-calc-java/v1.1 -- pricing-calc-java/pricing-calc-core/src/main
@@ -227,7 +240,7 @@ git diff pricing-calc-java/v1.0 pricing-calc-java/v1.1 -- pricing-calc-java/pric
 +    static final RoundingMode ROUNDING = RoundingMode.HALF_EVEN;
 ```
 
-The Java 1.0 build passes its own tests, because the test cases it shares with Python don't include an amount like that. They were left out on purpose, because that is how a real rewrite would slip through. The fix adds one. The specification had the same gap: version 1.0 says only that an amount is rounded to 2 decimal places. Version 1.1 says how half a penny is rounded too. It's in the **contract**, the catalogue's record of what a version needs and gives: 1.1 gives an amount that is `converted, rounded-half-even`.
+The Java 1.0 build passes its own tests, because the test cases it shares with Python don't include an amount like that. They were left out on purpose, because that is how a real rewrite would slip through. What the pricing has to do, its **specification**, has the same gap: version 1.0 says only that an amount is rounded to 2 decimal places. You close that gap in step 1, when you say which answer is right.
 
 ## Part 1: Move the call by hand
 
@@ -256,7 +269,7 @@ The Java 1.0 build passes its own tests, because the test cases it shares with P
 
 Every answer says which version gave it (`servedBy`) and whether that was over the network (`remote`) or inside the app (`local`). Python serves everything, and the rest is measured against that.
 
-### Step 1: Shadow, and the bug is caught
+### Step 1: Shadow, and the two disagree
 
 ![Step 1: Java 1.0 is shadowed and caught disagreeing on rounding](images/stage-1-shadow.svg)
 
@@ -297,11 +310,9 @@ GATE FAILED
   the last to differ: 0.02 GBP in USD. Python 1.0 said 0.02, Java 1.0 said 0.03  (request traffic-1797971033-1200)
 ```
 
-**This failure is the demo working.** Java 1.0 passed its own tests, but comparing it on real requests caught it disagreeing on 377 of 1,200, and no customer saw a wrong answer. Every comparison is also written to the app's log (`./demo logs app`).
+**This failure is the demo working.** Java 1.0 passed every test, but comparing it on real requests caught it disagreeing on 377 of 1,200, and no customer saw its answers. Every comparison is also written to the app's log (`./demo logs app`).
 
-In the original run the caught case was 732.98 GBP, which is exactly 916.225 USD. That amount became a test in version 1.1, and joined the cases that both languages share, so the bug can't quietly come back.
-
-The same bug reaches an account report. Value the sample account, which holds 732.98 GBP, 1000.00 EUR and 250.00 USD:
+The same difference reaches an account report. Value the sample account, which holds 732.98 GBP, 1000.00 EUR and 250.00 USD:
 
 ```bash
 ./demo report
@@ -335,9 +346,55 @@ curl -s localhost:8080/evidence | jq -c '.outcomes[] | select(.outcome == "pkg:o
 {"served":"2216.22","shadow":"2216.23"}
 ```
 
+### Say which answer is right
+
+Which of the two is wrong? Nothing says. Both do what the specification asks for, since it never mentions half a penny, and no test case has such an amount. So the system can't tell, and a person has to.
+
+Take 732.98 GBP, which is exactly 916.225 USD. Python says 916.22, and Java says 916.23. Python isn't right just because it is in use, but its prices are the ones that customers have been given and that the accounts hold. So you decide to keep its way:
+
+```bash
+./demo answer 732.98 916.22
+```
+
+```text
+Version 1.1 of what the pricing has to do is published
+  What it adds:    exactly half a penny is rounded to the even digit, so 732.98 GBP is 916.22 USD
+  Its test cases:  version 1.0's, and this request
+  Version 1.0:     deprecated. What was built for it carries on, and nothing new is brought in for it.
+  Python and Java are being sent the new test case now. See how they do: ./demo inventory
+```
+
+Your answer is now version 1.1 of the **specification**, which is an entry in the catalogue, apart from any program that does it. Version 1.0 is marked **deprecated**: it still counts, but it has a known problem, and the mark says to use 1.1 instead.
+
+Within a few seconds, both have been sent the new test case:
+
+```bash
+./demo inventory
+```
+
+```text
+...
+Which versions of the specification each one meets, shown by sending it their test cases:
+  Java 1.0: meets 1.0 (11 of 11 right), but not 1.1 (11 of 12 right, wrong: 732.98 GBP to USD)
+  Python 1.0: meets 1.0 (11 of 11 right) and 1.1 (12 of 12 right)
+...
+```
+
+Python passes it without any change, because it always rounded that way. Java 1.0 doesn't, so it can go no further.
+
 ### Step 1b: Fix
 
 ![Step 1b: Java 1.1 earns evidence in shadow](images/stage-1b-fix.svg)
+
+The team fixes Java, and releases it as Java 1.1:
+
+```bash
+./demo release
+```
+
+```text
+Java 1.1 is in the catalogue, and Java 1.0 is withdrawn. Nothing runs it yet: ./demo propose
+```
 
 Java 1.1 takes Java 1.0's place as the shadow. It's a new address, so its evidence starts from zero.
 
@@ -613,7 +670,7 @@ Step 4 is up. Running: app
 }
 ```
 
-The app asks the same question at the same address, and gets the same answer to the amount that caught the bug. The separate Java service has gone, and only the app is running. That's the end of the first story: one Java app with the pricing inside it, reached in small steps.
+The app asks the same question at the same address, and gets the same answer to the amount that started it all. The separate Java service has gone, and only the app is running. That's the end of the first story: one Java app with the pricing inside it, reached in small steps.
 
 The account report runs the same three steps, now with every conversion inside the app:
 
@@ -629,7 +686,7 @@ The account report runs the same three steps, now with every conversion inside t
 
 In Part 1 you read the gate and chose each next table. Now the **governor** does the reading. It looks at the **inventory**, which says what is running, whether each part is well, and what the comparisons found. It applies a list of rules, and proposes the next address table. **It applies nothing that you haven't approved.**
 
-The rules are in `governor-rules.yaml`, tried in order. Start again from step 1. You make that step by hand, because the catalogue says Java 1.0 is withdrawn, so the governor would never propose it.
+The rules are in `governor-rules.yaml`, tried in order. Start again from step 1. You make that step by hand, and then say what you are after:
 
 ```bash
 ./demo down
@@ -637,6 +694,14 @@ The rules are in `governor-rules.yaml`, tried in order. Start again from step 1.
 
 ```bash
 ./demo step 1
+```
+
+```bash
+./demo want java
+```
+
+```text
+Recorded: "The pricing should be in Java" (you). Each proposal towards it will quote that.
 ```
 
 ```bash
@@ -648,7 +713,46 @@ The rules are in `governor-rules.yaml`, tried in order. Start again from step 1.
 ```
 
 ```text
+Holding: the governor proposes nothing until somebody looks into this (rule hold-on-mismatch)
+  The versions disagree. Nothing moves until somebody understands why, and it is fixed.
+  - Python 1.0 vs Java 1.0 as a service: 340 of 1200 answers differed
+  - outcome quote@1.0: the shadow's result differed in 340 of 1200; the last time, {"currency":"USD","amount":"272.62"} was served and the shadow gave {"amount":"272.63","currency":"USD"}
+  - no test case of version 1.0 of the specification asks for amount 0.02, from GBP, to USD: Python 1.0 says 0.02, and Java 1.0 says 0.03
+  - no test case of version 1.0 of the specification asks for amount 0.10, from EUR, to USD: Python 1.0 says 0.10, and Java 1.0 says 0.11
+  - no test case of version 1.0 of the specification asks for amount 20.02, from GBP, to USD: Python 1.0 says 25.02, and Java 1.0 says 25.03
+```
+
+The governor won't go on, and can't say which of them is right. But it has looked through the test cases, and found that none asks for an amount like these. So it offers some, each with both answers. Any of them would do. Give it the same one as before:
+
+```bash
+./demo answer 732.98 916.22
+```
+
+Wait a few seconds, and ask again:
+
+```bash
+./demo propose
+```
+
+```text
+Holding: the governor proposes nothing until somebody looks into this (rule hold-until-it-meets-the-newest)
+  The version on its way in doesn't do all that the newest specification says. It can't answer anyone until it does.
+  - Java 1.0 got 1 of the 12 test cases of version 1.1 of the specification wrong: 732.98 GBP to USD
+```
+
+Now it knows what is wrong, and with which version. The team's fix is next:
+
+```bash
+./demo release
+```
+
+```bash
+./demo propose
+```
+
+```text
 Proposal g1-replace-withdrawn-shadow
+  asked for: "The pricing should be in Java" (you)
   why:       A person withdrew the version being compared, so it may not be used. Compare the newest version instead.
   rule:      replace-withdrawn-shadow
 ...
@@ -667,6 +771,8 @@ Proposed change:
 
 Nothing changes until a human approves it:  ./demo approve g1-replace-withdrawn-shadow
 ```
+
+The line `asked for` is your instruction. Every proposal that works towards it quotes it, so you can see what it is for. It approves nothing.
 
 The proposal is exactly step 1b. Approve it:
 
@@ -704,8 +810,9 @@ From here the pattern repeats: **traffic, propose, approve.**
 
 ```text
 Proposal g2-shadow-to-canary
+  asked for: "The pricing should be in Java" (you)
   why:       The new version has given the same answer enough times in a row. Let it answer a few customers.
-  evidence:  1200 answers in a row matched, and none differed (1000 are needed), comparing Python 1.0 vs Java 1.1 as a service
+  evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 1200 answers in a row matched, and none differed (1000 are needed), comparing Python 1.0 vs Java 1.1 as a service
   rule:      shadow-to-canary
   leads to:  step 2
 ```
@@ -718,9 +825,9 @@ Keep going. The canary steps need more traffic, because only canary calls are co
 
 | Traffic | The governor proposes | Evidence in the captured run | Approve, and you're at |
 |---|---|---|---|
-| `./demo traffic --requests 1500` | `raise-canary` | 324 in a row matched (100 needed) | step 2 at 50% |
-| `./demo traffic --requests 2500` | `promote` | 2,621 in a row matched (1,000 needed) | step 3 |
-| `./demo traffic` | `retire-shadow` | 2,559 in a row matched (1,000 needed) | step 3b; Python is stopped |
+| `./demo traffic --requests 1500` | `raise-canary` | 333 in a row matched (100 needed) | step 2 at 50% |
+| `./demo traffic --requests 2500` | `promote` | 2,612 in a row matched (1,000 needed) | step 3 |
+| `./demo traffic` | `retire-shadow` | 2,637 in a row matched (1,000 needed) | step 3b; Python is stopped |
 | `./demo traffic --requests 200` | `shadow-in-process` | no gate: there is nothing newer, and 1.1 may run inside the app | step 4a; the app is restarted with the module inside |
 
 (The counts are from the tour's run, where a steady stream of quotes runs alongside the traffic, so yours will be lower.)
@@ -752,7 +859,7 @@ You have now seen each of these steps earned once: a few customers, then half, t
 ```text
 Proposal g1-in-process-to-canary
   why:       The module inside the app has given the same answer as the service enough times in a row. Let it answer a few customers.
-  evidence:  1200 answers in a row matched, and none differed (1000 are needed), comparing Java 1.1 as a service vs Java 1.1 inside the app
+  evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 1200 answers in a row matched, and none differed (1000 are needed), comparing Java 1.1 as a service vs Java 1.1 inside the app
   rule:      in-process-to-canary
   leads to:  step 4b
 ...
@@ -788,21 +895,21 @@ Send enough traffic for all of it, and watch the governor carry on by itself:
 ```
 
 ```text
-  2027-01-01 15:13:08  you approved a whole move
+  2027-01-02 16:44:42  you approved a whole move
       what:      Let Java 1.1 inside the app answer 10% of calls, then 50%, then every call. Each step needs its own evidence first, and one answer that differs ends the approval.
-  2027-01-01 15:13:08  the system made g1-in-process-to-canary, as you approved in advance (rule in-process-to-canary)
+  2027-01-02 16:44:42  the system made g1-in-process-to-canary, as you approved in advance (rule in-process-to-canary)
       why:       The module inside the app has given the same answer as the service enough times in a row. Let it answer a few customers.
-      evidence:  1200 answers in a row matched, and none differed (1000 are needed)
+      evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 1200 answers in a row matched, and none differed (1000 are needed)
       result:    step 4b (address table 2)
-  2027-01-01 15:13:30  the system made g2-raise-canary, as you approved in advance (rule raise-canary)
+  2027-01-02 16:44:52  the system made g2-raise-canary, as you approved in advance (rule raise-canary)
       why:       Every answer it gave was checked, and matched. Let it answer more customers.
-      evidence:  105 answers in a row matched, and none differed (100 are needed)
+      evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 106 answers in a row matched, and none differed (100 are needed)
       result:    step 4b at weight 50 (address table 3)
-  2027-01-01 15:14:07  the system made g3-promote, as you approved in advance (rule promote)
+  2027-01-02 16:45:10  the system made g3-promote, as you approved in advance (rule promote)
       why:       It has answered half the customers, and every answer matched. Let it answer them all, and keep the old one to check it.
-      evidence:  1003 answers in a row matched, and none differed (1000 are needed)
+      evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 1013 answers in a row matched, and none differed (1000 are needed)
       result:    step 4c (address table 4)
-  2027-01-01 15:14:07  the system ended the approval of the whole move
+  2027-01-02 16:45:10  the system ended the approval of the whole move
       why:       Java 1.1 answers everyone, so the move is finished.
 ```
 
@@ -810,7 +917,7 @@ The record keeps what you approved apart from what the system then did because o
 
 | Traffic | The governor proposes | Evidence in the captured run | Approve, and you're at |
 |---|---|---|---|
-| `./demo traffic` | `retire-service` | 2,602 in a row matched (1,000 needed) | step 4; the Java service is stopped |
+| `./demo traffic` | `retire-service` | 3,045 in a row matched (1,000 needed) | step 4; the Java service is stopped |
 
 (That count is from the tour's run too.)
 
@@ -827,35 +934,46 @@ Every approval was recorded, with who approved it, the rule, the reason and the 
 Here is the run from [the short version](#the-short-version-a-narrated-tour), which started from step 0. With `--no-pause` nobody was asked, so it says `the tour` where yours will have a name:
 
 ```text
-  2027-01-02 13:37:23  the tour applied stage-0.yaml by hand, deploying the app
+  2027-01-02 16:41:20  the tour applied stage-0.yaml by hand, deploying the app
       result:    step 0 (address table 1)
-  2027-01-02 13:37:30  the tour applied stage-1.yaml by hand
+  2027-01-02 16:41:21  the tour asked: "The pricing should be in Java"
+  2027-01-02 16:41:25  the tour applied stage-1.yaml by hand
       result:    step 1 (address table 2)
-  2027-01-02 13:37:55  the tour approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
+  2027-01-02 16:41:40  the tour said that 732.98 GBP is 916.22 USD, and published version 1.1 of what the pricing has to do, which says how half a penny is rounded
+      result:    the published catalogue at change 37
+  2027-01-02 16:41:42  the tour released Java 1.1, with its rounding fixed, and withdrew Java 1.0
+      result:    the published catalogue at change 39
+  2027-01-02 16:41:44  the tour approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
       why:       A person withdrew the version being compared, so it may not be used. Compare the newest version instead.
       result:    step 1b (address table 3)
   ...
-  2027-01-02 13:39:51  the tour approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
+  2027-01-02 16:43:03  the tour approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
       why:       One version answers everyone, there is nothing newer, and it may run inside the app. Restart the app with it inside, and compare it with the service before it answers anyone.
       result:    step 4a, once the app is redeployed
-  2027-01-02 13:40:03  the app was redeployed for g7-shadow-in-process, as the tour approved
+  2027-01-02 16:43:10  the app was redeployed for g7-shadow-in-process, as the tour approved
       result:    step 4a (address table 1)
-  2027-01-02 13:40:25  the tour approved a whole move
+  2027-01-02 16:43:26  the tour approved a whole move
       what:      Let Java 1.1 inside the app answer 10% of calls, then 50%, then every call. Each step needs its own evidence first, and one answer that differs ends the approval.
-  2027-01-02 13:40:25  the system made g1-in-process-to-canary, as the tour approved in advance (rule in-process-to-canary)
+  2027-01-02 16:43:26  the system made g1-in-process-to-canary, as the tour approved in advance (rule in-process-to-canary)
       why:       The module inside the app has given the same answer as the service enough times in a row. Let it answer a few customers.
-      evidence:  2535 answers in a row matched, and none differed (1000 are needed)
+      evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 2597 answers in a row matched, and none differed (1000 are needed)
       result:    step 4b (address table 2)
   ...
-  2027-01-02 13:40:47  the system ended the approval of the whole move
+  2027-01-02 16:43:41  the system ended the approval of the whole move
       why:       Java 1.1 answers everyone, so the move is finished.
-  2027-01-02 13:41:05  the tour approved g4-retire-service (rule retire-service)
+  2027-01-02 16:43:55  the tour approved g4-retire-service (rule retire-service)
       why:       The module inside the app answers everyone, and the service still agrees every time. Switch the service off.
-      evidence:  2602 answers in a row matched, and none differed (1000 are needed)
+      evidence:  3045 answers in a row matched, and none differed (1000 are needed)
       result:    step 4 (address table 5)
+  2027-01-02 16:43:59  the tour approved g5-withdraw-old-spec (rule withdraw-old-spec)
+      why:       This version of the specification has a known problem, and nothing that runs was built for it. Withdraw it, so that nothing is built for it again.
+      evidence:  what runs now meets version 1.1 of the specification: Java 1.1
+      result:    the published catalogue at change 40
 ```
 
-And then there's nothing left to do:
+### The old specification goes
+
+One thing is left over. Version 1.0 of the specification was kept because Python had been built for it, and Python is off:
 
 ```bash
 ./demo traffic --requests 200
@@ -866,11 +984,34 @@ And then there's nothing left to do:
 ```
 
 ```text
+Proposal g1-withdraw-old-spec
+  why:       This version of the specification has a known problem, and nothing that runs was built for it. Withdraw it, so that nothing is built for it again.
+  evidence:  what runs now meets version 1.1 of the specification: Java 1.1
+  rule:      withdraw-old-spec
+
+Proposed change to the published catalogue:
+  withdraw version 1.0 of the specification, so that nothing built for it may be used any more
+  It adds one change to the catalogue, setting version 1.0 of the specification's lifecycle.
+
+Nothing changes until a human approves it:  ./demo approve g1-withdraw-old-spec
+```
+
+```bash
+./demo approve
+```
+
+It stays on record, but nothing that was built for it may be used any more. Now there's nothing left to do:
+
+```bash
+./demo propose
+```
+
+```text
 No proposal
   there is no move to make. pricing-calc: Java 1.1 answers everyone, inside the app, so it has nowhere further to go
 ```
 
-Every proposal in Part 2 was exactly the step file you applied by hand in Part 1. The tests check that they are exactly the same.
+Every proposal in Part 2 that moved the work was exactly the step file you applied by hand in Part 1. The tests check that they are exactly the same.
 
 ## Part 3: Move the tooling
 
@@ -878,11 +1019,17 @@ You can skip this part on a first reading. It shows that the catalogue, inventor
 
 The app asks the catalogue what it needs to know (a quote's recipe, how to reach a version) and keeps the answers, so a quote doesn't wait on it, and the catalogue tells the app whenever the file changes and what changed.
 
-Only a human moves the tooling. The governor never proposes it.
+Only a human moves the tooling. The governor never proposes it. Start afresh, since Python may not be used any more where Part 2 ended:
+
+```bash
+./demo down
+```
 
 ```bash
 ./demo step 1b
 ```
+
+Going straight to this step puts Java 1.1, and the specification it was built for, in the catalogue for you.
 
 ```bash
 ./demo tooling remote
@@ -927,18 +1074,17 @@ Inventory: READY  (address table 2, from tooling: catalogue remote, inventory re
 
 Where calls go, and whether each part answers its health check:
   serve    Python 1.0 as a service: answers (5 ms), as py-pricing-v1.0
-  shadow   Java 1.1 as a service: answers (3 ms), as java-pricing-v1.1
-  serve    catalogue 0.1 as a service: answers (3 ms), as catalogue-v0.1
-  serve    inventory 0.1 as a service: answers (6 ms), as inventory-v0.1
-  serve    governor 0.1 as a service: answers (6 ms), as governor-v0.1
+  shadow   Java 1.1 as a service: answers (4 ms), as java-pricing-v1.1
+  serve    catalogue 0.1 as a service: answers (4 ms), as catalogue-v0.1
+  serve    inventory 0.1 as a service: answers (5 ms), as inventory-v0.1
+  serve    governor 0.1 as a service: answers (5 ms), as governor-v0.1
 
 Where each version stands (a service counts as running only while it answers and says which version it is):
-  Python 1.0 at http://py-pricing:8000: confirmed since 2027-01-02 16:12:02
-  Java 1.0 at http://java-pricing:8080: ended since 2027-01-02 16:11:53, Java 1.1 answers there now
-  Java 1.1 at http://java-pricing:8080: confirmed since 2027-01-02 16:12:02
-  catalogue 0.1 at http://catalogue:8080: confirmed since 2027-01-02 16:12:16
-  inventory 0.1 at http://inventory:8080: confirmed since 2027-01-02 16:12:15
-  governor 0.1 at http://governor:8080: confirmed since 2027-01-02 16:12:15
+  Python 1.0 at http://py-pricing:8000: confirmed since 2027-01-02 16:39:28
+  Java 1.1 at http://java-pricing:8080: confirmed since 2027-01-02 16:39:28
+  catalogue 0.1 at http://catalogue:8080: confirmed since 2027-01-02 16:39:44
+  inventory 0.1 at http://inventory:8080: confirmed since 2027-01-02 16:39:44
+  governor 0.1 at http://governor:8080: confirmed since 2027-01-02 16:39:44
 
 Which versions of the specification each one meets, shown by sending it their test cases:
   Java 1.1: meets 1.0 (11 of 11 right) and 1.1 (12 of 12 right)
@@ -948,13 +1094,13 @@ Evidence since address table 2 went live (100 calls are needed): 1200 answered
   Python 1.0 compared with Java 1.1 as a service: 1200 answers, 0 differed
     what they ran on: pkg:topology/quote?hash=9da75f02b0c3395829deb0d42e0b496eb5836834deae9fd5dc33d33ca75f679b
   quote@1.0 as a whole: 1200 results, 0 differed
-Catalogue: change 38, remote at http://catalogue:8080, up to date
+Catalogue: change 39, remote at http://catalogue:8080, up to date
   also read, as it points there: the workshop, at change 2
 ```
 
-The second part follows each version that runs as a service. Java 1.0 was replaced at step 1b, so it has *ended*, and it stays on record. The rest are *confirmed*: each one answers, and says it is that version.
+The second part follows each version that runs as a service. They are all *confirmed*: each one answers, and says it is that version. One that is replaced or switched off has *ended*, and stays on record.
 
-The third part says what each one has shown that it can do. What the pricing has to do is written down in a **specification**, which has two versions: 1.1 says how to round half a penny, and 1.0 forgot to. Each comes with test cases, and the system sends them to whatever is running. So Python, which was built for 1.0, is known to do what 1.1 asks as well.
+The third part says which versions of the specification each one meets, shown by sending it their test cases.
 
 The `Catalogue` line says which state of the catalogue the app is working from (the number of its last change), where the catalogue is, and that the app is up to date with it. If the catalogue service stopped, the app would carry on with the answers it holds, and the line would say OUT OF TOUCH.
 
@@ -969,7 +1115,7 @@ That answer came from the inventory service, and `./demo propose` now goes to th
 ```text
 Proposal g2-shadow-to-canary
 ...
-  evidence:  1200 answers in a row matched, and none differed (1000 are needed), comparing Python 1.0 vs Java 1.1 as a service
+  evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 1200 answers in a row matched, and none differed (1000 are needed), comparing Python 1.0 vs Java 1.1 as a service
   rule:      shadow-to-canary
   leads to:  step 2
 ```
@@ -997,7 +1143,7 @@ You can also move just one: `./demo tooling remote catalogue`.
     about: { kind: capability, description: Adds up amounts in one currency. }
 ```
 
-Run `./demo inventory` again: the catalogue is at change 39 within about a second. The change is checked first, and one that doesn't make sense is refused: `kind: gadget` would be, because there is no such kind. Changing or removing an earlier line is refused too, so nothing is ever lost from the catalogue. To stop using a version, add a change that withdraws it. [The demo in detail](details.md) has the whole run ("The catalogue").
+Run `./demo inventory` again: the catalogue is at change 40 within about a second. The change is checked first, and one that doesn't make sense is refused: `kind: gadget` would be, because there is no such kind. Changing or removing an earlier line is refused too, so nothing is ever lost from the catalogue. To stop using a version, add a change that withdraws it. [The demo in detail](details.md) has the whole run ("The catalogue").
 
 ## Part 4: Try it yourself
 
@@ -1021,19 +1167,18 @@ docker compose stop java-pricing
 Inventory: NOT READY  (address table 4, from tooling: catalogue local, inventory local, governor local)
 
 Where calls go, and whether each part answers its health check:
-  serve    Python 1.0 as a service: answers (0 ms), as py-pricing-v1.0
+  serve    Python 1.0 as a service: answers (1 ms), as py-pricing-v1.0
   canary   Java 1.1 as a service, for 10% of calls: NO ANSWER: cannot connect (nothing answered the connection)
   serve    catalogue 0.1 inside the app: nothing to ask, it runs with the app
   serve    inventory 0.1 inside the app: nothing to ask, it runs with the app
   serve    governor 0.1 inside the app: nothing to ask, it runs with the app
 
 Where each version stands (a service counts as running only while it answers and says which version it is):
-  Python 1.0 at http://py-pricing:8000: confirmed since 2027-01-02 16:12:02
-  Java 1.0 at http://java-pricing:8080: ended since 2027-01-02 16:11:53, Java 1.1 answers there now
-  Java 1.1 at http://java-pricing:8080: lost since 2027-01-02 16:12:44, cannot connect (nothing answered the connection)
-  catalogue 0.1 at http://catalogue:8080: ended since 2027-01-02 16:12:31, stopped on purpose: nothing is sent there any more
-  inventory 0.1 at http://inventory:8080: ended since 2027-01-02 16:12:31, stopped on purpose: nothing is sent there any more
-  governor 0.1 at http://governor:8080: ended since 2027-01-02 16:12:32, stopped on purpose: nothing is sent there any more
+  Python 1.0 at http://py-pricing:8000: confirmed since 2027-01-02 16:39:28
+  Java 1.1 at http://java-pricing:8080: lost since 2027-01-02 16:40:13, cannot connect (nothing answered the connection)
+  catalogue 0.1 at http://catalogue:8080: ended since 2027-01-02 16:39:59, stopped on purpose: nothing is sent there any more
+  inventory 0.1 at http://inventory:8080: ended since 2027-01-02 16:40:00, stopped on purpose: nothing is sent there any more
+  governor 0.1 at http://governor:8080: ended since 2027-01-02 16:40:00, stopped on purpose: nothing is sent there any more
 ...
 Not ready because:
   - Java 1.1 (canary, http://java-pricing:8080) isn't answering its health check: cannot connect (nothing answered the connection)
@@ -1045,7 +1190,7 @@ Not ready because:
 
 ```text
 Waiting: the governor won't propose yet
-  - Java 1.1 (canary, http://java-pricing:8080) isn't answering its health check: cannot connect (nothing answered the connection)
+  - Java 1.1 (canary, http://java-pricing:8080) isn't answering its health check: unreachable: connection refused or host not found
 ```
 
 The inventory calls Java 1.1 *lost*, because nobody said it would stop. The catalogue, inventory and governor services have *ended*, because `./demo` told the inventory before it stopped them.
@@ -1097,7 +1242,7 @@ Waiting: the governor won't propose yet
   - 5000 answers in a row have to match before the next move. So far 1200 have (rule shadow-to-canary)
 ```
 
-Put it back with `mv governor-rules.yaml.bak governor-rules.yaml` (or `git checkout governor-rules.yaml`). The catalogue is read the same way, on every look. If you add a change at the end of the running copy, `.run/records/catalogue.yaml`, that takes Java 1.0's withdrawal away (`entry: pkg:amorphic/pricing-calc@1.0?lang=java` with `lifecycle: {}`) and propose from step 1, the governor no longer replaces Java 1.0. It holds instead, because the versions disagree, and says how many answers differed. Put it back by adding another change that withdraws it again: a running catalogue refuses an edit that removes a change (`./demo down` starts again from `catalogue.yaml`).
+Put it back with `mv governor-rules.yaml.bak governor-rules.yaml` (or `git checkout governor-rules.yaml`). The catalogue is read the same way, on every look: you can add a change at the end of the running copy, `.run/records/catalogue.yaml`. But a running catalogue refuses an edit that changes or removes an earlier one (`./demo down` starts again from `catalogue.yaml`).
 
 **Ask the running app for code it doesn't have.** Go to step 3b and push the step 4 table by hand:
 
@@ -1203,7 +1348,7 @@ That is 17 conversion calls, plus loading the positions and adding them up: 19 c
 ```
 
 ```text
-Planning account-value, from the steps the catalogue lists (change 38) and what is running now:
+Planning account-value, from the steps the catalogue lists (change 39) and what is running now:
   starts from:  account, currency (target)
   has to give:  amount (total)
   running now:  batch-convert 1.0, catalogue 0.1, governor 0.1, inventory 0.1, positions 1.0, pricing-calc 1.1 (java), sum 1.0
@@ -1290,16 +1435,16 @@ A recipe whose totals differed would be held (`hold-recipe-on-mismatch`), and so
 {"total":"978425.67","outcome":"pkg:outcome/account-value@1.1","positions":[{"name":"Shares in a UK bank","value":"53181.49","convertedBy":"pkg:amorphic/batch-convert@1.0?lang=java"},{"name":"US shares","value":"28240.04","convertedBy":null}]}
 ```
 
-The same total, from 3 calls. The app's code didn't change: it asks for `account-value@1.*`, and the catalogue now answers with 1.1. `./demo decisions` ends with both approvals:
+The same total, from 3 calls. The app's code didn't change: it asks for `account-value@1.*`, and the catalogue now answers with 1.1. `./demo decisions` ends with both approvals. This is the tour's run, where nobody was asked, and where the old specification had been withdrawn before:
 
 ```text
-  2026-12-22 20:36:36  you approved g5-shadow-new-recipe-account-value (rule shadow-new-recipe)
+  2027-01-02 16:44:01  the tour approved g5-shadow-new-recipe-account-value (rule shadow-new-recipe)
       why:       The planner has made a new recipe. Run it beside the one in use and compare the results. Nobody is given its answer yet.
       result:    the workshop at change 4
-  2026-12-22 20:36:41  you approved g5-publish-recipe-account-value (rule publish-recipe)
+  2027-01-02 16:44:06  the tour approved g5-publish-recipe-account-value (rule publish-recipe)
       why:       The planner's recipe has given the same result enough times, and makes no more calls. Put it into use.
-      evidence:  220 results from account-value@1.1 matched account-value@1.0's, and none differed (100 are needed); account-value@1.1 made 3.0 calls a run, account-value@1.0 11.5 calls a run
-      result:    the published catalogue at change 39
+      evidence:  216 results from account-value@1.1 matched account-value@1.0's, and none differed (100 are needed); account-value@1.1 made 3.0 calls a run, account-value@1.0 11.5 calls a run
+      result:    the published catalogue at change 41
 ```
 
 The planner can plan a quote too (`./demo plan quote`), but its plan is one call to `pricing-calc`, the same as the published recipe, so there is nothing to gain by publishing it. The workshop's other entry, `pricing-calc@1.2`, is planned and not built, which is why the inventory lists it as "planned, not built yet". To widen a workshop recipe by hand before step 4, while the governor is still busy with `pricing-calc`: `./demo widen account-value@1.1 shadow`.

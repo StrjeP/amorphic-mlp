@@ -25,6 +25,7 @@ class InventoryControllerTest {
     @SpringBootTest(properties = "amorphic.addresses=../run/addresses/stage-0.yaml")
     @AutoConfigureMockMvc
     @DirtiesContext
+    @org.springframework.test.context.ContextConfiguration(initializers = LaterCatalogue.class)
     class RemoteStage {
         @Autowired
         MockMvc mvc;
@@ -72,6 +73,7 @@ class InventoryControllerTest {
             "amorphic.inventory.min-evidence=0"})
     @AutoConfigureMockMvc
     @DirtiesContext
+    @org.springframework.test.context.ContextConfiguration(initializers = LaterCatalogue.class)
     class LocalStage {
         @Autowired
         MockMvc mvc;

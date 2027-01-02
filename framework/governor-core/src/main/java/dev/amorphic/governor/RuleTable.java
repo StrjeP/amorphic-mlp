@@ -13,13 +13,17 @@ import java.util.Set;
 /** The governor's rule table (governor-rules.yaml). The first rule whose situation matches is used. */
 public record RuleTable(List<Rule> rules) {
 
-    static final Set<String> SITUATIONS = Set.of("shadow-withdrawn", "coming-in-deprecated", "mismatch", "serving-alone-newer",
+    static final String SPEC_NOT_NEEDED = "old-spec-not-needed";
+
+    static final Set<String> SITUATIONS = Set.of("shadow-withdrawn", "coming-in-misses-newest", "coming-in-deprecated", "mismatch", "serving-alone-newer",
             "shadow-newer", "canary-below", "canary-at-least", "shadow-older", "serving-alone-remote",
             "in-process-shadow", "service-shadow",
             // A recipe in the workshop, made from a plan and newer than the one serving (spec 05, section 41).
-            "recipe-mismatch", "recipe-costlier", "recipe-private", "recipe-shadow");
+            "recipe-mismatch", "recipe-costlier", "recipe-private", "recipe-shadow",
+            // A specification that is deprecated, and that nothing running was built for (spec 05, section 55).
+            RuleTable.SPEC_NOT_NEEDED);
     static final Set<String> PROPOSALS = Set.of("shadow-newest", "hold", "canary", "promote", "drop-shadow",
-            "shadow-in-process", "widen-to-shadow", "publish");
+            "shadow-in-process", "widen-to-shadow", "publish", "withdraw-spec");
     /** Proposals that bring a module in-process, so the running app has to be rebuilt with it first. */
     static final Set<String> NEEDS_REBUILD = Set.of("shadow-in-process");
 

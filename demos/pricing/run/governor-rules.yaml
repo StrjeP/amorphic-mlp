@@ -16,14 +16,17 @@
 #
 # Situations:
 #   shadow-withdrawn        the shadow is a version the catalogue marks withdrawn
-#   coming-in-deprecated    the version on its way in (the canary, or a shadow newer than the serving version) was built
-#                           for a spec that the catalogue marks deprecated
+#   coming-in-misses-newest the version on its way in doesn't meet the newest spec: it got one of its test cases wrong.
+#                           Until it has been sent them all, the governor waits
+#   coming-in-deprecated    the version on its way in (the canary, or a shadow that is to take over) was built
+#                           for a spec that the catalogue marks deprecated, and hasn't been shown to meet another
 #   mismatch                any comparison has a mismatch
-#   serving-alone-newer     only a serving version is routed, and the catalogue has a newer version
-#   shadow-newer            a shadow is routed and it is newer than the serving version
+#   serving-alone-newer     only a serving version is routed, and the catalogue has one to bring in: the one that a
+#                           person asked for (./demo want), or else one newer than any spec that the serving version meets
+#   shadow-newer            a shadow is routed that is to take over: as asked for, or else newer than the serving version
 #   canary-below            a canary is routed with weight below `weight`
 #   canary-at-least         a canary is routed with weight of at least `weight`
-#   shadow-older            a shadow is routed and it is older than the serving version
+#   shadow-older            a shadow is routed that the serving version took over from: not as asked for, or else older
 #   serving-alone-remote    only a remote serving version is routed, nothing newer exists, and the
 #                           catalogue allows it to run in-process
 #   in-process-shadow       the same version runs in-process as the shadow of the remote serving version
@@ -36,6 +39,9 @@
 #   recipe-private          still private to the planner
 #   recipe-shadow           in shadow (gate: results matching the served recipe's, none differing)
 #
+# Looked at last:
+#   old-spec-not-needed     a spec is deprecated, nothing that runs was built for it, and all that runs meets a newer one
+#
 # Proposals:
 #   shadow-newest  shadow the newest version (replacing a withdrawn shadow if there is one)
 #   hold           propose nothing, and say why
@@ -46,11 +52,17 @@
 #                  the module inside; it is only compared until the evidence lets it serve)
 #   widen-to-shadow  widen a workshop recipe to shadow: it runs beside the served recipe, never serving
 #   publish          add a workshop recipe to the published catalogue, for everyone: it serves from then on
+#   withdraw-spec    mark a spec as withdrawn in the published catalogue, so that nothing built for it may be used
 rules:
   - id: replace-withdrawn-shadow
     when: shadow-withdrawn
     propose: shadow-newest
     why: A person withdrew the version being compared, so it may not be used. Compare the newest version instead.
+
+  - id: hold-until-it-meets-the-newest
+    when: coming-in-misses-newest
+    propose: hold
+    why: The version on its way in doesn't do all that the newest specification says. It can't answer anyone until it does.
 
   - id: hold-on-deprecated
     when: coming-in-deprecated
@@ -65,7 +77,7 @@ rules:
   - id: start-shadow
     when: serving-alone-newer
     propose: shadow-newest
-    why: There is a newer version. Compare its answers with today's before it answers anyone.
+    why: There is a version to bring in. Compare its answers with today's before it answers anyone.
 
   - id: shadow-to-canary
     when: shadow-newer
@@ -134,3 +146,8 @@ rules:
     gate: 100
     propose: publish
     why: The planner's recipe has given the same result enough times, and makes no more calls. Put it into use.
+
+  - id: withdraw-old-spec
+    when: old-spec-not-needed
+    propose: withdraw-spec
+    why: This version of the specification has a known problem, and nothing that runs was built for it. Withdraw it, so that nothing is built for it again.

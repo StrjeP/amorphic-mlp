@@ -27,7 +27,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /** Every stage's address table in demos/pricing/run must load and resolve. */
 class StageAddressTablesTest {
 
-    static final Catalogue CATALOGUE = Catalogue.load(Path.of("../run/catalogue.yaml"));
+    static final Catalogue CATALOGUE = Catalogue.load(dev.amorphic.demo.LaterCatalogue.copy());
     static final Lookups LOOKUPS = Lookups.over(Tooling.CATALOGUE_ADDRESS, "test", CATALOGUE);
     static final Instances INSTANCES = Instances.load(Path.of("../run/instances.yaml"));
     static final Instance SELF = Instance.deployed(Address.parse("pkg:amorphic/demo-app@0.1?lang=java"), "pkg:instance/demo-app-dev", null);
@@ -101,7 +101,7 @@ class StageAddressTablesTest {
         int seen = 0;
         for (String file : new String[] {"addresses/stage-0.yaml", "addresses/stage-1.yaml", "addresses/stage-1b.yaml",
                 "addresses/stage-2.yaml", "addresses/stage-3.yaml", "addresses/stage-3b.yaml", "addresses/stage-4a.yaml", "addresses/stage-4b.yaml", "addresses/stage-4c.yaml", "addresses/stage-4.yaml",
-                "catalogue.yaml"}) {
+                "catalogue.yaml", "changes/spec-1.1.yaml", "changes/java-1.1.yaml"}) {
             Matcher m = ADDRESS.matcher(Files.readString(Path.of("../run/" + file)));
             while (m.find()) {
                 assertThat(Address.parse(m.group(1))).as(file).hasToString(m.group(1));

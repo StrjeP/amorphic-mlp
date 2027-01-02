@@ -43,11 +43,19 @@ What each version of the pricing has to do is its **spec**, an entry in the cata
 
 A build has the contract of its version's spec, and a spec is never run. `batch-convert` ensures `rounded-half-even` as well, and `sum` requires it. So the planner won't put a converter that doesn't say so before the sum, and a catalogue where a later 1.x drops the condition is refused.
 
-Spec 1.0 is marked **deprecated**, since it has that gap. What was built for it carries on, so Python still answers customers. But nothing new is brought in for it, and whoever asks for 1.0 is told to use 1.1 instead.
+**Spec 1.1 isn't there at the start.** The run begins with 1.0 alone, and Java is asked for with `./demo want java`. Then:
+
+| What happens | What it adds to the catalogue |
+|---|---|
+| You say which of two different answers is right (`./demo answer 732.98 916.22`) | Spec 1.1, with the rule and that request as a test case. Spec 1.0 is marked **deprecated** |
+| The team fixes Java (`./demo release`) | Java 1.1. Java 1.0 is withdrawn |
+| Python is off, and you approve the governor's proposal | Spec 1.0 is withdrawn |
+
+*Deprecated* means that it has a known problem. What was built for it carries on, so Python still answers customers. But nothing new is brought in for it, and whoever asks for 1.0 is told to use 1.1 instead. A step brought up without these commands, such as `./demo step 1b` after `./demo down`, puts the first two in place itself and says so.
 
 ### What each version has shown that it meets
 
-What a version was built for and what it does can differ. So each spec has **test cases**: 11 for 1.0, and 12 for 1.1, which has the request that caught Java 1.0 as well. Within a few seconds of a version starting, the app sends it the cases of both specs. It **meets** a spec if it gets every one right.
+What a version was built for and what it does can differ. So each spec has **test cases**: 11 for 1.0, and 12 for 1.1, which has the request that caught Java 1.0 as well. Within a few seconds of a version starting, or of a spec being added, the app sends it the cases it hasn't had yet. It **meets** a spec if it gets every one right.
 
 | | 1.0's 11 cases | 1.1's 12 cases | Meets |
 |---|---|---|---|
@@ -56,7 +64,8 @@ What a version was built for and what it does can differ. So each spec has **tes
 | Java 1.1 | all right | all right | 1.0 and 1.1 |
 
 - **Nobody had to change Python.** It is only asked for prices.
-- **Java 1.0 is seen to miss 1.1 as soon as it runs.** In the story nobody had written that case yet, and it took the comparison with Python to find the difference. The demo's catalogue has both specs from the start.
+- **Java 1.0 gets everything right at first.** Nobody has written the case that it misses, so it takes the comparison with Python to find the difference.
+- **Nothing may answer a customer until it meets the newest spec.** It is held until then, however often its answers match.
 - **What it met counts.** Both problems in `problems.yaml` ask for that rounding, and the planner finds a plan for a quote with only Python running. Python was built for 1.0, which doesn't say how it rounds, but it has shown that it does what 1.1 says. For the same reason it isn't treated as deprecated.
 - **These answers go to nobody.** They aren't counted in `/evidence`, so they never help a version through the gate.
 - **A version that stops and comes back is sent them again,** since something else may be there now.
@@ -71,6 +80,9 @@ What a version was built for and what it does can differ. So each spec has **tes
 | `./demo apply <file>` | Push any address table to the running app. Routing only: it doesn't start or stop containers. A table the app can't honour is rejected and the current routing stays live. |
 | `./demo diff <from> <to>` | Show what the governor changes between two steps. |
 | `./demo quote <amount> [from] [to]` | One `/quote` call. |
+| `./demo want java` | Say what you are after. It is recorded as "The pricing should be in Java", and each proposal that works towards it quotes it. It approves nothing. If nobody has asked by step 1, the demo records it in its own name. |
+| `./demo answer <amount> <right answer> [from] [to]` | In step 1, say which of two different answers is right. It publishes version 1.1 of the spec, with that request as a test case. It has only the rule for Python's answer. |
+| `./demo release` | The team's fix: Java 1.1 is added to the catalogue, and Java 1.0 is withdrawn. |
 | `./demo ask <python\|java\|any> [version] <amount>` | Say which kind of pricing you need, and see where you are sent, why, and the price from there (see [Asking for a version](#asking-for-a-version)). |
 | `./demo report [account] [currency]` | Value an account (default `A-1001` in USD) by whichever recipe is published: the hand-written one converts each holding, the planner's batch-converts them (see [Outcomes and the account report](#outcomes-and-the-account-report)). |
 | `./demo traffic [--requests N] [--edge-share PCT]` | Steady load (default 1200 requests). |
@@ -130,7 +142,7 @@ Customers only ever got Python's answers. In the first run, on 2026-11-06, the c
 {"timestamp":"2026-11-06T13:54:43.135433423Z","requestId":"traffic-1793973261-1199","input":{"amount":"732.98","from":"GBP","to":"USD"},"address_served":"pkg:amorphic/pricing-calc@1.0?lang=python","binding_served":"remote","role_served":"serve","address_shadow":"pkg:amorphic/pricing-calc@1.0?lang=java","served_value":"916.22","shadow_value":"916.23","match":false}
 ```
 
-This input became `RoundingRegressionTest` in Java 1.1, and a new case in `cases/pricing-calc-1.1.json`.
+This input became `RoundingRegressionTest` in Java 1.1, and the twelfth case of spec 1.1 (`cases/pricing-calc-1.1.json`), which `./demo answer 732.98 916.22` makes.
 
 ### Step 1b: Fix
 
@@ -388,37 +400,34 @@ Two reasons for checking this way rather than asking Docker. First, it works the
 
 ### Captured output
 
-Step 1, after 1,200 calls. Ready, and it flags Java 1.0 because the catalogue marks it withdrawn:
+Step 1, after 1,200 quotes and an account report, and after `./demo answer` has published version 1.1 of the spec:
 
 ```text
 Inventory: READY  (address table 2, from stage-1.yaml)
 
 Where calls go, and whether each part answers its health check:
-  serve    Python 1.0 as a service: answers (2 ms), as py-pricing-v1.0
-  shadow   Java 1.0 as a service: answers (2 ms), as java-pricing-v1.0
+  serve    Python 1.0 as a service: answers (4 ms), as py-pricing-v1.0
+  shadow   Java 1.0 as a service: answers (6 ms), as java-pricing-v1.0
 
 Where each version stands (a service counts as running only while it answers and says which version it is):
-  Python 1.0 at http://py-pricing:8000: confirmed since 2027-01-02 16:10:47
-  Java 1.0 at http://java-pricing:8080: confirmed since 2027-01-02 16:10:52
+  Python 1.0 at http://py-pricing:8000: confirmed since 2027-01-02 16:38:00
+  Java 1.0 at http://java-pricing:8080: confirmed since 2027-01-02 16:38:03
 
 Which versions of the specification each one meets, shown by sending it their test cases:
   Java 1.0: meets 1.0 (11 of 11 right), but not 1.1 (11 of 12 right, wrong: 732.98 GBP to USD)
   Python 1.0: meets 1.0 (11 of 11 right) and 1.1 (12 of 12 right)
 
-Evidence since address table 2 went live (100 calls are needed): 1200 answered
-  Python 1.0 compared with Java 1.0 as a service: 1200 answers, 358 differed
-    what they ran on: pkg:topology/quote?hash=7328fb06532c7c6d8752ae3062f2078619c0406e9d5d32d95504c3ecb799a685
-  quote@1.0 as a whole: 1200 results, 358 differed
-Catalogue: change 38, inside the app, from catalogue.yaml, up to date
+Evidence since address table 2 went live (100 calls are needed): 1202 answered
+  Python 1.0 compared with Java 1.0 as a service: 1202 answers, 330 differed
+    what they ran on: pkg:topology/account-value?hash=00fbfae91dd41e08785acde35ec1c0c771724f6dd64f8d2ff64dbf2a0b7627b2
+  quote@1.0 as a whole: 1200 results, 329 differed
+  account-value@1.0 as a whole: 1 results, 1 differed
+Catalogue: change 37, inside the app, from catalogue.yaml, up to date
   also read, as it points there: the workshop, at change 2
-
-Problems (for you to look at; nothing is done about them):
-  - Java 1.0 is routed as shadow but is withdrawn: Rounds HALF_UP; shadow caught it disagreeing with Python 1.0 in stage 1. Replaced by 1.1.
 
 In the catalogue, the work:
   Python 1.0: in use as serve (version 1.0 is deprecated, but this meets 1.1 too)
-  Java 1.0: WITHDRAWN, but still in use as shadow
-  Java 1.1: not in the address table
+  Java 1.0: in use as shadow (version 1.0 is deprecated: use 1.1)
   Java 1.2: planned, not built yet (after 1.1 has served for a while)  (from the workshop)
   positions 1.0: inside the app (always)
   sum 1.0: inside the app (always)
@@ -537,16 +546,20 @@ The rules are tried in order and the first match wins. Each rule names a *situat
 | Rule | When | Gate | Proposes |
 |---|---|---|---|
 | `replace-withdrawn-shadow` | the shadow is withdrawn in the catalogue | | shadow the newest version |
+| `hold-until-it-meets-the-newest` | the version on its way in gets a test case of the newest spec wrong (it waits, if it hasn't been sent them yet) | | hold |
 | `hold-on-deprecated` | the version on its way in was built for a spec that is deprecated, and hasn't shown that it meets a newer one | | hold |
 | `hold-on-mismatch` | any comparison disagrees | | hold |
-| `start-shadow` | a serving version alone, and a newer version is catalogued | | shadow the newest version |
-| `shadow-to-canary` | the shadow is newer than the serving version | 1000 | canary at 10% |
+| `start-shadow` | a serving version alone, and the catalogue has one to bring in: what you asked for, or one for a newer spec than the serving one meets | | shadow the newest version |
+| `shadow-to-canary` | the shadow is the version to bring in | 1000 | canary at 10% |
 | `raise-canary` | a canary below 50% | 100 | canary at 50% |
 | `promote` | a canary at 50% or more | 1000 | canary becomes serving version, old serving version becomes shadow |
-| `retire-shadow` | the shadow is older than the serving version | 1000 | stop shadowing |
+| `retire-shadow` | the shadow is the version to be replaced | 1000 | stop shadowing |
 | `shadow-in-process` | a remote serving version alone, nothing newer, catalogue allows local | | redeploy the app with the module inside, as a local shadow of the service |
 | `in-process-to-canary` | the module inside the app shadows the service, same version | 1000 | the module as canary at 10% |
 | `retire-service` | the module inside the app serves, the service shadows it | 1000 | stop the service |
+| `withdraw-old-spec` | nothing else to do, and a deprecated spec that nothing running was built for | | withdraw the spec |
+
+When two versions disagree, a hold also offers the requests that no test case covers, with both answers: up to three, and those asked most often first.
 
 `raise-canary` and `promote` also carry the module in-process from 10% to serving (step 4c). The bar for raising the canary is 100, not 1000, because at 10% only about one call in ten is compared.
 
@@ -570,12 +583,12 @@ Only one whole move is approved at a time. These are never part of one: bringing
 
 Two things only a human does:
 
-- **Step 1.** Java 1.0 is withdrawn in the catalogue, so the governor never proposes it. The planted bug is shown by hand with `./demo step 1`, and the governor takes over from there.
+- **Step 1, and saying what is right.** The story starts Java 1.0 by hand, with `./demo step 1`. When it disagrees with Python, the governor holds and offers the requests, but it never chooses between the answers.
 - **The governor's and inventory's own entries.** The governor may never propose a change to either; every proposal is checked, and checked again before it is applied. Only a human can change them, with `./demo tooling` or `./demo apply`.
 
 ### Captured run
 
-Step 1 is set up by hand. From then on there is only `./demo traffic`, `./demo propose` and `./demo approve`.
+Step 1 is set up by hand, then `./demo answer` and `./demo release` say what is right and bring the fix. From then on there is only `./demo traffic`, `./demo propose` and `./demo approve`.
 
 Before there is any traffic, and again straight after every approval, the governor waits for the inventory to rebuild its picture:
 
@@ -584,15 +597,16 @@ Waiting: the governor won't propose yet
   - only 0 of the 100 calls needed have been answered since address table 2 went live
 ```
 
-In step 1, the comparison is catching the bug. The withdrawn-shadow rule comes before the hold rule, so the governor proposes the replacement:
+In step 1, the comparison finds the difference, and the governor holds ([the guide](guide.md#part-2-let-the-governor-propose) shows both holds). After the release, the withdrawn-shadow rule comes before the hold rules, so it proposes the replacement:
 
 ```text
 Proposal g1-replace-withdrawn-shadow
+  asked for: "The pricing should be in Java" (you)
   why:       A person withdrew the version being compared, so it may not be used. Compare the newest version instead.
   rule:      replace-withdrawn-shadow
   seen:
-    - Python 1.0 vs Java 1.0 as a service: 374 of 1200 answers differed
-    - outcome quote@1.0: the shadow's result differed in 374 of 1200; the last time, {"amount":"0.12","currency":"USD"} was served and the shadow gave {"amount":"0.13","currency":"USD"}
+    - Python 1.0 vs Java 1.0 as a service: 340 of 1200 answers differed
+    - outcome quote@1.0: the shadow's result differed in 340 of 1200; the last time, {"currency":"USD","amount":"272.62"} was served and the shadow gave {"amount":"272.63","currency":"USD"}
   leads to:  step 1b
 
 Proposed change:
@@ -623,15 +637,15 @@ The approval brought Java up as `amorphic/pricing-calc-java:v1.1` before switchi
 
 | From | Proposal | Evidence behind it | Approved to |
 |---|---|---|---|
-| 1b | `g3-shadow-to-canary` | 2553 answers in a row matched (1000 needed) | step 2, canary 10% |
-| 2 at 10% | `g4-raise-canary` | 324 answers in a row matched (100 needed) | step 2, canary 50% |
-| 2 at 50% | `g5-promote` | 2621 answers in a row matched (1000 needed) | step 3 |
-| 3 | `g6-retire-shadow` | 2559 answers in a row matched (1000 needed) | step 3b; Python stopped |
+| 1b | `g3-shadow-to-canary` | 2634 answers in a row matched (1000 needed) | step 2, canary 10% |
+| 2 at 10% | `g4-raise-canary` | 333 answers in a row matched (100 needed) | step 2, canary 50% |
+| 2 at 50% | `g5-promote` | 2612 answers in a row matched (1000 needed) | step 3 |
+| 3 | `g6-retire-shadow` | 2637 answers in a row matched (1000 needed) | step 3b; Python stopped |
 | 3b | `g7-shadow-in-process` | serving alone, nothing newer, may run local | step 4a, app redeployed |
-| 4a | `g1-in-process-to-canary` | 2535 answers in a row matched (1000 needed) | step 4b, the module serves 10% |
-| 4b at 10% | `g2-raise-canary` | 109 answers in a row matched (100 needed) | step 4b at 50% |
-| 4b at 50% | `g3-promote` | 1033 answers in a row matched (1000 needed) | step 4c |
-| 4c | `g4-retire-service` | 2602 answers in a row matched (1000 needed) | step 4; the Java service stopped |
+| 4a | `g1-in-process-to-canary` | 2597 answers in a row matched (1000 needed) | step 4b, the module serves 10% |
+| 4b at 10% | `g2-raise-canary` | 123 answers in a row matched (100 needed) | step 4b at 50% |
+| 4b at 50% | `g3-promote` | 1050 answers in a row matched (1000 needed) | step 4c |
+| 4c | `g4-retire-service` | 3045 answers in a row matched (1000 needed) | step 4; the Java service stopped |
 
 (From the tour's run, where a steady stream of quotes runs alongside. There the three steps from 4a to 4c were made under one approval, of the whole move. The table's number starts again at 1 when the app is restarted.)
 
@@ -654,22 +668,22 @@ Step 4a is up. Running: app java-pricing
 Every decision is on record (`./demo decisions`, or `GET /decisions` for the JSON lines in `.run/records/decisions.jsonl`), oldest first:
 
 ```text
-  2027-01-01 15:10:33  you approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
+  2027-01-02 16:43:03  the tour approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
       why:       One version answers everyone, there is nothing newer, and it may run inside the app. Restart the app with it inside, and compare it with the service before it answers anyone.
       result:    step 4a, once the app is redeployed
-  2027-01-01 15:10:39  the app was redeployed for g7-shadow-in-process, as you approved
+  2027-01-02 16:43:10  the app was redeployed for g7-shadow-in-process, as the tour approved
       result:    step 4a (address table 1)
-  2027-01-01 15:11:06  you approved a whole move
+  2027-01-02 16:43:26  the tour approved a whole move
       what:      Let Java 1.1 inside the app answer 10% of calls, then 50%, then every call. Each step needs its own evidence first, and one answer that differs ends the approval.
-  2027-01-01 15:11:06  the system made g1-in-process-to-canary, as you approved in advance (rule in-process-to-canary)
+  2027-01-02 16:43:26  the system made g1-in-process-to-canary, as the tour approved in advance (rule in-process-to-canary)
       why:       The module inside the app has given the same answer as the service enough times in a row. Let it answer a few customers.
-      evidence:  2507 answers in a row matched, and none differed (1000 are needed)
+      evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 2597 answers in a row matched, and none differed (1000 are needed)
       result:    step 4b (address table 2)
 ```
 
 The name comes from `DEMO_APPROVER` (the tour sets it to `you`, or to `the tour` with `--no-pause`, when nobody is asked), or your login name. A table the app is deployed with, rather than sent, is recorded by the app once it is up: by hand (`./demo step 4a`, or the first step after `./demo down`), or as the outcome of an approval that needed the redeploy.
 
-After step 4:
+After step 4, once version 1.0 of the spec is withdrawn too:
 
 ```text
 No proposal
@@ -795,7 +809,7 @@ Where each version stands (a service counts as running only while it answers and
 
 Everything asks the catalogue what exists: routing (which versions there are, where each may run, how it is reached), the composer (each outcome's recipe), the inventory and the governor. The catalogue is a part like the inventory and governor (spec 05): it has an address, `pkg:amorphic/catalogue@0.1?lang=java`, and an address-table entry, `local` (in-process in the app, the default) or `remote` (the catalogue service). `catalogue.yaml` is its store.
 
-- **A log of changes.** `catalogue.yaml` is a list of changes, in order. A change names an entry by its address and sets some of its **aspects**: where a version may run (`placement`), how it is reached (`access`), its `contract`, who may have it (`visibility`), whether it is withdrawn (`lifecycle`); a capability's `about`, an outcome's `recipe`, a schema's `content`. Changes are numbered from 1, and the catalogue's **version is the number of the last change**, so "version 28" means "as of change 28", and the file reads as the catalogue's history: `pricing-calc@1.0` is added near the top and withdrawn further down, with the reason.
+- **A log of changes.** `catalogue.yaml` is a list of changes, in order. A change names an entry by its address and sets some of its **aspects**: where a version may run (`placement`), how it is reached (`access`), its `contract`, who may have it (`visibility`), whether it is withdrawn (`lifecycle`); a capability's `about`, an outcome's `recipe`, a schema's `content`. Changes are numbered from 1, and the catalogue's **version is the number of the last change**, so "version 28" means "as of change 28", and the file reads as the catalogue's history: Java 1.0 is added near the top, and in the running copy it is withdrawn further down, with the reason.
 - **The definition is in the catalogue too.** Which aspects each kind of entry may have is itself an entry, a definition (`pkg:definition/version@1.0`), and each aspect's schema is a schema entry; every change is checked against them. They come built in, and a change can add a schema and a later definition naming a new aspect, so the catalogue can say something new about its entries without new code.
 - **Readers ask, and keep the answers.** A reader asks the catalogue a lookup: an address at any rung, who is asking and what for ("the recipe for `pkg:outcome/quote`, to serve"). The catalogue answers with the entries that match and that the caller may see, and its choice. The app keeps each answer in its cache (`CatalogueCache`), so a quote doesn't wait on the catalogue once its recipe has been asked for. Every answer carries the catalogue's change number. A lookup can ask for only some aspects: routing asks only for a version's `access`. The inventory, the governor and the planner need everything, so they read the listing (every capability and its versions); the handshake reads the policy (`accept-undeclared`). The inventory and governor services read the listing from the app's `GET /catalogue`, so all three agree on the version.
 - **Changes are announced, naming what changed.** The catalogue checks its file every second. When changes are added, it sends a change event to its subscribers naming the addresses that changed, and the app marks only the answers those touch (a new version counts against the ranges that would now include it). They are asked again when next wanted. Every 5 seconds the app also renews its subscription, and the reply carries the current version, so a lost event or a restarted catalogue is put right within one renewal.
@@ -815,7 +829,7 @@ The account report's hand-written recipe makes one conversion call per holding n
 
 ```text
 $ ./demo plan account-value
-Planning account-value, from the steps the catalogue lists (change 38) and what is running now:
+Planning account-value, from the steps the catalogue lists (change 39) and what is running now:
   starts from:  account, currency (target)
   has to give:  amount (total)
   running now:  batch-convert 1.0, catalogue 0.1, governor 0.1, inventory 0.1, positions 1.0, pricing-calc 1.1 (java), sum 1.0
@@ -853,7 +867,7 @@ At step 4:
 
 ```text
 $ ./demo plan quote
-Planning quote, from the steps the catalogue lists (change 38) and what is running now:
+Planning quote, from the steps the catalogue lists (change 39) and what is running now:
   starts from:  amount, from (currency (source)), to (currency (target))
   has to give:  amount (converted, rounded-half-even)
   running now:  batch-convert 1.0, catalogue 0.1, governor 0.1, inventory 0.1, positions 1.0, pricing-calc 1.1 (java), sum 1.0
@@ -869,13 +883,13 @@ What each step is sent:
 Asked again, it found the same plan and said `Already in the workshop as the recipe quote@1.1, so nothing was added.` `./demo quote 100` still answered 125.00 USD from the published recipe. The inventory showed:
 
 ```text
-Catalogue: change 38, inside the app, from catalogue.yaml, up to date
+Catalogue: change 39, inside the app, from catalogue.yaml, up to date
   also read, as it points there: the workshop, at change 3
 ...
   Java 1.2: planned, not built yet (after 1.1 has served for a while)  (from the workshop)
 ```
 
-At step 1, where Python 1.0 and Java 1.1 both run, the planner chose Python 1.0 (every plan is one step, and the planner counts only steps for now), a different plan, and added it as `pkg:outcome/quote@1.2`.
+At step 1b, where Python 1.0 and Java 1.1 both run, the planner chooses Python 1.0 (every plan is one step, and the planner counts only steps for now), which is a different plan. At step 1, before spec 1.1 is there, it finds no plan: nothing in the catalogue says yet that it gives an amount that is `rounded-half-even`.
 
 ### Captured run: the governor publishes the planner's recipe
 
@@ -920,11 +934,11 @@ Nothing changes until a human approves it:  ./demo approve g1-publish-recipe-quo
 
 $ ./demo approve
 Approving g1-publish-recipe-quote
-Done. This is change 39 in the published catalogue:
+Done. This is change 40 in the published catalogue:
   put quote@1.1 into use for everyone, in the published catalogue: callers asking for quote@1.* get it instead of quote@1.0
 ```
 
-`.run/records/catalogue.yaml` ended with change 39, `entry: pkg:outcome/quote@1.1` at `visibility: { stage: everyone }` with its plan. The quotes after it were served by the planner's recipe: every call record named `pkg:plan/quote?hash=7cd387fd…` (before, the served calls named no plan and the shadow's did). `./demo propose` then had nothing to do.
+`.run/records/catalogue.yaml` ended with change 40, `entry: pkg:outcome/quote@1.1` at `visibility: { stage: everyone }` with its plan. The quotes after it were served by the planner's recipe: every call record named `pkg:plan/quote?hash=7cd387fd…` (before, the served calls named no plan and the shadow's did). `./demo propose` then had one thing left, which was to withdraw version 1.0 of the spec.
 
 ### Captured run: the planner's recipe in shadow
 
@@ -1229,6 +1243,7 @@ What is in `run/`:
 | `accounts.yaml` | The accounts the positions capability reads: the sample account `A-1001`. |
 | `instances.yaml` | Every instance the system declares before it runs: its identity, what it realises, and its handle. Edited by hand; read whenever a table is applied. |
 | `governor-rules.yaml` | The governor's rule table, tried in order. Edited by hand; read on every proposal. |
+| `changes/` | What the story adds to the catalogue as it goes: spec 1.1, and Java 1.1. |
 | `cases/` | The test cases of each version of the spec: what to send, and the right answers. Named in the catalogue, sent to what is running, and used by the services' own tests. |
 | `traffic/edge-inputs.txt` | Half-penny inputs where HALF_UP and HALF_EVEN disagree. |
 | `schemas/` | The schemas the envelopes' primary aspects follow, listed in the catalogue. |

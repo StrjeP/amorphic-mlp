@@ -48,7 +48,8 @@ These are ideas, not promises. Nothing depends on them.
 
 **The first demo**
 
-- **Versions of the spec.** The first demo is to become two stories, and the first should end with a better spec than it began with. [A plan, agreed in outline,](spec-versions-plan.md) gives the spec versions of its own, lets a build show which ones it meets, and adds a *deprecated* state. The first three steps are built: the spec has entries of its own, one with a known problem can be deprecated, and each running build is sent the test cases to show which versions it meets. What is left is to tell the story with them.
+- **Two stories.** The first demo's story now ends with a better spec than it began with ([the plan](spec-versions-plan.md), all built). Still to do is to split the tour and its pages in two: that story, and the one where the system makes use of something new.
+- **Noticing a new part.** In the second story you ask the system for a better way. It could notice by itself that something new would help.
 - **Bringing pricing inside the app with no restart that anybody notices.** Today that move rebuilds and restarts the app. The new build could run beside the old one and take over once it has proved itself.
 
 - **Going back without being asked.** A person can approve a whole move at once, and one answer that differs stops it. But the version goes on answering the share of customers it has reached until a person moves them back. An approval could say that it may go back by itself.

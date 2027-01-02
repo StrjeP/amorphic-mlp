@@ -44,18 +44,9 @@ class PlannerControllerTest {
         workshop = Files.createTempDirectory("workshop").resolve("workshop.yaml");
         Files.copy(Path.of("../run/workshop.yaml"), workshop);
         registry.add("amorphic.workshop", workshop::toString);
-        // Publishing writes to the published catalogue too: a copy, with the schemas and test cases it names.
-        Path published = Files.createTempDirectory("published");
-        Files.copy(Path.of("../run/catalogue.yaml"), published.resolve("catalogue.yaml"));
-        for (String folder : java.util.List.of("schemas", "cases")) {
-            Files.createDirectories(published.resolve(folder));
-            try (var files = Files.list(Path.of("../run").resolve(folder))) {
-                for (Path f : files.toList()) {
-                    Files.copy(f, published.resolve(folder).resolve(f.getFileName()));
-                }
-            }
-        }
-        registry.add("amorphic.catalogue", () -> published.resolve("catalogue.yaml").toString());
+        // Publishing writes to the published catalogue too.
+        Path published = LaterCatalogue.copy();
+        registry.add("amorphic.catalogue", published::toString);
     }
 
     @Autowired

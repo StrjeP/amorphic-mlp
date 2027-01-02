@@ -15,7 +15,21 @@ import org.junit.jupiter.api.Test;
 /** The real catalogue in demos/pricing/run must load and say what the demo relies on. */
 class CatalogueTest {
 
-    final Catalogue catalogue = Catalogue.load(Path.of("../../demos/pricing/run/catalogue.yaml"));
+    final Catalogue catalogue = later();
+
+    /** As it is from step 1b on, with what the story adds to it as it goes. */
+    static Catalogue later() {
+        Path run = Path.of("../../demos/pricing/run");
+        try {
+            return dev.amorphic.catalogue.CatalogueLog.parse(String.join("\n",
+                    java.nio.file.Files.readString(run.resolve("catalogue.yaml")),
+                    java.nio.file.Files.readString(run.resolve("changes/spec-1.1.yaml")),
+                    java.nio.file.Files.readString(run.resolve("changes/java-1.1.yaml"))), run, "the demo's, later")
+                    .fold(Address.parse("pkg:catalogue/published")).catalogue();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
 
     @Test
     void listsEveryPricingCalcVersion() {

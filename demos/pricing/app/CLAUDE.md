@@ -53,12 +53,15 @@
 - A stale cache makes the inventory not ready (`catalogueCache` in the snapshot); a refused edit is a problem.
 - In the demo, `catalogue.yaml` is `pkg:catalogue/published` and links (change 29) to the workshop, `demos/pricing/run/workshop.yaml` (`pkg:catalogue/workshop`, in-process in the app, `pricing-calc@1.2` planned), for the caller `planner` only; `/catalogue` status has `others`, the inventory's `catalogueCache` has `also`.
 - In the app, `POST /planner/plans/{problem}` (`PlannerController`, `./demo plan <problem>`) plans a problem from `demos/pricing/run/problems.yaml` (`Problems`) and adds the recipe.
-- What `pricing-calc` 1.0 and 1.1 have to do is in two specs, `pkg:amorphic/pricing-calc@1.0` and `@1.1` (changes 31 and 32; spec 05, section 52). Python 1.0 and both Java versions give no contract of their own, so each has its spec's. The demo catalogue is at change 38 after story 2's changes 33 to 38.
+- What `pricing-calc` 1.0 and 1.1 have to do is in two specs, `pkg:amorphic/pricing-calc@1.0` and `@1.1` (spec 05, section 52). Python 1.0 and both Java versions give no contract of their own, so each has its spec's. Spec 1.0 is change 31.
 - **1.0 doesn't say how half a penny is rounded, and 1.1 does** (the condition `rounded-half-even`, also on `batch-convert`, and required by `sum` and by both problems in `problems.yaml`; `RoundingContractTest`). Python was built for 1.0 and is shown to meet 1.1, so `./demo plan quote` finds a plan while only Python runs.
-- **Each running version is sent the test cases of both** (spec 05, section 54): `demos/pricing/run/cases/`, 11 for 1.0 and 12 for 1.1, named by changes 31 and 32.
+- **Each running version is sent the test cases of both** (spec 05, section 54): `demos/pricing/run/cases/`, 11 for 1.0 and 12 for 1.1.
   - `SendingCases` looks every two seconds (`amorphic.cases.every`) for whatever hasn't had them, reaches it with `Reaching` (the same bindings and handshake as a table, past the table, as `Asking` does) and records the run through `CaseRuns` in `.run/records/eval-runs.jsonl` (`amorphic.cases.record`). Nothing of it is evidence.
   - The app always does the sending, wherever the inventory is. The inventory service reads the results from `GET /eval-runs`.
-- **1.0 is deprecated** (spec 05, section 53), in change 31 itself, so the change numbers that the pages quote stayed as they were. Step 4 of the plan moves it into the story.
-- Both were put into those changes in the file on 2 January 2027, and not added as later ones, because a contract is fixed once given; every run starts from the file.
+- **The story changes the catalogue as it goes** (spec 05, section 55). `run/catalogue.yaml` has 35 changes and knows nothing of 1.1. `run/changes/spec-1.1.yaml` (1.1, and 1.0 deprecated: 36, 37) is added by `./demo answer`, and `java-1.1.yaml` (Java 1.1, and Java 1.0 withdrawn: 38, 39) by `./demo release`. `./demo step 1b` and later add what is missing and say so. Withdrawing 1.0 is the next one after that.
+  - Tests that need the later catalogue use `LaterCatalogue` (a copy, or an initializer for a Spring test).
+  - `RecordController`: `POST /admin/instructions` and `POST /admin/catalogue/added` put what a person asked for or added in the record of decisions.
+  - `EvidenceRecorder` keeps the requests that differed (`comparisons[].differed`: three, those asked most often first), which the governor offers as test cases.
+- The first contract was put into change 31 itself on 2 January 2027, and not added as a later one, because a contract is fixed once given; every run starts from the file.
 - The demo runs both stores from copies, `.run/records/workshop.yaml` and `.run/records/catalogue.yaml` plus `schemas/` and `cases/` (`./demo step` makes them, `./demo down` removes them; the app and the catalogue service both read `/records`; tests use temp copies).
 - `./demo widen <outcome@version> <stage>` appends a visibility change to the app's workshop by hand.

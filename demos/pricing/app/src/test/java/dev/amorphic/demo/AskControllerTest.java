@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @SpringBootTest(properties = "amorphic.addresses=../run/addresses/stage-4.yaml")
 @AutoConfigureMockMvc
 @DirtiesContext
+@org.springframework.test.context.ContextConfiguration(initializers = LaterCatalogue.class)
 class AskControllerTest {
 
     @Autowired

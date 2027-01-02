@@ -30,7 +30,7 @@
   - `SharedLines` is the record that another inventory may take over, used by this and by `Bindings`.
 - The inventory's `CatalogueView.from` and each catalogue entry's `from` name the catalogue a version came from when it isn't the published one.
 - A catalogue entry's `deprecated` (`why`, `use`) comes from its spec. It is never a problem: what runs carries on.
-- **What each running version meets** (spec 05, section 54). `TestCases.due` says which spec's cases still have to be sent to what is running, and whoever can call the versions sends them (`SendingCases` in the pricing app). The runs come back through `Sources.Runs`, and the snapshot has them as `shown`.
+- **What each running version meets** (spec 05, section 54). `TestCases.due` says which spec's cases still have to be sent to what is running, and whoever can call the versions sends them (`SendingCases` in the pricing app). The same version inside the app and as a service is two instances, and each has to be sent them. The runs come back through `Sources.Runs`, and the snapshot has them as `shown`.
   - A run counts only if that instance made it since it was last confirmed (`Standing.since`). What runs inside the app has no standing, so the app itself leaves out runs from before it started.
   - `InventorySnapshot.met()`: a version meets a spec only if every running instance of it does. The planner, the governor and the Concierge all ask this.
   - Failing the spec it was built for is a problem. Failing any other isn't, since it never said that it met it.

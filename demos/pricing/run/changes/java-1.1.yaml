@@ -1,0 +1,9 @@
+# Added to the running demo's catalogue when the team releases Java 1.1 (./demo release), or when a step from 1b on is
+# brought up by hand.
+  - entry: pkg:amorphic/pricing-calc@1.1?lang=java
+    note: Java with its rounding fixed.
+    placement: { locations: [remote, local], service: { name: java-pricing, url: http://java-pricing:8080 } }
+    access: { via: envelope }
+
+  - entry: pkg:amorphic/pricing-calc@1.0?lang=java
+    lifecycle: { withdrawn: "It rounds half a penny up. Replaced by Java 1.1." }

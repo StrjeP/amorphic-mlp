@@ -1,6 +1,6 @@
 # Versions of the Spec: Plan
 
-**Status: agreed in outline,** 2 January 2027. Steps 1, 2 and 3 are built. What the user has decided is marked, including [four questions](#settled) that were open in the draft. The rest are suggestions.
+**Status: agreed in outline,** 2 January 2027. All four steps are built. What the user has decided is marked, including [four questions](#settled) that were open in the draft. The rest are suggestions.
 
 ## Why
 
@@ -66,9 +66,9 @@ You end with the same prices in a new place, and a spec that is harder to get wr
 Each one works by itself, and is its own pull request.
 
 1. **The spec gets its own entries.** *Built, 2 January 2027 ([spec 05](specs/05-catalogue.md), section 52).* The contract moves to `pricing-calc@1.0` and `@1.1`, and each implementation uses the one for its version. The rounding rule leaves 1.0. A spec is never chosen to answer a request. An implementation may still carry its own contract, so the other demos don't change.
-2. **Deprecated.** *Built, 2 January 2027 ([spec 05](specs/05-catalogue.md), section 53).* A new state, with the reason and what to use instead. Asking for the version by its exact number still works, with a warning. The inventory shows the state, and the governor won't bring in a build that meets nothing else. The governor's rule called `deprecate` only switches off a version that is no longer needed, so it becomes `retire-shadow`. In the demo 1.0 is deprecated from the start, until step 4 makes that part of the story.
-3. **A build shows what it meets.** *Built, 2 January 2027 ([spec 05](specs/05-catalogue.md), section 54).* The system sends a version's cases to a running build, and records the results. The inventory then says, for example, "meets 1.0 and 1.1". Python needs no change, because it is only asked for prices. In the demo the first Java is shown to miss 1.1 as soon as it runs, before the comparison has found the difference, because 1.1 is there from the start until step 4.
-4. **The story uses it.** 1.1 is published during the tour, and not there from the start. Before a build answers any customer, it has to pass the cases of the newest version and match on real requests. When nothing needs 1.0, the system proposes withdrawing it. The pages are captured again.
+2. **Deprecated.** *Built, 2 January 2027 ([spec 05](specs/05-catalogue.md), section 53).* A new state, with the reason and what to use instead. Asking for the version by its exact number still works, with a warning. The inventory shows the state, and the governor won't bring in a build that meets nothing else. The governor's rule called `deprecate` only switches off a version that is no longer needed, so it becomes `retire-shadow`.
+3. **A build shows what it meets.** *Built, 2 January 2027 ([spec 05](specs/05-catalogue.md), section 54).* The system sends a version's cases to a running build, and records the results. The inventory then says, for example, "meets 1.0 and 1.1". Python needs no change, because it is only asked for prices.
+4. **The story uses it.** *Built, 2 January 2027 ([spec 05](specs/05-catalogue.md), section 55).* 1.1 is published during the tour, and not there from the start. Before a build answers any customer, it has to pass the cases of the newest version and match on real requests. When nothing needs 1.0, the system proposes withdrawing it. The pages are captured again. The system looks at withdrawing 1.0 when there is nothing else left to do, so in the tour that is the end of act 2.
 
 Specs 01, 03 and 05 change with the steps that touch them, and the glossary gains *deprecated*.
 
@@ -77,7 +77,7 @@ Specs 01, 03 and 05 change with the steps that touch them, and the glossary gain
 *Agreed by the user, 2 January 2027.*
 
 1. **What 1.0 says about rounding:** only "rounded to 2 decimal places", which is how such gaps usually look. Its description used to mention the rule, though nothing checked it. The rule arrives with 1.1.
-2. **Why move to Java, if Python meets 1.1 too:** because you asked for it. Your instruction, "the pricing should be in Java", is recorded, and each proposal quotes it. Today the governor proposes Java because 1.1 is newer than 1.0, which stops being a good reason. This is part of step 4.
+2. **Why move to Java, if Python meets 1.1 too:** because you asked for it. Your instruction, "the pricing should be in Java", is recorded, and each proposal quotes it. Until step 4, the governor proposed Java because 1.1 is newer than 1.0, which isn't a good reason.
 3. **Python doesn't get a new name.** It stays `pricing-calc@1.0?lang=python`, the version it was written for, and what it meets is a record about it. Somebody who asks for exactly `1.1` in Python is told no for now.
 4. **Who writes the new case:** the system offers the request that differed as a case, and a person gives the right answer and publishes 1.1.
 
