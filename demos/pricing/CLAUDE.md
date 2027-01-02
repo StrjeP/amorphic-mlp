@@ -34,16 +34,17 @@
 - `./demo ask` (`cmd_ask`) turns plain words into an address and calls the app's `GET /ask`. Its table of answers for each step is in `docs/details.md`; check it in the running demo when a rule in `:concierge` changes.
 - A no exits 0, since it is an answer. It exits 1 when there should have been a price and there is none, or the Concierge can't tell.
 
-## The tour
+## The tours
 
-- `./demo tour` (`scripts/tour.sh`) tells the story in plain words from the reader's side: they have just taken charge of an app whose pricing runs in a separate Python service, and want one Java app (less to run, fewer calls, less time and CPU) with no customer getting a wrong price, shown by evidence, and no big-bang release (story 1, `demos/pricing/docs/deep-dive.md`).
+- There is one for each story (the user, 2 January 2027): in the first you ask for something and the system gets there safely, and in the second something new turns up and the system finds a use for it. `scripts/tour-lib.sh` is what they share. Each starts afresh.
+- `./demo tour` (`scripts/tour.sh`) tells the first in plain words from the reader's side: they have just taken charge of an app whose pricing runs in a separate Python service, and want one Java app (less to run, fewer calls, less time and CPU) with no customer getting a wrong price, shown by evidence, and no big-bang release (story 1, `demos/pricing/docs/deep-dive.md`).
 - A steady stream of checked quotes runs throughout.
 - It begins with `./demo want java`, which each proposal towards it quotes (the tour shows it once).
 - Act 1: step 1 by hand (Java 1.0 and Python differ on half a penny, and no test case covers it), you say which is right (`./demo answer`, which publishes version 1.1 of the spec), Python passes it unchanged and Java 1.0 doesn't, the team releases Java 1.1 (`./demo release`), then the governor proposes each move to step 3b (Python retired).
 - Act 2: the module comes inside the app the same way, 4a (redeploy, local shadow) to 4 (service retired), in three approvals: the restart, the whole move (4b, 4b at 50%, 4c; `watch_move` sends quotes until the governor has finished it, and fails the tour if it ends any other way), and switching the service off. Then the governor proposes withdrawing version 1.0 of the spec, which nothing needs any more. A blank reader found act 2 repeated act 1; one approval for the whole move is what it now adds (1 January 2027).
-- Act 3 is story 2: the account report makes one call per holding; the planner plans `account-value` as positions, batch-convert, sum (3 calls), the governor shadows the recipe beside the published one (checked account reports join the quotes) and then publishes it.
+- `./demo tour shortcut` (`scripts/tour-shortcut.sh`) tells the second, from step 4: the account report makes one call per holding; the planner plans `account-value` as positions, batch-convert, sum (3 calls), the governor shadows the recipe beside the published one (checked account reports join the quotes) and then publishes it. You still ask the system for a better way: it doesn't notice the new converter by itself yet. After it, a proposal to withdraw version 1.0 of the spec is waiting, which the first story has already shown.
 - Each proposal is approved with Enter (`--no-pause` approves all; `DEMO_APPROVER` defaults to `you`, or to `the tour` with `--no-pause`), and it ends with the recorded decisions.
-- **It is short on purpose** (the user, 23 December 2026): it says what is happening and shows the result. Reasons, terms (shadow, canary, governor, contract, workshop) and further examples belong in `demos/pricing/docs/deep-dive.md`, which its last line names. The demo's `README.md` tells the same story shorter still: what it shows, the set-up, what happens.
+- **It is short on purpose** (the user, 23 December 2026): it says what is happening and shows the result. Reasons, terms (shadow, canary, governor, contract, workshop) and further examples belong in `demos/pricing/docs/deep-dive.md`, which its last line names. The demo's `README.md` tells both stories shorter still.
 - It says "the system proposes", where the other commands and documents say "the governor".
 
 ## Steps

@@ -1,8 +1,8 @@
 # Deep dive: why each step works
 
-[The demo's page](../README.md) tells the story in short, and `./pricing-demo tour` shows it happening. This page takes the same steps and explains each one: why it is there, what is checked, and what it is called in the code and the other documents. There is nothing to run.
+[The demo's page](../README.md) tells its two stories in short. `./pricing-demo tour` shows the first happening, and `./pricing-demo tour shortcut` the second. This page takes the same steps and explains each one: why it is there, what is checked, and what it is called in the code and the other documents. There is nothing to run.
 
-The starting point is an app, written in Java, that quotes prices and values customers' accounts. Its prices come from a service: a separate program, written in Python, that the app asks over the network. It is separate because the pricing was already written in Python. The goal is one Java app: less to run and look after, and no network call for each price.
+The starting point is an app, written in Java, that quotes prices and values customers' accounts. Its prices come from a service: a separate program, written in Python, that the app asks over the network. It is separate because the pricing was already written in Python. The goal of the first story is one Java app: less to run and look after, and no network call for each price.
 
 One rule holds throughout. No customer may get a wrong price on the way, and that has to be shown by evidence, not hoped for. So nothing is switched over all at once. Every move is small and checked, and can be undone.
 
@@ -28,7 +28,7 @@ Each count starts again after every move. Before any of them, the new version ha
 
 It knows what you are working towards because you told it. Your words, "The pricing should be in Java", are recorded at the start, and each proposal on the way quotes them. They count as no evidence and approve nothing. Without them the system would see no reason to move: a version written in Java isn't better for that alone.
 
-You can approve one change, or a **whole move** at once. A whole move is a version taking over: a few customers, then half, then everyone. Approving it changes who is asked, and not what is checked. The governor makes each step itself, and only when that step has the evidence in the table. In the tour, you approve act 1 a step at a time, and act 2 as a whole.
+You can approve one change, or a **whole move** at once. A whole move is a version taking over: a few customers, then half, then everyone. Approving it changes who is asked, and not what is checked. The governor makes each step itself, and only when that step has the evidence in the table. In the first tour, you approve act 1 a step at a time, and act 2 as a whole.
 
 Your approval is for that version, in that place, by the rules as they were when you were shown them. It is over when the move is finished. It also ends early, and you are asked again, if:
 
@@ -40,7 +40,7 @@ Your approval is for that version, in that place, by the rules as they were when
 
 It stops there, and doesn't go back. If a version that answers half the customers starts to disagree, it goes on answering half until a person moves them. Going back is still your decision.
 
-## Act 1: from Python to Java
+## Story 1, act 1: from Python to Java
 
 ### Step 0: The starting point
 
@@ -86,7 +86,7 @@ The roles flip. Java answers every customer, which makes it the **serving** vers
 
 With enough matching answers behind it, Python is switched off. Only Java is left. The pricing has moved from one language to another without the app's code changing at all.
 
-## Act 2: into the app
+## Story 1, act 2: into the app
 
 ### Step 4a: The module comes inside, as a shadow
 
@@ -110,9 +110,11 @@ With enough matching answers behind the module, the separate Java service is swi
 
 Version 1.0 of the specification was deprecated in act 1, and kept because Python had been built for it. Now Python is off, and everything that still runs meets 1.1. So the system proposes withdrawing 1.0, and you approve. It stays on record, but nothing that was built for it may be used again.
 
-Act 1 began with a specification that had a gap. The work is now in Java, as you asked, and the gap is closed.
+The story began with a specification that had a gap. The work is now in Java, as you asked, and the gap is closed.
 
-## Act 3: the system finds a shortcut
+## Story 2: a shortcut nobody designed
+
+In the first story you said what you wanted. Here something new turns up, and the system works out what it is good for. It begins with one Java app, as the first story ended.
 
 ### The account report makes too many calls
 
@@ -122,7 +124,7 @@ When the module came inside the app, the team added a batch converter beside it:
 
 ### The planner works out a better way
 
-Nobody rewrites the report. You ask the **planner** for an account's value. It works from the contracts in the catalogue and from what is running now, and finds a plan of three steps: load the holdings, convert them all in one batch, add them up. That is three calls, however many holdings an account has. The step that adds them up needs amounts that were rounded to the even digit, so a batch converter that didn't say it rounds that way would never be picked, however fast it was. Asked before act 2 it would have found no plan, because the batch converter only works inside the app.
+Nobody rewrites the report. You ask the **planner** for an account's value. It works from the contracts in the catalogue and from what is running now, and finds a plan of three steps: load the holdings, convert them all in one batch, add them up. That is three calls, however many holdings an account has. The step that adds them up needs amounts that were rounded to the even digit, so a batch converter that didn't say it rounds that way would never be picked, however fast it was. Asked before the module came inside, it would have found no plan, because the batch converter only works inside the app.
 
 The plan becomes a new recipe in the workshop, a private catalogue where new work is tried. No customer can be given its answer yet.
 
@@ -139,7 +141,7 @@ The time each run took is recorded too, but it isn't the measure here. Every cal
 - **The difference was planted, and it is the point.** When step 1 fails, the demo is working. Comparing catches something small that a code review would likely miss. It turns out to be a question that nobody had answered, and the answer is kept, with a test.
 - **The tooling follows the same rule.** The parts that watch over the system can move in the same way, between running inside the app and running as services. Only a person moves them.
 - **A person decides and the evidence informs.** Nothing changes that you haven't approved. The governor proposes each move by written rules, and you approve one step of it or all of it. The record keeps the two apart: what you approved, with your name, and each step that the system then made because you had, with its evidence. So it is always clear who is responsible.
-- **After the move, the system improves itself.** A planner works out a recipe of its own from the contracts in the catalogue. The governor proposes comparing it and then putting it into use, each on your approval. It is worth using only if it gives the same results for less: in act 3, the same totals in 3 calls instead of one per holding.
+- **After the move, the system improves itself.** A planner works out a recipe of its own from the contracts in the catalogue. The governor proposes comparing it and then putting it into use, each on your approval. It is worth using only if it gives the same results for less: in the second story, the same totals in 3 calls instead of one per holding.
 
 ## Where next
 

@@ -6,7 +6,7 @@ The example is an online shop that uses an AI to answer its customers' messages.
 
 **If you start here,** two ideas help:
 
-- **A new version runs beside the old one** first, and a person approves it. [The pricing demo](../pricing/README.md#the-story) shows this with prices, which are easy to compare.
+- **A new version runs beside the old one** first, and a person approves it. [The pricing demo](../pricing/README.md#1-moving-the-work) shows this with prices, which are easy to compare.
 - **Each step says what it needs and what it guarantees,** so the system can see when one is missing. Here is [an example with three steps](../pipeline/docs/deep-dive.md#finding-a-step-that-adds-nothing).
 
 The shop is invented. The AI's answers are real, but were recorded beforehand, so running it costs nothing.

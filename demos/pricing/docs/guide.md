@@ -14,7 +14,7 @@ There are five parts:
 4. **[Try it yourself](#part-4-try-it-yourself).** A few experiments.
 5. **[A cheaper way to value an account](#part-5-story-2-a-cheaper-way-to-value-an-account).** The system finds a shorter path, and it earns its place the same way.
 
-Allow about 45 minutes, or ten for the [narrated tour](#the-short-version-a-narrated-tour). Every output below is real. The tour's, and everything about the specification, the inventory and the proposals, was captured on 2 January 2027, and the rest from a fresh clone on 22 December 2026. `...` marks lines left out. Request IDs, timings and exact counts change on every run, because the traffic is random.
+Allow about 45 minutes, or ten for the two [narrated tours](#the-short-version-a-narrated-tour). Every output below is real. The tour's, and everything about the specification, the inventory and the proposals, was captured on 2 January 2027, and the rest from a fresh clone on 22 December 2026. `...` marks lines left out. Request IDs, timings and exact counts change on every run, because the traffic is random.
 
 For why each step works, with no commands, read [the deep dive](deep-dive.md) first. For the full reference, see [the demo in detail](details.md).
 
@@ -74,7 +74,7 @@ Each is explained again where it matters. This is the place to look one up.
 
 ## The short version: a narrated tour
 
-If you want to see the whole story before doing it step by step, run the tour. You approve each move by pressing Enter, and once you approve several steps together. It always starts afresh, so it clears away any earlier run.
+If you want to see the stories before doing them step by step, run the tours. There is one for each. You approve each move by pressing Enter, and once you approve several steps together. A tour always starts afresh, so it clears away any earlier run. This is the first story:
 
 ```bash
 ./demo tour
@@ -88,11 +88,11 @@ The team has written the pricing again in Java. You don't trust it yet, so it is
 compared: both are asked for every price, and customers get Python's answer.
   Sending 1200 quotes ... done
   Answered by: Python 1.0 (100%)
-  Java gave 811 different prices, and no customer saw them. Take 732.98 GBP:
+  Java gave 815 different prices, and no customer saw them. Take 732.98 GBP:
     Python says 916.22   Java says 916.23
   It comes to exactly half a penny. Java rounds it up, and Python doesn't. Java had
   passed every test, because nobody had written down which is right.
-  Customers so far: 1782 quotes, 0 wrong
+  Customers so far: 1769 quotes, 0 wrong
 
 So the system can't tell. Somebody has to say, and that is you. Python being in use
 doesn't make it right, but it is what your customers and your accounts already have.
@@ -107,20 +107,20 @@ From there the system proposes each move. The part that does this is called the 
 
 ```text
   The system proposes: let Java answer 1 customer in 10, and keep checking it against Python
-  Evidence: all 12 test cases right, and 2634 answers in a row matched, and none
+  Evidence: all 12 test cases right, and 2633 answers in a row matched, and none
   differed (1000 are needed)
   Approved (by --no-pause).
   Sending 1500 quotes ... done
-  Answered by: Python 1.0 (90%), Java 1.1 service (10%)
-  Compared: 309 answers, none differed
-  Customers so far: 5556 quotes, 0 wrong
+  Answered by: Python 1.0 (89%), Java 1.1 service (11%)
+  Compared: 320 answers, none differed
+  Customers so far: 5726 quotes, 0 wrong
 ```
 
 In act 2, the same happens again as the Java code moves inside the app. This time one approval covers three steps, and the system makes each one when its evidence is in:
 
 ```text
   The system proposes: let the code inside the app answer 1 customer in 10, then half, then everyone
-  Evidence: all 12 test cases right, and 2597 answers in a row matched, and none
+  Evidence: all 12 test cases right, and 2596 answers in a row matched, and none
   differed (1000 are needed)
 
   This time you can approve the whole move at once. The system makes each step itself,
@@ -128,23 +128,9 @@ In act 2, the same happens again as the Java code moves inside the app. This tim
   to ask again.
   Approved (by --no-pause).
 
-  The system lets it answer 1 customer in 10, after 2597 matching answers in a row
-  The system lets it answer half, after 123 matching answers in a row
-  The system lets it answer everyone, after 1050 matching answers in a row
-```
-
-In act 3 the system works out a shorter way, and that has to earn its place too:
-
-```text
-  Load the holdings, convert them all at once, add them up. That is 3 calls, however
-  many holdings there are.
-  ...
-  The system proposes: compare the new way with the one in use, on every report
-  Approved (by --no-pause).
-  Valuing accounts, 75 times each ... done
-  Compared: 184 reports, none differed
-  Calls per report, on average: 11.5 the old way, 3.0 the new way
-  Customers so far: 16423 quotes and 100 account reports, 0 wrong
+  The system lets it answer 1 customer in 10, after 2596 matching answers in a row
+  The system lets it answer half, after 113 matching answers in a row
+  The system lets it answer everyone, after 1005 matching answers in a row
 ```
 
 It ends with a summary:
@@ -152,21 +138,50 @@ It ends with a summary:
 ```text
 What just happened
   The pricing moved:   Python service -> Java service -> inside the app
-  Customers got:       16676 quotes and 136 account reports, 0 wrong
-  Caught in time:      811 wrong prices from Java 1.0
+  Customers got:       15577 quotes, 0 wrong
+  Caught in time:      815 wrong prices from Java 1.0
   Now written down:    how half a penny is rounded, with a test for it
-  Found by the system: 3 calls to value the pension fund, not 19
-  Approved by:         the tour, 11 times, once for a whole move of 3 steps
+  Approved by:         the tour, 9 times, once for a whole move of 3 steps
                        Every step is on record, with its evidence
 ```
 
-To see how the system changed shape, draw it from what the tour recorded:
+The second story is a tour of its own. It starts from one Java app, where the first one ends, and takes about two minutes:
+
+```bash
+./demo tour shortcut
+```
+
+There the system works out a shorter way to do a job, and that has to earn its place too:
+
+```text
+The team has added a converter that takes a whole list at once, but nothing uses it. You
+ask the system for a better way, and it works one out:
+  Load the holdings, convert them all at once, add them up. That is 3 calls, however
+  many holdings there are.
+  ...
+  The system proposes: compare the new way with the one in use, on every report
+  Approved (by --no-pause).
+  Valuing accounts, 75 times each ... done
+  Compared: 186 reports, none differed
+  Calls per report, on average: 11.5 the old way, 3.0 the new way
+  Customers so far: 1181 quotes and 162 account reports, 0 wrong
+```
+
+```text
+What just happened
+  Found by the system: 3 calls to value the pension fund, not 19. Nobody designed it
+  Customers got:       197 account reports and 1425 quotes, 0 wrong
+  Approved by:         the tour, 2 times: to compare it, and to use it
+                       Every step is on record, with its evidence
+```
+
+To see how the system changed shape, draw it from what the last tour recorded:
 
 ```bash
 ./demo picture
 ```
 
-It writes `demos/pricing/run/.run/picture.html` and opens it: one picture for each change to where requests go, with who answered, the share each answered, what changed and who decided. Below them is the account report: the steps of each recipe that ran, and how many calls a report took, before and after the planner's recipe was published. It is drawn from the records, not from the story, so it also shows anything the story leaves out. Before any run, it draws a tour kept in `demos/pricing/run/pictures/`. `./demo picture --list` says the same in words.
+It writes `demos/pricing/run/.run/picture.html` and opens it: one picture for each change to where requests go, with who answered, the share each answered, what changed and who decided. If accounts were valued, the account report is below them: the steps of each recipe that ran, and how many calls a report took, before and after the planner's recipe was published. It is drawn from the records, not from the story, so it also shows anything the story leaves out. Before any run, it draws a tour kept in `demos/pricing/run/pictures/`. `./demo picture --list` says the same in words.
 
 The rest of this guide does the same moves one at a time, so you can look at each one closely: by hand in Part 1, then with the governor in Part 2. Run `./demo down` before Part 1, so your output matches the guide's.
 
@@ -826,8 +841,8 @@ Keep going. The canary steps need more traffic, because only canary calls are co
 | Traffic | The governor proposes | Evidence in the captured run | Approve, and you're at |
 |---|---|---|---|
 | `./demo traffic --requests 1500` | `raise-canary` | 333 in a row matched (100 needed) | step 2 at 50% |
-| `./demo traffic --requests 2500` | `promote` | 2,612 in a row matched (1,000 needed) | step 3 |
-| `./demo traffic` | `retire-shadow` | 2,637 in a row matched (1,000 needed) | step 3b; Python is stopped |
+| `./demo traffic --requests 2500` | `promote` | 2,645 in a row matched (1,000 needed) | step 3 |
+| `./demo traffic` | `retire-shadow` | 2,638 in a row matched (1,000 needed) | step 3b; Python is stopped |
 | `./demo traffic --requests 200` | `shadow-in-process` | no gate: there is nothing newer, and 1.1 may run inside the app | step 4a; the app is restarted with the module inside |
 
 (The counts are from the tour's run, where a steady stream of quotes runs alongside the traffic, so yours will be lower.)
@@ -917,7 +932,7 @@ The record keeps what you approved apart from what the system then did because o
 
 | Traffic | The governor proposes | Evidence in the captured run | Approve, and you're at |
 |---|---|---|---|
-| `./demo traffic` | `retire-service` | 3,045 in a row matched (1,000 needed) | step 4; the Java service is stopped |
+| `./demo traffic` | `retire-service` | 2,708 in a row matched (1,000 needed) | step 4; the Java service is stopped |
 
 (That count is from the tour's run too.)
 
@@ -934,38 +949,38 @@ Every approval was recorded, with who approved it, the rule, the reason and the 
 Here is the run from [the short version](#the-short-version-a-narrated-tour), which started from step 0. With `--no-pause` nobody was asked, so it says `the tour` where yours will have a name:
 
 ```text
-  2027-01-02 16:41:20  the tour applied stage-0.yaml by hand, deploying the app
+  2027-01-02 16:51:48  the tour applied stage-0.yaml by hand, deploying the app
       result:    step 0 (address table 1)
-  2027-01-02 16:41:21  the tour asked: "The pricing should be in Java"
-  2027-01-02 16:41:25  the tour applied stage-1.yaml by hand
+  2027-01-02 16:51:49  the tour asked: "The pricing should be in Java"
+  2027-01-02 16:51:53  the tour applied stage-1.yaml by hand
       result:    step 1 (address table 2)
-  2027-01-02 16:41:40  the tour said that 732.98 GBP is 916.22 USD, and published version 1.1 of what the pricing has to do, which says how half a penny is rounded
+  2027-01-02 16:52:09  the tour said that 732.98 GBP is 916.22 USD, and published version 1.1 of what the pricing has to do, which says how half a penny is rounded
       result:    the published catalogue at change 37
-  2027-01-02 16:41:42  the tour released Java 1.1, with its rounding fixed, and withdrew Java 1.0
+  2027-01-02 16:52:12  the tour released Java 1.1, with its rounding fixed, and withdrew Java 1.0
       result:    the published catalogue at change 39
-  2027-01-02 16:41:44  the tour approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
+  2027-01-02 16:52:15  the tour approved g2-replace-withdrawn-shadow (rule replace-withdrawn-shadow)
       why:       A person withdrew the version being compared, so it may not be used. Compare the newest version instead.
       result:    step 1b (address table 3)
   ...
-  2027-01-02 16:43:03  the tour approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
+  2027-01-02 16:53:34  the tour approved g7-shadow-in-process (rule shadow-in-process), which needs the app redeployed
       why:       One version answers everyone, there is nothing newer, and it may run inside the app. Restart the app with it inside, and compare it with the service before it answers anyone.
       result:    step 4a, once the app is redeployed
-  2027-01-02 16:43:10  the app was redeployed for g7-shadow-in-process, as the tour approved
+  2027-01-02 16:53:42  the app was redeployed for g7-shadow-in-process, as the tour approved
       result:    step 4a (address table 1)
-  2027-01-02 16:43:26  the tour approved a whole move
+  2027-01-02 16:53:57  the tour approved a whole move
       what:      Let Java 1.1 inside the app answer 10% of calls, then 50%, then every call. Each step needs its own evidence first, and one answer that differs ends the approval.
-  2027-01-02 16:43:26  the system made g1-in-process-to-canary, as the tour approved in advance (rule in-process-to-canary)
+  2027-01-02 16:53:57  the system made g1-in-process-to-canary, as the tour approved in advance (rule in-process-to-canary)
       why:       The module inside the app has given the same answer as the service enough times in a row. Let it answer a few customers.
-      evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 2597 answers in a row matched, and none differed (1000 are needed)
+      evidence:  right on 12 of 12 test cases of version 1.1 of the specification; 2596 answers in a row matched, and none differed (1000 are needed)
       result:    step 4b (address table 2)
   ...
-  2027-01-02 16:43:41  the system ended the approval of the whole move
+  2027-01-02 16:54:12  the system ended the approval of the whole move
       why:       Java 1.1 answers everyone, so the move is finished.
-  2027-01-02 16:43:55  the tour approved g4-retire-service (rule retire-service)
+  2027-01-02 16:54:25  the tour approved g4-retire-service (rule retire-service)
       why:       The module inside the app answers everyone, and the service still agrees every time. Switch the service off.
-      evidence:  3045 answers in a row matched, and none differed (1000 are needed)
+      evidence:  2708 answers in a row matched, and none differed (1000 are needed)
       result:    step 4 (address table 5)
-  2027-01-02 16:43:59  the tour approved g5-withdraw-old-spec (rule withdraw-old-spec)
+  2027-01-02 16:54:29  the tour approved g5-withdraw-old-spec (rule withdraw-old-spec)
       why:       This version of the specification has a known problem, and nothing that runs was built for it. Withdraw it, so that nothing is built for it again.
       evidence:  what runs now meets version 1.1 of the specification: Java 1.1
       result:    the published catalogue at change 40
@@ -1322,7 +1337,7 @@ It says no, and why, instead of quietly giving you Java. Each answer is kept in 
 
 ## Part 5: Story 2, a cheaper way to value an account
 
-The first story ends with one Java app. This one starts there: the system finds a cheaper way to do one of its jobs, and shows that it is right in the same way before anyone is given its answer. It is act 3 of the tour, done by hand. Start from step 4:
+The first story ends with one Java app. This one starts there: the system finds a cheaper way to do one of its jobs, and shows that it is right in the same way before anyone is given its answer. It is `./demo tour shortcut`, done by hand. Start from step 4:
 
 ```bash
 ./demo down
@@ -1435,16 +1450,16 @@ A recipe whose totals differed would be held (`hold-recipe-on-mismatch`), and so
 {"total":"978425.67","outcome":"pkg:outcome/account-value@1.1","positions":[{"name":"Shares in a UK bank","value":"53181.49","convertedBy":"pkg:amorphic/batch-convert@1.0?lang=java"},{"name":"US shares","value":"28240.04","convertedBy":null}]}
 ```
 
-The same total, from 3 calls. The app's code didn't change: it asks for `account-value@1.*`, and the catalogue now answers with 1.1. `./demo decisions` ends with both approvals. This is the tour's run, where nobody was asked, and where the old specification had been withdrawn before:
+The same total, from 3 calls. The app's code didn't change: it asks for `account-value@1.*`, and the catalogue now answers with 1.1. `./demo decisions` ends with both approvals. This is the tour's run, where nobody was asked:
 
 ```text
-  2027-01-02 16:44:01  the tour approved g5-shadow-new-recipe-account-value (rule shadow-new-recipe)
+  2027-01-02 16:51:33  the tour approved g1-shadow-new-recipe-account-value (rule shadow-new-recipe)
       why:       The planner has made a new recipe. Run it beside the one in use and compare the results. Nobody is given its answer yet.
       result:    the workshop at change 4
-  2027-01-02 16:44:06  the tour approved g5-publish-recipe-account-value (rule publish-recipe)
+  2027-01-02 16:51:37  the tour approved g1-publish-recipe-account-value (rule publish-recipe)
       why:       The planner's recipe has given the same result enough times, and makes no more calls. Put it into use.
-      evidence:  216 results from account-value@1.1 matched account-value@1.0's, and none differed (100 are needed); account-value@1.1 made 3.0 calls a run, account-value@1.0 11.5 calls a run
-      result:    the published catalogue at change 41
+      evidence:  217 results from account-value@1.1 matched account-value@1.0's, and none differed (100 are needed); account-value@1.1 made 3.0 calls a run, account-value@1.0 11.5 calls a run
+      result:    the published catalogue at change 40
 ```
 
 The planner can plan a quote too (`./demo plan quote`), but its plan is one call to `pricing-calc`, the same as the published recipe, so there is nothing to gain by publishing it. The workshop's other entry, `pricing-calc@1.2`, is planned and not built, which is why the inventory lists it as "planned, not built yet". To widen a workshop recipe by hand before step 4, while the governor is still busy with `pricing-calc`: `./demo widen account-value@1.1 shadow`.

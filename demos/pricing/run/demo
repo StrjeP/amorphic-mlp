@@ -1068,8 +1068,9 @@ usage() {
   cat <<EOF
 Usage: ${DEMO_NAME:-./demo} <command> [args]
 
-  tour [--no-pause]         The whole story in three acts, narrated in plain words (about ten minutes):
-                            Java replaces Python, the module comes inside the app, the planner finds a cheaper way.
+  tour [--no-pause]         Start here: the first story, narrated in plain words (about eight minutes). Java replaces
+                            Python, and then comes inside the app.
+  tour shortcut [--no-pause]  The second story (about two minutes): the system finds a cheaper way to do a job.
 
   step <id> [--weight N]    Bring up a step of the story ($STAGES). --weight sets the canary % in
                             step 2 or 4b. (stage <id> still works.)
@@ -1127,7 +1128,9 @@ main() {
     picture)  cmd_picture "$@" ;;
     plan)     cmd_plan "$@" ;;
     widen)    cmd_widen "$@" ;;
-    tour)     exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
+    tour)
+      if [[ "${1:-}" == shortcut ]]; then shift; exec "$ENV_DIR/scripts/tour-shortcut.sh" "$@"; fi
+      exec "$ENV_DIR/scripts/tour.sh" "$@" ;;
     traffic)  exec "$ENV_DIR/scripts/traffic.sh" "$@" ;;
     evidence) curl -fsS "$APP_URL/evidence" | jq . ;;
     decisions) cmd_decisions ;;

@@ -14,7 +14,7 @@ Somebody who writes software and is at home in a terminal, but hasn't heard abou
 
 You don't know which demo they will pick, so get all five ready. Their computer needs git, Docker, curl, jq, python3 and Java 21, with ports 8080, 8000, 8090, 8200, 8300, 8400 and 8500 free.
 
-A first run is slow, because it builds the programs. So run each tour once beforehand, without them watching. The pricing demo takes about ten minutes, and the others a few minutes each:
+A first run is slow, because it builds the programs. So run each tour once beforehand, without them watching. The pricing demo takes about eight minutes with its pauses, and the others a few minutes each:
 
 ```bash
 git clone https://github.com/StrjeP/amorphic-mlp.git
