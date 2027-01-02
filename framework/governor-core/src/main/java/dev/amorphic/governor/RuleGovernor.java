@@ -7,6 +7,7 @@ import dev.amorphic.approval.Approvals;
 import dev.amorphic.approval.CatalogueChange;
 import dev.amorphic.approval.InAdvance;
 import dev.amorphic.catalogue.Catalogue;
+import dev.amorphic.catalogue.CatalogueLog;
 import dev.amorphic.catalogue.PlannedRecipes;
 import dev.amorphic.composer.Recipe;
 import dev.amorphic.inventory.CatalogueView;
@@ -25,11 +26,16 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Applies the rule table to what the inventory observes and proposes the next address table. Once no version needs
  * moving, it looks at the recipes the planner made in the workshop and proposes widening one to shadow, or publishing
- * it (spec 05, section 41). Proposals are held in memory until a human approves one; nothing is persisted.
+ * it (spec 05, section 41), and then at any specification that nothing running needs (section 55). Proposals are held in
+ * memory until a human approves one; nothing is persisted.
+ *
+ * <p>It works towards what a person asked for, if that is in the record of decisions ({@link Decision#INSTRUCTION}): the
+ * versions that fit it are brought in, and those that don't are let go. Otherwise it brings in what is newer.
  *
  * <p>A human may approve a whole move at once: a version answering some customers, then more, then everyone. It is an
  * approval in advance ({@link InAdvance}), kept in the record of decisions, for that version in that place, by the rules
@@ -107,14 +113,21 @@ public final class RuleGovernor implements Governor {
         }
         List<String> looked = new ArrayList<>();
         for (String capability : capabilities) {
-            State s = new State(capability, current, cat, snapshot);
+            Decision asked = askedFor(capability).orElse(null);
+            State s = new State(capability, current, cat, snapshot, asked);
             for (RuleTable.Rule rule : table.rules()) {
                 if (!s.matches(rule)) {
                     continue;
                 }
+                if (rule.when().equals("coming-in-misses-newest") && s.newestNotShownYet()) {
+                    return new Waiting(s.missesNewest());
+                }
                 if (rule.propose().equals("hold")) {
-                    return new Holding(rule.id(), rule.why(), rule.when().equals("coming-in-deprecated")
-                            ? s.deprecatedComingIn() : s.mismatchDetails());
+                    return new Holding(rule.id(), rule.why(), switch (rule.when()) {
+                        case "coming-in-misses-newest" -> s.missesNewest();
+                        case "coming-in-deprecated" -> s.deprecatedComingIn();
+                        default -> Stream.concat(s.mismatchDetails().stream(), s.notCovered().stream()).toList();
+                    });
                 }
                 Optional<String> gateShortfall = s.gateShortfall(rule);
                 if (gateShortfall.isPresent()) {
@@ -129,7 +142,7 @@ public final class RuleGovernor implements Governor {
                         snapshot.generation(), capability, rule.id(), rule.why(), s.gateText(rule),
                         snapshot.evidence(), Tables.render(current), Tables.render(next.get()), next.get(),
                         RuleTable.NEEDS_REBUILD.contains(rule.propose()), s.mismatchDetails(), null,
-                        wholeMove(table, rule, cat, capability, next.get()));
+                        wholeMove(table, rule, cat, capability, next.get()), s.inAnswerTo());
                 pending.put(p.id(), p);
                 if (p.wholeMove() != null) {
                     needed.put(p.id(), needs(table, canary(next.get(), capability).orElseThrow()));
@@ -138,8 +151,68 @@ public final class RuleGovernor implements Governor {
             }
             looked.add(capability + ": " + s.describe());
         }
-        Optional<ProposeResult> recipe = recipes(snapshot, current, view, table, looked);
-        return recipe.orElseGet(() -> new NoChange("there is no move to make. " + String.join("; ", looked)));
+        return recipes(snapshot, current, view, table, looked)
+                .or(() -> specs(snapshot, current, view, table, capabilities))
+                .orElseGet(() -> new NoChange("there is no move to make. " + String.join("; ", looked)));
+    }
+
+    private Optional<Decision> askedFor(String capability) {
+        return decisions == null ? Optional.empty() : decisions.askedFor(capability);
+    }
+
+    /** The first deprecated specification that nothing running needs, and the rule that proposes withdrawing it. */
+    private Optional<ProposeResult> specs(InventorySnapshot snapshot, List<RoutingView.Role> current, CatalogueView view,
+            RuleTable table, Set<String> capabilities) {
+        Optional<RuleTable.Rule> rule = table.rules().stream().filter(r -> r.when().equals(RuleTable.SPEC_NOT_NEEDED)).findFirst();
+        if (rule.isEmpty() || view.state() == null) {
+            return Optional.empty();
+        }
+        for (String capability : capabilities) {
+            Optional<Catalogue.Spec> spec = notNeeded(view.catalogue(), capability, snapshot);
+            if (spec.isEmpty()) {
+                continue;
+            }
+            String id = "g" + snapshot.generation() + "-" + rule.get().id();
+            String address = spec.get().address().toString();
+            CatalogueChange change = new CatalogueChange(view.state().address(), address,
+                    Map.of("lifecycle", dev.amorphic.inventory.Json.MAPPER.createObjectNode()
+                            .put("withdrawn", "Nothing that runs needs it. Use " + spec.get().deprecated().use() + " instead.")),
+                    "Withdrawn: governor proposal " + id + " (rule " + rule.get().id() + "), approved.", DEPRECATED,
+                    "withdraw " + address + ", so that nothing built for it may be used any more");
+            String live = Tables.render(current);
+            List<String> running = running(snapshot, capability).stream().map(Address::toString).toList();
+            Proposal p = new Proposal(id, clock.instant(), snapshot.generation(), capability, rule.get().id(),
+                    rule.get().why(), "what runs now meets " + spec.get().deprecated().use() + ": " + String.join(", ", running),
+                    snapshot.evidence(), live, live, current, false, List.of(), change, null, null);
+            pending.put(p.id(), p);
+            return Optional.of(new Proposed(p));
+        }
+        return Optional.empty();
+    }
+
+    /** What an approved change expects of a specification: that it is still deprecated, and no more. */
+    private static final String DEPRECATED = "deprecated";
+
+    /**
+     * A specification of {@code capability} that may be withdrawn: it is deprecated, nothing that runs was built for it, and
+     * all that runs has been shown to meet one that isn't.
+     */
+    private static Optional<Catalogue.Spec> notNeeded(Catalogue cat, String capability, InventorySnapshot snapshot) {
+        List<Catalogue.Spec> specs = cat.capabilities().get(capability).specs();
+        Set<Address> running = running(snapshot, capability);
+        Map<Address, Set<Address>> met = snapshot.met();
+        Set<Address> inUse = specs.stream().filter(s -> s.deprecated() == null && !s.isWithdrawn())
+                .map(Catalogue.Spec::address).collect(java.util.stream.Collectors.toSet());
+        if (running.isEmpty() || !running.stream().allMatch(v -> met.getOrDefault(v, Set.of()).stream().anyMatch(inUse::contains))) {
+            return Optional.empty();
+        }
+        return specs.stream().filter(s -> s.deprecated() != null && !s.isWithdrawn())
+                .filter(s -> running.stream().noneMatch(v -> CatalogueLog.bare(v).equals(s.address()))).findFirst();
+    }
+
+    private static Set<Address> running(InventorySnapshot snapshot, String capability) {
+        return snapshot.available().stream().filter(v -> v.name().equals(capability))
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
     }
 
     /**
@@ -184,7 +257,7 @@ public final class RuleGovernor implements Governor {
                 String table1 = Tables.render(current);
                 Proposal p = new Proposal(id, clock.instant(), snapshot.generation(), r.address().toString(), rule.id(),
                         rule.why(), rs.gateText(rule), snapshot.evidence(), table1, table1, current, false,
-                        rs.details(), change.get(), null);
+                        rs.details(), change.get(), null, null);
                 pending.put(p.id(), p);
                 return Optional.of(new Proposed(p));
             }
@@ -360,7 +433,7 @@ public final class RuleGovernor implements Governor {
             return end(given, given.subject() + " has been withdrawn from the catalogue.");
         }
         // Whatever the rules say about it: one answer that differs is enough.
-        State state = new State(taking.get().capability(), current, cat, snapshot);
+        State state = new State(taking.get().capability(), current, cat, snapshot, null);
         if (snapshot.evidence().comparisons().stream().anyMatch(c -> c.mismatches() > 0)) {
             return end(given, "The versions disagree: " + String.join("; ", state.mismatchDetails()) + ".");
         }
@@ -468,7 +541,7 @@ public final class RuleGovernor implements Governor {
                     + ", and is now number " + snapshot.generation() + "). Ask for a new one.");
         }
         if (p.change() != null) {
-            return approveChange(p);
+            return approveChange(p, snapshot);
         }
         try {
             Tables.guardHumanOnly(roles(snapshot), p.toRoles());
@@ -488,8 +561,8 @@ public final class RuleGovernor implements Governor {
         };
     }
 
-    /** Appends an approved catalogue change, if the recipe is still where it was when proposed. */
-    private ApproveResult approveChange(Proposal p) {
+    /** Appends an approved catalogue change, if what it changes is still as it was when proposed. */
+    private ApproveResult approveChange(Proposal p, InventorySnapshot snapshot) {
         CatalogueChange c = p.change();
         if (catalogueSink == null) {
             return new Rejected("this governor can't write to a catalogue");
@@ -499,6 +572,14 @@ public final class RuleGovernor implements Governor {
             view = catalogue.get();
         } catch (Exception e) {
             return new Rejected("cannot read the catalogue to check the proposal still holds: " + e.getMessage());
+        }
+        if (DEPRECATED.equals(c.from())) {
+            if (notNeeded(view.catalogue(), p.capability(), snapshot).filter(s -> s.address().toString().equals(c.entry())).isEmpty()) {
+                pending.remove(p.id());
+                return new Rejected("something has changed, and " + c.entry() + " may be needed again, or is withdrawn already."
+                        + " Ask for a new proposal.");
+            }
+            return append(p);
         }
         Optional<Recipe> now = view.catalogue().outcomes().stream()
                 .filter(r -> r.address().toString().equals(c.entry())).findFirst();
@@ -514,6 +595,11 @@ public final class RuleGovernor implements Governor {
             return new Rejected(c.entry() + " is at stage " + stage + " now, not " + c.from()
                     + " as when proposed. Ask for a new proposal.");
         }
+        return append(p);
+    }
+
+    private ApproveResult append(Proposal p) {
+        CatalogueChange c = p.change();
         return switch (catalogueSink.append(c.catalogue(), c.entry(), c.aspects(), c.note())) {
             case CatalogueSink.Accepted a -> {
                 pending.remove(p.id());
@@ -545,13 +631,18 @@ public final class RuleGovernor implements Governor {
         final RoutingView.Role serving;
         final RoutingView.Role shadow;
         final RoutingView.Role canary;
+        /** What a person asked for from this capability, or null. {@code wanted} is its address. */
+        final Decision asked;
+        final Address wanted;
 
-        State(String capability, List<RoutingView.Role> all, Catalogue cat, InventorySnapshot snapshot) {
+        State(String capability, List<RoutingView.Role> all, Catalogue cat, InventorySnapshot snapshot, Decision asked) {
             this.capability = capability;
             this.all = all;
             // A version built for a deprecated specification may have been shown to meet the one to use instead.
             this.cat = cat.knowing(snapshot.met());
             this.snapshot = snapshot;
+            this.asked = asked;
+            this.wanted = asked == null ? null : Address.parse(asked.wanted());
             this.evidence = snapshot.evidence();
             this.serving = find("serve");
             this.shadow = find("shadow");
@@ -579,33 +670,101 @@ public final class RuleGovernor implements Governor {
             return r.parsedAddress().equals(serving.parsedAddress());
         }
 
+        boolean asAsked(Address version) {
+            return wanted == null || version.within(wanted);
+        }
+
+        /** Whether only one of this and the serving version is what was asked for, so that which is newer doesn't matter. */
+        boolean askedApart(RoutingView.Role r) {
+            return asAsked(r.parsedAddress()) != asAsked(serving.parsedAddress());
+        }
+
+        /** Whether this is to take over from the serving version: it is what was asked for, or else it is newer. */
+        boolean comingIn(RoutingView.Role r) {
+            return askedApart(r) ? asAsked(r.parsedAddress()) : version(r).isNewerThan(servingMeets());
+        }
+
+        /** Whether the serving version has taken over from this one. */
+        boolean goingOut(RoutingView.Role r) {
+            return askedApart(r) ? !asAsked(r.parsedAddress()) : version(serving).isNewerThan(version(r));
+        }
+
+        /** The newest version of the specification that the serving version is known to meet, or was built for. */
+        Version servingMeets() {
+            return snapshot.met().getOrDefault(serving.parsedAddress(), Set.of()).stream()
+                    .map(a -> a.version().orElseThrow()).filter(v -> v.part(0) == version(serving).part(0))
+                    .filter(v -> v.isNewerThan(version(serving))).max(Version::compareTo).orElse(version(serving));
+        }
+
+        /** What was asked for, while anything that answers or is compared isn't that yet; else null. */
+        String inAnswerTo() {
+            return asked == null || all.stream().filter(r -> r.capability().equals(capability))
+                    .allMatch(r -> asAsked(r.parsedAddress())) ? null
+                    : "\"" + asked.why() + "\"" + (asked.by() == null ? "" : " (" + asked.by() + ")");
+        }
+
+        /** The version that is on its way to answering everyone, or null: also one that comes in to the app, as the same version. */
+        RoutingView.Role coming() {
+            return canary != null ? canary : shadow != null && (comingIn(shadow) || remote(serving) && local(shadow)
+                    && sameVersion(shadow)) ? shadow : null;
+        }
+
+        /** The newest specification that the version on its way in could meet: not deprecated, and with test cases. */
+        Optional<Catalogue.Spec> newestSpec() {
+            RoutingView.Role coming = coming();
+            return coming == null ? Optional.empty() : cat.capabilities().get(capability).specs().stream()
+                    .filter(s -> s.cases() != null && s.deprecated() == null && !s.isWithdrawn())
+                    .filter(s -> s.address().version().orElseThrow().part(0) == version(coming).part(0))
+                    .max(java.util.Comparator.comparing(s -> s.address().version().orElseThrow()));
+        }
+
+        /** How the version on its way in did on the newest specification's test cases: one result for each instance. */
+        List<InventorySnapshot.Shown> onNewest() {
+            return newestSpec().map(spec -> snapshot.shown().stream().filter(s -> s.version().equals(coming().address())
+                    && s.spec().equals(spec.address().toString())).toList()).orElse(List.of());
+        }
+
+        boolean meetsNewest() {
+            return newestSpec().map(spec -> snapshot.met().getOrDefault(coming().parsedAddress(), Set.of())
+                    .contains(spec.address())).orElse(true);
+        }
+
+        /** Whether that is only because it hasn't answered them all yet. */
+        boolean newestNotShownYet() {
+            return !meetsNewest() && onNewest().stream().allMatch(InventorySnapshot.Shown::meets);
+        }
+
+        List<String> missesNewest() {
+            String spec = newestSpec().orElseThrow().address().toString();
+            return newestNotShownYet() ? List.of(coming().address() + " hasn't been sent the test cases of " + spec + " yet")
+                    : onNewest().stream().filter(s -> !s.meets()).map(s -> coming().address() + " got " + s.wrong().size()
+                            + " of the " + s.sent() + " test cases of " + spec + " wrong: " + String.join(", ", s.wrong())).toList();
+        }
+
         /**
          * What is wrong with the version that is on its way to answering everyone, if what it was built for is deprecated
          * and it hasn't been shown to meet a specification that isn't.
          * One that serves already carries on, and so does an older one that is only there to compare with.
          */
         List<String> deprecatedComingIn() {
-            RoutingView.Role coming = canary != null ? canary
-                    : shadow != null && version(shadow).isNewerThan(version(serving)) ? shadow : null;
+            RoutingView.Role coming = coming();
             return coming == null ? List.of() : cat.find(capability, coming.parsedAddress())
                     .flatMap(Catalogue.Version::deprecation).map(d -> List.of(coming.address() + " " + d)).orElse(List.of());
         }
 
         /**
-         * The newest catalogued version that isn't withdrawn, deprecated or planned and can run as a service: the catalogue
-         * resolves the serving version's capability at any version. Where it may run is the governor's own condition.
+         * The version to bring in, if there is one: the newest that is as asked for, isn't withdrawn, deprecated or planned,
+         * and can run as a service. Where it may run is the governor's own condition. It has to be better than the serving
+         * version: as asked for where that isn't, or newer than all that the serving version meets.
          */
-        Optional<Catalogue.Version> newest() {
+        Optional<Catalogue.Version> toBringIn() {
             if (serving == null) {
                 return Optional.empty();
             }
             Address c = serving.parsedAddress();
-            Address any = Address.of(c.kind(), c.name()).at("*");
-            return cat.resolve(any, v -> v.allows("remote") && v.deprecated() == null).chosen();
-        }
-
-        boolean newerThanServing(Catalogue.Version v) {
-            return v.address().version().orElseThrow().isNewerThan(version(serving));
+            Address any = (wanted == null ? Address.of(c.kind(), c.name()) : wanted).at("*");
+            return cat.resolve(any, v -> v.allows("remote") && v.deprecated() == null).chosen()
+                    .filter(v -> !asAsked(c) || v.address().version().orElseThrow().isNewerThan(servingMeets()));
         }
 
         static Version version(RoutingView.Role r) {
@@ -617,16 +776,17 @@ public final class RuleGovernor implements Governor {
             return switch (rule.when()) {
                 case "shadow-withdrawn" -> shadow != null
                         && cat.find(capability, shadow.parsedAddress()).map(Catalogue.Version::isWithdrawn).orElse(false);
+                case "coming-in-misses-newest" -> !meetsNewest();
                 case "coming-in-deprecated" -> !deprecatedComingIn().isEmpty();
                 case "mismatch" -> evidence.comparisons().stream().anyMatch(c -> c.mismatches() > 0);
                 case "serving-alone-newer" -> alone() && remote(serving)
-                        && newest().map(this::newerThanServing).orElse(false);
-                case "shadow-newer" -> shadow != null && version(shadow).isNewerThan(version(serving));
+                        && toBringIn().isPresent();
+                case "shadow-newer" -> shadow != null && comingIn(shadow);
                 case "canary-below" -> canary != null && canary.weight() != null && canary.weight() < rule.weight();
                 case "canary-at-least" -> canary != null && canary.weight() != null && canary.weight() >= rule.weight();
-                case "shadow-older" -> shadow != null && version(serving).isNewerThan(version(shadow));
+                case "shadow-older" -> shadow != null && goingOut(shadow);
                 case "serving-alone-remote" -> alone() && remote(serving)
-                        && newest().map(v -> !newerThanServing(v)).orElse(true)
+                        && toBringIn().isEmpty()
                         && cat.find(capability, serving.parsedAddress()).map(v -> v.allows("local")).orElse(false);
                 // The same version, in-process beside the service: the module coming into the app.
                 case "in-process-shadow" -> shadow != null && remote(serving) && local(shadow) && sameVersion(shadow);
@@ -658,7 +818,9 @@ public final class RuleGovernor implements Governor {
             }
             long worst = evidence.comparisons().stream().mapToLong(EvidenceView.Comparison::consecutiveMatches).min()
                     .orElse(0);
-            return worst + " answers in a row matched, and none differed (" + rule.gate() + " are needed), comparing "
+            String cases = RuleTable.TAKING_OVER.contains(rule.propose()) ? onNewest().stream().findFirst()
+                    .map(s -> "right on " + s.sent() + " of " + s.sent() + " test cases of " + s.spec() + "; ").orElse("") : "";
+            return cases + worst + " answers in a row matched, and none differed (" + rule.gate() + " are needed), comparing "
                     + String.join("; ", evidence.comparisons().stream().map(EvidenceView.Comparison::describe).toList());
         }
 
@@ -680,6 +842,24 @@ public final class RuleGovernor implements Governor {
             return details;
         }
 
+        /**
+         * The requests they differed on that no test case asks: somebody has to say which answer is right, and then each can
+         * become one. Only where there are test cases.
+         */
+        List<String> notCovered() {
+            Optional<Catalogue.Spec> spec = newestSpec();
+            if (spec.isEmpty()) {
+                return List.of();
+            }
+            Set<com.fasterxml.jackson.databind.JsonNode> asked = new java.util.HashSet<>();
+            spec.get().cases().path("cases").forEach(c -> asked.add(c.path("ask")));
+            List<String> out = new ArrayList<>();
+            evidence.comparisons().forEach(c -> c.differed().stream().filter(d -> !asked.contains(d.input())).forEach(d ->
+                    out.add("no test case of " + spec.get().address() + " asks for " + d.asked() + ": " + c.served()
+                            + " says " + d.served() + ", and " + c.shadow() + " says " + d.shadow())));
+            return out;
+        }
+
         private static String describe(EvidenceView.OutcomeMismatch m) {
             if (m == null) {
                 return "";
@@ -693,7 +873,7 @@ public final class RuleGovernor implements Governor {
             List<RoutingView.Role> next = new ArrayList<>();
             switch (rule.propose()) {
                 case "shadow-newest" -> {
-                    Optional<Catalogue.Version> n = newest().filter(this::newerThanServing);
+                    Optional<Catalogue.Version> n = toBringIn();
                     // At one of its instances: the first that answers now, or else the first there is.
                     Optional<String> url = n.flatMap(v -> snapshot.addresses(v).stream().findFirst());
                     if (url.isEmpty()) {

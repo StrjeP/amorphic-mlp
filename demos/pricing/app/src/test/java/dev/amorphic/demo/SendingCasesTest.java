@@ -26,6 +26,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"amorphic.addresses=../run/addresses/stage-4.yaml", "amorphic.cases.every=50ms"})
 @DirtiesContext
+@org.springframework.test.context.ContextConfiguration(initializers = LaterCatalogue.class)
 class SendingCasesTest {
 
     static final String JAVA = "pkg:amorphic/pricing-calc@1.1?lang=java";

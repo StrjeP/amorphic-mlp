@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,6 +90,40 @@ public class EvidenceRecorder {
         long consecutiveMatches;
         String topology;
         Map<String, Object> lastMismatch;
+        /** The requests that differed, by what was asked, in the order they were first seen. */
+        final Map<Map<String, Object>, Differed> differed = new LinkedHashMap<>();
+
+        void differed(Call call) {
+            Map<String, Object> input = input(call);
+            Differed d = differed.get(input);
+            if (d == null && differed.size() < MOST_KEPT) {
+                d = new Differed();
+                differed.put(input, d);
+            }
+            if (d != null) {
+                d.times++;
+                d.served = call.servedValue().toPlainString();
+                d.shadow = call.shadowValue() == null ? call.shadowError() : call.shadowValue().toPlainString();
+            }
+        }
+
+        /** A few of them, those asked most often first. */
+        List<Map<String, Object>> examples() {
+            return differed.entrySet().stream()
+                    .sorted(Comparator.comparingLong((Map.Entry<Map<String, Object>, Differed> e) -> -e.getValue().times))
+                    .limit(EXAMPLES).map(e -> ordered("input", e.getKey(), "times", e.getValue().times,
+                            "served", e.getValue().served, "shadow", e.getValue().shadow)).toList();
+        }
+    }
+
+    private static final int EXAMPLES = 3;
+    /** Enough to tell which are asked most often, without keeping every request of a version that is always wrong. */
+    private static final int MOST_KEPT = 1000;
+
+    private static final class Differed {
+        long times;
+        String served;
+        String shadow;
     }
 
     /**
@@ -195,6 +230,7 @@ public class EvidenceRecorder {
                     s.mismatches++;
                     s.consecutiveMatches = 0;
                     s.lastMismatch = mismatchExample(call);
+                    s.differed(call);
                 }
             }
         }
@@ -261,7 +297,7 @@ public class EvidenceRecorder {
                 ordered("served", k.servedInstance(), "shadow", k.shadowInstance()), "topology", s.topology,
                 "total", s.total, "matches", s.matches,
                 "mismatches", s.mismatches, "consecutiveMatches", s.consecutiveMatches,
-                "lastMismatch", s.lastMismatch)));
+                "lastMismatch", s.lastMismatch, "differed", s.examples())));
         List<Map<String, Object>> outcomeOut = new ArrayList<>();
         outcomes.forEach((k, s) -> outcomeOut.add(ordered("outcome", k.outcome(), "against", k.against(),
                 "total", s.total, "matches", s.matches, "mismatches", s.mismatches, "lastMismatch", s.lastMismatch,
@@ -293,11 +329,15 @@ public class EvidenceRecorder {
         return generation;
     }
 
+    private static Map<String, Object> input(Call call) {
+        return ordered("amount", call.amount().toPlainString(), "from", call.from(), "to", call.to());
+    }
+
     private static Map<String, Object> mismatchExample(Call call) {
         return ordered(
                 "requestId", call.requestId(),
                 "timestamp", call.timestamp().toString(),
-                "input", ordered("amount", call.amount().toPlainString(), "from", call.from(), "to", call.to()),
+                "input", input(call),
                 "servedValue", call.servedValue().toPlainString(),
                 "shadowValue", call.shadowValue() == null ? null : call.shadowValue().toPlainString(),
                 "shadowError", call.shadowError(),
@@ -309,7 +349,7 @@ public class EvidenceRecorder {
                 "timestamp", call.timestamp().toString(),
                 "generation", call.generation(),
                 "requestId", call.requestId(),
-                "input", ordered("amount", call.amount().toPlainString(), "from", call.from(), "to", call.to()),
+                "input", input(call),
                 "address_served", call.servedAddress(),
                 "binding_served", call.servedBinding(),
                 "role_served", call.servedRole(),

@@ -12,6 +12,7 @@ plain_names() {
     -e 's#pkg:amorphic/pricing-calc@([0-9.*]+)\?lang=python#Python \1#g' \
     -e 's#pkg:amorphic/pricing-calc@([0-9.*]+)\?lang=java#Java \1#g' \
     -e 's#pkg:amorphic/([a-z-]+)@([0-9.*]+)\?lang=[a-z]+#\1 \2#g' \
+    -e 's#pkg:amorphic/pricing-calc@([0-9.]+)#version \1 of the specification#g' \
     -e 's#pkg:catalogue/workshop#the workshop#g' \
     -e 's#pkg:catalogue/published#the published catalogue#g' \
     -e 's#pkg:(outcome|instance)/##g'

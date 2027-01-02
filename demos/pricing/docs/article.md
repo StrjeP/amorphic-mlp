@@ -66,7 +66,7 @@ Callers still get Python's answer, while every call is also sent to Java and com
 
 ![Step 1b: Java 1.1 earns evidence in shadow](images/stage-1b-fix.svg)
 
-The fix is a new address, `@1.1`, so its evidence starts from zero rather than inheriting the failure recorded against Java's `@1.0`. Python and Java share version numbers because they implement the same behaviour: the bug is two implementations of 1.0 disagreeing.
+The fix is a new address, `@1.1`, so its evidence starts from zero rather than inheriting the failure recorded against Java's `@1.0`. Python and Java share version numbers because they implement the same behaviour. Both did what version 1.0 of the specification asks, which never said what to do with half a penny, and still they disagreed. So a person says which answer is right, and that becomes version 1.1 of the specification, with a test. Python meets it without a change. Java 1.1 is the first Java version that does.
 
 #### Step 2 · Canary
 

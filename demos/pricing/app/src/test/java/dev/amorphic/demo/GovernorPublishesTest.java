@@ -43,23 +43,12 @@ class GovernorPublishesTest {
     static Path published;
     static Path workshop;
 
-    /** Both catalogues are written to, so the test works on copies (the published one with its schema files). */
+    /** Both catalogues are written to, so the test works on copies (the published one with the files it names). */
     @DynamicPropertySource
     static void copies(DynamicPropertyRegistry registry) throws IOException {
-        Path dir = Files.createTempDirectory("catalogues");
-        Path env = Path.of("../run");
-        published = dir.resolve("catalogue.yaml");
-        workshop = dir.resolve("workshop.yaml");
-        Files.copy(env.resolve("catalogue.yaml"), published);
-        Files.copy(env.resolve("workshop.yaml"), workshop);
-        for (String folder : java.util.List.of("schemas", "cases")) {
-            Files.createDirectories(dir.resolve(folder));
-            try (var files = Files.list(env.resolve(folder))) {
-                for (Path f : files.toList()) {
-                    Files.copy(f, dir.resolve(folder).resolve(f.getFileName()));
-                }
-            }
-        }
+        published = LaterCatalogue.copy();
+        workshop = published.resolveSibling("workshop.yaml");
+        Files.copy(Path.of("../run/workshop.yaml"), workshop);
         registry.add("amorphic.catalogue", published::toString);
         registry.add("amorphic.workshop", workshop::toString);
     }
@@ -150,6 +139,24 @@ class GovernorPublishesTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.amount").value("125.00"))
                 .andExpect(jsonPath("$.outcome").value("pkg:outcome/quote@1.1"));
+
+        // Nothing that runs was built for version 1.0 of the specification, which has a known problem: the last thing to do.
+        eventually(() -> {
+            try {
+                publish[0] = propose();
+                return publish[0].path("status").asText().equals("proposed");
+            } catch (Exception e) {
+                return false;
+            }
+        });
+        p = publish[0].path("proposal");
+        assertThat(p.path("rule").asText()).isEqualTo("withdraw-old-spec");
+        mvc.perform(post("/governor/proposals/" + p.path("id").asText() + "/approve"))
+                .andExpect(jsonPath("$.status").value("changed"))
+                .andExpect(jsonPath("$.catalogue").value("pkg:catalogue/published"));
+        Address python = Address.parse("pkg:amorphic/pricing-calc@1.0?lang=python");
+        eventually(() -> catalogue.listing().catalogue().capabilities().get("pricing-calc").versions().stream()
+                .filter(v -> v.address().equals(python)).allMatch(v -> v.withdrawn() != null));
         mvc.perform(post("/governor/proposals"))
                 .andExpect(jsonPath("$.status").value("no-change"))
                 .andExpect(jsonPath("$.reason", containsString("nowhere further to go")));

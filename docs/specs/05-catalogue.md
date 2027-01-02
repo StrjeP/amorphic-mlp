@@ -650,11 +650,11 @@ A spec can turn out to leave something out. What was built for it still works, a
 - **The resolver** prefers any other version that fits ([spec 01](01-consistent-addressing.md), section 7).
 - **The Concierge** sends callers to one that is serving, with the warning. Otherwise it prefers another ([spec 07](07-the-concierge.md), section 4).
 - **The planner** plans nothing new with it, even if it is running. If there would have been a plan with it, it says so.
-- **The governor** doesn't bring one in. One that is on its way in when the mark arrives goes no further. One that answers everyone carries on, and so does an older one that is only there to be compared with.
+- **The governor** doesn't bring one in, unless it has been shown to meet another. One that is on its way in when the mark arrives goes no further. One that answers everyone carries on, and so does an older one that is only there to be compared with.
 - **The inventory** shows the mark beside each build.
 - **A new recipe of parts** can't be made from one. A recipe made earlier can still be followed.
 
-**Nobody sets a date.** And a build that has been shown to meet a version that isn't deprecated doesn't count as deprecated itself (section 54).
+**Nobody sets a date.** It can go once nothing needs it, and the governor then proposes that (section 55). And a build that has been shown to meet a version that isn't deprecated doesn't count as deprecated itself (section 54).
 
 ## 54. What a build has shown that it meets
 
@@ -699,9 +699,34 @@ Something patched where it runs, with no stop that anybody saw, isn't asked to s
 
 The cases are the aspect `cases` (`pkg:schema/catalogue-cases@1.0`, in `pkg:definition/spec@1.2`). `EvalSet` in `:expectation` sends and marks them, and `TestCases` in `:inventory-core` says which are still to be sent. Whoever knows how to call the versions sends them: in the pricing demo, that is the app.
 
+## 55. How a spec gets better, and the old one goes
+
+*Added 2 January 2027, with the user.*
+
+A spec is found wanting when two builds both meet it and still give different answers. Then no test can say which is right, and neither can the system. What the governor does about that, from the first difference to the end of the old version:
+
+1. **It offers the request as a test case.** When it holds because two versions differ, it says which requests no case asks, with both answers. It offers a few, those asked most often first.
+2. **A person says which answer is right.** The version that is in use isn't right just because it is in use. They publish the next version of the spec, with the rule that was missing and that request among its cases, and deprecate the one before.
+3. **Nothing answers a customer until it meets the newest spec.** That is the newest one of its major version that has cases and isn't deprecated or withdrawn. A build on its way in that gets one of them wrong is held, however often it has matched. One that hasn't been sent them yet is waited for. What already answers everyone carries on.
+4. **Once nothing needs the old spec, the governor proposes withdrawing it.** That is when it is deprecated, nothing that runs was built for it, and everything that runs meets one that is in use. A person approves. It is looked at last, when there is nothing else to do, and checked again on approval.
+
+**A higher number isn't a reason to change.** A build of a newer version is brought in only if what serves now doesn't meet that version already. Otherwise there has to be another reason, and the usual one is that **somebody asked for it**.
+
+What they asked for is recorded as a decision, in their own words, with an address that says only what matters:
+
+```json
+{ "change": "instruction", "by": "sam", "why": "Bake with gas", "wanted": "pkg:kitchen/bake?oven=gas" }
+```
+
+From then on the governor brings in the newest build that fits it, whatever its number, and lets go of what doesn't fit. Each proposal on the way quotes their words. The last thing asked for is what counts. It gives nobody a way round the evidence: each step still has to earn its place, and still needs a person's approval.
+
+The situations in the rules are `coming-in-misses-newest` and `old-spec-not-needed`, and the proposal is `withdraw-spec`. Without such rules, or without cases, the governor does as before.
+
 ## Decisions
 
 2 January 2027, with the user:
+
+- **The system offers the request that differed as a case, and a person gives the right answer.** What a person asked for is recorded, and each proposal quotes it, since a higher version number isn't a reason to change. Nothing answers a customer until it meets the newest spec, and an old spec that nothing needs is proposed for withdrawal (section 55).
 
 - **A build shows that it meets a spec by getting its test cases right,** and may meet several. It keeps the name it was built under (section 54).
 - **A spec with a known problem is deprecated.** What is running carries on, and nothing new is brought in for it. It says why, and what to use instead. Nobody sets a date (section 53).

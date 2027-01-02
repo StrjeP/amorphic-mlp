@@ -44,10 +44,36 @@ class RuleGovernorTest {
         return new TableSink.Accepted(table.get().generation() + 1);
     };
 
-    Catalogue catalogue = Catalogue.load(ENV.resolve("catalogue.yaml"));
+    Catalogue catalogue = later("");
+
+    /** Which test cases a version gets wrong ({@link Answers}). */
+    final Map<String, List<String>> wrong = new java.util.HashMap<>();
 
     @TempDir
     Path dir;
+
+    /** The demo's catalogue once its later changes are in it: version 1.1 of the specification, and Java 1.1. */
+    static String laterText() {
+        try {
+            return Files.readString(ENV.resolve("catalogue.yaml")) + "\n" + Files.readString(ENV.resolve("changes/spec-1.1.yaml"))
+                    + "\n" + Files.readString(ENV.resolve("changes/java-1.1.yaml"));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    static Catalogue later(String more) {
+        return dev.amorphic.catalogue.CatalogueLog.parse(laterText() + more, ENV, "the demo's, later")
+                .fold(dev.amorphic.addressing.Address.parse("pkg:catalogue/demo")).catalogue();
+    }
+
+    /** Somebody asked for the pricing to be in Java. */
+    static DecisionLog askedForJava(Path file) {
+        DecisionLog log = new DecisionLog(file);
+        log.record(Decision.instruction(java.time.Instant.EPOCH, "you",
+                dev.amorphic.addressing.Address.parse("pkg:amorphic/pricing-calc?lang=java"), "The pricing should be in Java"));
+        return log;
+    }
 
     /** Wherever the table points, the version it names answers. */
     MetaCheck whoeverIsRouted(String url, Duration timeout) {
@@ -87,7 +113,7 @@ class RuleGovernorTest {
     /** What the pricing demo could do later: its instances already say what its catalogue says a second time. */
     @Test
     void theDemosDeclaredInstancesAreEnoughWithoutTheAddressesInItsCatalogue() throws Exception {
-        String text = Files.readString(ENV.resolve("catalogue.yaml"));
+        String text = laterText();
         String without = text.replaceAll(", service: \\{[^}]*}", "");
         assertThat(without).isNotEqualTo(text).doesNotContain("url: http");
         catalogue = dev.amorphic.catalogue.CatalogueLog.parse(without, ENV, "the demo's, without addresses")
@@ -110,8 +136,9 @@ class RuleGovernorTest {
                 dir.resolve(java.util.UUID.randomUUID() + ".jsonl"));
         dev.amorphic.inventory.Inventory told = t -> observed.observe(t) instanceof dev.amorphic.inventory.Inventory.Observed o
                 ? new dev.amorphic.inventory.Inventory.Observed(inventory.apply(o.snapshot())) : observed.observe(t);
-        return new RuleGovernor(told, () -> catalogue, () -> RuleTable.load(ENV.resolve("governor-rules.yaml")),
-                (yaml, source) -> sink.apply(yaml, source), Clock.systemUTC());
+        return new RuleGovernor(Answers.shown(told, () -> catalogue, wrong), () -> catalogue,
+                () -> RuleTable.load(ENV.resolve("governor-rules.yaml")), (yaml, source) -> sink.apply(yaml, source),
+                Clock.systemUTC()).recording(askedForJava(dir.resolve(java.util.UUID.randomUUID() + ".jsonl")));
     }
 
     static String stageFile(String id) throws Exception {
@@ -175,7 +202,7 @@ class RuleGovernorTest {
         Proposal p = proposed(governor().propose(T));
         assertThat(p.rule()).isEqualTo("shadow-to-canary");
         assertThat(p.toTable()).isEqualTo(stageFile("2"));
-        assertThat(p.gate()).isEqualTo("1200 answers in a row matched, and none differed (1000 are needed), comparing "
+        assertThat(p.gate()).isEqualTo("right on 12 of 12 test cases of pkg:amorphic/pricing-calc@1.1; 1200 answers in a row matched, and none differed (1000 are needed), comparing "
                 + PY + " vs " + J11);
     }
 
@@ -199,13 +226,13 @@ class RuleGovernorTest {
 
     /** The demo's catalogue, in which 1.1 turns out to have a fault as well, and a 1.2 that nobody has built puts it right. */
     void oneOneIsDeprecated() throws Exception {
-        catalogue = dev.amorphic.catalogue.CatalogueLog.parse(Files.readString(ENV.resolve("catalogue.yaml")) + """
+        catalogue = later("""
 
                   - entry: pkg:amorphic/pricing-calc@1.2
                     spec: { description: Says which day's rate. }
                   - entry: pkg:amorphic/pricing-calc@1.1
                     lifecycle: { deprecated: { why: It doesn't say which day's rate., use: pkg:amorphic/pricing-calc@1.2 } }
-                """, ENV, "the demo's, later").fold(dev.amorphic.addressing.Address.parse("pkg:catalogue/demo")).catalogue();
+                """);
     }
 
     @Test
@@ -395,17 +422,18 @@ class RuleGovernorTest {
     void anApprovalIsRecordedWithWhoApprovedItAndTheEvidence() throws Exception {
         table.set(stage(stageFile("1b"), 3));
         evidence.set(compared(3, PY, J11, 1200, 0));
-        DecisionLog log = new DecisionLog(Files.createTempDirectory("decisions").resolve("decisions.jsonl"));
+        DecisionLog log = askedForJava(dir.resolve("decisions.jsonl"));
         RuleGovernor g = governor().recording(log);
         Proposal p = proposed(g.propose(T));
         g.approve(p.id(), "sam", T);
         g.approve(p.id(), "sam", T); // rejected: decides nothing, so nothing more is recorded
 
-        assertThat(log.read()).singleElement().satisfies(d -> {
+        assertThat(log.read()).as("what was asked for, and the approval").hasSize(2);
+        assertThat(log.read().getLast()).satisfies(d -> {
             assertThat(d.by()).isEqualTo("sam");
             assertThat(d.how()).isEqualTo("approved");
             assertThat(d.rule()).isEqualTo("shadow-to-canary");
-            assertThat(d.evidence()).startsWith("1200 answers in a row matched, and none differed (1000 are needed)");
+            assertThat(d.evidence()).contains("1200 answers in a row matched, and none differed (1000 are needed)");
             assertThat(d.generation()).isEqualTo(4);
             assertThat(d.table()).isEqualTo(stageFile("2"));
         });

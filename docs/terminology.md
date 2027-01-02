@@ -71,6 +71,7 @@ The suggestion as it stood: **gate** is the governor's threshold. A step that st
 | **Spec** (2 January 2027)**:** what a version has to do, with an entry of its own in the catalogue, whoever builds it (`pricing-calc@1.1`). It is never run | Spec 05 §52 |
 | **Deprecated** (2 January 2027)**:** the state of a spec with a known problem. What was built for it carries on, and nothing new is brought in for it. It names the version to use instead. *Withdrawn* is stronger: it may not be used | Spec 05 §53 |
 | **Meets** (2 January 2027)**:** a build meets a spec if it gets every one of the spec's test cases right. It may meet several, whatever it was built for | Spec 05 §54 |
+| **Instruction** (2 January 2027)**:** what a person asked for, recorded in their own words, such as "The pricing should be in Java". The governor works towards it and each proposal quotes it, but it counts as no evidence and approves nothing | Spec 05 §55 |
 | **Implementation:** the lowest logical rung, a version plus qualifiers (`pricing-calc@1.1?lang=java`), in the catalogue | Spec 01 §3 |
 | **Instance / manifestation:** a specific thing that exists, with an identity for life: a running service, a bean, or a built artefact known by its hash. In the inventory; it `realises` an implementation | Spec 01 §8, spec 03 §5, `Instance` |
 | **Instance:** "the actual prompt on a model", in the inventory | Agent plan, decision 8 |

@@ -71,6 +71,38 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$[-1].generation").value(2));
     }
 
+    @Test
+    void whatIsAskedForIsRecordedInTheWordsItWasAskedIn() throws Exception {
+        mvc.perform(post("/admin/instructions").contentType(MediaType.APPLICATION_JSON).header("X-Decided-By", "sam").content("""
+                        { "wanted": "pkg:amorphic/pricing-calc?lang=java", "words": "The pricing should be in Java" }"""))
+                .andExpect(status().isOk());
+        mvc.perform(get("/decisions"))
+                .andExpect(jsonPath("$[-1].change").value("instruction"))
+                .andExpect(jsonPath("$[-1].by").value("sam"))
+                .andExpect(jsonPath("$[-1].why").value("The pricing should be in Java"))
+                .andExpect(jsonPath("$[-1].wanted").value("pkg:amorphic/pricing-calc?lang=java"));
+    }
+
+    @Test
+    void onlySomethingInTheCatalogueCanBeAskedFor() throws Exception {
+        for (String bad : java.util.List.of("{}", "{ \"wanted\": \"java\", \"words\": \"Java\" }",
+                "{ \"wanted\": \"pkg:amorphic/tea\", \"words\": \"Tea\" }")) {
+            mvc.perform(post("/admin/instructions").contentType(MediaType.APPLICATION_JSON).content(bad))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").exists());
+        }
+    }
+
+    @Test
+    void whatSomebodyAddsToTheCatalogueIsRecordedWithTheChangeItWas() throws Exception {
+        mvc.perform(post("/admin/catalogue/added").contentType(MediaType.APPLICATION_JSON).header("X-Decided-By", "sam")
+                .content("{ \"what\": \"released Java 1.1\" }")).andExpect(status().isOk());
+        mvc.perform(get("/decisions"))
+                .andExpect(jsonPath("$[-1].change").value("catalogue"))
+                .andExpect(jsonPath("$[-1].how").value("by hand"))
+                .andExpect(jsonPath("$[-1].catalogue").value("pkg:catalogue/published"))
+                .andExpect(jsonPath("$[-1].catalogueChangeNumber").isNotEmpty());
+    }
+
     @Autowired
     dev.amorphic.governor.DecisionLog decisionLog;
 

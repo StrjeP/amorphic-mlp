@@ -9,6 +9,7 @@ The example is an app that quotes currency prices to customers.
 - **The app's own code never changes.** It asks for a price in the same way throughout.
 - **No customer gets a wrong price.** Every answer is checked, all the way through.
 - **The system proposes, you decide.** It shows its evidence, and waits for your yes.
+- **The specification gets better on the way.** It never said how to round half a penny. Moving the work brings that out, and the answer is written down.
 - **It finds improvements too.** One job goes from 19 calls to 3, and nobody designed the change.
 
 ## The story
@@ -21,10 +22,10 @@ Writing the pricing again in Java is fairly easy. Switching to it safely is the 
 
 ### What happens
 
-1. **Java is compared with Python.** Both are asked for every price, but customers only get Python's. Java passed all its own tests, but it gets hundreds wrong: it rounds half a penny the wrong way.
-2. **Java is fixed.** Now every answer matches.
+1. **Java is compared with Python.** Both are asked for every price, but customers only get Python's. Java passed every test, and still hundreds of its prices differ: the two round half a penny in different ways.
+2. **You say which is right.** Nobody had written it down, so the system can't tell. You choose Python's way, and it goes into the specification with a test. Python passes that test as it is. Java doesn't, so it is fixed, and now every answer matches.
 3. **Java takes over.** It answers one customer in ten, then half, then everyone. Python is switched off.
-4. **Java moves into the app.** This takes the only restart. It earns its place in the same way, but this time you approve the whole move at once. The system makes each step when it has the evidence, and one answer that differs would stop it. Then the separate service is switched off, and one app is left.
+4. **Java moves into the app.** This takes the only restart. It earns its place in the same way, but this time you approve the whole move at once. The system makes each step when it has the evidence, and one answer that differs would stop it. Then the separate service is switched off, and one app is left. Nothing needs the old version of the specification any more, so the system proposes withdrawing that too.
 5. **The system finds a shortcut.** Working out what an account is worth took up to 19 calls. It finds a way to do it in 3, and proves that the totals are the same.
 
 ## See it happen

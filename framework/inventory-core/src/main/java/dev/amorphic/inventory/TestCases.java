@@ -54,7 +54,7 @@ public final class TestCases {
             for (Catalogue.Spec spec : specs(catalogue, r.version())) {
                 boolean done = snapshot.shown().stream().anyMatch(s -> s.version().equals(r.version().toString())
                         && s.spec().equals(spec.address().toString())
-                        && (r.instance() == null || s.instance().equals(r.instance())));
+                        && (r.instance() == null ? insideTheApp(s.instance()) : s.instance().equals(r.instance())));
                 if (!done) {
                     out.add(new Due(r.version(), r.where(), EvalSet.read(spec.cases())));
                 }

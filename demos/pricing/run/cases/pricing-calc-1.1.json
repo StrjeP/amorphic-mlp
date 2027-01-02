@@ -1,6 +1,6 @@
 {
   "address": "pkg:evals/pricing-calc@1.1",
-  "description": "Every case of 1.0, and the request that shadow caught Java 1.0 getting wrong: exactly half a penny, after an even digit, rounds down.",
+  "description": "Every case of 1.0, and a request that two versions answered differently, with the answer that a person said is right.",
   "asks": "pkg:schema/pricing-calc-convert-request@1.0",
   "replies": "pkg:schema/pricing-calc-convert-reply@1.0",
   "cases": [
@@ -15,6 +15,6 @@
     { "id": "10.00 GBP to EUR", "slice": "whole amount", "ask": { "amount": "10.00", "from": "GBP", "to": "EUR" }, "answer": { "amount": "11.90", "currency": "EUR" } },
     { "id": "7.77 GBP to EUR", "slice": "ordinary rounding", "ask": { "amount": "7.77", "from": "GBP", "to": "EUR" }, "answer": { "amount": "9.25", "currency": "EUR" } },
     { "id": "0.50 GBP to EUR", "slice": "half a penny, odd digit", "ask": { "amount": "0.50", "from": "GBP", "to": "EUR" }, "answer": { "amount": "0.60", "currency": "EUR" } },
-    { "id": "732.98 GBP to USD", "slice": "half a penny, even digit", "ask": { "amount": "732.98", "from": "GBP", "to": "USD" }, "answer": { "amount": "916.22", "currency": "USD" } }
+    { "id": "732.98 GBP to USD", "slice": "found by comparing", "ask": { "amount": "732.98", "from": "GBP", "to": "USD" }, "answer": { "amount": "916.22", "currency": "USD" } }
   ]
 }

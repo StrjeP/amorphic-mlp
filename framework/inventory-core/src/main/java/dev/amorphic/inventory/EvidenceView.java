@@ -20,9 +20,19 @@ public record EvidenceView(long generation, List<Served> served, List<Comparison
     /**
      * @param instances the two instances compared, or null if not known
      * @param topology  the address of the topology this comparison was last seen on ({@code pkg:topology/…}), or null
+     * @param differed  requests that the two answered differently: a few, those asked most often first
      */
     public record Comparison(String served, String shadow, Instances instances, String topology, long total,
-            long matches, long mismatches, long consecutiveMatches) {
+            long matches, long mismatches, long consecutiveMatches, List<Differed> differed) {
+
+        public Comparison {
+            differed = differed == null ? List.of() : List.copyOf(differed);
+        }
+
+        public Comparison(String served, String shadow, Instances instances, String topology, long total,
+                long matches, long mismatches, long consecutiveMatches) {
+            this(served, shadow, instances, topology, total, matches, mismatches, consecutiveMatches, List.of());
+        }
 
         public Comparison(String served, String shadow, long total, long matches, long mismatches,
                 long consecutiveMatches) {
@@ -37,6 +47,21 @@ public record EvidenceView(long generation, List<Served> served, List<Comparison
 
         private static String side(String address, String instance) {
             return instance == null ? address : instance + " (" + address + ")";
+        }
+    }
+
+    /**
+     * One request that two versions answered differently, {@code times} times.
+     *
+     * @param input  what was asked, as it was sent
+     * @param shadow what the other version answered, or why it gave no answer
+     */
+    public record Differed(JsonNode input, long times, String served, String shadow) {
+
+        /** "amount 732.98, from GBP, to USD". */
+        public String asked() {
+            return input.properties().stream().map(e -> e.getKey() + " " + e.getValue().asText())
+                    .collect(java.util.stream.Collectors.joining(", "));
         }
     }
 

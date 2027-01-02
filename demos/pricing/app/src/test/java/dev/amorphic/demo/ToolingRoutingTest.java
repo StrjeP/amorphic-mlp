@@ -38,6 +38,7 @@ import org.springframework.test.web.servlet.MockMvc;
         "amorphic.inventory.min-evidence=0"})
 @AutoConfigureMockMvc
 @DirtiesContext
+@org.springframework.test.context.ContextConfiguration(initializers = LaterCatalogue.class)
 class ToolingRoutingTest {
 
     static final MediaType YAML = MediaType.parseMediaType("application/yaml");
@@ -111,8 +112,8 @@ class ToolingRoutingTest {
                 .andExpect(jsonPath("$.catalogue[?(@.capability == 'governor')].routedAs[0]", hasItem("serve")))
                 .andExpect(jsonPath("$.problems.length()").value(0));
         mvc.perform(post("/governor/proposals"))
-                .andExpect(jsonPath("$.status").value("no-change"))
-                .andExpect(jsonPath("$.reason", containsString("nowhere further to go")));
+                // Nothing to move. Once the test cases have been sent, it proposes withdrawing the old specification.
+                .andExpect(jsonPath("$.status", org.hamcrest.Matchers.in(java.util.List.of("no-change", "proposed"))));
     }
 
     @Test

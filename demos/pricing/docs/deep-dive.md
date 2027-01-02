@@ -24,7 +24,9 @@ These are the rules' limits. A single answer that differs stops everything until
 | be left on its own, with the old one switched off | 1,000 in a row |
 | (for a new recipe) be used for every account | 100 matching totals, and no more calls than the old one |
 
-Each count starts again after every move.
+Each count starts again after every move. Before any of them, the new version has to pass every test of the newest version of the specification.
+
+It knows what you are working towards because you told it. Your words, "The pricing should be in Java", are recorded at the start, and each proposal on the way quotes them. They count as no evidence and approve nothing. Without them the system would see no reason to move: a version written in Java isn't better for that alone.
 
 You can approve one change, or a **whole move** at once. A whole move is a version taking over: a few customers, then half, then everyone. Approving it changes who is asked, and not what is checked. The governor makes each step itself, and only when that step has the evidence in the table. In the tour, you approve act 1 a step at a time, and act 2 as a whole.
 
@@ -48,23 +50,27 @@ Prices come from the Python service. It works, and it is trusted. Everything els
 
 The team has a Java rewrite, version 1.0: the same version as Python's, because it is meant to behave the same. Nobody trusts it yet, so it serves no one. The app keeps returning Python's answer, but it also sends every request to Java in the background and compares the two results. This is called running in **shadow**.
 
-Within minutes the comparison finds a problem. On amounts that land exactly on a half penny, Java 1.0 always rounds up, and Python rounds to the even digit. In one recorded run, 340 of 1,200 calls disagreed, and the last one was an ordinary amount: 732.98 GBP is exactly 916.225 USD, so Python said 916.22 and Java said 916.23. Java had passed its own build, because none of the agreed test cases hit this. Before a new version may answer anyone, it has to pass the **gate**: enough matching answers in a row, and none that differ. Java 1.0 doesn't pass. Without the shadow, this bug would have reached customers.
+Within minutes the comparison finds a problem. On amounts that land exactly on a half penny, Java 1.0 always rounds up, and Python rounds to the even digit. In one recorded run, 340 of 1,200 calls disagreed, and the last one was an ordinary amount: 732.98 GBP is exactly 916.225 USD, so Python said 916.22 and Java said 916.23. Java had passed every test, because none of the agreed cases hit this. Before a new version may answer anyone, it has to pass the **gate**: enough matching answers in a row, and none that differ. Java 1.0 doesn't pass. Without the shadow, its prices would have reached customers, and nobody would have known that they had changed.
 
 It would have reached the value of their accounts too. The demo's sample account holds 732.98 GBP, 1000.00 EUR and 250.00 USD. The customer is told 2216.22 USD, from Python's conversions. On Java's it would have been 2216.23.
 
-### Step 1b: Fix
+### A person says which is right
 
-The amount that caught the bug becomes a test, with Python's answer as the right one. It joins the set of cases that every version must get right, so that set learns from real requests. Java 1.0 fails the new test, which confirms that it describes the bug. Java's rounding is then corrected, and in Java 1.1 the test passes. Java 1.0 is marked **withdrawn** in the **catalogue**, the list of every version and whether it may be used, so nobody picks it by mistake.
+What the pricing has to do is written in its **specification**. Version 1.0 says that an amount is rounded to 2 decimal places, and not what to do with exactly half a penny. Nobody had noticed, because every half penny among the test cases was one where both ways of rounding agree. So Java and Python both did what 1.0 said, and still gave different prices.
 
-The specification gets better too. Version 1.0 of it says only that an amount is rounded to 2 decimal places, and not what to do with exactly half a penny. Nobody had noticed, because every half penny among the cases was one where both ways of rounding agree. So both versions did what 1.0 said, and still gave different prices.
+That is why the system stops here and doesn't choose. It can see that the two differ, and that no test covers the amount, so it offers the amount as a new test. It can't say what the right answer is. Python being in use doesn't make it right: a service that has run for years can have been wrong for years. In this story Python's way is the one to keep, because customers have been given those prices and the accounts hold them.
 
-Version 1.1 of the specification closes that gap, and now one of the cases tells the two ways apart. The **catalogue** holds both versions, each with its **contract**, which says what it needs and what it gives. In 1.0 that is an amount that is `converted`. In 1.1 it is `converted, rounded-half-even`, and a later 1.x that leaves that out is refused.
+Your answer becomes version 1.1 of the specification: the rule, and the amount that brought it to light as a test. The **catalogue**, the list of every version and whether it may be used, now holds both, each with its **contract**, which says what it needs and what it gives. In 1.0 that is an amount that is `converted`. In 1.1 it is `converted, rounded-half-even`, and a later 1.x that leaves that out is refused.
 
 Version 1.0 of the specification is then marked **deprecated**. Python was built for it, and carries on. But nothing new is brought in for it, and the mark says to use 1.1 instead. That is milder than withdrawn, which Java 1.0 is, because that gave wrong prices.
 
 A contract is only what something says it does. Java 1.0 could have said that it followed 1.1, and been wrong. It takes the tests and the comparison to show that it's true.
 
-So the system doesn't take a version's word for it. It sends each running version the tests of both specifications. Java 1.0 passes all 11 of the first and fails one of the 12 of the second. Python passes them all without a line being changed, because it always rounded the way that 1.1 now asks for. So Python counts as meeting 1.1, though it was built for 1.0.
+So the system doesn't take a version's word for it. It sends each running version the tests of both specifications, and does so again within seconds of 1.1 being written. Java 1.0 passes all 11 of the first and fails one of the 12 of the second. Python passes them all without a line being changed, because it always rounded the way that 1.1 now asks for. So Python counts as meeting 1.1, though it was built for 1.0. From here, nothing may answer a customer until it passes all 12.
+
+### Step 1b: Fix
+
+The team corrects Java's rounding and releases Java 1.1, which passes the new test. Java 1.0 is marked **withdrawn** in the catalogue, so nobody picks it by mistake.
 
 Java 1.1 is then compared in shadow, as 1.0 was. Thousands of answers now match in a row and the gate passes. The new test runs whenever Java is built, so the bug can't quietly return. Java has shown that it gives the same answers, but it hasn't served a real customer yet.
 
@@ -100,6 +106,12 @@ The roles flip again. The module inside the app answers everyone, and the Java s
 
 With enough matching answers behind the module, the separate Java service is switched off. A question that once crossed the network to Python is now answered inside the app. There is one Java app, reached in small steps, and no customer got a wrong price on the way.
 
+### The old specification goes too
+
+Version 1.0 of the specification was deprecated in act 1, and kept because Python had been built for it. Now Python is off, and everything that still runs meets 1.1. So the system proposes withdrawing 1.0, and you approve. It stays on record, but nothing that was built for it may be used again.
+
+Act 1 began with a specification that had a gap. The work is now in Java, as you asked, and the gap is closed.
+
 ## Act 3: the system finds a shortcut
 
 ### The account report makes too many calls
@@ -124,7 +136,7 @@ The time each run took is recorded too, but it isn't the measure here. Every cal
 
 - **The app's code stays fixed, and where its requests go changes.** Each step is a different address table behind the same line of code.
 - **Trust is earned in order.** Java's answers are only compared at first (shadow). Then it answers a share of customers (canary), then all of them (serving). Bringing it inside the app repeats the same order, and only then is the service switched off. Each step relies on evidence from the one before.
-- **The planted bug is the point.** When step 1 fails, the demo is working. The process catches a small, plausible difference that code review would likely miss, and the fix comes with a test so the lesson stays learned.
+- **The difference was planted, and it is the point.** When step 1 fails, the demo is working. Comparing catches something small that a code review would likely miss. It turns out to be a question that nobody had answered, and the answer is kept, with a test.
 - **The tooling follows the same rule.** The parts that watch over the system can move in the same way, between running inside the app and running as services. Only a person moves them.
 - **A person decides and the evidence informs.** Nothing changes that you haven't approved. The governor proposes each move by written rules, and you approve one step of it or all of it. The record keeps the two apart: what you approved, with your name, and each step that the system then made because you had, with its evidence. So it is always clear who is responsible.
 - **After the move, the system improves itself.** A planner works out a recipe of its own from the contracts in the catalogue. The governor proposes comparing it and then putting it into use, each on your approval. It is worth using only if it gives the same results for less: in act 3, the same totals in 3 calls instead of one per holding.

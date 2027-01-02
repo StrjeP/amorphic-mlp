@@ -22,6 +22,7 @@ import java.util.List;
  *                          {@code toTable} are the live table, and {@code toRoles} its roles.
  * @param wholeMove         the rest of the move this is a step of, in words, if all of it can be approved at once
  *                          ({@link Governor#approveWholeMove}); null if this is its last step, or a change on its own
+ * @param asked             what a person asked for, in their words, and who they are, if this is a step towards it; else null
  */
 public record Proposal(
         String id,
@@ -38,7 +39,8 @@ public record Proposal(
         boolean needsRebuild,
         List<String> seen,
         CatalogueChange change,
-        @JsonInclude(JsonInclude.Include.NON_NULL) String wholeMove) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) String wholeMove,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String asked) {
 
     public Proposal {
         toRoles = List.copyOf(toRoles);
@@ -49,13 +51,13 @@ public record Proposal(
             String gate, EvidenceView evidence, String fromTable, String toTable, List<RoutingView.Role> toRoles,
             boolean needsRebuild) {
         this(id, createdAt, basedOnGeneration, capability, rule, why, gate, evidence, fromTable, toTable, toRoles,
-                needsRebuild, List.of(), null, null);
+                needsRebuild, List.of(), null, null, null);
     }
 
     public Proposal(String id, Instant createdAt, long basedOnGeneration, String capability, String rule, String why,
             String gate, EvidenceView evidence, String fromTable, String toTable, List<RoutingView.Role> toRoles,
             boolean needsRebuild, List<String> seen) {
         this(id, createdAt, basedOnGeneration, capability, rule, why, gate, evidence, fromTable, toTable, toRoles,
-                needsRebuild, seen, null, null);
+                needsRebuild, seen, null, null, null);
     }
 }
