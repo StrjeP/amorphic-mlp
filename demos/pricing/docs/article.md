@@ -110,7 +110,7 @@ The account report's recipe was written by hand. It loads what the account holds
 
 ![Devised, not designed: the planner chains contracts from what it has to what is wanted](images/act-3-devised.svg)
 
-Nobody rewrites the report. The planner is given the goal, an account's value in one currency, and works from two things: the contracts in the catalogue, and the **inventory**, which says what is running. It searches for the fewest steps from what it has to what is wanted, and finds three: load the positions, batch-convert them, add them up. The single convert step can't be used here, because it works on one amount and the sum needs a list. Asked before the module came inside, the planner said there was no plan, and that the batch converter would make one if it were running.
+Nobody rewrites the report. The planner is given the goal, an account's value in one currency, and works from two things: the contracts in the catalogue, and the **inventory**, which says what is running. It searches for the fewest steps from what it has to what is wanted, and finds three: load the positions, batch-convert them, add them up. The sum needs amounts that are `rounded-half-even`, the rule that Java 1.0 broke, and the batch converter's contract says that it follows it. The single convert step can't be used here, because it works on one amount and the sum needs a list. Asked before the module came inside, the planner said there was no plan, and that the batch converter would make one if it were running.
 
 The plan becomes a recipe in the workshop, a private catalogue where new work is tried. No customer can be given its answer yet.
 
